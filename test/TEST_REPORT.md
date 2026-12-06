@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-06 03:50:13
-**Command:** `harness.py run` over 396 native envs
-**Result:** ✅ 6812 passed, 0 failed - 5809s
+**Generated:** 2026-12-06 23:23:39
+**Command:** `harness.py run` over 412 native envs
+**Result:** ✅ 7068 passed, 0 failed - 3031s
 
 ---
 
@@ -79,6 +79,21 @@
 | test_lms_vectors        | native_lms_vectors          |     9 |   ✅   |        - |
 | test_xmss_sign          | native_xmss_sign            |     6 |   ✅   |        - |
 | test_xmss_vectors       | native_xmss_vectors         |    10 |   ✅   |        - |
+| test_mldsa_vectors      | native_mldsa_vectors        |    10 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_128s     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_128f     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_192s     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_192f     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_256s     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_sha2_256f     |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_128s    |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_128f    |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_192s    |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_192f    |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_256s    |     6 |   ✅   |        - |
+| test_slhdsa_vectors     | native_slhdsa_shake_256f    |     6 |   ✅   |        - |
+| test_entropy_source     | native_entropy_source       |     9 |   ✅   |        - |
+| test_hmac_drbg_vectors  | native_hmac_drbg_vectors    |    11 |   ✅   |        - |
 | test_sp800_vectors      | native_sp800_vectors        |    18 |   ✅   |        - |
 | test_digest_vectors     | native_sha256_kat_hw        |     9 |   ✅   |        - |
 | test_sha384             | native_sha384_kat           |     9 |   ✅   |        - |
@@ -104,7 +119,7 @@
 | test_dtls_tls13         | native_dtls_tls13_rfc       |    12 |   ✅   |        - |
 | test_edge_fetch         | native_edge_cache           |    17 |   ✅   |        - |
 | test_edge_cache_proxy   | native_edge_cache_proxy     |     8 |   ✅   |        - |
-| test_edge_cache         | native_edge_cache_core      |    30 |   ✅   |        - |
+| test_edge_cache         | native_edge_cache_core      |    31 |   ✅   |        - |
 | test_edge_cache_sd      | native_edge_cache_sd        |    23 |   ✅   |        - |
 | test_edge_mesh          | native_edge_mesh            |    28 |   ✅   |        - |
 | test_enip               | native_enip                 |     9 |   ✅   |        - |
@@ -113,7 +128,7 @@
 | test_esp                | native_system_esp           |    14 |   ✅   |        - |
 | test_espnow             | native_espnow_envelope      |    11 |   ✅   |        - |
 | test_euromap77          | native_euromap77            |    19 |   ✅   |        - |
-| test_exc_decoder        | native_exc_decoder          |    13 |   ✅   |        - |
+| test_exc_decoder        | native_exc_decoder          |    19 |   ✅   |        - |
 | test_failsafe           | native_failsafe             |    13 |   ✅   |        - |
 | test_fanuc_j519         | native_fanuc_j519           |    22 |   ✅   |        - |
 | test_fdc2214            | native_fdc2214              |    19 |   ✅   |        - |
@@ -126,7 +141,7 @@
 | test_forwarded_trust    | native_forwarded_trust      |    15 |   ✅   |        - |
 | test_ftp                | native_ftp                  |    17 |   ✅   |        - |
 | test_binary_asset_blobs | native_binary_asset_blobs   |     6 |   ✅   |        - |
-| test_ftp_session        | native_ftp_session          |     8 |   ✅   |        - |
+| test_ftp_session        | native_ftp_session          |    22 |   ✅   |        - |
 | test_gateway            | native_gateway              |    13 |   ✅   |        - |
 | test_gnss_survey        | native_gnss_survey          |    12 |   ✅   |        - |
 | test_gnss_survey        | native_gnss_survey_in       |    12 |   ✅   |        - |
@@ -153,7 +168,7 @@
 | test_hmmd               | native_hmmd_nobus           |    15 |   ✅   |        - |
 | test_hostlink           | native_hostlink             |    10 |   ✅   |        - |
 | test_hotswap            | native_hotswap              |    31 |   ✅   |        - |
-| test_hpack              | native_hpack                |    13 |   ✅   |        - |
+| test_hpack_table        | native_hpack                |    15 |   ✅   |        - |
 | test_hpack              | native_codec_hpack_prim     |    13 |   ✅   |        - |
 | test_http_client        | native_http_client          |    14 |   ✅   |        - |
 | test_http_date          | native_http_date            |    10 |   ✅   |        - |
@@ -165,10 +180,10 @@
 | test_iec60870           | native_iec60870             |    20 |   ✅   |        - |
 | test_iface              | native_iface                |     7 |   ✅   |        - |
 | test_iface_bridge       | native_iface_bridge         |    11 |   ✅   |        - |
-| test_iface_bridge_hw    | native_iface_bridge_hw      |     8 |   ✅   |        - |
-| test_ikev2              | native_ikev2                |    19 |   ✅   |        - |
+| test_iface_bridge_hw    | native_iface_bridge_hw      |    18 |   ✅   |        - |
+| test_ikev2              | native_ikev2                |    36 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2                |     7 |   ✅   |        - |
-| test_ikev2              | native_ikev2_rfc7296        |    19 |   ✅   |        - |
+| test_ikev2              | native_ikev2_rfc7296        |    36 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2_natt_rfc3948   |     7 |   ✅   |        - |
 | test_ina219             | native_ina219               |    25 |   ✅   |        - |
 | test_inflate            | native_codec_inflate        |    11 |   ✅   |        - |
@@ -182,9 +197,9 @@
 | test_json               | native_json_codec           |    19 |   ✅   |        - |
 | test_jwt                | native_jwt_rfc7515          |    12 |   ✅   |        - |
 | test_keepalive          | native_keepalive            |    12 |   ✅   |        - |
-| test_ld2410             | native_ld2410               |    14 |   ✅   |        - |
-| test_ld2410             | native_ld2410_nobus         |    14 |   ✅   |        - |
-| test_ldc1614            | native_ldc1614              |     8 |   ✅   |        - |
+| test_ld2410             | native_ld2410               |    16 |   ✅   |        - |
+| test_ld2410             | native_ld2410_nobus         |    16 |   ✅   |        - |
+| test_ldc1614            | native_ldc1614              |    15 |   ✅   |        - |
 | test_lfs_mock           | native_lfs_mock             |    15 |   ✅   |        - |
 | test_link_manager       | native_link_manager         |     8 |   ✅   |        - |
 | test_log                | native_log_frames           |    11 |   ✅   |        - |
@@ -195,18 +210,18 @@
 | test_lwm2m_tlv          | native_lwm2m_tlv_codec      |    11 |   ✅   |        - |
 | test_mbplus             | native_mbplus               |     9 |   ✅   |        - |
 | test_mbus               | native_mbus                 |    18 |   ✅   |        - |
-| test_mdns_adaptive      | native_mdns_adaptive        |    10 |   ✅   |        - |
+| test_mdns_adaptive      | native_mdns_adaptive        |    15 |   ✅   |        - |
 | test_mdns_service       | native_mdns_service         |    16 |   ✅   |        - |
 | test_melsec             | native_melsec               |    11 |   ✅   |        - |
 | test_middleware         | native_middleware           |    11 |   ✅   |        - |
 | test_mms                | native_mms                  |     8 |   ✅   |        - |
 | test_mnt                | native_mnt                  |    32 |   ✅   |        - |
-| test_modbus             | native_modbus               |    14 |   ✅   |        - |
+| test_modbus             | native_modbus               |    24 |   ✅   |        - |
 | test_modbus_master      | native_modbus_master        |    27 |   ✅   |        - |
 | test_mpr121             | native_mpr121               |    21 |   ✅   |        - |
 | test_mqtt               | native_mqtt_codec           |    19 |   ✅   |        - |
 | test_mqtt_sn            | native_mqtt_sn_codec        |    11 |   ✅   |        - |
-| test_msgpack            | native_msgpack_wire         |    15 |   ✅   |        - |
+| test_msgpack            | native_msgpack_wire         |    19 |   ✅   |        - |
 | test_mtconnect          | native_mtconnect            |    22 |   ✅   |        - |
 | test_multipart          | native_multipart            |    33 |   ✅   |        - |
 | test_net_addr           | native_net_addr             |    16 |   ✅   |        - |
@@ -243,7 +258,7 @@
 | test_phy                | native_phy                  |    15 |   ✅   |        - |
 | test_phy                | native_l1_link              |    15 |   ✅   |        - |
 | test_iface              | native_phy_iface            |    12 |   ✅   |        - |
-| test_pmbus              | native_pmbus                |    11 |   ✅   |        - |
+| test_pmbus              | native_pmbus                |    20 |   ✅   |        - |
 | test_pn532              | native_pn532                |    11 |   ✅   |        - |
 | test_power_mgmt         | native_power_mgmt           |    22 |   ✅   |        - |
 | test_powerlink          | native_powerlink            |    11 |   ✅   |        - |
@@ -260,7 +275,7 @@
 | test_profinet           | native_profinet             |     8 |   ✅   |        - |
 | test_promisc            | native_promisc_dot11        |    12 |   ✅   |        - |
 | test_protobuf           | native_protobuf_wire        |    12 |   ✅   |        - |
-| test_provisioning       | native_prov                 |    17 |   ✅   |        - |
+| test_provisioning       | native_prov                 |    23 |   ✅   |        - |
 | test_proxy_protocol     | native_proxy_protocol       |    22 |   ✅   |        - |
 | test_ptp                | native_ptp_wire             |    22 |   ✅   |        - |
 | test_qpack              | native_qpack_rfc            |    13 |   ✅   |        - |
@@ -281,7 +296,7 @@
 | test_redis_resp         | native_redis_resp           |    14 |   ✅   |        - |
 | test_regex              | native_regex                |    24 |   ✅   |        - |
 | test_relay              | native_relay                |    12 |   ✅   |        - |
-| test_relay_listener     | native_relay_listener       |    10 |   ✅   |        - |
+| test_relay_listener     | native_relay_listener       |    17 |   ✅   |        - |
 | test_response_headers   | native_response_headers     |    12 |   ✅   |        - |
 | test_rfc1951            | native_rfc1951              |    13 |   ✅   |        - |
 | test_rfc1951            | native_codec_rfc1951        |    13 |   ✅   |        - |
@@ -346,23 +361,25 @@
 | test_server             | native_ssh                  |    16 |   ✅   |        - |
 | test_network            | native_ssh                  |    20 |   ✅   |        - |
 | test_auth               | native_ssh                  |    46 |   ✅   |        - |
-| test_connection         | native_ssh                  |    58 |   ✅   |        - |
+| test_connection         | native_ssh                  |    62 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat           |    11 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat_hw        |    11 |   ✅   |        - |
 | test_ssh_chachapoly     | native_chachapoly_kat       |     8 |   ✅   |        - |
 | test_client             | native_ssh_client           |     8 |   ✅   |        - |
-| test_connection         | native_ssh_conn             |    58 |   ✅   |        - |
+| test_connection         | native_ssh_conn             |    62 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa            |    14 |   ✅   |        - |
+| test_ssh_rsa            | native_ssh_rsa              |    12 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa_hw         |    14 |   ✅   |        - |
 | test_ssh_ed25519        | native_curve25519_kat       |    14 |   ✅   |        - |
 | test_ssh_ed25519        | native_curve25519_kat_hw    |    14 |   ✅   |        - |
+| test_fe25519            | native_curve25519_kat_hw    |     9 |   ✅   |        - |
 | test_rsa_kat            | native_rsa_kat              |    12 |   ✅   |        - |
 | test_rsa_kat            | native_rsa_kat_hw           |    12 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14       |    10 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14_hw    |    10 |   ✅   |        - |
-| test_connection         | native_ssh_flow             |    58 |   ✅   |        - |
-| test_connection         | native_ssh_flow_sw          |    58 |   ✅   |        - |
-| test_connection         | native_ssh_forward          |    58 |   ✅   |        - |
+| test_connection         | native_ssh_flow             |    62 |   ✅   |        - |
+| test_connection         | native_ssh_flow_sw          |    62 |   ✅   |        - |
+| test_connection         | native_ssh_forward          |    62 |   ✅   |        - |
 | test_auth               | native_ssh_kbdint           |    57 |   ✅   |        - |
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
@@ -400,7 +417,7 @@
 | test_udp                | native_udp                  |    20 |   ✅   |        - |
 | test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     4 |   ✅   |        - |
 | test_idemip_net_static4 | native_idemip_net_static4   |     4 |   ✅   |        - |
-| test_idemip_net_ip4     | native_idemip_net_ip4       |     5 |   ✅   |        - |
+| test_idemip_net_ip4     | native_idemip_net_ip4       |     7 |   ✅   |        - |
 | test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     6 |   ✅   |        - |
 | test_worker_arena       | native_worker_arena         |     2 |   ✅   |        - |
 | test_udp_telemetry      | native_udp_telemetry        |    17 |   ✅   |        - |
@@ -421,8 +438,8 @@
 | test_webdav_handler     | native_webdav_handler       |    43 |   ✅   |        - |
 | test_webhook            | native_webhook_json         |    11 |   ✅   |        - |
 | test_websocket          | native_websocket            |    84 |   ✅   |        - |
-| test_wifi_sniffer       | native_radio_wifi_sniffer   |    14 |   ✅   |        - |
-| test_wifi_sniffer       | native_wifi_sniffer_promisc |    14 |   ✅   |        - |
+| test_wifi_sniffer       | native_radio_wifi_sniffer   |    18 |   ✅   |        - |
+| test_wifi_sniffer       | native_wifi_sniffer_promisc |    18 |   ✅   |        - |
 | test_wisun              | native_radio_wisun          |    11 |   ✅   |        - |
 | test_workers            | native_workers              |    10 |   ✅   |        - |
 | test_workers            | native_workers_stack        |    10 |   ✅   |        - |
@@ -2356,6 +2373,288 @@
 
 ---
 
+## test_mldsa_vectors - native_mldsa_vectors - ✅ 10 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                  | Status | Description          |
+| --: | :------------------------------------ | :----: | :------------------- |
+|   1 | `test_acvp_keygen`                    |   ✅   |                      |
+|   2 | `test_acvp_siggen`                    |   ✅   |                      |
+|   3 | `test_acvp_sigver`                    |   ✅   |                      |
+|   4 | `test_rfc9881_examples`               |   ✅   |                      |
+|   5 | `test_verify_refuses_other_lengths`   |   ✅   |                      |
+|   6 | `test_verify_refuses_malformed_hints` |   ✅   | A count above omega. |
+|   7 | `test_long_context_refused`           |   ✅   |                      |
+|   8 | `test_prehash_strengths`              |   ✅   |                      |
+|   9 | `test_unknown_inputs_refused`         |   ✅   |                      |
+|  10 | `test_generator_keys_and_signatures`  |   ✅   |                      |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_128s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_128f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_192s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_192f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_256s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_sha2_256f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_128s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_128f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_192s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_192f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_256s - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_slhdsa_vectors - native_slhdsa_shake_256f - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_keygen`                   |   ✅   |             |
+|   2 | `test_acvp_siggen`                   |   ✅   |             |
+|   3 | `test_acvp_sigver`                   |   ✅   |             |
+|   4 | `test_bad_inputs_refused`            |   ✅   |             |
+|   5 | `test_sizes`                         |   ✅   |             |
+|   6 | `test_generator_keys_and_signatures` |   ✅   |             |
+
+</details>
+
+---
+
+## test_entropy_source - native_entropy_source - ✅ 9 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                               | Status | Description |
+| --: | :--------------------------------- | :----: | :---------- |
+|   1 | `test_method_against_table_2`      |   ✅   |             |
+|   2 | `test_apt_cutoffs`                 |   ✅   |             |
+|   3 | `test_rct_cutoff`                  |   ✅   |             |
+|   4 | `test_startup_before_first_output` |   ✅   |             |
+|   5 | `test_bad_requests`                |   ✅   |             |
+|   6 | `test_stuck_source`                |   ✅   |             |
+|   7 | `test_biased_source`               |   ✅   |             |
+|   8 | `test_silent_source`               |   ✅   |             |
+|   9 | `test_largest_request`             |   ✅   |             |
+
+</details>
+
+---
+
+## test_hmac_drbg_vectors - native_hmac_drbg_vectors - ✅ 11 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                   | Status | Description |
+| --: | :------------------------------------- | :----: | :---------- |
+|   1 | `test_acvp_vectors`                    |   ✅   |             |
+|   2 | `test_cavp_vectors`                    |   ✅   |             |
+|   3 | `test_bad_inputs_refused`              |   ✅   |             |
+|   4 | `test_reseed_interval`                 |   ✅   |             |
+|   5 | `test_uninstantiate_wipes`             |   ✅   |             |
+|   6 | `test_draw_seeds_and_reseeds`          |   ✅   |             |
+|   7 | `test_draw_reseeds_after_output_bound` |   ✅   |             |
+|   8 | `test_draw_without_entropy`            |   ✅   |             |
+|   9 | `test_draw_after_source_failure`       |   ✅   |             |
+|  10 | `test_self_test`                       |   ✅   |             |
+|  11 | `test_program_span`                    |   ✅   |             |
+
+</details>
+
+---
+
 ## test_sp800_vectors - native_sp800_vectors - ✅ 18 passed
 
 <details>
@@ -3011,7 +3310,7 @@
 
 ---
 
-## test_edge_cache - native_edge_cache_core - ✅ 30 passed
+## test_edge_cache - native_edge_cache_core - ✅ 31 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3042,12 +3341,13 @@
 |  22 | `test_store_evicts_the_least_recently_used_slot`                   |   ✅   |                                                          |
 |  23 | `test_rfc9111_store_find_resolves_the_vary_variant`                |   ✅   |                                                          |
 |  24 | `test_store_purge_by_key_and_by_path_prefix`                       |   ✅   |                                                          |
-|  25 | `test_sweep_drops_only_unrevalidatable_stale_entries`              |   ✅   |                                                          |
-|  26 | `test_rfc9111_storeability`                                        |   ✅   |                                                          |
-|  27 | `test_rfc9111_conditional_request_carries_the_stored_validators`   |   ✅   | A precondition cut in half asks a different question.    |
-|  28 | `test_rfc9111_a_304_freshens_and_keeps_the_stored_content`         |   ✅   |                                                          |
-|  29 | `test_freshness_falls_back_to_the_default_ttl`                     |   ✅   |                                                          |
-|  30 | `test_an_expires_in_the_past_stores_as_stale`                      |   ✅   |                                                          |
+|  25 | `test_an_absent_entry_is_not_fresh_and_has_no_validator`           |   ✅   |                                                          |
+|  26 | `test_sweep_drops_only_unrevalidatable_stale_entries`              |   ✅   |                                                          |
+|  27 | `test_rfc9111_storeability`                                        |   ✅   |                                                          |
+|  28 | `test_rfc9111_conditional_request_carries_the_stored_validators`   |   ✅   | A precondition cut in half asks a different question.    |
+|  29 | `test_rfc9111_a_304_freshens_and_keeps_the_stored_content`         |   ✅   |                                                          |
+|  30 | `test_freshness_falls_back_to_the_default_ttl`                     |   ✅   |                                                          |
+|  31 | `test_an_expires_in_the_past_stores_as_stale`                      |   ✅   |                                                          |
 
 </details>
 
@@ -3275,7 +3575,7 @@
 
 ---
 
-## test_exc_decoder - native_exc_decoder - ✅ 13 passed
+## test_exc_decoder - native_exc_decoder - ✅ 19 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3295,6 +3595,12 @@
 |  11 | `test_text_that_is_not_a_dump_is_reported_as_such`   |   ✅   |                                              |
 |  12 | `test_json_fails_closed_on_a_short_buffer`           |   ✅   |                                              |
 |  13 | `test_null_arguments_are_refused`                    |   ✅   |                                              |
+|  14 | `test_present_reports_the_size_of_a_stored_image`    |   ✅   |                                              |
+|  15 | `test_summary_decodes_the_stored_summary`            |   ✅   |                                              |
+|  16 | `test_read_gives_a_range_of_the_image`               |   ✅   |                                              |
+|  17 | `test_save_streams_the_image_in_chunks`              |   ✅   |                                              |
+|  18 | `test_a_short_write_removes_the_file`                |   ✅   |                                              |
+|  19 | `test_save_refuses_what_it_cannot_write`             |   ✅   |                                              |
 
 </details>
 
@@ -3636,21 +3942,35 @@
 
 ---
 
-## test_ftp_session - native_ftp_session - ✅ 8 passed
+## test_ftp_session - native_ftp_session - ✅ 22 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description |
-| --: | :------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_span_carves_the_session`                       |   ✅   |             |
-|   2 | `test_both_handles_are_seated_closed`                    |   ✅   |             |
-|   3 | `test_an_incomplete_request_opens_nothing`               |   ✅   |             |
-|   4 | `test_the_session_waits_for_the_greeting_before_sending` |   ✅   |             |
-|   5 | `test_the_login_sequence_is_user_pass_type_epsv`         |   ✅   |             |
-|   6 | `test_a_refused_login_ends_the_transfer`                 |   ✅   |             |
-|   7 | `test_epsv_opens_the_data_connection_and_sends_stor`     |   ✅   |             |
-|   8 | `test_a_refused_epsv_falls_back_to_pasv`                 |   ✅   |             |
+|   # | Test                                                             | Status | Description |
+| --: | :--------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_span_carves_the_session`                               |   ✅   |             |
+|   2 | `test_both_handles_are_seated_closed`                            |   ✅   |             |
+|   3 | `test_an_incomplete_request_opens_nothing`                       |   ✅   |             |
+|   4 | `test_the_session_waits_for_the_greeting_before_sending`         |   ✅   |             |
+|   5 | `test_the_login_sequence_is_user_pass_type_epsv`                 |   ✅   |             |
+|   6 | `test_a_refused_login_ends_the_transfer`                         |   ✅   |             |
+|   7 | `test_epsv_opens_the_data_connection_and_sends_stor`             |   ✅   |             |
+|   8 | `test_a_refused_epsv_falls_back_to_pasv`                         |   ✅   |             |
+|   9 | `test_a_stor_over_epsv_sends_the_payload_and_reads_226`          |   ✅   |             |
+|  10 | `test_a_stor_over_pasv_connects_to_the_address_of_the_reply`     |   ✅   |             |
+|  11 | `test_a_bad_pasv_reply_ends_the_transfer`                        |   ✅   |             |
+|  12 | `test_a_refused_stor_closes_the_data_connection`                 |   ✅   |             |
+|  13 | `test_a_completion_other_than_226_fails_the_transfer`            |   ✅   |             |
+|  14 | `test_a_short_source_stops_the_stream`                           |   ✅   |             |
+|  15 | `test_a_path_too_long_for_a_command_fails_the_transfer`          |   ✅   |             |
+|  16 | `test_a_230_to_user_goes_straight_to_type`                       |   ✅   |             |
+|  17 | `test_a_reply_too_big_for_the_buffer_fails_the_transfer`         |   ✅   |             |
+|  18 | `test_a_closed_control_connection_fails_the_transfer`            |   ✅   |             |
+|  19 | `test_a_reply_that_does_not_arrive_times_out`                    |   ✅   |             |
+|  20 | `test_a_command_the_connection_does_not_take_fails_the_transfer` |   ✅   |             |
+|  21 | `test_a_close_during_login_or_epsv_fails_the_transfer`           |   ✅   |             |
+|  22 | `test_a_host_name_that_does_not_resolve_fails_the_transfer`      |   ✅   |             |
 
 </details>
 
@@ -4356,26 +4676,28 @@
 
 ---
 
-## test_hpack - native_hpack - ✅ 13 passed
+## test_hpack_table - native_hpack - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                              | Status | Description                                                               |
-| --: | :------------------------------------------------ | :----: | :------------------------------------------------------------------------ |
-|   1 | `test_rfc7541_c1_integer_examples`                |   ✅   |                                                                           |
-|   2 | `test_prefix_flags_are_left_alone`                |   ✅   | A dynamic table size update is 001 then a 5-bit prefix integer (sec 6.3). |
-|   3 | `test_prefix_int_round_trips_at_every_width`      |   ✅   |                                                                           |
-|   4 | `test_prefix_int_rejects_an_overflowing_encoding` |   ✅   | Four continuations put the fifth octet's payload at bit 28.               |
-|   5 | `test_encode_int_refuses_a_short_buffer`          |   ✅   |                                                                           |
-|   6 | `test_appendix_c_huffman_strings`                 |   ✅   | C.4.1: :authority www.example.com, prefix 0x8c then twelve octets.        |
-|   7 | `test_appendix_b_huffman_table`                   |   ✅   |                                                                           |
-|   8 | `test_huffman_decode_rejects_bad_padding_and_eos` |   ✅   | EOS is the 30-bit all-ones code.                                          |
-|   9 | `test_huff_encode_refuses_a_short_buffer`         |   ✅   |                                                                           |
-|  10 | `test_decode_str_reads_both_forms`                |   ✅   | C.3.1's raw form: 0x0f then "www.example.com".                            |
-|  11 | `test_decode_str_fails_closed`                    |   ✅   | A length prefix whose continuation never terminates.                      |
-|  12 | `test_encode_str_picks_the_shorter_form`          |   ✅   | "www.example.com" is fifteen octets raw and twelve Huffman-coded.         |
-|  13 | `test_encode_str_round_trips_every_octet`         |   ✅   |                                                                           |
+|   # | Test                                                   | Status | Description |
+| --: | :----------------------------------------------------- | :----: | :---------- |
+|   1 | `test_c2_1_a_literal_with_indexing_enters_the_table`   |   ✅   |             |
+|   2 | `test_c2_2_and_c2_3_literals_leave_the_table_empty`    |   ✅   |             |
+|   3 | `test_c2_4_an_indexed_field_reads_the_static_table`    |   ✅   |             |
+|   4 | `test_c3_requests_without_huffman`                     |   ✅   |             |
+|   5 | `test_c4_requests_with_huffman`                        |   ✅   |             |
+|   6 | `test_c5_responses_without_huffman_evict`              |   ✅   |             |
+|   7 | `test_c6_responses_with_huffman_evict`                 |   ✅   |             |
+|   8 | `test_a_size_update_evicts_and_refuses_past_the_limit` |   ✅   |             |
+|   9 | `test_an_entry_bigger_than_the_table_empties_it`       |   ✅   |             |
+|  10 | `test_the_ring_wraps_and_keeps_each_entry_whole`       |   ✅   |             |
+|  11 | `test_a_malformed_block_is_a_decoding_error`           |   ✅   |             |
+|  12 | `test_an_emit_that_refuses_stops_the_decode`           |   ✅   |             |
+|  13 | `test_a_field_past_the_scratch_is_refused`             |   ✅   |             |
+|  14 | `test_the_encoder_indexes_or_writes_a_literal`         |   ✅   |             |
+|  15 | `test_the_encoder_refuses_a_short_buffer`              |   ✅   |             |
 
 </details>
 
@@ -4652,52 +4974,79 @@
 
 ---
 
-## test_iface_bridge_hw - native_iface_bridge_hw - ✅ 8 passed
+## test_iface_bridge_hw - native_iface_bridge_hw - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                              | Status | Description             |
-| --: | :------------------------------------------------ | :----: | :---------------------- |
-|   1 | `test_the_borrow_covers_the_context`              |   ✅   |                         |
-|   2 | `test_publish_walks_the_pure_table`               |   ✅   | the pure table holds it |
-|   3 | `test_a_null_target_is_refused_and_takes_no_slot` |   ✅   |                         |
-|   4 | `test_a_duplicate_port_is_refused`                |   ✅   |                         |
-|   5 | `test_the_protocol_is_part_of_the_key`            |   ✅   |                         |
-|   6 | `test_the_bind_table_fills_at_its_bound`          |   ✅   |                         |
-|   7 | `test_reset_clears_every_bind_and_every_rule`     |   ✅   |                         |
-|   8 | `test_the_stream_chunk_is_in_the_borrow`          |   ✅   |                         |
+|   # | Test                                                 | Status | Description                                                           |
+| --: | :--------------------------------------------------- | :----: | :-------------------------------------------------------------------- |
+|   1 | `test_the_borrow_covers_the_context`                 |   ✅   |                                                                       |
+|   2 | `test_publish_walks_the_pure_table`                  |   ✅   | the pure table holds it                                               |
+|   3 | `test_a_null_target_is_refused_and_takes_no_slot`    |   ✅   |                                                                       |
+|   4 | `test_a_duplicate_port_is_refused`                   |   ✅   |                                                                       |
+|   5 | `test_the_protocol_is_part_of_the_key`               |   ✅   |                                                                       |
+|   6 | `test_the_bind_table_fills_at_its_bound`             |   ✅   |                                                                       |
+|   7 | `test_reset_clears_every_bind_and_every_rule`        |   ✅   |                                                                       |
+|   8 | `test_the_stream_chunk_is_in_the_borrow`             |   ✅   |                                                                       |
+|   9 | `test_an_i2c_frame_writes_then_reads_the_part`       |   ✅   | A poll of a TRANSACTION connection moves nothing.                     |
+|  10 | `test_each_half_of_an_i2c_frame_is_optional`         |   ✅   |                                                                       |
+|  11 | `test_an_spi_frame_is_a_write_then_a_read`           |   ✅   |                                                                       |
+|  12 | `test_a_short_uart_reply_is_filled_with_zeros`       |   ✅   |                                                                       |
+|  13 | `test_a_partial_frame_waits_for_its_bytes`           |   ✅   |                                                                       |
+|  14 | `test_a_frame_past_the_cap_closes_the_connection`    |   ✅   |                                                                       |
+|  15 | `test_a_bus_fault_closes_the_connection`             |   ✅   |                                                                       |
+|  16 | `test_a_stream_target_pipes_both_ways`               |   ✅   | A read that fails moves nothing, and the bytes stay in the UART ring. |
+|  17 | `test_a_listener_with_no_rule_closes_the_connection` |   ✅   |                                                                       |
+|  18 | `test_a_closed_connection_leaves_the_rule_in_place`  |   ✅   |                                                                       |
 
 </details>
 
 ---
 
-## test_ikev2 - native_ikev2 - ✅ 19 passed
+## test_ikev2 - native_ikev2 - ✅ 36 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                       | Status | Description                                                                                                                |
-| --: | :----------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc7296_ike_header_layout`           |   ✅   | The same octets read back give the same header.                                                                            |
-|   2 | `test_length_is_patched_in_place`          |   ✅   |                                                                                                                            |
-|   3 | `test_rfc7296_generic_payload_header`      |   ✅   | A payload with an empty body is still four octets long.                                                                    |
-|   4 | `test_payload_chain_is_walked_forward`     |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
-|   5 | `test_payload_chain_rejects_bad_lengths`   |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
-|   6 | `test_rfc7296_sa_proposal_transform_tree`  |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
-|   7 | `test_sa_proposal_with_an_spi`             |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
-|   8 | `test_rfc7296_ke_payload`                  |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
-|   9 | `test_rfc7296_nonce_id_and_auth_payloads`  |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
-|  10 | `test_rfc7296_notify_payload`              |   ✅   | A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.                                       |
-|  11 | `test_rfc7296_delete_payload`              |   ✅   | Deleting the IKE SA itself names no SPI (sec 3.11).                                                                        |
-|  12 | `test_rfc7296_traffic_selectors`           |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
-|  13 | `test_rfc7296_configuration_payload`       |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
-|  14 | `test_rfc5282_sk_payload_envelope`         |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
-|  15 | `test_rfc7748_curve25519_key_exchange`     |   ✅   | Alice's private key, a                                                                                                     |
-|  16 | `test_dh_refuses_other_groups_and_lengths` |   ✅   |                                                                                                                            |
-|  17 | `test_rfc7296_suite_key_lengths`           |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
-|  18 | `test_rfc7296_prf_plus_is_one_stream`      |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
-|  19 | `test_rfc7296_stateless_cookie`            |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|   # | Test                                                                 | Status | Description                                                                                                                |
+| --: | :------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc7296_ike_header_layout`                                     |   ✅   | The same octets read back give the same header.                                                                            |
+|   2 | `test_length_is_patched_in_place`                                    |   ✅   |                                                                                                                            |
+|   3 | `test_rfc7296_generic_payload_header`                                |   ✅   | A payload with an empty body is still four octets long.                                                                    |
+|   4 | `test_payload_chain_is_walked_forward`                               |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
+|   5 | `test_payload_chain_rejects_bad_lengths`                             |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
+|   6 | `test_rfc7296_sa_proposal_transform_tree`                            |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
+|   7 | `test_sa_proposal_with_an_spi`                                       |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
+|   8 | `test_rfc7296_ke_payload`                                            |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
+|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                            |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
+|  10 | `test_rfc7296_notify_payload`                                        |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
+|  11 | `test_rfc7296_delete_payload`                                        |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
+|  12 | `test_rfc7296_traffic_selectors`                                     |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
+|  13 | `test_rfc7296_configuration_payload`                                 |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
+|  14 | `test_rfc5282_sk_payload_envelope`                                   |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
+|  15 | `test_rfc7748_curve25519_key_exchange`                               |   ✅   | Alice's private key, a                                                                                                     |
+|  16 | `test_dh_refuses_other_groups_and_lengths`                           |   ✅   |                                                                                                                            |
+|  17 | `test_rfc7296_suite_key_lengths`                                     |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
+|  18 | `test_rfc7296_prf_plus_is_one_stream`                                |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
+|  19 | `test_rfc7296_stateless_cookie`                                      |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`     |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
+|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`      |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
+|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder` |   ✅   |                                                                                                                            |
+|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator` |   ✅   |                                                                                                                            |
+|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`         |   ✅   |                                                                                                                            |
+|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`              |   ✅   |                                                                                                                            |
+|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                      |   ✅   |                                                                                                                            |
+|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                   |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
+|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`    |   ✅   | The new SK_d is not the old one.                                                                                           |
+|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                     |   ✅   |                                                                                                                            |
+|  30 | `test_rfc7383_fragment_counters_are_checked`                         |   ✅   |                                                                                                                            |
+|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                  |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
+|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                |   ✅   |                                                                                                                            |
+|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
+|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`         |   ✅   |                                                                                                                            |
+|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`           |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
+|  36 | `test_rfc7296_certificate_payload_layout`                            |   ✅   |                                                                                                                            |
 
 </details>
 
@@ -4722,32 +5071,49 @@
 
 ---
 
-## test_ikev2 - native_ikev2_rfc7296 - ✅ 19 passed
+## test_ikev2 - native_ikev2_rfc7296 - ✅ 36 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                       | Status | Description                                                                                                                |
-| --: | :----------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc7296_ike_header_layout`           |   ✅   | The same octets read back give the same header.                                                                            |
-|   2 | `test_length_is_patched_in_place`          |   ✅   |                                                                                                                            |
-|   3 | `test_rfc7296_generic_payload_header`      |   ✅   | A payload with an empty body is still four octets long.                                                                    |
-|   4 | `test_payload_chain_is_walked_forward`     |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
-|   5 | `test_payload_chain_rejects_bad_lengths`   |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
-|   6 | `test_rfc7296_sa_proposal_transform_tree`  |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
-|   7 | `test_sa_proposal_with_an_spi`             |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
-|   8 | `test_rfc7296_ke_payload`                  |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
-|   9 | `test_rfc7296_nonce_id_and_auth_payloads`  |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
-|  10 | `test_rfc7296_notify_payload`              |   ✅   | A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.                                       |
-|  11 | `test_rfc7296_delete_payload`              |   ✅   | Deleting the IKE SA itself names no SPI (sec 3.11).                                                                        |
-|  12 | `test_rfc7296_traffic_selectors`           |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
-|  13 | `test_rfc7296_configuration_payload`       |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
-|  14 | `test_rfc5282_sk_payload_envelope`         |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
-|  15 | `test_rfc7748_curve25519_key_exchange`     |   ✅   | Alice's private key, a                                                                                                     |
-|  16 | `test_dh_refuses_other_groups_and_lengths` |   ✅   |                                                                                                                            |
-|  17 | `test_rfc7296_suite_key_lengths`           |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
-|  18 | `test_rfc7296_prf_plus_is_one_stream`      |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
-|  19 | `test_rfc7296_stateless_cookie`            |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|   # | Test                                                                 | Status | Description                                                                                                                |
+| --: | :------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc7296_ike_header_layout`                                     |   ✅   | The same octets read back give the same header.                                                                            |
+|   2 | `test_length_is_patched_in_place`                                    |   ✅   |                                                                                                                            |
+|   3 | `test_rfc7296_generic_payload_header`                                |   ✅   | A payload with an empty body is still four octets long.                                                                    |
+|   4 | `test_payload_chain_is_walked_forward`                               |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
+|   5 | `test_payload_chain_rejects_bad_lengths`                             |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
+|   6 | `test_rfc7296_sa_proposal_transform_tree`                            |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
+|   7 | `test_sa_proposal_with_an_spi`                                       |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
+|   8 | `test_rfc7296_ke_payload`                                            |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
+|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                            |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
+|  10 | `test_rfc7296_notify_payload`                                        |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
+|  11 | `test_rfc7296_delete_payload`                                        |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
+|  12 | `test_rfc7296_traffic_selectors`                                     |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
+|  13 | `test_rfc7296_configuration_payload`                                 |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
+|  14 | `test_rfc5282_sk_payload_envelope`                                   |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
+|  15 | `test_rfc7748_curve25519_key_exchange`                               |   ✅   | Alice's private key, a                                                                                                     |
+|  16 | `test_dh_refuses_other_groups_and_lengths`                           |   ✅   |                                                                                                                            |
+|  17 | `test_rfc7296_suite_key_lengths`                                     |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
+|  18 | `test_rfc7296_prf_plus_is_one_stream`                                |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
+|  19 | `test_rfc7296_stateless_cookie`                                      |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`     |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
+|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`      |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
+|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder` |   ✅   |                                                                                                                            |
+|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator` |   ✅   |                                                                                                                            |
+|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`         |   ✅   |                                                                                                                            |
+|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`              |   ✅   |                                                                                                                            |
+|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                      |   ✅   |                                                                                                                            |
+|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                   |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
+|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`    |   ✅   | The new SK_d is not the old one.                                                                                           |
+|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                     |   ✅   |                                                                                                                            |
+|  30 | `test_rfc7383_fragment_counters_are_checked`                         |   ✅   |                                                                                                                            |
+|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                  |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
+|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                |   ✅   |                                                                                                                            |
+|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
+|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`         |   ✅   |                                                                                                                            |
+|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`           |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
+|  36 | `test_rfc7296_certificate_payload_layout`                            |   ✅   |                                                                                                                            |
 
 </details>
 
@@ -5090,7 +5456,7 @@
 
 ---
 
-## test_ld2410 - native_ld2410 - ✅ 14 passed
+## test_ld2410 - native_ld2410 - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5101,7 +5467,7 @@
 |   2 | `test_v102_frame_lengths`                                  |   ✅   |                                                                                       |
 |   3 | `test_v102_target_state_drives_presence_and_distance`      |   ✅   | Both targets present: the sensor tracks the moving target.                            |
 |   4 | `test_malformed_report_frames_are_refused`                 |   ✅   |                                                                                       |
-|   5 | `test_stream_resyncs_past_noise_and_reports_once`          |   ✅   | The stream is back in sync for the next frame, including a different frame kind.      |
+|   5 | `test_stream_resyncs_past_noise_and_reports_once`          |   ✅   | The stream is back in sync for the next frame, also for a different frame kind.       |
 |   6 | `test_stream_handles_a_partial_header_before_the_real_one` |   ✅   |                                                                                       |
 |   7 | `test_stream_drops_an_absurd_length_and_recovers`          |   ✅   |                                                                                       |
 |   8 | `test_stream_drops_a_bad_frame_and_keeps_going`            |   ✅   |                                                                                       |
@@ -5111,12 +5477,14 @@
 |  12 | `test_v102_published_ack_frames`                           |   ✅   | 2.2.1 enable-configuration ACK: status 0, protocol version 0x0001, buffer size 0x0040 |
 |  13 | `test_get_mac_ack_yields_the_address`                      |   ✅   | A failed get-MAC, a different command word, and a short payload all yield nothing.    |
 |  14 | `test_malformed_ack_frames_are_refused`                    |   ✅   | A report frame is not an ACK: the two envelopes never accept each other's frames.     |
+|  15 | `test_poll_takes_report_frames_off_the_uart`               |   ✅   |                                                                                       |
+|  16 | `test_set_engineering_and_restart_send_three_frames`       |   ✅   | A write that the UART does not take fails the change.                                 |
 
 </details>
 
 ---
 
-## test_ld2410 - native_ld2410_nobus - ✅ 14 passed
+## test_ld2410 - native_ld2410_nobus - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5127,7 +5495,7 @@
 |   2 | `test_v102_frame_lengths`                                  |   ✅   |                                                                                       |
 |   3 | `test_v102_target_state_drives_presence_and_distance`      |   ✅   | Both targets present: the sensor tracks the moving target.                            |
 |   4 | `test_malformed_report_frames_are_refused`                 |   ✅   |                                                                                       |
-|   5 | `test_stream_resyncs_past_noise_and_reports_once`          |   ✅   | The stream is back in sync for the next frame, including a different frame kind.      |
+|   5 | `test_stream_resyncs_past_noise_and_reports_once`          |   ✅   | The stream is back in sync for the next frame, also for a different frame kind.       |
 |   6 | `test_stream_handles_a_partial_header_before_the_real_one` |   ✅   |                                                                                       |
 |   7 | `test_stream_drops_an_absurd_length_and_recovers`          |   ✅   |                                                                                       |
 |   8 | `test_stream_drops_a_bad_frame_and_keeps_going`            |   ✅   |                                                                                       |
@@ -5137,26 +5505,35 @@
 |  12 | `test_v102_published_ack_frames`                           |   ✅   | 2.2.1 enable-configuration ACK: status 0, protocol version 0x0001, buffer size 0x0040 |
 |  13 | `test_get_mac_ack_yields_the_address`                      |   ✅   | A failed get-MAC, a different command word, and a short payload all yield nothing.    |
 |  14 | `test_malformed_ack_frames_are_refused`                    |   ✅   | A report frame is not an ACK: the two envelopes never accept each other's frames.     |
+|  15 | `test_poll_takes_report_frames_off_the_uart`               |   ✅   |                                                                                       |
+|  16 | `test_set_engineering_and_restart_send_three_frames`       |   ✅   | A write that the UART does not take fails the change.                                 |
 
 </details>
 
 ---
 
-## test_ldc1614 - native_ldc1614 - ✅ 8 passed
+## test_ldc1614 - native_ldc1614 - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                        | Status | Description                                                                                |
-| --: | :---------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------- |
-|   1 | `test_datasheet_register_map`                               |   ✅   |                                                                                            |
-|   2 | `test_datasheet_register_ids_and_data_layout`               |   ✅   | every flag set over a 12-bit field of 0x123: the data is the field alone.                  |
-|   3 | `test_range_sentinels_round_trip`                           |   ✅   | the flags above a full-scale field do not push the result past 28 bits.                    |
-|   4 | `test_equation4_sensor_frequency`                           |   ✅   | under-range data is zero frequency, whatever the reference.                                |
-|   5 | `test_build_config_writes_the_datasheet_registers_in_order` |   ✅   | the two caller-supplied counts land big-endian, the way a 16-bit register write is framed. |
-|   6 | `test_build_config_honors_the_reserved_fields`              |   ✅   | equation 4 only holds at divider 1.                                                        |
-|   7 | `test_build_config_refuses_a_short_buffer`                  |   ✅   |                                                                                            |
-|   8 | `test_build_config_refuses_a_null_buffer`                   |   ✅   |                                                                                            |
+|   # | Test                                                           | Status | Description                                                                                 |
+| --: | :------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------ |
+|   1 | `test_datasheet_register_map`                                  |   ✅   |                                                                                             |
+|   2 | `test_datasheet_register_ids_and_data_layout`                  |   ✅   | every flag set over a 12-bit field of 0x123: the data is the field alone.                   |
+|   3 | `test_range_sentinels_round_trip`                              |   ✅   | the flags above a full-scale field do not push the result past 28 bits.                     |
+|   4 | `test_equation4_sensor_frequency`                              |   ✅   | under-range data is zero frequency, whatever the reference.                                 |
+|   5 | `test_build_config_writes_the_datasheet_registers_in_order`    |   ✅   | the two caller-supplied counts land big-endian, as in the frame of a 16-bit register write. |
+|   6 | `test_build_config_honors_the_reserved_fields`                 |   ✅   | equation 4 only holds at divider 1.                                                         |
+|   7 | `test_build_config_refuses_a_short_buffer`                     |   ✅   |                                                                                             |
+|   8 | `test_build_config_refuses_a_null_buffer`                      |   ✅   |                                                                                             |
+|   9 | `test_begin_refuses_a_part_that_is_not_an_ldc1614`             |   ✅   |                                                                                             |
+|  10 | `test_begin_leaves_the_part_configured_and_converting`         |   ✅   | the last transfer of the sequence is the write of CONFIG                                    |
+|  11 | `test_a_conversion_reads_back_whole_and_the_flags_stay_out`    |   ✅   |                                                                                             |
+|  12 | `test_nothing_converts_while_the_part_is_asleep`               |   ✅   |                                                                                             |
+|  13 | `test_begin_sends_later_transfers_to_the_address_it_was_given` |   ✅   |                                                                                             |
+|  14 | `test_a_refused_transfer_fails_begin`                          |   ✅   |                                                                                             |
+|  15 | `test_read_ch0_fails_closed`                                   |   ✅   |                                                                                             |
 
 </details>
 
@@ -5411,7 +5788,7 @@
 
 ---
 
-## test_mdns_adaptive - native_mdns_adaptive - ✅ 10 passed
+## test_mdns_adaptive - native_mdns_adaptive - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5428,6 +5805,11 @@
 |   8 | `test_the_sampling_window_reports_the_frames_it_counted`   |   ✅   | 700 - 500 = 200 frames in the window that just closed.                                                          |
 |   9 | `test_the_sampling_window_is_wrap_safe`                    |   ✅   | The frame counter wraps inside the window: 0x20 - 0xFFFFFFF0 = 0x30 frames.                                     |
 |  10 | `test_null_handles_are_refused`                            |   ✅   |                                                                                                                 |
+|  11 | `test_begin_needs_a_config_and_a_station_on_a_channel`     |   ✅   |                                                                                                                 |
+|  12 | `test_a_tick_samples_the_air_and_moves_the_interval`       |   ✅   |                                                                                                                 |
+|  13 | `test_a_lower_ceiling_of_the_caller_holds_the_backoff`     |   ✅   |                                                                                                                 |
+|  14 | `test_a_tick_announces_each_interval_and_follows_a_roam`   |   ✅   |                                                                                                                 |
+|  15 | `test_end_stops_the_capture_and_the_schedule`              |   ✅   |                                                                                                                 |
 
 </details>
 
@@ -5571,27 +5953,37 @@
 
 ---
 
-## test_modbus - native_modbus - ✅ 14 passed
+## test_modbus - native_modbus - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                 | Status | Description                                                                                   |
-| --: | :--------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------- |
-|   1 | `test_map_published_pdu_examples`                    |   ✅   | section 6.1, "read discrete outputs 20-38": start 0013h, quantity 0013h.                      |
-|   2 | `test_unsupported_function_returns_illegal_function` |   ✅   |                                                                                               |
-|   3 | `test_quantity_bounds`                               |   ✅   | the top of the spec's range is never a data-value problem.                                    |
-|   4 | `test_address_plus_quantity_boundary`                |   ✅   |                                                                                               |
-|   5 | `test_write_single_coil_value_is_ff00_or_0000`       |   ✅   |                                                                                               |
-|   6 | `test_write_multiple_byte_count_must_match_quantity` |   ✅   | and the declared byte count must actually be present in the PDU                               |
-|   7 | `test_write_multiple_quantity_limits`                |   ✅   |                                                                                               |
-|   8 | `test_mask_write_register`                           |   ✅   |                                                                                               |
-|   9 | `test_read_write_multiple_registers`                 |   ✅   | a transaction with an overlap reads what the write in the same PDU just put there             |
-|  10 | `test_mbap_header_validation`                        |   ✅   | Read Holding Registers, address 0, one register: MBAP Length 0006h = unit id + a 5-octet PDU. |
-|  11 | `test_write_callback_reports_each_write`             |   ✅   | a read fires nothing, and a rejected write fires nothing                                      |
-|  12 | `test_data_model_bounds_and_reset`                   |   ✅   |                                                                                               |
-|  13 | `test_rtu_frame_round_trip`                          |   ✅   |                                                                                               |
-|  14 | `test_rtu_crc_address_and_broadcast`                 |   ✅   |                                                                                               |
+|   # | Test                                                         | Status | Description                                                                                   |
+| --: | :----------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------- |
+|   1 | `test_map_published_pdu_examples`                            |   ✅   | section 6.1, "read discrete outputs 20-38": start 0013h, quantity 0013h.                      |
+|   2 | `test_unsupported_function_returns_illegal_function`         |   ✅   |                                                                                               |
+|   3 | `test_quantity_bounds`                                       |   ✅   | the top of the spec's range is never a data-value problem.                                    |
+|   4 | `test_address_plus_quantity_boundary`                        |   ✅   |                                                                                               |
+|   5 | `test_write_single_coil_value_is_ff00_or_0000`               |   ✅   |                                                                                               |
+|   6 | `test_write_multiple_byte_count_must_match_quantity`         |   ✅   | and the declared byte count must actually be present in the PDU                               |
+|   7 | `test_write_multiple_quantity_limits`                        |   ✅   |                                                                                               |
+|   8 | `test_mask_write_register`                                   |   ✅   |                                                                                               |
+|   9 | `test_read_write_multiple_registers`                         |   ✅   | a transaction with an overlap reads what the write in the same PDU just put there             |
+|  10 | `test_mbap_header_validation`                                |   ✅   | Read Holding Registers, address 0, one register: MBAP Length 0006h = unit id + a 5-octet PDU. |
+|  11 | `test_write_callback_reports_each_write`                     |   ✅   | a read fires nothing, and a rejected write fires nothing                                      |
+|  12 | `test_data_model_bounds_and_reset`                           |   ✅   |                                                                                               |
+|  13 | `test_rtu_frame_round_trip`                                  |   ✅   |                                                                                               |
+|  14 | `test_rtu_crc_address_and_broadcast`                         |   ✅   |                                                                                               |
+|  15 | `test_rtu_refuses_a_short_frame_or_a_short_buffer`           |   ✅   | An echo of FC6 needs 5 bytes, and a buffer of 7 leaves 4 after the address and the CRC.       |
+|  16 | `test_a_short_pdu_is_an_illegal_data_value`                  |   ✅   |                                                                                               |
+|  17 | `test_a_single_write_past_the_table_is_an_illegal_address`   |   ✅   |                                                                                               |
+|  18 | `test_a_multiple_write_past_the_table_is_an_illegal_address` |   ✅   |                                                                                               |
+|  19 | `test_the_input_getters_read_the_table`                      |   ✅   |                                                                                               |
+|  20 | `test_write_callback_reports_the_other_writes`               |   ✅   |                                                                                               |
+|  21 | `test_a_response_that_does_not_fit_changes_no_state`         |   ✅   | 1 byte for the PDU holds not even an exception.                                               |
+|  22 | `test_modbus_tcp_answers_each_request_of_a_segment`          |   ✅   |                                                                                               |
+|  23 | `test_modbus_tcp_waits_for_the_rest_of_a_request`            |   ✅   |                                                                                               |
+|  24 | `test_modbus_tcp_closes_a_connection_that_is_not_modbus`     |   ✅   |                                                                                               |
 
 </details>
 
@@ -5723,28 +6115,32 @@
 
 ---
 
-## test_msgpack - native_msgpack_wire - ✅ 15 passed
+## test_msgpack - native_msgpack_wire - ✅ 19 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                      | Status | Description                                                                      |
-| --: | :---------------------------------------- | :----: | :------------------------------------------------------------------------------- |
-|   1 | `test_spec_first_byte_table`              |   ✅   | positive fixint stores a 7-bit unsigned integer.                                 |
-|   2 | `test_spec_float32`                       |   ✅   |                                                                                  |
-|   3 | `test_label_is_the_numeric_spelling`      |   ✅   |                                                                                  |
-|   4 | `test_peek_maps_first_byte_to_type`       |   ✅   |                                                                                  |
-|   5 | `test_never_used_and_ext_are_invalid`     |   ✅   | an empty region has nothing to name either                                       |
-|   6 | `test_decode_int_widths`                  |   ✅   | the int reader also accepts the uint family, since those values are integers too |
-|   7 | `test_decode_str_and_bin_alias_the_input` |   ✅   |                                                                                  |
-|   8 | `test_str_and_bin_families_do_not_cross`  |   ✅   |                                                                                  |
-|   9 | `test_decode_nil_bool_float`              |   ✅   | float 64: 1.5 is sign 0, biased exponent 1023 = 0x3ff, mantissa 0x8000000000000  |
-|  10 | `test_map_round_trip`                     |   ✅   |                                                                                  |
-|  11 | `test_array_16_round_trip`                |   ✅   |                                                                                  |
-|  12 | `test_truncated_input_fails_closed`       |   ✅   |                                                                                  |
-|  13 | `test_error_is_sticky`                    |   ✅   |                                                                                  |
-|  14 | `test_overflow_reports_the_size_needed`   |   ✅   | produced() carries the overflow as its read side's error                         |
-|  15 | `test_null_string_is_empty`               |   ✅   |                                                                                  |
+|   # | Test                                             | Status | Description                                                                      |
+| --: | :----------------------------------------------- | :----: | :------------------------------------------------------------------------------- |
+|   1 | `test_spec_first_byte_table`                     |   ✅   | positive fixint stores a 7-bit unsigned integer.                                 |
+|   2 | `test_spec_float32`                              |   ✅   |                                                                                  |
+|   3 | `test_label_is_the_numeric_spelling`             |   ✅   |                                                                                  |
+|   4 | `test_peek_maps_first_byte_to_type`              |   ✅   |                                                                                  |
+|   5 | `test_never_used_and_ext_are_invalid`            |   ✅   | an empty region has nothing to name either                                       |
+|   6 | `test_decode_int_widths`                         |   ✅   | the int reader also accepts the uint family, since those values are integers too |
+|   7 | `test_decode_str_and_bin_alias_the_input`        |   ✅   |                                                                                  |
+|   8 | `test_str_and_bin_families_do_not_cross`         |   ✅   |                                                                                  |
+|   9 | `test_decode_nil_bool_float`                     |   ✅   | float 64: 1.5 is sign 0, biased exponent 1023 = 0x3ff, mantissa 0x8000000000000  |
+|  10 | `test_map_round_trip`                            |   ✅   |                                                                                  |
+|  11 | `test_array_16_round_trip`                       |   ✅   |                                                                                  |
+|  12 | `test_truncated_input_fails_closed`              |   ✅   |                                                                                  |
+|  13 | `test_error_is_sticky`                           |   ✅   |                                                                                  |
+|  14 | `test_overflow_reports_the_size_needed`          |   ✅   | produced() carries the overflow as its read side's error                         |
+|  15 | `test_null_string_is_empty`                      |   ✅   |                                                                                  |
+|  16 | `test_spec_str_and_bin_16_and_32`                |   ✅   |                                                                                  |
+|  17 | `test_spec_array_and_map_32`                     |   ✅   |                                                                                  |
+|  18 | `test_decode_int_takes_every_width`              |   ✅   |                                                                                  |
+|  19 | `test_each_reader_refuses_what_it_does_not_hold` |   ✅   |                                                                                  |
 
 </details>
 
@@ -6681,7 +7077,7 @@
 
 ---
 
-## test_pmbus - native_pmbus - ✅ 11 passed
+## test_pmbus - native_pmbus - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6694,11 +7090,20 @@
 |   4 | `test_linear11_round_trip_keeps_the_mantissa_resolution` |   ✅   | exactly representable values come back exactly: 12 = 768 * 2^-6 is one of them.            |
 |   5 | `test_vout_mode_selector`                                |   ✅   |                                                                                            |
 |   6 | `test_vout_mode_exponent`                                |   ✅   | the Mode bits above it are not part of the exponent                                        |
-|   7 | `test_ulinear16_decode`                                  |   ✅   | section 8.1.1 restricts ULINEAR16 to positive values.                                      |
+|   7 | `test_ulinear16_decode`                                  |   ✅   | section 8.1.1 limits ULINEAR16 to positive values.                                         |
 |   8 | `test_ulinear16_round_trip`                              |   ✅   | 1.0 V at 2^-9 is exactly mantissa 512                                                      |
 |   9 | `test_direct_format`                                     |   ✅   | Y is two's complement.                                                                     |
-|  10 | `test_status_byte_bits`                                  |   ✅   | the eight are distinct single bits covering the byte                                       |
+|  10 | `test_status_byte_bits`                                  |   ✅   | the eight are different single bits, and together they fill the byte                       |
 |  11 | `test_command_codes`                                     |   ✅   |                                                                                            |
+|  12 | `test_ulinear16_refuses_a_value_past_the_range`          |   ✅   |                                                                                            |
+|  13 | `test_ulinear16_encode_bounds`                           |   ✅   |                                                                                            |
+|  14 | `test_direct_refuses_a_value_past_the_range`             |   ✅   |                                                                                            |
+|  15 | `test_page_and_vout_mode_go_over_the_bus`                |   ✅   |                                                                                            |
+|  16 | `test_read_linear11_decodes_the_word_of_the_part`        |   ✅   | A part that does not acknowledge gives no reading.                                         |
+|  17 | `test_read_linear16_decodes_at_the_exponent_of_the_part` |   ✅   | A part that does not acknowledge gives no reading.                                         |
+|  18 | `test_write_linear16_commands_the_output_voltage`        |   ✅   |                                                                                            |
+|  19 | `test_status_and_clear_faults_go_over_the_bus`           |   ✅   |                                                                                            |
+|  20 | `test_read_mfr_string_reads_the_block_of_the_part`       |   ✅   |                                                                                            |
 
 </details>
 
@@ -7145,30 +7550,36 @@
 
 ---
 
-## test_provisioning - native_prov - ✅ 17 passed
+## test_provisioning - native_prov - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                       | Status | Description |
-| --: | :--------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_specs_own_worked_escapes`                        |   ✅   |             |
-|   2 | `test_plus_decodes_to_a_space`                             |   ✅   |             |
-|   3 | `test_a_triplet_is_the_octets_numeric_value`               |   ✅   |             |
-|   4 | `test_hex_digit_case_is_equivalent`                        |   ✅   |             |
-|   5 | `test_pairs_are_separated_by_ampersand`                    |   ✅   |             |
-|   6 | `test_an_empty_value_is_still_a_present_field`             |   ✅   |             |
-|   7 | `test_a_name_matches_only_a_whole_field`                   |   ✅   |             |
-|   8 | `test_an_incomplete_triplet_is_not_decoded`                |   ✅   |             |
-|   9 | `test_the_value_is_bounded_and_terminated`                 |   ✅   |             |
-|  10 | `test_null_arguments_and_zero_capacity_are_refused`        |   ✅   |             |
-|  11 | `test_an_empty_credential_store_reports_nothing`           |   ✅   |             |
-|  12 | `test_load_writes_only_the_destinations_it_was_given`      |   ✅   |             |
-|  13 | `test_saved_credentials_load_back`                         |   ✅   |             |
-|  14 | `test_an_ssid_without_a_passphrase_still_loads`            |   ✅   |             |
-|  15 | `test_clear_takes_the_credentials_away`                    |   ✅   |             |
-|  16 | `test_begin_raises_the_softap_under_the_name_it_was_given` |   ✅   |             |
-|  17 | `test_begin_binds_the_catch_all_dns_on_port_53`            |   ✅   |             |
+|   # | Test                                                                | Status | Description                                            |
+| --: | :------------------------------------------------------------------ | :----: | :----------------------------------------------------- |
+|   1 | `test_the_specs_own_worked_escapes`                                 |   ✅   |                                                        |
+|   2 | `test_plus_decodes_to_a_space`                                      |   ✅   |                                                        |
+|   3 | `test_a_triplet_is_the_octets_numeric_value`                        |   ✅   |                                                        |
+|   4 | `test_hex_digit_case_is_equivalent`                                 |   ✅   |                                                        |
+|   5 | `test_pairs_are_separated_by_ampersand`                             |   ✅   |                                                        |
+|   6 | `test_an_empty_value_is_still_a_present_field`                      |   ✅   |                                                        |
+|   7 | `test_a_name_matches_only_a_whole_field`                            |   ✅   |                                                        |
+|   8 | `test_an_incomplete_triplet_is_not_decoded`                         |   ✅   |                                                        |
+|   9 | `test_the_value_is_bounded_and_terminated`                          |   ✅   |                                                        |
+|  10 | `test_null_arguments_and_zero_capacity_are_refused`                 |   ✅   |                                                        |
+|  11 | `test_an_empty_credential_store_reports_nothing`                    |   ✅   |                                                        |
+|  12 | `test_load_writes_only_the_destinations_it_was_given`               |   ✅   |                                                        |
+|  13 | `test_saved_credentials_load_back`                                  |   ✅   |                                                        |
+|  14 | `test_an_ssid_without_a_passphrase_still_loads`                     |   ✅   |                                                        |
+|  15 | `test_clear_takes_the_credentials_away`                             |   ✅   |                                                        |
+|  16 | `test_begin_raises_the_softap_under_the_name_it_was_given`          |   ✅   |                                                        |
+|  17 | `test_begin_binds_the_catch_all_dns_on_port_53`                     |   ✅   |                                                        |
+|  18 | `test_the_catch_all_dns_answers_every_name_with_the_softap_address` |   ✅   | RFC 1035 sec 4.1.1: the response copies RD.            |
+|  19 | `test_an_unstamped_portal_answers_with_the_softap_default`          |   ✅   |                                                        |
+|  20 | `test_a_query_the_portal_cannot_answer_gets_no_reply`               |   ✅   | A question of five labels of 55 octets has 285 octets. |
+|  21 | `test_any_path_gets_the_form`                                       |   ✅   |                                                        |
+|  22 | `test_save_stores_the_credentials_and_restarts`                     |   ✅   |                                                        |
+|  23 | `test_save_without_an_ssid_is_refused`                              |   ✅   |                                                        |
 
 </details>
 
@@ -7709,23 +8120,30 @@
 
 ---
 
-## test_relay_listener - native_relay_listener - ✅ 10 passed
+## test_relay_listener - native_relay_listener - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                   | Status | Description                              |
-| --: | :----------------------------------------------------- | :----: | :--------------------------------------- |
-|   1 | `test_the_borrow_covers_the_context`                   |   ✅   |                                          |
-|   2 | `test_publish_binds_a_listener_to_an_origin`           |   ✅   |                                          |
-|   3 | `test_lookup_of_an_unpublished_listener_finds_nothing` |   ✅   |                                          |
-|   4 | `test_a_bad_origin_host_is_refused_and_takes_no_slot`  |   ✅   |                                          |
-|   5 | `test_the_host_length_boundary`                        |   ✅   |                                          |
-|   6 | `test_the_table_fills_at_its_bound_and_then_refuses`   |   ✅   |                                          |
-|   7 | `test_reset_returns_the_table_to_empty`                |   ✅   |                                          |
-|   8 | `test_the_bridge_allocator_hands_out_each_slot_once`   |   ✅   |                                          |
-|   9 | `test_a_bridge_is_found_by_its_connection_slot`        |   ✅   |                                          |
-|  10 | `test_each_publish_takes_its_own_slot`                 |   ✅   | the lookup answers with the first match. |
+|   # | Test                                                          | Status | Description                                        |
+| --: | :------------------------------------------------------------ | :----: | :------------------------------------------------- |
+|   1 | `test_the_borrow_covers_the_context`                          |   ✅   |                                                    |
+|   2 | `test_publish_binds_a_listener_to_an_origin`                  |   ✅   |                                                    |
+|   3 | `test_lookup_of_an_unpublished_listener_finds_nothing`        |   ✅   |                                                    |
+|   4 | `test_a_bad_origin_host_is_refused_and_takes_no_slot`         |   ✅   |                                                    |
+|   5 | `test_the_host_length_boundary`                               |   ✅   |                                                    |
+|   6 | `test_the_table_fills_at_its_bound_and_then_refuses`          |   ✅   |                                                    |
+|   7 | `test_reset_returns_the_table_to_empty`                       |   ✅   |                                                    |
+|   8 | `test_the_bridge_allocator_hands_out_each_slot_once`          |   ✅   |                                                    |
+|   9 | `test_a_bridge_is_found_by_its_connection_slot`               |   ✅   |                                                    |
+|  10 | `test_each_publish_takes_its_own_slot`                        |   ✅   | the lookup answers with the first match.           |
+|  11 | `test_a_relayed_connection_carries_bytes_both_ways`           |   ✅   |                                                    |
+|  12 | `test_the_close_of_the_origin_ends_the_bridge`                |   ✅   |                                                    |
+|  13 | `test_the_close_of_the_client_ends_the_bridge`                |   ✅   |                                                    |
+|  14 | `test_a_listener_with_no_origin_closes_the_connection`        |   ✅   |                                                    |
+|  15 | `test_an_origin_by_name_waits_for_its_query`                  |   ✅   |                                                    |
+|  16 | `test_a_dial_with_no_free_client_entry_closes_the_connection` |   ✅   | Data for a connection with no bridge does nothing. |
+|  17 | `test_a_full_bridge_table_closes_the_connection`              |   ✅   |                                                    |
 
 </details>
 
@@ -9552,7 +9970,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 58 passed
+## test_connection - native_ssh - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9563,7 +9981,7 @@
 |   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
 |   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
 |   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | Spending against it decrements exactly, with no borrow off the top of the field.                                                 |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
 |   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
 |   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
 |   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
@@ -9613,10 +10031,14 @@
 |  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
 |  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
 |  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  56 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  57 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  58 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
 
 </details>
 
@@ -9708,7 +10130,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 58 passed
+## test_connection - native_ssh_conn - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9719,7 +10141,7 @@
 |   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
 |   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
 |   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | Spending against it decrements exactly, with no borrow off the top of the field.                                                 |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
 |   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
 |   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
 |   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
@@ -9769,10 +10191,14 @@
 |  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
 |  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
 |  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  56 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  57 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  58 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
 
 </details>
 
@@ -9799,6 +10225,30 @@
 |  12 | `test_ecdh_refuses_an_invalid_peer_point`               |   ✅   |             |
 |  13 | `test_sign_verify_round_trip_over_many_keys`            |   ✅   |             |
 |  14 | `test_ecdh_agrees_for_derived_keys`                     |   ✅   |             |
+
+</details>
+
+---
+
+## test_ssh_rsa - native_ssh_rsa - ✅ 12 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                        | Status | Description                                                                                        |
+| --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------- |
+|   1 | `test_no_key_in_nvs_refuses_each_call`                      |   ✅   |                                                                                                    |
+|   2 | `test_a_pkcs8_key_gives_the_modulus_and_the_exponent`       |   ✅   |                                                                                                    |
+|   3 | `test_a_pkcs1_key_gives_the_same_key`                       |   ✅   |                                                                                                    |
+|   4 | `test_the_public_key_blob_is_the_blob_of_ssh_keygen`        |   ✅   |                                                                                                    |
+|   5 | `test_the_blob_refuses_a_short_buffer`                      |   ✅   |                                                                                                    |
+|   6 | `test_rsa_sha2_256_signs_as_openssl_does`                   |   ✅   |                                                                                                    |
+|   7 | `test_rsa_sha2_512_signs_as_openssl_does`                   |   ✅   |                                                                                                    |
+|   8 | `test_the_signature_loads_the_key_when_no_load_ran`         |   ✅   |                                                                                                    |
+|   9 | `test_a_malformed_length_refuses_the_key`                   |   ✅   |                                                                                                    |
+|  10 | `test_a_short_private_key_info_refuses_the_key`             |   ✅   |                                                                                                    |
+|  11 | `test_a_modulus_that_is_absent_or_too_wide_refuses_the_key` |   ✅   |                                                                                                    |
+|  12 | `test_zero_octets_before_the_modulus_give_the_same_modulus` |   ✅   | The PKCS#1 key starts 30 82 04 a2, version 02 01 00, then the modulus 02 82 01 01 00 <256 octets>. |
 
 </details>
 
@@ -9877,6 +10327,27 @@
 |  12 | `test_gf_add_sub_and_inverse`                   |   ✅   |                                                                                           |
 |  13 | `test_gf_cswap`                                 |   ✅   |                                                                                           |
 |  14 | `test_gf_pack_reduces_to_canonical`             |   ✅   | p = 2^255 - 19, little-endian: ed ff ...                                                  |
+
+</details>
+
+---
+
+## test_fe25519 - native_curve25519_kat_hw - ✅ 9 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                     | Status | Description |
+| --: | :------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_d_times_121666_plus_121665_is_zero`                |   ✅   |             |
+|   2 | `test_the_square_of_the_root_of_minus_one_is_minus_one`  |   ✅   |             |
+|   3 | `test_the_inverse_of_d_times_d_is_one`                   |   ✅   |             |
+|   4 | `test_pow2523_keeps_minus_one_and_the_root_of_minus_one` |   ✅   |             |
+|   5 | `test_the_encoding_is_canonical_and_ignores_bit_255`     |   ✅   |             |
+|   6 | `test_the_parity_is_the_low_bit_of_the_encoding`         |   ✅   |             |
+|   7 | `test_the_conditional_swap_exchanges_only_on_one`        |   ✅   |             |
+|   8 | `test_one_reduction_takes_p_away`                        |   ✅   |             |
+|   9 | `test_each_entry_refuses_a_null_operand`                 |   ✅   |             |
 
 </details>
 
@@ -9974,7 +10445,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 58 passed
+## test_connection - native_ssh_flow - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9985,7 +10456,7 @@
 |   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
 |   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
 |   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | Spending against it decrements exactly, with no borrow off the top of the field.                                                 |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
 |   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
 |   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
 |   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
@@ -10035,16 +10506,20 @@
 |  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
 |  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
 |  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  56 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  57 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  58 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 58 passed
+## test_connection - native_ssh_flow_sw - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10055,7 +10530,7 @@
 |   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
 |   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
 |   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | Spending against it decrements exactly, with no borrow off the top of the field.                                                 |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
 |   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
 |   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
 |   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
@@ -10105,16 +10580,20 @@
 |  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
 |  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
 |  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  56 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  57 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  58 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 58 passed
+## test_connection - native_ssh_forward - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10125,7 +10604,7 @@
 |   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
 |   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
 |   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | Spending against it decrements exactly, with no borrow off the top of the field.                                                 |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
 |   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
 |   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
 |   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
@@ -10175,10 +10654,14 @@
 |  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
 |  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ✅   |                                                                                                                                  |
 |  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ✅   |                                                                                                                                  |
-|  55 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  56 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  57 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ✅   |                                                                                                                                  |
-|  58 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ✅   |                                                                                                                                  |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ✅   |                                                                                                                                  |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ✅   |                                                                                                                                  |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ✅   |                                                                                                                                  |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ✅   |                                                                                                                                  |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
 
 </details>
 
@@ -11349,7 +11832,7 @@
 
 ---
 
-## test_idemip_net_ip4 - native_idemip_net_ip4 - ✅ 5 passed
+## test_idemip_net_ip4 - native_idemip_net_ip4 - ✅ 7 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11360,7 +11843,9 @@
 |   2 | `test_a_host_mask_sends_through_the_gateway`                   |   ✅   |             |
 |   3 | `test_an_off_net_directed_broadcast_goes_through_the_gateway`  |   ✅   |             |
 |   4 | `test_the_directed_broadcast_of_the_network_goes_to_each_host` |   ✅   |             |
-|   5 | `test_an_unresolved_hop_draws_one_request`                     |   ✅   |             |
+|   5 | `test_a_datagram_to_the_loopback_address_stays_in_the_host`    |   ✅   |             |
+|   6 | `test_each_address_of_the_loopback_network_stays_in_the_host`  |   ✅   |             |
+|   7 | `test_an_unresolved_hop_draws_one_request`                     |   ✅   |             |
 
 </details>
 
@@ -11991,53 +12476,61 @@
 
 ---
 
-## test_wifi_sniffer - native_radio_wifi_sniffer - ✅ 14 passed
+## test_wifi_sniffer - native_radio_wifi_sniffer - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                        | Status | Description                                                                                       |
-| --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------ |
-|   1 | `test_beacon_mac_header`                                    |   ✅   |                                                                                                   |
-|   2 | `test_frame_control_type_field`                             |   ✅   |                                                                                                   |
-|   3 | `test_frame_control_version_and_subtype`                    |   ✅   |                                                                                                   |
-|   4 | `test_frame_control_flag_bit_positions`                     |   ✅   |                                                                                                   |
-|   5 | `test_truncated_capture_reports_how_many_addresses_it_held` |   ✅   |                                                                                                   |
-|   6 | `test_parse_null_arguments`                                 |   ✅   |                                                                                                   |
-|   7 | `test_stats_tally`                                          |   ✅   |                                                                                                   |
-|   8 | `test_roam_needs_to_clear_the_hysteresis`                   |   ✅   | Zero hysteresis roams on any improvement at all.                                                  |
-|   9 | `test_scan_walks_the_range_and_wraps`                       |   ✅   | A single-channel sweep re-selects the same channel and counts a sweep every hop.                  |
-|  10 | `test_scan_init_clamps_the_range`                           |   ✅   |                                                                                                   |
-|  11 | `test_scan_due_is_rollover_safe`                            |   ✅   | The dwell starts 100 ms before the counter wraps and ends 20 ms after it.                         |
-|  12 | `test_survey_keeps_the_strongest_per_channel`               |   ✅   | The survey drops channels outside [first, first + count), and does not fold them into a neighbor. |
-|  13 | `test_survey_best_excludes_the_current_channel`             |   ✅   | The candidate feeds the roam decision: 6 clears 3 by 10 dB.                                       |
-|  14 | `test_null_state_is_refused`                                |   ✅   |                                                                                                   |
+|   # | Test                                                         | Status | Description                                                                                       |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------ |
+|   1 | `test_beacon_mac_header`                                     |   ✅   |                                                                                                   |
+|   2 | `test_frame_control_type_field`                              |   ✅   |                                                                                                   |
+|   3 | `test_frame_control_version_and_subtype`                     |   ✅   |                                                                                                   |
+|   4 | `test_frame_control_flag_bit_positions`                      |   ✅   |                                                                                                   |
+|   5 | `test_truncated_capture_reports_how_many_addresses_it_held`  |   ✅   |                                                                                                   |
+|   6 | `test_parse_null_arguments`                                  |   ✅   |                                                                                                   |
+|   7 | `test_stats_tally`                                           |   ✅   |                                                                                                   |
+|   8 | `test_roam_needs_to_clear_the_hysteresis`                    |   ✅   | Zero hysteresis roams on any improvement at all.                                                  |
+|   9 | `test_scan_walks_the_range_and_wraps`                        |   ✅   | A single-channel sweep re-selects the same channel and counts a sweep every hop.                  |
+|  10 | `test_scan_init_clamps_the_range`                            |   ✅   |                                                                                                   |
+|  11 | `test_scan_due_is_rollover_safe`                             |   ✅   | The dwell starts 100 ms before the counter wraps and ends 20 ms after it.                         |
+|  12 | `test_survey_keeps_the_strongest_per_channel`                |   ✅   | The survey drops channels outside [first, first + count), and does not fold them into a neighbor. |
+|  13 | `test_survey_best_excludes_the_current_channel`              |   ✅   | The candidate feeds the roam decision: 6 clears 3 by 10 dB.                                       |
+|  14 | `test_null_state_is_refused`                                 |   ✅   |                                                                                                   |
+|  15 | `test_begin_sets_up_the_tables_of_the_sniff`                 |   ✅   |                                                                                                   |
+|  16 | `test_a_frame_of_the_radio_reaches_the_tally_and_the_survey` |   ✅   |                                                                                                   |
+|  17 | `test_a_tick_hops_the_radio_at_the_end_of_the_dwell`         |   ✅   |                                                                                                   |
+|  18 | `test_end_stops_the_radio`                                   |   ✅   |                                                                                                   |
 
 </details>
 
 ---
 
-## test_wifi_sniffer - native_wifi_sniffer_promisc - ✅ 14 passed
+## test_wifi_sniffer - native_wifi_sniffer_promisc - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                        | Status | Description                                                                                       |
-| --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------ |
-|   1 | `test_beacon_mac_header`                                    |   ✅   |                                                                                                   |
-|   2 | `test_frame_control_type_field`                             |   ✅   |                                                                                                   |
-|   3 | `test_frame_control_version_and_subtype`                    |   ✅   |                                                                                                   |
-|   4 | `test_frame_control_flag_bit_positions`                     |   ✅   |                                                                                                   |
-|   5 | `test_truncated_capture_reports_how_many_addresses_it_held` |   ✅   |                                                                                                   |
-|   6 | `test_parse_null_arguments`                                 |   ✅   |                                                                                                   |
-|   7 | `test_stats_tally`                                          |   ✅   |                                                                                                   |
-|   8 | `test_roam_needs_to_clear_the_hysteresis`                   |   ✅   | Zero hysteresis roams on any improvement at all.                                                  |
-|   9 | `test_scan_walks_the_range_and_wraps`                       |   ✅   | A single-channel sweep re-selects the same channel and counts a sweep every hop.                  |
-|  10 | `test_scan_init_clamps_the_range`                           |   ✅   |                                                                                                   |
-|  11 | `test_scan_due_is_rollover_safe`                            |   ✅   | The dwell starts 100 ms before the counter wraps and ends 20 ms after it.                         |
-|  12 | `test_survey_keeps_the_strongest_per_channel`               |   ✅   | The survey drops channels outside [first, first + count), and does not fold them into a neighbor. |
-|  13 | `test_survey_best_excludes_the_current_channel`             |   ✅   | The candidate feeds the roam decision: 6 clears 3 by 10 dB.                                       |
-|  14 | `test_null_state_is_refused`                                |   ✅   |                                                                                                   |
+|   # | Test                                                         | Status | Description                                                                                       |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------ |
+|   1 | `test_beacon_mac_header`                                     |   ✅   |                                                                                                   |
+|   2 | `test_frame_control_type_field`                              |   ✅   |                                                                                                   |
+|   3 | `test_frame_control_version_and_subtype`                     |   ✅   |                                                                                                   |
+|   4 | `test_frame_control_flag_bit_positions`                      |   ✅   |                                                                                                   |
+|   5 | `test_truncated_capture_reports_how_many_addresses_it_held`  |   ✅   |                                                                                                   |
+|   6 | `test_parse_null_arguments`                                  |   ✅   |                                                                                                   |
+|   7 | `test_stats_tally`                                           |   ✅   |                                                                                                   |
+|   8 | `test_roam_needs_to_clear_the_hysteresis`                    |   ✅   | Zero hysteresis roams on any improvement at all.                                                  |
+|   9 | `test_scan_walks_the_range_and_wraps`                        |   ✅   | A single-channel sweep re-selects the same channel and counts a sweep every hop.                  |
+|  10 | `test_scan_init_clamps_the_range`                            |   ✅   |                                                                                                   |
+|  11 | `test_scan_due_is_rollover_safe`                             |   ✅   | The dwell starts 100 ms before the counter wraps and ends 20 ms after it.                         |
+|  12 | `test_survey_keeps_the_strongest_per_channel`                |   ✅   | The survey drops channels outside [first, first + count), and does not fold them into a neighbor. |
+|  13 | `test_survey_best_excludes_the_current_channel`              |   ✅   | The candidate feeds the roam decision: 6 clears 3 by 10 dB.                                       |
+|  14 | `test_null_state_is_refused`                                 |   ✅   |                                                                                                   |
+|  15 | `test_begin_sets_up_the_tables_of_the_sniff`                 |   ✅   |                                                                                                   |
+|  16 | `test_a_frame_of_the_radio_reaches_the_tally_and_the_survey` |   ✅   |                                                                                                   |
+|  17 | `test_a_tick_hops_the_radio_at_the_end_of_the_dwell`         |   ✅   |                                                                                                   |
+|  18 | `test_end_stops_the_radio`                                   |   ✅   |                                                                                                   |
 
 </details>
 
