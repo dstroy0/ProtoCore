@@ -779,6 +779,39 @@
 #ifndef PROTOCORE_RNG_BORROW
 #define PROTOCORE_RNG_BORROW (88 + PROTOCORE_CHACHA20_BORROW)
 #endif
+// The min-entropy of one noise sample in eighths of a bit: the stated one, or 64 where the vendor has no noise source.
+// Then the octet samples that carry @p bits of min-entropy (SP 800-90B sec 3.1, SP 800-90C sec 3.1).
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#define PROTOCORE_ENTROPY_MIN_ENTROPY PROTOCORE_NOISE_SOURCE_MIN_ENTROPY
+#else
+#define PROTOCORE_ENTROPY_MIN_ENTROPY 64
+#endif
+#define PROTOCORE_ENTROPY_SAMPLES(bits)                                                                                \
+    ((8u * (bits) + PROTOCORE_ENTROPY_MIN_ENTROPY - 1u) / PROTOCORE_ENTROPY_MIN_ENTROPY)
+// The place of one entropy request in the borrow of HMAC_DRBG: the 3s/2 = 384 bits of an instantiate (SP 800-90C sec
+// 5.2.1). The known-answer test needs 256 octets of it. The place is a multiple of 8 octets.
+#if PROTOCORE_ENTROPY_SAMPLES(384u) > 256u
+#define PROTOCORE_HMAC_DRBG_SEED_BYTES ((PROTOCORE_ENTROPY_SAMPLES(384u) + 7u) / 8u * 8u)
+#else
+#define PROTOCORE_HMAC_DRBG_SEED_BYTES 256u
+#endif
+// The borrow of HMAC_DRBG, split by offset in hmac_drbg.c. First the two counters and the flags, K and V: 152 octets.
+// Then the place of one entropy request, and the region of HMAC-SHA-512. The span of the program comes from the
+// persistent end of the pool, as the span of rng.c does. Proved by a static_assert in hmac_drbg.c.
+#ifndef PROTOCORE_HMAC_DRBG_BORROW
+#define PROTOCORE_HMAC_DRBG_BORROW (152 + PROTOCORE_HMAC_DRBG_SEED_BYTES + PROTOCORE_HMAC_SHA512_BORROW)
+#endif
+#if PROTOCORE_ENABLE_HMAC_DRBG && !PROTOCORE_ENABLE_HMAC_SHA512
+#error "ProtoCore: PROTOCORE_ENABLE_HMAC_DRBG requires PROTOCORE_ENABLE_HMAC_SHA512"
+#endif
+#if PROTOCORE_ENABLE_HMAC_DRBG && !PROTOCORE_ENABLE_ENTROPY_SOURCE
+#error "ProtoCore: PROTOCORE_ENABLE_HMAC_DRBG requires PROTOCORE_ENABLE_ENTROPY_SOURCE"
+#endif
+// The state of the entropy source, split by offset in entropy_source.c: the state of the health tests, then the
+// place of 64 startup samples. Proved by a static_assert in entropy_source.c.
+#ifndef PROTOCORE_ENTROPY_SOURCE_BORROW
+#define PROTOCORE_ENTROPY_SOURCE_BORROW 80
+#endif
 
 // SSH frames every outbound packet in the secure pool: the payload it carries is the session's own plaintext until the
 // cipher runs over it. The pool holds one transient payload of SSH_PKT_BUF_SIZE bytes during the build of a message.

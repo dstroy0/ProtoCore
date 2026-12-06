@@ -362,4 +362,11 @@ EMBED_INLINE void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
 #define PROTOCORE_HAS_VENDOR_XMSS_SIGN 0
 #endif
 
+// The RNG of an ESP die has no SP 800-90B validation, and the IDF does not give its raw samples. Thus the port states
+// no noise source, and the approved generator refuses. A board with a 90B assessment of the RNG states 1 and
+// PROTOCORE_NOISE_SOURCE_MIN_ENTROPY. Then esp_platform.c gives the seam over esp_fill_random.
+#ifndef PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#define PROTOCORE_HAS_VENDOR_NOISE_SOURCE 0
+#endif
+
 #endif // PROTOCORE_VENDOR_ESP_ANSWERS_H

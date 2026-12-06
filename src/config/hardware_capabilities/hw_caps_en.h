@@ -101,4 +101,11 @@
 #define PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN 0
 #endif
 
+// Whether a seam exists to call. Silicon has one where it gives the raw samples of a physical noise source. A host
+// build has one only where its env links a model of that source. Thus the owner runs against it, and does not resolve
+// to the arm that refuses.
+#ifndef PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE
+#define PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE 0
+#endif
+
 #endif // PROTOCORE_HW_CAPS_EN_H

@@ -135,7 +135,7 @@ void test_acvp_keygen(void)
     uint32_t count = 0u;
     while (next_of(ACVP_KIND_KEYGEN, &record))
     {
-        TEST_ASSERT_TRUE_MESSAGE(MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk),
+        TEST_ASSERT_TRUE_MESSAGE(MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk),
                                  name_of(&record));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));
@@ -160,7 +160,9 @@ void test_acvp_siggen(void)
         MlDsaMessage message = message_of(&record);
         if (weak_of(&record))
         {
-            TEST_ASSERT_FALSE_MESSAGE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig),
+            TEST_ASSERT_FALSE_MESSAGE(
+                MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig), name_of(&record));
+            TEST_ASSERT_FALSE_MESSAGE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig),
                                       name_of(&record));
             message = internal_of(&record);
             weak++;
@@ -171,11 +173,11 @@ void test_acvp_siggen(void)
                 MlDsa.mu(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK], &message, g_mu),
                 name_of(&record));
             const MlDsaMessage by_mu = {.msg = g_mu, .msg_len = sizeof(g_mu), .form = PROTOCORE_MLDSA_MU};
-            TEST_ASSERT_TRUE_MESSAGE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig),
+            TEST_ASSERT_TRUE_MESSAGE(MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig),
                                      name_of(&record));
             TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));
         }
-        TEST_ASSERT_TRUE_MESSAGE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig),
+        TEST_ASSERT_TRUE_MESSAGE(MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig),
                                  name_of(&record));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));
         count++;
@@ -230,7 +232,7 @@ void test_rfc9881_examples(void)
         kinds[record.kind]++;
         if (record.kind == ACVP_KIND_KEYGEN)
         {
-            TEST_ASSERT_TRUE(MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk));
+            TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk));
             TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));
             TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));
         }
@@ -246,7 +248,7 @@ void test_rfc9881_examples(void)
             size_t sk_len = 0u;
             TEST_ASSERT_TRUE(MlDsa.sizes(record.set, NULL, &sk_len, NULL));
             TEST_ASSERT_EQUAL_UINT(sk_len, record.len[ACVP_SK]);
-            TEST_ASSERT_TRUE(MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk));
+            TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk));
             const int differs =
                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_sk, .other = record.field[ACVP_SK], .bytes = sk_len);
             TEST_ASSERT_EQUAL_MESSAGE(record.expect, differs == 0, name_of(&record));
@@ -353,7 +355,8 @@ void test_long_context_refused(void)
     TEST_ASSERT_FALSE(
         MlDsa.verify(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_sig, record.len[ACVP_SIG]));
     TEST_ASSERT_FALSE(MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu));
-    TEST_ASSERT_FALSE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig));
 }
 
 // The strength of each pre-hash: the lower of its collision and second preimage strengths (SP 800-107, FIPS 202).
@@ -379,9 +382,42 @@ void test_unknown_inputs_refused(void)
         MlDsa.verify(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_sig, record.len[ACVP_SIG]));
     message.form = PROTOCORE_MLDSA_MU;
     message.msg_len = PROTOCORE_MLDSA_MU_BYTES - 1u;
-    TEST_ASSERT_FALSE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, 3u, record.field[ACVP_SK], &message, g_sig));
     message.form = PROTOCORE_MLDSA_INTERNAL;
     TEST_ASSERT_FALSE(MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu));
-    TEST_ASSERT_FALSE(MlDsa.keygen(g_work, 3u, g_mu, g_pk, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.keygen_internal(g_work, 3u, g_mu, g_pk, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.keygen(g_work, 3u, g_pk, g_sk, NULL));
     TEST_ASSERT_FALSE(MlDsa.sizes(3u, NULL, NULL, NULL));
+}
+
+// The public key generation and signature draw xi and rnd from the generator of hmac_drbg.h. For each set: the seed
+// out gives the same key pair through the internal form. A signature verifies, and two signatures of one message
+// differ, because each takes a new rnd.
+void test_generator_keys_and_signatures(void)
+{
+    static uint8_t seed[PROTOCORE_MLDSA_SEED_BYTES];
+    static uint8_t again_pk[PROTOCORE_MLDSA87_PK_BYTES];
+    static uint8_t again_sk[PROTOCORE_MLDSA87_SK_BYTES];
+    static uint8_t first_sig[PROTOCORE_MLDSA87_SIG_BYTES];
+    static const uint8_t TEXT[] = "message";
+    const MlDsaMessage message = {.msg = TEXT, .msg_len = sizeof(TEXT) - 1u, .form = PROTOCORE_MLDSA_PURE};
+    for (uint8_t set = PROTOCORE_MLDSA_44; set <= PROTOCORE_MLDSA_87; set++)
+    {
+        size_t pk_len = 0u;
+        size_t sk_len = 0u;
+        size_t sig_len = 0u;
+        TEST_ASSERT_TRUE(MlDsa.sizes(set, &pk_len, &sk_len, &sig_len));
+        TEST_ASSERT_TRUE(MlDsa.keygen(g_work, set, g_pk, g_sk, seed));
+        TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, set, seed, again_pk, again_sk));
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(g_pk, again_pk, pk_len);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sk, again_sk, sk_len);
+        TEST_ASSERT_TRUE(MlDsa.sign(g_work, set, g_sk, &message, first_sig));
+        TEST_ASSERT_TRUE(MlDsa.verify(g_work, set, g_pk, pk_len, &message, first_sig, sig_len));
+        TEST_ASSERT_TRUE(MlDsa.sign(g_work, set, g_sk, &message, g_sig));
+        TEST_ASSERT_TRUE(MlDsa.verify(g_work, set, g_pk, pk_len, &message, g_sig, sig_len));
+        TEST_ASSERT_NOT_EQUAL(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first_sig, .other = g_sig, .bytes = sig_len));
+    }
+    TEST_ASSERT_TRUE(MlDsa.keygen(g_work, PROTOCORE_MLDSA_44, g_pk, g_sk, NULL));
 }

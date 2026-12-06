@@ -1315,16 +1315,51 @@
 
     "native_mldsa_vectors": {
       "desc": "ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. A pre-hash below lambda bits of strength must fail, and malformed lengths, hints and contexts must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_MLDSA=1"],
+      "flags": ["-DPROTOCORE_ENABLE_MLDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"],
       "src": [
         "+<crypto/hash/sha256/sha256.c>",
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/hash/sha512/sha512.c>",
         "+<crypto/hash/sha3/sha3.c>",
         "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/mldsa/mldsa.c>"
+        "+<crypto/pqc/mldsa/mldsa.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
       ],
       "tests": ["unit/src/crypto/pqc/test_mldsa_vectors"]
+    },
+    "native_entropy_source": {
+      "desc": "The SP 800-90B entropy source over the host noise model. The cutoffs of the Adaptive Proportion Test match a binomial computation checked against Table 2. A stuck, a biased and a silent source must each fail, and the on-demand test must give the source back.",
+      "flags": ["-DPROTOCORE_ENABLE_ENTROPY_SOURCE=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"],
+      "src": [
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/test_entropy_source"]
+    },
+    "native_hmac_drbg_vectors": {
+      "desc": "HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors. Short inputs, long requests and a state past its reseed interval must fail. The draw (SP 800-90C RBG2(P)) runs its known-answer test, seeds from the SP 800-90B source over the host noise model, reseeds after 2^17 bits, and fails when the source fails.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HMAC_DRBG=1",
+        "-DPROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4",
+        "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+      ],
+      "src": [
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": ["unit/src/crypto/test_hmac_drbg_vectors"]
     },
 
     "native_sp800_vectors": {
