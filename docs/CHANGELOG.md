@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5692ff5`](https://github.com/dstroy0/ProtoCore/commit/5692ff5089e80fd0211ab3254520156153ad3fa6))
 - update CHANGELOG.md [skip ci] ([`286fd56`](https://github.com/dstroy0/ProtoCore/commit/286fd56a142da17679a89c3ba77eac50916436e4))
 - bump `github/codeql-action` from `4.39.3` to `4.39.5` ([`d91c2b4`](https://github.com/dstroy0/ProtoCore/commit/d91c2b40e737c5aa34b6f0ccab679de09dcdfc83))
 - bump `cspell` from `10.5.1` to `10.6.0` ([`9392a3e`](https://github.com/dstroy0/ProtoCore/commit/9392a3ed3d24ed9db75311ba5a36dcbda2010276))
@@ -542,6 +543,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The comments of thirteen test files pass the prose gate. ([`b9ad9af`](https://github.com/dstroy0/ProtoCore/commit/b9ad9afcf0c1d317e557d8fecbea616c3b611110))
 - The tunnel example, the changelog and four source comments name the OpenSSH server and the DNAT listener in words that the prose gate accepts. ([`f25e5ba`](https://github.com/dstroy0/ProtoCore/commit/f25e5ba20c4d1a9e5a8ca2d01497304f72e05a3f))
 - The captive portal answers each DNS query with one answer and drops a bad query, and the suite drives the form and the save route. ([`1b12083`](https://github.com/dstroy0/ProtoCore/commit/1b120832b1302399ca2adfef615c22b7bb425045))
 - The crash image module holds its chunk in a context, and the host example and its workflow pass the format check. ([`c663a69`](https://github.com/dstroy0/ProtoCore/commit/c663a698ffdd2cb04fb80dd6eb8c504144c0724a))
@@ -1055,6 +1057,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`f7f98ee`](https://github.com/dstroy0/ProtoCore/commit/f7f98eeee28a906174a95c611acdbb908655018a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3fad714`](https://github.com/dstroy0/ProtoCore/commit/3fad714c5057c42c801992481e567cbe49bfed31))
 - update the ESP32 build footprint table [skip ci] ([`e9529bd`](https://github.com/dstroy0/ProtoCore/commit/e9529bd3c4b65186c1799035cf3e0b8c768f596f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bbad8b0`](https://github.com/dstroy0/ProtoCore/commit/bbad8b02b2dbe4f4aa133a9ba9108c5c1faa9b23))
