@@ -815,7 +815,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
 }
 #endif // PROTOCORE_ENABLE_AUTH
 
-static embed_bool dispatch_matched_route(uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
+static embed_bool dispatch_matched_route(const uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
                                          const HttpRoute *r, embed_bool *path_matched, char *allow_buf,
                                          size_t allow_cap)
 {

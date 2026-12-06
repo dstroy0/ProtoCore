@@ -124,7 +124,7 @@ static size_t put_param(const uint8_t *work, char *out, size_t cap, size_t at, c
 // RFC 6749 sec 4.1.3: grant_type=authorization_code, code, redirect_uri, client_id, the sec 2.3.1
 // client password where the client authenticates, and the RFC 7636 sec 4.5 code_verifier where it
 // does not. i32 takes the encoded length, or 0 when the body did not fit.
-void protocore_oauth2_build_code_request(uint8_t *work)
+void protocore_oauth2_build_code_request(const uint8_t *work)
 {
     (void)work;
     Oauth2V.i32 = 0;
@@ -154,7 +154,7 @@ void protocore_oauth2_build_code_request(uint8_t *work)
 
 // RFC 6749 sec 6: grant_type=refresh_token, refresh_token, client_id, and the sec 2.3.1 client
 // password where the client authenticates. i32 takes the encoded length, or 0 when it did not fit.
-void protocore_oauth2_build_refresh_request(uint8_t *work)
+void protocore_oauth2_build_refresh_request(const uint8_t *work)
 {
     (void)work;
     Oauth2V.i32 = 0;

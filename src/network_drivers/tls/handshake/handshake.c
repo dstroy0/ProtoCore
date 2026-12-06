@@ -1439,7 +1439,7 @@ void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsCo
 
 // The worker filled RX with one record, and tells the length. A ClientHello is in the clear. Thus this end reads it
 // where it is. Each record after it opens into TX, and TX builds nothing while a received message is in it.
-void protocore_tls_connection_process(uint8_t *work)
+void protocore_tls_connection_process(const uint8_t *work)
 {
     TlsConn *c = TlsConnectionV.conn;
     const size_t rx_len = TlsConnectionV.io.rx_len;
@@ -1620,7 +1620,7 @@ static embed_bool client_tickets_read(const uint8_t *work, // NOSONAR(c:S995): t
     return EMBED_TRUE;
 }
 
-void protocore_tls_connection_open_app(uint8_t *work)
+void protocore_tls_connection_open_app(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     TlsConnectionV.ok = EMBED_FALSE;

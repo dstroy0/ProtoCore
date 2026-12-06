@@ -264,7 +264,7 @@ def pem_blocks(text):
     lines = []
     for raw in text.splitlines():
         line = raw.strip()
-        if raw.startswith("C.") or raw.startswith("Appendix"):
+        if raw.startswith(("C.", "Appendix")):
             section = raw.split()[0]
         if line.startswith("-----BEGIN "):
             label = line[len("-----BEGIN ") : -len("-----")]

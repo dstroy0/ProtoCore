@@ -340,7 +340,7 @@ static void protocore_dtls_negotiate_conn_id(DtlsConn *c, const Tls13ClientHello
 // handshake and application keys. Mirrors protocore_quic_tls process_client_hello. If the client did not offer an
 // X25519 key_share, this sends a HelloRetryRequest. It then returns, and waits for the second ClientHello of the client
 // (RFC 9147 §5.1).
-static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len, uint8_t *out,
+static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len, uint8_t *out,
                                size_t out_cap, size_t *out_len)
 {
     Tls13ClientHello ch;

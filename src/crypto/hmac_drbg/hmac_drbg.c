@@ -271,7 +271,7 @@ embed_bool protocore_hmac_drbg_generate(uint8_t *work, uint8_t *out, size_t len,
     {
         hmac_drbg_update(work, &provided);
     }
-    uint8_t *const key = HMAC_DRBG_KEY(work);
+    const uint8_t *const key = HMAC_DRBG_KEY(work);
     uint8_t *const value = HMAC_DRBG_VALUE(work);
     size_t done = 0u;
     while (done < len)
