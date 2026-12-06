@@ -5409,7 +5409,7 @@
     },
     
     "native_relay_listener": {
-      "desc": "Port-forward / DNAT listener bind table (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, and the host-length and table-full refusals. The suite includes relay_listener.c so its file-static bind lookup and bridge allocator are reachable, which is why the env does not build that .c itself.",
+      "desc": "Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connections of the host peer. The suite includes relay_listener.c so its file-static bind lookup and bridge allocator are reachable, which is why the env does not build that .c itself.",
       "flags": [
         "-DPROTOCORE_ENABLE_RELAY=1",
         "-DPROTOCORE_ENABLE_TCP=1",

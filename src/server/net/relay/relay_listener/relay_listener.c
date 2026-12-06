@@ -144,12 +144,21 @@ static int a_send(void *c, const uint8_t *buf, size_t len)
     {
         return 0;
     }
-    embed_u16 n = (len < (size_t)room) ? (embed_u16)len : room;
+    embed_u16 n = room;
+    if (len < (size_t)room)
+    {
+        // Explicit cast narrows len, which the test above holds below room, a 16-bit count
+        n = (embed_u16)len;
+    }
     ConnPoolV.slot = br->conn_slot;
     ConnPoolV.io.data = buf;
     ConnPoolV.io.len = n;
     ConnPool.send(protocore_conn_pool_span());
-    return ConnPoolV.ok ? (int)n : 0;
+    if (!ConnPoolV.ok)
+    {
+        return 0;
+    }
+    return (int)n;
 }
 // Origin (b) = the outbound protocore_client; it reports EOF through the recv seam.
 static int b_recv(void *c, uint8_t *buf, size_t cap)
@@ -166,7 +175,11 @@ static int b_recv(void *c, uint8_t *buf, size_t cap)
     }
     TcpClientV.cid = br->origin_cid;
     TcpClient.is_closed(protocore_tcp_client_span());
-    return TcpClientV.ok ? -1 : 0;
+    if (TcpClientV.ok)
+    {
+        return -1; // the origin closed, and every byte that it sent is out of the ring
+    }
+    return 0;
 }
 static int b_send(void *c, const uint8_t *buf, size_t len)
 {
@@ -175,7 +188,11 @@ static int b_send(void *c, const uint8_t *buf, size_t len)
     TcpClientV.io.data = buf;
     TcpClientV.io.len = len;
     TcpClient.send(protocore_tcp_client_span());
-    return TcpClientV.ok ? (int)len : 0;
+    if (!TcpClientV.ok)
+    {
+        return 0;
+    }
+    return (int)len;
 }
 
 // Close the origin (and optionally the inbound) and free the bridge. active=false first so a
