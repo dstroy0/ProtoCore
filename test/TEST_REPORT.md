@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-05 07:32:22
-**Command:** `harness.py run` over 390 native envs
-**Result:** ✅ 6719 passed, 0 failed - 4957s
+**Generated:** 2026-12-06 00:17:43
+**Command:** `harness.py run` over 393 native envs
+**Result:** ✅ 6765 passed, 0 failed - 4103s
 
 ---
 
@@ -74,6 +74,9 @@
 | test_digest_vectors     | native_digest_vectors       |     9 |   ✅   |        - |
 | test_digest_vectors     | native_sha256_kat           |     9 |   ✅   |        - |
 | test_aes_block          | native_aes_block            |     7 |   ✅   |        - |
+| test_fips180_vectors    | native_fips180_vectors      |    11 |   ✅   |        - |
+| test_fips180_vectors    | native_fips180_vectors_hw   |    11 |   ✅   |        - |
+| test_sp800_vectors      | native_sp800_vectors        |    18 |   ✅   |        - |
 | test_digest_vectors     | native_sha256_kat_hw        |     9 |   ✅   |        - |
 | test_sha384             | native_sha384_kat           |     9 |   ✅   |        - |
 | test_sha384             | native_sha384_kat_hw        |     9 |   ✅   |        - |
@@ -317,7 +320,7 @@
 | test_smbus              | native_smbus                |    30 |   ✅   |        - |
 | test_smtp               | native_smtp                 |    39 |   ✅   |        - |
 | test_snmp_ber           | native_snmp                 |    19 |   ✅   |        - |
-| test_snmp_agent         | native_snmp                 |    41 |   ✅   |        - |
+| test_snmp_agent         | native_snmp                 |    47 |   ✅   |        - |
 | test_snmp_ber           | native_snmp_ber_x690        |    19 |   ✅   |        - |
 | test_snmp_trap          | native_snmp_trap            |    12 |   ✅   |        - |
 | test_snmp_trap          | native_snmp_notify          |    12 |   ✅   |        - |
@@ -2224,6 +2227,82 @@
 |   5 | `test_schedule_is_a_function_of_the_key` |   ✅   |                                                 |
 |   6 | `test_inline_and_namespace_agree`        |   ✅   |                                                 |
 |   7 | `test_null_operands_are_refused`         |   ✅   |                                                 |
+
+</details>
+
+---
+
+## test_fips180_vectors - native_fips180_vectors - ✅ 11 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                      | Status | Description |
+| --: | :---------------------------------------- | :----: | :---------- |
+|   1 | `test_sha1_empty_message`                 |   ✅   |             |
+|   2 | `test_sha1_rfc6234_test1`                 |   ✅   |             |
+|   3 | `test_sha1_rfc6234_test2`                 |   ✅   |             |
+|   4 | `test_sha1_rfc6234_test3_one_million_a`   |   ✅   |             |
+|   5 | `test_sha1_rfc6234_test4`                 |   ✅   |             |
+|   6 | `test_sha512_empty_message`               |   ✅   |             |
+|   7 | `test_sha512_rfc6234_test1`               |   ✅   |             |
+|   8 | `test_sha512_rfc6234_test2`               |   ✅   |             |
+|   9 | `test_sha512_rfc6234_test3_one_million_a` |   ✅   |             |
+|  10 | `test_sha512_rfc6234_test4`               |   ✅   |             |
+|  11 | `test_sha512_rfc6234_streaming_parts`     |   ✅   |             |
+
+</details>
+
+---
+
+## test_fips180_vectors - native_fips180_vectors_hw - ✅ 11 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                      | Status | Description |
+| --: | :---------------------------------------- | :----: | :---------- |
+|   1 | `test_sha1_empty_message`                 |   ✅   |             |
+|   2 | `test_sha1_rfc6234_test1`                 |   ✅   |             |
+|   3 | `test_sha1_rfc6234_test2`                 |   ✅   |             |
+|   4 | `test_sha1_rfc6234_test3_one_million_a`   |   ✅   |             |
+|   5 | `test_sha1_rfc6234_test4`                 |   ✅   |             |
+|   6 | `test_sha512_empty_message`               |   ✅   |             |
+|   7 | `test_sha512_rfc6234_test1`               |   ✅   |             |
+|   8 | `test_sha512_rfc6234_test2`               |   ✅   |             |
+|   9 | `test_sha512_rfc6234_test3_one_million_a` |   ✅   |             |
+|  10 | `test_sha512_rfc6234_test4`               |   ✅   |             |
+|  11 | `test_sha512_rfc6234_streaming_parts`     |   ✅   |             |
+
+</details>
+
+---
+
+## test_sp800_vectors - native_sp800_vectors - ✅ 18 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                               | Status | Description |
+| --: | :------------------------------------------------- | :----: | :---------- |
+|   1 | `test_sp800_38a_f55_ctr_aes256_encrypt`            |   ✅   |             |
+|   2 | `test_sp800_38a_f56_ctr_aes256_decrypt_in_place`   |   ✅   |             |
+|   3 | `test_sp800_38a_ctr_two_calls_continue_the_stream` |   ✅   |             |
+|   4 | `test_sp800_38a_ctr_length_peek_keeps_the_counter` |   ✅   |             |
+|   5 | `test_rfc4493_example1_empty_message`              |   ✅   |             |
+|   6 | `test_rfc4493_example2_one_block`                  |   ✅   |             |
+|   7 | `test_rfc4493_example3_partial_last_block`         |   ✅   |             |
+|   8 | `test_rfc4493_example4_four_blocks`                |   ✅   |             |
+|   9 | `test_sp800_38c_cavp_aes128_tag_only`              |   ✅   |             |
+|  10 | `test_sp800_38c_cavp_aes128_13_byte_nonce`         |   ✅   |             |
+|  11 | `test_sp800_38c_cavp_aes128_associated_data`       |   ✅   |             |
+|  12 | `test_sp800_38c_cavp_aes256`                       |   ✅   |             |
+|  13 | `test_sp800_38c_cavp_refuses_the_invalid_tag`      |   ✅   |             |
+|  14 | `test_sp800_38c_open_refuses_each_tampered_field`  |   ✅   |             |
+|  15 | `test_sp800_38c_refuses_a_nonce_outside_7_to_13`   |   ✅   |             |
+|  16 | `test_sp800_108_cavp_one_block`                    |   ✅   |             |
+|  17 | `test_sp800_108_cavp_two_blocks`                   |   ✅   |             |
+|  18 | `test_sp800_108_shorter_output_is_a_prefix`        |   ✅   |             |
 
 </details>
 
@@ -8680,54 +8759,60 @@
 
 ---
 
-## test_snmp_agent - native_snmp - ✅ 41 passed
+## test_snmp_agent - native_snmp - ✅ 47 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description |
-| --: | :--------------------------------------------- | :----: | :---------- |
-|   1 | `test_get_string_v2c`                          |   ✅   |             |
-|   2 | `test_get_unknown_v2c_exception`               |   ✅   |             |
-|   3 | `test_get_bad_instance_v2c_nosuchinstance`     |   ✅   |             |
-|   4 | `test_get_unknown_v1_error`                    |   ✅   |             |
-|   5 | `test_getnext_walks_to_first`                  |   ✅   |             |
-|   6 | `test_getnext_past_end_endofmibview`           |   ✅   |             |
-|   7 | `test_set_without_rw_community_denied`         |   ✅   |             |
-|   8 | `test_set_with_rw_community_invokes_setter`    |   ✅   |             |
-|   9 | `test_set_readonly_not_writable`               |   ✅   |             |
-|  10 | `test_getbulk_returns_multiple`                |   ✅   |             |
-|  11 | `test_dynamic_counter_value`                   |   ✅   |             |
-|  12 | `test_uptime_is_timeticks`                     |   ✅   |             |
-|  13 | `test_unknown_community_no_response`           |   ✅   |             |
-|  14 | `test_v3_message_dropped`                      |   ✅   |             |
-|  15 | `test_registration_and_rw_edges`               |   ✅   |             |
-|  16 | `test_ipaddress_value_encodes`                 |   ✅   |             |
-|  17 | `test_set_wrong_type_and_unknown`              |   ✅   |             |
-|  18 | `test_getbulk_variants`                        |   ✅   |             |
-|  19 | `test_dispatch_value_types_and_malformed`      |   ✅   |             |
-|  20 | `test_getbulk_repeaters_and_end`               |   ✅   |             |
-|  21 | `test_getbulk_nonrep_clamp_and_v1_reject`      |   ✅   |             |
-|  22 | `test_response_too_big_reencodes`              |   ✅   |             |
-|  23 | `test_version_and_community_guards`            |   ✅   |             |
-|  24 | `test_dispatch_malformed_pdu`                  |   ✅   |             |
-|  25 | `test_udp_handler_via_inject`                  |   ✅   |             |
-|  26 | `test_malformed_message_guards`                |   ✅   |             |
-|  27 | `test_snmp_dispatch_varbind_guards`            |   ✅   |             |
-|  28 | `test_snmp_oid_cmp_request_longer`             |   ✅   |             |
-|  29 | `test_init_community_defaults`                 |   ✅   |             |
-|  30 | `test_empty_rw_community_clears_write`         |   ✅   |             |
-|  31 | `test_add_string_null_value`                   |   ✅   |             |
-|  32 | `test_registration_table_limits`               |   ✅   |             |
-|  33 | `test_getnext_picks_smallest_out_of_order`     |   ✅   |             |
-|  34 | `test_set_v1_error_variants`                   |   ✅   |             |
-|  35 | `test_get_failing_getter_is_nosuchinstance`    |   ✅   |             |
-|  36 | `test_get_short_oid_is_nosuchobject`           |   ✅   |             |
-|  37 | `test_getbulk_saturates_varbind_table`         |   ✅   |             |
-|  38 | `test_dispatch_truncated_pdu_fields`           |   ✅   |             |
-|  39 | `test_dispatch_empty_varbind_list_tiny_buffer` |   ✅   |             |
-|  40 | `test_message_truncated_before_community`      |   ✅   |             |
-|  41 | `test_udp_handler_drops_unanswerable`          |   ✅   |             |
+|   # | Test                                             | Status | Description |
+| --: | :----------------------------------------------- | :----: | :---------- |
+|   1 | `test_get_string_v2c`                            |   ✅   |             |
+|   2 | `test_get_unknown_v2c_exception`                 |   ✅   |             |
+|   3 | `test_get_bad_instance_v2c_nosuchinstance`       |   ✅   |             |
+|   4 | `test_get_unknown_v1_error`                      |   ✅   |             |
+|   5 | `test_getnext_walks_to_first`                    |   ✅   |             |
+|   6 | `test_getnext_past_end_endofmibview`             |   ✅   |             |
+|   7 | `test_set_without_rw_community_denied`           |   ✅   |             |
+|   8 | `test_set_with_rw_community_invokes_setter`      |   ✅   |             |
+|   9 | `test_set_readonly_not_writable`                 |   ✅   |             |
+|  10 | `test_getbulk_returns_multiple`                  |   ✅   |             |
+|  11 | `test_dynamic_counter_value`                     |   ✅   |             |
+|  12 | `test_uptime_is_timeticks`                       |   ✅   |             |
+|  13 | `test_unknown_community_no_response`             |   ✅   |             |
+|  14 | `test_v3_message_dropped`                        |   ✅   |             |
+|  15 | `test_registration_and_rw_edges`                 |   ✅   |             |
+|  16 | `test_ipaddress_value_encodes`                   |   ✅   |             |
+|  17 | `test_set_wrong_type_and_unknown`                |   ✅   |             |
+|  18 | `test_getbulk_variants`                          |   ✅   |             |
+|  19 | `test_dispatch_value_types_and_malformed`        |   ✅   |             |
+|  20 | `test_getbulk_repeaters_and_end`                 |   ✅   |             |
+|  21 | `test_getbulk_nonrep_clamp_and_v1_reject`        |   ✅   |             |
+|  22 | `test_response_too_big_reencodes`                |   ✅   |             |
+|  23 | `test_version_and_community_guards`              |   ✅   |             |
+|  24 | `test_dispatch_malformed_pdu`                    |   ✅   |             |
+|  25 | `test_udp_handler_via_inject`                    |   ✅   |             |
+|  26 | `test_malformed_message_guards`                  |   ✅   |             |
+|  27 | `test_snmp_dispatch_varbind_guards`              |   ✅   |             |
+|  28 | `test_snmp_oid_cmp_request_longer`               |   ✅   |             |
+|  29 | `test_init_community_defaults`                   |   ✅   |             |
+|  30 | `test_empty_rw_community_clears_write`           |   ✅   |             |
+|  31 | `test_add_string_null_value`                     |   ✅   |             |
+|  32 | `test_registration_table_limits`                 |   ✅   |             |
+|  33 | `test_getnext_picks_smallest_out_of_order`       |   ✅   |             |
+|  34 | `test_counter64_v2c_get_gives_all_64_bits`       |   ✅   |             |
+|  35 | `test_counter64_v1_get_is_nosuchname`            |   ✅   |             |
+|  36 | `test_counter64_v1_getnext_skips_it`             |   ✅   |             |
+|  37 | `test_counter64_v1_getnext_at_end_is_nosuchname` |   ✅   |             |
+|  38 | `test_counter64_value_in_v1_request_is_dropped`  |   ✅   |             |
+|  39 | `test_counter64_value_holds_64_bits_at_most`     |   ✅   |             |
+|  40 | `test_set_v1_error_variants`                     |   ✅   |             |
+|  41 | `test_get_failing_getter_is_nosuchinstance`      |   ✅   |             |
+|  42 | `test_get_short_oid_is_nosuchobject`             |   ✅   |             |
+|  43 | `test_getbulk_saturates_varbind_table`           |   ✅   |             |
+|  44 | `test_dispatch_truncated_pdu_fields`             |   ✅   |             |
+|  45 | `test_dispatch_empty_varbind_list_tiny_buffer`   |   ✅   |             |
+|  46 | `test_message_truncated_before_community`        |   ✅   |             |
+|  47 | `test_udp_handler_drops_unanswerable`            |   ✅   |             |
 
 </details>
 
