@@ -26,7 +26,17 @@ add_compile_definitions(_POSIX_C_SOURCE=200809L PROTOCORE_HAS_NET_STACK=1)
 # The program runs the stack and the server in its one thread, and so no worker task runs them. The task calls of
 # test/core_setup/hal/host record a task and do not run it.
 add_compile_definitions(PROTOCORE_HAS_SCHEDULER=0)
-add_compile_options(-O1 -ffunction-sections -fdata-sections)
+
+# PROTOCORE_HOST_COVERAGE builds the program for gcov, as test/harness.py builds a test environment under --coverage:
+# -O0, with atomic counters. The program then links test/core_setup/hal/host/coverage_dump.c, and SIGTERM writes the
+# counters. Thus test/harness.py host-coverage can run the checks of an example and measure the lines that they run.
+option(PROTOCORE_HOST_COVERAGE "Build the example for gcov, and write the counters at SIGTERM (Linux)" OFF)
+if(PROTOCORE_HOST_COVERAGE)
+  add_compile_options(-g -O0 --coverage -fprofile-update=atomic -ffunction-sections -fdata-sections)
+  add_link_options(--coverage)
+else()
+  add_compile_options(-O1 -ffunction-sections -fdata-sections)
+endif()
 
 # The stack, the server and its route table. An example adds its own features to these.
 set(PROTOCORE_ENABLE_TCP ON CACHE BOOL "" FORCE)
@@ -59,6 +69,9 @@ function(protocore_host_example name main_source)
     endforeach()
   endforeach()
   add_executable(${name} "${main_source}")
+  if(PROTOCORE_HOST_COVERAGE)
+    target_sources(${name} PRIVATE "${PROTOCORE_ROOT}/test/core_setup/hal/host/coverage_dump.c")
+  endif()
   target_link_libraries(${name} PRIVATE ${_modules} pc_mmgr pc_mmgr_host_hooks pc_idemip m)
   if(NOT WIN32)
     target_link_options(${name} PRIVATE -Wl,--gc-sections)

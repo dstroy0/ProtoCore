@@ -2180,6 +2180,51 @@ def cov_merge(gc, out_rel):
     return True
 
 
+HOST_COV = "build/host_cov"  # the instrumented host examples and their tracefiles
+
+
+def cmd_host_coverage(a):
+    """Build each named host example for gcov, run its checks, and write its tracefile to build/host_cov/<name>.json.
+
+    The checks of examples/host/check_host_example.py run the real peers, such as the OpenSSH client, against the
+    example. They need the TAP device of examples/host/README.md. The exit is 3 when an example gives no tracefile,
+    1 when a check fails, and 0 when each check passes. A tracefile from a run with a failed check is still written.
+    """
+    gc = gcovr_cmd()
+    if not gc:
+        print("error: no gcovr (tried `-m gcovr` on this interpreter, python3, python, and PATH)")
+        return 3
+    rc = 0
+    for name in a.example:
+        build = "%s/%s" % (HOST_COV, name)
+        shutil.rmtree(os.path.join(ROOT, build), ignore_errors=True)
+        steps = (
+            ["cmake", "-S", "examples/host/" + name, "-B", build, "-G", "Ninja", "-DPROTOCORE_HOST_COVERAGE=ON"],
+            ["cmake", "--build", build, "-j", str(a.jobs)],
+        )
+        for step in steps:
+            if subprocess.run(step, cwd=ROOT).returncode != 0:
+                print("error: %s did not build" % name, file=sys.stderr)
+                return 3
+        program = os.path.join(ROOT, build, name)
+        check = subprocess.run([sys.executable, "examples/host/check_host_example.py", name, program], cwd=ROOT)
+        if check.returncode != 0:
+            rc = 1
+        js = "%s/%s.json" % (HOST_COV, name)
+        p = subprocess.run(
+            gc + ["--root", ".", "--filter", "src/.*", "--gcov-ignore-parse-errors", "--json", js, build],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+        )
+        full = os.path.join(ROOT, js)
+        if p.returncode != 0 or not os.path.isfile(full) or os.path.getsize(full) == 0:
+            print("  gcovr exit %d for %s:\n%s" % (p.returncode, name, p.stderr[-12000:]), file=sys.stderr)
+            return 3
+        print("Coverage of %s written: %s" % (name, js))
+    return rc
+
+
 def find_pio():
     """PlatformIO Core, from PATH or the places its installers put it."""
     p = shutil.which("pio") or shutil.which("platformio")
@@ -2339,6 +2384,9 @@ def run_cmake(a):
 
 
 def cmd_run(a):
+    if a.add_tracefile and not a.coverage:
+        print("error: --add-tracefile adds to the coverage report, and so it needs --coverage")
+        return 2
     if a.pio:
         return run_pio(a)
     # --debug, --coverage and --report-out each read one env's own build or its own Unity output,
@@ -2411,6 +2459,14 @@ def cmd_run(a):
             print("Refusing to merge - a partial merge would silently freeze those files' coverage.", file=sys.stderr)
             shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
             return 3  # distinct from a test failure: the caller may commit a report but not this
+        # A named tracefile that is not there is a measurement that did not happen. Thus refuse the merge for it too.
+        for extra in a.add_tracefile:
+            source = os.path.join(ROOT, extra)
+            if not os.path.isfile(source) or os.path.getsize(source) == 0:
+                print("ERROR: the tracefile %s is not there - refusing to merge" % extra, file=sys.stderr)
+                shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
+                return 3
+            shutil.copyfile(source, os.path.join(ROOT, COV_REPORTS, "added_" + os.path.basename(extra)))
         if not cov_merge(gc, a.coverage_out):
             return 3
         shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
@@ -2694,6 +2750,13 @@ def build_parser():
         default="test/coverage.xml",
         help="where --coverage writes the report (default test/coverage.xml)",
     )
+    p.add_argument(
+        "--add-tracefile",
+        action="append",
+        default=[],
+        metavar="JSON",
+        help="with --coverage: a gcovr JSON tracefile to union with the envs, such as one of host-coverage",
+    )
     p.add_argument("--report-out", metavar="PATH", help="write the run's TEST_REPORT.md here")
     p.add_argument("--pio", action="store_true", help="run the envs through `pio test` instead")
     p.add_argument(
@@ -2730,6 +2793,14 @@ def build_parser():
     )
     p.add_argument("--offline", action="store_true", help="use the local copies, and fail when one is wrong")
     p.set_defaults(fn=cmd_vectors)
+
+    p = sub.add_parser(
+        "host-coverage",
+        help="build host examples for gcov, run their checks on the TAP device, and write their tracefiles",
+    )
+    p.add_argument("example", nargs="+", help="the directory names under examples/host, such as SSH")
+    p.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
+    p.set_defaults(fn=cmd_host_coverage)
 
     keys = sub.add_parser("keys", help="test key provisioning").add_subparsers(dest="cmd", required=True)
     p = keys.add_parser("ensure")
