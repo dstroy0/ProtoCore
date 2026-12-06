@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5857 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5859 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -28677,7 +28677,7 @@ A full directory of all **5857 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ld2410 (14 tests)</b></summary>
+<summary><b>test_ld2410 (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_v102_published_report_frames</b> &mdash; <i>no engineering block in a 0x02 frame</i></summary>
@@ -28908,6 +28908,46 @@ A full directory of all **5857 test cases**, in **365** test suite directories. 
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
+      * `Assert false (Ld2410.ok)`
+      * `Assert false (Ld2410.ok)`
+      * `Assert false (Ld2410.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_poll_takes_report_frames_off_the_uart</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Ld2410.ok)`
+      * `Assert null (uart_last())`
+      * `Assert false (uart_poll())`
+      * `Assert true (uart_poll())`
+      * `Assert not null (uart_last())`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering);`
+      * `TEST_ASSERT_EQUAL_UINT16(81u, uart_last()->moving_cm); // 51 00 in the published frame`
+      * `Assert false (uart_poll())`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering); // the earlier report stands`
+      * `Assert true (uart_poll())`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, uart_last()->engineering);`
+      * `Assert false (Ld2410.ok)`
+      * `Assert false (uart_poll())`
+      * `Assert null (uart_last())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_set_engineering_and_restart_send_three_frames</b> &mdash; <i>A write that the UART does not take fails the change.</i></summary>
+
+    * **Objective**: A write that the UART does not take fails the change.
+    * **Assertions**:
+      * `Assert true (Ld2410.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ENABLE, protocore_bus_host_txn_bytes(0u, &len), sizeof(ENABLE));`
+      * `TEST_ASSERT_EQUAL_UINT32(sizeof(ENABLE), len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ENGINEERING_ON, protocore_bus_host_txn_bytes(1u, &len), sizeof(ENGINEERING_ON));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(END, protocore_bus_host_txn_bytes(2u, &len), sizeof(END));`
+      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_LD2410_UART, protocore_bus_host_txn_at(0u)->target);`
+      * `Assert true (Ld2410.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(RESTART, protocore_bus_host_txn_bytes(1u, &len), sizeof(RESTART));`
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
