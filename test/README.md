@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5859 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5873 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -18865,7 +18865,7 @@ A full directory of all **5859 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ftp_session (8 tests)</b></summary>
+<summary><b>test_ftp_session (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_session</b></summary>
@@ -18944,6 +18944,128 @@ A full directory of all **5859 test cases**, in **365** test suite directories. 
       * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
       * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
       * `TEST_ASSERT_NOT_NULL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stor_over_epsv_sends_the_payload_and_reads_226</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stor_over_pasv_connects_to_the_address_of_the_reply</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal string ("10.0.0.9", FTP_SESSION_CTX(protocore_ftp_session_span())->data_host)`
+      * `Assert not null (find_sent("STOR /upload/O1234.nc\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bad_pasv_reply_ends_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+      * `Assert not null (find_sent("QUIT\r\n"))`
+      * `Assert null (find_sent("STOR"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_stor_closes_the_data_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal int (-1, data)`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+      * `Assert true (host_peer_fin_seen(data))`
+      * `Assert equal int (-1, FTP_SESSION_CTX(protocore_ftp_session_span())->data)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_completion_other_than_226_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_source_stops_the_stream</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value)`
+      * `Assert true (host_peer_fin_seen(host_peer_conn_to(FTP_EPSV_PORT)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_too_long_for_a_command_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value)`
+      * `Assert null (find_sent("STOR"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_230_to_user_goes_straight_to_type</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value)`
+      * `Assert not equal int (-1, control())`
+      * `Assert not null (find_sent("USER anonymous\r\n"))`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value)`
+      * `Assert null (find_sent("PASS"))`
+      * `Assert not null (find_sent("TYPE I\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reply_too_big_for_the_buffer_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_closed_control_connection_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reply_that_does_not_arrive_times_out</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_command_the_connection_does_not_take_fails_the_transfer</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_during_login_or_epsv_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_host_name_that_does_not_resolve_fails_the_transfer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value)`
+      * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value)`
+      * `Assert equal int (-1, host_peer_conn_to(21u))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
   </details>
 
 </details>
