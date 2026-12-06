@@ -2922,14 +2922,14 @@
       ]
     },
     "native_hpack": {
-      "desc": "HPACK header compression for HTTP/2 (RFC 7541). The suite covers prefix-integer coding (App C.1), the\nHuffman string code (App B / C.4.1), the first-request decode with dynamic-table insertion\n(C.3.1), dynamic-table indexing + FIFO eviction + size updates, and the server encoder\n(static indexing + literal round-trip). Pure host codec.",
+      "desc": "HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541). One decoder reads each group of the Appendix C.3 to C.6 hex dumps in order, and the suite reads the dynamic table back after each block against the table that the RFC prints. Around them are the C.2 representations, the sec 6.3 size update, the sec 4.4 entry bigger than the table, a ring that wraps, each malformed block, and the encoder of the server.",
       "flags": ["-DPROTOCORE_ENABLE_HTTP2=1"],
       "src": [
         "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
         "+<network_drivers/presentation/http/http2/hpack/hpack.c>"
       ],
       "tests": [
-        "unit/src/network_drivers/presentation/codec/hpack_prim/test_hpack"
+        "unit/src/network_drivers/presentation/http/http2/hpack/test_hpack_table"
       ],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },

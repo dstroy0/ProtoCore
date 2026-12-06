@@ -122,7 +122,7 @@ static const HpackNs Hpack __attribute__((unused)) = {
     .encode_header = protocore_hpack_encode_header,
 };
 
-// The prefix-integer and Huffman primitives moved to protocore_hpack_prim.h (shared with QPACK).
+// The prefix-integer and Huffman primitives are in codec/hpack_prim/hpack_prim.h, which QPACK shares.
 
 EMBED_END_DECLS
 
