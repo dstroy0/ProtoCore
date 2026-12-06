@@ -3093,7 +3093,7 @@
     },
     
     "native_iface_bridge_hw": {
-      "desc": "Interface-bridge glue bind table (server/net/iface_bridge/iface_bridge_hw). The suite covers publish walking the pure rule table into a listener bind, the null-target and duplicate-port refusals, the table bound, and reset. The suite includes iface_bridge_hw.c so its file-static bind lookup is reachable, which is why the env does not build that .c itself.",
+      "desc": "Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw). The suite covers publish walking the pure rule table into a listener bind, the null-target and duplicate-port refusals, the table bound, reset, and a live bridge from a connection of the host peer to the host I2C, SPI and UART seams. The suite includes iface_bridge_hw.c so its file-static bind lookup is reachable, which is why the env does not build that .c itself.",
       "flags": [
         "-DPROTOCORE_ENABLE_IFACE_BRIDGE=1",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",

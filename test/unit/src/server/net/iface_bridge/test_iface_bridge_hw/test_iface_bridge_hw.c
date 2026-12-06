@@ -1,7 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the interface-bridge glue's bind table (server/net/iface_bridge/iface_bridge_hw.h).
+// Host tests for the interface-bridge glue (server/net/iface_bridge/iface_bridge_hw.h): the bind table, and a live
+// bridge from a connection of the host peer to the host bus seams. The live cases run TRANSACTION frames on I2C, SPI
+// and UART, pipe a STREAM target both ways, and close a connection on a frame past the cap or a bus fault.
 //
 // No standard governs a device-server bind table. Thus every expectation comes from two places: the
 // contract iface_bridge_hw.h publishes for IfaceBridgeHw.publish - "false if the target is null,
@@ -20,6 +22,9 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c"
+
+#include "network_drivers/transport/tcp/server/server.h" // TcpListener: the front port of the live cases
+#include "test/core_setup/hal/host/host_peer.h"          // the peer that plays the client
 
 #include <unity.h>
 
@@ -193,4 +198,339 @@ void test_the_stream_chunk_is_in_the_borrow(void)
     uint8_t *chunk = IFACE_BRIDGE_HW_CTX(work)->stream;
     TEST_ASSERT_TRUE(chunk >= work);
     TEST_ASSERT_TRUE(chunk + PROTOCORE_BRIDGE_STREAM_CHUNK <= work + PROTOCORE_IFACE_BRIDGE_HW_BORROW);
+}
+
+// ---- a live bridge, from a connection of the host peer to the host bus seams --------------------------------------
+// The peer opens a connection to the front port of the stack. Session.tick gives the accept, the data and the close
+// of the connection to the handler. The bus seams record each transfer, and the preload queue gives the bytes that a
+// read returns. A case calls the poll of the handler, as the server loop does.
+
+#define FRONT_PORT 4100u
+#define CLIENT_SLOT 0u // the accepted connection takes the lowest free slot of the pool
+#define I2C_PART 0x48u
+#define SPI_CS_PIN 5u
+
+static uint8_t g_frame[4u * (PROTOCORE_BRIDGE_TXN_HDR + PROTOCORE_BRIDGE_TXN_MAX)];
+
+static void live_tick(void)
+{
+    host_peer_pump();
+    SessionV.worker_id = 0;
+    SessionV.conn_timeout_ms = 60000u;
+    Session.tick(protocore_session_span());
+    host_peer_pump();
+}
+
+// A stack with a bridge listener on FRONT_PORT at listener index 0, a peer with no connection, and quiet buses.
+static void live_begin(void)
+{
+    set_millis(0);
+    Clock.millis(Clock.internal);
+    host_peer_begin();
+    queue_stage_reset();
+    ConnPoolV.life.conn_timeout_ms = 60000u;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = FRONT_PORT;
+    TcpListenerV.bind.proto = PROTO_BRIDGE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListener.add(protocore_tcp_listener_span());
+    protocore_bus_host_detach_all();
+    protocore_bus_host_reset();
+}
+
+static void live_end(void)
+{
+    TcpListenerV.idx = 0;
+    TcpListener.stop(protocore_tcp_listener_span());
+    protocore_bus_host_reset();
+}
+
+static void live_publish(uint8_t listener_id, const BridgeTarget *t)
+{
+    IfaceBridgeHwV.publish_args.listener_id = listener_id;
+    IfaceBridgeHwV.publish_args.port = FRONT_PORT;
+    IfaceBridgeHwV.publish_args.proto = BRIDGE_PROTO_TCP;
+    IfaceBridgeHwV.publish_args.target = t;
+    IfaceBridgeHw.publish(work);
+    TEST_ASSERT_TRUE(IfaceBridgeHwV.ok);
+}
+
+// Publishes @p t for listener 0, opens the connection of the peer, and lets the accept run.
+static int live_open(const BridgeTarget *t)
+{
+    live_publish(0u, t);
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    protocore_bus_host_reset(); // the begin of the bus at publish is not a transfer of a frame
+    tcp_capture_reset();
+    return client;
+}
+
+static BridgeTarget txn_target(BridgeBus bus, uint16_t addr_cs, uint32_t rate)
+{
+    BridgeTarget t;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = sizeof(t));
+    t.bus = bus;
+    t.mode = BRIDGE_MODE_TRANSACTION;
+    t.addr_cs = addr_cs;
+    t.rate = rate;
+    return t;
+}
+
+// Puts one frame at @p at in g_frame: the big-endian write length, the read length, then the write bytes. Gives the
+// offset after the frame.
+static size_t frame_put(size_t at, uint16_t wlen, uint16_t rlen, const uint8_t *wdata)
+{
+    g_frame[at] = (uint8_t)(wlen >> 8);
+    g_frame[at + 1u] = (uint8_t)wlen;
+    g_frame[at + 2u] = (uint8_t)(rlen >> 8);
+    g_frame[at + 3u] = (uint8_t)rlen;
+    if (wlen)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &g_frame[at + 4u], .src = wdata, .bytes = wlen);
+    }
+    return at + 4u + wlen;
+}
+
+static void reply_is(const uint8_t *want, size_t len)
+{
+    TEST_ASSERT_EQUAL_size_t(len, tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, protocore_net_host_tx, len);
+}
+
+static void transfer_is(uint32_t i, uint8_t kind, uint16_t target, uint32_t wlen, uint32_t rlen)
+{
+    const protocore_bus_host_rec *rec = protocore_bus_host_txn_at(i);
+    TEST_ASSERT_NOT_NULL(rec);
+    TEST_ASSERT_EQUAL_UINT8(kind, rec->kind);
+    TEST_ASSERT_EQUAL_UINT16(target, rec->target);
+    TEST_ASSERT_EQUAL_UINT32(wlen, rec->wlen);
+    TEST_ASSERT_EQUAL_UINT32(rlen, rec->rlen);
+}
+
+// An I2C frame with a write and a read is one transfer with a repeated start. The read bytes go back to the peer.
+void test_an_i2c_frame_writes_then_reads_the_part(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    const int client = live_open(&t);
+
+    const uint8_t reg = 0x01u;
+    const uint8_t answer[2] = {0xABu, 0xCDu};
+    protocore_bus_host_preload(answer, 2u);
+    const size_t n = frame_put(0u, 1u, 2u, &reg);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+
+    TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_I2C, I2C_PART, 1u, 2u);
+    uint32_t wlen = 0u;
+    TEST_ASSERT_EQUAL_UINT8(reg, protocore_bus_host_txn_bytes(0u, &wlen)[0]);
+    reply_is(answer, 2u);
+
+    // A poll of a TRANSACTION connection moves nothing. Requests drive this mode.
+    bridge_on_poll(CLIENT_SLOT);
+    TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
+    live_end();
+}
+
+// Each half of an I2C frame is optional. A write alone and a read alone are one transfer each, and a frame with
+// neither does not touch the bus. One segment carries the three frames, and the handler runs each of them.
+void test_each_half_of_an_i2c_frame_is_optional(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    const int client = live_open(&t);
+
+    const uint8_t cmd[2] = {0x10u, 0x20u};
+    const uint8_t answer = 0x5Au;
+    protocore_bus_host_preload(&answer, 1u);
+    size_t n = frame_put(0u, 2u, 0u, cmd);
+    n = frame_put(n, 0u, 1u, NULL);
+    n = frame_put(n, 0u, 0u, NULL);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+
+    TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_I2C, I2C_PART, 2u, 0u);
+    transfer_is(1u, PROTOCORE_BUS_HOST_I2C, I2C_PART, 0u, 1u);
+    reply_is(&answer, 1u);
+    live_end();
+}
+
+// An SPI frame is a write transfer, then a read transfer, at the clock and the bit order of the target.
+void test_an_spi_frame_is_a_write_then_a_read(void)
+{
+    live_begin();
+    BridgeTarget t = txn_target(BRIDGE_BUS_SPI, SPI_CS_PIN, 1000000u);
+    t.bit_order = 1u;
+    t.spi_mode = 3u;
+    const int client = live_open(&t);
+
+    const uint8_t opcode = 0x9Fu;
+    const uint8_t answer[3] = {0xEFu, 0x40u, 0x18u};
+    protocore_bus_host_preload(answer, 3u);
+    const size_t n = frame_put(0u, 1u, 3u, &opcode);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+
+    TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_SPI, PROTOCORE_SPI_HOST, 1u, 0u);
+    transfer_is(1u, PROTOCORE_BUS_HOST_SPI, PROTOCORE_SPI_HOST, 0u, 3u);
+    reply_is(answer, 3u);
+    live_end();
+}
+
+// A UART frame writes its bytes, then reads the reply. A short reply goes back with zeros to the read length.
+void test_a_short_uart_reply_is_filled_with_zeros(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_UART, 0u, 0u);
+    const int client = live_open(&t);
+
+    const uint8_t cmd[2] = {0x10u, 0x11u};
+    const uint8_t answer = 0x42u;
+    protocore_bus_host_preload(&answer, 1u);
+    const size_t n = frame_put(0u, 2u, 3u, cmd);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+
+    TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_UART, 0u, 2u, 0u);
+    transfer_is(1u, PROTOCORE_BUS_HOST_UART, 0u, 0u, 3u);
+    const uint8_t want[3] = {0x42u, 0x00u, 0x00u};
+    reply_is(want, 3u);
+    live_end();
+}
+
+// A frame waits until each of its bytes is in the receive ring. Then the handler runs it.
+void test_a_partial_frame_waits_for_its_bytes(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    const int client = live_open(&t);
+
+    const uint8_t cmd[2] = {0x33u, 0x44u};
+    const size_t n = frame_put(0u, 2u, 0u, cmd);
+    TEST_ASSERT_EQUAL_size_t(2u, host_peer_send(client, g_frame, 2u)); // part of the header
+    live_tick();
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
+    TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(client, &g_frame[2], 3u)); // the header and one write byte
+    live_tick();
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
+    TEST_ASSERT_EQUAL_size_t(n - 5u, host_peer_send(client, &g_frame[5], n - 5u));
+    live_tick();
+    TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_I2C, I2C_PART, 2u, 0u);
+    live_end();
+}
+
+// A frame with a length past PROTOCORE_BRIDGE_TXN_MAX is a protocol error. The handler closes the connection and does
+// not touch the bus.
+void test_a_frame_past_the_cap_closes_the_connection(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    const int client = live_open(&t);
+
+    const size_t n = frame_put(0u, 0u, (uint16_t)(PROTOCORE_BRIDGE_TXN_MAX + 1u), NULL);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    live_end();
+}
+
+// A bus fault closes the connection. The UART write here gets no acknowledgment.
+void test_a_bus_fault_closes_the_connection(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_UART, 0u, 0u);
+    const int client = live_open(&t);
+
+    const uint8_t cmd = 0x01u;
+    protocore_bus_host_fail_next(1u);
+    const size_t n = frame_put(0u, 1u, 1u, &cmd);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
+    live_tick();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    live_end();
+}
+
+// A STREAM target pipes the bytes of the connection to the UART. A poll pipes the bytes of the UART to the
+// connection. A poll with nothing in the UART ring sends nothing.
+void test_a_stream_target_pipes_both_ways(void)
+{
+    live_begin();
+    const BridgeTarget t = uart_target(9600u);
+    const int client = live_open(&t);
+
+    TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(client, "ABC", 3u));
+    live_tick();
+    TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());
+    transfer_is(0u, PROTOCORE_BUS_HOST_UART, 0u, 3u, 0u);
+    uint32_t wlen = 0u;
+    TEST_ASSERT_EQUAL_UINT8_ARRAY("ABC", protocore_bus_host_txn_bytes(0u, &wlen), 3u);
+
+    bridge_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+
+    protocore_bus_host_preload((const uint8_t *)"xyz", 3u);
+    bridge_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    reply_is((const uint8_t *)"xyz", 3u);
+
+    // A read that fails moves nothing, and the bytes stay in the UART ring.
+    tcp_capture_reset();
+    protocore_bus_host_preload((const uint8_t *)"q", 1u);
+    protocore_bus_host_fail_next(1u);
+    bridge_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    live_end();
+}
+
+// A listener with no published rule closes each connection that it accepts. Data and a poll on that slot do nothing
+// to a bus.
+void test_a_listener_with_no_rule_closes_the_connection(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    live_publish(3u, &t); // another listener index
+    protocore_bus_host_reset();
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    bridge_on_data(CLIENT_SLOT);
+    bridge_on_poll(CLIENT_SLOT);
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
+    live_end();
+}
+
+// The close of the peer ends the connection. The handler holds no state for it. Thus a new connection gets the rule.
+void test_a_closed_connection_leaves_the_rule_in_place(void)
+{
+    live_begin();
+    const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
+    const int first = live_open(&t);
+    host_peer_close(first);
+    live_tick();
+    TEST_ASSERT_NOT_NULL(IFACE_BRIDGE_HW_CTX(work)->binds[0].rule);
+
+    const int second = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, second);
+    live_tick();
+    const uint8_t answer = 0x77u;
+    protocore_bus_host_preload(&answer, 1u);
+    tcp_capture_reset();
+    const size_t n = frame_put(0u, 0u, 1u, NULL);
+    TEST_ASSERT_EQUAL_size_t(n, host_peer_send(second, g_frame, n));
+    live_tick();
+    reply_is(&answer, 1u);
+    live_end();
 }
