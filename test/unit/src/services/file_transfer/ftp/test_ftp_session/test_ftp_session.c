@@ -256,3 +256,297 @@ void test_a_refused_epsv_falls_back_to_pasv(void)
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
                                     .other = ("PASV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
+
+// ---------------------------------------------------------------------------
+// RFC 959 sec 5.4: the transfer itself, and each way it ends
+// ---------------------------------------------------------------------------
+
+#define FTP_EPSV_PORT 41234u
+
+// A source that has no bytes. Each read comes up short.
+static size_t src_empty(void *ctx, size_t offset, uint8_t *out, size_t cap)
+{
+    (void)ctx;
+    (void)offset;
+    (void)out;
+    (void)cap;
+    return 0u;
+}
+
+static void clock_to(uint32_t ms)
+{
+    set_millis(ms);
+    Clock.millis(Clock.internal);
+}
+
+static const char *find_sent(const char *text)
+{
+    return (const char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sent(), .cap = MMGR_CARCER_MAX,
+                                            .other = text, .other_cap = MMGR_CARCER_MAX);
+}
+
+// The greeting, the login and TYPE I, up to the point where the session waits for the answer to EPSV.
+static void login_to_epsv(void)
+{
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    deliver("220 ready\r\n");
+    (void)step();
+    deliver("331 need password\r\n");
+    (void)step();
+    deliver("230 logged in\r\n");
+    (void)step();
+    deliver("200 type set\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+}
+
+// After the 1xx to STOR, the payload goes out on the data connection, and the session closes that connection to mark
+// the end of the file (RFC 959 sec 3.4). The 226 that follows ends the transfer, and the session sends QUIT.
+static void stream_and_finish(uint16_t data_port)
+{
+    deliver("150 ok to send data\r\n");
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_size_t(sizeof(g_payload), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, protocore_net_host_tx, sizeof(g_payload));
+    const int data = host_peer_conn_to(data_port);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, data);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(data));
+
+    tcp_capture_reset(); // the payload holds a zero octet, and the search below reads the capture as text
+    deliver("226 transfer complete\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_READY, (int)step());
+    TEST_ASSERT_NOT_NULL(find_sent("QUIT\r\n"));
+    TEST_ASSERT_EQUAL_INT(-1, FTP_SESSION_CTX(protocore_ftp_session_span())->ctrl);
+}
+
+// A whole STOR over EPSV: the payload reaches the data connection unchanged, and the 226 ends the transfer.
+void test_a_stor_over_epsv_sends_the_payload_and_reads_226(void)
+{
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    stream_and_finish(FTP_EPSV_PORT);
+}
+
+// A whole STOR over PASV. RFC 959 sec 4.1.2: the reply names the address and the port in six numbers, and the port is
+// 160 * 256 + 210 = 41170.
+void test_a_stor_over_pasv_connects_to_the_address_of_the_reply(void)
+{
+    login_to_epsv();
+    deliver("500 unknown command\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    deliver("227 Entering Passive Mode (10,0,0,9,160,210)\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    TEST_ASSERT_EQUAL_STRING("10.0.0.9", FTP_SESSION_CTX(protocore_ftp_session_span())->data_host);
+    TEST_ASSERT_NOT_NULL(find_sent("STOR /upload/O1234.nc\r\n"));
+    stream_and_finish(41170u);
+}
+
+// A PASV reply that is not 227, or that names port 0, opens no data connection and ends the transfer.
+void test_a_bad_pasv_reply_ends_the_transfer(void)
+{
+    login_to_epsv();
+    deliver("500 unknown command\r\n");
+    (void)step();
+    deliver("227 Entering Passive Mode (10,0,0,9,0,0)\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+    TEST_ASSERT_NOT_NULL(find_sent("QUIT\r\n"));
+    TEST_ASSERT_NULL(find_sent("STOR"));
+}
+
+// A 5xx to STOR is a refused path. The session closes the data connection and both ends of the control.
+void test_a_refused_stor_closes_the_data_connection(void)
+{
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    (void)step();
+    const int data = host_peer_conn_to(FTP_EPSV_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, data);
+    deliver("553 file name not allowed\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(data));
+    TEST_ASSERT_EQUAL_INT(-1, FTP_SESSION_CTX(protocore_ftp_session_span())->data);
+}
+
+// A completion reply other than 226 fails the transfer, after the payload went out.
+void test_a_completion_other_than_226_fails_the_transfer(void)
+{
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    (void)step();
+    deliver("150 ok to send data\r\n");
+    (void)step();
+    deliver("451 local error\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A source that comes up short stops the stream. The session still closes the data connection, and the transfer
+// fails.
+void test_a_short_source_stops_the_stream(void)
+{
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    (void)step();
+    deliver("150 ok to send data\r\n");
+    FtpSessionV.store_args.src = src_empty;
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(host_peer_conn_to(FTP_EPSV_PORT)));
+}
+
+// A path too long for one command line fails the transfer, and the session sends no STOR.
+void test_a_path_too_long_for_a_command_fails_the_transfer(void)
+{
+    static char long_path[PROTOCORE_FTP_CMD_MAX + 8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (uint8_t)'a', .bytes = sizeof(long_path) - 1u);
+    long_path[0] = '/';
+    long_path[sizeof(long_path) - 1u] = '\0';
+
+    login_to_epsv();
+    deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
+    FtpSessionV.store_args.remote_path = long_path;
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value);
+    TEST_ASSERT_NULL(find_sent("STOR"));
+}
+
+// A server that logs an anonymous user in at once answers USER with 230. The session sends no PASS, and goes on to
+// TYPE I. A target with no user logs in as anonymous.
+void test_a_230_to_user_goes_straight_to_type(void)
+{
+    g_target.user = NULL;
+    g_target.pass = NULL;
+    g_target.host = "10.0.0.9";
+    g_target.port = 0; // the control port of FTP
+    FtpSessionV.store_args.target = &g_target;
+    FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
+    FtpSessionV.store_args.total = sizeof(g_payload);
+    FtpSessionV.store_args.src = src_bytes;
+    FtpSessionV.store_args.ctx = NULL;
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, control()); // port 0 dialed port 21
+
+    deliver("220 ready\r\n");
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_NOT_NULL(find_sent("USER anonymous\r\n"));
+    deliver("230 logged in\r\n");
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value);
+    TEST_ASSERT_NULL(find_sent("PASS"));
+    TEST_ASSERT_NOT_NULL(find_sent("TYPE I\r\n"));
+}
+
+// A reply that fills the reply buffer with no line end is malformed. The session ends the transfer.
+void test_a_reply_too_big_for_the_buffer_fails_the_transfer(void)
+{
+    static char big[PROTOCORE_FTP_REPLY_BUF + 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = (uint8_t)'x', .bytes = PROTOCORE_FTP_REPLY_BUF);
+    big[PROTOCORE_FTP_REPLY_BUF] = '\0';
+
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    deliver(big);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A server that closes the control connection before its reply ends the transfer.
+void test_a_closed_control_connection_fails_the_transfer(void)
+{
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    host_peer_close(control());
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A reply that does not arrive by PROTOCORE_FTP_TIMEOUT_MS ends the transfer.
+void test_a_reply_that_does_not_arrive_times_out(void)
+{
+    clock_to(1000u);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    clock_to(2000u);
+    deliver("220 ready\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step()); // USER goes out, and arms the deadline
+    clock_to(2000u + PROTOCORE_FTP_TIMEOUT_MS - 1u);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    clock_to(2000u + PROTOCORE_FTP_TIMEOUT_MS);
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+    clock_to(0u);
+}
+
+// The peer sends the replies in @p replies, one for each call, and resets the control connection after the last
+// one. The command that the session sends next has no connection, and the transfer fails.
+static void reset_after(const char *const *replies, size_t count)
+{
+    setUp();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    for (size_t i = 0; i + 1u < count; i++)
+    {
+        deliver(replies[i]);
+        TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    }
+    deliver(replies[count - 1u]);
+    host_peer_pump();
+    host_peer_reset(control());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A command that the control connection does not take ends the transfer: USER, PASS, TYPE I after a 230 to PASS or
+// to USER, and PASV after a refused EPSV.
+void test_a_command_the_connection_does_not_take_fails_the_transfer(void)
+{
+    static const char *const USER[] = {"220 ready\r\n"};
+    static const char *const PASS[] = {"220 ready\r\n", "331 need password\r\n"};
+    static const char *const TYPE[] = {"220 ready\r\n", "331 need password\r\n", "230 logged in\r\n"};
+    static const char *const TYPE_AFTER_USER[] = {"220 ready\r\n", "230 logged in\r\n"};
+    static const char *const PASV[] = {"220 ready\r\n", "331 need password\r\n", "230 logged in\r\n",
+                                       "200 type set\r\n", "500 unknown command\r\n"};
+    reset_after(USER, 1u);
+    reset_after(PASS, 2u);
+    reset_after(TYPE, 3u);
+    reset_after(TYPE_AFTER_USER, 2u);
+    reset_after(PASV, 5u);
+}
+
+// A control connection that closes while the session waits for the answer to USER or to EPSV ends the transfer.
+void test_a_close_during_login_or_epsv_fails_the_transfer(void)
+{
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    deliver("220 ready\r\n");
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
+    host_peer_close(control());
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+
+    setUp();
+    login_to_epsv();
+    host_peer_close(control());
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
+}
+
+// A host by name waits for its query, and the reply deadline bounds the query. A name that does not resolve by then
+// opens no connection.
+void test_a_host_name_that_does_not_resolve_fails_the_transfer(void)
+{
+    clock_to(1000u);
+    g_target.host = "ftp.example";
+    g_target.port = 21;
+    g_target.user = "anonymous";
+    g_target.pass = "guest@";
+    FtpSessionV.store_args.target = &g_target;
+    FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
+    FtpSessionV.store_args.total = sizeof(g_payload);
+    FtpSessionV.store_args.src = src_bytes;
+    FtpSessionV.store_args.ctx = NULL;
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)FtpSessionV.value);
+    clock_to(1000u + PROTOCORE_FTP_TIMEOUT_MS);
+    FtpSession.store(protocore_ftp_session_span());
+    TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value);
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(21u));
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    clock_to(0u);
+}
