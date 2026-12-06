@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5892 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5899 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -29219,7 +29219,7 @@ A full directory of all **5892 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ldc1614 (8 tests)</b></summary>
+<summary><b>test_ldc1614 (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_datasheet_register_map</b></summary>
@@ -29323,6 +29323,81 @@ A full directory of all **5892 test cases**, in **366** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0, Ldc1614V.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_refuses_a_part_that_is_not_an_ldc1614</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0080u, s_part.reg[0x08u]); // RCOUNT0 holds its reset value`
+      * `Assert false (protocore_ldc1614_dev_awake(&s_part))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_leaves_the_part_configured_and_converting</b> &mdash; <i>the last transfer of the sequence is the write of CONFIG</i></summary>
+
+    * **Objective**: the last transfer of the sequence is the write of CONFIG
+    * **Assertions**:
+      * `Assert true (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0xFFFFu, s_part.reg[0x08u]); // RCOUNT0`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0400u, s_part.reg[0x10u]); // SETTLECOUNT0`
+      * `TEST_ASSERT_EQUAL_HEX16(0x1001u, s_part.reg[0x14u]); // CLOCK_DIVIDERS0`
+      * `TEST_ASSERT_EQUAL_HEX16(0x9000u, s_part.reg[0x1Eu]); // DRIVE_CURRENT0`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000u, s_part.reg[0x19u]); // ERROR_CONFIG`
+      * `TEST_ASSERT_EQUAL_HEX16(0x020Du, s_part.reg[0x1Bu]); // MUX_CONFIG`
+      * `TEST_ASSERT_EQUAL_HEX16(0x1601u, s_part.reg[0x1Au]); // CONFIG`
+      * `Assert true (protocore_ldc1614_dev_awake(&s_part))`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, len);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x1Au, last[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_conversion_reads_back_whole_and_the_flags_stay_out</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(APPLIED[i], read_ch0());`
+      * `Assert true (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX32(0x0ABC1234u, read_ch0());`
+      * `TEST_ASSERT_EQUAL_HEX8(0x0Fu, Ldc1614V.flags);`
+      * `TEST_ASSERT_EQUAL_HEX32(0x0ABC1234u, read_ch0()); // "Cleared by reading the register"`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, Ldc1614V.flags);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_nothing_converts_while_the_part_is_asleep</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(0u, read_ch0());`
+      * `Assert true (Ldc1614V.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_sends_later_transfers_to_the_address_it_was_given</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x2Bu, protocore_bus_host_txn_at(protocore_bus_host_count() - 1u)->target);`
+      * `TEST_ASSERT_EQUAL_HEX16(PROTOCORE_LDC1614_I2C_ADDR,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_transfer_fails_begin</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Ldc1614V.ok)`
+      * `Assert false (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0080u, s_part.reg[0x08u]); // the write of RCOUNT0 did not land`
+      * `Assert false (protocore_ldc1614_dev_awake(&s_part))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_ch0_fails_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Ldc1614V.ok)`
+      * `Assert false (Ldc1614V.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
   </details>
 
 </details>
