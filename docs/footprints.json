@@ -45,10 +45,10 @@
     "ram_capacity": 327680
   },
   "AUTH": {
-    "example": "L6-Presentation/BasicAuth",
+    "example": "L6-Presentation/DigestAuth",
     "flags": "-DPROTOCORE_ENABLE_AUTH=1",
     "board": "esp32dev",
-    "flash_bytes": 891408,
+    "flash_bytes": 891468,
     "flash_capacity": 1310720,
     "ram_bytes": 70580,
     "ram_capacity": 327680
@@ -171,10 +171,10 @@
     "ram_capacity": 327680
   },
   "DIAG": {
-    "example": "L7-Application/Diagnostics",
+    "example": "Foundation/Configuration",
     "flags": "-DPROTOCORE_ENABLE_DIAG=1",
     "board": "esp32dev",
-    "flash_bytes": 883560,
+    "flash_bytes": 885164,
     "flash_capacity": 1310720,
     "ram_bytes": 73524,
     "ram_capacity": 327680
@@ -1133,7 +1133,7 @@
     "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32dev",
-    "flash_bytes": 965172,
+    "flash_bytes": 965400,
     "flash_capacity": 1310720,
     "ram_bytes": 93844,
     "ram_capacity": 327680
@@ -1142,7 +1142,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 992364,
+    "flash_bytes": 992604,
     "flash_capacity": 1310720,
     "ram_bytes": 122668,
     "ram_capacity": 327680
