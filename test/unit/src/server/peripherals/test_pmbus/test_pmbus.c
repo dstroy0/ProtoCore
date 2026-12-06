@@ -14,17 +14,28 @@
 // sign-extend. Get either wrong and a -1 A current reads as +2047 A, or a 12 V rail reads as 768 V,
 // with the reading still inside every plausible range a consumer would sanity-check against.
 
+#include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/pmbus/pmbus.h"
+
+#include "devices/smbus_device.h" // the SMBus slave model that answers each bus case
 
 #include <unity.h>
 
 static uint8_t pmbus_work[16]; // the borrow an entry takes; Pmbus never reads it
 
+// The power part on the bus: a conformant SMBus slave at the address that the cases name.
+#define TEST_PMBUS_ADDR 0x40u
+static protocore_smbus_dev s_part;
+
 void setUp(void)
 {
+    protocore_bus_host_reset();
+    protocore_bus_host_detach_all();
+    TEST_ASSERT_NOT_EQUAL_INT(0, protocore_smbus_dev_place(&s_part, TEST_PMBUS_ADDR));
 }
 void tearDown(void)
 {
+    protocore_bus_host_detach_all();
 }
 
 // Section 7.3 / Figure 4: bits [15:11] are N, an 11-bit two's complement Y sits in bits [10:0].
@@ -369,4 +380,193 @@ void test_command_codes(void)
     TEST_ASSERT_EQUAL_HEX8(0x99, PROTOCORE_PMBUS_MFR_ID);
     TEST_ASSERT_EQUAL_HEX8(0x9A, PROTOCORE_PMBUS_MFR_MODEL);
     TEST_ASSERT_EQUAL_HEX8(0x9B, PROTOCORE_PMBUS_MFR_REVISION);
+}
+
+// Section 8.3.1: LINEAR16 is Y * 2^N. A value outside an int32 of micro-units is refused, and is not wrapped:
+//   65535 * 2^0 V is 6.5e10 micro-volts, past the int32 range
+//   an exponent of 32 or more shifts any mantissa but 0 past the range
+// An exponent of -64 shifts every mantissa to 0.
+void test_ulinear16_refuses_a_value_past_the_range(void)
+{
+    Pmbus.linear16_micro_args.word = 65535;
+    Pmbus.linear16_micro_args.exponent = 0;
+    Pmbus.linear16_micro(pmbus_work);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
+    Pmbus.linear16_micro_args.word = 1;
+    Pmbus.linear16_micro_args.exponent = 32;
+    Pmbus.linear16_micro(pmbus_work);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
+    Pmbus.linear16_micro_args.word = 65535;
+    Pmbus.linear16_micro_args.exponent = -64;
+    Pmbus.linear16_micro(pmbus_work);
+    TEST_ASSERT_EQUAL_INT32(0, Pmbus.micro);
+}
+
+// The encode of LINEAR16 is the inverse, Y = X / 2^N, cut toward zero:
+//   0 V, and a negative value, give 0: section 8.1.1 keeps ULINEAR16 positive
+//   an exponent of -40 or less leaves no room for a mantissa, and gives 0
+//   8 V at N = 2 is 8 / 4 = 2
+//   2000 V at N = -9 is 1 024 000, past 16 bits, and so it clamps to 0xFFFF
+void test_ulinear16_encode_bounds(void)
+{
+    Pmbus.linear16_encode_args.micro = 0;
+    Pmbus.linear16_encode_args.exponent = -9;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);
+    Pmbus.linear16_encode_args.micro = -5000000;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);
+    Pmbus.linear16_encode_args.micro = 5000000;
+    Pmbus.linear16_encode_args.exponent = -40;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);
+    Pmbus.linear16_encode_args.micro = 8000000;
+    Pmbus.linear16_encode_args.exponent = 2;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_HEX16(2u, Pmbus.word);
+    Pmbus.linear16_encode_args.micro = 2000000000;
+    Pmbus.linear16_encode_args.exponent = -9;
+    Pmbus.linear16_encode(pmbus_work);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, Pmbus.word);
+}
+
+// Section 7.4.1: a DIRECT value outside an int32 of micro-units is refused. Y = 0x7FFF, m = 1, b = 0, R = 0 is
+// 32767 units, which is 3.3e10 micro-units, and Y = 0x8000 is -32768 units.
+void test_direct_refuses_a_value_past_the_range(void)
+{
+    Pmbus.direct_micro_args.word = 0x7FFFu;
+    Pmbus.direct_micro_args.m = 1;
+    Pmbus.direct_micro_args.b = 0;
+    Pmbus.direct_micro_args.r = 0;
+    Pmbus.direct_micro(pmbus_work);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
+    Pmbus.direct_micro_args.word = 0x8000u;
+    Pmbus.direct_micro(pmbus_work);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);
+}
+
+// ---- the bus entries, against an SMBus slave (PMBus Part I sec 5: PMBus runs on SMBus) ----
+
+// PAGE (0x00) is a Write Byte. VOUT_MODE (0x20) is a Read Byte. Section 8.2: 0x17 is the LINEAR16 mode with N = -9.
+void test_page_and_vout_mode_go_over_the_bus(void)
+{
+    uint8_t mode = 0;
+    Pmbus.begin(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    Pmbus.set_page_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.set_page_args.page = 2u;
+    Pmbus.set_page(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX16(2u, s_part.reg[PROTOCORE_PMBUS_PAGE]);
+
+    s_part.reg[PROTOCORE_PMBUS_VOUT_MODE] = 0x17u;
+    Pmbus.read_vout_mode_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.read_vout_mode_args.out = &mode;
+    Pmbus.read_vout_mode(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX8(0x17u, mode);
+}
+
+// READ_VIN (0x88) is a Read Word in LINEAR11. 0xD300 is N = -6 and Y = 768, and so 768 / 64 = 12 V.
+void test_read_linear11_decodes_the_word_of_the_part(void)
+{
+    int32_t micro = 0;
+    s_part.reg[PROTOCORE_PMBUS_READ_VIN] = 0xD300u;
+    Pmbus.read_linear11_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.read_linear11_args.cmd = PROTOCORE_PMBUS_READ_VIN;
+    Pmbus.read_linear11_args.micro = &micro;
+    Pmbus.read_linear11(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_INT32(12000000, micro);
+
+    Pmbus.read_linear11_args.micro = NULL;
+    Pmbus.read_linear11(pmbus_work);
+    TEST_ASSERT_FALSE(Pmbus.ok);
+
+    // A part that does not acknowledge gives no reading.
+    protocore_bus_host_fail_next(1);
+    Pmbus.read_linear11_args.micro = &micro;
+    Pmbus.read_linear11(pmbus_work);
+    TEST_ASSERT_FALSE(Pmbus.ok);
+}
+
+// READ_VOUT (0x8B) is a Read Word in LINEAR16, at the exponent of VOUT_MODE. 2560 at N = -9 is 5 V.
+void test_read_linear16_decodes_at_the_exponent_of_the_part(void)
+{
+    int32_t micro = 0;
+    s_part.reg[PROTOCORE_PMBUS_READ_VOUT] = 2560u;
+    Pmbus.read_linear16_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.read_linear16_args.cmd = PROTOCORE_PMBUS_READ_VOUT;
+    Pmbus.read_linear16_args.exponent = -9;
+    Pmbus.read_linear16_args.micro = &micro;
+    Pmbus.read_linear16(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_INT32(5000000, micro);
+
+    Pmbus.read_linear16_args.micro = NULL;
+    Pmbus.read_linear16(pmbus_work);
+    TEST_ASSERT_FALSE(Pmbus.ok);
+
+    // A part that does not acknowledge gives no reading.
+    protocore_bus_host_fail_next(1);
+    Pmbus.read_linear16_args.micro = &micro;
+    Pmbus.read_linear16(pmbus_work);
+    TEST_ASSERT_FALSE(Pmbus.ok);
+}
+
+// VOUT_COMMAND (0x21) is a Write Word in LINEAR16. 3.3 V at N = -9 is 3.3 * 512 = 1689.6, cut to 1689 (0x0699).
+void test_write_linear16_commands_the_output_voltage(void)
+{
+    Pmbus.write_linear16_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.write_linear16_args.cmd = PROTOCORE_PMBUS_VOUT_COMMAND;
+    Pmbus.write_linear16_args.exponent = -9;
+    Pmbus.write_linear16_args.micro = 3300000;
+    Pmbus.write_linear16(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0699u, s_part.reg[PROTOCORE_PMBUS_VOUT_COMMAND]);
+}
+
+// STATUS_BYTE (0x78) is a Read Byte and STATUS_WORD (0x79) a Read Word. CLEAR_FAULTS (0x03) is a Send Byte: the
+// command code alone.
+void test_status_and_clear_faults_go_over_the_bus(void)
+{
+    uint8_t status = 0;
+    uint16_t word = 0;
+    s_part.reg[PROTOCORE_PMBUS_STATUS_BYTE] = PROTOCORE_PMBUS_ST_OFF | PROTOCORE_PMBUS_ST_CML;
+    s_part.reg[PROTOCORE_PMBUS_STATUS_WORD] = 0x0842u;
+    Pmbus.status_byte_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.status_byte_args.out = &status;
+    Pmbus.status_byte(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX8(0x42u, status);
+    Pmbus.status_word_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.status_word_args.out = &word;
+    Pmbus.status_word(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0842u, word);
+
+    Pmbus.clear_faults_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.clear_faults(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_PMBUS_CLEAR_FAULTS, s_part.last_cmd);
+}
+
+// MFR_ID (0x99) is a Block Read: a count, then that many octets of text.
+void test_read_mfr_string_reads_the_block_of_the_part(void)
+{
+    static const uint8_t id[] = {'A', 'C', 'M', 'E'};
+    uint8_t out[16] = {0};
+    size_t len = 0;
+    s_part.block_cmd = PROTOCORE_PMBUS_MFR_ID;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part.block, .src = id, .bytes = sizeof(id));
+    s_part.block_len = (uint8_t)sizeof(id);
+    Pmbus.read_mfr_string_args.addr = TEST_PMBUS_ADDR;
+    Pmbus.read_mfr_string_args.cmd = PROTOCORE_PMBUS_MFR_ID;
+    Pmbus.read_mfr_string_args.out = out;
+    Pmbus.read_mfr_string_args.cap = sizeof(out);
+    Pmbus.read_mfr_string_args.len = &len;
+    Pmbus.read_mfr_string(pmbus_work);
+    TEST_ASSERT_TRUE(Pmbus.ok);
+    TEST_ASSERT_EQUAL_size_t(sizeof(id), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, out, sizeof(id));
 }
