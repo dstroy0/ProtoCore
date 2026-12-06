@@ -1936,11 +1936,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,212 | 68,132 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 883,348 | 67,380 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,408 | 67,348 |
-| `DIAG` | `L7-Application/Diagnostics` | 883,560 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 883,584 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 883,916 | 73,820 |
 | `JSON` | `L6-Presentation/Json` | 884,068 | 67,460 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,196 | 67,324 |
+| `DIAG` | `Foundation/Configuration` | 885,164 | 73,524 |
 | `OTA` | `L7-Application/OTA` | 886,152 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 886,876 | 73,004 |
