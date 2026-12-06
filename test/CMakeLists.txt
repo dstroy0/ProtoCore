@@ -2187,7 +2187,7 @@ protocore_env(native_curve25519_kat_hw__test_fe25519
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Dashboard widget-table JSON serializers (server/web/dashboard core).
+# Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard).
 protocore_env(native_dashboard
   SUITE unit/src/server/web/dashboard/test_dashboard
   SOURCES

@@ -145,7 +145,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_ct_eq_unit` | default | `unit/src/crypto/test_ct_eq` | The library's one secret-dependent comparator (crypto/ct_eq.h). |
 | `native_curve25519_kat` | default | `unit/src/crypto/asymmetric/test_ssh_ed25519` | Curve25519 and Ed25519 (crypto/asymmetric/curve25519.h, ed25519.h). |
 | `native_curve25519_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ed25519`, `unit/src/crypto/asymmetric/test_fe25519` | RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). |
-| `native_dashboard` | `PROTOCORE_ENABLE_DASHBOARD=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/dashboard/test_dashboard` | Dashboard widget-table JSON serializers (server/web/dashboard core). |
+| `native_dashboard` | `PROTOCORE_ENABLE_DASHBOARD=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/dashboard/test_dashboard` | Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard). |
 | `native_dbm` | `PROTOCORE_ENABLE_WAL=1`, `PROTOCORE_ENABLE_DBM=1` | `unit/src/services/storage/dbm/test_dbm` | Log-structured hash key-value store on the WAL (services/storage/dbm). |
 | `native_dds_rtps` | `PROTOCORE_ENABLE_DDS=1` | `unit/src/services/iot/dds/test_dds` | DDSI-RTPS Message framing codec (services/iot/dds), OMG DDSI-RTPS 2.5 formal/2022-04-01. |
 | `native_defer` | default | `env/session/test_defer` | test_defer against the native_stack_http stack. |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5905 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5932 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -9105,7 +9105,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dashboard (13 tests)</b></summary>
+<summary><b>test_dashboard (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_layout_is_an_rfc8259_array_of_objects</b></summary>
@@ -9262,6 +9262,117 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `Assert equal string ("", tiny)`
       * `TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);`
       * `Assert equal string ("", tiny)`
+      * `TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);`
+      * `TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);`
+      * `Assert true (n > 0)`
+      * `TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);`
+      * `Assert equal string ("", tight)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_member_name_with_no_separator_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (DashboardV.ok)`
+      * `Assert equal string ("", key)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_frame_helper_gives_the_rfc6455_example</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (sizeof(HELLO), masked_text_frame("Hello", frame))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(HELLO, frame, sizeof(HELLO));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_serves_the_page_and_the_layout</b> &mdash; <i>The W3C Server-Sent Events stream at <path>/stream.</i></summary>
+
+    * **Objective**: The W3C Server-Sent Events stream at <path>/stream.
+    * **Assertions**:
+      * `Assert true (sent("200 OK"))`
+      * `Assert true (sent("application/json"))`
+      * `Assert true (sent("[{\"type\":\"gauge\",\"label\":\"Temperature\",\"key\":\"temp\""))`
+      * `Assert true (sent("200 OK"))`
+      * `Assert true (sent("text/html"))`
+      * `Assert true (sent("text/event-stream"))`
+      * `Assert true (sent("data: {\"temp\":0,\"up\":0}"))`
+      * `Assert true (DashboardV.ok)`
+      * `Assert true (sent("data: {\"temp\":21.5,\"up\":0}"))`
+      * `Assert true (sent("101"))`
+      * `Assert true (sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))`
+      * `Assert equal int (1, g_calls)`
+      * `Assert equal string ("fan", g_key)`
+      * `Assert equal float (0.5f, g_value)`
+      * `Assert null (WsV.found)`
+      * `TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));`
+      * `Assert equal uint (0u, tcp_captured_len())`
+      * `Assert true (sent("500"))`
+      * `Assert not null (hog)`
+      * `Assert equal uint (0u, published)`
+      * `Assert false (dispatched)`
+      * `Assert equal int (0, g_calls)`
+      * `TEST_ASSERT_EQUAL_UINT8(before, after);`
+      * `Assert not null (most)`
+      * `Assert true (unavailable)`
+      * `Assert not null (nearly)`
+      * `Assert true (streamed)`
+      * `Assert false (seeded)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_stream_sends_a_seed_and_each_publish</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent("text/event-stream"))`
+      * `Assert true (sent("data: {\"temp\":0,\"up\":0}"))`
+      * `Assert true (DashboardV.ok)`
+      * `Assert true (sent("data: {\"temp\":21.5,\"up\":0}"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_control_frame_reaches_the_callback</b> &mdash; <i>RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.</i></summary>
+
+    * **Objective**: RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.
+    * **Assertions**:
+      * `Assert true (sent("101"))`
+      * `Assert true (sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))`
+      * `Assert equal int (1, g_calls)`
+      * `Assert equal string ("fan", g_key)`
+      * `Assert equal float (0.5f, g_value)`
+      * `Assert null (WsV.found)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_base_path_too_long_registers_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));`
+      * `Assert equal uint (0u, tcp_captured_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_layout_past_its_buffer_answers_500</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent("500"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_fails_closed</b> &mdash; <i>A new subscriber with no room for the seed gets the stream and no seed.</i></summary>
+
+    * **Objective**: A new subscriber with no room for the seed gets the stream and no seed.
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `Assert equal uint (0u, published)`
+      * `Assert false (dispatched)`
+      * `Assert equal int (0, g_calls)`
+      * `TEST_ASSERT_EQUAL_UINT8(before, after);`
+      * `Assert not null (most)`
+      * `Assert true (unavailable)`
+      * `Assert not null (nearly)`
+      * `Assert true (streamed)`
+      * `Assert false (seeded)`
   </details>
 
 </details>
@@ -19945,7 +20056,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_graphql (20 tests)</b></summary>
+<summary><b>test_graphql (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_example_3_produces_example_4</b> &mdash; <i>sec 6.4.2 hands the resolver the field, reached here as the dotted path from the root.</i></summary>
@@ -20090,6 +20201,47 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `Assert null (GraphQLV.text)`
       * `Assert false (GraphQLV.ok)`
       * `Assert false (GraphQLV.b)`
+      * `Assert true (g_doc_n + n < sizeof(g_doc))`
+      * `Assert true (g_doc_n + count < sizeof(g_doc))`
+      * `Assert true (probe_run("{ probe(count: -7) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);`
+      * `Assert true (probe_run("{ probe(count: 0) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
+      * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
+      * `Assert false message (g_probe.int_ok, FLOATS[i])`
+      * `Assert false (probe_run("{ probe(count: -) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true (probe_run("{ probe(flag: false) }"))`
+      * `Assert true (g_probe.bool_ok)`
+      * `Assert false (g_probe.b)`
+      * `Assert true (probe_run("{ probe(flag: null) }"))`
+      * `Assert false (g_probe.bool_ok)`
+      * `Assert false (probe_run("{ probe(flag: RED) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(flag: MOBILE_WEB) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(1count: 7) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("query 1Q { id }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(g_doc), g_doc)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert true (probe_run(g_doc))`
+      * `Assert true (g_probe.str_ok)`
+      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,`
+      * `Assert false message (probe_run(g_doc), TAILS[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i])`
+      * `Assert equal string ("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"))`
+      * `Assert equal string ("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"))`
+      * `Assert true (third + 1 <= name)`
+      * `Assert false message (GraphQLV.ok, g_doc)`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc)`
+      * `Assert equal uint (0u, GraphQLV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20127,6 +20279,47 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `Assert null (GraphQLV.text)`
       * `Assert false (GraphQLV.ok)`
       * `Assert false (GraphQLV.b)`
+      * `Assert true (g_doc_n + n < sizeof(g_doc))`
+      * `Assert true (g_doc_n + count < sizeof(g_doc))`
+      * `Assert true (probe_run("{ probe(count: -7) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);`
+      * `Assert true (probe_run("{ probe(count: 0) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
+      * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
+      * `Assert false message (g_probe.int_ok, FLOATS[i])`
+      * `Assert false (probe_run("{ probe(count: -) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true (probe_run("{ probe(flag: false) }"))`
+      * `Assert true (g_probe.bool_ok)`
+      * `Assert false (g_probe.b)`
+      * `Assert true (probe_run("{ probe(flag: null) }"))`
+      * `Assert false (g_probe.bool_ok)`
+      * `Assert false (probe_run("{ probe(flag: RED) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(flag: MOBILE_WEB) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(1count: 7) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("query 1Q { id }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert true message (probe_run(g_doc), g_doc)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert true (probe_run(g_doc))`
+      * `Assert true (g_probe.str_ok)`
+      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,`
+      * `Assert false message (probe_run(g_doc), TAILS[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i])`
+      * `Assert equal string ("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"))`
+      * `Assert equal string ("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"))`
+      * `Assert true (third + 1 <= name)`
+      * `Assert false message (GraphQLV.ok, g_doc)`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc)`
+      * `Assert equal uint (0u, GraphQLV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20195,6 +20388,87 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `Assert null (GraphQLV.text)`
       * `Assert false (GraphQLV.ok)`
       * `Assert false (GraphQLV.b)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_number_values_follow_sec_2_9_1_and_2_9_2</b></summary>
+
+    * **Assertions**:
+      * `Assert true (probe_run("{ probe(count: -7) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);`
+      * `Assert true (probe_run("{ probe(count: 0) }"))`
+      * `Assert true (g_probe.int_ok)`
+      * `TEST_ASSERT_EQUAL_INT64(0, g_probe.i);`
+      * `Assert true message (probe_run(FLOATS[i]), FLOATS[i])`
+      * `Assert false message (g_probe.int_ok, FLOATS[i])`
+      * `Assert false (probe_run("{ probe(count: -) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5</b></summary>
+
+    * **Assertions**:
+      * `Assert true (probe_run("{ probe(flag: false) }"))`
+      * `Assert true (g_probe.bool_ok)`
+      * `Assert false (g_probe.b)`
+      * `Assert true (probe_run("{ probe(flag: null) }"))`
+      * `Assert false (g_probe.bool_ok)`
+      * `Assert false (probe_run("{ probe(flag: RED) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("{ probe(flag: MOBILE_WEB) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_starts_with_a_digit_is_a_request_error</b></summary>
+
+    * **Assertions**:
+      * `Assert false (probe_run("{ probe(1count: 7) }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+      * `Assert false (probe_run("query 1Q { id }"))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_PARSE, GraphQLV.result)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_name_and_argument_bounds_are_request_errors</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (probe_run(g_doc), g_doc)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+      * `Assert false (probe_run(g_doc))`
+      * `Assert equal int (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_string_pool_bound_is_a_request_error</b></summary>
+
+    * **Assertions**:
+      * `Assert true (probe_run(g_doc))`
+      * `Assert true (g_probe.str_ok)`
+      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,`
+      * `Assert false message (probe_run(g_doc), TAILS[i])`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_control_characters_leave_as_json_escapes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"))`
+      * `Assert equal string ("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_past_its_bound_is_an_overflow</b></summary>
+
+    * **Assertions**:
+      * `Assert true (third + 1 <= name)`
+      * `Assert false message (GraphQLV.ok, g_doc)`
+      * `Assert equal int message (PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc)`
+      * `Assert equal uint (0u, GraphQLV.n)`
   </details>
 
 </details>
@@ -37679,7 +37953,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_oidc (11 tests)</b></summary>
+<summary><b>test_oidc (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7515_a2_signature</b></summary>
@@ -37724,6 +37998,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
     * **Assertions**:
       * `Assert equal int (PROTOCORE_OIDC_OK, OidcV.result)`
       * `Assert equal int (PROTOCORE_OIDC_ERR_KEY, OidcV.result)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, OidcV.result)`
+      * `Assert equal string ("rfc7515-a2", OidcV.key.kid)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_KEY, OidcV.result)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -37745,9 +38022,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_malformed_tokens</b> &mdash; <i>A token longer than the module accepts is refused on its length alone.</i></summary>
+    <summary><b>test_malformed_tokens</b> &mdash; <i>The verify refuses a token longer than the module accepts on its length alone.</i></summary>
 
-    * **Objective**: A token longer than the module accepts is refused on its length alone.
+    * **Objective**: The verify refuses a token longer than the module accepts on its length alone.
     * **Assertions**:
       * `Assert true message (r == PROTOCORE_OIDC_ERR_FORMAT || r == PROTOCORE_OIDC_ERR_ALG, BAD[i])`
       * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, OidcV.result)`
@@ -37797,6 +38074,162 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `Assert equal int (PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(RFC7515_A2, "joe", NULL, 1300819381u))`
       * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
       * `Assert equal string ("", OidcV.claims.sub)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_token_carries_its_payload</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (RFC7515_A2, TOKEN_A2)`
+      * `Assert not null (d1)`
+      * `Assert not null (d2)`
+      * `Assert equal uint message (want, n, SIGNED[i].payload)`
+      * `Assert equal memory message (SIGNED[i].payload, g_octets, want, SIGNED[i].payload)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_claims_of_a_valid_token</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK,`
+      * `Assert equal string ("24400320", OidcV.claims.sub)`
+      * `Assert equal string ("janedoe@example.com", OidcV.claims.email)`
+      * `TEST_ASSERT_EQUAL_INT64(1311280970LL, OidcV.claims.iat);`
+      * `TEST_ASSERT_EQUAL_INT64(1311281970LL, OidcV.claims.exp);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_claim_past_its_buffer_is_empty</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_LONG_CLAIMS, NULL, NULL, NOW))`
+      * `Assert equal string ("", OidcV.claims.sub)`
+      * `Assert equal string ("", OidcV.claims.email)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_audience_in_its_string_and_array_forms</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_STRING, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_STRING, NULL, "client-", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY, NULL, "client-1", NOW))`
+      * `Assert equal int message (PROTOCORE_OIDC_ERR_AUD, verify_a2(REFUSED[i], NULL, "client-1", NOW), REFUSED[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_not_before</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF, NULL, NULL, 1949999999u))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF, NULL, NULL, 1950000000u))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_NBF_NEGATIVE, NULL, NULL, NOW))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_exp_past_the_signed_64_bit_range_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_EXP_MAX, NULL, NULL, NOW))`
+      * `TEST_ASSERT_EQUAL_INT64(INT64_MAX, OidcV.claims.exp);`
+      * `Assert equal int message (PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(REFUSED[i], NULL, NULL, NOW), REFUSED[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_parts_that_do_not_decode</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, verify_a2("eyJhbGciOiJSUzI1NiJ9.e30.AAAA.AAAA", NULL, NULL, NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, verify_a2("*.e30.AAAA", NULL, NULL, NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, verify_a2(TOKEN_PAYLOAD_NOT_BASE64URL, NULL, NULL, NOW))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_token_kid_reads_the_string_member</b> &mdash; <i>Start g_jwks again with @p text.</i></summary>
+
+    * **Objective**: Start g_jwks again with @p text.
+    * **Assertions**:
+      * `Assert true (kid_of("{\"alg\":\"RS256\",\"kid\":\"a\\/b\"}"))`
+      * `Assert equal string ("a/b", OidcV.text)`
+      * `Assert true (kid_of("{\"mykid\":\"x\",\"kid\":\"k1\"}"))`
+      * `Assert equal string ("k1", OidcV.text)`
+      * `Assert false (kid_of("{\"kid\":\"abc"))`
+      * `Assert false (kid_of("{\"kid\":\"ab\\"))`
+      * `Assert false (kid_of("{\"kid\":"))`
+      * `Assert false (kid_of("{\"kid\":7}"))`
+      * `Assert false (OidcV.ok)`
+      * `Assert false message (OidcV.ok, NO_HEADER[i])`
+      * `Assert true (find_in(g_jwks, NULL))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, OidcV.result)`
+      * `Assert false (find_in(g_jwks, NULL))`
+      * `Assert false message (find_in(REFUSED[i], NULL), REFUSED[i])`
+      * `Assert false message (OidcV.key.rsa.loaded, REFUSED[i])`
+      * `Assert false (find_in(SET, "k"))`
+      * `Assert true (find_in(SET, ""))`
+      * `Assert false (find_in(g_jwks, kid))`
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (plain_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, OidcV.result)`
+      * `Assert true (kid_of("{\"kid\":\"k1\"}") == EMBED_FALSE)`
+      * `Assert false (found)`
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (secure_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
+      * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_modulus_with_one_leading_zero_octet_loads</b></summary>
+
+    * **Assertions**:
+      * `Assert true (find_in(g_jwks, NULL))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, OidcV.result)`
+      * `Assert false (find_in(g_jwks, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_jwks_without_a_usable_key_loads_nothing</b> &mdash; <i>RFC 7517 sec 4.5: the `kid` selects one JWK.</i></summary>
+
+    * **Objective**: RFC 7517 sec 4.5: the `kid` selects one JWK.
+    * **Assertions**:
+      * `Assert false message (find_in(REFUSED[i], NULL), REFUSED[i])`
+      * `Assert false message (OidcV.key.rsa.loaded, REFUSED[i])`
+      * `Assert false (find_in(SET, "k"))`
+      * `Assert true (find_in(SET, ""))`
+      * `Assert false (find_in(g_jwks, kid))`
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (plain_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, OidcV.result)`
+      * `Assert true (kid_of("{\"kid\":\"k1\"}") == EMBED_FALSE)`
+      * `Assert false (found)`
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (secure_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
+      * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_kid_selects_one_jwk</b></summary>
+
+    * **Assertions**:
+      * `Assert false (find_in(SET, "k"))`
+      * `Assert true (find_in(SET, ""))`
+      * `Assert false (find_in(g_jwks, kid))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_fails_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (plain_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_FORMAT, OidcV.result)`
+      * `Assert true (kid_of("{\"kid\":\"k1\"}") == EMBED_FALSE)`
+      * `Assert false (found)`
+      * `Assert true (find_in(JWKS, NULL))`
+      * `Assert not null (secure_hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
+      * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
   </details>
 
 </details>

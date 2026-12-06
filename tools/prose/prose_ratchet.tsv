@@ -406,9 +406,7 @@ src/server/update/ota_rollback/ota_rollback.c	1
 src/server/update/ota_rollback/ota_rollback.h	9
 src/server/update/ota_service/ota_service.c	2
 src/server/update/ota_service/ota_service.h	5
-src/server/web/dashboard/dashboard.c	12
 src/server/web/dashboard/dashboard.h	4
-src/server/web/dashboard/dashboard_routes/dashboard_routes.c	2
 src/server/web/edge_cache/edge_cache/edge_cache.c	16
 src/server/web/edge_cache/edge_cache/edge_cache.h	13
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h	6
