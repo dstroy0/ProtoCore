@@ -4,14 +4,14 @@ Each example here is a program of the host in plain C. It runs the library and i
 device of Linux or of Windows. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
 services, with the TAP device in place of Wi-Fi.
 
-| Example                                  | Twin of                                                                   | Services                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [`minimal/`](minimal/)                   | [`esp-idf/minimal`](../esp-idf/minimal/)                                  | HTTP on TCP port 80, one route                                 |
-| [`Industrial/`](Industrial/)             | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)     | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161             |
-| [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                           | SSH on TCP port 22, an echo of each session channel            |
-| [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                   | SFTP and SCP over SSH on TCP port 22, RAM store                |
-| [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md) | SSH client to a relay, which forwards its port 8022 to HTTP 80 |
-| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)   | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/     |
+| Example                                  | Twin of                                                                   | Services                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`minimal/`](minimal/)                   | [`esp-idf/minimal`](../esp-idf/minimal/)                                  | HTTP on TCP port 80, one route                                           |
+| [`Industrial/`](Industrial/)             | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)     | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161                       |
+| [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                           | SSH on TCP port 22, an echo of each session channel                      |
+| [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                   | SFTP and SCP over SSH on TCP port 22, RAM store                          |
+| [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md) | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
+| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)   | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -67,9 +67,9 @@ scp -O -o StrictHostKeyChecking=no file.bin admin@10.77.0.2:/file.bin
 
 SFTP and SCP each bind a root of their own. Thus a file that `scp` puts is not in the listing of `sftp`.
 
-`SSHReverseTunnel` is a client. It dials an OpenSSH server on the host side, at 10.77.0.1:2222, and logs in with
+`SSHReverseTunnel` is a client. It connects to an OpenSSH server on the host side, at 10.77.0.1:2222, and logs in with
 its ssh-ed25519 key. Then it asks the server to forward port 8022 back to it. The header of
-[`main.c`](SSHReverseTunnel/main.c) gives the seed, the user and the host-key pin that it takes. When the program
+[`main.c`](SSHReverseTunnel/main.c) gives the seed, the user and the pin of the host key that it takes. When the program
 writes the line "reverse tunnel up", the host reads the page of the program through the tunnel:
 
 ```sh
@@ -136,11 +136,12 @@ The **Host Examples** CI job builds each example, makes the TAP device, and runs
 [`check_host_example.py`](check_host_example.py). The check sends one request to each service and compares
 the reply with what the example gives. For `SSH` it runs the ssh interop peer with `--matrix`
 ([`test/servers/peers/ssh_peer.py`](../../test/servers/peers/ssh_peer.py)). The OpenSSH client then opens one session
-for each key exchange, cipher and MAC that the server offers, and reads the echo back. For `SSHSftp` it runs the sftp
-interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
-OpenSSH clients and compares each byte. For `SSHReverseTunnel` it starts an OpenSSH server as the relay, with keys
+for each key exchange, cipher and MAC that the server offers, and reads the echo back.
+
+For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
+OpenSSH clients and compares each byte. For `SSHReverseTunnel` it starts an OpenSSH server, with keys
 and a configuration under `build/host_relay`, and reads the page twice through the tunnel. For `EdgeCache` it serves
-the origin on 10.77.0.1:8080, and checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
+the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
 copy when the origin fails, and the purge:
 
 ```sh

@@ -240,7 +240,7 @@ src/network_drivers/presentation/codec/inflate/inflate.c	2
 src/network_drivers/presentation/codec/inflate/inflate.h	3
 src/network_drivers/presentation/codec/json/json.c	9
 src/network_drivers/presentation/codec/json/json.h	10
-src/network_drivers/presentation/codec/msgpack/msgpack.c	2
+src/network_drivers/presentation/codec/msgpack/msgpack.c	1
 src/network_drivers/presentation/codec/msgpack/msgpack.h	7
 src/network_drivers/presentation/codec/multipart/multipart.c	9
 src/network_drivers/presentation/codec/multipart/multipart.h	9
@@ -250,7 +250,7 @@ src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c	1
 src/network_drivers/presentation/http/http2/h2_frame/h2_frame.h	18
 src/network_drivers/presentation/http/http2/h2_server/h2_server.c	24
 src/network_drivers/presentation/http/http2/h2_server/h2_server.h	15
-src/network_drivers/presentation/http/http2/hpack/hpack.c	11
+src/network_drivers/presentation/http/http2/hpack/hpack.c	9
 src/network_drivers/presentation/http/http2/hpack/hpack.h	11
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	31
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.h	13
@@ -293,7 +293,7 @@ src/server/clock/clock.c	1
 src/server/clock/clock.h	22
 src/server/clock/time_source/time_source.c	2
 src/server/clock/time_source/time_source.h	8
-src/server/core/exc_coredump/exc_coredump.c	9
+src/server/core/exc_coredump/exc_coredump.c	8
 src/server/core/exc_decoder/exc_decoder.c	1
 src/server/core/exc_decoder/exc_decoder.h	7
 src/server/core/failsafe/failsafe.c	1
@@ -321,7 +321,7 @@ src/server/net/gateway/gateway.c	8
 src/server/net/gateway/gateway.h	6
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c	1
 src/server/net/iface_bridge/iface_bridge/iface_bridge.h	7
-src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	22
+src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	19
 src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.h	7
 src/server/net/netadapt/netadapt.h	6
 src/server/net/relay/relay/relay.c	11
@@ -1293,7 +1293,7 @@ test/unit/src/network_drivers/presentation/ssh/app/test_client/test_client.c	5
 test/unit/src/network_drivers/presentation/ssh/app/test_server/test_server.c	10
 test/unit/src/network_drivers/presentation/ssh/auth/test_auth/test_auth.c	12
 test/unit/src/network_drivers/presentation/ssh/client/test_client/test_client.c	13
-test/unit/src/network_drivers/presentation/ssh/connection/test_connection/test_connection.c	4
+test/unit/src/network_drivers/presentation/ssh/connection/test_connection/test_connection.c	1
 test/unit/src/network_drivers/presentation/ssh/network/test_network/test_network.c	28
 test/unit/src/network_drivers/presentation/ssh/server/test_server/test_server.c	9
 test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14

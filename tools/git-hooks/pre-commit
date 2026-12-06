@@ -13,8 +13,9 @@
 #   3b. shfmt -i 4 -ci on staged .sh and on these hooks
 #   4.  add the unknown cspell words of the staged docs (README.md + docs/**/*.md) to
 #       cspell.json   (CI: cspell config cspell.json over README.md + docs/**/*.md)
-#   5.  regenerate the files from the test matrix (platformio.ini + test/README.md) when
-#       test/test_matrix.json is staged   (CI: python3 test/harness.py env gen --check)
+#   5.  regenerate the files from the test matrix (platformio.ini, test/CMakeLists.txt and
+#       test/README.md) when test/test_matrix.json is staged, then BLOCK if one is still stale
+#       (CI: python3 test/harness.py env gen --check, and ci.py check matrix_outputs)
 # ```
 #
 # The hook then stages again each file that it changed.
@@ -110,15 +111,21 @@ if [ "${#MD[@]}" -gt 0 ] && [ -f cspell.json ]; then
 fi
 
 # 5) test matrix -> regenerate the derived files. The file test/test_matrix.json is the single
-# source of truth for the native test envs. The files platformio.ini and test/README.md come from
-# it. CI fails hard
-# if platformio.ini drifts (python3 test/harness.py env gen --check). Regenerate and stage both
-# again. Thus a matrix edit always updates the derived files.
+# source of truth for the native test envs. The files platformio.ini, test/CMakeLists.txt and
+# test/README.md come from it. CI stops on a stale platformio.ini or test/CMakeLists.txt. A
+# stale platformio.ini stops Test & Analyze before it writes test/coverage.xml. Thus the step
+# writes and stages the three files again. Then it runs the matrix_outputs guard of CI. A file
+# that still does not match the matrix BLOCKS the commit.
 if staged 'test/test_matrix.json' | grep -q .; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
     if [ -n "$PYBIN" ]; then
         "$PYBIN" test/harness.py env gen >/dev/null 2>&1 && git add -- platformio.ini
+        "$PYBIN" tools/harness.py build cmake >/dev/null 2>&1 && git add -- test/CMakeLists.txt
         "$PYBIN" test/harness.py readme gen >/dev/null 2>&1 && git add -- test/README.md
+        if ! "$PYBIN" -m tools.ci_tooling.check.check_matrix_outputs; then
+            echo "pre-commit: BLOCKED - a file that the matrix generates is stale, and CI stops on it."
+            exit 1
+        fi
     fi
 fi
 
