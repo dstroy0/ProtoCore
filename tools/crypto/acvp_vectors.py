@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Fetch the NIST ACVP vectors and the RFC 9881 examples of ML-DSA, pinned, and convert them for the C suites.
+
+Each ACVP file comes from usnistgov/ACVP-Server at PIN. The SHA-256 of each file must equal its entry in FILES, or
+the tool stops. RFC 9881 must equal RFC9881_SHA256. Thus a vector changes only when a pin changes in one commit.
+
+The output is build/acvp/mldsa.bin and build/acvp/mldsa_rfc9881.bin. The C suite reads a file one record at a time.
+Each number is little-endian. A file holds the magic "PCACVP01", a u32 count of records, and the records.
+
+A record holds a u32 length of the rest of the record, then a head of 16 octets, then eight fields. The head holds u8
+kind, u8 set, u8 form, u8 hash, u8 expect, u8 deterministic, a u16 zero, u32 tgId and u32 tcId. The kinds are 1
+keyGen, 2 sigGen, 3 sigVer and 4 key check. Each field is a u32 length, then its octets. The order of the fields
+starts with seed, pk and sk, then msg, ctx, mu and rnd, and ends with sig.
+
+The form and hash numbers are those of mldsa.h and pqc_prehash.h. A key check with a seed compares the expanded key
+of the seed with sk. A key check with no seed checks the parts of sk, and gives pk when they agree.
+
+    python -I tools/crypto/acvp_vectors.py [--offline]
+
+This tool uses the standard library alone. Run it with -I. Then no file of the downloads can come in as a module.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import struct
+import sys
+import urllib.request
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+OUT = os.path.join(ROOT, "build", "acvp")
+PIN = "c719d09ba78c58c8a2083f0967c23fafb2e088bc"
+URL = "https://raw.githubusercontent.com/usnistgov/ACVP-Server/{pin}/gen-val/json-files/{name}/internalProjection.json"
+FILES = {
+    "ML-DSA-keyGen-FIPS204": "d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c",
+    "ML-DSA-sigGen-FIPS204": "ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6",
+    "ML-DSA-sigVer-FIPS204": "4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a",
+}
+
+RFC9881_URL = "https://www.rfc-editor.org/rfc/rfc9881.txt"
+RFC9881_SHA256 = "20ae3b519bc69e32989fa6e625ab8746453eddf457e20ddbfd79d841a44237a2"
+BASE64 = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+# The DER of 2.16.840.1.101.3.4.3 with the tag and the length of the whole OID. id-ml-dsa-44 adds 0x11 (RFC 9881).
+MLDSA_OID_HEAD = bytes((0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03))
+
+MAGIC = b"PCACVP01"
+KIND_KEYGEN = 1
+KIND_SIGGEN = 2
+KIND_SIGVER = 3
+KIND_KEYCHECK = 4
+MLDSA_SETS = {"ML-DSA-44": 0, "ML-DSA-65": 1, "ML-DSA-87": 2}
+FORM_PURE = 0
+FORM_PREHASH = 1
+FORM_INTERNAL = 2
+FORM_MU = 3
+HASHES = {
+    "none": 0,
+    "SHA2-224": 1,
+    "SHA2-256": 2,
+    "SHA2-384": 3,
+    "SHA2-512": 4,
+    "SHA2-512/224": 5,
+    "SHA2-512/256": 6,
+    "SHA3-224": 7,
+    "SHA3-256": 8,
+    "SHA3-384": 9,
+    "SHA3-512": 10,
+    "SHAKE-128": 11,
+    "SHAKE-256": 12,
+}
+FIELDS = ("seed", "pk", "sk", "msg", "ctx", "mu", "rnd", "sig")
+
+
+def fetch(name, offline):
+    """The octets of one pinned file. A local copy with the right SHA-256 stands for the download."""
+    path = os.path.join(OUT, "json", name + ".json")
+    if os.path.isfile(path):
+        with open(path, "rb") as handle:
+            data = handle.read()
+        if hashlib.sha256(data).hexdigest() == FILES[name]:
+            return data
+    if offline:
+        sys.exit(f"acvp_vectors: {path} is missing or wrong, and --offline forbids the download")
+    with urllib.request.urlopen(URL.format(pin=PIN, name=name), timeout=120) as response:
+        data = response.read()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != FILES[name]:
+        sys.exit(f"acvp_vectors: {name} at {PIN} has SHA-256 {digest}, and FILES pins {FILES[name]}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+    return data
+
+
+def record(kind, head, fields):
+    """One record: the head octets, then each field with its length."""
+    parts = [struct.pack("<BBBBBBHII", kind, *head)]
+    for key in FIELDS:
+        value = bytes.fromhex(fields.get(key, ""))
+        parts.append(struct.pack("<I", len(value)) + value)
+    body = b"".join(parts)
+    return struct.pack("<I", len(body)) + body
+
+
+def mldsa_form(group):
+    """The form of mldsa.h for one test group."""
+    if group.get("signatureInterface") == "internal":
+        if group.get("externalMu"):
+            return FORM_MU
+        return FORM_INTERNAL
+    if group.get("preHash") == "preHash":
+        return FORM_PREHASH
+    return FORM_PURE
+
+
+def mldsa_records(keygen, siggen, sigver):
+    """Every case of the three ML-DSA files, as records."""
+    out = []
+    for group in keygen["testGroups"]:
+        for case in group["tests"]:
+            head = (MLDSA_SETS[group["parameterSet"]], 0, 0, 1, 0, 0, group["tgId"], case["tcId"])
+            out.append(record(KIND_KEYGEN, head, {"seed": case["seed"], "pk": case["pk"], "sk": case["sk"]}))
+    for kind, data in ((KIND_SIGGEN, siggen), (KIND_SIGVER, sigver)):
+        for group in data["testGroups"]:
+            form = mldsa_form(group)
+            deterministic = 1 if group.get("deterministic", False) else 0
+            for case in group["tests"]:
+                expect = 1
+                if kind == KIND_SIGVER and not case["testPassed"]:
+                    expect = 0
+                head = (
+                    MLDSA_SETS[group["parameterSet"]],
+                    form,
+                    HASHES[case.get("hashAlg", "none")],
+                    expect,
+                    deterministic,
+                    0,
+                    group["tgId"],
+                    case["tcId"],
+                )
+                fields = {
+                    "pk": case.get("pk", ""),
+                    "sk": case.get("sk", ""),
+                    "msg": case.get("message", ""),
+                    "ctx": case.get("context", ""),
+                    "mu": case.get("mu", ""),
+                    "rnd": case.get("rnd", ""),
+                    "sig": case.get("signature", ""),
+                }
+                out.append(record(kind, head, fields))
+    return out
+
+
+def rfc_text(offline):
+    """The octets of RFC 9881. A local copy with the right SHA-256 stands for the download."""
+    path = os.path.join(OUT, "rfc", "rfc9881.txt")
+    if os.path.isfile(path):
+        with open(path, "rb") as handle:
+            data = handle.read()
+        if hashlib.sha256(data).hexdigest() == RFC9881_SHA256:
+            return data.decode("utf-8-sig")
+    if offline:
+        sys.exit(f"acvp_vectors: {path} is missing or wrong, and --offline forbids the download")
+    with urllib.request.urlopen(RFC9881_URL, timeout=120) as response:
+        data = response.read()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != RFC9881_SHA256:
+        sys.exit(f"acvp_vectors: RFC 9881 has SHA-256 {digest}, and RFC9881_SHA256 pins {RFC9881_SHA256}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+    return data.decode("utf-8-sig")
+
+
+def pem_blocks(text):
+    """(section, label, DER) of each PEM block. A line of a page break is not base64, and drops out."""
+    blocks = []
+    section = ""
+    label = None
+    lines = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if raw.startswith("C.") or raw.startswith("Appendix"):
+            section = raw.split()[0]
+        if line.startswith("-----BEGIN "):
+            label = line[len("-----BEGIN ") : -len("-----")]
+            lines = []
+        elif line.startswith("-----END ") and label is not None:
+            blocks.append((section, label, base64.b64decode("".join(lines))))
+            label = None
+        elif label is not None and line and all(c in BASE64 for c in line):
+            lines.append(line)
+    return blocks
+
+
+def der(data, at=0):
+    """(tag, content start, content end) of the DER element at @p at."""
+    tag = data[at]
+    length = data[at + 1]
+    start = at + 2
+    if length & 0x80:
+        octets = length & 0x7F
+        length = int.from_bytes(data[start : start + octets], "big")
+        start += octets
+    return tag, start, start + length
+
+
+def der_children(data, start, end):
+    """(tag, element start, content start, content end) of each element in a constructed content."""
+    out = []
+    at = start
+    while at < end:
+        tag, content, after = der(data, at)
+        out.append((tag, at, content, after))
+        at = after
+    return out
+
+
+def mldsa_set_of(alg):
+    """The set of an AlgorithmIdentifier of id-ml-dsa-44, 65 or 87, with no parameters (RFC 9881 sec 2)."""
+    oid = alg[-1]
+    if alg[:-1] != MLDSA_OID_HEAD or oid not in (0x11, 0x12, 0x13):
+        sys.exit("acvp_vectors: an RFC 9881 key or certificate names an algorithm other than ML-DSA")
+    return oid - 0x11
+
+
+def spki(data, start, end):
+    """(set, pk) of a SubjectPublicKeyInfo content."""
+    alg, bits = der_children(data, start, end)
+    alg_oid = der_children(data, alg[2], alg[3])[0]
+    if bits[0] != 0x03 or data[bits[2]] != 0:
+        sys.exit("acvp_vectors: an RFC 9881 public key is not a BIT STRING of whole octets")
+    return mldsa_set_of(data[alg_oid[2] : alg_oid[3]]), data[bits[2] + 1 : bits[3]]
+
+
+def private_key(data):
+    """(set, seed, expanded key) of a OneAsymmetricKey. A part that the key does not hold is empty."""
+    _, start, end = der(data)
+    _, alg, key = der_children(data, start, end)
+    alg_oid = der_children(data, alg[2], alg[3])[0]
+    set_id = mldsa_set_of(data[alg_oid[2] : alg_oid[3]])
+    inner = data[key[2] : key[3]]
+    tag, istart, iend = der(inner)
+    if tag == 0x80:
+        return set_id, inner[istart:iend], b""
+    if tag == 0x04:
+        return set_id, b"", inner[istart:iend]
+    seed, expanded = der_children(inner, istart, iend)
+    return set_id, inner[seed[2] : seed[3]], inner[expanded[2] : expanded[3]]
+
+
+def rfc9881_records(text):
+    """The examples of RFC 9881 Appendix C, as records.
+
+    C.1 and C.2: a key generation from the seed 000102...1f gives the expanded key and the public key. The expanded key
+    passes the check of its parts. C.3: each self-signed certificate verifies under its own key, with the empty
+    context of sec 3. C.4: the first key holds a seed that does not give its expanded key. The other two hold an
+    expanded key whose parts disagree.
+    """
+    seeds, expanded, public, certs, bad = {}, {}, {}, [], []
+    for section, label, data in pem_blocks(text):
+        if label == "PRIVATE KEY" and section.startswith("C.1."):
+            set_id, seed, key = private_key(data)
+            if seed:
+                seeds.setdefault(set_id, set()).add(seed)
+            if key:
+                expanded.setdefault(set_id, set()).add(key)
+        elif label == "PRIVATE KEY" and section.startswith("C.4"):
+            bad.append(private_key(data))
+        elif label == "PUBLIC KEY":
+            _, start, end = der(data)
+            set_id, pk = spki(data, start, end)
+            public[set_id] = pk
+        elif label == "CERTIFICATE":
+            certs.append(data)
+    out = []
+    for set_id in range(3):
+        if seeds.get(set_id) != {bytes(range(32))} or len(expanded.get(set_id, ())) != 1 or set_id not in public:
+            sys.exit(f"acvp_vectors: RFC 9881 C.1 or C.2 does not give one seed, one key and one pk of set {set_id}")
+        fields = {"seed": bytes(range(32)).hex(), "pk": public[set_id].hex(), "sk": next(iter(expanded[set_id])).hex()}
+        out.append(record(KIND_KEYGEN, (set_id, 0, 0, 1, 0, 0, 1, set_id + 1), fields))
+        out.append(
+            record(KIND_KEYCHECK, (set_id, 0, 0, 1, 0, 0, 1, set_id + 1), {"pk": fields["pk"], "sk": fields["sk"]})
+        )
+    for index, cert in enumerate(certs):
+        _, start, end = der(cert)
+        tbs, _, bits = der_children(cert, start, end)
+        fields_tbs = der_children(cert, tbs[2], tbs[3])
+        set_id, pk = spki(cert, fields_tbs[6][2], fields_tbs[6][3])
+        if cert[bits[2]] != 0:
+            sys.exit("acvp_vectors: an RFC 9881 signature is not a BIT STRING of whole octets")
+        fields = {"pk": pk.hex(), "msg": cert[tbs[1] : tbs[3]].hex(), "sig": cert[bits[2] + 1 : bits[3]].hex()}
+        out.append(record(KIND_SIGVER, (set_id, FORM_PURE, 0, 1, 0, 0, 3, index + 1), fields))
+    if len(certs) != 3 or len(bad) != 3:
+        sys.exit("acvp_vectors: RFC 9881 C.3 and C.4 do not give three certificates and three bad keys")
+    for index, (set_id, seed, key) in enumerate(bad):
+        out.append(record(KIND_KEYCHECK, (set_id, 0, 0, 0, 0, 0, 4, index + 1), {"seed": seed.hex(), "sk": key.hex()}))
+    return out
+
+
+def write(name, records):
+    path = os.path.join(OUT, name)
+    with open(path, "wb") as handle:
+        handle.write(MAGIC + struct.pack("<I", len(records)))
+        for one in records:
+            handle.write(one)
+    print(f"acvp_vectors: {len(records)} records in {os.path.relpath(path, ROOT)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--offline", action="store_true", help="use the local copies, and fail when one is wrong")
+    args = parser.parse_args()
+    files = {name: json.loads(fetch(name, args.offline)) for name in FILES}
+    write(
+        "mldsa.bin",
+        mldsa_records(files["ML-DSA-keyGen-FIPS204"], files["ML-DSA-sigGen-FIPS204"], files["ML-DSA-sigVer-FIPS204"]),
+    )
+    write("mldsa_rfc9881.bin", rfc9881_records(rfc_text(args.offline)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

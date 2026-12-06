@@ -1313,6 +1313,20 @@
       "tests": ["unit/src/crypto/pqc/test_xmss_vectors"]
     },
 
+    "native_mldsa_vectors": {
+      "desc": "ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. A pre-hash below lambda bits of strength must fail, and malformed lengths, hints and contexts must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_MLDSA=1"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/mldsa/mldsa.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_mldsa_vectors"]
+    },
+
     "native_sp800_vectors": {
       "desc": "AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.",
       "flags": ["-DPROTOCORE_ENABLE_AESCCM=1"],

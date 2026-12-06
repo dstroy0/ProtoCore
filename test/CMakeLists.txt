@@ -6841,6 +6841,33 @@ protocore_env(native_middleware
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit.
+protocore_env(native_mldsa_vectors
+  SUITE unit/src/crypto/pqc/test_mldsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mldsa/mldsa.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MLDSA=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h.
 protocore_env(native_mlkem_kat
   SUITE unit/src/crypto/hash/test_pqc_mlkem
