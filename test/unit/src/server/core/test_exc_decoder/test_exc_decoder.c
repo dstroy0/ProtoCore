@@ -3,15 +3,14 @@
 //
 // Host tests for the panic decoder (server/core/exc_decoder.h).
 //
-// Two published formats govern this module. The input is the ESP-IDF panic dump, whose exact shape
-// is printed in the Espressif "Fatal Errors" API guide: the "Guru Meditation Error: Core N
-// panic'ed (Cause)." line, the register dump naming PC and EXCVADDR, and the "Backtrace:" line of
-// pc:sp pairs. The output is JSON. Thus RFC 8259 sec 4 fixes the object form and sec 7 fixes which
-// characters inside a string MUST be escaped.
+// Two published formats govern this module. The input is the ESP-IDF panic dump. The Espressif "Fatal Errors" API
+// guide prints its exact shape: the "Guru Meditation Error: Core N panic'ed (Cause)." line, the register dump that
+// names PC and EXCVADDR, and the "Backtrace:" line of pc:sp pairs. The output is JSON. Thus RFC 8259 sec 4 sets the
+// object form. Sec 7 sets the characters inside a string that MUST have an escape.
 //
-// test_espressif_published_panic is the load-bearing case: the input is that guide's own example
-// dump, character for character. Thus the fields this extracts are the fields a real part prints
-// and not the ones a hand-written sample happened to contain.
+// test_espressif_published_panic is the most important case. The input is the example dump of that guide,
+// character for character. Thus the decoder takes out the fields that a real part prints, and not the fields of a
+// sample written by hand.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -80,8 +79,8 @@ void test_espressif_published_panic(void)
 }
 
 // RFC 8259 sec 4: an object is members separated by ',', each a string name, ':', then a value.
-// Every address is a string. Thus a 32-bit value above 2^31 needs no JSON number discussion at the
-// panel that reads it, and each is written to a fixed eight hex digits.
+// Each address is a string, with a fixed eight hex digits. Thus the panel that reads a 32-bit value above 2^31 has no
+// problem with the range of a JSON number.
 void test_json_of_the_published_panic(void)
 {
     TEST_ASSERT_TRUE(decode(PANIC));
@@ -93,8 +92,8 @@ void test_json_of_the_published_panic(void)
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), ExcV.n);
 }
 
-// A dump with no register section still names the faulting address: the outermost backtrace frame
-// is the PC the panic was taken at, which is the first pair the guide prints.
+// A dump with no register section still names the fault address. The outermost backtrace frame is the PC of the
+// panic, and the guide prints it as the first pair.
 void test_pc_falls_back_to_the_first_frame(void)
 {
     TEST_ASSERT_TRUE(decode("Backtrace: 0x400e1111:0x3ffc0000 0x400e2222:0x3ffc0020 |<-CORRUPTED\n"));
@@ -105,8 +104,8 @@ void test_pc_falls_back_to_the_first_frame(void)
     TEST_ASSERT_EQUAL_HEX32(0x400e1111u, g_info.pc);
 }
 
-// A field that was not in the dump is not invented in the report: no core number and no faulting
-// data address means neither member appears.
+// The report does not make up a field that is not in the dump. With no core number and no fault data address,
+// neither member appears.
 void test_absent_fields_are_omitted_from_the_report(void)
 {
     TEST_ASSERT_TRUE(decode("Backtrace: 0x400e1111:0x3ffc0000\n"));
@@ -126,8 +125,8 @@ void test_core_number_is_decimal(void)
     TEST_ASSERT_EQUAL_INT(12, g_info.core);
 }
 
-// The register values are C hex literals. Thus both spellings of the marker are read, a run stops at
-// the first character that is not a hex digit, and 32 bits is where the value ends.
+// The register values are C hex literals. Thus the decoder reads the two forms of the marker. A run stops at the
+// first character that is not a hex digit, and the value ends at 32 bits.
 void test_hex_literals(void)
 {
     TEST_ASSERT_TRUE(decode("PC      : 0X400dbeef\n")); // capital marker
@@ -140,14 +139,14 @@ void test_hex_literals(void)
     TEST_ASSERT_EQUAL_HEX32(0x12345678u, g_info.pc);
 
     TEST_ASSERT_FALSE(decode("PC      : 0x\n"));    // the marker with no digits is not a literal
-    TEST_ASSERT_FALSE(decode("PC      : 01234\n")); // decimal-looking, no marker
+    TEST_ASSERT_FALSE(decode("PC      : 01234\n")); // digits with no marker
     TEST_ASSERT_FALSE(decode("PC      : zz\n"));
     TEST_ASSERT_FALSE(decode("PC 400d1234\n")); // no colon. Thus no value to read
     TEST_ASSERT_EQUAL_HEX32(0u, g_info.pc);
 }
 
-// A backtrace entry is a pc and its stack pointer joined by ':'. Anything that is not that pair
-// ends the list and not being read as a frame.
+// A backtrace entry is a pc and its stack pointer, with ':' between them. Each other text ends the list, and the
+// decoder does not read it as a frame.
 void test_a_frame_is_a_pc_colon_sp_pair(void)
 {
     TEST_ASSERT_FALSE(decode("Backtrace: 0x400d1234 0x3ffb2200\n")); // a space where the ':' belongs
@@ -161,7 +160,7 @@ void test_a_frame_is_a_pc_colon_sp_pair(void)
     TEST_ASSERT_EQUAL_size_t(1u, g_info.frame_count);
 }
 
-// Append " 0x400dXXXX:0x3ffbXXXX" for frame @p i. Thus the cap can be driven past without stdio.
+// Append " 0x400dXXXX:0x3ffbXXXX" for frame @p i. Thus a case can go past the cap without stdio.
 static size_t put_frame(char *dst, size_t at, unsigned i)
 {
     static const char HEX[] = "0123456789abcdef";
@@ -204,7 +203,7 @@ void test_the_frame_list_stops_at_its_capacity(void)
                             g_info.frames[PROTOCORE_EXC_MAX_FRAMES - 1].pc);
 }
 
-// The cause is copied into a fixed field. Thus a long one is truncated and terminated, and one whose
+// The decoder copies the cause into a fixed field. Thus it cuts and terminates a long cause. A cause whose
 // closing parenthesis never arrives stops at the end of the text.
 void test_the_cause_is_bounded(void)
 {
@@ -228,15 +227,15 @@ void test_json_escapes_the_two_characters_a_string_must(void)
                              serialize(sizeof(g_json)));
 }
 
-// Text carrying none of the three markers is not a panic dump, and neither is an empty one.
+// Text with none of the three markers is not a panic dump, and an empty text is not a panic dump.
 void test_text_that_is_not_a_dump_is_reported_as_such(void)
 {
     TEST_ASSERT_FALSE(decode("nothing to see here\n"));
     TEST_ASSERT_FALSE(decode(""));
 }
 
-// A report that does not fit is not written at all: a truncated JSON object is not a document the
-// panel can read, and a partial backtrace names the wrong frames.
+// The decoder writes no part of a report that does not fit. The panel cannot read a cut JSON object, and a partial
+// backtrace names the wrong frames.
 void test_json_fails_closed_on_a_short_buffer(void)
 {
     TEST_ASSERT_TRUE(decode(PANIC));
@@ -276,8 +275,9 @@ void test_null_arguments_are_refused(void)
 }
 
 // ---- the stored crash image (exc_coredump.c) --------------------------------
+//
 // The host platform holds the image, its summary and its frames. The cases below set them, and read them back through
-// the five entries of the image. The image is three chunks long, and so a save streams it in three writes.
+// the five entries of the image. The image is three chunks long. Thus a save streams it in three writes.
 
 #define IMAGE_LEN (2u * PROTOCORE_EXC_COREDUMP_CHUNK + 100u)
 
@@ -387,7 +387,7 @@ void test_present_reports_the_size_of_a_stored_image(void)
     TEST_ASSERT_FALSE(ExcV.ok);
 }
 
-// The summary gives the PC, the fault address, the task in the cause slot, and the frames. It names no core.
+// The summary gives the PC, the fault address, the task in the cause field, and the frames. It names no core.
 void test_summary_decodes_the_stored_summary(void)
 {
     store_crash();
@@ -413,7 +413,7 @@ void test_summary_decodes_the_stored_summary(void)
     TEST_ASSERT_FALSE(ExcV.ok);
 }
 
-// A read gives the bytes of a range of the image. A range past the end and a null buffer are refused. An empty read
+// A read gives the bytes of a range of the image. The call stops a range past the end and a null buffer. An empty read
 // passes and reads nothing.
 void test_read_gives_a_range_of_the_image(void)
 {

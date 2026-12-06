@@ -1249,7 +1249,6 @@ test/unit/src/crypto/test_ct_eq/test_ct_eq.c	17
 test/unit/src/crypto/x509/test_x509/test_x509.c	28
 test/unit/src/crypto/x509/test_x509_verify/test_x509_verify.c	24
 test/unit/src/network_drivers/application/binary_asset_blobs/test_binary_asset_blobs/test_binary_asset_blobs.c	1
-test/unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive/test_mdns_adaptive.c	19
 test/unit/src/network_drivers/application/mdns_service/test_mdns_service/test_mdns_service.c	26
 test/unit/src/network_drivers/application/ntp_service/test_ntp_service/test_ntp_service.c	20
 test/unit/src/network_drivers/application/scp/test_scp/test_scp.c	28
@@ -1270,7 +1269,6 @@ test/unit/src/network_drivers/presentation/codec/deflate/test_deflate/test_defla
 test/unit/src/network_drivers/presentation/codec/deflate/test_rfc1951/test_rfc1951.c	21
 test/unit/src/network_drivers/presentation/codec/inflate/test_inflate/test_inflate.c	23
 test/unit/src/network_drivers/presentation/codec/json/test_json/test_json.c	20
-test/unit/src/network_drivers/presentation/codec/msgpack/test_msgpack/test_msgpack.c	19
 test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_multipart.c	1
 test/unit/src/network_drivers/presentation/http/http2/test_h2_frame/test_h2_frame.c	13
 test/unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn/test_h3_conn.c	1
@@ -1314,20 +1312,16 @@ test/unit/src/network_drivers/transport/udp/test_dns_resolver/test_dns_resolver.
 test/unit/src/server/clock/time_source/test_time_source/test_time_source.c	16
 test/unit/src/server/core/guardrails/test_guardrails/test_guardrails.c	17
 test/unit/src/server/core/sleep_sched/test_sleep_sched/test_sleep_sched.c	22
-test/unit/src/server/core/test_exc_decoder/test_exc_decoder.c	24
 test/unit/src/server/core/test_failsafe/test_failsafe.c	20
 test/unit/src/server/core/test_logbuf/test_logbuf.c	25
 test/unit/src/server/core/test_preempt_queue/test_preempt_queue.c	27
 test/unit/src/server/io/http_clock/test_http_clock/test_http_clock.c	16
-test/unit/src/server/net/iface_bridge/test_iface_bridge_hw/test_iface_bridge_hw.c	15
 test/unit/src/server/net/netadapt/test_netadapt/test_netadapt.c	6
 test/unit/src/server/net/relay/relay/test_relay/test_relay.c	1
 test/unit/src/server/peripherals/dshot/test_dshot/test_dshot.c	14
 test/unit/src/server/peripherals/fdc2214/test_fdc2214/test_fdc2214.c	28
 test/unit/src/server/peripherals/hmmd/test_hmmd/test_hmmd.c	19
 test/unit/src/server/peripherals/ina219/test_ina219/test_ina219.c	29
-test/unit/src/server/peripherals/ld2410/test_ld2410/test_ld2410.c	13
-test/unit/src/server/peripherals/ldc1614/test_ldc1614/test_ldc1614.c	16
 test/unit/src/server/peripherals/mpr121/test_mpr121/test_mpr121.c	25
 test/unit/src/server/peripherals/pn532/test_pn532/test_pn532.c	18
 test/unit/src/server/peripherals/rcwl0516/test_rcwl0516/test_rcwl0516.c	27
@@ -1335,7 +1329,6 @@ test/unit/src/server/peripherals/rtc/test_rtc/test_rtc.c	12
 test/unit/src/server/peripherals/sdi12/test_sdi12/test_sdi12.c	23
 test/unit/src/server/peripherals/sen0192/test_sen0192/test_sen0192.c	22
 test/unit/src/server/peripherals/sht3x/test_sht3x/test_sht3x.c	12
-test/unit/src/server/peripherals/test_pmbus/test_pmbus.c	10
 test/unit/src/server/security/auth_lockout/test_auth_lockout/test_auth_lockout.c	26
 test/unit/src/server/security/csrf/test_csrf/test_csrf.c	27
 test/unit/src/server/security/tls_policy/test_tls_policy/test_tls_policy.c	26
@@ -1386,7 +1379,6 @@ test/unit/src/services/fieldbus/profinet/test_profinet/test_profinet.c	15
 test/unit/src/services/fieldbus/rawl2/test_rawl2/test_rawl2.c	14
 test/unit/src/services/fieldbus/s7comm/test_s7comm/test_s7comm.c	22
 test/unit/src/services/fieldbus/snp/test_snp/test_snp.c	13
-test/unit/src/services/file_transfer/ftp/test_ftp_session/test_ftp_session.c	9
 test/unit/src/services/instrumentation/gpib/test_gpib/test_gpib.c	24
 test/unit/src/services/instrumentation/hislip/test_hislip/test_hislip.c	17
 test/unit/src/services/instrumentation/vxi11/test_vxi11/test_vxi11.c	14
@@ -1423,11 +1415,9 @@ test/unit/src/services/radio/espnow/test_espnow/test_espnow.c	19
 test/unit/src/services/radio/radio_sniff/test_radio_sniff/test_radio_sniff.c	15
 test/unit/src/services/radio/sigfox/test_sigfox/test_sigfox.c	13
 test/unit/src/services/radio/thread/test_thread/test_thread.c	14
-test/unit/src/services/radio/wifi_sniffer/test_wifi_sniffer/test_wifi_sniffer.c	19
 test/unit/src/services/radio/wisun/test_wisun/test_wisun.c	15
 test/unit/src/services/radio/zigbee/test_zigbee/test_zigbee.c	14
 test/unit/src/services/radio/zwave/test_zwave/test_zwave.c	18
-test/unit/src/services/security/ikev2/test_ikev2/test_ikev2.c	26
 test/unit/src/services/security/ikev2/test_ikev2_natt/test_ikev2_natt.c	17
 test/unit/src/services/security/jwt/test_jwt/test_jwt.c	17
 test/unit/src/services/security/oauth2/test_oauth2/test_oauth2.c	15

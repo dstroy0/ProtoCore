@@ -1,24 +1,26 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the interface-bridge glue (server/net/iface_bridge/iface_bridge_hw.h): the bind table, and a live
-// bridge from a connection of the host peer to the host bus seams. The live cases run TRANSACTION frames on I2C, SPI
-// and UART, pipe a STREAM target both ways, and close a connection on a frame past the cap or a bus fault.
+// Host tests for the interface-bridge glue (iface_bridge_hw.h). The suite tests the bind table, and a live bridge
+// from a connection of the host peer to the host bus seams. The live cases run TRANSACTION frames on I2C, SPI and
+// UART, and pipe a STREAM target in the two directions. They also close a connection on a frame past the cap or on a
+// bus fault.
 //
-// No standard governs a device-server bind table. Thus every expectation comes from two places: the
-// contract iface_bridge_hw.h publishes for IfaceBridgeHw.publish - "false if the target is null,
-// the rule table is full, or the bind table is full" - and the bounds protocore_config.h states
-// (PROTOCORE_BRIDGE_MAX_RULES, PROTOCORE_BRIDGE_STREAM_CHUNK). The rest are properties that hold
-// whatever the implementation: a refused publish consumes no slot, reset returns the table to
-// empty, and a slot resolves to the rule it was published with.
+// No standard governs a device-server bind table. Thus each expectation comes from two sources. The first is the
+// contract of IfaceBridgeHw.publish in iface_bridge_hw.h: "false if the target is null, the rule table is full, or
+// the bind table is full". The second is the bounds in protocore_config.h (PROTOCORE_BRIDGE_MAX_RULES,
+// PROTOCORE_BRIDGE_STREAM_CHUNK).
 //
-// The module source is included and not linked so rule_for_slot - file-static, and the lookup
-// every accept and poll callback runs through - is testable directly. The env therefore must not
-// also build iface_bridge_hw.c.
+// Each other assertion is true for any implementation. A publish that fails takes no entry, and reset makes the
+// table empty. A connection index gives the rule that its publish named.
 //
-// test_publish_walks_the_pure_table is the load-bearing case: publish is the seam between the pure
-// rule table (iface_bridge.c) and the glue's bind table, and a bind pointing at the wrong rule
-// sends a socket's bytes to the wrong bus.
+// The suite includes the module source, and does not link it. Thus the test can call rule_for_slot directly. It is
+// file-static, and each accept and poll callback runs its lookup through it. Thus the environment must not also
+// build iface_bridge_hw.c.
+//
+// test_publish_walks_the_pure_table is the most important case. The call publish is the seam between the pure rule
+// table (iface_bridge.c) and the bind table of the glue. A bind to the wrong rule sends the bytes of a socket to the
+// wrong bus.
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c"
@@ -86,7 +88,7 @@ void test_publish_walks_the_pure_table(void)
     TEST_ASSERT_EQUAL_UINT32(115200u, IFACE_BRIDGE_HW_CTX(work)->binds[0].rule->target.rate);
 }
 
-// Header: "false if the target is null". The refusal takes no slot in either table.
+// Header: "false if the target is null". The publish that fails takes no entry in the two tables.
 void test_a_null_target_is_refused_and_takes_no_slot(void)
 {
     IfaceBridgeHwV.publish_args.listener_id = 1;
@@ -143,8 +145,8 @@ void test_the_protocol_is_part_of_the_key(void)
     TEST_ASSERT_TRUE(IFACE_BRIDGE_HW_CTX(work)->binds[1].active);
 }
 
-// Header: the bind table is bounded by PROTOCORE_BRIDGE_MAX_RULES, and the publish past it is
-// refused and not overwriting a live bind.
+// Header: PROTOCORE_BRIDGE_MAX_RULES is the bound of the bind table. The publish past it fails, and does not write
+// over a live bind.
 void test_the_bind_table_fills_at_its_bound(void)
 {
     BridgeTarget t = uart_target(9600);
@@ -168,8 +170,8 @@ void test_the_bind_table_fills_at_its_bound(void)
     }
 }
 
-// Header: reset clears "all listener bindings and rules (start from empty)" - both tables. Thus a
-// re-provision cannot inherit a rule whose listener is gone.
+// Header: reset clears "all listener bindings and rules (start from empty)" in the two tables. Thus a new
+// provision cannot get a rule whose listener no longer exists.
 void test_reset_clears_every_bind_and_every_rule(void)
 {
     BridgeTarget t = uart_target(9600);
@@ -190,8 +192,8 @@ void test_reset_clears_every_bind_and_every_rule(void)
     TEST_ASSERT_EQUAL_UINT8(0, IfaceBridgeV.u8);
 }
 
-// The stream chunk lives in the borrow. Thus it is covered by the same assert the context is, and
-// carries the size protocore_config.h states.
+// The stream chunk is in the borrow. Thus the assert of the context also holds the chunk, and the chunk
+// has the size that protocore_config.h states.
 void test_the_stream_chunk_is_in_the_borrow(void)
 {
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_STREAM_CHUNK, sizeof(IFACE_BRIDGE_HW_CTX(work)->stream));
@@ -201,12 +203,13 @@ void test_the_stream_chunk_is_in_the_borrow(void)
 }
 
 // ---- a live bridge, from a connection of the host peer to the host bus seams --------------------------------------
+//
 // The peer opens a connection to the front port of the stack. Session.tick gives the accept, the data and the close
 // of the connection to the handler. The bus seams record each transfer, and the preload queue gives the bytes that a
 // read returns. A case calls the poll of the handler, as the server loop does.
 
 #define FRONT_PORT 4100u
-#define CLIENT_SLOT 0u // the accepted connection takes the lowest free slot of the pool
+#define CLIENT_SLOT 0u // the accepted connection takes the lowest free entry of the pool
 #define I2C_PART 0x48u
 #define SPI_CS_PIN 5u
 
@@ -494,8 +497,8 @@ void test_a_stream_target_pipes_both_ways(void)
     live_end();
 }
 
-// A listener with no published rule closes each connection that it accepts. Data and a poll on that slot do nothing
-// to a bus.
+// A listener with no published rule closes each connection that it accepts. Data and a poll on that connection do
+// nothing to a bus.
 void test_a_listener_with_no_rule_closes_the_connection(void)
 {
     live_begin();

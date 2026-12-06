@@ -4,14 +4,13 @@
 // Host tests for adaptive mDNS beacon scheduling
 // (network_drivers/application/mdns_adaptive/mdns_adaptive.h).
 //
-// RFC 6762 sec 10 publishes the record lifetimes this schedule is built around: a Multicast DNS
-// record naming a host SHOULD carry a TTL of 120 seconds, and every other record 75 minutes. The
-// backoff and recovery rules are the module's own. Thus those cases are PROPERTIES.
+// RFC 6762 sec 10 publishes the record lifetimes that this schedule follows. A Multicast DNS record that names a
+// host SHOULD carry a TTL of 120 seconds, and each other record 75 minutes. The backoff and recovery rules are the
+// rules of the module. Thus those cases are PROPERTIES.
 //
-// test_the_refresher_is_half_the_rfc6762_record_lifetime is the load-bearing case. A cache evicts a
-// record when its TTL lapses. Thus the refresher has to fire inside the lifetime the RFC names, and
-// the two published TTLs are turned into milliseconds here by arithmetic written out in the comment
-// and not by asking the code what it produces.
+// test_the_refresher_is_half_the_rfc6762_record_lifetime is the most important case. A cache removes a record when
+// its TTL ends. Thus the refresher must fire inside the lifetime that the RFC names. The comment below turns the two
+// published TTLs into milliseconds by arithmetic. The case does not ask the code for those values.
 
 #include "network_drivers/application/mdns_adaptive/mdns_adaptive.h"
 #include "network_drivers/physical/physical/physical.h" // the mock radio: its channel, and its frame delivery
@@ -34,9 +33,9 @@ void tearDown(void)
 //   75 min = 4500 s -> 4500 * 1000 / 2               =    2250000 ms
 // ```
 //
-// The saturation boundary comes from the return width: half_ms = ttl_s * 500 must fit a uint32. Thus
-// the largest exact answer is at ttl_s = floor(0xFFFFFFFF / 500) = 8589934, giving 4294967000, and
-// one second more overflows and clamps.
+// The saturation boundary comes from the return width: half_ms = ttl_s * 500 must fit a uint32. Thus the largest
+// exact answer is at ttl_s = floor(0xFFFFFFFF / 500) = 8589934, which gives 4294967000. One second more overflows
+// and clamps.
 void test_the_refresher_is_half_the_rfc6762_record_lifetime(void)
 {
     MdnsAdaptiveV.refresh_interval_args.ttl_s = 120;
@@ -62,9 +61,9 @@ void test_the_refresher_is_half_the_rfc6762_record_lifetime(void)
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, MdnsAdaptiveV.ms);
 }
 
-// The floor is the nominal cadence and the ceiling can never sit below it. Thus a misconfigured pair
+// The floor is the nominal cadence, and the ceiling can never be below it. Thus a bad pair of settings
 // cannot produce an interval that skips the refresher entirely. A zero threshold would make every
-// sample count as contention. Thus it is raised to one.
+// sample count as contention. Thus the call sets it to one.
 void test_init_cannot_produce_a_ceiling_below_the_floor(void)
 {
     MdnsBeacon b;
@@ -83,13 +82,13 @@ void test_init_cannot_produce_a_ceiling_below_the_floor(void)
     MdnsAdaptiveV.beacon_init_args.max_ms = 1000u;
     MdnsAdaptiveV.beacon_init_args.hi_thresh = 0u;
     MdnsAdaptive.beacon_init(protocore_mdns_adaptive_span());
-    TEST_ASSERT_EQUAL_UINT32(60000u, b.max_ms); // the ceiling is raised to the floor
+    TEST_ASSERT_EQUAL_UINT32(60000u, b.max_ms); // the call moves the ceiling up to the floor
     TEST_ASSERT_EQUAL_UINT32(60000u, b.cur_ms);
     TEST_ASSERT_EQUAL_UINT16(1u, b.hi_thresh);
 }
 
-// Contention at or above the threshold doubles the interval, and the doubling stops at the ceiling
-// and not running past it or wrapping.
+// Contention at or above the threshold doubles the interval. The interval stops at the ceiling, and does not go
+// past it or wrap.
 void test_contention_backs_the_interval_off_to_the_ceiling(void)
 {
     MdnsBeacon b;
@@ -114,7 +113,7 @@ void test_contention_backs_the_interval_off_to_the_ceiling(void)
     MdnsAdaptiveV.beacon_adapt_args.b = &b;
     MdnsAdaptiveV.beacon_adapt_args.contention = 100u;
     MdnsAdaptive.beacon_adapt(protocore_mdns_adaptive_span());
-    TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms); // held at the ceiling
+    TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms); // stays at the ceiling
     MdnsAdaptiveV.beacon_adapt_args.b = &b;
     MdnsAdaptiveV.beacon_adapt_args.contention = 0xFFFFu;
     MdnsAdaptive.beacon_adapt(protocore_mdns_adaptive_span());
@@ -182,7 +181,7 @@ void test_quiet_air_recovers_the_interval_to_the_floor(void)
     MdnsAdaptiveV.beacon_adapt_args.b = &b;
     MdnsAdaptiveV.beacon_adapt_args.contention = 0u;
     MdnsAdaptive.beacon_adapt(protocore_mdns_adaptive_span());
-    TEST_ASSERT_EQUAL_UINT32(1000u, MdnsAdaptiveV.ms); // held at the floor
+    TEST_ASSERT_EQUAL_UINT32(1000u, MdnsAdaptiveV.ms); // stays at the floor
 
     // When half the interval goes below the floor, the step clamps it to the floor, and does not round it down.
     MdnsAdaptiveV.beacon_init_args.b = &b;
@@ -200,7 +199,7 @@ void test_quiet_air_recovers_the_interval_to_the_floor(void)
     TEST_ASSERT_EQUAL_UINT32(1500u, MdnsAdaptiveV.ms);
 }
 
-// Between silence and the threshold the interval is left where it is. Thus a moderately busy channel
+// Between silence and the threshold, the interval does not change. Thus a moderately busy channel
 // neither backs off nor recovers.
 void test_moderate_contention_holds_the_interval(void)
 {
@@ -265,8 +264,8 @@ void test_due_is_wrap_safe_across_the_millis_rollover(void)
     TEST_ASSERT_TRUE(MdnsAdaptiveV.ok); // 1000 ms elapsed
 }
 
-// A sleep that would carry the record past its refresh point announces first. Thus the record
-// survives the sleep instead of lapsing with the radio off.
+// A sleep that would carry the record past its refresh point announces first. Thus the record lasts through the
+// sleep, and does not end while the radio is off.
 void test_a_sleep_that_would_lapse_the_record_announces_first(void)
 {
     MdnsBeacon b;
@@ -311,7 +310,7 @@ void test_a_sleep_that_would_lapse_the_record_announces_first(void)
     MdnsAdaptive.beacon_presleep_due(protocore_mdns_adaptive_span());
     TEST_ASSERT_TRUE(MdnsAdaptiveV.ok);
 
-    // The elapsed-plus-sleep sum is taken wider than the counter. Thus a sleep near the full range
+    // The sum of the elapsed time and the sleep is wider than the counter. Thus a sleep near the full range
     // cannot wrap back under the interval and skip the announce.
     MdnsAdaptiveV.beacon_presleep_due_args.b = &b;
     MdnsAdaptiveV.beacon_presleep_due_args.last_ms = 1000u;
@@ -352,7 +351,7 @@ void test_the_sampling_window_reports_the_frames_it_counted(void)
     TEST_ASSERT_TRUE(MdnsAdaptiveV.ok);
     TEST_ASSERT_EQUAL_UINT16(200u, got);
 
-    // The next window is anchored on what was just reported. Thus counts do not accumulate.
+    // The next window starts from the last report. Thus counts do not accumulate.
     MdnsAdaptiveV.contention_sample_args.w = &w;
     MdnsAdaptiveV.contention_sample_args.frames_now = 730u;
     MdnsAdaptiveV.contention_sample_args.now_ms = 12000u;
@@ -400,7 +399,7 @@ void test_the_sampling_window_is_wrap_safe(void)
     TEST_ASSERT_TRUE(MdnsAdaptiveV.ok);
     TEST_ASSERT_EQUAL_UINT16(0x30u, got);
 
-    // The clock wraps inside the window: the sample was taken 256 ms before the wrap. Thus the 1000 ms
+    // The clock wraps inside the window: the case takes the sample 256 ms before the wrap. Thus the 1000 ms
     // window closes 744 ms after the counter restarts (1000 - 256 = 744 = 0x2E8).
     MdnsAdaptiveV.contention_init_args.w = &w;
     MdnsAdaptiveV.contention_init_args.window_ms = 1000u;
@@ -422,7 +421,7 @@ void test_the_sampling_window_is_wrap_safe(void)
     TEST_ASSERT_EQUAL_UINT16(5u, got);
 }
 
-// A null handle is reported and not dereferenced, on every entry point.
+// Each entry point reports a null handle, and does not read through it.
 void test_null_handles_are_refused(void)
 {
     uint16_t got = 0;
@@ -474,6 +473,7 @@ void test_null_handles_are_refused(void)
 }
 
 // ---- the live schedule: begin, tick and end over the radio of the physical layer -----------------------------------
+//
 // The mock radio of the physical layer reports the channel of the station, and it delivers each frame to the capture
 // sink of this module. RFC 6762 sec 10: a host record carries a TTL of 120 s. The floor of the schedule is half of
 // it, 60000 ms, and the ceiling is 7/8 of it, 105000 ms.
@@ -535,7 +535,7 @@ static void live_frames(unsigned count)
     }
 }
 
-// Begin refuses a null config, and a station with no channel. A second begin while the schedule runs is refused.
+// Begin stops a null config, and a station with no channel. It also stops a second begin while the schedule runs.
 void test_begin_needs_a_config_and_a_station_on_a_channel(void)
 {
     const MdnsAdaptiveCfg cfg = live_cfg();
