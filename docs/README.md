@@ -1850,6 +1850,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `NMEA0183+UBX` | `Drivers/UbloxGnss` | 305,860 | 23,212 |
 | `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 316,772 | 24,700 |
 | `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 316,868 | 24,724 |
+| `PREEMPT_QUEUE` | `Foundation/PreemptLanes` | 317,128 | 27,500 |
 | `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 317,376 | 27,500 |
 | `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 317,484 | 24,980 |
 | `SEN0192` | `Drivers/Sen0192` | 319,544 | 24,204 |
@@ -1858,7 +1859,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 321,064 | 29,812 |
 | `AES256CTR+SHA256+HMAC_SHA256` | `L5-Session/SSHCryptoSelfTest` | 322,116 | 29,924 |
 | `LD2410` | `Drivers/Ld2410` | 322,140 | 24,684 |
-| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 323,004 | 27,532 |
 | `PCA9685` | `Drivers/Pca9685` | 324,704 | 27,340 |
 | `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 326,152 | 24,540 |
 | `ADS1115` | `Drivers/Ads1115` | 326,168 | 27,308 |
