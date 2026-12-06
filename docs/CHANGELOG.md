@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`2fecdb0`](https://github.com/dstroy0/ProtoCore/commit/2fecdb0e93a74b1bd6c9d658e75ae964c26f3e75))
 - update CHANGELOG.md [skip ci] ([`b36c69d`](https://github.com/dstroy0/ProtoCore/commit/b36c69d366e00a5dd209a2e9176419348942f2dd))
 - update CHANGELOG.md [skip ci] ([`75acf6b`](https://github.com/dstroy0/ProtoCore/commit/75acf6b694f965d7b2a06945a3c87095a789928c))
 - update CHANGELOG.md [skip ci] ([`c2e28c5`](https://github.com/dstroy0/ProtoCore/commit/c2e28c57f48ea2bc3fdca20fc59a7f76d158297a))
@@ -524,6 +525,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A new suite holds each Fe25519 entry to the field identities of RFC 8032, and the header example sets its values on Fe25519V. ([`9a188d1`](https://github.com/dstroy0/ProtoCore/commit/9a188d13e45b770880f2ed1a9ef791543e4e9df6))
 - A new suite tests the RSA host key of SSH against OpenSSL, and ssh_rsa.c counts leading zero bytes through MMgr. ([`d3e37c1`](https://github.com/dstroy0/ProtoCore/commit/d3e37c16f0e8b824655faf4cb0769e08f13c8de1))
 - The EdgeCache host example puts the proxy in front of an HTTP origin on the TAP device, and its check measures the proxy. ([`6c2552a`](https://github.com/dstroy0/ProtoCore/commit/6c2552a20db117338bab98a4b1b0360a4ee4c573))
 - The edge cache treats an absent entry as stale with no validator, and the test run generates each stale Unity runner again. ([`9c6100f`](https://github.com/dstroy0/ProtoCore/commit/9c6100f6aafccf3319259f1c2bad35a95d390aaa))
@@ -1019,6 +1021,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`4c4c6f8`](https://github.com/dstroy0/ProtoCore/commit/4c4c6f89c8464586efcaee981f770a9d3631d192))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`0c694a7`](https://github.com/dstroy0/ProtoCore/commit/0c694a70d75e6fa98ced9d4603bf78ea068007ec))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6c55dd4`](https://github.com/dstroy0/ProtoCore/commit/6c55dd42e2fc2ba082911733d84b384c67e3a1b5))
 - update the ESP32 build footprint table [skip ci] ([`e96baa2`](https://github.com/dstroy0/ProtoCore/commit/e96baa278d41b13266ad32d747ac109f5ff349dd))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b18190c`](https://github.com/dstroy0/ProtoCore/commit/b18190cb3750471d44748399afc0957060d078be))
