@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5838 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5842 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -65773,7 +65773,7 @@ A full directory of all **5838 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_wifi_sniffer (14 tests)</b></summary>
+<summary><b>test_wifi_sniffer (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_beacon_mac_header</b></summary>
@@ -65980,6 +65980,62 @@ A full directory of all **5838 test cases**, in **365** test suite directories. 
 
     * **Assertions**:
       * `Assert null (WifiSnifferV.ptr)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_sets_up_the_tables_of_the_sniff</b></summary>
+
+    * **Assertions**:
+      * `Assert true (WifiSnifferV.ok)`
+      * `Assert false (WifiSnifferV.ok)`
+      * `Assert not null (sniff_stats())`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);`
+      * `Assert not null (sniff_scan())`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);`
+      * `TEST_ASSERT_EQUAL_UINT16(100u, sniff_scan()->dwell_ms);`
+      * `Assert not null (sniff_survey())`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_survey()->first);`
+      * `TEST_ASSERT_EQUAL_UINT8(3u, sniff_survey()->count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_of_the_radio_reaches_the_tally_and_the_survey</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->mgmt);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);`
+      * `TEST_ASSERT_EQUAL_INT8(-40, sniff_survey()->ch[0].best_rssi);`
+      * `Assert equal memory (BEACON + 10, sniff_survey()->ch[0].best_bssid, 6)`
+      * `Assert true (protocore_phy_mock_deliver(BEACON, 1u, -30, 1))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);`
+      * `TEST_ASSERT_EQUAL_INT8(PROTOCORE_WIFI_RSSI_NONE, sniff_survey()->ch[0].best_rssi);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tick_hops_the_radio_at_the_end_of_the_dwell</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, sniff_scan()->channel);`
+      * `Assert true (protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -50, 0))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[1].frames);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_end_stops_the_radio</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);`
   </details>
 
 </details>
