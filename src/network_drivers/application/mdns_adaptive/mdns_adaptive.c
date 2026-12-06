@@ -35,7 +35,11 @@ void protocore_mdns_adaptive_refresh_interval(const uint8_t *work)
 
     // Half the TTL, in ms; guard the *1000 against overflow.
     uint64_t half_ms = (uint64_t)ttl_s * 1000 / 2;
-    MdnsAdaptiveV.ms = half_ms > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)half_ms;
+    MdnsAdaptiveV.ms = 0xFFFFFFFFu; // a half TTL past 32 bits saturates
+    if (half_ms <= 0xFFFFFFFFu)
+    {
+        MdnsAdaptiveV.ms = (uint32_t)half_ms; // Explicit cast narrows half_ms, which the test above holds in 32 bits
+    }
 }
 
 void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
@@ -51,9 +55,17 @@ void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
         return;
     }
     b->base_ms = base_ms;
-    b->max_ms = max_ms < base_ms ? base_ms : max_ms;
+    b->max_ms = max_ms;
+    if (max_ms < base_ms)
+    {
+        b->max_ms = base_ms; // the ceiling is never below the floor
+    }
     b->cur_ms = base_ms;
-    b->hi_thresh = hi_thresh ? hi_thresh : 1;
+    b->hi_thresh = 1u; // a threshold of zero takes 1
+    if (hi_thresh != 0u)
+    {
+        b->hi_thresh = hi_thresh;
+    }
 }
 
 void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
@@ -141,7 +153,11 @@ void protocore_mdns_adaptive_contention_init(const uint8_t *work)
     }
     w->last_count = frames_now;
     w->last_ms = now_ms;
-    w->window_ms = window_ms ? window_ms : 1000;
+    w->window_ms = 1000u; // a window of zero takes the 1000 ms default
+    if (window_ms != 0u)
+    {
+        w->window_ms = window_ms;
+    }
 }
 
 void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
@@ -166,7 +182,11 @@ void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
     // Modular difference. Thus a wrapped frame counter still yields the true count as long as fewer
     // than 2^32 frames passed in one window - which no radio does in a second.
     uint32_t delta = frames_now - w->last_count;
-    *out = delta > 0xFFFF ? 0xFFFF : (uint16_t)delta;
+    *out = 0xFFFFu; // a count past 16 bits saturates
+    if (delta <= 0xFFFFu)
+    {
+        *out = (uint16_t)delta; // Explicit cast narrows delta, which the test above holds in 16 bits
+    }
     w->last_count = frames_now;
     w->last_ms = now_ms;
     MdnsAdaptiveV.ok = EMBED_TRUE;
@@ -280,8 +300,17 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
     // point. Cap the ceiling at 7/8 of the TTL, leaving margin for propagation. A longer TTL is how
     // you buy a wider adaptive range; the range is fundamentally bounded by [TTL/2, ~TTL).
     uint64_t ttl_ms = (uint64_t)cfg->ttl_s * 1000;
-    uint32_t safe_ceiling = (uint32_t)(ttl_ms - ttl_ms / 8 > 0xFFFFFFFFu ? 0xFFFFFFFFu : ttl_ms - ttl_ms / 8);
-    uint32_t ceiling = cfg->max_interval_ms < safe_ceiling ? cfg->max_interval_ms : safe_ceiling;
+    const uint64_t seven_eighths = ttl_ms - ttl_ms / 8;
+    uint32_t safe_ceiling = 0xFFFFFFFFu; // 7/8 of a TTL past 32 bits saturates
+    if (seven_eighths <= 0xFFFFFFFFu)
+    {
+        safe_ceiling = (uint32_t)seven_eighths; // Explicit cast narrows seven_eighths, held in 32 bits by the test
+    }
+    uint32_t ceiling = safe_ceiling;
+    if (cfg->max_interval_ms < safe_ceiling)
+    {
+        ceiling = cfg->max_interval_ms;
+    }
     MdnsAdaptiveV.beacon_init_args.b = &MDNS_ADAPTIVE_CTX(work)->beacon;
     MdnsAdaptiveV.beacon_init_args.base_ms = base;
     MdnsAdaptiveV.beacon_init_args.max_ms = ceiling;

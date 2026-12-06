@@ -3621,7 +3621,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_mdns_adaptive": {
-      "desc": "Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). The suite covers RF-contention backoff/recovery\nof the announce interval, the TTL/2 continuous-refresher cadence, the announce-due check, and the\nauto-sleep beacon (announce before a sleep that would lapse the record). Wrap-safe. Pure host tests.",
+      "desc": "Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). The suite covers RF-contention backoff/recovery\nof the announce interval, the TTL/2 continuous-refresher cadence, the announce-due check, and the\nauto-sleep beacon (announce before a sleep that would lapse the record). Wrap-safe. The live schedule runs over\nthe mock radio of the physical layer: begin, the contention of each window, the announce, a roam, and end.",
       "flags": [
         "-DPROTOCORE_ENABLE_MDNS_ADAPTIVE=1",
         "-DPROTOCORE_ENABLE_MDNS=1",
