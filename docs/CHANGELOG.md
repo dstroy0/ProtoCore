@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1cfd107`](https://github.com/dstroy0/ProtoCore/commit/1cfd107dea56148a1ebbf2008b19eb9044a37c3d))
 - update CHANGELOG.md [skip ci] ([`6aae97b`](https://github.com/dstroy0/ProtoCore/commit/6aae97bc50d8d5660aecdb6b0c838f2914064005))
 - update CHANGELOG.md [skip ci] ([`24e75dd`](https://github.com/dstroy0/ProtoCore/commit/24e75dd1481ff154dda230e349a5e96535ab70c3))
 - update CHANGELOG.md [skip ci] ([`ef37d47`](https://github.com/dstroy0/ProtoCore/commit/ef37d477066b5b4fe92763177ff837b7cf2a114d))
@@ -537,6 +538,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The PlatformIO file counts the native test environments of the matrix again. ([`b334221`](https://github.com/dstroy0/ProtoCore/commit/b33422194ea14e4fc073f215f0c514e454f2da1d))
 - The LDC1614 suite drives the I2C binding against a model of the part, and the start sequence is a static table. ([`882a6b5`](https://github.com/dstroy0/ProtoCore/commit/882a6b5895643072a0613f6af82e98762e8a3f5f))
 - The MessagePack suite drives the 32 bit forms and each bad input of the readers, and the encoder has no hand byte loop. ([`a8c7a26`](https://github.com/dstroy0/ProtoCore/commit/a8c7a26af477eb61d16f97236d1478c0108bdd33))
 - The HPACK suite reads the RFC 7541 Appendix C vectors against the printed tables, and the ring has no hand byte loop. ([`7d3d64c`](https://github.com/dstroy0/ProtoCore/commit/7d3d64c044dc7501d9afc67e3ee8502dc4808ab7))
@@ -1045,6 +1047,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bbad8b0`](https://github.com/dstroy0/ProtoCore/commit/bbad8b02b2dbe4f4aa133a9ba9108c5c1faa9b23))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e4e25fb`](https://github.com/dstroy0/ProtoCore/commit/e4e25fba081c233041962b2e477d1e454f954c75))
 - update the ESP32 build footprint table [skip ci] ([`460ce25`](https://github.com/dstroy0/ProtoCore/commit/460ce25807397643cb481008dcfb46b087e08bf2))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`423a994`](https://github.com/dstroy0/ProtoCore/commit/423a9943ec2c46d7bb252e487985c5cd0f065539))
