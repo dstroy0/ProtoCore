@@ -2236,7 +2236,8 @@
     "native_exc_decoder": {
       "desc": "ESP32 panic / exception decoder (server/exc_decoder). The suite covers parse a captured Guru Meditation\ndump (cause, register PC + EXCVADDR, backtrace PC:SP frames) into a structured ExcInfo and serialize it\nas JSON for a live /exception panel; tolerates missing fields + a trailing corruption marker. Pure host tests.",
       "flags": [
-        "-DPROTOCORE_ENABLE_EXC_DECODER=1"
+        "-DPROTOCORE_ENABLE_EXC_DECODER=1",
+        "-DPROTOCORE_HOST_CRASHDUMP_CAP=2048u"
       ],
       "src": [
         "+<server/core/exc_decoder/exc_decoder.c>",

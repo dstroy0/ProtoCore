@@ -17,6 +17,7 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/exc_decoder/exc_decoder.h"
+#include "test/core_setup/hal/host/host_platform.h" // the stored crash image: protocore_host_set_crashdump and the rest
 
 #include <unity.h>
 
@@ -272,4 +273,208 @@ void test_null_arguments_are_refused(void)
     ExcV.out_args.cap = 0;
     Exc.json(exc_decoder_work);
     TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);
+}
+
+// ---- the stored crash image (exc_coredump.c) --------------------------------
+// The host platform holds the image, its summary and its frames. The cases below set them, and read them back through
+// the five entries of the image. The image is three chunks long, and so a save streams it in three writes.
+
+#define IMAGE_LEN (2u * PROTOCORE_EXC_COREDUMP_CHUNK + 100u)
+
+static uint8_t g_image[IMAGE_LEN];
+static uint8_t g_read[IMAGE_LEN];
+
+// The file backend of a save: one file, its bytes in g_file, a count of the writes, and the write that fails.
+static uint8_t g_file[IMAGE_LEN];
+static size_t g_file_len;
+static int g_file_writes;
+static int g_file_fail_write; // 0 is none, n fails the nth write
+static int g_file_open_fails;
+static int g_file_closed;
+static int g_file_removed;
+
+static int file_open(const char *path, int mode)
+{
+    (void)path;
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_MNT_WRITE, mode);
+    if (g_file_open_fails)
+    {
+        return -1;
+    }
+    g_file_len = 0;
+    return 3;
+}
+
+static int file_write(int handle, const void *buf, size_t n)
+{
+    TEST_ASSERT_EQUAL_INT(3, handle);
+    g_file_writes++;
+    if (g_file_writes == g_file_fail_write)
+    {
+        return (int)(n / 2u);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_file + g_file_len, .src = buf, .bytes = n);
+    g_file_len += n;
+    return (int)n;
+}
+
+static void file_close(int handle)
+{
+    TEST_ASSERT_EQUAL_INT(3, handle);
+    g_file_closed++;
+}
+
+static embed_bool file_remove(const char *path)
+{
+    (void)path;
+    g_file_removed++;
+    return EMBED_TRUE;
+}
+
+static const protocore_mnt_backend g_file_sys = {
+    .open = file_open,
+    .write = file_write,
+    .close = file_close,
+    .remove = file_remove,
+};
+
+// Stores an image of IMAGE_LEN bytes, each byte its offset modulo 251, and a summary with three frames.
+static void store_crash(void)
+{
+    static const uint32_t frames[3] = {0x400d1000u, 0x400d2000u, 0x400d3000u};
+    for (size_t i = 0; i < IMAGE_LEN; i++)
+    {
+        g_image[i] = (uint8_t)(i % 251u);
+    }
+    protocore_host_set_crashdump(g_image, IMAGE_LEN);
+    protocore_host_set_crash_summary(0x400e14edu, 0x3ffb5030u, "loopTask");
+    protocore_host_set_crash_frames(frames, 3u);
+    g_file_len = 0;
+    g_file_writes = 0;
+    g_file_fail_write = 0;
+    g_file_open_fails = 0;
+    g_file_closed = 0;
+    g_file_removed = 0;
+}
+
+// Saves the image to "/crash.bin" through g_file_sys. Gives the outcome.
+static embed_bool save(const protocore_mnt_backend *file_sys, const char *path)
+{
+    ExcV.dump.file_sys = file_sys;
+    ExcV.dump.path = path;
+    Exc.save(exc_decoder_work);
+    return ExcV.ok;
+}
+
+// An image that is there gives its size. With no image, the entry reports none.
+void test_present_reports_the_size_of_a_stored_image(void)
+{
+    ExcCoreDump img = {0};
+    store_crash();
+    ExcV.dump.img = &img;
+    Exc.present(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+    TEST_ASSERT_EQUAL_size_t(IMAGE_LEN, img.size);
+    TEST_ASSERT_EQUAL_UINT32(0u, img.addr);
+    ExcV.dump.img = NULL;
+    Exc.present(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+
+    Exc.erase(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+    ExcV.dump.img = &img;
+    Exc.present(exc_decoder_work);
+    TEST_ASSERT_FALSE(ExcV.ok);
+}
+
+// The summary gives the PC, the fault address, the task in the cause slot, and the frames. It names no core.
+void test_summary_decodes_the_stored_summary(void)
+{
+    store_crash();
+    ExcV.parse_args.info = &g_info;
+    Exc.summary(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+    TEST_ASSERT_EQUAL_INT(-1, g_info.core);
+    TEST_ASSERT_EQUAL_HEX32(0x400e14edu, g_info.pc);
+    TEST_ASSERT_EQUAL_HEX32(0x3ffb5030u, g_info.excvaddr);
+    TEST_ASSERT_TRUE(g_info.has_excvaddr);
+    TEST_ASSERT_EQUAL_STRING("loopTask", g_info.cause);
+    TEST_ASSERT_EQUAL_size_t(3u, g_info.frame_count);
+    TEST_ASSERT_EQUAL_HEX32(0x400d2000u, g_info.frames[1].pc);
+    TEST_ASSERT_EQUAL_HEX32(0u, g_info.frames[1].sp);
+
+    ExcV.parse_args.info = NULL;
+    Exc.summary(exc_decoder_work);
+    TEST_ASSERT_FALSE(ExcV.ok);
+
+    Exc.erase(exc_decoder_work);
+    ExcV.parse_args.info = &g_info;
+    Exc.summary(exc_decoder_work);
+    TEST_ASSERT_FALSE(ExcV.ok);
+}
+
+// A read gives the bytes of a range of the image. A range past the end and a null buffer are refused. An empty read
+// passes and reads nothing.
+void test_read_gives_a_range_of_the_image(void)
+{
+    store_crash();
+    ExcV.dump.offset = 100u;
+    ExcV.dump.buf = g_read;
+    ExcV.dump.len = 200u;
+    Exc.read(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(g_image + 100u, g_read, 200u);
+
+    ExcV.dump.offset = IMAGE_LEN - 10u;
+    ExcV.dump.len = 11u;
+    Exc.read(exc_decoder_work);
+    TEST_ASSERT_FALSE(ExcV.ok);
+
+    ExcV.dump.len = 0u;
+    Exc.read(exc_decoder_work);
+    TEST_ASSERT_TRUE(ExcV.ok);
+
+    ExcV.dump.buf = NULL;
+    ExcV.dump.len = 10u;
+    Exc.read(exc_decoder_work);
+    TEST_ASSERT_FALSE(ExcV.ok);
+}
+
+// A save streams the image to the file in chunks of PROTOCORE_EXC_COREDUMP_CHUNK bytes, and the file holds each byte.
+void test_save_streams_the_image_in_chunks(void)
+{
+    store_crash();
+    TEST_ASSERT_TRUE(save(&g_file_sys, "/crash.bin"));
+    TEST_ASSERT_EQUAL_INT(3, g_file_writes);
+    TEST_ASSERT_EQUAL_size_t(IMAGE_LEN, g_file_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(g_image, g_file, IMAGE_LEN);
+    TEST_ASSERT_EQUAL_INT(1, g_file_closed);
+    TEST_ASSERT_EQUAL_INT(0, g_file_removed);
+}
+
+// A short write closes the file and removes it. Thus no half-written image looks complete.
+void test_a_short_write_removes_the_file(void)
+{
+    store_crash();
+    g_file_fail_write = 2;
+    TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));
+    TEST_ASSERT_EQUAL_INT(2, g_file_writes);
+    TEST_ASSERT_EQUAL_INT(1, g_file_closed);
+    TEST_ASSERT_EQUAL_INT(1, g_file_removed);
+}
+
+// A save refuses with no file system, no path, an empty path, no image, or a file that does not open.
+void test_save_refuses_what_it_cannot_write(void)
+{
+    store_crash();
+    TEST_ASSERT_FALSE(save(NULL, "/crash.bin"));
+    TEST_ASSERT_FALSE(save(&g_file_sys, NULL));
+    TEST_ASSERT_FALSE(save(&g_file_sys, ""));
+    g_file_open_fails = 1;
+    TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));
+    TEST_ASSERT_EQUAL_INT(0, g_file_writes);
+    g_file_open_fails = 0;
+    Exc.erase(exc_decoder_work);
+    TEST_ASSERT_FALSE(save(&g_file_sys, "/crash.bin"));
+    TEST_ASSERT_EQUAL_INT(0, g_file_writes);
 }

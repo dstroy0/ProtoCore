@@ -3,10 +3,9 @@
 //
 // In-memory protocore_mnt_backend for the host tests.
 //
-// The suite used to reach an Arduino `fs::FS` mock, which the file-serving code no longer speaks -
-// it takes a protocore_mnt_backend now, like every other store. This is that same fixture behind the seam:
-// a small registry of path/data/mtime entries the test points at its own string literals. Thus the
-// bytes are borrowed and not copied and a test can assert on the exact buffer it supplied.
+// The file-serving code takes a protocore_mnt_backend, as every other store does. This fixture is a small
+// registry of path, data and mtime entries behind that seam. A test points each entry at its own string
+// literals. Thus the bytes are not copied, and a test can assert on the exact buffer that it supplied.
 //
 // It is NOT the RAM disk (server/storage/mnt_ram): that one keeps no clock and documents mtime as
 // always 0, and the conditional-GET tests (Last-Modified / If-Modified-Since) need a real
