@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **410 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **412 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -180,6 +180,7 @@ The native test matrix has **410 environments**, one for each feature. [`harness
 | `native_enip` | `PROTOCORE_ENABLE_ENIP=1` | `unit/src/services/fieldbus/enip/test_enip` | EtherNet/IP encapsulation codec (services/fieldbus/enip): the 24-octet header, RegisterSession + SendRRData builders (Common Packet Format), and the SendRRData reply extractor. |
 | `native_enocean` | `PROTOCORE_ENABLE_ENOCEAN=1`, `PROTOCORE_ENOCEAN_MAX_DATA=16` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean), v5 radio plugin. |
 | `native_enocean_esp3` | `PROTOCORE_ENABLE_ENOCEAN=1` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean/enocean.c). |
+| `native_entropy_source` | `PROTOCORE_ENABLE_ENTROPY_SOURCE=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_entropy_source` | The SP 800-90B entropy source over the host noise model. |
 | `native_espnow_envelope` | `PROTOCORE_ENABLE_ESPNOW=1` | `unit/src/services/radio/espnow/test_espnow` | ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c). |
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
@@ -222,6 +223,7 @@ The native test matrix has **410 environments**, one for each feature. [`harness
 | `native_hex` | default | `unit/src/shared/hex/test_hex` | Base-16 conversion (shared/hex). |
 | `native_hislip` | `PROTOCORE_ENABLE_HISLIP=1` | `unit/src/services/instrumentation/hislip/test_hislip` | HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) message codec (services/instrumentation/hislip). |
 | `native_hkdf_sha384_kat` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1`, `PROTOCORE_ENABLE_HKDF_SHA384=1` | `unit/src/crypto/kdf/test_hkdf_sha384` | HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label (crypto/kdf/hkdf_sha384.h) against openssl. |
+| `native_hmac_drbg_vectors` | `PROTOCORE_ENABLE_HMAC_DRBG=1`, `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_hmac_drbg_vectors` | HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors. |
 | `native_hmac_sha384_kat` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1` | `unit/src/crypto/mac/test_hmac_sha384` | HMAC-SHA-384 (crypto/mac/hmac_sha384.h) against all seven HMAC-SHA-384 rows of RFC 4231 sec 4.2 through 4.8, and that RFC states that three independent implementations agree on them. |
 | `native_hmac_sha384_kat_hw` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1`, `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/mac/test_hmac_sha384` | The same RFC 4231 HMAC-SHA-384 vectors with the inner and outer digest compression on the accelerator. |
 | `native_hmmd` | `PROTOCORE_ENABLE_HMMD=1` | `unit/src/server/peripherals/hmmd/test_hmmd` | Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd). |
@@ -281,7 +283,7 @@ The native test matrix has **410 environments**, one for each feature. [`harness
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
-| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
+| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
 | `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
@@ -730,7 +732,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5734 test cases**, in **360** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5755 test cases**, in **362** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -15543,6 +15545,109 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_entropy_source (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_method_against_table_2</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(410u, binomial_cutoff(0.5, 20.0));`
+      * `TEST_ASSERT_EQUAL_UINT16(311u, binomial_cutoff(1.0, 20.0));`
+      * `TEST_ASSERT_EQUAL_UINT16(177u, binomial_cutoff(2.0, 20.0));`
+      * `TEST_ASSERT_EQUAL_UINT16(62u, binomial_cutoff(4.0, 20.0));`
+      * `TEST_ASSERT_EQUAL_UINT16(13u, binomial_cutoff(8.0, 20.0));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_apt_cutoffs</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(binomial_cutoff((double)eighths / 8.0, 40.0),`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, EntropySource.apt_cutoff(0u));`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, EntropySource.apt_cutoff(65u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rct_cutoff</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(1u + (uint32_t)ceil(40.0 / ((double)PROTOCORE_NOISE_SOURCE_MIN_ENTROPY / 8.0)),`
+      * `TEST_ASSERT_EQUAL_UINT32(6u, PROTOCORE_ENTROPY_RCT_CUTOFF);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_startup_before_first_output</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_UNTESTED, EntropySource.state());`
+      * `Assert true (EntropySource.get(g_out, 384u))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_READY, EntropySource.state());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(384u),`
+      * `Assert true (EntropySource.get(g_out, 256u))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(384u) +`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_bad_requests</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EntropySource.get(g_out, 0u))`
+      * `Assert false (EntropySource.get(g_out, PROTOCORE_ENTROPY_BITS_MAX + 1u))`
+      * `Assert false (EntropySource.get(NULL, 256u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_stuck_source</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EntropySource.get(g_out, 384u))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_zero, g_out, PROTOCORE_ENTROPY_SAMPLES(384u));`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_FAILED, EntropySource.state());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
+      * `Assert false (EntropySource.get(g_out, 256u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
+      * `Assert true (EntropySource.test())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_READY, EntropySource.state());`
+      * `Assert true (EntropySource.get(g_out, 256u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_biased_source</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EntropySource.test())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_FAILED, EntropySource.state());`
+      * `TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_ENTROPY_APT_WINDOW, protocore_host_noise_samples());`
+      * `Assert false (EntropySource.get(g_out, 256u))`
+      * `Assert true (EntropySource.test())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_silent_source</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EntropySource.get(g_out, 256u))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_zero, g_out, PROTOCORE_ENTROPY_SAMPLES(256u));`
+      * `Assert false (EntropySource.test())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_UNTESTED, EntropySource.state());`
+      * `Assert true (EntropySource.get(g_out, 256u))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(256u),`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_largest_request</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EntropySource.get(s_large, PROTOCORE_ENTROPY_BITS_MAX))`
+      * `TEST_ASSERT_EQUAL_UINT32(sizeof(s_large), protocore_host_noise_samples());`
+      * `Assert true (EntropySource.get(g_out, 256u))`
+      * `TEST_ASSERT_NOT_EQUAL(`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_esp (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -22098,6 +22203,141 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
       * `Assert false (HkdfSha384V.ok)`
       * `Assert false (HkdfSha384V.ok)`
       * `Assert false (HkdfSha384V.ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_hmac_drbg_vectors (11 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_vectors</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(DRBG_ACVP_CASES, run_source(DRBG_SOURCE_ACVP));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_cavp_vectors</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(DRBG_CAVP_CASES, run_source(DRBG_SOURCE_CAVP));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_bad_inputs_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
+      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN - 1u, g_input,`
+      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
+      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, NULL, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
+      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN - 1u, NULL, 0u))`
+      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 1u))`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 0u, NULL, 0u))`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_REQUEST_MAX + 1u, NULL, 0u))`
+      * `Assert false (HmacDrbg.generate(g_work, NULL, 1u, NULL, 0u))`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 1u))`
+      * `Assert true (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_reseed_interval</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_other, g_out, PROTOCORE_HMAC_DRBG_OUTLEN);`
+      * `Assert true (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
+      * `Assert true (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_uninstantiate_wipes</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0u, g_work[at]);`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_draw_seeds_and_reseeds</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HmacDrbg.draw(g_work, g_out, 0u))`
+      * `Assert false (HmacDrbg.draw(g_work, NULL, 1u))`
+      * `Assert false (HmacDrbg.draw(NULL, g_out, 1u))`
+      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_REQUEST_MAX + 1u))`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
+      * `Assert true (HmacDrbg.draw(g_work, g_other, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `TEST_ASSERT_NOT_EQUAL(`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_SEEDED, HmacDrbg.state(g_work));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
+      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u) + PROTOCORE_ENTROPY_SAMPLES(256u),`
+      * `Assert true (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_draw_reseeds_after_output_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HmacDrbg.draw(g_work, g_big, DRBG_BIG / 2u - 1u))`
+      * `Assert true (HmacDrbg.draw(g_work, g_big, DRBG_BIG / 2u))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
+      * `Assert true (HmacDrbg.draw(g_work, g_big, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
+      * `Assert true (HmacDrbg.draw(g_work, g_big, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u) + PROTOCORE_ENTROPY_SAMPLES(256u),`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_draw_without_entropy</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_other, g_out, PROTOCORE_HMAC_DRBG_OUTLEN);`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
+      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_SEEDED, HmacDrbg.state(g_work));`
+      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_draw_after_source_failure</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EntropySource.test())`
+      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
+      * `Assert true (EntropySource.test())`
+      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_self_test</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HmacDrbg.self_test(g_work))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
+      * `TEST_ASSERT_EQUAL_HEX8(0u, g_work[at]);`
+      * `Assert false (HmacDrbg.self_test(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(NULL));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_program_span</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (span)`
+      * `Assert equal ptr (span, protocore_hmac_drbg_span())`
+      * `Assert true (HmacDrbg.draw(span, g_big, PROTOCORE_HMAC_DRBG_REQUEST_MAX))`
   </details>
 
 </details>
@@ -30429,13 +30669,13 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mldsa_vectors (9 tests)</b></summary>
+<summary><b>test_mldsa_vectors (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_acvp_keygen</b></summary>
 
     * **Assertions**:
-      * `Assert true message (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk)`
+      * `Assert true message (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
       * `TEST_ASSERT_EQUAL_UINT32(MLDSA_KEYGEN_CASES, count);`
@@ -30446,11 +30686,12 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint message (sig_len, record.len[ACVP_SIG], name_of(&record))`
-      * `Assert false message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
+      * `TEST_ASSERT_FALSE_MESSAGE(`
+      * `Assert false message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig)`
       * `TEST_ASSERT_TRUE_MESSAGE(`
-      * `Assert true message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig)`
+      * `Assert true message (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
-      * `Assert true message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
+      * `Assert true message (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
       * `TEST_ASSERT_EQUAL_UINT32(MLDSA_SIGGEN_CASES, count);`
       * `Assert true (weak > 0u)`
@@ -30473,13 +30714,13 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
       * `Assert null message (refusal, refusal)`
       * `Assert null message (bad, bad)`
       * `Assert true (record.kind < 5u)`
-      * `Assert true (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
+      * `Assert true (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
       * `TEST_ASSERT_TRUE_MESSAGE(MlDsa.verify(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK],`
       * `Assert true (MlDsa.sizes(record.set, NULL, &sk_len, NULL))`
       * `Assert equal uint (sk_len, record.len[ACVP_SK])`
-      * `Assert true (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
+      * `Assert true (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
       * `Assert equal message (record.expect, differs == 0, name_of(&record))`
       * `Assert equal message (record.expect, agree, name_of(&record))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK],`
@@ -30517,7 +30758,8 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_FALSE(`
       * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
-      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+      * `Assert false (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30534,10 +30776,30 @@ A full directory of all **5734 test cases**, in **360** test suite directories. 
     * **Assertions**:
       * `Assert false (MlDsa.verify(g_work, 3u, g_pk, record.len[ACVP_PK], &message, g_sig, record.len[ACVP_SIG]))`
       * `TEST_ASSERT_FALSE(`
-      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+      * `Assert false (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig))`
+      * `Assert false (MlDsa.sign(g_work, 3u, record.field[ACVP_SK], &message, g_sig))`
       * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
-      * `Assert false (MlDsa.keygen(g_work, 3u, g_mu, g_pk, g_sk))`
+      * `Assert false (MlDsa.keygen_internal(g_work, 3u, g_mu, g_pk, g_sk))`
+      * `Assert false (MlDsa.keygen(g_work, 3u, g_pk, g_sk, NULL))`
       * `Assert false (MlDsa.sizes(3u, NULL, NULL, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_generator_keys_and_signatures</b></summary>
+
+    * **Assertions**:
+      * `Assert true (MlDsa.sizes(set, &pk_len, &sk_len, &sig_len))`
+      * `Assert true (MlDsa.keygen(g_work, set, g_pk, g_sk, seed))`
+      * `Assert true (MlDsa.keygen_internal(g_work, set, seed, again_pk, again_sk))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_pk, again_pk, pk_len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sk, again_sk, sk_len);`
+      * `Assert true (MlDsa.sign(g_work, set, g_sk, &message, first_sig))`
+      * `Assert true (MlDsa.verify(g_work, set, g_pk, pk_len, &message, first_sig, sig_len))`
+      * `Assert true (MlDsa.sign(g_work, set, g_sk, &message, g_sig))`
+      * `Assert true (MlDsa.verify(g_work, set, g_pk, pk_len, &message, g_sig, sig_len))`
+      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first_sig, .other = g_sig, .bytes = sig_len))`
+      * `Assert true (MlDsa.keygen(g_work, PROTOCORE_MLDSA_44, g_pk, g_sk, NULL))`
   </details>
 
 </details>
