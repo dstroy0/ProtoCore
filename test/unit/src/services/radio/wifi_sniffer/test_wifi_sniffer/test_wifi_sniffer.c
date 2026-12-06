@@ -11,9 +11,17 @@
 // so a decoder that shifts the wrong way or reads the flags out of the wrong octet cannot pass it.
 // The schedule and survey cases below are properties (wrap safety, ordering, bounds refusal) rather
 // than standard values, since no standard fixes a channel-hop dwell policy.
+//
+// Two envs run this suite: one without PROTOCORE_ENABLE_PROMISC and one with it. Each case of the sniff holds the
+// contract of both arms. With capture, the radio of the physical layer delivers each frame to the sink. Without it,
+// nothing feeds the tables and the schedule stands still.
 
 #include "memoria_operor/memoria_operor.h"
+#include "server/clock/clock.h" // Clock.millis: the stamp that begin and tick read
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
+#if PROTOCORE_ENABLE_PROMISC
+#include "network_drivers/physical/physical/physical.h" // protocore_phy_mock_deliver: the receive path of the radio
+#endif
 
 #include <unity.h>
 
@@ -669,4 +677,129 @@ void test_null_state_is_refused(void)
     WifiSnifferV.survey_get_args.channel = 1;
     WifiSniffer.survey_get(protocore_wifi_sniffer_span());
     TEST_ASSERT_NULL(WifiSnifferV.ptr);
+}
+
+// ---- the sniff itself: begin, tick, end, and the three readers --------------------------------------------------
+// With PROTOCORE_ENABLE_PROMISC the radio of the physical layer delivers each frame to the sink of the sniffer. Without
+// it, begin sets up the same tables and reports that the sniff did not start.
+
+static void clock_at(uint32_t ms)
+{
+    set_millis(ms);
+    Clock.millis(Clock.internal);
+}
+
+static const WifiStats *sniff_stats(void)
+{
+    WifiSniffer.stats(protocore_wifi_sniffer_span());
+    return WifiSnifferV.stats_out;
+}
+
+static const WifiSurvey *sniff_survey(void)
+{
+    WifiSniffer.survey(protocore_wifi_sniffer_span());
+    return WifiSnifferV.survey_out;
+}
+
+static const WifiScan *sniff_scan(void)
+{
+    WifiSniffer.scan(protocore_wifi_sniffer_span());
+    return WifiSnifferV.scan_out;
+}
+
+static void sniff_begin(uint8_t first, uint8_t last, uint16_t dwell_ms)
+{
+    WifiSnifferV.begin_args.first_chan = first;
+    WifiSnifferV.begin_args.last_chan = last;
+    WifiSnifferV.begin_args.dwell_ms = dwell_ms;
+    WifiSniffer.begin(protocore_wifi_sniffer_span());
+}
+
+// Begin clears the tally, starts the schedule on the first channel, and sizes the survey to the range.
+void test_begin_sets_up_the_tables_of_the_sniff(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_TRUE(WifiSnifferV.ok);
+#else
+    TEST_ASSERT_FALSE(WifiSnifferV.ok); // no source to put in promiscuous mode
+#endif
+    TEST_ASSERT_NOT_NULL(sniff_stats());
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+    TEST_ASSERT_NOT_NULL(sniff_scan());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+    TEST_ASSERT_EQUAL_UINT16(100u, sniff_scan()->dwell_ms);
+    TEST_ASSERT_NOT_NULL(sniff_survey());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_survey()->first);
+    TEST_ASSERT_EQUAL_UINT8(3u, sniff_survey()->count);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// With capture, a frame of the radio goes to the tally and to the survey of its channel, and a frame too short to
+// decode goes to neither. With no capture, nothing feeds the tables.
+void test_a_frame_of_the_radio_reaches_the_tally_and_the_survey(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->mgmt);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_INT8(-40, sniff_survey()->ch[0].best_rssi);
+    TEST_ASSERT_EQUAL_MEMORY(BEACON + 10, sniff_survey()->ch[0].best_bssid, 6);
+
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, 1u, -30, 1));
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);
+#else
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_INT8(PROTOCORE_WIFI_RSSI_NONE, sniff_survey()->ch[0].best_rssi);
+#endif
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// With capture, a tick before the dwell ends stays on the channel, and a tick at the end of the dwell moves the radio
+// to the next channel. The next frame is on that channel. With no capture, the schedule stands still.
+void test_a_tick_hops_the_radio_at_the_end_of_the_dwell(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+
+    clock_at(1099u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+
+    clock_at(1100u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_EQUAL_UINT8(2u, sniff_scan()->channel);
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -50, 0)); // 0: the tuned channel
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[1].frames);
+#else
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+#endif
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// End stops the sniff. A tick then does not hop, and a second end does nothing. With capture, the radio delivers no
+// frame after the end.
+void test_end_stops_the_radio(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+#endif
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+
+    clock_at(5000u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
 }
