@@ -78,6 +78,24 @@ void protocore_ldc1614_sensor_freq_hz(const uint8_t *work)
     Ldc1614V.hz = ((uint64_t)data28 * fref_hz) >> 28;
 }
 
+// The bring-up registers after the two counts, in the order they go out. CONFIG is last, because it starts the
+// conversion (SNOSCY9A 7.4.1).
+static const uint16_t LDC1614_CONFIG_FIXED[][2] = {
+    {LDC1614_REG_CLOCK_DIVIDERS_CH0, 0x1001}, // FIN_SEL=1, FREF_DIVIDER=1
+    {LDC1614_REG_DRIVE_CURRENT_CH0, 0x9000},  // sensor drive current
+    {LDC1614_REG_ERROR_CONFIG, 0x0000},       // no error reporting on INTB
+    {LDC1614_REG_MUX_CONFIG, 0x020D},         // single channel CH0, 10 MHz deglitch
+    {LDC1614_REG_CONFIG, 0x1601},             // active CH0, internal ref, full current, start
+};
+
+// One (register, msb, lsb) triple at @p at. Gives the offset after it.
+static size_t config_put(uint8_t *buf, size_t at, uint8_t reg, uint16_t val)
+{
+    buf[at] = reg;
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &buf[at + 1u], .val = val, .width = MMGR_ENDIAN_16);
+    return at + 3u;
+}
+
 void protocore_ldc1614_build_config(const uint8_t *work)
 {
     (void)work;
@@ -91,21 +109,12 @@ void protocore_ldc1614_build_config(const uint8_t *work)
         Ldc1614V.n = 0;
         return;
     }
-    const uint16_t seq[][2] = {
-        {LDC1614_REG_RCOUNT_CH0, rcount},
-        {LDC1614_REG_SETTLECOUNT_CH0, settlecount},
-        {LDC1614_REG_CLOCK_DIVIDERS_CH0, 0x1001}, // FIN_SEL=1, FREF_DIVIDER=1
-        {LDC1614_REG_DRIVE_CURRENT_CH0, 0x9000},  // sensor drive current
-        {LDC1614_REG_ERROR_CONFIG, 0x0000},       // no error reporting on INTB
-        {LDC1614_REG_MUX_CONFIG, 0x020D},         // single channel CH0, 10 MHz deglitch
-        {LDC1614_REG_CONFIG, 0x1601},             // active CH0, internal ref, full current, start
-    };
-    size_t o = 0;
-    for (size_t i = 0; i < sizeof(seq) / sizeof(seq[0]); i++)
+    // The two counts of the caller come first, then the fixed registers in LDC1614_CONFIG_FIXED.
+    size_t o = config_put(buf, 0u, LDC1614_REG_RCOUNT_CH0, rcount);
+    o = config_put(buf, o, LDC1614_REG_SETTLECOUNT_CH0, settlecount);
+    for (size_t i = 0; i < sizeof(LDC1614_CONFIG_FIXED) / sizeof(LDC1614_CONFIG_FIXED[0]); i++)
     {
-        buf[o++] = (uint8_t)seq[i][0];
-        buf[o++] = (uint8_t)(seq[i][1] >> 8);
-        buf[o++] = (uint8_t)seq[i][1];
+        o = config_put(buf, o, (uint8_t)LDC1614_CONFIG_FIXED[i][0], LDC1614_CONFIG_FIXED[i][1]);
     }
     Ldc1614V.n = o;
 }
@@ -148,7 +157,12 @@ static_assert(LDC1614_OFF_CTX % _Alignof(Ldc1614Ctx) == 0,
 // borrow that arrives zeroed. begin() applies the same default to the address it is handed.
 static uint8_t dev_addr(uint8_t *work)
 {
-    return LDC1614_CTX(work)->addr ? LDC1614_CTX(work)->addr : (uint8_t)PROTOCORE_LDC1614_I2C_ADDR;
+    uint8_t addr = (uint8_t)PROTOCORE_LDC1614_I2C_ADDR;
+    if (LDC1614_CTX(work)->addr != 0u)
+    {
+        addr = LDC1614_CTX(work)->addr;
+    }
+    return addr;
 }
 
 static embed_bool read16(uint8_t *work, uint8_t reg, uint16_t *out)
@@ -177,7 +191,11 @@ void protocore_ldc1614_begin(uint8_t *work)
     uint16_t settlecount = Ldc1614V.begin_args.settlecount;
 
     protocore_i2c_begin();
-    LDC1614_CTX(work)->addr = addr ? addr : (uint8_t)PROTOCORE_LDC1614_I2C_ADDR;
+    LDC1614_CTX(work)->addr = addr;
+    if (addr == 0u)
+    {
+        LDC1614_CTX(work)->addr = (uint8_t)PROTOCORE_LDC1614_I2C_ADDR; // the address of ADDR low (SNOSCY9A 7.5.1)
+    }
     uint16_t id = 0;
     if (!read16(work, LDC1614_REG_DEVICE_ID, &id))
     {
