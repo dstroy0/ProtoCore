@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`75acf6b`](https://github.com/dstroy0/ProtoCore/commit/75acf6b694f965d7b2a06945a3c87095a789928c))
 - update CHANGELOG.md [skip ci] ([`c2e28c5`](https://github.com/dstroy0/ProtoCore/commit/c2e28c57f48ea2bc3fdca20fc59a7f76d158297a))
 - update CHANGELOG.md [skip ci] ([`e073793`](https://github.com/dstroy0/ProtoCore/commit/e073793efbbc72ddb170a47c3a51be33d4a2fcf9))
 - update CHANGELOG.md [skip ci] ([`e84a82c`](https://github.com/dstroy0/ProtoCore/commit/e84a82c4ff5f0f1d834268cdaa94677c94a1bb35))
@@ -522,6 +523,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The EdgeCache host example puts the proxy in front of an HTTP origin on the TAP device, and its check measures the proxy. ([`6c2552a`](https://github.com/dstroy0/ProtoCore/commit/6c2552a20db117338bab98a4b1b0360a4ee4c573))
+- The edge cache treats an absent entry as stale with no validator, and the test run generates each stale Unity runner again. ([`9c6100f`](https://github.com/dstroy0/ProtoCore/commit/9c6100f6aafccf3319259f1c2bad35a95d390aaa))
+- The IKEv2 suite verifies the RSA and ECDSA P-256 AUTH values against signatures that OpenSSL made. ([`58d1814`](https://github.com/dstroy0/ProtoCore/commit/58d1814d2cccb57fc481dc49fa333f47b1cc9ad6))
+- The IKEv2 suite checks the child SA keys, the rekey of the IKE SA and the fragments of RFC 7383. ([`81df8fa`](https://github.com/dstroy0/ProtoCore/commit/81df8fa480aaea1b80cc4553341a546ec079375f))
 - The IKEv2 suite runs IKE_SA_INIT and IKE_AUTH between the initiator and the responder, and checks each key and AUTH value against RFC 7296. ([`092cb9e`](https://github.com/dstroy0/ProtoCore/commit/092cb9e20e709dfb0890dbb8ad9f22ee81b1b0a1))
 - The reverse SSH tunnel takes each connection of the relay to the web server of the device over a loopback interface of the stack. ([`5d334e1`](https://github.com/dstroy0/ProtoCore/commit/5d334e15b277cadcbf7eb93692993003f988fdf4))
 - The coverage run builds, runs and measures the test environments in parallel. ([`7748703`](https://github.com/dstroy0/ProtoCore/commit/7748703dfda6f22b81a73a228824aaaffa0a24e3))
@@ -1012,6 +1017,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e96baa2`](https://github.com/dstroy0/ProtoCore/commit/e96baa278d41b13266ad32d747ac109f5ff349dd))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b18190c`](https://github.com/dstroy0/ProtoCore/commit/b18190cb3750471d44748399afc0957060d078be))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`782185b`](https://github.com/dstroy0/ProtoCore/commit/782185b35f4c4fb1aa122592ea44b4d9c6fa7fb7))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`2f9c5dc`](https://github.com/dstroy0/ProtoCore/commit/2f9c5dcff46eeb14bf490c01da3a0574927726fe))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`470b16b`](https://github.com/dstroy0/ProtoCore/commit/470b16b3e90e4a903b81f2433de5bbd420b6d403))
