@@ -5213,9 +5213,9 @@ protocore_env(native_hotswap
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# HPACK header compression for HTTP/2 (RFC 7541).
+# HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541).
 protocore_env(native_hpack
-  SUITE unit/src/network_drivers/presentation/codec/hpack_prim/test_hpack
+  SUITE unit/src/network_drivers/presentation/http/http2/hpack/test_hpack_table
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/hpack/hpack.c"
