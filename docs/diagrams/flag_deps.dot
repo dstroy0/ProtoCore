@@ -15,10 +15,13 @@ digraph flag_deps {
   DNS_SERVER [label="DNS_SERVER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-server", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_SERVER - needs UDP"];
   DTLS [label="DTLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dtls", target="_blank", tooltip="PROTOCORE_ENABLE_DTLS - needs UDP"];
   EDGE_CACHE [label="EDGE_CACHE", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#edge-cache", target="_blank", tooltip="PROTOCORE_ENABLE_EDGE_CACHE - enables 1"];
+  ENTROPY_SOURCE [label="ENTROPY_SOURCE", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#entropy-source", target="_blank", tooltip="PROTOCORE_ENABLE_ENTROPY_SOURCE - enables 1"];
   FILE_SERVING [label="FILE_SERVING", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#file-serving", target="_blank", tooltip="PROTOCORE_ENABLE_FILE_SERVING - enables 1"];
   FLOW_EXPORT [label="FLOW_EXPORT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#flow-export", target="_blank", tooltip="PROTOCORE_ENABLE_FLOW_EXPORT - needs UDP"];
   FORWARDED_TRUST [label="FORWARDED_TRUST", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#forwarded-trust", target="_blank", tooltip="PROTOCORE_ENABLE_FORWARDED_TRUST - needs AUTH_LOCKOUT"];
   FTP_SESSION [label="FTP_SESSION", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ftp-session", target="_blank", tooltip="PROTOCORE_ENABLE_FTP_SESSION - needs TCP_CLIENT"];
+  HMAC_DRBG [label="HMAC_DRBG", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#hmac-drbg", target="_blank", tooltip="PROTOCORE_ENABLE_HMAC_DRBG - needs ENTROPY_SOURCE"];
+  HMAC_SHA512 [label="HMAC_SHA512", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#hmac-sha512", target="_blank", tooltip="PROTOCORE_ENABLE_HMAC_SHA512"];
   HTTP3 [label="HTTP3", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http3", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP3 - needs UDP"];
   HTTP_CLIENT [label="HTTP_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http-client", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP_CLIENT - needs TCP_CLIENT"];
   MDNS [label="MDNS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mdns", target="_blank", tooltip="PROTOCORE_ENABLE_MDNS - needs UDP"];
@@ -56,6 +59,7 @@ digraph flag_deps {
   COAP -> COAP_BLOCK;
   DNS_RESOLVER -> TCP_CLIENT;
   EDGE_CACHE -> RANGE;
+  ENTROPY_SOURCE -> HMAC_DRBG;
   FILE_SERVING -> WEBDAV;
   NMEA0183 -> NTRIP_CASTER;
   SSH -> OIDC;
