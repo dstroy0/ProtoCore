@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5888 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5892 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -33653,7 +33653,7 @@ A full directory of all **5888 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_msgpack (15 tests)</b></summary>
+<summary><b>test_msgpack (19 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_first_byte_table</b> &mdash; <i>positive fixint stores a 7-bit unsigned integer.</i></summary>
@@ -33827,6 +33827,68 @@ A full directory of all **5888 test cases**, in **366** test suite directories. 
   <details style="margin-left: 20px;">
     <summary><b>test_null_string_is_empty</b></summary>
 
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spec_str_and_bin_16_and_32</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EMBED_CALL(spat.ok, SpatiumCfg, .span = w))`
+      * `Assert equal uint (3u + 256u, w.pos)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY("\xda\x01\x00", g_big, 3u);`
+      * `Assert true (MsgPack.get_str(&r, &s, &n))`
+      * `Assert equal uint (256u, n)`
+      * `Assert equal memory (g_big_src, s, 256u)`
+      * `Assert true (EMBED_CALL(spat.ok, SpatiumCfg, .span = w))`
+      * `Assert equal uint (5u + 65536u, w.pos)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY("\xdb\x00\x01\x00\x00", g_big, 5u);`
+      * `Assert true (MsgPack.get_str(&r, &s, &n))`
+      * `Assert equal uint (65536u, n)`
+      * `Assert equal memory (g_big_src, s, 65536u)`
+      * `Assert equal uint (3u + 256u, w.pos)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY("\xc5\x01\x00", g_big, 3u);`
+      * `Assert true (MsgPack.get_bytes(&r, &b, &n))`
+      * `Assert equal uint (256u, n)`
+      * `Assert equal memory (g_big_src, b, 256u)`
+      * `Assert equal uint (5u + 65536u, w.pos)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY("\xc6\x00\x01\x00\x00", g_big, 5u);`
+      * `Assert true (MsgPack.get_bytes(&r, &b, &n))`
+      * `Assert equal uint (65536u, n)`
+      * `Assert equal memory (g_big_src, b, 65536u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spec_array_and_map_32</b></summary>
+
+    * **Assertions**:
+      * `Assert true (MsgPack.get_array(&r, &count))`
+      * `Assert equal uint (65536u, count)`
+      * `Assert true (MsgPack.get_map(&r, &count))`
+      * `Assert equal uint (65536u, count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_decode_int_takes_every_width</b></summary>
+
+    * **Assertions**:
+      * `Assert true (MsgPack.get_int(&r, &s))`
+      * `TEST_ASSERT_EQUAL_INT64(5, s);`
+      * `Assert true (MsgPack.get_int(&r, &s))`
+      * `TEST_ASSERT_EQUAL_INT64(255, s);`
+      * `Assert true (MsgPack.get_int(&r, &s))`
+      * `TEST_ASSERT_EQUAL_INT64(4294967295LL, s);`
+      * `Assert true (MsgPack.get_int(&r, &s))`
+      * `TEST_ASSERT_EQUAL_INT64(256, s);`
+      * `Assert true (MsgPack.get_int(&r, &s))`
+      * `TEST_ASSERT_EQUAL_INT64(-1, s);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_reader_refuses_what_it_does_not_hold</b></summary>
+
+    * **Assertions**:
+      * `Assert false (call)`
+      * `Assert false (EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r))`
   </details>
 
 </details>
