@@ -595,7 +595,6 @@ src/services/radio/nrf24/nrf24.h	7
 src/services/radio/radio_sniff/radio_sniff.h	7
 src/services/radio/sigfox/sigfox.c	1
 src/services/radio/sigfox/sigfox.h	5
-src/services/radio/thread/thread.c	6
 src/services/radio/thread/thread.h	8
 src/services/radio/wifi_sniffer/wifi_sniffer.c	5
 src/services/radio/wifi_sniffer/wifi_sniffer.h	10
@@ -1411,7 +1410,6 @@ test/unit/src/services/radio/enocean/test_enocean/test_enocean.c	20
 test/unit/src/services/radio/espnow/test_espnow/test_espnow.c	19
 test/unit/src/services/radio/radio_sniff/test_radio_sniff/test_radio_sniff.c	15
 test/unit/src/services/radio/sigfox/test_sigfox/test_sigfox.c	13
-test/unit/src/services/radio/thread/test_thread/test_thread.c	14
 test/unit/src/services/radio/wisun/test_wisun/test_wisun.c	15
 test/unit/src/services/radio/zigbee/test_zigbee/test_zigbee.c	14
 test/unit/src/services/radio/zwave/test_zwave/test_zwave.c	18
