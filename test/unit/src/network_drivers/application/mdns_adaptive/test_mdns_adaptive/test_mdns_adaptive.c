@@ -14,6 +14,8 @@
 // and not by asking the code what it produces.
 
 #include "network_drivers/application/mdns_adaptive/mdns_adaptive.h"
+#include "network_drivers/physical/physical/physical.h" // the mock radio: its channel, and its frame delivery
+#include "server/clock/clock.h"                         // Clock.millis: the stamp that begin and tick read
 
 #include <unity.h>
 
@@ -469,4 +471,166 @@ void test_null_handles_are_refused(void)
     MdnsAdaptiveV.contention_sample_args.out = NULL;
     MdnsAdaptive.contention_sample(protocore_mdns_adaptive_span());
     TEST_ASSERT_FALSE(MdnsAdaptiveV.ok);
+}
+
+// ---- the live schedule: begin, tick and end over the radio of the physical layer -----------------------------------
+// The mock radio of the physical layer reports the channel of the station, and it delivers each frame to the capture
+// sink of this module. RFC 6762 sec 10: a host record carries a TTL of 120 s. The floor of the schedule is half of
+// it, 60000 ms, and the ceiling is 7/8 of it, 105000 ms.
+
+#define LIVE_TTL_S 120u
+#define LIVE_FLOOR_MS 60000u
+#define LIVE_CEILING_MS 105000u
+
+static const uint8_t LIVE_FRAME[1] = {0x80u};
+
+static MdnsAdaptiveCfg live_cfg(void)
+{
+    MdnsAdaptiveCfg cfg;
+    cfg.key = "path";
+    cfg.value = "/";
+    cfg.ttl_s = LIVE_TTL_S;
+    cfg.max_interval_ms = 200000u; // past 7/8 of the TTL. Thus the ceiling of the TTL holds
+    cfg.hi_contention = 5u;
+    cfg.window_ms = 1000u;
+    return cfg;
+}
+
+static void live_clock(uint32_t ms)
+{
+    set_millis(ms);
+    Clock.millis(Clock.internal);
+}
+
+static embed_bool live_begin(const MdnsAdaptiveCfg *cfg)
+{
+    MdnsAdaptiveV.begin_args.cfg = cfg;
+    MdnsAdaptive.begin(protocore_mdns_adaptive_span());
+    return MdnsAdaptiveV.ok;
+}
+
+static void live_tick(uint32_t ms)
+{
+    live_clock(ms);
+    MdnsAdaptive.tick(protocore_mdns_adaptive_span());
+}
+
+static uint32_t live_interval(void)
+{
+    MdnsAdaptive.interval_ms(protocore_mdns_adaptive_span());
+    return MdnsAdaptiveV.ms;
+}
+
+static uint32_t live_announces(void)
+{
+    MdnsAdaptive.announces(protocore_mdns_adaptive_span());
+    return MdnsAdaptiveV.ms;
+}
+
+static void live_frames(unsigned count)
+{
+    for (unsigned i = 0; i < count; i++)
+    {
+        TEST_ASSERT_TRUE(protocore_phy_mock_deliver(LIVE_FRAME, (uint16_t)sizeof(LIVE_FRAME), -60, 0));
+    }
+}
+
+// Begin refuses a null config, and a station with no channel. A second begin while the schedule runs is refused.
+void test_begin_needs_a_config_and_a_station_on_a_channel(void)
+{
+    const MdnsAdaptiveCfg cfg = live_cfg();
+    live_clock(0u);
+    TEST_ASSERT_FALSE(live_begin(NULL));
+    protocore_phy_mock_radio_down();
+    TEST_ASSERT_FALSE(live_begin(&cfg));
+
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+    TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());
+    TEST_ASSERT_FALSE(live_begin(&cfg));
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+}
+
+// The frames that the radio delivers in one window are the contention of that window. A busy window backs the
+// interval off, and the ceiling at 7/8 of the TTL holds it. A quiet window brings it back to the floor.
+void test_a_tick_samples_the_air_and_moves_the_interval(void)
+{
+    const MdnsAdaptiveCfg cfg = live_cfg();
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+
+    live_frames(10u);
+    live_tick(999u); // the window is not over
+    MdnsAdaptive.contention(protocore_mdns_adaptive_span());
+    TEST_ASSERT_EQUAL_UINT16(0u, MdnsAdaptiveV.value);
+    TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());
+
+    live_tick(1000u);
+    MdnsAdaptive.contention(protocore_mdns_adaptive_span());
+    TEST_ASSERT_EQUAL_UINT16(10u, MdnsAdaptiveV.value);
+    TEST_ASSERT_EQUAL_UINT32(LIVE_CEILING_MS, live_interval()); // 120000 is past the ceiling
+
+    live_tick(2000u); // no frame in this window
+    MdnsAdaptive.contention(protocore_mdns_adaptive_span());
+    TEST_ASSERT_EQUAL_UINT16(0u, MdnsAdaptiveV.value);
+    TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+}
+
+// A ceiling of the caller below 7/8 of the TTL is the ceiling of the backoff.
+void test_a_lower_ceiling_of_the_caller_holds_the_backoff(void)
+{
+    MdnsAdaptiveCfg cfg = live_cfg();
+    cfg.max_interval_ms = 80000u;
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+    live_frames(10u);
+    live_tick(1000u);
+    TEST_ASSERT_EQUAL_UINT32(80000u, live_interval());
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+}
+
+// A tick announces once each interval, and not before. When the station roams to another channel, the capture follows
+// it, and the frames of the new channel still count.
+void test_a_tick_announces_each_interval_and_follows_a_roam(void)
+{
+    const MdnsAdaptiveCfg cfg = live_cfg();
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+
+    live_tick(LIVE_FLOOR_MS - 1u);
+    TEST_ASSERT_EQUAL_UINT32(0u, live_announces());
+    live_tick(LIVE_FLOOR_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, live_announces());
+    live_tick(LIVE_FLOOR_MS + 1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, live_announces());
+
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(11u));
+    live_tick(LIVE_FLOOR_MS + 2000u);
+    live_frames(3u);
+    live_tick(LIVE_FLOOR_MS + 3000u);
+    MdnsAdaptive.contention(protocore_mdns_adaptive_span());
+    TEST_ASSERT_EQUAL_UINT16(3u, MdnsAdaptiveV.value);
+    TEST_ASSERT_EQUAL_UINT8(11u, protocore_net_channel());
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+}
+
+// End stops the capture. A frame then reaches nothing, a tick does nothing, and a second end does nothing.
+void test_end_stops_the_capture_and_the_schedule(void)
+{
+    const MdnsAdaptiveCfg cfg = live_cfg();
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(LIVE_FRAME, (uint16_t)sizeof(LIVE_FRAME), -60, 0));
+
+    live_tick(LIVE_FLOOR_MS * 2u);
+    TEST_ASSERT_EQUAL_UINT32(0u, live_announces());
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+    TEST_ASSERT_TRUE(live_begin(&cfg)); // the schedule starts again after an end
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
 }

@@ -226,6 +226,12 @@ void protocore_phy_monitor_end(void);
  * @return false when monitor mode is not running or the frame is empty.
  */
 embed_bool protocore_phy_mock_deliver(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel);
+
+/**
+ * @brief Take the mock radio down, as a station that lost its association does. The radio then reports channel 0,
+ *        and the station is not ready. A later init brings it up again.
+ */
+void protocore_phy_mock_radio_down(void);
 #endif
 
 // ---------------------------------------------------------------------------

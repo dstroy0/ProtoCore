@@ -352,4 +352,11 @@ embed_bool protocore_phy_mock_deliver(const uint8_t *frame, uint16_t len, int8_t
     return EMBED_TRUE;
 }
 
+void protocore_phy_mock_radio_down(void)
+{
+    s_mock.radio_up = EMBED_FALSE;
+    s_mock.sta_up = EMBED_FALSE;
+    s_mock.channel = 0;
+}
+
 #endif // PROTOCORE_PHYSICAL_HAS_BACKEND && !PROTOCORE_VENDOR_ESP
