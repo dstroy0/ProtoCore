@@ -46,14 +46,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [minimal, Industrial, SSH, SSHSftp, SSHReverseTunnel]
+        example: [minimal, Industrial, SSH, SSHSftp, SSHReverseTunnel, EdgeCache]
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true # include/MMgr, include/idemIP and include/embedded_types: the library builds against them
 
       # sshpass gives the password to the OpenSSH clients of the ssh and sftp interop peers (test/servers/peers). The
-      # check of SSHReverseTunnel runs the OpenSSH server as its relay.
+      # check of SSHReverseTunnel runs the OpenSSH server as its relay. The check of EdgeCache runs its origin itself.
       - name: Install Ninja, sshpass and the OpenSSH server
         run: sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass openssh-server
 

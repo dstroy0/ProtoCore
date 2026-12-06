@@ -147,10 +147,11 @@ jobs:
           echo "envs=$ENVS" >> "$GITHUB_OUTPUT"
 
       # The real peers of coverage: the OpenSSH ssh, sftp and scp clients run against the SSH host examples, and the
-      # OpenSSH server is the relay of the reverse tunnel example. Each example is built for gcov, on the TAP device of
+      # OpenSSH server is the relay of the reverse tunnel example. The edge cache example caches an HTTP origin that its
+      # check serves. Each example is built for gcov, on the TAP device of
       # examples/host/README.md. Only a full run writes coverage. Thus only a full run measures them. Exit 3 means no
       # tracefile. A failed check fails the job at the gate, and the report still goes in.
-      - name: Measure the SSH host examples against OpenSSH
+      - name: Measure the SSH and edge cache host examples against their peers
         id: host_cov
         if: ${{ steps.sel.outputs.mode == 'full' }}
         run: |
@@ -159,7 +160,7 @@ jobs:
           sudo ip addr add 10.77.0.1/24 dev pctap0
           sudo ip link set pctap0 up
           rc=0
-          python3 test/harness.py host-coverage SSH SSHSftp SSHReverseTunnel || rc=$?
+          python3 test/harness.py host-coverage SSH SSHSftp SSHReverseTunnel EdgeCache || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           [ "$rc" = "3" ] && { echo "::error::host example coverage could not be produced - not committing"; exit 1; }
           exit 0
@@ -177,7 +178,7 @@ jobs:
           rc=0
           python3 test/harness.py run --coverage --report-out test/TEST_REPORT.md \
             --add-tracefile build/host_cov/SSH.json --add-tracefile build/host_cov/SSHSftp.json \
-            --add-tracefile build/host_cov/SSHReverseTunnel.json || rc=$?
+            --add-tracefile build/host_cov/SSHReverseTunnel.json --add-tracefile build/host_cov/EdgeCache.json || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           # rc 3 is specifically "coverage could not be produced" (a per-env gcovr failure), as
           # opposed to failing tests, which the gate step below reports without losing the report.
