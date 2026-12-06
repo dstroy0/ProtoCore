@@ -1872,7 +1872,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `BUS_CAPTURE+UDP+FORWARD+ETHERNET` | `Peripherals/CanCapture` | 417,708 | 33,124 |
 | `ETHERNET` | `Peripherals/Ethernet` | 447,424 | 51,460 |
 | `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 447,440 | 51,460 |
-| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 747,156 | 45,276 |
+| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 747,160 | 45,276 |
 | `ESPNOW` | `L7-Application/EspNow` | 759,712 | 44,612 |
 | `PROMISC+UDP+FORWARD+ETHERNET` | `Peripherals/WifiCapture` | 837,416 | 50,852 |
 | `IKEV2` | `L5-Session/IKEv2` | 841,480 | 47,436 |
