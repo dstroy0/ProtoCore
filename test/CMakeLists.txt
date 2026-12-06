@@ -3757,6 +3757,7 @@ protocore_env(native_exc_decoder
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_EXC_DECODER=1"
+    "PROTOCORE_HOST_CRASHDUMP_CAP=2048u"
   LIBS
     pc_idemip
   INCLUDES
