@@ -65,6 +65,9 @@ static const mmgr_field LOG_FWD_UP[] = {
 // ---------------------------------------------------------------------------
 
 #define SSH_CLI_SLOT 0 // the SSH packet/key pool entry that the client borrows (MAX_SSH_CONNS >= 1)
+// The local service of a forwarded channel is on this device. Thus the bridge dials the loopback address, 127.0.0.1
+// (RFC 1122 sec 3.2.1.3), in host order.
+#define SSH_CLI_LOCAL_HOST 0x7F000001u
 
 typedef struct
 {
@@ -661,32 +664,61 @@ static void cli_crypto_work(const uint8_t *work)
 // ML-KEM-768 runs in software on every variant.
 static const char NAME_ED25519[] = "ssh-ed25519";
 
-// Frame @p payload as a binary packet (encrypted after NEWKEYS), and write it to the remote server.
+// Frame @p payload as a binary packet (encrypted after NEWKEYS), and write it to the remote server. The connection
+// layer frames its replies into the same wire, and each packet takes the next send sequence number. Thus each packet
+// goes through the one framer, and leaves in the order of its number (RFC 4253 sec 6.4).
 static void cli_send(const uint8_t *work)
 {
     (void)work;
-    const uint8_t *payload = SshClient.msg.payload;
-    const size_t len = SshClient.msg.len;
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), SSH_CLI_SLOT);
-    uint8_t *wire = ssh_ptr;
-    if (wire == NULL)
+    SshNetworkV.ssh_slot = SSH_CLI_SLOT;
+    SshNetworkV.msg.payload = SshClient.msg.payload;
+    SshNetworkV.msg.len = SshClient.msg.len;
+    SshNetwork.write_msg(protocore_ssh_network_span());
+    SshClient.ok = (embed_bool)(SshNetworkV.i32 == 0);
+}
+
+// Send the packets that the connection layer framed for the remote server. It frames a reply into the wire, and the
+// dialed connection has no worker to drain it. Thus the client drains it on each poll.
+static void cli_drain(void)
+{
+    SshNetworkV.ssh_slot = SSH_CLI_SLOT;
+    SshNetwork.tx_drain(protocore_ssh_network_span());
+}
+
+// RFC 4254 sec 7.2: the remote server opens a forwarded-tcpip channel for each connection on the forwarded port. The
+// client refuses a port that it did not ask for. Else it dials its local service and binds that connection to the
+// channel. The port forward then bridges the bytes both ways. The return is 0 to confirm, and below zero to refuse.
+static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
+{
+    (void)addr;
+    (void)addr_len;
+    const SshClientStorage *const client = SSH_CLIENT_CTX(protocore_ssh_client_span());
+    if (slot != SSH_CLI_SLOT || port != client->cfg.bind_port)
     {
-        SshClient.ok = EMBED_FALSE;
-        return;
+        return -1;
     }
-    wire += SSH_OFF_WIRE;
-    size_t wlen = 0;
-    if (ssh_pkt_send(SSH_CLI_SLOT, payload, len, wire, &wlen, SSH_WIRE_CAP, &ssh_sess[SSH_CLI_SLOT].out) != 0)
+    TcpClientV.dial.ipv4 = SSH_CLI_LOCAL_HOST;
+    TcpClientV.dial.port = client->cfg.local_port;
+    TcpClientV.dial.timeout_ms = PROTOCORE_SSH_FWD_CONNECT_MS;
+    TcpClient.open(protocore_tcp_client_span());
+    const int cid = TcpClientV.i32;
+    PROTOCORE_LOGI(LOG_FWD_OPEN,
+                   ((const mmgr_fval[]){MMGR_VU32((uint32_t)client->cfg.local_port), MMGR_VI64((int64_t)cid)}), 2);
+    if (cid < 0)
     {
-        SshClient.ok = EMBED_FALSE;
-        return;
+        return -1;
     }
-    TcpClientV.cid = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
-    TcpClientV.io.data = wire;
-    TcpClientV.io.len = wlen;
-    TcpClient.send(protocore_tcp_client_span());
-    SshClient.ok = TcpClientV.ok;
-    return;
+    SshNetworkV.ssh_slot = slot;
+    SshNetworkV.stream.channel = channel;
+    SshNetworkV.dial.cid = cid;
+    SshNetwork.chan_adopt(protocore_ssh_network_span());
+    if (SshNetworkV.i32 < 0)
+    {
+        TcpClientV.cid = cid;
+        TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
+        return -1;
+    }
+    return 0;
 }
 
 static void cli_state(const uint8_t *work)
@@ -955,36 +987,40 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
             cli_fail("authentication rejected by the relay");
         }
         break;
-    case SSH_PHASE_OPEN:
+    case SSH_PHASE_OPEN: {
         // The client asked for the forward, and has no confirmation until REQUEST_SUCCESS. This end reports that state.
-        // The phase is already OPEN, because RFC 4254 sec 7.1 is a channel-layer request.
-        if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state != PROTOCORE_SSH_CLIENT_UP)
+        // The phase is already OPEN, because RFC 4254 sec 7.1 is a channel-layer request. The server can send other
+        // messages of the connection layer before its reply, such as a global request of its own (sec 4).
+        const embed_bool waiting =
+            (embed_bool)(SSH_CLIENT_CTX(protocore_ssh_client_span())->state != PROTOCORE_SSH_CLIENT_UP);
+        if (waiting && type == SSH_MSG_REQUEST_SUCCESS)
         {
-            if (type == SSH_MSG_REQUEST_SUCCESS)
-            {
-                handled = EMBED_TRUE;
-                SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_UP;
-                PROTOCORE_LOGI(LOG_FWD_UP,
-                               ((const mmgr_fval[]){
-                                   MMGR_VU32((uint32_t)SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.bind_port)}),
-                               1);
-            }
-            else if (type == SSH_MSG_REQUEST_FAILURE)
-            {
-                handled = EMBED_TRUE;
-                cli_fail("relay refused the remote forward");
-            }
+            handled = EMBED_TRUE;
+            SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_UP;
+            PROTOCORE_LOGI(
+                LOG_FWD_UP,
+                ((const mmgr_fval[]){MMGR_VU32((uint32_t)SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.bind_port)}),
+                1);
             break;
         }
-        // RFC 4254 messages 80 and above belong to the connection layer, which owns them for both
-        // roles; a zero return means it consumed the message.
+        if (waiting && type == SSH_MSG_REQUEST_FAILURE)
+        {
+            handled = EMBED_TRUE;
+            cli_fail("relay refused the remote forward");
+            break;
+        }
+        // RFC 4254 messages 80 and above belong to the connection layer, which owns them for both roles. A zero return
+        // means that it consumed the message. It frames each reply into the wire, and the drain sends it before the
+        // next packet takes a number.
         SshConnectionV.chan.slot = SSH_CLI_SLOT;
         SshConnectionV.msg_type = type;
         SshConnectionV.chan.payload = payload;
         SshConnectionV.chan.len = len;
         SshConnection.dispatch(protocore_ssh_connection_span());
         handled = (SshConnectionV.i32 == 0);
+        cli_drain();
         break;
+    }
     default:
         break;
     }
@@ -1025,6 +1061,8 @@ static void protocore_ssh_client_begin(const uint8_t *work)
     SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg = *cfg;
     SshConnectionV.chan.slot = SSH_CLI_SLOT;
     SshConnection.channel_init(protocore_ssh_connection_span()); // the channel table of the bridges of this connection
+    SshConnectionV.forwarded_open_cb = cli_forwarded_open;
+    SshConnection.set_forwarded_open_cb(protocore_ssh_connection_span());
 
     // Own a dedicated scratch arena, separate from the worker(s) of the server. The packet decryption borrows from the
     // shared scratch, and that arena is single-accessor-per-task. begin() and poll() run in the same task. Thus a claim
@@ -1147,13 +1185,16 @@ static void protocore_ssh_client_poll(const uint8_t *work)
         }
     }
 
-#if PROTOCORE_SSH_PORT_FORWARD
+    // A drop of the connection in the receive path above leaves nothing to pump and nothing to send.
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state == PROTOCORE_SSH_CLIENT_UP)
     {
         SshConnectionV.fwd.slot = SSH_CLI_SLOT;
         SshConnection.forward_pump(protocore_ssh_connection_span());
     }
-#endif
+    if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state != PROTOCORE_SSH_CLIENT_FAILED)
+    {
+        cli_drain();
+    }
 }
 
 static void protocore_ssh_client_end(const uint8_t *work)

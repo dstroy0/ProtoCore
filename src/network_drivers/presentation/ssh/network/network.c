@@ -238,6 +238,15 @@ void protocore_ssh_network_tx_drain(const uint8_t *work)
     (void)work;
     const uint8_t conn_slot = SshNetworkV.conn_slot;
     const uint8_t j = SshNetworkV.ssh_slot;
+#if PROTOCORE_ENABLE_TCP_CLIENT
+    // A dialed stream has no entry in the connection pool, and its owner drains it from its own poll. The call
+    // wire_clear sends the packets that wait in its wire, all of them or none.
+    if (stream_live(j) && SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[j] == SSH_STREAM_DIALED)
+    {
+        (void)wire_clear(j);
+        return;
+    }
+#endif
     SshPacketState *pkt = &ssh_pkt[j];
     ConnPoolV.slot = conn_slot;
     ConnPool.active(protocore_conn_pool_span());

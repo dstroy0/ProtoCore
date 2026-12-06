@@ -390,6 +390,7 @@ typedef struct
     SshPtyReqCb pty_req_cb;
     SshWindowChangeCb window_change_cb;
     SshForwardOpenCb forward_open_cb;
+    SshForwardOpenCb forwarded_open_cb; // sec 7.2: the open of a forwarded-tcpip channel, at the end that asked
     SshForwardDataCb forward_data_cb;
     SshForwardConfirmCb forward_confirm_cb;
     SshForwardPolicyCb forward_policy_cb;
@@ -461,6 +462,7 @@ typedef struct
     void (*const set_pty_req_cb)(const uint8_t *work);
     void (*const set_window_change_cb)(const uint8_t *work);
     void (*const set_forward_open_cb)(const uint8_t *work);
+    void (*const set_forwarded_open_cb)(const uint8_t *work);
     void (*const set_forward_data_cb)(const uint8_t *work);
     void (*const set_forward_confirm_cb)(const uint8_t *work);
     void (*const set_forward_policy_cb)(const uint8_t *work);
@@ -759,6 +761,14 @@ void protocore_ssh_connection_set_pty_req_cb(const uint8_t *work);
 void protocore_ssh_connection_set_window_change_cb(const uint8_t *work);
 /** @brief Install the direct-tcpip forward open-policy callback (opt-in). */
 void protocore_ssh_connection_set_forward_open_cb(const uint8_t *work);
+/**
+ * @brief Install the forwarded-tcpip open of the end that asked for a remote forward (RFC 4254 sec 7.2).
+ *
+ * The hook gets the address and the port that the peer connected to. It refuses a port that this end did not ask for.
+ * Else it binds a connection to the channel, and the bytes of the channel then take the direct-tcpip bridge. Without a
+ * hook, or without PROTOCORE_SSH_PORT_FORWARD, the codec refuses each forwarded-tcpip open.
+ */
+void protocore_ssh_connection_set_forwarded_open_cb(const uint8_t *work);
 /** @brief Install the direct-tcpip forward inbound-data callback. */
 void protocore_ssh_connection_set_forward_data_cb(const uint8_t *work);
 /** @brief Install the forwarded-tcpip open-confirmation callback (opt-in, ssh -R). */
@@ -832,6 +842,7 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .set_pty_req_cb = protocore_ssh_connection_set_pty_req_cb,
     .set_window_change_cb = protocore_ssh_connection_set_window_change_cb,
     .set_forward_open_cb = protocore_ssh_connection_set_forward_open_cb,
+    .set_forwarded_open_cb = protocore_ssh_connection_set_forwarded_open_cb,
     .set_forward_data_cb = protocore_ssh_connection_set_forward_data_cb,
     .set_forward_confirm_cb = protocore_ssh_connection_set_forward_confirm_cb,
     .set_forward_policy_cb = protocore_ssh_connection_set_forward_policy_cb,

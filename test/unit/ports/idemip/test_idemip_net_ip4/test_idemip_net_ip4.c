@@ -103,6 +103,61 @@ void test_the_directed_broadcast_of_the_network_goes_to_each_host(void)
     TEST_ASSERT_TRUE(d->link_broadcast);
 }
 
+// What the socket of this suite received last: its octets, its count, and the port of its source.
+static uint8_t s_heard[8];
+static uint16_t s_heard_len;
+static uint16_t s_heard_port;
+
+static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *b, const protocore_net_ip *from, uint16_t port)
+{
+    (void)arg;
+    (void)pcb;
+    (void)from;
+    s_heard_len = protocore_net_pbuf_copy(b, s_heard, (uint16_t)sizeof(s_heard), 0u);
+    s_heard_port = port;
+    protocore_net_pbuf_free(b);
+}
+
+// One datagram of four octets to @p dst, at the port of this suite. The result of the send.
+static protocore_net_err send_to_self(uint32_t dst)
+{
+    protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
+    TEST_ASSERT_NOT_NULL(b);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "loop", .bytes = 4u);
+    protocore_net_ip to;
+    // Explicit casts take one octet each out of the word
+    protocore_net_ip4_set(&to, (uint8_t)(dst >> 24), (uint8_t)(dst >> 16), (uint8_t)(dst >> 8), (uint8_t)dst);
+    const protocore_net_err sent = protocore_net_udp_sendto(s_pcb, b, &to, IP4_TEST_PORT);
+    protocore_net_pbuf_free(b);
+    return sent;
+}
+
+// RFC 1122 sec 3.2.1.3 (g): a datagram to 127/8 MUST NOT leave the host. The stack gives it to its loopback
+// interface. Thus the socket of the host receives it on the next pass, and the peer on the link takes nothing.
+void test_a_datagram_to_the_loopback_address_stays_in_the_host(void)
+{
+    s_heard_len = 0u;
+    s_heard_port = 0u;
+    protocore_net_udp_recv(s_pcb, hear, NULL);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to_self(0x7F000001u));
+    TEST_ASSERT_NULL_MESSAGE(taken(), "a datagram to 127.0.0.1 went onto the link");
+    TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
+    TEST_ASSERT_EQUAL_MEMORY("loop", s_heard, 4u);
+    TEST_ASSERT_EQUAL_UINT16(IP4_TEST_PORT, s_heard_port);
+}
+
+// RFC 1122 sec 3.2.1.3 (g) gives the host each address of { 127, <any> }. Thus a datagram to 127.0.0.2 also stays in
+// the host, and the socket that the wildcard address binds receives it.
+void test_each_address_of_the_loopback_network_stays_in_the_host(void)
+{
+    s_heard_len = 0u;
+    protocore_net_udp_recv(s_pcb, hear, NULL);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, send_to_self(0x7F000002u));
+    TEST_ASSERT_NULL_MESSAGE(taken(), "a datagram to 127.0.0.2 went onto the link");
+    TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
+    TEST_ASSERT_EQUAL_MEMORY("loop", s_heard, 4u);
+}
+
 // RFC 1122 sec 2.3.2.1: the host MUST NOT flood ARP REQUESTs for one address, at most one each second. Five sends to
 // an unresolved address before the REPLY comes thus draw one REQUEST. The last datagram goes out after the REPLY.
 void test_an_unresolved_hop_draws_one_request(void)

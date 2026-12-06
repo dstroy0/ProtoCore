@@ -2919,9 +2919,17 @@
  * (`PROTOCORE_SSH_MAX_CHANNELS > 1`). The forward is still opt-in at runtime, and nothing goes through until the
  * application calls `protocore_ssh_forward_begin()`. Off: the channel codec refuses every `direct-tcpip` open, and the
  * device is not an open forward.
+ *
+ * The SSH client (PROTOCORE_ENABLE_SSH_CLIENT) bridges each `forwarded-tcpip` channel of its reverse tunnel to a local
+ * port through the same bridge (RFC 4254 sec 7.2). Thus the default is on in a build with the client, and off in each
+ * other build. The server still refuses each `direct-tcpip` open until the application calls the begin above.
  */
 #ifndef PROTOCORE_SSH_PORT_FORWARD
-#define PROTOCORE_SSH_PORT_FORWARD 0
+#define PROTOCORE_SSH_PORT_FORWARD PROTOCORE_ENABLE_SSH_CLIENT
+#endif
+#define PROTOCORE_ENABLE_SSH_CLIENT_NEEDS_SSH_PORT_FORWARD PROTOCORE_SSH_PORT_FORWARD
+#if PROTOCORE_ENABLE_SSH_CLIENT && !PROTOCORE_ENABLE_SSH_CLIENT_NEEDS_SSH_PORT_FORWARD
+#error "ProtoCore: PROTOCORE_ENABLE_SSH_CLIENT needs PROTOCORE_SSH_PORT_FORWARD (the bridge of its forwarded channels)"
 #endif
 
 /** @brief Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). */
