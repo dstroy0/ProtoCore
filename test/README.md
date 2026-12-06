@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **424 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **425 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -445,6 +445,7 @@ The native test matrix has **424 environments**, one for each feature. [`harness
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
 | `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
 | `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | - | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
+| `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
 | `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
 | `native_stack_http` | `BODY_BUF_SIZE=512`, `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_STATS=1`, `PROTOCORE_ENABLE_METRICS=1`, `PROTOCORE_ENABLE_ETAG=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_HTTP_CLOCK=1` | - | Full HTTP/1.1 server stack through Layer 7. |
@@ -744,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5785 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5797 test cases**, in **364** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -54471,6 +54472,111 @@ A full directory of all **5785 test cases**, in **363** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(p_le, out, 32);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_ssh_rsa (12 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_key_in_nvs_refuses_each_call</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, SshRsaV.n)`
+      * `Assert false (ssh_host_pubkey.loaded)`
+      * `Assert equal int (-1, encode_blob(blob, sizeof(blob), &blob_len))`
+      * `Assert equal int (-1, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pkcs8_key_gives_the_modulus_and_the_exponent</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)))`
+      * `Assert true (ssh_host_pubkey.loaded)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_MODULUS, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(exponent, ssh_host_pubkey.e_bytes, sizeof(exponent));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pkcs1_key_gives_the_same_key</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS1_DER, sizeof(SSH_RSA_PKCS1_DER)))`
+      * `Assert true (ssh_host_pubkey.loaded)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_MODULUS, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_public_key_blob_is_the_blob_of_ssh_keygen</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)))`
+      * `Assert equal int (0, encode_blob(blob, sizeof(blob), &blob_len))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(SSH_RSA_BLOB), blob_len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_BLOB, blob, sizeof(SSH_RSA_BLOB));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_blob_refuses_a_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)))`
+      * `Assert equal int (-1, encode_blob(blob, SSH_RSA_PUBKEY_BLOB_MAX - 1u, &blob_len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rsa_sha2_256_signs_as_openssl_does</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)))`
+      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rsa_sha2_512_signs_as_openssl_does</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, load_key(SSH_RSA_PKCS1_DER, sizeof(SSH_RSA_PKCS1_DER)))`
+      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA512, sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA512_TEST, sig, sizeof(sig));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_signature_loads_the_key_when_no_load_ran</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS8_DER,`
+      * `Assert false (ssh_host_pubkey.loaded)`
+      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+      * `Assert true (ssh_host_pubkey.loaded)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_malformed_length_refuses_the_key</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_private_key_info_refuses_the_key</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_modulus_that_is_absent_or_too_wide_refuses_the_key</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_zero_octets_before_the_modulus_give_the_same_modulus</b> &mdash; <i>The PKCS#1 key starts 30 82 04 a2, version 02 01 00, then the modulus 02 82 01 01 00 <256 octets>.</i></summary>
+
+    * **Objective**: The PKCS#1 key starts 30 82 04 a2, version 02 01 00, then the modulus 02 82 01 01 00 <256 octets>.
+    * **Assertions**:
+      * `Assert equal int (0, load_key(padded, sizeof(padded)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_MODULUS, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);`
   </details>
 
 </details>
