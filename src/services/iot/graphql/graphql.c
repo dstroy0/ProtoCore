@@ -62,23 +62,27 @@ typedef struct
 } GqlLexer;
 
 // The response serializer (spec sec 7.2.1): a bump cursor over the caller's buffer. It latches @c ovf the first time an
-// append would pass the end, and writes nothing after that.
+// append would pass the end, and writes nothing after that. The text of a number or of a \u escape goes into @c text
+// first, which the module context holds.
 typedef struct
 {
     char *o;
     size_t cap;
     size_t n;
     embed_bool ovf;
+    char *text;
+    size_t text_cap;
 } GqlWriter;
 
 // The parsed ExecutableDocument (spec sec 2.2). It has the field and argument pools that make up its selection sets,
 // and the decoded String octets that those arguments point into. It also has the root selection set, and the first
-// request error (spec sec 7.1.2).
+// request error (spec sec 7.1.2). The parse reads a keyword or an operation Name into @c word, and then drops it.
 typedef struct
 {
     GqlField fields[PROTOCORE_GQL_MAX_NODES];
     GqlArgument args[PROTOCORE_GQL_MAX_ARGS];
     char strings[PROTOCORE_GQL_STRBUF];
+    char word[PROTOCORE_GQL_NAME_MAX];
     int n_fields;
     int n_args;
     int str_len;
@@ -87,13 +91,15 @@ typedef struct
 } GqlDocument;
 
 // The state of the operation in execution (spec sec 6.2.1). It has the argument-pool entries in scope on the path from
-// the root. It also has the resolver that a leaf calls, and the dotted path of that call.
+// the root. It also has the resolver that a leaf calls, and the dotted path of that call. The serializer writes the
+// text of a number or of a \u escape into @c scalar_text. The longest is a 64-bit Int, at 20 octets.
 typedef struct
 {
     int scope[PROTOCORE_GQL_MAX_ARGS];
     int scope_n;
     protocore_gql_resolver_fn resolver;
     char path[PROTOCORE_GQL_PATH_MAX];
+    char scalar_text[40];
 } GqlExecution;
 
 /**
@@ -123,27 +129,51 @@ static_assert(GRAPHQL_OFF_CTX + sizeof(struct GraphQLStorage) <= PROTOCORE_GRAPH
 
 // ---- lexer ----------------------------------------------------------------
 
-// Step over Ignored tokens (spec sec 2.1.7): white space (sec 2.1.2), line terminators (sec 2.1.3),
-// commas (sec 2.1.5), and a comment through to its line terminator (sec 2.1.4).
+// The Ignored octets that a run skips (spec sec 2.1.7): white space (sec 2.1.2), line terminators (sec 2.1.3) and
+// commas (sec 2.1.5). The NUL ends the set.
+static const char kIgnored[] = " \t\n\r,";
+
+// NameContinue (spec sec 2.1.9): the Latin ASCII letters, the ASCII Digits and '_'. The NUL ends the set.
+static const char kNameContinue[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+
+// The ASCII Digits (spec sec 2.9.1). The NUL ends the set.
+static const char kDigits[] = "0123456789";
+
+// The octets after which a run of JSON string text stops (RFC 8259 sec 7): the quotation mark, the reverse solidus and
+// each C0 control. The NUL ends the set.
+static const char kJsonStop[] =
+    "\"\\\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15"
+    "\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F";
+
+// The longest keyword that a Value can be, "false", and its terminator fit in this count of octets. The read of a
+// longer bareword, such as an EnumValue (sec 2.9.6), stops at this bound. That bareword is a request error of the
+// parse.
+static const size_t kKeywordCap = 8u;
+
+// The octets from the cursor to the end of the document.
+static size_t lexer_left(const GqlLexer *lx)
+{
+    return (size_t)(lx->e - lx->p);
+}
+
+// Step over Ignored tokens (spec sec 2.1.7): a run of white space, line terminators and commas, and a comment through
+// to its line terminator (sec 2.1.4). A NUL is not a SourceCharacter (sec 2.1), and the document ends at it.
 static void skip_ignored(GqlLexer *lx)
 {
-    while (lx->p < lx->e)
+    for (;;)
     {
-        char c = *lx->p;
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',')
+        lx->p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .other = kIgnored,
+                            .other_cap = sizeof(kIgnored));
+        if (lx->p >= lx->e || *lx->p != '#')
         {
-            lx->p++;
+            return;
         }
-        else if (c == '#')
+        const char *const eol =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .byte = (uint8_t)'\n');
+        lx->p = lx->e;
+        if (eol)
         {
-            while (lx->p < lx->e && *lx->p != '\n')
-            {
-                lx->p++;
-            }
-        }
-        else
-        {
-            break;
+            lx->p = eol;
         }
     }
 }
@@ -152,19 +182,17 @@ static void skip_ignored(GqlLexer *lx)
 static char peek(GqlLexer *lx)
 {
     skip_ignored(lx);
-    return lx->p < lx->e ? *lx->p : '\0';
+    if (lx->p >= lx->e)
+    {
+        return '\0';
+    }
+    return *lx->p;
 }
 
 // NameStart (spec sec 2.1.9): a Latin ASCII letter or '_'.
 static embed_bool is_name_start(char c)
 {
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
-}
-
-// NameContinue (spec sec 2.1.9): a NameStart or an ASCII Digit.
-static embed_bool is_name_continue(char c)
-{
-    return is_name_start(c) || (c >= '0' && c <= '9');
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (uint8_t)c) || c == '_';
 }
 
 // Raise a request error (spec sec 7.1.2). A more specific error from before stays.
@@ -196,11 +224,10 @@ static int new_field(uint8_t *work)
 
 // Read one Name (spec sec 2.1.9) into @p out, which holds @p cap octets.
 //
-// @p cap is the size of @p out. The CALLER's buffer bounds it, and not only PROTOCORE_GQL_NAME_MAX. The call
-// parse_value() passes a small scratch array that only ever holds "true"/"false"/"null". A bound by the global maximum
-// alone lets a longer bareword in an argument position write past its end. An example is an EnumValue (sec 2.9.6) such
-// as `{ f(a: LONGENUMVALUE) }`, from untrusted document text. Names still cannot exceed PROTOCORE_GQL_NAME_MAX; the
-// tighter limit wins.
+// @p cap is the size of @p out. The smaller of @p cap and PROTOCORE_GQL_NAME_MAX is the limit. The call parse_value()
+// passes kKeywordCap, for the keywords "true", "false" and "null". Thus a longer bareword in an argument position, such
+// as `{ f(a: LONGENUMVALUE) }`, does not write past that limit. The name and its terminator must fit in the limit. The
+// test `run >= limit` stays correct for a limit of 0.
 static embed_bool parse_name(uint8_t *work, GqlLexer *lx, char *out, size_t cap)
 {
     skip_ignored(lx);
@@ -208,38 +235,29 @@ static embed_bool parse_name(uint8_t *work, GqlLexer *lx, char *out, size_t cap)
     {
         return EMBED_FALSE;
     }
-    const size_t limit = cap < (size_t)PROTOCORE_GQL_NAME_MAX ? cap : (size_t)PROTOCORE_GQL_NAME_MAX;
-    size_t i = 0;
-    while (lx->p < lx->e && is_name_continue(*lx->p))
+    size_t limit = (size_t)PROTOCORE_GQL_NAME_MAX;
+    if (cap < limit)
     {
-        // The test is `i + 1 >= limit`, and not `i >= limit - 1`. The two are equal for every limit >= 1. The first
-        // also stays correct when a caller passes cap == 0, where `limit - 1` wraps to SIZE_MAX and defeats the bound.
-        // Thus no separate cap==0 guard is necessary, and none stays dead.
-        if (i + 1 >= limit)
-        {
-            GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_LIMIT;
-            return EMBED_FALSE;
-        }
-        out[i++] = *lx->p++;
+        limit = cap;
     }
-    out[i] = '\0';
+    const size_t run = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx),
+                                  .other = kNameContinue, .other_cap = sizeof(kNameContinue));
+    if (run >= limit)
+    {
+        GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_LIMIT;
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = lx->p, .bytes = run);
+    out[run] = '\0';
+    lx->p += run;
     return EMBED_TRUE;
 }
 
-// Copy a decoded String (spec sec 2.9.4) into the document's string pool; NULL when it is full.
-static const char *intern(uint8_t *work, const char *s, int len)
+// The count of digits at the cursor. The parse of a number reads each of them as a step of its arithmetic.
+static size_t digit_run(const GqlLexer *lx)
 {
-    GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
-    if (doc->str_len + len + 1 > PROTOCORE_GQL_STRBUF)
-    {
-        doc->err = PROTOCORE_GQL_ERR_LIMIT;
-        return NULL;
-    }
-    char *dst = doc->strings + doc->str_len;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = s, .bytes = (size_t)len);
-    dst[len] = '\0';
-    doc->str_len += len + 1;
-    return dst;
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .other = kDigits,
+                      .other_cap = sizeof(kDigits));
 }
 
 // The octets that end a run of plain StringCharacters (sec 2.9.4): the quotation mark, the backslash, and each C0
@@ -301,7 +319,11 @@ static long escaped_unicode(const char *src)
             return -1L;
         }
         const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = digit);
-        const long nibble = lower <= (uint8_t)'9' ? (long)lower - (long)'0' : (long)lower - (long)'a' + 10L;
+        long nibble = (long)lower - (long)'a' + 10L;
+        if (lower <= (uint8_t)'9')
+        {
+            nibble = (long)lower - (long)'0';
+        }
         value = (value << 4) | nibble;
     }
     return value;
@@ -312,7 +334,19 @@ static long escaped_unicode(const char *src)
 static embed_bool utf8_put(char *out, int *n, int cap, long cp)
 {
     // The count of octets comes first. The lead octet takes the high bits, and each continuation octet takes six.
-    const int count = cp < 0x80L ? 1 : (cp < 0x800L ? 2 : (cp < 0x10000L ? 3 : 4));
+    int count = 4;
+    if (cp < 0x10000L)
+    {
+        count = 3;
+    }
+    if (cp < 0x800L)
+    {
+        count = 2;
+    }
+    if (cp < 0x80L)
+    {
+        count = 1;
+    }
     if (*n + count > cap - 1)
     {
         return EMBED_FALSE;
@@ -355,10 +389,18 @@ static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, i
         {
             return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
         }
-        return utf8_put(out, n, cap, (long)ch) ? EMBED_TRUE : string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
+        if (!utf8_put(out, n, cap, (long)ch))
+        {
+            return string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
+        }
+        return EMBED_TRUE;
     }
     lx->p++;
-    long cp = lx->e - lx->p >= 4 ? escaped_unicode(lx->p) : -1L;
+    long cp = -1L;
+    if (lexer_left(lx) >= 4u)
+    {
+        cp = escaped_unicode(lx->p);
+    }
     if (cp < 0L)
     {
         return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
@@ -366,8 +408,11 @@ static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, i
     lx->p += 4;
     if (cp >= kLeadFirst && cp <= kLeadLast)
     {
-        const embed_bool paired = lx->e - lx->p >= 6 && lx->p[0] == '\\' && lx->p[1] == 'u';
-        const long trail = paired ? escaped_unicode(lx->p + 2) : -1L;
+        long trail = -1L;
+        if (lexer_left(lx) >= 6u && lx->p[0] == '\\' && lx->p[1] == 'u')
+        {
+            trail = escaped_unicode(lx->p + 2);
+        }
         if (trail < kTrailFirst || trail > kTrailLast)
         {
             return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
@@ -379,7 +424,11 @@ static embed_bool parse_escape(uint8_t *work, GqlLexer *lx, char *out, int *n, i
     {
         return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
     }
-    return utf8_put(out, n, cap, cp) ? EMBED_TRUE : string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
+    if (!utf8_put(out, n, cap, cp))
+    {
+        return string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
+    }
+    return EMBED_TRUE;
 }
 
 // Read one Value (spec sec 2.9): StringValue, IntValue, FloatValue, BooleanValue or NullValue.
@@ -393,30 +442,33 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
         // the end of the document refuse the request. The block string is out of scope, and its three quotation
         // marks refuse the request too.
         lx->p++; // opening quote
-        if (lx->e - lx->p >= 2 && lx->p[0] == '"' && lx->p[1] == '"')
+        if (lexer_left(lx) >= 2u && lx->p[0] == '"' && lx->p[1] == '"')
         {
             return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
         }
-        char tmp[PROTOCORE_GQL_STRBUF];
+        // The String decodes in place, at the free end of the string pool of the document. The room includes the
+        // terminator. A String that does not fit is a request error of the limit, and the pool keeps no part of it.
+        GqlDocument *doc = &GRAPHQL_CTX(work)->doc;
+        char *const text = doc->strings + doc->str_len;
+        const int room = PROTOCORE_GQL_STRBUF - doc->str_len;
         int n = 0;
         for (;;)
         {
-            const size_t plain =
-                EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = lx->p, .cap = (size_t)(lx->e - lx->p),
-                           .other = kStringStop, .other_cap = sizeof(kStringStop));
-            if ((size_t)n + plain > sizeof(tmp) - 1u)
+            const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx),
+                                            .other = kStringStop, .other_cap = sizeof(kStringStop));
+            if ((size_t)n + plain + 1u > (size_t)room)
             {
                 return string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tmp + n, .src = lx->p, .bytes = plain);
-            n += (int)plain; // plain is below sizeof(tmp), which an int holds
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text + n, .src = lx->p, .bytes = plain);
+            n += (int)plain; // plain is below room, which an int holds
             lx->p += plain;
             if (lx->p >= lx->e || *lx->p != '\\')
             {
                 break;
             }
             lx->p++; // the backslash
-            if (!parse_escape(work, lx, tmp, &n, (int)sizeof(tmp)))
+            if (!parse_escape(work, lx, text, &n, room))
             {
                 return EMBED_FALSE;
             }
@@ -426,20 +478,17 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
             return string_refuse(work, PROTOCORE_GQL_ERR_PARSE);
         }
         lx->p++; // closing quote
-        const char *s = intern(work, tmp, n);
-        if (!s)
-        {
-            return EMBED_FALSE;
-        }
+        text[n] = '\0';
+        doc->str_len += n + 1;
         v->type = PROTOCORE_GQL_STR;
-        v->s = s;
+        v->s = text;
         return EMBED_TRUE;
     }
     if (c == '-' || (c >= '0' && c <= '9'))
     {
         // IntValue (sec 2.9.1) and FloatValue (sec 2.9.2), parsed by hand: IntegerPart, optional
         // FractionalPart, optional ExponentPart. An IntegerPart alone builds an int64; either of the
-        // other two parts makes it a Float.
+        // other two parts makes it a Float. A span finds each run of digits, and each digit is a step of the sum.
         embed_bool neg = EMBED_FALSE;
         if (*lx->p == '-')
         {
@@ -449,24 +498,31 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
         embed_bool any = EMBED_FALSE;
         embed_bool is_float = EMBED_FALSE;
         unsigned long long ipart = 0; // accumulate unsigned: signed overflow on a huge literal is UB
-        double fval = 0.0;
-        while (lx->p < lx->e && *lx->p >= '0' && *lx->p <= '9')
+        const size_t whole = digit_run(lx);
+        for (size_t k = 0u; k < whole; k++)
         {
-            ipart = ipart * 10ULL + (unsigned)(*lx->p - '0');
-            lx->p++;
+            ipart = ipart * 10ULL + (unsigned)(lx->p[k] - '0');
+        }
+        lx->p += whole;
+        if (whole > 0u)
+        {
             any = EMBED_TRUE;
         }
-        fval = (double)ipart;
+        double fval = (double)ipart;
         if (lx->p < lx->e && *lx->p == '.')
         {
             is_float = EMBED_TRUE;
             lx->p++;
+            const size_t fraction = digit_run(lx);
             double scale = 1.0;
-            while (lx->p < lx->e && *lx->p >= '0' && *lx->p <= '9')
+            for (size_t k = 0u; k < fraction; k++)
             {
                 scale *= 10.0;
-                fval += (double)(*lx->p - '0') / scale;
-                lx->p++;
+                fval += (double)(lx->p[k] - '0') / scale;
+            }
+            lx->p += fraction;
+            if (fraction > 0u)
+            {
                 any = EMBED_TRUE;
             }
         }
@@ -477,21 +533,33 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
             embed_bool eneg = EMBED_FALSE;
             if (lx->p < lx->e && (*lx->p == '+' || *lx->p == '-'))
             {
-                eneg = (*lx->p++ == '-');
-            }
-            int ex = 0;
-            while (lx->p < lx->e && *lx->p >= '0' && *lx->p <= '9')
-            {
-                // clamp: 10^400 overflows the double to inf, and bounds the exponent below
-                ex = (ex < 400) ? ex * 10 + (*lx->p - '0') : ex;
+                eneg = *lx->p == '-';
                 lx->p++;
             }
+            const size_t exponent = digit_run(lx);
+            int ex = 0;
+            for (size_t k = 0u; k < exponent; k++)
+            {
+                // The clamp stops at 400. The double overflows to inf at 10^400, and the clamp bounds the loop below.
+                if (ex < 400)
+                {
+                    ex = ex * 10 + (lx->p[k] - '0');
+                }
+            }
+            lx->p += exponent;
             double m = 1.0;
             for (int k = 0; k < ex; k++)
             {
                 m *= 10.0;
             }
-            fval = eneg ? fval / m : fval * m;
+            if (eneg)
+            {
+                fval /= m;
+            }
+            else
+            {
+                fval *= m;
+            }
         }
         if (!any)
         {
@@ -501,20 +569,28 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
         if (is_float)
         {
             v->type = PROTOCORE_GQL_FLOAT;
-            v->f = neg ? -fval : fval;
+            v->f = fval;
+            if (neg)
+            {
+                v->f = -fval;
+            }
         }
         else
         {
             v->type = PROTOCORE_GQL_INT;
             // Negate in signed space. The type of ipart has no sign, to stop signed-overflow UB in the sum. Thus -ipart
             // is a modular unsigned negation, and not an arithmetic negation.
-            v->i = neg ? -(long long)ipart : (long long)ipart;
+            v->i = (long long)ipart;
+            if (neg)
+            {
+                v->i = -(long long)ipart;
+            }
         }
         return EMBED_TRUE;
     }
     // BooleanValue (sec 2.9.3) and NullValue (sec 2.9.5): the keywords true, false and null.
-    char kw[8];
-    if (parse_name(work, lx, kw, sizeof(kw)))
+    char *const kw = GRAPHQL_CTX(work)->doc.word;
+    if (parse_name(work, lx, kw, kKeywordCap))
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "true", .cap = sizeof("true"),
                        .ci = EMBED_FALSE))
@@ -602,7 +678,11 @@ static int parse_field(uint8_t *work, GqlLexer *lx, int depth)
     {
         doc->fields[idx].first_child = parse_selection_set(work, lx, depth + 1);
     }
-    return doc->err != PROTOCORE_GQL_OK ? -1 : idx;
+    if (doc->err != PROTOCORE_GQL_OK)
+    {
+        return -1;
+    }
+    return idx;
 }
 
 // Read one SelectionSet (spec sec 2.4): `{ Selection list }`. Returns the first field, the rest
@@ -657,9 +737,8 @@ static embed_bool parse_document(uint8_t *work, GqlLexer *lx)
     char c = peek(lx);
     if (c != '{')
     {
-        char kw[PROTOCORE_GQL_NAME_MAX];
-        if (!parse_name(work, lx, kw, sizeof(kw)) ||
-            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "query", .cap = sizeof("query"),
+        if (!parse_name(work, lx, doc->word, sizeof(doc->word)) ||
+            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = doc->word, .other = "query", .cap = sizeof("query"),
                         .ci = EMBED_FALSE))
         {
             doc->err = PROTOCORE_GQL_ERR_PARSE; // only the query OperationType
@@ -667,8 +746,7 @@ static embed_bool parse_document(uint8_t *work, GqlLexer *lx)
         }
         if (peek(lx) != '{') // the operation Name is optional (sec 2.3)
         {
-            char opname[PROTOCORE_GQL_NAME_MAX];
-            if (!parse_name(work, lx, opname, sizeof(opname)))
+            if (!parse_name(work, lx, doc->word, sizeof(doc->word)))
             {
                 flag_request_error(work);
                 return EMBED_FALSE;
@@ -710,89 +788,99 @@ static void w_str(GqlWriter *w, const char *s)
     w_raw(w, s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1));
 }
 
-// Append @p s as a JSON string, in quotes. It escapes `"` and `\`, uses the named escapes for the three line and tab
-// controls, and uses \uXXXX for every other C0 control.
+// Append the escape of the octet @p ch, which kJsonStop holds (RFC 8259 sec 7). The quotation mark, the reverse solidus
+// and the line and tab controls take their named escapes. Each other C0 control takes \uXXXX.
+static void w_json_escape(GqlWriter *w, uint8_t ch)
+{
+    switch (ch)
+    {
+    case '"':
+        w_raw(w, "\\\"", 2);
+        break;
+    case '\\':
+        w_raw(w, "\\\\", 2);
+        break;
+    case '\n':
+        w_raw(w, "\\n", 2);
+        break;
+    case '\r':
+        w_raw(w, "\\r", 2);
+        break;
+    case '\t':
+        w_raw(w, "\\t", 2);
+        break;
+    default: {
+        // The six octets of \uXXXX fit in the text of the writer. Thus neither write reaches its cap.
+        size_t at =
+            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = w->text, .cap = w->text_cap, .at = 0u, .text = "\\u");
+        at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = w->text, .cap = w->text_cap, .at = at,
+                        .val = (uint64_t)ch, .min = 4);
+        w_raw(w, w->text, at);
+        break;
+    }
+    }
+}
+
+// Append @p s as a JSON string, in quotes. A run of plain octets moves whole, and each octet that kJsonStop holds takes
+// its escape. The read stops one octet past the cap of the response, because the writer latches the overflow there.
 static void w_json_str(GqlWriter *w, const char *s)
 {
     w_raw(w, "\"", 1);
-    for (const char *p = s; *p; p++)
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1u);
+    size_t at = 0u;
+    while (at < len)
     {
-        unsigned char ch = (unsigned char)*p;
-        if (ch == '"')
+        const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + at, .cap = len - at,
+                                        .other = kJsonStop, .other_cap = sizeof(kJsonStop));
+        w_raw(w, s + at, plain);
+        at += plain;
+        if (at < len)
         {
-            w_raw(w, "\\\"", 2);
-        }
-        else if (ch == '\\')
-        {
-            w_raw(w, "\\\\", 2);
-        }
-        else if (ch == '\n')
-        {
-            w_raw(w, "\\n", 2);
-        }
-        else if (ch == '\r')
-        {
-            w_raw(w, "\\r", 2);
-        }
-        else if (ch == '\t')
-        {
-            w_raw(w, "\\t", 2);
-        }
-        else if (ch < 0x20)
-        {
-            char u[7];
-            size_t sb_u = 0;
-            sb_u = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = u, .cap = sizeof(u), .at = sb_u, .text = "\\u");
-            sb_u = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = u, .cap = sizeof(u), .at = sb_u,
-                              .val = (uint64_t)(ch), .min = 4);
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = u, .cap = sizeof(u), .at = sb_u) == 0)
-            {
-                u[0] = '\0';
-            }
-            w_raw(w, u, 6);
-        }
-        else
-        {
-            w_raw(w, (const char *)&ch, 1);
+            w_json_escape(w, (uint8_t)s[at]);
+            at++;
         }
     }
     w_raw(w, "\"", 1);
 }
 
 // CoerceResult (spec sec 6.4.3) for the scalars that this module carries, in the sec 7.2.1 JSON forms. Int and Float
-// are numbers, Boolean is true/false, String is in quotes, and Null is null.
+// are numbers, Boolean is true/false, String is in quotes, and Null is null. The text of a number fits in the text of
+// the writer: 20 octets for an Int, and at most 13 for a Float of 6 significant digits.
 static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
 {
-    char b[40];
     switch (v->type)
     {
     case PROTOCORE_GQL_INT: {
-        size_t sb_b = 0;
-        sb_b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = b, .cap = sizeof(b), .at = sb_b,
-                          .sval = (int64_t)(v->i));
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b, .cap = sizeof(b), .at = sb_b) == 0)
-        {
-            b[0] = '\0';
-        }
-    }
-        w_str(w, b);
+        const size_t at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = w->text, .cap = w->text_cap, .at = 0u,
+                                     .sval = (int64_t)(v->i));
+        w_raw(w, w->text, at);
         break;
+    }
     case PROTOCORE_GQL_FLOAT: {
-        size_t sb_b2 = 0;
-        sb_b2 = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = b, .cap = sizeof(b), .at = sb_b2,
-                           .real = (double)(v->f), .sig = 6);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = b, .cap = sizeof(b), .at = sb_b2) == 0)
-        {
-            b[0] = '\0';
-        }
-    }
-        w_str(w, b);
+        const size_t at = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = w->text, .cap = w->text_cap, .at = 0u,
+                                     .real = (double)(v->f), .sig = 6);
+        w_raw(w, w->text, at);
         break;
+    }
     case PROTOCORE_GQL_BOOL:
-        w_str(w, v->b ? "true" : "false");
+        if (v->b)
+        {
+            w_str(w, "true");
+        }
+        else
+        {
+            w_str(w, "false");
+        }
         break;
     case PROTOCORE_GQL_STR:
-        w_json_str(w, v->s ? v->s : "");
+        if (v->s)
+        {
+            w_json_str(w, v->s);
+        }
+        else
+        {
+            w_json_str(w, "");
+        }
         break;
     default:
         w_str(w, "null");
@@ -1015,8 +1103,12 @@ void protocore_graph_ql_execute(uint8_t *work)
         // A request error comes before execution begins. Thus the response map carries a non-empty errors list and no
         // data entry (spec sec 7.1, sec 7.1.2). Every error is a map with a message entry (sec 7.1.2 "Error result
         // format").
-        const char *msg = (doc->err == PROTOCORE_GQL_ERR_LIMIT) ? "query exceeds a configured limit" : "syntax error";
-        GqlWriter w = {out, cap, 0, EMBED_FALSE};
+        const char *msg = "syntax error";
+        if (doc->err == PROTOCORE_GQL_ERR_LIMIT)
+        {
+            msg = "query exceeds a configured limit";
+        }
+        GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, sizeof(ex->scalar_text)};
         w_str(&w, "{\"errors\":[{\"message\":");
         w_json_str(&w, msg);
         w_str(&w, "}]}");
@@ -1025,13 +1117,12 @@ void protocore_graph_ql_execute(uint8_t *work)
             out[w.n] = '\0';
             GraphQLV.n = w.n;
         }
-        // every path that makes parse_document() return false has already set doc->err. Thus the
-        // PROTOCORE_GQL_OK side of this test is unreachable
-        GraphQLV.result = doc->err != PROTOCORE_GQL_OK ? doc->err : PROTOCORE_GQL_ERR_PARSE;
+        // Each path that makes parse_document() return false sets doc->err.
+        GraphQLV.result = doc->err;
         return;
     }
 
-    GqlWriter w = {out, cap, 0, EMBED_FALSE};
+    GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, sizeof(ex->scalar_text)};
     w_str(&w, "{\"data\":");
     execute_selection_set(work, &w, doc->root, 0);
     w_str(&w, "}");

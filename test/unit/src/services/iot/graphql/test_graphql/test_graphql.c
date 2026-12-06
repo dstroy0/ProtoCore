@@ -183,6 +183,23 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         out->type = PROTOCORE_GQL_NULL;
         return EMBED_TRUE;
     }
+    // A String with the C0 controls that have no named escape in RFC 8259 sec 7, and the carriage return.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aControl"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
+    {
+        out->type = PROTOCORE_GQL_STR;
+        out->s = "a\rb\x01"
+                 "c\x1f\\";
+        return EMBED_TRUE;
+    }
+    // A String leaf with no text.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNullString"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
+    {
+        out->type = PROTOCORE_GQL_STR;
+        out->s = NULL;
+        return EMBED_TRUE;
+    }
     // Every other path fails to resolve. Thus the field completes as null.
     return EMBED_FALSE;
 }
@@ -617,4 +634,186 @@ void test_argument_accessor_without_values_reports_absence(void)
     GraphQL.arg_bool(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
     TEST_ASSERT_FALSE(GraphQLV.b);
+}
+
+// Execute @p doc with the probe resolver, and give the ok of the call.
+static embed_bool probe_run(const char *doc)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    GraphQLV.request.document = doc;
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.resolver = probe_resolver;
+    GraphQLV.response.out = g_out;
+    GraphQLV.response.cap = sizeof(g_out);
+    GraphQL.execute(protocore_graphql_span());
+    return GraphQLV.ok;
+}
+
+// The document that a case builds, and the count of its octets.
+static char g_doc[640];
+static size_t g_doc_n;
+
+// Append @p text to g_doc.
+static void doc_put(const char *text)
+{
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
+    TEST_ASSERT_TRUE(g_doc_n + n < sizeof(g_doc));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_doc + g_doc_n), .src = (text), .bytes = (n));
+    g_doc_n += n;
+    g_doc[g_doc_n] = '\0';
+}
+
+// Append @p count copies of @p fill to g_doc.
+static void doc_fill(char fill, size_t count)
+{
+    TEST_ASSERT_TRUE(g_doc_n + count < sizeof(g_doc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (uint8_t)(fill), .bytes = (count));
+    g_doc_n += count;
+    g_doc[g_doc_n] = '\0';
+}
+
+// Start g_doc again with @p text.
+static void doc_start(const char *text)
+{
+    g_doc_n = 0;
+    g_doc[0] = '\0';
+    doc_put(text);
+}
+
+// Sec 2.9.1: an IntValue has an optional NegativeSign. Sec 2.9.2: a FloatValue has a FractionalPart, an ExponentPart,
+// or both, and the ExponentPart has an optional sign. A FloatValue is not an Int (sec 3.5.1). A NegativeSign with no
+// digit after it is not a number.
+void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
+{
+    TEST_ASSERT_TRUE(probe_run("{ probe(count: -7) }"));
+    TEST_ASSERT_TRUE(g_probe.int_ok);
+    TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);
+    TEST_ASSERT_TRUE(probe_run("{ probe(count: 0) }"));
+    TEST_ASSERT_TRUE(g_probe.int_ok);
+    TEST_ASSERT_EQUAL_INT64(0, g_probe.i);
+
+    static const char *const FLOATS[] = {
+        "{ probe(count: 1.5) }",     "{ probe(count: -0.25) }",        "{ probe(count: 1e50) }",
+        "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
+        "{ probe(count: -1.5e-3) }",
+    };
+    for (size_t i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(probe_run(FLOATS[i]), FLOATS[i]);
+        TEST_ASSERT_FALSE_MESSAGE(g_probe.int_ok, FLOATS[i]);
+    }
+
+    TEST_ASSERT_FALSE(probe_run("{ probe(count: -) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// Sec 2.9.3: a BooleanValue is the keyword true or false. Sec 2.9.5: a NullValue is the keyword null, and it is not a
+// Boolean. An EnumValue (sec 2.9.6) is out of scope, and it is a request error. An EnumValue longer than the longest
+// keyword is the same request error.
+void test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5(void)
+{
+    TEST_ASSERT_TRUE(probe_run("{ probe(flag: false) }"));
+    TEST_ASSERT_TRUE(g_probe.bool_ok);
+    TEST_ASSERT_FALSE(g_probe.b);
+
+    TEST_ASSERT_TRUE(probe_run("{ probe(flag: null) }"));
+    TEST_ASSERT_FALSE(g_probe.bool_ok);
+
+    TEST_ASSERT_FALSE(probe_run("{ probe(flag: RED) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+    TEST_ASSERT_FALSE(probe_run("{ probe(flag: MOBILE_WEB) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// Sec 2.1.9: a Name starts with a letter or '_', and not with a digit. An Argument (sec 2.6) and an operation Name
+// (sec 2.3) are Names.
+void test_a_name_that_starts_with_a_digit_is_a_request_error(void)
+{
+    TEST_ASSERT_FALSE(probe_run("{ probe(1count: 7) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+    TEST_ASSERT_FALSE(probe_run("query 1Q { id }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// A Name of PROTOCORE_GQL_NAME_MAX - 1 octets fits with its terminator, and one octet more is a request error of the
+// limit. More Arguments than PROTOCORE_GQL_MAX_ARGS is the same error.
+void test_name_and_argument_bounds_are_request_errors(void)
+{
+    doc_start("{ ");
+    doc_fill('n', PROTOCORE_GQL_NAME_MAX - 1);
+    doc_put(" }");
+    TEST_ASSERT_TRUE_MESSAGE(probe_run(g_doc), g_doc);
+
+    doc_start("{ ");
+    doc_fill('n', PROTOCORE_GQL_NAME_MAX);
+    doc_put(" }");
+    TEST_ASSERT_FALSE(probe_run(g_doc));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result);
+
+    doc_start("{ probe(");
+    for (int a = 0; a <= PROTOCORE_GQL_MAX_ARGS; a++)
+    {
+        const char name[] = {'a', (char)('a' + (a % 26)), (char)('a' + (a / 26)), ':', ' ', '1', ' ', '\0'};
+        doc_put(name);
+    }
+    doc_put(") }");
+    TEST_ASSERT_FALSE(probe_run(g_doc));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result);
+}
+
+// The string pool holds PROTOCORE_GQL_STRBUF octets with the terminator of each String. A String that fills it
+// exactly fits. One octet more is a request error of the limit, and so is an escape whose UTF-8 octets do not fit.
+void test_the_string_pool_bound_is_a_request_error(void)
+{
+    doc_start("{ probe(label: \"");
+    doc_fill('x', PROTOCORE_GQL_STRBUF - 1);
+    doc_put("\") }");
+    TEST_ASSERT_TRUE(probe_run(g_doc));
+    TEST_ASSERT_TRUE(g_probe.str_ok);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_probe.s), .cap = MMGR_CARCER_MAX));
+
+    static const char *const TAILS[] = {"x", "\\n", "\\u00e9"};
+    static const size_t FILL[] = {PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 2};
+    for (size_t i = 0; i < sizeof(TAILS) / sizeof(TAILS[0]); i++)
+    {
+        doc_start("{ probe(label: \"");
+        doc_fill('x', FILL[i]);
+        doc_put(TAILS[i]);
+        doc_put("\") }");
+        TEST_ASSERT_FALSE_MESSAGE(probe_run(g_doc), TAILS[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i]);
+    }
+}
+
+// RFC 8259 sec 7: the carriage return and the reverse solidus take their named escapes. Each other C0 control takes
+// \u and four hex digits. A String leaf with no text is the empty JSON string.
+void test_control_characters_leave_as_json_escapes(void)
+{
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"));
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"));
+}
+
+// The dotted path of a resolver call (sec 6.4.2) has PROTOCORE_GQL_PATH_MAX octets with its terminator. A path past it
+// ends the execution with an overflow, and the call sends no response. The first document reaches the bound with the
+// '.' of its last field. The second document reaches it with the first octet of the Name of that field.
+void test_a_path_past_its_bound_is_an_overflow(void)
+{
+    const size_t name = PROTOCORE_GQL_NAME_MAX - 1;
+    const size_t third = PROTOCORE_GQL_PATH_MAX - 2 - (name + 1 + name + 1);
+    TEST_ASSERT_TRUE(third + 1 <= name);
+    for (size_t extra = 1; extra <= 2; extra++)
+    {
+        doc_start("{ ");
+        doc_fill('a', name);
+        doc_put(" { ");
+        doc_fill('b', name);
+        doc_put(" { ");
+        doc_fill('c', third + 2 - extra);
+        doc_put(" { d } } } }");
+        (void)run(g_doc);
+        TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, g_doc);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc);
+        TEST_ASSERT_EQUAL_UINT(0u, GraphQLV.n);
+    }
 }
