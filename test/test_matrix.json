@@ -2282,7 +2282,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_fdc2214": {
-      "desc": "FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data\ncombine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence\nbuilder. Pure codec host tests (the I2C binding is ESP32-only).",
+      "desc": "FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data\ncombine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence\nbuilder. The I2C binding runs against a model of the part on the host bus (devices/fdc2214_device.h).",
       "flags": [
         "-DPROTOCORE_ENABLE_FDC2214=1"
       ],
@@ -3479,7 +3479,7 @@
       ]
     },
     "native_ldc1614": {
-      "desc": "LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine +\nerror flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder.\nPure codec host tests (the I2C binding is ESP32-only).",
+      "desc": "LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine +\nerror flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder.\nThe I2C binding runs against a model of the part on the host bus (devices/ldc1614_device.h): begin, the bring-up sequence, the read of channel 0, the flags that a read clears, the ADDR pin address, and each transfer that the part does not acknowledge.",
       "flags": [
         "-DPROTOCORE_ENABLE_LDC1614=1"
       ],
