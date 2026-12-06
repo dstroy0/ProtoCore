@@ -9723,7 +9723,7 @@ protocore_env(native_relay
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connections of the host peer.
+# Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator.
 protocore_env(native_relay_listener
   SUITE unit/src/server/net/relay/test_relay_listener
   SOURCES

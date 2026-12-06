@@ -4909,7 +4909,7 @@
       ]
     },
     "native_prov": {
-      "desc": "First-boot WiFi provisioning / captive portal (server/core/provisioning_service). The suite covers the x-www-form-urlencoded field parser (whole-name matching, + and %XX decoding, bounded output), and the portal itself - the catch-all DNS answer, the credential load / save / clear through hal/nvs.h, and the softAP address begin() stamps. Extends native_stack_http because the portal registers HTTP routes and binds a UDP port.",
+      "desc": "First-boot WiFi provisioning / captive portal (server/core/provisioning_service). The suite covers the x-www-form-urlencoded field parser (whole-name matching, + and %XX decoding, bounded output), and the portal itself - the catch-all DNS answer over the UDP path with each query it drops, the form and the /save route over the HTTP server, the credential load / save / clear through hal/nvs.h, and the softAP address begin() stamps. Extends native_stack_http because the portal registers HTTP routes and binds a UDP port.",
       "src": [
         "+<server/core/provisioning_service/provisioning_service.c>",
         "+<server/clock/clock.c>",
@@ -5409,7 +5409,7 @@
     },
     
     "native_relay_listener": {
-      "desc": "Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connections of the host peer. The suite includes relay_listener.c so its file-static bind lookup and bridge allocator are reachable, which is why the env does not build that .c itself.",
+      "desc": "Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. It also tests a host name that is too long, a full table, and a live forward between two connections of the host peer. The suite includes relay_listener.c. Thus its file-static bind lookup and bridge allocator are reachable, and the environment does not build that .c itself.",
       "flags": [
         "-DPROTOCORE_ENABLE_RELAY=1",
         "-DPROTOCORE_ENABLE_TCP=1",

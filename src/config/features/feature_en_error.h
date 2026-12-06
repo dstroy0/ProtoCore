@@ -1036,7 +1036,7 @@
 #define PROTOCORE_IFACE_BRIDGE_BORROW ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 64u + 64u)
 #endif
 
-// The state of the bridge glue. It has the listener of each rule, and the state of the handler and the shared SPI bus.
+// The state of the bridge glue has the listener of each rule, the state of the handler, and the shared SPI bus.
 // It also has the one chunk that a STREAM target moves on each pump, and the frame and the read bytes of one
 // TRANSACTION. It comes from the persistent end. Thus a published bind lasts longer than the connections that it
 // serves. The 64 bytes of slack hold the flags and the 4-byte frame header. A static_assert in iface_bridge_hw.c
@@ -1058,12 +1058,12 @@
 #define PROTOCORE_WEBDAV_BORROW 4096
 #endif
 
-// The provisioning service's state: the softAP address the captive-portal DNS answers with, stamped
-// by begin() from the interface the radio actually came up on. Taken from the persistent end so it
-// outlives the DNS callbacks that read it. Proved against sizeof(ProvCtx) by a static_assert in
-// provisioning_service.c.
+// The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The
+// call begin() stamps that address from the interface of the radio. It also holds the DNS reply of 300 octets, the SSID
+// of 33 octets and the passphrase of 64 octets. It comes from the persistent end. Thus it lasts longer than the DNS
+// callbacks that read it. A static_assert in provisioning_service.c proves it against sizeof(ProvCtx).
 #ifndef PROTOCORE_PROVISIONING_BORROW
-#define PROTOCORE_PROVISIONING_BORROW 32
+#define PROTOCORE_PROVISIONING_BORROW 416
 #endif
 
 // The hot-swap binding. It has the state machine: state, failure run and threshold, probe interval and stamp, mount and
