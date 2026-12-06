@@ -1923,9 +1923,9 @@ workflow makes this table again from `docs/footprints.json`.
 | `core/Expert` | `Foundation/Expert` | 881,780 | 67,268 |
 | `PACKML` | `L7-Application/PackML` | 881,844 | 67,292 |
 | `IPV6` | `Foundation/IPv6` | 881,920 | 67,308 |
+| `MODBUS` | `L7-Application/ModbusTcp` | 882,348 | 68,660 |
 | `MULTIPART` | `L6-Presentation/Multipart` | 882,364 | 67,268 |
 | `CONTROL` | `L7-Application/PidTuning` | 882,392 | 75,484 |
-| `MODBUS` | `L7-Application/ModbusTcp` | 882,400 | 68,116 |
 | `SPA_ROUTER` | `L7-Application/SpaFallback` | 882,600 | 67,324 |
 | `TELNET` | `L5-Session/Telnet` | 882,712 | 69,396 |
 | `DEVICE_ID` | `L7-Application/DeviceUuid` | 882,832 | 73,772 |
@@ -1936,11 +1936,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,212 | 68,132 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 883,348 | 67,380 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,408 | 67,348 |
+| `DIAG` | `L7-Application/Diagnostics` | 883,560 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 883,584 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 883,916 | 73,820 |
 | `JSON` | `L6-Presentation/Json` | 884,068 | 67,460 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,196 | 67,324 |
-| `DIAG` | `Foundation/Configuration` | 885,164 | 73,524 |
 | `OTA` | `L7-Application/OTA` | 886,152 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 886,876 | 73,004 |
@@ -1975,7 +1975,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `SMB+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmbFileClient` | 906,400 | 94,668 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 906,708 | 77,532 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 919,004 | 107,292 |
-| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,058 | 73,280 |
+| `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,014 | 73,792 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 921,935 | 78,504 |
 | `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 922,708 | 95,732 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
