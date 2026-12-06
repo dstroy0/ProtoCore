@@ -1311,7 +1311,7 @@
     "example": "Peripherals/WifiSniffer",
     "flags": "-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1",
     "board": "esp32dev",
-    "flash_bytes": 747156,
+    "flash_bytes": 747160,
     "flash_capacity": 1310720,
     "ram_bytes": 45276,
     "ram_capacity": 327680
