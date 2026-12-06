@@ -8645,7 +8645,7 @@
       "flags": ["-DPROTOCORE_ENABLE_WEBSOCKET=1", "-DPROTOCORE_ENABLE_SSE=1"]
     },
     "native_radio_wifi_sniffer": {
-      "desc": "802.11 sniffer core (services/radio/wifi_sniffer). The MAC header decode is anchored on IEEE Std\n802.11 sec 9.2.4.1's Frame Control layout (Protocol Version B0-B1, Type B2-B3, Subtype B4-B7, To DS\nB8, From DS B9, Retry B11, Protected Frame B14, least significant octet first) and Table 9-1's\nType/Subtype assignment, exercised on a beacon header built field by field. Also the truncated\ncapture address count, the per-type tally, the RSSI hysteresis roam decision at and either side of\nits threshold, the channel-hop dwell schedule with its clamping and millis-rollover safety, and the\nper-channel RSSI survey with its strongest-other-channel candidate.",
+      "desc": "802.11 sniffer core (services/radio/wifi_sniffer). The MAC header decode is anchored on IEEE Std\n802.11 sec 9.2.4.1's Frame Control layout (Protocol Version B0-B1, Type B2-B3, Subtype B4-B7, To DS\nB8, From DS B9, Retry B11, Protected Frame B14, least significant octet first) and Table 9-1's\nType/Subtype assignment, exercised on a beacon header built field by field. Also the truncated\ncapture address count, the per-type tally, the RSSI hysteresis roam decision at and either side of\nits threshold, the channel-hop dwell schedule with its clamping and millis-rollover safety, and the\nper-channel RSSI survey with its strongest-other-channel candidate. The sniff entries run in the arm with no\ncapture source: begin sets up the tables and reports that the sniff did not start, and a tick does not hop.",
       "flags": [
         "-DPROTOCORE_ENABLE_WIFI_SNIFFER=1"
       ],
