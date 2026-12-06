@@ -2663,7 +2663,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length, with the null terminator. |
 | `PROTOCORE_SSH_FWD_MAX` | `2` | Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). |
 | `PROTOCORE_SSH_IDLE_MS` | `600000u` | Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens. |
-| `PROTOCORE_SSH_PORT_FORWARD` | `0` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
+| `PROTOCORE_SSH_PORT_FORWARD` | `PROTOCORE_ENABLE_SSH_CLIENT` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |
 | `PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS` | `60000u` | Minimum spacing between password-change attempts (RFC 4252 sec 8). |
 | `PROTOCORE_SSH_RFWD_BRIDGE_MAX` | `2` | Maximum concurrent bridged connections across all remote forwards. |

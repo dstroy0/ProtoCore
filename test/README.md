@@ -744,7 +744,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5761 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5767 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7519,7 +7519,7 @@ A full directory of all **5761 test cases**, in **363** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (58 tests)</b></summary>
+<summary><b>test_connection (62 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -7559,9 +7559,9 @@ A full directory of all **5761 test cases**, in **363** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_sec5_2_window_of_2_pow_32_minus_1_is_handled</b> &mdash; <i>Spending against it decrements exactly, with no borrow off the top of the field.</i></summary>
+    <summary><b>test_sec5_2_window_of_2_pow_32_minus_1_is_handled</b> &mdash; <i>A send against it decrements the window exactly, with no borrow off the top of the field.</i></summary>
 
-    * **Objective**: Spending against it decrements exactly, with no borrow off the top of the field.
+    * **Objective**: A send against it decrements the window exactly, with no borrow off the top of the field.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, f.peer_window);`
       * `Assert true (flow_send_allows(&f, 32768u))`
@@ -7995,6 +7995,44 @@ A full directory of all **5761 test cases**, in **363** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, rd_u32(out + 5));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));`
+      * `TEST_ASSERT_EQUAL_size_t(9u, forwarded_addr_len);`
+      * `Assert equal memory ("localhost", forwarded_addr, 9u)`
+      * `TEST_ASSERT_EQUAL_UINT16(8022u, forwarded_port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, rd_u32(out + 5));`
+      * `TEST_ASSERT_EQUAL_UINT16(9999u, forwarded_port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_server_refuses_a_forwarded_tcpip_open</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, rd_u32(out + 5));`
+      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(0u, forwarded_port, "a server gave a forwarded-tcpip open to the hook");`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24736,7 +24774,7 @@ A full directory of all **5761 test cases**, in **363** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_ip4 (5 tests)</b></summary>
+<summary><b>test_idemip_net_ip4 (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_datagram_with_no_address_is_refused</b></summary>
@@ -24773,6 +24811,27 @@ A full directory of all **5761 test cases**, in **363** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, send_to((HOST_PEER_STACK_IP & HOST_PEER_MASK) | ~HOST_PEER_MASK))`
       * `Assert not null (d)`
       * `Assert true (d->link_broadcast)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_datagram_to_the_loopback_address_stays_in_the_host</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_OK, send_to_self(0x7F000001u))`
+      * `Assert null message (taken(), "a datagram to 127.0.0.1 went onto the link")`
+      * `TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);`
+      * `Assert equal memory ("loop", s_heard, 4u)`
+      * `TEST_ASSERT_EQUAL_UINT16(IP4_TEST_PORT, s_heard_port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_address_of_the_loopback_network_stays_in_the_host</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_OK, send_to_self(0x7F000002u))`
+      * `Assert null message (taken(), "a datagram to 127.0.0.2 went onto the link")`
+      * `TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);`
+      * `Assert equal memory ("loop", s_heard, 4u)`
   </details>
 
   <details style="margin-left: 20px;">
