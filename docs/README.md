@@ -1857,7 +1857,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 320,032 | 25,492 |
 | `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 321,064 | 29,812 |
 | `AES256CTR+SHA256+HMAC_SHA256` | `L5-Session/SSHCryptoSelfTest` | 322,116 | 29,924 |
-| `LD2410` | `Drivers/Ld2410` | 322,120 | 24,684 |
+| `LD2410` | `Drivers/Ld2410` | 322,140 | 24,684 |
 | `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 323,004 | 27,532 |
 | `PCA9685` | `Drivers/Pca9685` | 324,704 | 27,340 |
 | `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 326,152 | 24,540 |
@@ -2006,7 +2006,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 983,582 | 72,840 |
-| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 984,042 | 81,152 |
+| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 984,010 | 81,664 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
 | `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 992,604 | 122,668 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 993,850 | 112,800 |

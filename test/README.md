@@ -230,7 +230,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_hmmd_nobus` | `PROTOCORE_ENABLE_HMMD=1`, `PROTOCORE_HAS_BUS=0` | `unit/src/server/peripherals/hmmd/test_hmmd` | The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. |
 | `native_hostlink` | `PROTOCORE_ENABLE_HOSTLINK=1` | `unit/src/services/fieldbus/hostlink/test_hostlink` | Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink). |
 | `native_hotswap` | `PROTOCORE_ENABLE_HOTSWAP=1` | `unit/src/server/storage/hotswap/test_hotswap` | Removable-storage hot-swap safeties (server/storage/hotswap). |
-| `native_hpack` | `PROTOCORE_ENABLE_HTTP2=1` | `unit/src/network_drivers/presentation/codec/hpack_prim/test_hpack` | HPACK header compression for HTTP/2 (RFC 7541). |
+| `native_hpack` | `PROTOCORE_ENABLE_HTTP2=1` | `unit/src/network_drivers/presentation/http/http2/hpack/test_hpack_table` | HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541). |
 | `native_http_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/http_client/test_http_client` | Outbound HTTP client: URL parser + request builder + response parser. |
 | `native_http_client_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | - | HTTP client with a net stack: the connection arm and its storage borrow, which the codec env compiles away |
 | `native_http_clock` | `PROTOCORE_ENABLE_HTTP_CLOCK=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/io/http_clock/test_http_clock` | The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it. |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5873 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5888 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -23823,6 +23823,147 @@ A full directory of all **5873 test cases**, in **365** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(in), back_len);`
       * `Assert equal memory (in, back, sizeof(in))`
       * `TEST_ASSERT_EQUAL_size_t(n, pos);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_hpack_table (15 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c2_1_a_literal_with_indexing_enters_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (decode(C2_1, sizeof(C2_1)))`
+      * `Assert equal string ("custom-key: custom-header\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c2_2_and_c2_3_literals_leave_the_table_empty</b></summary>
+
+    * **Assertions**:
+      * `Assert true (decode(C2_2, sizeof(C2_2)))`
+      * `Assert equal string (":path: /sample/path\n", g_list)`
+      * `Assert true (decode(C2_3, sizeof(C2_3)))`
+      * `Assert equal string ("password: secret\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c2_4_an_indexed_field_reads_the_static_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (decode(C2_4, sizeof(C2_4)))`
+      * `Assert equal string (":method: GET\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c3_requests_without_huffman</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c4_requests_with_huffman</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c5_responses_without_huffman_evict</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_c6_responses_with_huffman_evict</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_size_update_evicts_and_refuses_past_the_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (decode(TO_110, sizeof(TO_110)))`
+      * `Assert equal string ("", g_list)`
+      * `Assert true (decode(TO_0, sizeof(TO_0)))`
+      * `Assert true (decode(TO_4096, sizeof(TO_4096)))`
+      * `Assert false (decode(TO_4097, sizeof(TO_4097)))`
+      * `Assert false (decode(CUT, sizeof(CUT)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_entry_bigger_than_the_table_empties_it</b></summary>
+
+    * **Assertions**:
+      * `Assert true (decode(TO_64, sizeof(TO_64)))`
+      * `Assert true (decode(C2_1, sizeof(C2_1)))`
+      * `Assert true (decode(big, sizeof(big)))`
+      * `Assert equal string ("a: vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_ring_wraps_and_keeps_each_entry_whole</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_malformed_block_is_a_decoding_error</b></summary>
+
+    * **Assertions**:
+      * `Assert false (decode(INDEX_0, sizeof(INDEX_0)))`
+      * `Assert false (decode(INDEX_PAST, sizeof(INDEX_PAST)))`
+      * `Assert false (decode(INDEX_CUT, sizeof(INDEX_CUT)))`
+      * `Assert false (decode(NAME_INDEX_CUT, sizeof(NAME_INDEX_CUT)))`
+      * `Assert false (decode(NAME_PAST_BLOCK, sizeof(NAME_PAST_BLOCK)))`
+      * `Assert false (decode(NAME_INDEX_PAST, sizeof(NAME_INDEX_PAST)))`
+      * `Assert false (decode(VALUE_PAST_BLOCK, sizeof(VALUE_PAST_BLOCK)))`
+      * `Assert false (decode(PLAIN_CUT, sizeof(PLAIN_CUT)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_emit_that_refuses_stops_the_decode</b></summary>
+
+    * **Assertions**:
+      * `Assert false (decode(C2_4, sizeof(C2_4)))`
+      * `Assert false (decode(C2_1, sizeof(C2_1)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_field_past_the_scratch_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (decode(STATIC_NAME, sizeof(STATIC_NAME)))`
+      * `Assert false (decode(C2_4, sizeof(C2_4)))`
+      * `Assert true (decode(C2_1, sizeof(C2_1)))`
+      * `Assert false (decode(NEWEST, sizeof(NEWEST)))`
+      * `Assert false (decode(DYNAMIC_NAME, sizeof(DYNAMIC_NAME)))`
+      * `Assert true (decode(DYNAMIC_NAME_ABC, sizeof(DYNAMIC_NAME_ABC)))`
+      * `Assert equal string ("custom-key: abc\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_encoder_indexes_or_writes_a_literal</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(1u, encode(out, sizeof(out), ":method", "GET"));`
+      * `TEST_ASSERT_EQUAL_HEX8(0x82, out[0]);`
+      * `TEST_ASSERT_EQUAL_size_t(1u, encode(out, sizeof(out), ":status", "200"));`
+      * `TEST_ASSERT_EQUAL_HEX8(0x88, out[0]);`
+      * `Assert true (n > 2u)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x0F, out[0]); // index 31 is 15 and 16 in a 4 bit prefix`
+      * `TEST_ASSERT_EQUAL_HEX8(0x10, out[1]);`
+      * `Assert true (decode(out, n))`
+      * `Assert equal string ("content-type: text/plain\n", g_list)`
+      * `Assert true (n > 1u)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, out[0]); // a new name`
+      * `Assert true (decode(out, n))`
+      * `Assert equal string ("x-custom: on\n", g_list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_encoder_refuses_a_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, encode(out, 0u, "content-type", "text/plain"));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, encode(out, 1u, "x-custom", "on"));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, encode(out, 2u, "content-type", "text/plain"));`
   </details>
 
 </details>
