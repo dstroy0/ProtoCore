@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`7cd6a89`](https://github.com/dstroy0/ProtoCore/commit/7cd6a8920ff267dd5982ce2d06d64b1671bd3d24))
+- update CHANGELOG.md [skip ci] ([`3cab1ea`](https://github.com/dstroy0/ProtoCore/commit/3cab1eacdcbc6df996e52bd09a184c1eb50a2976))
 - update CHANGELOG.md [skip ci] ([`5bac7b1`](https://github.com/dstroy0/ProtoCore/commit/5bac7b1da4eed9501bacc0826e3f1e8c5a33da82))
 - update CHANGELOG.md [skip ci] ([`5c8441d`](https://github.com/dstroy0/ProtoCore/commit/5c8441d2e384333df8f03130b90289924e9a9128))
 - update CHANGELOG.md [skip ci] ([`b6f6682`](https://github.com/dstroy0/ProtoCore/commit/b6f6682819935cf80e081bac26dfb5cabcdfb814))
@@ -510,6 +512,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- LMS, HSS, XMSS and XMSS^MT signatures verify against the RFC and NIST vectors, and SHA-2 and SHA-3 add their other digests and a stream. ([`b0cd6e9`](https://github.com/dstroy0/ProtoCore/commit/b0cd6e98150c316c8f4c4a37f10cc7056ce39f93))
 - The check of the repo fails when the ini or the test CMake does not match the test matrix, and the ini matches it again. ([`8a65ffe`](https://github.com/dstroy0/ProtoCore/commit/8a65ffe09c160230e385a185e030f628e66bcf6b))
 - A new suite checks SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 vectors, on the software arm and on the accelerator arm. ([`c2762e7`](https://github.com/dstroy0/ProtoCore/commit/c2762e7443e26b7d8b5bc7dac3cce525fef7fe77))
 - A host twin of the SSH example echoes each channel, and the ssh peer asks for no terminal and ends its client after the echo. ([`058a609`](https://github.com/dstroy0/ProtoCore/commit/058a60986a39ea373df6d347a3db60f6d766194f))
@@ -986,6 +989,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6586131`](https://github.com/dstroy0/ProtoCore/commit/6586131fe177e95976e4fc6f686b54324a020b7e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bdd81a9`](https://github.com/dstroy0/ProtoCore/commit/bdd81a9c6c34546439bf4d410d31c13179ccee03))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e6451e3`](https://github.com/dstroy0/ProtoCore/commit/e6451e3a2ea0c10fd7ff85936d729864020b0853))
 - update the ESP32 build footprint table [skip ci] ([`33789af`](https://github.com/dstroy0/ProtoCore/commit/33789afe7b84b249ad9ca37d54955f10802ff27c))
