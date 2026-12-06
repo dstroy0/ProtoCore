@@ -10,6 +10,7 @@
 // come from sec 3.3 through 3.15 the same way, and the Curve25519 key exchange (Diffie-Hellman Group
 // Num 31, RFC 8031 sec 3) is checked against RFC 7748 sec 6.1's published X25519 test vector.
 
+#include "crypto/mac/hmac_sha256/hmac_sha256.h" // the PRF of the key schedule, recomputed here apart from the module
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
 
@@ -1126,4 +1127,395 @@ void test_rfc7296_stateless_cookie(void)
     TEST_ASSERT_EQUAL_HEX8(0x40, g_out[6]); // 16390 = 0x4006
     TEST_ASSERT_EQUAL_HEX8(0x06, g_out[7]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(cookie, g_out + 8, 33);
+}
+
+// ---------------------------------------------------------------------------
+// The exchange: IKE_SA_INIT then IKE_AUTH with a shared key (RFC 7296 sec 1.2)
+// ---------------------------------------------------------------------------
+
+// RFC 7748 sec 6.1: the private keys of Alice and Bob, their public keys, and the shared secret K. The initiator is
+// Alice and the responder is Bob. Thus g^ir of the exchange is K (RFC 8031 sec 3).
+static const uint8_t X_A_PRIV[32] = {0x77, 0x07, 0x6d, 0x0a, 0x73, 0x18, 0xa5, 0x7d, 0x3c, 0x16, 0xc1,
+                                     0x72, 0x51, 0xb2, 0x66, 0x45, 0xdf, 0x4c, 0x2f, 0x87, 0xeb, 0xc0,
+                                     0x99, 0x2a, 0xb1, 0x77, 0xfb, 0xa5, 0x1d, 0xb9, 0x2c, 0x2a};
+static const uint8_t X_A_PUB[32] = {0x85, 0x20, 0xf0, 0x09, 0x89, 0x30, 0xa7, 0x54, 0x74, 0x8b, 0x7d,
+                                    0xdc, 0xb4, 0x3e, 0xf7, 0x5a, 0x0d, 0xbf, 0x3a, 0x0d, 0x26, 0x38,
+                                    0x1a, 0xf4, 0xeb, 0xa4, 0xa9, 0x8e, 0xaa, 0x9b, 0x4e, 0x6a};
+static const uint8_t X_B_PRIV[32] = {0x5d, 0xab, 0x08, 0x7e, 0x62, 0x4a, 0x8a, 0x4b, 0x79, 0xe1, 0x7f,
+                                     0x8b, 0x83, 0x80, 0x0e, 0xe6, 0x6f, 0x3b, 0xb1, 0x29, 0x26, 0x18,
+                                     0xb6, 0xfd, 0x1c, 0x2f, 0x8b, 0x27, 0xff, 0x88, 0xe0, 0xeb};
+static const uint8_t X_B_PUB[32] = {0xde, 0x9e, 0xdb, 0x7d, 0x7b, 0x7d, 0xc1, 0xb4, 0xd3, 0x5b, 0x61,
+                                    0xc2, 0xec, 0xe4, 0x35, 0x37, 0x3f, 0x83, 0x43, 0xc8, 0x5b, 0x78,
+                                    0x67, 0x4d, 0xad, 0xfc, 0x7e, 0x14, 0x6f, 0x88, 0x2b, 0x4f};
+static const uint8_t X_K[32] = {0x4a, 0x5d, 0x9d, 0x5b, 0xa4, 0xce, 0x2d, 0xe1, 0x72, 0x8e, 0x3b,
+                                0xf4, 0x80, 0x35, 0x0f, 0x25, 0xe0, 0x7e, 0x21, 0xc9, 0x47, 0xd1,
+                                0x9e, 0x33, 0x76, 0xf0, 0x9b, 0x3c, 0x1e, 0x16, 0x17, 0x42};
+
+// The SPI of the responder, the nonces Ni and Nr, the shared key, the two identities and the two IVs of the exchange.
+static const uint8_t EX_SPI_R[8] = {0x5A, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+static const uint8_t EX_NI[32] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
+                                  0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
+                                  0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20};
+static const uint8_t EX_NR[32] = {0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB,
+                                  0xFC, 0xFD, 0xFE, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8,
+                                  0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xD1, 0xD2, 0xD3};
+static const uint8_t EX_PSK[] = "a shared key of the two peers";
+static const uint8_t EX_IDI[] = "initiator.example";
+static const uint8_t EX_IDR[] = "responder.example";
+static const uint8_t EX_IV_I[PROTOCORE_IKE_GCM_IV_LEN] = {0, 0, 0, 0, 0, 0, 0, 1};
+static const uint8_t EX_IV_R[PROTOCORE_IKE_GCM_IV_LEN] = {0, 0, 0, 0, 0, 0, 0, 2};
+
+// ENCR_AES_GCM_16 with a 256-bit key, PRF_HMAC_SHA2_256, and Group Num 31. An AEAD cipher has no integrity transform
+// (RFC 5282 sec 8).
+static const IkeSuite EX_SUITE = {
+    .encr = IKE_ENCR_AES_GCM_16, .encr_keylen = 256, .prf = IKE_PRF_HMAC_SHA2_256, .integ = 0, .dh = IKE_DH_CURVE25519};
+static const IkeTransform EX_TRANSFORMS[3] = {
+    {.type = IKE_TRANSFORM_ENCR, .id = IKE_ENCR_AES_GCM_16, .key_length = 256},
+    {.type = IKE_TRANSFORM_PRF, .id = IKE_PRF_HMAC_SHA2_256, .key_length = -1},
+    {.type = IKE_TRANSFORM_DH, .id = IKE_DH_CURVE25519, .key_length = -1},
+};
+
+// The two ends, and the four messages of the exchange.
+static IkeHandshake ex_init;
+static IkeHandshake ex_resp;
+static uint8_t ex_msg1[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg2[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg3[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg4[PROTOCORE_IKE_MSG_MAX];
+static size_t ex_len1;
+static size_t ex_len2;
+static size_t ex_len3;
+static size_t ex_len4;
+
+// The operands that both roles share: the suite, its transforms, and the scratch region.
+static void ex_common(void)
+{
+    IkeV.work = g_work;
+    IkeV.keymat.suite = &EX_SUITE;
+    IkeV.prop.transforms = EX_TRANSFORMS;
+    IkeV.prop.num_transforms = 3;
+    IkeV.id.id_type = IKE_ID_FQDN;
+}
+
+// Message 1, from the initiator: HDR, SAi1, KEi, Ni.
+static void ex_initiator_start(void)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.sess.our_spi = SPI_I;
+    IkeV.sess.our_nonce = EX_NI;
+    IkeV.sess.our_nonce_len = sizeof(EX_NI);
+    IkeV.ke.our_priv = X_A_PRIV;
+    IkeV.ke.our_pub = X_A_PUB;
+    IkeV.out.buf = ex_msg1;
+    IkeV.out.cap = sizeof(ex_msg1);
+    Ike.initiator_start(ikev2_work);
+    ex_len1 = IkeV.n;
+}
+
+// Message 2, from the responder: HDR, SAr1, KEr, Nr.
+static void ex_responder_on_sa_init(const uint8_t *req, size_t len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_resp;
+    IkeV.wire.msg = req;
+    IkeV.wire.len = len;
+    IkeV.sess.our_spi = EX_SPI_R;
+    IkeV.sess.our_nonce = EX_NR;
+    IkeV.sess.our_nonce_len = sizeof(EX_NR);
+    IkeV.ke.our_priv = X_B_PRIV;
+    IkeV.ke.our_pub = X_B_PUB;
+    IkeV.out.buf = ex_msg2;
+    IkeV.out.cap = sizeof(ex_msg2);
+    Ike.responder_on_sa_init(ikev2_work);
+    ex_len2 = IkeV.n;
+}
+
+static embed_bool ex_initiator_on_sa_init(const uint8_t *resp, size_t len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.wire.msg = resp;
+    IkeV.wire.len = len;
+    Ike.initiator_on_sa_init(ikev2_work);
+    return IkeV.ok;
+}
+
+// Message 3, from the initiator: HDR, SK {IDi, AUTH}, under @p psk.
+static void ex_initiator_auth(const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.pl.data = EX_IDI;
+    IkeV.pl.data_len = sizeof(EX_IDI) - 1u;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    IkeV.sk.iv = EX_IV_I;
+    IkeV.out.buf = ex_msg3;
+    IkeV.out.cap = sizeof(ex_msg3);
+    Ike.initiator_build_auth_psk(ikev2_work);
+    ex_len3 = IkeV.n;
+}
+
+// Message 4, from the responder: HDR, SK {IDr, AUTH}, under @p psk.
+static void ex_responder_on_auth(const uint8_t *req, size_t len, const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_resp;
+    IkeV.wire.msg = req;
+    IkeV.wire.len = len;
+    IkeV.pl.data = EX_IDR;
+    IkeV.pl.data_len = sizeof(EX_IDR) - 1u;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    IkeV.sk.iv = EX_IV_R;
+    IkeV.out.buf = ex_msg4;
+    IkeV.out.cap = sizeof(ex_msg4);
+    Ike.responder_on_auth_psk(ikev2_work);
+    ex_len4 = IkeV.n;
+}
+
+static embed_bool ex_initiator_on_auth(const uint8_t *resp, size_t len, const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.wire.msg = resp;
+    IkeV.wire.len = len;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    Ike.initiator_on_auth_psk(ikev2_work);
+    return IkeV.ok;
+}
+
+// Runs IKE_SA_INIT to the end on both sides.
+static void ex_sa_init(void)
+{
+    ex_initiator_start();
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len1);
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len2);
+    TEST_ASSERT_TRUE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+}
+
+// RFC 7296 sec 2.13: prf+ (K,S) = T1 | T2 | T3 | ..., where T1 = prf (K, S | 0x01) and Tn = prf (K, Tn-1 | S | n). This
+// copy uses the HMAC-SHA-256 module alone, and not the key schedule of the IKEv2 module.
+static void ex_prf_plus(const uint8_t *key, size_t key_len, const uint8_t *seed, size_t seed_len, uint8_t *out,
+                        size_t out_len)
+{
+    uint8_t block[PROTOCORE_HMAC_SHA256_LEN + 128u + 1u];
+    uint8_t t[PROTOCORE_HMAC_SHA256_LEN];
+    size_t done = 0u;
+    for (uint8_t n = 1u; done < out_len; n++)
+    {
+        size_t at = 0u;
+        if (n > 1u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = t, .bytes = sizeof(t));
+            at = sizeof(t);
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block + at, .src = seed, .bytes = seed_len);
+        at += seed_len;
+        block[at] = n;
+        at++;
+        HmacSha256.mac(g_work, key, key_len, block, at, t);
+        size_t take = out_len - done;
+        if (take > sizeof(t))
+        {
+            take = sizeof(t);
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + done, .src = t, .bytes = take);
+        done += take;
+    }
+}
+
+// RFC 7296 sec 2.14: SKEYSEED = prf(Ni | Nr, g^ir), and {SK_d | SK_ai | SK_ar | SK_ei | SK_er | SK_pi | SK_pr} =
+// prf+ (SKEYSEED, Ni | Nr | SPIi | SPIr). The AEAD has no integrity keys, and each SK_e carries a 4-octet salt (RFC
+// 5282 sec 7.1). Thus the stream is 32 + 0 + 0 + 36 + 36 + 32 + 32 octets.
+#define EX_STREAM_LEN (32u + 36u + 36u + 32u + 32u)
+static void ex_expected_stream(uint8_t *stream)
+{
+    uint8_t nonces[64];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces + 32, .src = EX_NR, .bytes = 32u);
+    uint8_t skeyseed[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, nonces, sizeof(nonces), X_K, sizeof(X_K), skeyseed);
+    uint8_t seed[80];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = nonces, .bytes = 64u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = SPI_I, .bytes = 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 72, .src = EX_SPI_R, .bytes = 8u);
+    ex_prf_plus(skeyseed, sizeof(skeyseed), seed, sizeof(seed), stream, EX_STREAM_LEN);
+}
+
+// RFC 7296 sec 2.15: AUTH = prf( prf(Shared Secret, "Key Pad for IKEv2"), <SignedOctets>), where SignedOctets =
+// RealMessage | Nonce of the peer | prf(SK_p, RestOfIDPayload).
+static void ex_expected_auth(const uint8_t *real, size_t real_len, const uint8_t *nonce, const uint8_t *sk_p,
+                             const uint8_t *id_body, size_t id_body_len, uint8_t *auth)
+{
+    static const uint8_t pad[] = "Key Pad for IKEv2";
+    uint8_t keypad[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, EX_PSK, sizeof(EX_PSK) - 1u, pad, sizeof(pad) - 1u, keypad);
+    uint8_t macid[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, sk_p, 32u, id_body, id_body_len, macid);
+    static uint8_t signed_octets[PROTOCORE_IKE_MSG_MAX + 64u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets, .src = real, .bytes = real_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len, .src = nonce, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len + 32u, .src = macid, .bytes = sizeof(macid));
+    HmacSha256.mac(g_work, keypad, sizeof(keypad), signed_octets, real_len + 64u, auth);
+}
+
+// RFC 7296 sec 1.2 and sec 2.14: after IKE_SA_INIT both ends hold the same seven keys, in the order and at the lengths
+// of sec 2.14. Each key matches a schedule recomputed here from the RFC 7748 secret and HMAC-SHA-256.
+void test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends(void)
+{
+    ex_sa_init();
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_init.state);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_resp.state);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_init.sa.resp_spi, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SPI_I, ex_resp.sa.init_spi, 8);
+
+    // Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.
+    static const uint8_t zero[8] = {0};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, ex_msg1 + 8, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_msg2 + 8, 8);
+    // Sec 3.1: Exchange Type 34, the I flag on the request and the R flag on the response, Message ID zero.
+    TEST_ASSERT_EQUAL_HEX8(34, ex_msg1[18]);
+    TEST_ASSERT_EQUAL_HEX8(0x08, ex_msg1[19]);
+    TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg2[19] & 0x20);
+
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_expected_stream(stream);
+    const IkeKeyMaterial *const k = &ex_init.sa.keys;
+    TEST_ASSERT_EQUAL_size_t(32u, k->sk_d_len);
+    TEST_ASSERT_EQUAL_size_t(0u, k->sk_a_len);
+    TEST_ASSERT_EQUAL_size_t(36u, k->sk_e_len);
+    TEST_ASSERT_EQUAL_size_t(32u, k->sk_p_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, k->sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, k->sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, k->sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, k->sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, k->sk_pr, 32);
+
+    const IkeKeyMaterial *const r = &ex_resp.sa.keys;
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_d, r->sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_ei, r->sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_er, r->sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pi, r->sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pr, r->sk_pr, 32);
+}
+
+// RFC 7296 sec 1.2: IKE_AUTH with a shared key brings both ends to an established IKE SA. The AUTH payload of the
+// initiator is the value of sec 2.15, recomputed here. The message decrypts under SK_ei with its salt (RFC 5282 sec 4).
+void test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_AUTH_SENT, ex_init.state);
+    // Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.
+    TEST_ASSERT_EQUAL_HEX8(35, ex_msg3[18]);
+    TEST_ASSERT_EQUAL_HEX8(1, ex_msg3[23]);
+
+    // Decrypt a copy with the keys of the recomputed schedule. The chain is IDi, then AUTH.
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_expected_stream(stream);
+    static uint8_t copy[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = ex_msg3, .bytes = ex_len3);
+    IkeV.sk.msg = copy;
+    IkeV.sk.msg_len = ex_len3;
+    IkeV.sk.key = stream + 32;
+    IkeV.sk.salt = stream + 32 + PROTOCORE_IKE_AEAD_KEY_LEN;
+    Ike.auth_msg_open(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_EQUAL_INT(IKE_PL_IDI, IkeV.opened.first_inner_type);
+    const uint8_t *const inner = IkeV.opened.inner;
+    const size_t idi_len = 4u + 4u + (sizeof(EX_IDI) - 1u);
+    TEST_ASSERT_EQUAL_size_t(idi_len + 4u + 4u + 32u, IkeV.opened.inner_len);
+    TEST_ASSERT_EQUAL_HEX8(IKE_ID_FQDN, inner[4]);
+    TEST_ASSERT_EQUAL_MEMORY(EX_IDI, inner + 8, sizeof(EX_IDI) - 1u);
+    TEST_ASSERT_EQUAL_HEX8(IKE_AUTH_PSK, inner[idi_len + 4]);
+    uint8_t auth[32];
+    ex_expected_auth(ex_msg1, ex_len1, EX_NR, stream + 104, inner + 4, idi_len - 4u, auth);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(auth, inner + idi_len + 8, 32);
+
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len4);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
+    TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg4[19] & 0x20);
+
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
+}
+
+// RFC 7296 sec 2.15: a responder that holds a different shared key computes a different AUTH. It refuses the
+// initiator, and sends no response.
+void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder(void)
+{
+    static const uint8_t other[] = "not the shared key";
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, other, sizeof(other) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+}
+
+// The initiator checks the AUTH of the responder the same way. A response under a different key fails it.
+void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator(void)
+{
+    static const uint8_t other[] = "not the shared key";
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, ex_len4, other, sizeof(other) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+}
+
+// RFC 5282 sec 5.1: the ICV covers the header, the Encrypted payload header, the IV and the ciphertext. A change of
+// one bit anywhere in the message fails the open, and the responder refuses it.
+void test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    static const size_t at[4] = {20u, 32u, 40u, 0u};
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        const size_t where = at[i] == 0u ? ex_len3 - 1u : at[i];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = ex_msg3, .bytes = ex_len3);
+        bad[where] = (uint8_t)(bad[where] ^ 0x01u);
+        ex_resp.state = IKE_ST_SA_INIT_DONE;
+        ex_responder_on_auth(bad, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+        TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
+        TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+    }
+}
+
+// RFC 7296 sec 2.6 and sec 3.1: the response echoes the SPI of the initiator and carries the R flag. A response with
+// another SPI fails the initiator. A request with the R flag is not a request, and the responder sends nothing.
+void test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction(void)
+{
+    ex_initiator_start();
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = ex_msg2, .bytes = ex_len2);
+    bad[0] = (uint8_t)(bad[0] ^ 0xFFu);
+    TEST_ASSERT_FALSE(ex_initiator_on_sa_init(bad, ex_len2));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+
+    ex_responder_on_sa_init(ex_msg2, ex_len2);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len2);
+}
+
+// Each step runs only in its own state. IKE_AUTH before IKE_SA_INIT ends builds nothing, and a second IKE_SA_INIT
+// response to an initiator that has moved on is refused.
+void test_rfc7296_a_step_out_of_order_does_nothing(void)
+{
+    ex_initiator_start();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len3);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_SENT, ex_init.state);
+
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    TEST_ASSERT_TRUE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+    TEST_ASSERT_FALSE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_init.state);
 }
