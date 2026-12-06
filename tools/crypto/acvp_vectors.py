@@ -23,7 +23,8 @@ of the seed with sk. A key check with no seed checks the parts of sk, and gives 
 
     python -I tools/crypto/acvp_vectors.py [--offline]
 
-This tool uses the standard library alone. Run it with -I. Then no file of the downloads can come in as a module.
+This tool uses the standard library and the curl program alone. Run it with -I. Then no file of the downloads can come
+in as a module.
 """
 
 import argparse
@@ -33,8 +34,8 @@ import hashlib
 import json
 import os
 import struct
+import subprocess
 import sys
-import urllib.request
 import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -116,8 +117,8 @@ def pinned(url, digest, path, offline):
             return data
     if offline:
         sys.exit(f"acvp_vectors: {path} is missing or wrong, and --offline forbids the download")
-    with urllib.request.urlopen(url, timeout=120) as response:
-        data = response.read()
+    # csrc.nist.gov refuses urllib with 403, and gives the archive to curl. The SHA-256 below checks the octets.
+    data = subprocess.run(["curl", "-sSfL", "--max-time", "300", url], capture_output=True, check=True).stdout
     found = hashlib.sha256(data).hexdigest()
     if found != digest:
         sys.exit(f"acvp_vectors: {url} has SHA-256 {found}, and this tool pins {digest}")
