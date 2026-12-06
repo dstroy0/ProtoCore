@@ -1046,7 +1046,7 @@
       ]
     },
     "native_dashboard": {
-      "desc": "Dashboard widget-table JSON serializers (server/web/dashboard core). Pure logic;\nthe route/SSE wiring (dashboard_routes.c) is excluded so this tests on the\nhost without the server.",
+      "desc": "Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard).\nIts routes run through the host server: the page, the layout, the SSE stream and\nthe RFC 6455 control socket.",
       "flags": [
         "-DPROTOCORE_ENABLE_DASHBOARD=1",
         "-DPROTOCORE_ENABLE_SSE=1"

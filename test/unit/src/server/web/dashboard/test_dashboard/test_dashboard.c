@@ -14,8 +14,16 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/sse/sse.h"
+#include "network_drivers/presentation/http/websocket/websocket.h"
+#include "network_drivers/transport/tcp/common/common.h"
+#include "network_drivers/transport/tcp/tcp.h"
+#include "protocore.h"
+#include "server/core/worker/worker.h"
 #include "server/web/dashboard/dashboard.h"
 
+#include "rx_feed.h"
 #include <unity.h>
 
 static const protocore_widget WIDGETS[] = {
@@ -489,4 +497,308 @@ void test_a_short_buffer_fails_closed(void)
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", tiny);
+
+    // Room for no more than the terminator: the opening bracket or brace does not fit.
+    DashboardV.layout_json_args.out = tiny;
+    DashboardV.layout_json_args.cap = 1u;
+    Dashboard.layout_json(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
+    DashboardV.values_json_args.out = tiny;
+    DashboardV.values_json_args.cap = 1u;
+    Dashboard.values_json(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
+
+    // The values document one octet short: each pair fits, and the closing brace does not.
+    DashboardV.values_json_args.out = full;
+    DashboardV.values_json_args.cap = (uint32_t)sizeof(full);
+    Dashboard.values_json(protocore_dashboard_span());
+    n = DashboardV.value;
+    TEST_ASSERT_TRUE(n > 0);
+    DashboardV.values_json_args.out = tight;
+    DashboardV.values_json_args.cap = (uint32_t)n;
+    Dashboard.values_json(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
+    TEST_ASSERT_EQUAL_STRING("", tight);
+}
+
+// RFC 8259 sec 4: a name separator follows each member name. A "k" with no ':' after it is not a member name.
+void test_a_member_name_with_no_separator_is_refused(void)
+{
+    char key[16];
+    float v = 0.0f;
+    DashboardV.parse_control_args.msg = "{\"k\" \"fan\",\"v\":1}";
+    DashboardV.parse_control_args.key_out = key;
+    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.value_out = &v;
+    Dashboard.parse_control(protocore_dashboard_span());
+    TEST_ASSERT_FALSE(DashboardV.ok);
+    TEST_ASSERT_EQUAL_STRING("", key);
+}
+
+// ---- the routes of the dashboard, through the server ----
+//
+// begin() registers four routes. Each case below sends a request into the receive ring of connection 0, and reads the
+// octets that the server writes back.
+
+// Make each connection of the pool a free HTTP connection, and clear the route table.
+static void server_reset(void)
+{
+    protocore_server_reset();
+    for (int i = 0; i < MAX_CONNS; i++)
+    {
+        conn_pool[i] = (TcpConn){0};
+        conn_pool[i].id = (uint8_t)i;
+        EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[i].state,
+                   .value = CONN_ACTIVE);
+        conn_pool[i].proto = PROTO_HTTP;
+        conn_pool[i].pcb = protocore_net_host_pcb();
+        HttpConnV.slot = i;
+        HttpConn.conn_open(protocore_http_conn_span());
+    }
+    Ws.init(protocore_ws_span());
+    Sse.init(protocore_sse_span());
+    tcp_capture_reset();
+}
+
+// Register the dashboard under @p path with the two widgets of WIDGETS.
+static void begin_at(const char *path)
+{
+    DashboardV.begin_args.path = path;
+    DashboardV.begin_args.widgets = WIDGETS;
+    DashboardV.begin_args.count = (uint8_t)NW;
+    Dashboard.begin(protocore_dashboard_span());
+}
+
+// Send the request @p text on connection @p slot, and give the octets that the server writes back. A connection that
+// holds a stream or a response in flight takes no new request. Thus each request of a case has its own connection.
+static const char *request_on(uint8_t slot, const char *text)
+{
+    tcp_capture_reset();
+    push_str(slot, text);
+    HttpConnV.slot = slot;
+    HttpConn.parse(protocore_http_conn_span());
+    handle();
+    return tcp_captured();
+}
+
+// Send the request @p text on connection 0.
+static const char *request(const char *text)
+{
+    return request_on(0u, text);
+}
+
+// True when the octets that the server wrote hold @p text.
+static embed_bool sent(const char *text)
+{
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                      .other = text, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE) != NULL;
+}
+
+// The mask key of the example frames of RFC 6455 sec 5.7.
+static const uint8_t MASK[4] = {0x37u, 0xfau, 0x21u, 0x3du};
+
+// Write a single-frame masked text message of @p text into @p frame with the mask key of RFC 6455 sec 5.7, and give
+// the count of octets. The text has fewer than 126 octets (RFC 6455 sec 5.2).
+static size_t masked_text_frame(const char *text, uint8_t *frame)
+{
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = 125u);
+    frame[0] = 0x81u;
+    frame[1] = (uint8_t)(0x80u | n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (sizeof(MASK)));
+    for (size_t i = 0; i < n; i++)
+    {
+        frame[6 + i] = (uint8_t)((uint8_t)text[i] ^ MASK[i % 4u]);
+    }
+    return 6u + n;
+}
+
+// RFC 6455 sec 5.7 prints the frame of "Hello" with this mask key. The helper gives the same octets.
+void test_the_frame_helper_gives_the_rfc6455_example(void)
+{
+    static const uint8_t HELLO[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
+    uint8_t frame[16];
+    TEST_ASSERT_EQUAL_UINT(sizeof(HELLO), masked_text_frame("Hello", frame));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(HELLO, frame, sizeof(HELLO));
+}
+
+// With no path, begin() serves the page at /dashboard and the layout at /dashboard/layout. The layout is the RFC 8259
+// array of the widget table. The connections share one host pcb. Thus the server starts again before the second
+// request.
+void test_begin_serves_the_page_and_the_layout(void)
+{
+    server_reset();
+    begin_at(NULL);
+    request("GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("200 OK"));
+    TEST_ASSERT_TRUE(sent("application/json"));
+    TEST_ASSERT_TRUE(sent("[{\"type\":\"gauge\",\"label\":\"Temperature\",\"key\":\"temp\""));
+    server_reset();
+    begin_at(NULL);
+    request("GET /dashboard HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("200 OK"));
+    TEST_ASSERT_TRUE(sent("text/html"));
+    tcp_capture_disable();
+}
+
+// The W3C Server-Sent Events stream at <path>/stream. A new subscriber gets the current readings as a seed. Each
+// publish sends the readings again as one data field.
+void test_the_stream_sends_a_seed_and_each_publish(void)
+{
+    server_reset();
+    begin_at("/panel");
+    request("GET /panel/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("text/event-stream"));
+    TEST_ASSERT_TRUE(sent("data: {\"temp\":0,\"up\":0}"));
+
+    DashboardV.set_args.key = "temp";
+    DashboardV.set_args.value = 21.5f;
+    Dashboard.set(protocore_dashboard_span());
+    TEST_ASSERT_TRUE(DashboardV.ok);
+    tcp_capture_reset();
+    Dashboard.publish(protocore_dashboard_span());
+    TEST_ASSERT_TRUE(sent("data: {\"temp\":21.5,\"up\":0}"));
+    tcp_capture_disable();
+}
+
+// RFC 6455 sec 4.2.2: the upgrade at <path>/ws answers 101 with the accept value of the sec 1.3 example key. Then a
+// text frame of {"k":...,"v":...} reaches the control callback.
+void test_a_control_frame_reaches_the_callback(void)
+{
+    server_reset();
+    DashboardV.on_control_args.cb = on_control;
+    Dashboard.on_control(protocore_dashboard_span());
+    begin_at("/panel");
+    request("GET /panel/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("101"));
+    TEST_ASSERT_TRUE(sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
+
+    uint8_t frame[64];
+    const size_t n = masked_text_frame("{\"k\":\"fan\",\"v\":0.5}", frame);
+    push_bytes(0, frame, n);
+    handle();
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+    TEST_ASSERT_EQUAL_STRING("fan", g_key);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, g_value);
+
+    // RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.
+    static const uint8_t CLOSE[] = {0x88, 0x80, 0x37, 0xfa, 0x21, 0x3d};
+    push_bytes(0, CLOSE, sizeof(CLOSE));
+    handle();
+    WsV.slot = 0;
+    Ws.find(protocore_ws_span());
+    TEST_ASSERT_NULL(WsV.found);
+    tcp_capture_disable();
+}
+
+// A base path whose route paths do not fit MAX_PATH_LEN registers no route, and the dashboard stays not started. Then
+// a publish sends nothing.
+void test_a_base_path_too_long_registers_nothing(void)
+{
+    server_reset();
+    char path[MAX_PATH_LEN];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (uint8_t)('p'), .bytes = (sizeof(path) - 1u));
+    path[0] = '/';
+    path[sizeof(path) - 1u] = '\0';
+    const uint8_t before = HttpRoutes.count(protocore_http_route_span());
+    begin_at(path);
+    TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));
+    tcp_capture_reset();
+    Dashboard.publish(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
+    tcp_capture_disable();
+}
+
+// A layout larger than PROTOCORE_DASHBOARD_JSON_BUF answers 500 (RFC 9110 sec 15.6.1), and not a 200 with half an
+// array.
+void test_a_layout_past_its_buffer_answers_500(void)
+{
+    static const char LABEL[] = "a label of forty octets for each widget.";
+    static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS];
+    for (size_t i = 0; i < PROTOCORE_DASHBOARD_MAX_WIDGETS; i++)
+    {
+        many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, "k", 0.0f, 0.0f, ""};
+    }
+    server_reset();
+    DashboardV.begin_args.path = NULL;
+    DashboardV.begin_args.widgets = many;
+    DashboardV.begin_args.count = PROTOCORE_DASHBOARD_MAX_WIDGETS;
+    Dashboard.begin(protocore_dashboard_span());
+    request("GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("500"));
+    tcp_capture_disable();
+}
+
+// The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
+// bisection goes back at once.
+static size_t plain_room(void)
+{
+    size_t lo = 0;
+    size_t hi = protocore_plain_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// A plaintext cellblock with no room for a cell of the dashboard fails closed. The layout route answers 503 (RFC 9110
+// sec 15.6.4). A publish, a control message and a begin() do nothing.
+void test_a_full_pool_fails_closed(void)
+{
+    server_reset();
+    DashboardV.on_control_args.cb = on_control;
+    Dashboard.on_control(protocore_dashboard_span());
+    begin_at(NULL);
+    request("GET /dashboard/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
+
+    void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    tcp_capture_reset();
+    Dashboard.publish(protocore_dashboard_span());
+    const size_t published = tcp_captured_len();
+    DashboardV.dispatch_control_args.msg = "{\"k\":\"fan\",\"v\":1}";
+    Dashboard.dispatch_control(protocore_dashboard_span());
+    const embed_bool dispatched = DashboardV.ok;
+    const uint8_t before = HttpRoutes.count(protocore_http_route_span());
+    begin_at("/again");
+    const uint8_t after = HttpRoutes.count(protocore_http_route_span());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_EQUAL_UINT(0u, published);
+    TEST_ASSERT_FALSE(dispatched);
+    TEST_ASSERT_EQUAL_INT(0, g_calls);
+    TEST_ASSERT_EQUAL_UINT8(before, after);
+
+    begin_at(NULL);
+    void *const most = protocore_plain_guard()->temporary_buf_alloc(plain_room() - (PROTOCORE_DASHBOARD_JSON_BUF - 64u),
+                                                                    protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(most);
+    request_on(1u, "GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
+    const embed_bool unavailable = sent("503");
+    protocore_plain_guard()->buf_release(most, protocore_plain_owner());
+    TEST_ASSERT_TRUE(unavailable);
+
+    // A new subscriber with no room for the seed gets the stream and no seed.
+    server_reset();
+    begin_at(NULL);
+    void *const nearly = protocore_plain_guard()->temporary_buf_alloc(
+        plain_room() - (PROTOCORE_DASHBOARD_JSON_BUF - 64u), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(nearly);
+    request("GET /dashboard/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
+    const embed_bool streamed = sent("text/event-stream");
+    const embed_bool seeded = sent("data:");
+    protocore_plain_guard()->buf_release(nearly, protocore_plain_owner());
+    TEST_ASSERT_TRUE(streamed);
+    TEST_ASSERT_FALSE(seeded);
+    tcp_capture_disable();
 }
