@@ -1933,14 +1933,14 @@ workflow makes this table again from `docs/footprints.json`.
 | `SIMATIC` | `L7-Application/SimaticSerial` | 882,988 | 69,460 |
 | `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 883,056 | 67,940 |
 | `CBOR` | `L6-Presentation/Cbor` | 883,108 | 67,324 |
-| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,212 | 68,132 |
+| `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,160 | 68,676 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 883,348 | 67,380 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,408 | 67,348 |
+| `DIAG` | `L7-Application/Diagnostics` | 883,560 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 883,584 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 883,916 | 73,820 |
 | `JSON` | `L6-Presentation/Json` | 884,068 | 67,460 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,284 | 67,324 |
-| `DIAG` | `Foundation/Configuration` | 885,164 | 73,524 |
 | `OTA` | `L7-Application/OTA` | 886,152 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 886,876 | 73,004 |
@@ -1952,9 +1952,9 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 890,084 | 77,116 |
 | `AUTH` | `L6-Presentation/DigestAuth` | 891,468 | 70,580 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 891,524 | 75,868 |
-| `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 891,920 | 75,188 |
 | `NTP+UDP` | `L7-Application/SNTP` | 892,664 | 75,900 |
 | `DNS_RESOLVER+UDP` | `L7-Application/DnsResolver` | 892,860 | 76,316 |
+| `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 892,956 | 75,572 |
 | `core/Sysadmin` | `Foundation/Sysadmin` | 893,244 | 67,260 |
 | `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 893,480 | 71,868 |
 | `MDNS+UDP` | `L7-Application/mDNS` | 894,568 | 77,916 |
@@ -1965,7 +1965,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `RELAY+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/PortForward` | 897,952 | 112,156 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 898,120 | 88,700 |
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 898,408 | 72,476 |
-| `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 898,848 | 79,164 |
+| `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 898,856 | 79,164 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 900,544 | 98,588 |
 | `OIDC` | `L7-Application/OidcAuth` | 902,432 | 81,228 |
 | `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 904,136 | 102,332 |
@@ -2000,7 +2000,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSH` | 965,312 | 93,844 |
+| `SSH` | `L5-Session/SSHHostKey` | 965,400 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 966,906 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
