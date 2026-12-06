@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5842 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5852 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -31883,7 +31883,7 @@ A full directory of all **5842 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_modbus (14 tests)</b></summary>
+<summary><b>test_modbus (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_map_published_pdu_examples</b> &mdash; <i>section 6.1, "read discrete outputs 20-38": start 0013h, quantity 0013h.</i></summary>
@@ -32070,6 +32070,142 @@ A full directory of all **5842 test cases**, in **365** test suite directories. 
       * `Assert equal uint (0u, ModbusV.n)`
       * `Assert equal uint (0u, ModbusV.n)`
       * `TEST_ASSERT_EQUAL_HEX16(0xABCD, ModbusV.value); // executed all the same`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rtu_refuses_a_short_frame_or_a_short_buffer</b> &mdash; <i>An echo of FC6 needs 5 bytes, and a buffer of 7 leaves 4 after the address and the CRC.</i></summary>
+
+    * **Objective**: An echo of FC6 needs 5 bytes, and a buffer of 7 leaves 4 after the address and the CRC.
+    * **Assertions**:
+      * `Assert equal uint (0u, ModbusV.n)`
+      * `Assert equal uint (0u, ModbusV.n)`
+      * `Assert equal uint (0u, ModbusV.n)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000, ModbusV.value);`
+      * `Assert equal uint (8u, ModbusV.n)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x5678, ModbusV.value);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_pdu_is_an_illegal_data_value</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, run_pdu(pdu, (size_t)CASES[i].min_len - 1u, &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8((uint8_t)(CASES[i].fc | 0x80u), rsp[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_single_write_past_the_table_is_an_illegal_address</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, run_pdu(COIL, sizeof(COIL), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+      * `Assert equal uint (2u, run_pdu(REG, sizeof(REG), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+      * `Assert equal uint (2u, run_pdu(MASK, sizeof(MASK), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_multiple_write_past_the_table_is_an_illegal_address</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, run_pdu(COILS, sizeof(COILS), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+      * `Assert equal uint (2u, run_pdu(REGS, sizeof(REGS), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+      * `Assert equal uint (2u, run_pdu(rw, sizeof(rw), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);`
+      * `Assert equal uint (2u, run_pdu(rw, sizeof(rw), &rsp))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_input_getters_read_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ModbusV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x4321, ModbusV.value);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_write_callback_reports_the_other_writes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (5u, run_pdu(REG, sizeof(REG), NULL))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_SINGLE_REG, g_cb_fc);`
+      * `TEST_ASSERT_EQUAL_UINT16(7, g_cb_start);`
+      * `TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);`
+      * `Assert equal uint (5u, run_pdu(COILS, sizeof(COILS), NULL))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_MULTIPLE_COILS, g_cb_fc);`
+      * `TEST_ASSERT_EQUAL_UINT16(16, g_cb_start);`
+      * `TEST_ASSERT_EQUAL_UINT16(10, g_cb_count);`
+      * `Assert equal uint (7u, run_pdu(MASK, sizeof(MASK), NULL))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_MASK_WRITE_REG, g_cb_fc);`
+      * `TEST_ASSERT_EQUAL_UINT16(4, g_cb_start);`
+      * `TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);`
+      * `Assert equal uint (4u, run_pdu(RW, 12u, NULL))`
+      * `TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_READ_WRITE_MULTIPLE_REGS, g_cb_fc);`
+      * `TEST_ASSERT_EQUAL_UINT16(14, g_cb_start);`
+      * `TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);`
+      * `Assert equal int (4, g_cb_hits)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_response_that_does_not_fit_changes_no_state</b> &mdash; <i>1 byte for the PDU holds not even an exception.</i></summary>
+
+    * **Objective**: 1 byte for the PDU holds not even an exception.
+    * **Assertions**:
+      * `Assert equal uint (0u, run_cap(BAD_FC, sizeof(BAD_FC), 8u))`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA5, g_resp[8]);`
+      * `Assert equal uint (9u, run_cap(BAD_FC, sizeof(BAD_FC), 9u))`
+      * `Assert equal uint (0u, run_cap(READ_COIL, sizeof(READ_COIL), 9u))`
+      * `Assert equal uint (0u, run_cap(READ_REG, sizeof(READ_REG), 10u))`
+      * `Assert equal uint (0u, run_cap(COIL, sizeof(COIL), 11u))`
+      * `Assert false (ModbusV.ok)`
+      * `Assert equal uint (0u, run_cap(REG, sizeof(REG), 11u))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(5));`
+      * `Assert equal uint (0u, run_cap(COILS, sizeof(COILS), 11u))`
+      * `Assert false (ModbusV.ok)`
+      * `Assert equal uint (0u, run_cap(REGS, sizeof(REGS), 11u))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(6));`
+      * `Assert equal uint (0u, run_cap(MASK, sizeof(MASK), 13u))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(8));`
+      * `Assert equal uint (0u, run_cap(RW, sizeof(RW), 12u))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(9));`
+      * `Assert equal int (0, g_cb_hits)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_modbus_tcp_answers_each_request_of_a_segment</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(conn, g_wire, n));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(WANT), tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, protocore_net_host_tx, sizeof(WANT));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_modbus_tcp_waits_for_the_rest_of_a_request</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(5u, host_peer_send(conn, g_wire, 5u)); // less than the MBAP header`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_size_t(4u, host_peer_send(conn, &g_wire[5], 4u)); // the header, but not the whole PDU`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_size_t(n - 9u, host_peer_send(conn, &g_wire[9], n - 9u));`
+      * `TEST_ASSERT_EQUAL_size_t(11u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_HEX8(0x03, protocore_net_host_tx[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x03, protocore_net_host_tx[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_modbus_tcp_closes_a_connection_that_is_not_modbus</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(NOT_MODBUS), host_peer_send(conn, NOT_MODBUS, sizeof(NOT_MODBUS)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `Assert true (host_peer_fin_seen(conn))`
   </details>
 
 </details>
