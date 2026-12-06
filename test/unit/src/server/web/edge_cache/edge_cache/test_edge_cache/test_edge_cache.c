@@ -1123,6 +1123,21 @@ void test_store_purge_by_key_and_by_path_prefix(void)
     TEST_ASSERT_EQUAL_UINT32(3u, g_store.stats.purges);
 }
 
+// A lookup that misses gives no entry, and the proxy sends that result to both tests. An entry that is not there is
+// not fresh and has no validator. Thus the proxy fetches the object in full (RFC 9111 sec 4).
+void test_an_absent_entry_is_not_fresh_and_has_no_validator(void)
+{
+    EdgeCacheV.ok = EMBED_TRUE;
+    EdgeCacheV.entry_fresh_args.e = NULL;
+    EdgeCacheV.entry_fresh_args.now_ms = 1000u;
+    EdgeCache.entry_fresh(edge_cache_work);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+    EdgeCacheV.ok = EMBED_TRUE;
+    EdgeCacheV.entry_has_validator_args.e = NULL;
+    EdgeCache.entry_has_validator(edge_cache_work);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+}
+
 // RFC 9111 sec 4.3 lets a cache use a stale response again after a validation against the origin.
 // Its sec 4.3.1 says that the preconditions come from the validators of the stored response. Thus a
 // stale entry with a validator still has value. A stale entry with none needs a full fetch again.
