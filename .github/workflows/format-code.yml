@@ -59,6 +59,13 @@ jobs:
           # Thus a checkout restores it unformatted, and a local run cannot change that.
           FILES=$(find . -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.ino" \) -not -path "*/.*" -not -path "*/managed_components/*" -not -name "build_opt.h")
 
+          # A submodule is a separate repository, with its own format and its own CI. The list removes each path
+          # in `.gitmodules`, as the format step of tools/ci_tooling/ci.py does.
+          SUBMODULES=$(git config --file .gitmodules --get-regexp '\.path$' | awk '{print "./" $2 "/"}')
+          if [ -n "$SUBMODULES" ]; then
+            FILES=$(echo "$FILES" | grep -vF "$SUBMODULES")
+          fi
+
           # 3. An empty repository has no files to check.
           if [ -z "$FILES" ]; then
             echo "No source files found matching (.c, .cpp, .h, .ino). Skipping check."
