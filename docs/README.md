@@ -18,7 +18,7 @@ thus they never drift.
 
 <!-- prettier-ignore-start -->
 
-**262 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**263 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="diagrams/features_map.svg" width="100%">
@@ -32,7 +32,7 @@ thus they never drift.
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
 | **Session (L5)** | 5 | SSH, SSH Compression, SSH SCP, SSH SFTP, … |
 | **Presentation (L6)** | 21 | Auth, Auth Lockout, CBOR, CloudEvents, … |
-| **Application (L7)** | 173 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
+| **Application (L7)** | 174 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
 
 **[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)**: a filter, a group for each layer and one line for each feature. The full descriptions are in [FEATURES.md](FEATURES.md). Both pages come from it, and thus they cannot drift.
 

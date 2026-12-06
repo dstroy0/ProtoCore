@@ -3353,6 +3353,29 @@ The reverse SSH client direction (KeyGen+Decaps as the initiator) is correct by 
 bytes in both directions as the OpenSSH reference. It also uses the same shared SHA-512 exchange hash and KDF path that
 the hardware test verified. No test of its tunnel through a remote server against other software exists yet.
 
+## Post-Quantum Signatures
+
+`PROTOCORE_ENABLE_PQC_SIG`
+
+Signature verification with the stateful hash-based schemes that NIST SP 800-208 approves. Each scheme has its own
+flag, and the default of each flag follows this one. Default off.
+
+`PROTOCORE_ENABLE_LMS` verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
+SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight levels.
+
+`PROTOCORE_ENABLE_XMSS` verifies XMSS and XMSS^MT signatures (RFC 8391). It knows each parameter set of SP 800-208
+sec 5, with SHA2 or SHAKE256 at 192 or 256 bits.
+
+Neither module has a signer. SP 800-208 sec 8.1 puts the key generation and the signature of a stateful scheme in a
+hardware cryptographic module. Thus a device that verifies a firmware image or a certificate needs the verifier only.
+
+Each verifier uses no heap. The caller gives it a borrow of `PROTOCORE_LMS_BORROW` (752 bytes) or
+`PROTOCORE_XMSS_BORROW` (2,856 bytes).
+
+The LMS tests use the RFC 8554 Appendix F and RFC 9858 Appendix A test cases, and the NIST ACVP signature verification
+vectors. The XMSS tests use the XMSS KAT files and signatures from the RFC 8391 reference implementation. Each suite also
+changes one field of a valid signature, and the verifier must refuse each change.
+
 ## Power Governor
 
 `PROTOCORE_ENABLE_POWER_MGMT`

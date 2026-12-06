@@ -27,17 +27,17 @@
 #define LMS_D_INTR 0x8383u
 
 // The widest hash output, and the octets that a chain step hashes: I, q, i, j and one value.
-#define LMS_CHAIN_IN (PROTOCORE_LMS_I_LEN + 4u + 2u + 1u + HBS_MAX_N)
+#define LMS_CHAIN_IN (PROTOCORE_LMS_I_LEN + 4u + 2u + 1u + PROTOCORE_HBS_MAX_N)
 
 // The caller's borrow, split: the outer and the inner hash region, and the input of one chain step. Then Q with its
 // checksum, the candidate key, the node of the tree walk and the hash prefix.
 #define LMS_OFF_OUTER 0u
-#define LMS_OFF_INNER (LMS_OFF_OUTER + HBS_HASH_REGION)
-#define LMS_OFF_CHAIN (LMS_OFF_INNER + HBS_HASH_REGION)
+#define LMS_OFF_INNER (LMS_OFF_OUTER + PROTOCORE_HBS_HASH_REGION)
+#define LMS_OFF_CHAIN (LMS_OFF_INNER + PROTOCORE_HBS_HASH_REGION)
 #define LMS_OFF_QCK (LMS_OFF_CHAIN + LMS_CHAIN_IN)
-#define LMS_OFF_KEY (LMS_OFF_QCK + HBS_MAX_N + 2u)
-#define LMS_OFF_NODE (LMS_OFF_KEY + HBS_MAX_N)
-#define LMS_OFF_PREFIX (LMS_OFF_NODE + HBS_MAX_N)
+#define LMS_OFF_KEY (LMS_OFF_QCK + PROTOCORE_HBS_MAX_N + 2u)
+#define LMS_OFF_NODE (LMS_OFF_KEY + PROTOCORE_HBS_MAX_N)
+#define LMS_OFF_PREFIX (LMS_OFF_NODE + PROTOCORE_HBS_MAX_N)
 #define LMS_PREFIX_LEN (PROTOCORE_LMS_I_LEN + 6u)
 static_assert(LMS_OFF_PREFIX + LMS_PREFIX_LEN <= PROTOCORE_LMS_BORROW,
               "PROTOCORE_LMS_BORROW is short of the two hash regions and the chain values - raise it in "
@@ -73,22 +73,22 @@ typedef struct
 // RFC 8554 Table 1 and RFC 9858 Table 1, by type code. Code 0 is not a type.
 static const LmotsParam LMOTS_PARAMS[17] = {
     {0u, 0u, 0u, 0u, 0u},
-    {HBS_FAMILY_SHA256, 32u, 1u, 265u, 7u},
-    {HBS_FAMILY_SHA256, 32u, 2u, 133u, 6u},
-    {HBS_FAMILY_SHA256, 32u, 4u, 67u, 4u},
-    {HBS_FAMILY_SHA256, 32u, 8u, 34u, 0u},
-    {HBS_FAMILY_SHA256, 24u, 1u, 200u, 8u},
-    {HBS_FAMILY_SHA256, 24u, 2u, 101u, 6u},
-    {HBS_FAMILY_SHA256, 24u, 4u, 51u, 4u},
-    {HBS_FAMILY_SHA256, 24u, 8u, 26u, 0u},
-    {HBS_FAMILY_SHAKE256, 32u, 1u, 265u, 7u},
-    {HBS_FAMILY_SHAKE256, 32u, 2u, 133u, 6u},
-    {HBS_FAMILY_SHAKE256, 32u, 4u, 67u, 4u},
-    {HBS_FAMILY_SHAKE256, 32u, 8u, 34u, 0u},
-    {HBS_FAMILY_SHAKE256, 24u, 1u, 200u, 8u},
-    {HBS_FAMILY_SHAKE256, 24u, 2u, 101u, 6u},
-    {HBS_FAMILY_SHAKE256, 24u, 4u, 51u, 4u},
-    {HBS_FAMILY_SHAKE256, 24u, 8u, 26u, 0u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 1u, 265u, 7u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 2u, 133u, 6u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 4u, 67u, 4u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 8u, 34u, 0u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 1u, 200u, 8u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 2u, 101u, 6u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 4u, 51u, 4u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 8u, 26u, 0u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 1u, 265u, 7u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 2u, 133u, 6u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 4u, 67u, 4u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 8u, 34u, 0u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 1u, 200u, 8u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 2u, 101u, 6u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 4u, 51u, 4u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 8u, 26u, 0u},
 };
 
 // RFC 8554 Table 2 and RFC 9858 Table 2, by type code. Codes 0 to 4 are not types.
@@ -98,26 +98,26 @@ static const LmsParam LMS_PARAMS[25] = {
     {0u, 0u, 0u},
     {0u, 0u, 0u},
     {0u, 0u, 0u},
-    {HBS_FAMILY_SHA256, 32u, 5u},
-    {HBS_FAMILY_SHA256, 32u, 10u},
-    {HBS_FAMILY_SHA256, 32u, 15u},
-    {HBS_FAMILY_SHA256, 32u, 20u},
-    {HBS_FAMILY_SHA256, 32u, 25u},
-    {HBS_FAMILY_SHA256, 24u, 5u},
-    {HBS_FAMILY_SHA256, 24u, 10u},
-    {HBS_FAMILY_SHA256, 24u, 15u},
-    {HBS_FAMILY_SHA256, 24u, 20u},
-    {HBS_FAMILY_SHA256, 24u, 25u},
-    {HBS_FAMILY_SHAKE256, 32u, 5u},
-    {HBS_FAMILY_SHAKE256, 32u, 10u},
-    {HBS_FAMILY_SHAKE256, 32u, 15u},
-    {HBS_FAMILY_SHAKE256, 32u, 20u},
-    {HBS_FAMILY_SHAKE256, 32u, 25u},
-    {HBS_FAMILY_SHAKE256, 24u, 5u},
-    {HBS_FAMILY_SHAKE256, 24u, 10u},
-    {HBS_FAMILY_SHAKE256, 24u, 15u},
-    {HBS_FAMILY_SHAKE256, 24u, 20u},
-    {HBS_FAMILY_SHAKE256, 24u, 25u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 5u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 10u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 15u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 20u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 32u, 25u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 5u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 10u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 15u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 20u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u, 25u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 5u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 10u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 15u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 20u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u, 25u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 5u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 10u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 15u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 20u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u, 25u},
 };
 
 // The LM-OTS type of a code, or NULL for a code that is not a type.

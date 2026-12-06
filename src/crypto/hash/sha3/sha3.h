@@ -31,16 +31,16 @@
 EMBED_BEGIN_DECLS
 
 /// Sponge rates (block size in octets = 1600/8 - 2*capacity/8) for the modes we use.
-#define KECCAK_RATE_SHA3_224 144
+#define PROTOCORE_KECCAK_RATE_SHA3_224 144
 #define KECCAK_RATE_SHA3_256 136
-#define KECCAK_RATE_SHA3_384 104
+#define PROTOCORE_KECCAK_RATE_SHA3_384 104
 #define KECCAK_RATE_SHA3_512 72
 #define KECCAK_RATE_SHAKE128 168
 #define KECCAK_RATE_SHAKE256 136
 
 /// The domain-separation bytes of the pad (FIPS 202 sec 6.1 and 6.2).
-#define KECCAK_DOMAIN_SHA3 0x06
-#define KECCAK_DOMAIN_SHAKE 0x1F
+#define PROTOCORE_KECCAK_DOMAIN_SHA3 0x06
+#define PROTOCORE_KECCAK_DOMAIN_SHAKE 0x1F
 
 /** @brief The message a raw sponge absorbs, at a stated rate and domain. */
 typedef struct
@@ -86,7 +86,7 @@ typedef struct
 typedef struct
 {
     uint32_t rate;  ///< sponge rate in octets, a multiple of 8 below 200
-    uint8_t domain; ///< domain-separation byte: KECCAK_DOMAIN_SHA3 or KECCAK_DOMAIN_SHAKE
+    uint8_t domain; ///< domain-separation byte: PROTOCORE_KECCAK_DOMAIN_SHA3 or PROTOCORE_KECCAK_DOMAIN_SHAKE
 } Sha3StreamArgs;
 
 /** @brief One part of the message that a stream absorbs. */
