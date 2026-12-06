@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5812 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5821 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -39381,7 +39381,7 @@ A full directory of all **5812 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_pmbus (11 tests)</b></summary>
+<summary><b>test_pmbus (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_linear11_field_layout</b> &mdash; <i>the exponent's own two's complement range, at both ends and either side of the sign bit</i></summary>
@@ -39547,6 +39547,96 @@ A full directory of all **5812 test cases**, in **365** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x99, PROTOCORE_PMBUS_MFR_ID);`
       * `TEST_ASSERT_EQUAL_HEX8(0x9A, PROTOCORE_PMBUS_MFR_MODEL);`
       * `TEST_ASSERT_EQUAL_HEX8(0x9B, PROTOCORE_PMBUS_MFR_REVISION);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ulinear16_refuses_a_value_past_the_range</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);`
+      * `TEST_ASSERT_EQUAL_INT32(0, Pmbus.micro);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ulinear16_encode_bounds</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);`
+      * `TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);`
+      * `TEST_ASSERT_EQUAL_HEX16(0u, Pmbus.word);`
+      * `TEST_ASSERT_EQUAL_HEX16(2u, Pmbus.word);`
+      * `TEST_ASSERT_EQUAL_HEX16(0xFFFFu, Pmbus.word);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_direct_refuses_a_value_past_the_range</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_PMBUS_INVALID, Pmbus.micro);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_page_and_vout_mode_go_over_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(2u, s_part.reg[PROTOCORE_PMBUS_PAGE]);`
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x17u, mode);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_linear11_decodes_the_word_of_the_part</b> &mdash; <i>A part that does not acknowledge gives no reading.</i></summary>
+
+    * **Objective**: A part that does not acknowledge gives no reading.
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(12000000, micro);`
+      * `Assert false (Pmbus.ok)`
+      * `Assert false (Pmbus.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_linear16_decodes_at_the_exponent_of_the_part</b> &mdash; <i>A part that does not acknowledge gives no reading.</i></summary>
+
+    * **Objective**: A part that does not acknowledge gives no reading.
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(5000000, micro);`
+      * `Assert false (Pmbus.ok)`
+      * `Assert false (Pmbus.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_write_linear16_commands_the_output_voltage</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0699u, s_part.reg[PROTOCORE_PMBUS_VOUT_COMMAND]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_status_and_clear_faults_go_over_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x42u, status);`
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0842u, word);`
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_PMBUS_CLEAR_FAULTS, s_part.last_cmd);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_mfr_string_reads_the_block_of_the_part</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Pmbus.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(id), len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(id, out, sizeof(id));`
   </details>
 
 </details>
