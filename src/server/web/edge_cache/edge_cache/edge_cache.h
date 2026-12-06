@@ -413,8 +413,9 @@ typedef struct
  *                                        resolve and store an entry's freshness (lifetime with heuristic / ...
  * @var EdgeCacheNs::entry_has_validator
  *                                        true if the entry carries a validator (ETag or Last-Modified) ...
+ *                                        false for a NULL entry
  * @var EdgeCacheNs::entry_fresh
- *                                true if the entry is still fresh at now_ms
+ *                                true if the entry is still fresh at now_ms; false for a NULL entry
  * @var EdgeCacheNs::store_sweep
  *                                drop entries that are both stale AND unrevalidatable (no validator) ...
  * @var EdgeCacheNs::store_purge

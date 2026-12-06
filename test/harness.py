@@ -1396,6 +1396,32 @@ def generate_runner(suite_dir, libdeps=None, envname=None):
     return out
 
 
+def refresh_stale_runners(dirs):
+    """Generate the runner again for each suite in @p dirs whose runner does not register each case of its source.
+
+    The CMake build compiles the unity_runner.c that is on disk. A case that the runner does not register does not run,
+    and the suite still passes. This step makes the runner agree with the source. It does not write a runner that
+    agrees already. Thus the build does not compile that runner again.
+    """
+    refreshed = []
+    for sd in dirs:
+        src = suite_source(sd)
+        if not src:
+            continue
+        with open(src, encoding="utf-8", errors="replace") as fh:
+            if "int main(" in fh.read():
+                continue
+        out = os.path.join(sd, GENERATED_RUNNER)
+        registered = set()
+        if os.path.isfile(out):
+            with open(out, encoding="utf-8", errors="replace") as fh:
+                registered = set(RUNNER_CASE.findall(fh.read()))
+        if registered != set(runner_cases(src)[0]):
+            generate_runner(sd)
+            refreshed.append(os.path.relpath(sd, ROOT).replace("\\", "/"))
+    return refreshed
+
+
 def cmd_runners_gen(a):
     for d in a.suite:
         full = d if os.path.isabs(d) else os.path.join(ROOT, d)
@@ -2365,6 +2391,12 @@ def run_cmake(a):
         print(r.stdout + r.stderr)
         return r.returncode
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "test/CMakeLists.txt regenerated")
+
+    # The build compiles every target of the matrix. Thus each suite of the matrix gets a runner that agrees with its
+    # source.
+    dirs = sorted({sd for e in matrix_envs(TABLE).values() for sd in suite_dirs(e) if os.path.isdir(sd)})
+    for sd in refresh_stale_runners(dirs):
+        print("runner generated again: " + sd)
 
     if not os.path.exists(os.path.join(build, "CMakeCache.txt")):
         # Name the generator when ninja is here. Without a name, CMake on Windows picks NMake Makefiles, also on a

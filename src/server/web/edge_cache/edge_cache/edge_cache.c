@@ -889,7 +889,8 @@ void protocore_edge_cache_entry_has_validator(const uint8_t *work)
     (void)work;
     const EdgeEntry *e = EdgeCacheV.entry_has_validator_args.e;
 
-    EdgeCacheV.ok = e->etag[0] != '\0' || e->last_modified[0] != '\0';
+    // A lookup that misses gives no entry. An entry that is not there has no validator.
+    EdgeCacheV.ok = e != NULL && (e->etag[0] != '\0' || e->last_modified[0] != '\0');
 }
 
 void protocore_edge_cache_entry_fresh(const uint8_t *work)
@@ -898,6 +899,12 @@ void protocore_edge_cache_entry_fresh(const uint8_t *work)
     const EdgeEntry *e = EdgeCacheV.entry_fresh_args.e;
     uint32_t now_ms = EdgeCacheV.entry_fresh_args.now_ms;
 
+    // A lookup that misses gives no entry. An entry that is not there is not fresh.
+    if (e == NULL)
+    {
+        EdgeCacheV.ok = EMBED_FALSE;
+        return;
+    }
     // The age is captured before the freshness test runs: both report through the one namespace,
     // so nesting them would have the test read its own outcome.
     EdgeCacheV.current_age_args.initial_age = e->initial_age;
