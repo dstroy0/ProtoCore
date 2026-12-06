@@ -190,7 +190,6 @@ src/network_drivers/application/dns/dns_resolver/dns_resolver.c	1
 src/network_drivers/application/file_serving/file_serving.h	22
 src/network_drivers/application/http_range/http_range.c	4
 src/network_drivers/application/http_range/http_range.h	3
-src/network_drivers/application/mdns_adaptive/mdns_adaptive.c	7
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.h	13
 src/network_drivers/application/mdns_service/mdns_service.c	23
 src/network_drivers/application/mdns_service/mdns_service.h	2
