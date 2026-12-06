@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **408 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **409 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -494,6 +494,7 @@ The native test matrix has **408 environments**, one for each feature. [`harness
 | `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509). |
 | `native_x509_verify` | `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509_verify` | RFC 5280 sec 6.1 path validation (crypto/x509_verify). |
 | `native_xmpp` | `PROTOCORE_ENABLE_XMPP=1` | `unit/src/services/iot/xmpp/test_xmpp` | XMPP stanza codec (services/iot/xmpp, RFC 6120): XML-escaped stream/message/presence/iq builders and the stanza-name + attribute readers. |
+| `native_xmss_sign` | `PROTOCORE_ENABLE_XMSS=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1` | `unit/src/crypto/pqc/test_xmss_sign` | XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module. |
 | `native_xmss_vectors` | `PROTOCORE_ENABLE_XMSS=1` | `unit/src/crypto/pqc/test_xmss_vectors` | XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail. |
 
 <!-- END GENERATED test-environments -->
@@ -728,7 +729,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5718 test cases**, in **358** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5725 test cases**, in **359** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -65693,7 +65694,99 @@ A full directory of all **5718 test cases**, in **358** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_xmss_vectors (9 tests)</b></summary>
+<summary><b>test_xmss_sign (6 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_signatures_equal_the_reference</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (Xmss.public_key(0u, g_pub, sizeof(g_pub), &pub_len, &multi), kat->name)`
+      * `Assert equal message (kat->multi, multi, kat->name)`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(kat->pub_len, pub_len, kat->name);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(kat->pub, g_pub, kat->pub_len, kat->name);`
+      * `Assert true message (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len)`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(kat->sig_len, sig_len, kat->name);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(kat->sig, g_sig, kat->sig_len, kat->name);`
+      * `Assert true message (protocore_host_xmss_index(0u) == reference_index(kat) + 1u, kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_signature_spends_one_index</b> &mdash; <i>The index of a signature is its first idx_len octets: 0, then 1.</i></summary>
+
+    * **Objective**: The index of a signature is its first idx_len octets: 0, then 1.
+    * **Assertions**:
+      * `Assert true (before == (1ull << 20))`
+      * `Assert true (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, first, sizeof(first), &first_len))`
+      * `Assert true (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len))`
+      * `Assert true (Xmss.remaining(0u) == before - 2u)`
+      * `TEST_ASSERT_EQUAL_size_t(first_len, sig_len);`
+      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = g_sig, .bytes = sig_len))`
+      * `Assert true (Xmss.public_key(0u, g_pub, sizeof(g_pub), &pub_len, &multi))`
+      * `Assert true (Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, first, first_len))`
+      * `Assert true (Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, g_sig, sig_len))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, first[2]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x01u, g_sig[2]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_exhausted_key_refuses</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Xmss.remaining(0u) == 1u)`
+      * `Assert true (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len))`
+      * `Assert true (Xmss.remaining(0u) == 0u)`
+      * `Assert false (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, sig_len);`
+      * `Assert true (protocore_host_xmss_index(0u) == last + 1u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_faulty_signature_is_wiped</b> &mdash; <i>The next signature has no fault, and the call gives it out.</i></summary>
+
+    * **Objective**: The next signature has no fault, and the call gives it out.
+    * **Assertions**:
+      * `Assert false (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, sig_len);`
+      * `TEST_ASSERT_EQUAL_size_t(kat->sig_len,`
+      * `Assert true (protocore_host_xmss_index(0u) == 8u)`
+      * `Assert true (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len))`
+      * `TEST_ASSERT_EQUAL_size_t(kat->sig_len, sig_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unknown_key_or_short_buffer_refuses</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Xmss.public_key(1u, g_pub, sizeof(g_pub), &len, &multi))`
+      * `Assert false (Xmss.sign(g_work, 1u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert true (Xmss.remaining(1u) == 0u)`
+      * `Assert false (Xmss.sign(g_work, PROTOCORE_HOST_XMSS_SLOTS, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len))`
+      * `Assert false (Xmss.sign(g_work, 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len - 1u, &len))`
+      * `Assert true (protocore_host_xmss_index(1u) == 3u)`
+      * `Assert false (Xmss.public_key(1u, g_pub, kat->pub_len - 1u, &len, &multi))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_missing_pointers_fail</b> &mdash; <i>An empty message is a message.</i></summary>
+
+    * **Objective**: An empty message is a message.
+    * **Assertions**:
+      * `Assert false (Xmss.sign(NULL, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len))`
+      * `Assert false (Xmss.sign(g_work, 0u, NULL, kat->msg_len, g_sig, sizeof(g_sig), &len))`
+      * `Assert false (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, NULL, sizeof(g_sig), &len))`
+      * `Assert false (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), NULL))`
+      * `Assert false (Xmss.public_key(0u, NULL, sizeof(g_pub), &len, &multi))`
+      * `Assert false (Xmss.public_key(0u, g_pub, sizeof(g_pub), NULL, &multi))`
+      * `Assert false (Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, NULL))`
+      * `Assert true (protocore_host_xmss_index(0u) == 0u)`
+      * `Assert true (Xmss.sign(g_work, 0u, NULL, 0u, g_sig, sizeof(g_sig), &len))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_xmss_vectors (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_kat_sigver_cases</b></summary>
@@ -65760,6 +65853,17 @@ A full directory of all **5718 test cases**, in **358** test suite directories. 
     * **Assertions**:
       * `Assert false (verify(xmss, xmss->pub, xmss->pub_len, xmss->msg, xmss->msg_len, g_sig, xmss->sig_len))`
       * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sign_refuses_without_a_module</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, &multi))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert false (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert true (Xmss.remaining(0u) == 0u)`
   </details>
 
   <details style="margin-left: 20px;">
