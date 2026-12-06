@@ -2134,8 +2134,35 @@ protocore_env(native_curve25519_kat
 )
 
 # RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW).
-protocore_env(native_curve25519_kat_hw
+protocore_env(native_curve25519_kat_hw__test_ssh_ed25519
   SUITE unit/src/crypto/asymmetric/test_ssh_ed25519
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/fe25519/fe25519.c"
+  DEFINES
+    "PROTOCORE_RSA_MODMUL_HW=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW).
+protocore_env(native_curve25519_kat_hw__test_fe25519
+  SUITE unit/src/crypto/asymmetric/test_fe25519
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"

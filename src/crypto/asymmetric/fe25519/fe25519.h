@@ -349,9 +349,9 @@ typedef struct
  *
  * @code{.c}
  *   Fe25519.hw_enable(work);
- *   Fe25519.mul_args.z = z;
- *   Fe25519.mul_args.x = x;
- *   Fe25519.mul_args.y = y;
+ *   Fe25519V.mul_args.z = z;
+ *   Fe25519V.mul_args.x = x;
+ *   Fe25519V.mul_args.y = y;
  *   Fe25519.mul(work);
  *   Fe25519.hw_disable(work);
  * @endcode
