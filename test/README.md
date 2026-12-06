@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **406 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **408 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -188,8 +188,8 @@ The native test matrix has **406 environments**, one for each feature. [`harness
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
-| `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
-| `native_fips180_vectors_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_fips180_vectors` | The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL. |
+| `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
+| `native_fips180_vectors_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_fips180_vectors` | The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL. |
 | `native_flow_export` | `PROTOCORE_ENABLE_FLOW_EXPORT=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/flow_export/test_flow_export` | Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding). |
 | `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
 | `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
@@ -266,6 +266,7 @@ The native test matrix has **406 environments**, one for each feature. [`harness
 | `native_ldc1614` | `PROTOCORE_ENABLE_LDC1614=1` | `unit/src/server/peripherals/ldc1614/test_ldc1614` | LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder. |
 | `native_lfs_mock` | `PROTOCORE_ENABLE_MNT=1` | `env/storage/test_lfs_mock` | The littlefs-backed protocore_mnt_backend used by the host tests that need a real tree (test/core_setup/hal/host/lfs_mock.h). |
 | `native_link_manager` | `PROTOCORE_ENABLE_LINK_MANAGER=1` | `unit/src/server/signaling/test_link_manager` | Multi-interface egress selection (`server/signaling/link_manager`). |
+| `native_lms_vectors` | `PROTOCORE_ENABLE_LMS=1` | `unit/src/crypto/pqc/test_lms_vectors` | LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases. |
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
@@ -493,6 +494,7 @@ The native test matrix has **406 environments**, one for each feature. [`harness
 | `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509). |
 | `native_x509_verify` | `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509_verify` | RFC 5280 sec 6.1 path validation (crypto/x509_verify). |
 | `native_xmpp` | `PROTOCORE_ENABLE_XMPP=1` | `unit/src/services/iot/xmpp/test_xmpp` | XMPP stanza codec (services/iot/xmpp, RFC 6120): XML-escaped stream/message/presence/iq builders and the stanza-name + attribute readers. |
+| `native_xmss_vectors` | `PROTOCORE_ENABLE_XMSS=1` | `unit/src/crypto/pqc/test_xmss_vectors` | XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail. |
 
 <!-- END GENERATED test-environments -->
 
@@ -726,7 +728,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5689 test cases**, in **356** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5718 test cases**, in **358** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -17328,7 +17330,7 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_fips180_vectors (11 tests)</b></summary>
+<summary><b>test_fips180_vectors (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sha1_empty_message</b></summary>
@@ -17392,6 +17394,46 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
       * `Assert true (Sha512.update(g_sha512_work, (const uint8_t *)TEST4_PART, 64u))`
       * `Assert true (Sha512.final(g_sha512_work, digest))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHA512_TEST4, digest, sizeof(digest));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha224_fips180_vectors</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha224_streaming_parts</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_224_fips180_vectors</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_224_streaming_parts</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_256_fips180_vectors</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sha512_256_streaming_parts</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_variant_digests_are_not_truncations</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Sha512.hash(g_sha512_work, (const uint8_t *)TEST1, 3u, full))`
+      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = full, .other = SHA512_256_TEST1, .bytes = 32u))`
+      * `Assert true (Sha256.hash(g_sha256_work, (const uint8_t *)TEST1, 3u, full))`
+      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = full, .other = SHA224_TEST1, .bytes = 28u))`
   </details>
 
 </details>
@@ -28422,6 +28464,90 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_lms_vectors (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc_hss_test_cases_verify</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_lms_sigver_cases</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (kat->valid, got, kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_lms_entry_verifies_the_one_level_hss_case</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(Lms.lms_verify(g_work, kat->pub + 4u, kat->pub_len - 4u, kat->msg, kat->msg_len, kat->sig + 4u,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_signature_bit_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_message_or_key_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert true (kat->msg_len <= sizeof(msg))`
+      * `Assert false message (hss(kat->pub, kat->pub_len, msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
+      * `Assert false message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len - 1u, kat->sig, kat->sig_len)`
+      * `Assert false message (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
+      * `Assert false message (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_length_or_level_count_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len - 1u))`
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len + 1u))`
+      * `Assert false (hss(kat->pub, kat->pub_len - 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+      * `Assert false (hss(kat->pub, 3u, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_unknown_or_mixed_type_codes_fail</b> &mdash; <i>pub: u32str(L) \\|\\| u32str(lms type) \\|\\| u32str(ots type) \\|\\| I \\|\\| T[1].</i></summary>
+
+    * **Objective**: pub: u32str(L) \\|\\| u32str(lms type) \\|\\| u32str(ots type) \\|\\| I \\|\\| T[1].
+    * **Assertions**:
+      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_leaf_index_past_the_tree_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_missing_pointers_fail</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Lms.hss_verify(NULL, kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (hss(NULL, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (hss(kat->pub, kat->pub_len, NULL, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, NULL, kat->sig_len))`
+      * `Assert false (Lms.lms_verify(g_work, NULL, 0u, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_log (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -39135,7 +39261,7 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_pqc_sha3 (10 tests)</b></summary>
+<summary><b>test_pqc_sha3 (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fips202_sha3_256</b></summary>
@@ -39211,6 +39337,55 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
 
     * **Assertions**:
       * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (moved), .bytes = (32))) != 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_fips202_sha3_224_and_384</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Sha3V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 28, S224_MD[i]);`
+      * `Assert true (Sha3V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 48, S384_MD[i]);`
+      * `Assert equal uint (144u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_224)`
+      * `Assert equal uint (104u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_384)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_stream_in_parts_matches_the_cavp_digest</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Sha3V.ok)`
+      * `Assert true (Sha3V.ok)`
+      * `Assert equal uint (n, at)`
+      * `Assert true (Sha3V.ok)`
+      * `Assert true (Sha3V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_stream_one_octet_at_a_time_matches_shake256</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_stream_refuses_a_bad_rate_and_a_late_part</b> &mdash; <i>The refused calls left the stream as it was.</i></summary>
+
+    * **Objective**: The refused calls left the stream as it was.
+    * **Assertions**:
+      * `Assert false (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert true (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert true (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert false (Sha3V.ok)`
+      * `Assert true (Sha3V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, g_got, 32);`
   </details>
 
 </details>
@@ -65513,6 +65688,89 @@ A full directory of all **5689 test cases**, in **356** test suite directories. 
       * `Assert equal string ("romeo@example.net", g_buf)`
       * `Assert equal string ("juliet@im.example.com/balcony", g_buf)`
       * `Assert equal string ("chat", g_buf)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_xmss_vectors (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_kat_sigver_cases</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (kat->valid, verify_case(kat), kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_reference_signatures_verify</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (verify_case(kat), kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_entry_refuses_the_other_scheme</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (other, kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_signature_bit_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (verify(kat, kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_message_or_key_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert true (kat->msg_len <= sizeof(msg))`
+      * `Assert false message (verify(kat, kat->pub, kat->pub_len, msg, kat->msg_len, kat->sig, kat->sig_len)`
+      * `TEST_ASSERT_FALSE_MESSAGE(`
+      * `Assert false message (verify(kat, g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len)`
+      * `Assert false message (verify(kat, g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_length_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (verify(kat, g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len - 1u)`
+      * `Assert false message (verify(kat, g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len + 1u)`
+      * `Assert false message (verify(kat, g_pub, kat->pub_len - 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len)`
+      * `Assert false message (verify(kat, g_pub, kat->pub_len + 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len)`
+      * `Assert false message (verify(kat, g_pub, 3u, kat->msg, kat->msg_len, g_sig, kat->sig_len), kat->name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unapproved_oid_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (verify(xmss, g_pub, xmss->pub_len, xmss->msg, xmss->msg_len, xmss->sig, xmss->sig_len))`
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_index_past_the_tree_fails</b> &mdash; <i>XMSS^MT SHA2_20/2_256 has an index of 3 octets.</i></summary>
+
+    * **Objective**: XMSS^MT SHA2_20/2_256 has an index of 3 octets.
+    * **Assertions**:
+      * `Assert false (verify(xmss, xmss->pub, xmss->pub_len, xmss->msg, xmss->msg_len, g_sig, xmss->sig_len))`
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_missing_pointers_fail</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Xmss.xmss_verify(NULL, kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (verify(kat, NULL, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (verify(kat, kat->pub, kat->pub_len, NULL, kat->msg_len, kat->sig, kat->sig_len))`
+      * `Assert false (verify(kat, kat->pub, kat->pub_len, kat->msg, kat->msg_len, NULL, kat->sig_len))`
+      * `Assert false (Xmss.xmssmt_verify(g_work, NULL, 0u, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
   </details>
 
 </details>
