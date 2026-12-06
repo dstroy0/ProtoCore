@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`e84a82c`](https://github.com/dstroy0/ProtoCore/commit/e84a82c4ff5f0f1d834268cdaa94677c94a1bb35))
 - update CHANGELOG.md [skip ci] ([`987f187`](https://github.com/dstroy0/ProtoCore/commit/987f1870564b31c00f50fdaa53b3a83d7b51699c))
 - update CHANGELOG.md [skip ci] ([`7fcc906`](https://github.com/dstroy0/ProtoCore/commit/7fcc90695b5e9759f8214cb97321fbed48fda1c9))
 - update test report + coverage [skip ci] ([`70b2bdf`](https://github.com/dstroy0/ProtoCore/commit/70b2bdf113b997742af5c614b4e4f5fae177cb1c))
@@ -519,6 +520,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- SLH-DSA makes keys, signs and verifies with the 12 sets of FIPS 205, and passes each ACVP case of each set. ([`ee2a5cb`](https://github.com/dstroy0/ProtoCore/commit/ee2a5cbc4070f64ed6f431beee1376e7d7ce6956))
 - The vector tool gets each file through curl, because the NIST site refuses the client of the Python library. ([`88bf713`](https://github.com/dstroy0/ProtoCore/commit/88bf7133a81c922d7b20837e883aea70165867fb))
 - ML-DSA takes its key seed and signature randomness from an SP 800-90A HMAC_DRBG that an SP 800-90B entropy source seeds, as SP 800-90C requires. ([`47c3efa`](https://github.com/dstroy0/ProtoCore/commit/47c3efaa96ff814547c4d114782ad92daa21cbcb))
 - ML-DSA makes keys, signs and verifies against each NIST ACVP and RFC 9881 case, and HashML-DSA refuses a hash below the strength of its set. ([`5a7e99c`](https://github.com/dstroy0/ProtoCore/commit/5a7e99c10b5db0c2c2476408aa53cccc1098c294))
@@ -1002,6 +1004,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`470b16b`](https://github.com/dstroy0/ProtoCore/commit/470b16b3e90e4a903b81f2433de5bbd420b6d403))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5584709`](https://github.com/dstroy0/ProtoCore/commit/5584709d1b8340cf4530dafd37534a267abd3b35))
 - update the ESP32 build footprint table [skip ci] ([`adb9cba`](https://github.com/dstroy0/ProtoCore/commit/adb9cba9c73c1892ad9c7c0ddb0afba3f4921933))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8e22c3f`](https://github.com/dstroy0/ProtoCore/commit/8e22c3f83d3e071720bc42939e712ee40d227701))
