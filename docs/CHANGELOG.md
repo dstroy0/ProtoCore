@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`c2e28c5`](https://github.com/dstroy0/ProtoCore/commit/c2e28c57f48ea2bc3fdca20fc59a7f76d158297a))
 - update CHANGELOG.md [skip ci] ([`e073793`](https://github.com/dstroy0/ProtoCore/commit/e073793efbbc72ddb170a47c3a51be33d4a2fcf9))
 - update CHANGELOG.md [skip ci] ([`e84a82c`](https://github.com/dstroy0/ProtoCore/commit/e84a82c4ff5f0f1d834268cdaa94677c94a1bb35))
 - update CHANGELOG.md [skip ci] ([`987f187`](https://github.com/dstroy0/ProtoCore/commit/987f1870564b31c00f50fdaa53b3a83d7b51699c))
@@ -521,6 +522,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The IKEv2 suite runs IKE_SA_INIT and IKE_AUTH between the initiator and the responder, and checks each key and AUTH value against RFC 7296. ([`092cb9e`](https://github.com/dstroy0/ProtoCore/commit/092cb9e20e709dfb0890dbb8ad9f22ee81b1b0a1))
 - The reverse SSH tunnel takes each connection of the relay to the web server of the device over a loopback interface of the stack. ([`5d334e1`](https://github.com/dstroy0/ProtoCore/commit/5d334e15b277cadcbf7eb93692993003f988fdf4))
 - The coverage run builds, runs and measures the test environments in parallel. ([`7748703`](https://github.com/dstroy0/ProtoCore/commit/7748703dfda6f22b81a73a228824aaaffa0a24e3))
 - The full coverage run measures the SSH and SFTP host examples under the OpenSSH ssh, sftp and scp clients. ([`dc56093`](https://github.com/dstroy0/ProtoCore/commit/dc560938645216d9e34f2908442639acdf7de997))
@@ -1010,6 +1012,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`782185b`](https://github.com/dstroy0/ProtoCore/commit/782185b35f4c4fb1aa122592ea44b4d9c6fa7fb7))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`2f9c5dc`](https://github.com/dstroy0/ProtoCore/commit/2f9c5dcff46eeb14bf490c01da3a0574927726fe))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`470b16b`](https://github.com/dstroy0/ProtoCore/commit/470b16b3e90e4a903b81f2433de5bbd420b6d403))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5584709`](https://github.com/dstroy0/ProtoCore/commit/5584709d1b8340cf4530dafd37534a267abd3b35))
