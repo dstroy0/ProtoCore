@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`d0b6fab`](https://github.com/dstroy0/ProtoCore/commit/d0b6fab72c2d96a62ade27fa01b1720ce36d93d0))
 - update CHANGELOG.md [skip ci] ([`eee8ba2`](https://github.com/dstroy0/ProtoCore/commit/eee8ba2b3bdb08fb6a21b176f0f4231d177271c0))
 - update CHANGELOG.md [skip ci] ([`0ac36a4`](https://github.com/dstroy0/ProtoCore/commit/0ac36a49cd98b5c04afe17a03419bf427fe7830d))
 - update CHANGELOG.md [skip ci] ([`beb346a`](https://github.com/dstroy0/ProtoCore/commit/beb346a37e8e74bce5feb2211795679700d07660))
@@ -529,6 +530,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The sniffer suite drives begin, tick and end in both capture arms, and the survey code uses no conditional operator. ([`aa41fbf`](https://github.com/dstroy0/ProtoCore/commit/aa41fbf3cb41c343a4f8afa36e53712fc0f6bb27))
 - The bridge suite drives live frames from a peer connection to the host bus seams, and the bridge glue holds its frame in the borrow. ([`4974995`](https://github.com/dstroy0/ProtoCore/commit/497499507d65c5317b8454e82eb6ce959fc05371))
 - The relay suite drives a live relay between two connections of the host peer, and the relay listener uses no conditional operator. ([`ce6119b`](https://github.com/dstroy0/ProtoCore/commit/ce6119b3a0922280b877bb06344cfade82355de8))
 - The PMBus suite drives each bus entry against the SMBus slave model, and the decoder extends each sign with no conditional operator. ([`a1d7c89`](https://github.com/dstroy0/ProtoCore/commit/a1d7c897a17259bca1a3c4c55ad79cbbb873637a))
@@ -1029,6 +1031,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5a54dbd`](https://github.com/dstroy0/ProtoCore/commit/5a54dbd73b329a03c66d1b77c9911904583ef4ab))
+- update the ESP32 build footprint table [skip ci] ([`a56379d`](https://github.com/dstroy0/ProtoCore/commit/a56379df4b447e0737fa4241a9ab31584e5d424e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`fd58ec4`](https://github.com/dstroy0/ProtoCore/commit/fd58ec48278c3e812065eca2d164a811e8892070))
 - update the ESP32 build footprint table [skip ci] ([`eeca17b`](https://github.com/dstroy0/ProtoCore/commit/eeca17beb73b82135a13309a66dda63da02e7717))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4801e04`](https://github.com/dstroy0/ProtoCore/commit/4801e049480815050a3c1e2ebdcfb0ca582b043a))
