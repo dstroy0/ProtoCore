@@ -7828,7 +7828,9 @@
       ],
       "src": [
         "+<services/radio/thread/thread.c>",
-        "+<shared/crc/crc.c>"
+        "+<shared/crc/crc.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/core/worker/worker.c>"
       ],
       "tests": ["unit/src/services/radio/thread/test_thread"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]

@@ -9338,6 +9338,8 @@ protocore_env(native_radio_thread
   SOURCES
     "${PROTOCORE_ROOT}/src/services/radio/thread/thread.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_THREAD=1"
     "PROTOCORE_THREAD_MAX_DATA=64"

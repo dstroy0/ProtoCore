@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5932 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5945 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -59428,7 +59428,7 @@ A full directory of all **5932 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_thread (19 tests)</b></summary>
+<summary><b>test_thread (32 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_x25_catalog_check_value</b></summary>
@@ -59473,9 +59473,9 @@ A full directory of all **5932 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_decode_framing_faults</b> &mdash; <i>A payload that does not fit the caller's buffer is refused and not truncated into it.</i></summary>
+    <summary><b>test_decode_framing_faults</b> &mdash; <i>The decode refuses a payload that does not fit the caller's buffer, and does not cut it to fit.</i></summary>
 
-    * **Objective**: A payload that does not fit the caller's buffer is refused and not truncated into it.
+    * **Objective**: The decode refuses a payload that does not fit the caller's buffer, and does not cut it to fit.
     * **Assertions**:
       * `Assert equal int (0, thread_n)`
       * `Assert equal int (-1, thread_n2)`
@@ -59484,9 +59484,9 @@ A full directory of all **5932 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_encode_bounds</b> &mdash; <i>The frame is all-or-nothing: one octet short of the exact length writes nothing.</i></summary>
+    <summary><b>test_encode_bounds</b> &mdash; <i>The encode writes the full frame or no frame: one octet short of the exact length writes nothing.</i></summary>
 
-    * **Objective**: The frame is all-or-nothing: one octet short of the exact length writes nothing.
+    * **Objective**: The encode writes the full frame or no frame: one octet short of the exact length writes nothing.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT16(0, thread_value);`
       * `Assert true (exact >= 7); // 4 payload + FCS(2)`
@@ -59680,6 +59680,176 @@ A full directory of all **5932 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(0, thread_value3);`
       * `Assert equal int (-1, thread_n3)`
       * `Assert equal int (-1, thread_n4)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_encode_refuses_each_short_room</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, RESERVED, 1, out, 1));`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, PLAIN, 1, out, 0));`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, PLAIN, 1, out, 1));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_command_build_refuses_each_short_room</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_GET,`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_GET,`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_SET,`
+      * `TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_SET,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_command_parse_refuses_a_truncated_integer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_INT(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_reader_refuses_a_short_value</b> &mdash; <i>The reader of each fixed width takes its octets with a NULL out.</i></summary>
+
+    * **Objective**: The reader of each fixed width takes its octets with a NULL out.
+    * **Assertions**:
+      * `Assert false (Thread.spinel_reader_ok(thread_work, &r))`
+      * `Assert false (Thread.spinel_reader_ok(thread_work, NULL))`
+      * `Assert false (Thread.spinel_get_bool(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_u8(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_i8(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_i16(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_i32(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_eui64(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_get_ipv6(thread_work, &r, NULL))`
+      * `Assert false (Thread.spinel_reader_ok(thread_work, &r))`
+      * `Assert true (Thread.spinel_get_bool(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_u8(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_i8(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_u16(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_i16(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_u32(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_i32(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_reader_ok(thread_work, &r))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_variable_readers_refuse_a_latched_or_short_value</b> &mdash; <i>A UTF-8 text at the end of its value has no NUL.</i></summary>
+
+    * **Objective**: A UTF-8 text at the end of its value has no NUL.
+    * **Assertions**:
+      * `Assert false (Thread.spinel_get_uint(thread_work, NULL, &v))`
+      * `Assert false (Thread.spinel_get_uint(thread_work, &r, &v))`
+      * `Assert false (Thread.spinel_reader_ok(thread_work, &r))`
+      * `Assert false (Thread.spinel_get_uint(thread_work, &r, &v))`
+      * `Assert false (Thread.spinel_get_utf8(thread_work, &r, &s, &n))`
+      * `Assert false (Thread.spinel_get_data(thread_work, &r, &d, &n))`
+      * `Assert false (Thread.spinel_get_data_wlen(thread_work, &r, &d, &n))`
+      * `Assert false (Thread.spinel_get_utf8(thread_work, &r, &s, &n))`
+      * `Assert false (Thread.spinel_get_data_wlen(thread_work, &r, &d, &n))`
+      * `Assert false (Thread.spinel_get_data_wlen(thread_work, &r, &d, &n))`
+      * `Assert true (Thread.spinel_get_uint(thread_work, &r, NULL))`
+      * `Assert true (Thread.spinel_get_utf8(thread_work, &r, NULL, NULL))`
+      * `Assert true (Thread.spinel_get_data_wlen(thread_work, &r, NULL, NULL))`
+      * `Assert true (Thread.spinel_get_data(thread_work, &r, NULL, NULL))`
+      * `Assert true (Thread.spinel_reader_ok(thread_work, &r))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spinel_i32_wire_layout</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));`
+      * `Assert equal memory (WANT, buf, 4)`
+      * `Assert true (Thread.spinel_get_i32(thread_work, &r, &v))`
+      * `TEST_ASSERT_EQUAL_INT32(-2, v);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_writer_refuses_no_room</b> &mdash; <i>A NULL source latches the error, also on a NULL writer.</i></summary>
+
+    * **Objective**: A NULL source latches the error, also on a NULL writer.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, NULL));`
+      * `Assert false (Thread.spinel_put_bool(thread_work, &w, EMBED_TRUE))`
+      * `Assert false (Thread.spinel_put_u8(thread_work, &w, 1))`
+      * `Assert false (Thread.spinel_put_u16(thread_work, &w, 1))`
+      * `Assert false (Thread.spinel_put_uint(thread_work, &w, 128u))`
+      * `Assert false (Thread.spinel_put_uint(thread_work, &w, 1u))`
+      * `Assert false (Thread.spinel_put_uint(thread_work, NULL, 1u))`
+      * `Assert false (Thread.spinel_put_eui64(thread_work, &w, EUI))`
+      * `Assert false (Thread.spinel_put_ipv6(thread_work, &w, IP6))`
+      * `Assert false (Thread.spinel_put_utf8(thread_work, &w, "abcd"))`
+      * `Assert false (Thread.spinel_put_data(thread_work, &w, IP6, 5))`
+      * `Assert false (Thread.spinel_put_data_wlen(thread_work, &w, IP6, 1))`
+      * `Assert false (Thread.spinel_put_data_wlen(thread_work, &w, IP6, 3))`
+      * `Assert false (Thread.spinel_put_eui64(thread_work, NULL, NULL))`
+      * `Assert false (Thread.spinel_put_ipv6(thread_work, NULL, NULL))`
+      * `Assert false (Thread.spinel_put_utf8(thread_work, NULL, NULL))`
+      * `Assert false (Thread.spinel_put_data(thread_work, NULL, NULL, 1))`
+      * `Assert false (written)`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));`
+      * `Assert true (Thread.spinel_put_data_wlen(thread_work, &w, IP6, 2))`
+      * `Assert true (Thread.spinel_put_data(thread_work, &w, NULL, 0))`
+      * `TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_property_names_itself</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (PROPS[i].name, Thread.spinel_prop_name(thread_work, PROPS[i].id))`
+      * `Assert null (Thread.spinel_prop_lookup(thread_work, GAPS[i]))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_status_code_names_itself</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (NAMES[code], Thread.spinel_status_name(thread_work, code))`
+      * `Assert equal string ("UNKNOWN", Thread.spinel_status_name(thread_work, 16u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_decode_drops_a_frame_past_its_bound</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 4u, back,`
+      * `TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 5u, back,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_decode_with_a_full_pool_drops_the_frame</b></summary>
+
+    * **Assertions**:
+      * `Assert true (n > 0)`
+      * `Assert not null (hog)`
+      * `Assert equal int (-1, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len))`
+      * `TEST_ASSERT_EQUAL_UINT16(0xFFFFu, back_len);`
+      * `Assert equal int ((int)n, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len))`
+      * `TEST_ASSERT_EQUAL_UINT16(sizeof(PAYLOAD), back_len);`
+      * `Assert equal memory (PAYLOAD, back, sizeof(PAYLOAD))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_command_parse_reads_a_long_value</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_UINT32(SPINEL_PROP_STREAM_RAW, prop);`
+      * `TEST_ASSERT_EQUAL_UINT16(sizeof(command) - 3u, value_len);`
+      * `Assert true (Thread.spinel_get_u8(thread_work, &r, &u8))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x5A, u8);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_put_utf8_refuses_a_text_past_a_value</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Thread.spinel_put_utf8(thread_work, &w, text))`
+      * `TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));`
   </details>
 
 </details>
