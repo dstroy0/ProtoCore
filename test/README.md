@@ -744,7 +744,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5774 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5785 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -14121,7 +14121,7 @@ A full directory of all **5774 test cases**, in **363** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache (30 tests)</b></summary>
+<summary><b>test_edge_cache (31 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9110_three_spellings_of_one_instant</b></summary>
@@ -14415,6 +14415,14 @@ A full directory of all **5774 test cases**, in **363** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(1u, EdgeCacheV.count);`
       * `Assert not null (EdgeCacheV.entry)`
       * `TEST_ASSERT_EQUAL_UINT32(3u, g_store.stats.purges);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_absent_entry_is_not_fresh_and_has_no_validator</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EdgeCacheV.ok)`
+      * `Assert false (EdgeCacheV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -25710,7 +25718,7 @@ A full directory of all **5774 test cases**, in **363** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ikev2 (26 tests)</b></summary>
+<summary><b>test_ikev2 (36 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7296_ike_header_layout</b> &mdash; <i>The same octets read back give the same header.</i></summary>
@@ -26244,6 +26252,143 @@ A full directory of all **5774 test cases**, in **363** test suite directories. 
       * `Assert true (ex_initiator_on_sa_init(ex_msg2, ex_len2))`
       * `Assert false (ex_initiator_on_sa_init(ex_msg2, ex_len2))`
       * `Assert equal int (IKE_ST_SA_INIT_DONE, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d</b> &mdash; <i>Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.</i></summary>
+
+    * **Objective**: Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.
+    * **Assertions**:
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d</b> &mdash; <i>The new SK_d is not the old one.</i></summary>
+
+    * **Objective**: The new SK_d is not the old one.
+    * **Assertions**:
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, keys.sk_d, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, keys.sk_ei, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, keys.sk_er, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, keys.sk_pi, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, keys.sk_pr, 32);`
+      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7383_encrypted_fragment_payload_layout</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(want, IkeV.n);`
+      * `TEST_ASSERT_EQUAL_HEX8(IKE_PL_IDI, g_out[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[2]);`
+      * `TEST_ASSERT_EQUAL_HEX8(want, g_out[3]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[4]); // Fragment Number, 2`
+      * `TEST_ASSERT_EQUAL_HEX8(0x02, g_out[5]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[6]); // Total Fragments, 3`
+      * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[7]);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(IV, g_out + 8, 8);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CT, g_out + 16, 5);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ICV, g_out + 21, 16);`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT16(2u, IkeV.sk_ref.frag_num);`
+      * `TEST_ASSERT_EQUAL_UINT16(3u, IkeV.sk_ref.total);`
+      * `Assert equal ptr (g_out + 8, IkeV.sk_ref.iv)`
+      * `Assert equal ptr (g_out + 16, IkeV.sk_ref.ct)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, IkeV.sk_ref.ct_len);`
+      * `Assert equal ptr (g_out + 21, IkeV.sk_ref.icv)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7383_fragment_counters_are_checked</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7383_fragments_reassemble_in_number_order</b> &mdash; <i>A copy of fragment 3, and a fragment that names 4 as the total, are refused.</i></summary>
+
+    * **Objective**: A copy of fragment 3, and a fragment that names 4 as the total, are refused.
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(13u, IkeV.n);`
+      * `Assert equal memory ("one-two-three", whole, 13u)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7383_reassembly_refuses_what_it_cannot_hold</b></summary>
+
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_rsa_auth_verifies_an_openssl_signature</b> &mdash; <i>No key, no signature, and a scratch region too short for SignedOctets are each refused.</i></summary>
+
+    * **Objective**: No key, no signature, and a scratch region too short for SignedOctets are each refused.
+    * **Assertions**:
+      * `Assert true (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature</b></summary>
+
+    * **Assertions**:
+      * `Assert true (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies</b> &mdash; <i>A signature buffer shorter than r \\| s, and no private key, are refused.</i></summary>
+
+    * **Objective**: A signature buffer shorter than r \\| s, and no private key, are refused.
+    * **Assertions**:
+      * `Assert true (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_certificate_payload_layout</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(4u + 1u + 6u, IkeV.n);`
+      * `TEST_ASSERT_EQUAL_HEX8(IKE_PL_AUTH, g_out[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(11u, g_out[3]);`
+      * `TEST_ASSERT_EQUAL_HEX8(4u, g_out[4]);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(DER, g_out + 5, 6);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);`
   </details>
 
 </details>
