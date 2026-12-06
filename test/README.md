@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **412 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **424 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -400,6 +400,18 @@ The native test matrix has **412 environments**, one for each feature. [`harness
 | `native_signaling` | default | `unit/src/server/signaling/test_signaling` | Application-layer signals (`server/signaling`): the state bucket. |
 | `native_simatic` | `PROTOCORE_ENABLE_SIMATIC=1` | `unit/src/services/fieldbus/simatic/test_simatic` | Siemens SIMATIC serial (services/fieldbus/simatic). |
 | `native_sleep_sched` | `PROTOCORE_ENABLE_SLEEP_SCHED=1` | `unit/src/server/core/sleep_sched/test_sleep_sched` | Dynamic sleep-cycle scheduler (server/sleep_sched): the wrap-safe idle->sleep-window decision core with a ramp that doubles up to a ceiling. |
+| `native_slhdsa_sha2_128f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=1u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_sha2_128s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=0u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_sha2_192f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=3u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_sha2_192s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=2u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_sha2_256f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=5u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_sha2_256s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=4u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_128f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=7u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_128s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=6u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_192f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=9u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_192s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=8u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_256f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=11u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
+| `native_slhdsa_shake_256s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=10u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
 | `native_smb` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_smb2`, `unit/src/crypto/hash/test_smb_crypto`, `unit/src/network_drivers/application/smb/test_ntlm`, `unit/src/network_drivers/application/smb/test_ntlmssp`, `unit/src/network_drivers/application/smb/test_spnego`, `unit/src/network_drivers/application/smb/smb_client/test_smb_client` | SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP). |
 | `native_smb2_wire` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_smb2` | SMB2 client wire codec (network_drivers/application/smb/smb2, MS-SMB2). |
 | `native_smb_pentest` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_pentest` | Adversarial harness for the SMB-family parsers that consume untrusted bytes (network_drivers/application/smb: smb2, ntlmssp, spnego) and the bounded string core under them (mmgr/protostr). |
@@ -732,7 +744,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5755 test cases**, in **362** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5761 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -49031,6 +49043,94 @@ A full directory of all **5755 test cases**, in **362** test suite directories. 
       * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(zero_min.max_ms, ms);`
       * `TEST_ASSERT_GREATER_OR_EQUAL_UINT32(prev, ms);`
       * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(zero_min.max_ms, window(&zero_min, 0xFFFFFF00u, 0u));`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_slhdsa_vectors (6 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_keygen</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE_MESSAGE(SlhDsa.keygen_internal(g_work, record.set, record.field[SLHDSA_SK_SEED],`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_PK], g_pk, record.len[SLHDSA_PK], name_of(&record));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_SK], g_sk, record.len[SLHDSA_SK], name_of(&record));`
+      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_KEYGEN_CASES, count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_siggen</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint message (sig_len, record.len[SLHDSA_SIG], name_of(&record))`
+      * `TEST_ASSERT_FALSE_MESSAGE(`
+      * `Assert false message (SlhDsa.sign(g_work, record.set, record.field[SLHDSA_SK], &message, g_sig)`
+      * `TEST_ASSERT_TRUE_MESSAGE(`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_SIG], g_sig, sig_len, name_of(&record));`
+      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_SIGGEN_CASES, count);`
+      * `Assert true (weak > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_sigver</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE_MESSAGE(SlhDsa.verify(g_work, record.set, record.field[SLHDSA_PK], record.len[SLHDSA_PK],`
+      * `Assert equal message (record.expect, valid, name_of(&record))`
+      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_SIGVER_CASES, count);`
+      * `Assert true (weak > 0u)`
+      * `Assert true (refused > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_bad_inputs_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_sig))`
+      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.sign_internal(g_work, PROTOCORE_SLHDSA_SET_COUNT, g_sk, &message, NULL, g_sig))`
+      * `Assert false (SlhDsa.sign_internal(g_work, set, NULL, &message, NULL, g_sig))`
+      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, NULL, NULL, g_sig))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 31u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len - 1u))`
+      * `Assert false (SlhDsa.verify(g_work, PROTOCORE_SLHDSA_SET_COUNT, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.keygen_internal(g_work, set, NULL, g_other, g_other, g_pk, g_sk))`
+      * `Assert false (SlhDsa.sizes(PROTOCORE_SLHDSA_SET_COUNT, NULL, NULL, NULL))`
+      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sizes</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SlhDsa.sizes(set, &pk_len, &sk_len, &sig_len))`
+      * `Assert equal uint (2u * sk_len, 4u * pk_len)`
+      * `Assert equal uint (SIG_BYTES[set % 6u], sig_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_generator_keys_and_signatures</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SlhDsa.keygen(g_work, set, g_pk, g_sk))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sk + 32u, g_pk, 32u);`
+      * `Assert true (SlhDsa.sign(g_work, set, g_sk, &message, g_sig))`
+      * `Assert true (SlhDsa.sign(g_work, set, g_sk, &message, g_other))`
+      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_sig, .other = g_other, .bytes = sig_len))`
+      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
+      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_other, sig_len))`
+      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_sig))`
+      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sig, g_other, sig_len);`
   </details>
 
 </details>

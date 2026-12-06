@@ -771,6 +771,30 @@
 #ifndef PROTOCORE_MLDSA_BORROW
 #define PROTOCORE_MLDSA_BORROW (2 * PROTOCORE_SHA3_BORROW + 1120 + 11 * 1024)
 #endif
+// The SLH-DSA borrow, split by offset in slhdsa.c. First the two seeded states of SHA-256 and SHA-512. Then two hash
+// regions, each the widest hash state and a digest of 64 octets. Then the region of the message, the widest of an
+// HMAC, a pre-hash and a hash region. Last, 1,152 octets of addresses, nodes, the treehash stack and the digest.
+// Proved by static_asserts in slhdsa.c.
+#if PROTOCORE_SHA512_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_SLHDSA_HASH_STATE PROTOCORE_SHA512_BORROW
+#else
+#define PROTOCORE_SLHDSA_HASH_STATE PROTOCORE_SHA3_BORROW
+#endif
+#define PROTOCORE_SLHDSA_HASH_REGION (PROTOCORE_SLHDSA_HASH_STATE + 64)
+#if PROTOCORE_HMAC_SHA512_BORROW > PROTOCORE_SLHDSA_HASH_REGION
+#define PROTOCORE_SLHDSA_MSG_REGION PROTOCORE_HMAC_SHA512_BORROW
+#else
+#define PROTOCORE_SLHDSA_MSG_REGION PROTOCORE_SLHDSA_HASH_REGION
+#endif
+#ifndef PROTOCORE_SLHDSA_BORROW
+#define PROTOCORE_SLHDSA_BORROW                                                                                        \
+    (PROTOCORE_SHA256_BORROW + PROTOCORE_SHA512_BORROW + 2 * PROTOCORE_SLHDSA_HASH_REGION +                            \
+     PROTOCORE_SLHDSA_MSG_REGION + 1152)
+#endif
+#if PROTOCORE_ENABLE_SLHDSA &&                                                                                         \
+    !(PROTOCORE_ENABLE_SHA512 && PROTOCORE_ENABLE_HMAC_SHA256 && PROTOCORE_ENABLE_HMAC_SHA512)
+#error "ProtoCore: PROTOCORE_ENABLE_SLHDSA requires SHA-512, HMAC-SHA-256 and HMAC-SHA-512"
+#endif
 // The borrow of the generator, split by offset in rng.c. First the draw counter, the seeded flag, the seed, the nonce,
 // and the next seed of the ratchet. Then the region of ChaCha20. 88 octets over the own borrow of the cipher.
 //

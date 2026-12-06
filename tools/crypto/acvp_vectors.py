@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fetch the NIST vectors of ML-DSA and HMAC_DRBG and the RFC 9881 examples, pinned, and convert them for the C suites.
+"""Fetch the NIST vectors of ML-DSA, SLH-DSA and HMAC_DRBG and the RFC 9881 examples, pinned, and convert them for the
+C suites.
 
 Each ACVP file comes from usnistgov/ACVP-Server at PIN. The SHA-256 of each file must equal its entry in FILES, or
 the tool stops. RFC 9881 and the CAVP DRBG archive have a SHA-256 each too. Thus a vector changes only with a pin.
 
-The output is build/acvp/mldsa.bin, build/acvp/mldsa_rfc9881.bin and build/acvp/hmac_drbg.bin. A C suite reads a
-file one record at a time. Each number is little-endian. A file holds the magic "PCACVP01", a u32 count of records,
+The output is build/acvp/mldsa.bin, build/acvp/mldsa_rfc9881.bin, build/acvp/hmac_drbg.bin and build/acvp/slhdsa.bin.
+A C suite reads a file one record at a time. Each number is little-endian. A file holds the magic "PCACVP01", a u32 count of records,
 and the records.
 
 A record holds a u32 length of the rest of the record, then a head of 16 octets, then its fields. The head holds u8
 kind, u8 set, u8 form, u8 hash, u8 expect, u8 deterministic, a u16 zero, u32 tgId and u32 tcId. The kinds are 1
 keyGen, 2 sigGen, 3 sigVer, 4 key check and 5 HMAC_DRBG. Each field is a u32 length, then its octets. FIELDS gives
-the eight fields of ML-DSA in their order, and DRBG_FIELDS gives the ten of HMAC_DRBG.
+the eight fields of ML-DSA in their order. DRBG_FIELDS gives the ten of HMAC_DRBG, and SLHDSA_FIELDS the nine of
+SLH-DSA.
 
 An HMAC_DRBG record puts its source in the set octet: 0 for ACVP and 1 for CAVP. Its form octet is 1 with
 prediction resistance.
@@ -47,6 +49,9 @@ FILES = {
     "ML-DSA-sigGen-FIPS204": "ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6",
     "ML-DSA-sigVer-FIPS204": "4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a",
     "hmacDRBG-1.0": "90cfa4ae600b3ea803348851638002f301a58a8ae983dd16ab9e0183b1e74e94",
+    "SLH-DSA-keyGen-FIPS205": "37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592",
+    "SLH-DSA-sigGen-FIPS205": "88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347",
+    "SLH-DSA-sigVer-FIPS205": "fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0",
 }
 # The CAVP DRBG vectors of SP 800-90A. ACVP gives each input at full length only. These also give an empty
 # personalization string and an empty additional input, and a run with no reseed.
@@ -105,6 +110,14 @@ DRBG_FIELDS = (
 )
 DRBG_SOURCE_ACVP = 0
 DRBG_SOURCE_CAVP = 1
+# The sets of slhdsa.h, in its order.
+SLHDSA_SETS = {
+    "SLH-DSA-" + family + "-" + size: index
+    for index, (family, size) in enumerate(
+        (family, size) for family in ("SHA2", "SHAKE") for size in ("128s", "128f", "192s", "192f", "256s", "256f")
+    )
+}
+SLHDSA_FIELDS = ("sk_seed", "sk_prf", "pk_seed", "pk", "sk", "msg", "ctx", "rnd", "sig")
 
 
 def pinned(url, digest, path, offline):
@@ -189,6 +202,51 @@ def mldsa_records(keygen, siggen, sigver):
                     "sig": case.get("signature", ""),
                 }
                 out.append(record(kind, head, fields))
+    return out
+
+
+def slhdsa_records(keygen, siggen, sigver):
+    """Every case of the three SLH-DSA files, as records with the fields of SLHDSA_FIELDS. The form numbers of slhdsa.h
+    are those of mldsa.h for the pure, the pre-hash and the internal forms."""
+    out = []
+    for group in keygen["testGroups"]:
+        for case in group["tests"]:
+            head = (SLHDSA_SETS[group["parameterSet"]], 0, 0, 1, 0, 0, group["tgId"], case["tcId"])
+            fields = {
+                "sk_seed": case["skSeed"],
+                "sk_prf": case["skPrf"],
+                "pk_seed": case["pkSeed"],
+                "pk": case["pk"],
+                "sk": case["sk"],
+            }
+            out.append(record(KIND_KEYGEN, head, fields, SLHDSA_FIELDS))
+    for kind, data in ((KIND_SIGGEN, siggen), (KIND_SIGVER, sigver)):
+        for group in data["testGroups"]:
+            form = mldsa_form(group)
+            deterministic = 1 if group.get("deterministic", False) else 0
+            for case in group["tests"]:
+                expect = 1
+                if kind == KIND_SIGVER and not case["testPassed"]:
+                    expect = 0
+                head = (
+                    SLHDSA_SETS[group["parameterSet"]],
+                    form,
+                    HASHES[case.get("hashAlg", "none")],
+                    expect,
+                    deterministic,
+                    0,
+                    group["tgId"],
+                    case["tcId"],
+                )
+                fields = {
+                    "pk": case.get("pk", ""),
+                    "sk": case.get("sk", ""),
+                    "msg": case.get("message", ""),
+                    "ctx": case.get("context", ""),
+                    "rnd": case.get("additionalRandomness", ""),
+                    "sig": case.get("signature", ""),
+                }
+                out.append(record(kind, head, fields, SLHDSA_FIELDS))
     return out
 
 
@@ -437,6 +495,12 @@ def main():
     write("mldsa_rfc9881.bin", rfc9881_records(rfc_text(args.offline)))
     archive = pinned(CAVP_DRBG_URL, CAVP_DRBG_SHA256, os.path.join(OUT, "cavp", "drbgtestvectors.zip"), args.offline)
     write("hmac_drbg.bin", drbg_acvp_records(files["hmacDRBG-1.0"]) + drbg_cavp_records(archive))
+    write(
+        "slhdsa.bin",
+        slhdsa_records(
+            files["SLH-DSA-keyGen-FIPS205"], files["SLH-DSA-sigGen-FIPS205"], files["SLH-DSA-sigVer-FIPS205"]
+        ),
+    )
     return 0
 
 

@@ -52,8 +52,7 @@ static_assert(SHA3_OFF_CTX % _Alignof(KeccakCtx) == 0,
         const uint8_t *: (const KeccakCtx *)(const void *)((w) + SHA3_OFF_CTX),                                        \
         default: (KeccakCtx *)(void *)((w) + SHA3_OFF_CTX))
 
-// Keccak-f[1600] permutation constants (FIPS 202): iota round constants, rho rotation offsets, and
-// the rho/pi lane-permutation order.
+// The iota round constants of Keccak-f[1600] (FIPS 202 sec 3.2.5).
 static const uint64_t protocore_keccak_rc[24] = {
     0x0000000000000001ULL, 0x0000000000008082ULL, 0x800000000000808aULL, 0x8000000080008000ULL, 0x000000000000808bULL,
     0x0000000080000001ULL, 0x8000000080008081ULL, 0x8000000000008009ULL, 0x000000000000008aULL, 0x0000000000000088ULL,
@@ -61,59 +60,101 @@ static const uint64_t protocore_keccak_rc[24] = {
     0x8000000000008003ULL, 0x8000000000008002ULL, 0x8000000000000080ULL, 0x000000000000800aULL, 0x800000008000000aULL,
     0x8000000080008081ULL, 0x8000000000008080ULL, 0x0000000080000001ULL, 0x8000000080008008ULL};
 
-static const uint8_t protocore_keccak_rot[24] = {1,  3,  6,  10, 15, 21, 28, 36, 45, 55, 2,  14,
-                                                 27, 41, 56, 8,  25, 43, 62, 18, 39, 61, 20, 44};
+// A left rotation of a lane by 1 to 63 bits.
+#define KECCAK_ROL(lane_, bits_) (((lane_) << (bits_)) | ((lane_) >> (64u - (bits_))))
 
-static const uint8_t protocore_keccak_pi[24] = {10, 7,  11, 17, 18, 3, 5,  16, 8,  21, 24, 4,
-                                                15, 23, 19, 13, 12, 2, 20, 14, 22, 9,  6,  1};
+// One plane of chi (FIPS 202 sec 3.2.4) on the five lanes b_a .. b_u, to the plane plane_ of the state to_.
+#define KECCAK_CHI(to_, plane_)                                                                                        \
+    to_##plane_##a = b_a ^ ((~b_e) & b_i);                                                                             \
+    to_##plane_##e = b_e ^ ((~b_i) & b_o);                                                                             \
+    to_##plane_##i = b_i ^ ((~b_o) & b_u);                                                                             \
+    to_##plane_##o = b_o ^ ((~b_u) & b_a);                                                                             \
+    to_##plane_##u = b_u ^ ((~b_a) & b_e)
 
-static inline uint64_t rotl64(uint64_t x, unsigned n)
-{
-    return (x << n) | (x >> (64 - n));
-}
+// One round of Keccak-f[1600] from the lanes of from_ to the lanes of to_, with the round constant rc_. Theta, rho and
+// pi go lane by lane, and chi goes plane by plane. Lane xy is lane x of plane y. The planes are b, g, k, m and s. The
+// lanes in a plane are a, e, i, o and u. The rotations are the rho offsets of FIPS 202 Table 2.
+#define KECCAK_ROUND(from_, to_, rc_)                                                                                  \
+    c_a = from_##ba ^ from_##ga ^ from_##ka ^ from_##ma ^ from_##sa;                                                   \
+    c_e = from_##be ^ from_##ge ^ from_##ke ^ from_##me ^ from_##se;                                                   \
+    c_i = from_##bi ^ from_##gi ^ from_##ki ^ from_##mi ^ from_##si;                                                   \
+    c_o = from_##bo ^ from_##go ^ from_##ko ^ from_##mo ^ from_##so;                                                   \
+    c_u = from_##bu ^ from_##gu ^ from_##ku ^ from_##mu ^ from_##su;                                                   \
+    d_a = c_u ^ KECCAK_ROL(c_e, 1u);                                                                                   \
+    d_e = c_a ^ KECCAK_ROL(c_i, 1u);                                                                                   \
+    d_i = c_e ^ KECCAK_ROL(c_o, 1u);                                                                                   \
+    d_o = c_i ^ KECCAK_ROL(c_u, 1u);                                                                                   \
+    d_u = c_o ^ KECCAK_ROL(c_a, 1u);                                                                                   \
+    b_a = from_##ba ^ d_a;                                                                                             \
+    b_e = KECCAK_ROL(from_##ge ^ d_e, 44u);                                                                            \
+    b_i = KECCAK_ROL(from_##ki ^ d_i, 43u);                                                                            \
+    b_o = KECCAK_ROL(from_##mo ^ d_o, 21u);                                                                            \
+    b_u = KECCAK_ROL(from_##su ^ d_u, 14u);                                                                            \
+    KECCAK_CHI(to_, b);                                                                                                \
+    to_##ba ^= (rc_);                                                                                                  \
+    b_a = KECCAK_ROL(from_##bo ^ d_o, 28u);                                                                            \
+    b_e = KECCAK_ROL(from_##gu ^ d_u, 20u);                                                                            \
+    b_i = KECCAK_ROL(from_##ka ^ d_a, 3u);                                                                             \
+    b_o = KECCAK_ROL(from_##me ^ d_e, 45u);                                                                            \
+    b_u = KECCAK_ROL(from_##si ^ d_i, 61u);                                                                            \
+    KECCAK_CHI(to_, g);                                                                                                \
+    b_a = KECCAK_ROL(from_##be ^ d_e, 1u);                                                                             \
+    b_e = KECCAK_ROL(from_##gi ^ d_i, 6u);                                                                             \
+    b_i = KECCAK_ROL(from_##ko ^ d_o, 25u);                                                                            \
+    b_o = KECCAK_ROL(from_##mu ^ d_u, 8u);                                                                             \
+    b_u = KECCAK_ROL(from_##sa ^ d_a, 18u);                                                                            \
+    KECCAK_CHI(to_, k);                                                                                                \
+    b_a = KECCAK_ROL(from_##bu ^ d_u, 27u);                                                                            \
+    b_e = KECCAK_ROL(from_##ga ^ d_a, 36u);                                                                            \
+    b_i = KECCAK_ROL(from_##ke ^ d_e, 10u);                                                                            \
+    b_o = KECCAK_ROL(from_##mi ^ d_i, 15u);                                                                            \
+    b_u = KECCAK_ROL(from_##so ^ d_o, 56u);                                                                            \
+    KECCAK_CHI(to_, m);                                                                                                \
+    b_a = KECCAK_ROL(from_##bi ^ d_i, 62u);                                                                            \
+    b_e = KECCAK_ROL(from_##go ^ d_o, 55u);                                                                            \
+    b_i = KECCAK_ROL(from_##ku ^ d_u, 39u);                                                                            \
+    b_o = KECCAK_ROL(from_##ma ^ d_a, 41u);                                                                            \
+    b_u = KECCAK_ROL(from_##se ^ d_e, 2u);                                                                             \
+    KECCAK_CHI(to_, s)
 
+// The lanes of plane plane_ of the state to_, from the sponge.
+#define KECCAK_LOAD(to_, plane_, first_)                                                                               \
+    uint64_t to_##plane_##a = st[(first_)];                                                                            \
+    uint64_t to_##plane_##e = st[(first_) + 1u];                                                                       \
+    uint64_t to_##plane_##i = st[(first_) + 2u];                                                                       \
+    uint64_t to_##plane_##o = st[(first_) + 3u];                                                                       \
+    uint64_t to_##plane_##u = st[(first_) + 4u]
+
+// The lanes of plane plane_ of the state from_, to the sponge.
+#define KECCAK_STORE(from_, plane_, first_)                                                                            \
+    st[(first_)] = from_##plane_##a;                                                                                   \
+    st[(first_) + 1u] = from_##plane_##e;                                                                              \
+    st[(first_) + 2u] = from_##plane_##i;                                                                              \
+    st[(first_) + 3u] = from_##plane_##o;                                                                              \
+    st[(first_) + 4u] = from_##plane_##u
+
+// Keccak-f[1600] (FIPS 202 sec 3.3) on the 25 lanes of @p st. Lane x of plane y is st[x + 5y]. The lanes stay in
+// locals for the 24 rounds. Each pass of the loop does two rounds: one from state a to state e, and one back.
 static void keccakf(uint64_t st[25])
 {
-    for (int r = 0; r < 24; r++)
+    KECCAK_LOAD(a, b, 0u);
+    KECCAK_LOAD(a, g, 5u);
+    KECCAK_LOAD(a, k, 10u);
+    KECCAK_LOAD(a, m, 15u);
+    KECCAK_LOAD(a, s, 20u);
+    uint64_t eba, ebe, ebi, ebo, ebu, ega, ege, egi, ego, egu, eka, eke, eki, eko, eku;
+    uint64_t ema, eme, emi, emo, emu, esa, ese, esi, eso, esu;
+    uint64_t b_a, b_e, b_i, b_o, b_u, c_a, c_e, c_i, c_o, c_u, d_a, d_e, d_i, d_o, d_u;
+    for (uint32_t round = 0u; round < 24u; round += 2u)
     {
-        uint64_t bc[5];
-        // Theta
-        for (int i = 0; i < 5; i++)
-        {
-            bc[i] = st[i] ^ st[i + 5] ^ st[i + 10] ^ st[i + 15] ^ st[i + 20];
-        }
-        for (int i = 0; i < 5; i++)
-        {
-            uint64_t t = bc[(i + 4) % 5] ^ rotl64(bc[(i + 1) % 5], 1);
-            for (int j = 0; j < 25; j += 5)
-            {
-                st[j + i] ^= t;
-            }
-        }
-        // Rho + Pi
-        uint64_t t = st[1];
-        for (int i = 0; i < 24; i++)
-        {
-            int j = protocore_keccak_pi[i];
-            uint64_t tmp = st[j];
-            st[j] = rotl64(t, protocore_keccak_rot[i]);
-            t = tmp;
-        }
-        // Chi
-        for (int j = 0; j < 25; j += 5)
-        {
-            for (int i = 0; i < 5; i++)
-            {
-                bc[i] = st[j + i];
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                st[j + i] ^= (~bc[(i + 1) % 5]) & bc[(i + 2) % 5];
-            }
-        }
-        // Iota
-        st[0] ^= protocore_keccak_rc[r];
+        KECCAK_ROUND(a, e, protocore_keccak_rc[round]);
+        KECCAK_ROUND(e, a, protocore_keccak_rc[round + 1u]);
     }
+    KECCAK_STORE(a, b, 0u);
+    KECCAK_STORE(a, g, 5u);
+    KECCAK_STORE(a, k, 10u);
+    KECCAK_STORE(a, m, 15u);
+    KECCAK_STORE(a, s, 20u);
 }
 
 // The sponge state is addressed as a little-endian octet string: octet p lives in lane p/8 at byte
