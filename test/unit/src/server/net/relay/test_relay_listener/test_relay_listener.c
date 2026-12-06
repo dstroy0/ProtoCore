@@ -1,7 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the relay / DNAT listener's bind table (server/net/relay/relay_listener.h).
+// Host tests for the relay / DNAT listener (server/net/relay/relay_listener.h): the bind table, and a live relay
+// between two connections of the host peer. The live cases send bytes both ways, close each end, and refuse an accept
+// that has no origin, no free bridge or no free client connection.
 //
 // No standard governs a DNAT bind table. Thus every expectation here comes from exactly two places:
 // the contract relay_listener.h publishes for RelayListener.publish - "false if the origin host is
@@ -21,6 +23,10 @@
 // relay_listener.c proves the size at compile time; this proves the span is actually handed out.
 
 #include "server/net/relay/relay_listener/relay_listener.c"
+
+#include "network_drivers/transport/tcp/server/server.h" // TcpListener: the front port of the live cases
+#include "server/clock/clock.h"                          // Clock.millis: what a dispatch pass stamps
+#include "test/core_setup/hal/host/host_peer.h"          // the peer that plays the client and the origin
 
 #include <unity.h>
 
@@ -195,4 +201,211 @@ void test_each_publish_takes_its_own_slot(void)
     TEST_ASSERT_TRUE(RELAY_LISTENER_CTX(work)->binds[1].active);
     // the lookup answers with the first match. Thus the earlier bind is the live one
     TEST_ASSERT_EQUAL_PTR(&RELAY_LISTENER_CTX(work)->binds[0], bind_by_listener(work, 2));
+}
+
+// ---- a live relay, between two connections of the host peer ------------------------------------------------------
+// The peer at HOST_PEER_IP plays both ends. It opens the client connection to the front port of the stack, and it
+// accepts the origin connection that the stack dials to ORIGIN_PORT. Session.tick gives the accept, the data and the
+// close of the client connection to the handler. A case calls the poll of the handler, as the server loop does.
+
+#define FRONT_PORT 9000u
+#define ORIGIN_PORT 8080u
+#define ORIGIN_HOST "192.0.2.2"
+
+// The accepted client connection takes the lowest free slot of the pool.
+#define CLIENT_SLOT 0u
+
+static void live_tick(void)
+{
+    host_peer_pump();
+    SessionV.worker_id = 0;
+    SessionV.conn_timeout_ms = 60000u;
+    Session.tick(protocore_session_span());
+    host_peer_pump();
+}
+
+// A stack with a relay listener on FRONT_PORT at listener index 0, and a peer that holds no connection.
+static void live_begin(void)
+{
+    set_millis(0);
+    Clock.millis(Clock.internal);
+    for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
+    {
+        TcpClientV.cid = i;
+        TcpClient.close(protocore_tcp_client_span());
+    }
+    host_peer_begin();
+    queue_stage_reset();
+    ConnPoolV.life.conn_timeout_ms = 60000u;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = FRONT_PORT;
+    TcpListenerV.bind.proto = PROTO_RELAY;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListener.add(protocore_tcp_listener_span());
+}
+
+static void live_end(void)
+{
+    TcpListenerV.idx = 0;
+    TcpListener.stop(protocore_tcp_listener_span());
+}
+
+// Opens the client connection, and lets the accept dial the origin. Gives the client connection of the peer, and
+// writes the origin connection of the peer to @p origin.
+static int live_open(int *origin)
+{
+    TEST_ASSERT_TRUE(RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT));
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    *origin = host_peer_conn_to(ORIGIN_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, *origin);
+    RelayBridge *br = bridge_by_conn(work, CLIENT_SLOT);
+    TEST_ASSERT_NOT_NULL(br);
+    TEST_ASSERT_FALSE(br->dialing);
+    return client;
+}
+
+// The bytes of the client go to the origin, and the bytes of the origin go to the client, in order and unchanged.
+void test_a_relayed_connection_carries_bytes_both_ways(void)
+{
+    int origin = -1;
+    live_begin();
+    const int client = live_open(&origin);
+
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(5u, host_peer_send(client, "HELLO", 5u));
+    live_tick();
+    TEST_ASSERT_EQUAL_STRING("HELLO", tcp_captured());
+
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(6u, host_peer_send(origin, "WORLD!", 6u));
+    host_peer_pump();
+    relay_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_STRING("WORLD!", tcp_captured());
+
+    RelayBridge *br = bridge_by_conn(work, CLIENT_SLOT);
+    TEST_ASSERT_NOT_NULL(br);
+    TEST_ASSERT_EQUAL_UINT32(5u, br->relay.bytes_a2b);
+    TEST_ASSERT_EQUAL_UINT32(6u, br->relay.bytes_b2a);
+    live_end();
+}
+
+// The origin closes. Its last bytes reach the client, then the stack closes the client connection and frees the
+// bridge.
+void test_the_close_of_the_origin_ends_the_bridge(void)
+{
+    int origin = -1;
+    live_begin();
+    const int client = live_open(&origin);
+
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(origin, "BYE", 3u));
+    host_peer_close(origin);
+    host_peer_pump();
+    relay_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    relay_on_poll(CLIENT_SLOT);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_STRING("BYE", tcp_captured());
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    live_end();
+}
+
+// The client closes. The handler closes the origin connection and frees the bridge. The transport closes the client
+// connection.
+void test_the_close_of_the_client_ends_the_bridge(void)
+{
+    int origin = -1;
+    live_begin();
+    const int client = live_open(&origin);
+
+    host_peer_close(client);
+    live_tick();
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(origin));
+    live_end();
+}
+
+// A listener with no published origin closes each connection that it accepts, and dials nothing.
+void test_a_listener_with_no_origin_closes_the_connection(void)
+{
+    live_begin();
+    TEST_ASSERT_TRUE(RelayListener.publish(work, 5, ORIGIN_HOST, ORIGIN_PORT)); // another listener index
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(ORIGIN_PORT));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    live_end();
+}
+
+// An origin by name waits for its query. The bridge keeps the client connection, and each pass asks the dial again.
+// The peer is the name server here, and it does not answer. Thus the query stays out.
+void test_an_origin_by_name_waits_for_its_query(void)
+{
+    live_begin();
+    ResolverV.server.ip = ORIGIN_HOST;
+    Resolver.set_server(protocore_dns_resolver_span());
+    TEST_ASSERT_TRUE(ResolverV.ok);
+    TEST_ASSERT_TRUE(RelayListener.publish(work, 0, "origin.example", ORIGIN_PORT));
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    RelayBridge *br = bridge_by_conn(work, CLIENT_SLOT);
+    TEST_ASSERT_NOT_NULL(br);
+    TEST_ASSERT_TRUE(br->dialing);
+    relay_on_poll(CLIENT_SLOT);
+    TEST_ASSERT_TRUE(br->dialing);
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(ORIGIN_PORT));
+    TEST_ASSERT_FALSE(host_peer_fin_seen(client));
+    live_end();
+}
+
+// With each client connection in use, the dial of the origin fails. The bridge closes the client connection.
+void test_a_dial_with_no_free_client_entry_closes_the_connection(void)
+{
+    live_begin();
+    for (int i = 0; i < PROTOCORE_CLIENT_CONNS; i++)
+    {
+        TcpClientV.dial.ipv4 = HOST_PEER_IP;
+        TcpClientV.dial.port = 80u;
+        TcpClientV.dial.timeout_ms = 1000u;
+        TcpClient.open(protocore_tcp_client_span());
+        TEST_ASSERT_TRUE(TcpClientV.i32 >= 0);
+    }
+    TEST_ASSERT_TRUE(RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT));
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(ORIGIN_PORT));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    // Data for a slot with no bridge does nothing.
+    relay_on_data(CLIENT_SLOT);
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    live_end();
+}
+
+// With each bridge in use, an accept has no bridge, and so it closes the connection.
+void test_a_full_bridge_table_closes_the_connection(void)
+{
+    live_begin();
+    TEST_ASSERT_TRUE(RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT));
+    for (int i = 0; i < PROTOCORE_RELAY_MAX_CONNS; i++)
+    {
+        RELAY_LISTENER_CTX(work)->bridges[i].active = EMBED_TRUE;
+        RELAY_LISTENER_CTX(work)->bridges[i].conn_slot = 200u;
+    }
+    const int client = host_peer_connect(FRONT_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, client);
+    live_tick();
+    TEST_ASSERT_NULL(bridge_by_conn(work, CLIENT_SLOT));
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(ORIGIN_PORT));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(client));
+    live_end();
 }
