@@ -144,7 +144,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_ct_eq` | default | `unit/src/crypto/test_ct_eq` | protocore_ct_eq (crypto/ct_eq.h): the one comparator every AEAD tag, MAC, digest and signature check goes through. |
 | `native_ct_eq_unit` | default | `unit/src/crypto/test_ct_eq` | The library's one secret-dependent comparator (crypto/ct_eq.h). |
 | `native_curve25519_kat` | default | `unit/src/crypto/asymmetric/test_ssh_ed25519` | Curve25519 and Ed25519 (crypto/asymmetric/curve25519.h, ed25519.h). |
-| `native_curve25519_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ed25519` | RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). |
+| `native_curve25519_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ed25519`, `unit/src/crypto/asymmetric/test_fe25519` | RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). |
 | `native_dashboard` | `PROTOCORE_ENABLE_DASHBOARD=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/dashboard/test_dashboard` | Dashboard widget-table JSON serializers (server/web/dashboard core). |
 | `native_dbm` | `PROTOCORE_ENABLE_WAL=1`, `PROTOCORE_ENABLE_DBM=1` | `unit/src/services/storage/dbm/test_dbm` | Log-structured hash key-value store on the WAL (services/storage/dbm). |
 | `native_dds_rtps` | `PROTOCORE_ENABLE_DDS=1` | `unit/src/services/iot/dds/test_dds` | DDSI-RTPS Message framing codec (services/iot/dds), OMG DDSI-RTPS 2.5 formal/2022-04-01. |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5797 test cases**, in **364** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5806 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -17134,6 +17134,111 @@ A full directory of all **5797 test cases**, in **364** test suite directories. 
     * **Assertions**:
       * `Assert false (Fdc2214V.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_log_len);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_fe25519 (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_d_times_121666_plus_121665_is_zero</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(product, zero))`
+      * `Assert equal int (-1, neq(d, zero))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_square_of_the_root_of_minus_one_is_minus_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(square, minus))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_inverse_of_d_times_d_is_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(product, one))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pow2523_keeps_minus_one_and_the_root_of_minus_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(power, minus))`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(power, root))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_encoding_is_canonical_and_ignores_bit_255</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, out, sizeof(out));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, out, sizeof(out));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(D_BYTES, out, sizeof(out));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_parity_is_the_low_bit_of_the_encoding</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (1, Fe25519V.parity)`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, Fe25519V.parity)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_conditional_swap_exchanges_only_on_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(d, d_copy))`
+      * `Assert true (Fe25519V.ok)`
+      * `Assert equal int (0, neq(root, d_copy))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_one_reduction_takes_p_away</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fe25519V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(zero, element, 8);`
+      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(five, element, 8);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_entry_refuses_a_null_operand</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert equal int (0, Fe25519V.parity)`
+      * `Assert false (Fe25519V.ok)`
+      * `Assert equal int (-1, Fe25519V.neq)`
   </details>
 
 </details>
