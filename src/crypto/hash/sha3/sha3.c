@@ -125,6 +125,14 @@ static const uint64_t protocore_keccak_rc[24] = {
     uint64_t to_##plane_##o = st[(first_) + 3u];                                                                       \
     uint64_t to_##plane_##u = st[(first_) + 4u]
 
+// The five lanes row_##a .. row_##u, one declaration for each lane.
+#define KECCAK_DECLARE(row_)                                                                                           \
+    uint64_t row_##a;                                                                                                  \
+    uint64_t row_##e;                                                                                                  \
+    uint64_t row_##i;                                                                                                  \
+    uint64_t row_##o;                                                                                                  \
+    uint64_t row_##u
+
 // The lanes of plane plane_ of the state from_, to the sponge.
 #define KECCAK_STORE(from_, plane_, first_)                                                                            \
     st[(first_)] = from_##plane_##a;                                                                                   \
@@ -142,9 +150,14 @@ static void keccakf(uint64_t st[25])
     KECCAK_LOAD(a, k, 10u);
     KECCAK_LOAD(a, m, 15u);
     KECCAK_LOAD(a, s, 20u);
-    uint64_t eba, ebe, ebi, ebo, ebu, ega, ege, egi, ego, egu, eka, eke, eki, eko, eku;
-    uint64_t ema, eme, emi, emo, emu, esa, ese, esi, eso, esu;
-    uint64_t b_a, b_e, b_i, b_o, b_u, c_a, c_e, c_i, c_o, c_u, d_a, d_e, d_i, d_o, d_u;
+    KECCAK_DECLARE(eb);
+    KECCAK_DECLARE(eg);
+    KECCAK_DECLARE(ek);
+    KECCAK_DECLARE(em);
+    KECCAK_DECLARE(es);
+    KECCAK_DECLARE(b_);
+    KECCAK_DECLARE(c_);
+    KECCAK_DECLARE(d_);
     for (uint32_t round = 0u; round < 24u; round += 2u)
     {
         KECCAK_ROUND(a, e, protocore_keccak_rc[round]);

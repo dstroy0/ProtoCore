@@ -441,7 +441,8 @@ static void mldsa_rej_ntt(uint8_t *work, const uint8_t *rho, uint32_t row, uint3
         // 168 octets hold 56 candidates. Thus no candidate crosses a block. Algorithm 14 reads 3 octets, little-endian,
         // with the top bit clear. The word of 4 octets at the last candidate stays in the buffer.
         mldsa_squeeze(sponge, block, KECCAK_RATE_SHAKE128);
-        for (uint32_t at = 0u; at < KECCAK_RATE_SHAKE128 && count < MLDSA_N; at += 3u)
+        uint32_t at = 0u;
+        while (at < KECCAK_RATE_SHAKE128 && count < MLDSA_N)
         {
             const uint32_t value =
                 (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = block + at, .width = MMGR_ENDIAN_32) &
@@ -451,6 +452,7 @@ static void mldsa_rej_ntt(uint8_t *work, const uint8_t *rho, uint32_t row, uint3
                 poly[count] = (int32_t)value;
                 count++;
             }
+            at += 3u;
         }
     }
 }
@@ -489,13 +491,15 @@ static void mldsa_rej_eta(uint8_t *work, const MlDsaParam *param, const uint8_t 
     while (count < MLDSA_N)
     {
         mldsa_squeeze(sponge, block, KECCAK_RATE_SHAKE256);
-        for (uint32_t at = 0u; at < KECCAK_RATE_SHAKE256 && count < MLDSA_N; at++)
+        uint32_t at = 0u;
+        while (at < KECCAK_RATE_SHAKE256 && count < MLDSA_N)
         {
             count = mldsa_eta_take(param, block[at] & 0x0Fu, poly, count);
             if (count < MLDSA_N)
             {
                 count = mldsa_eta_take(param, (uint32_t)block[at] >> 4, poly, count);
             }
+            at++;
         }
     }
 }
@@ -886,12 +890,13 @@ static embed_bool mldsa_sign_attempt(uint8_t *work, const MlDsaParam *param, con
             int32_t low = 0;
             const int32_t high = mldsa_decompose(param, w[at], &low);
             const int32_t moved = mldsa_decompose(param, mldsa_freeze(w[at] + second[at]), &low);
-            if (high != moved)
+            const embed_bool hinted = (embed_bool)(high != moved);
+            if (hinted && count >= param->omega)
             {
-                if (count >= param->omega)
-                {
-                    return EMBED_FALSE;
-                }
+                return EMBED_FALSE;
+            }
+            if (hinted)
+            {
                 hints[count] = (uint8_t)at;
                 count++;
             }

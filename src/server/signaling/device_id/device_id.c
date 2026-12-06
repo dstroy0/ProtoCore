@@ -81,7 +81,7 @@ void protocore_device_id_from_mac(const uint8_t *work)
 }
 
 #if PROTOCORE_HAS_VENDOR_MAC
-void protocore_device_id_uuid(uint8_t *work)
+void protocore_device_id_uuid(const uint8_t *work)
 {
     uint8_t mac[6] = {0};
     (void)protocore_platform_mac_read(mac); // the stable factory address; leaves zeros when it has none

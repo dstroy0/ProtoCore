@@ -162,20 +162,20 @@ void protocore_xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *
                           uint32_t blocks, uint8_t *out)
 {
     uint8_t *const keyed = XMSS_KEYED(work);
-    uint8_t *const mask = XMSS_MASK(work);
+    uint8_t *const bitmask = XMSS_MASK(work);
     const size_t span = (size_t)blocks * param->n;
     protocore_xmss_adrs_set(work, 7u, 0u);
     xmss_prf(work, param, seed, keyed + param->pad);
     for (uint32_t block = 0u; block < blocks; block++)
     {
         protocore_xmss_adrs_set(work, 7u, block + 1u);
-        xmss_prf(work, param, seed, mask + (size_t)block * param->n);
+        xmss_prf(work, param, seed, bitmask + (size_t)block * param->n);
     }
-    // Each octet of the input meets the octet of its mask. Each octet is one step of the mask.
+    // Each octet of the input meets the octet of its bitmask. Each octet is one step of the mask.
     uint8_t *const masked = keyed + param->pad + param->n;
     for (size_t at = 0u; at < span; at++)
     {
-        masked[at] = (uint8_t)(in[at] ^ mask[at]);
+        masked[at] = (uint8_t)(in[at] ^ bitmask[at]);
     }
     uint8_t function = PROTOCORE_XMSS_PAD_H;
     if (blocks == 1u)
@@ -241,7 +241,8 @@ void protocore_xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *
 {
     uint8_t *const key = PROTOCORE_XMSS_PK(work);
     uint32_t nodes = 2u * param->n + PROTOCORE_XMSS_LEN2;
-    for (uint32_t height = 0u; nodes > 1u; height++)
+    uint32_t height = 0u;
+    while (nodes > 1u)
     {
         protocore_xmss_adrs_set(work, 5u, height);
         for (uint32_t pair = 0u; pair < nodes / 2u; pair++)
@@ -257,6 +258,7 @@ void protocore_xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *
                        .src = key + (size_t)(nodes - 1u) * param->n, .bytes = param->n);
         }
         nodes = (nodes + 1u) / 2u;
+        height++;
     }
 }
 
@@ -329,7 +331,7 @@ static embed_bool xmss_verify_param(uint8_t *work, const XmssParam *param, const
 
     protocore_xmss_message_hash(work, param, sig + param->idx_len, root, idx, msg, msg_len);
     const uint8_t *layer_sig = sig + param->idx_len + n;
-    const uint64_t leaf_mask = (1ull << param->layer_height) - 1u;
+    const uint64_t leaf_mask = (1ULL << param->layer_height) - 1u;
     for (uint32_t layer = 0u; layer < param->layers; layer++)
     {
         // The leaf of this layer is the low layer_height bits of the index, and the tree is the rest.

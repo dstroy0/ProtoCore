@@ -760,7 +760,7 @@ static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, int level, 
 // Build the frame payload for one encryption level into buf. Returns its length (0 = nothing to send). Sets @p ae true
 // if the payload carries a frame that elicits an ACK (CRYPTO / STREAM / HANDSHAKE_DONE). That arms loss recovery for
 // this space.
-static size_t build_frames(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
+static size_t build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
 {
     QuicPnSpace *s = &qc->space[level];
     size_t p = 0;

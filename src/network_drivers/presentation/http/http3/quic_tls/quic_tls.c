@@ -173,7 +173,7 @@ static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8
 }
 #endif
 
-static embed_bool process_client_hello(uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
+static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = msg;

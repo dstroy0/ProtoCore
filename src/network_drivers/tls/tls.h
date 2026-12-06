@@ -263,11 +263,11 @@ typedef struct
     void (*const init)(const uint8_t *work);
     void (*const release)(const uint8_t *work);
     void (*const start)(uint8_t *work);
-    void (*const process)(uint8_t *work);
+    void (*const process)(const uint8_t *work);
     void (*const established)(const uint8_t *work);
     void (*const alert)(const uint8_t *work);
     void (*const seal_app)(const uint8_t *work);
-    void (*const open_app)(uint8_t *work);
+    void (*const open_app)(const uint8_t *work);
 } TlsConnNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
@@ -275,11 +275,11 @@ typedef struct
 void protocore_tls_connection_init(const uint8_t *work);
 void protocore_tls_connection_release(const uint8_t *work);
 void protocore_tls_connection_start(uint8_t *work);
-void protocore_tls_connection_process(uint8_t *work);
+void protocore_tls_connection_process(const uint8_t *work);
 void protocore_tls_connection_established(const uint8_t *work);
 void protocore_tls_connection_alert(const uint8_t *work);
 void protocore_tls_connection_seal_app(const uint8_t *work);
-void protocore_tls_connection_open_app(uint8_t *work);
+void protocore_tls_connection_open_app(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TlsConnection.init(work)` resolves to a named

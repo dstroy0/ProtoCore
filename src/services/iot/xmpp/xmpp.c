@@ -183,7 +183,7 @@ void protocore_xmpp_escape(const uint8_t *work)
 // Build the initial stream header (RFC 6120 sec 4.2), preceded by the XML declaration RFC 6120
 // sec 11.5 asks for, with 'jabber:client' as the content namespace (sec 4.8.3) and version '1.0'
 // (sec 4.7.5).
-void protocore_xmpp_stream_open(uint8_t *work)
+void protocore_xmpp_stream_open(const uint8_t *work)
 {
     start(work);
     put(work, "<?xml version='1.0'?><stream:stream");
@@ -194,7 +194,7 @@ void protocore_xmpp_stream_open(uint8_t *work)
 }
 
 // Build a `<message/>` (RFC 6120 sec 8.2.1) carrying the `<body/>` of RFC 6121 sec 5.2.3.
-void protocore_xmpp_message(uint8_t *work)
+void protocore_xmpp_message(const uint8_t *work)
 {
     start(work);
     put(work, "<message");
@@ -215,7 +215,7 @@ void protocore_xmpp_message(uint8_t *work)
 
 // Build a `<presence/>` (RFC 6120 sec 8.2.2) as an empty-element tag. A NULL type signals available
 // (RFC 6121 sec 4.7.1).
-void protocore_xmpp_presence(uint8_t *work)
+void protocore_xmpp_presence(const uint8_t *work)
 {
     start(work);
     put(work, "<presence");
@@ -226,7 +226,7 @@ void protocore_xmpp_presence(uint8_t *work)
 
 // Build an `<iq/>` (RFC 6120 sec 8.2.3) around the extension element of sec 8.4, which is already
 // XML and goes in as it stands.
-void protocore_xmpp_iq(uint8_t *work)
+void protocore_xmpp_iq(const uint8_t *work)
 {
     start(work);
     put(work, "<iq");
