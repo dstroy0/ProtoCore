@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`24e75dd`](https://github.com/dstroy0/ProtoCore/commit/24e75dd1481ff154dda230e349a5e96535ab70c3))
 - update CHANGELOG.md [skip ci] ([`ef37d47`](https://github.com/dstroy0/ProtoCore/commit/ef37d477066b5b4fe92763177ff837b7cf2a114d))
 - update CHANGELOG.md [skip ci] ([`8dc0cc1`](https://github.com/dstroy0/ProtoCore/commit/8dc0cc1ec9fe767cfafcf9d5e3bb613689359bfb))
 - update CHANGELOG.md [skip ci] ([`29fbc90`](https://github.com/dstroy0/ProtoCore/commit/29fbc90336e104fad6e6f77d4561292407320541))
@@ -535,6 +536,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The MessagePack suite drives the 32 bit forms and each bad input of the readers, and the encoder has no hand byte loop. ([`a8c7a26`](https://github.com/dstroy0/ProtoCore/commit/a8c7a26af477eb61d16f97236d1478c0108bdd33))
 - The HPACK suite reads the RFC 7541 Appendix C vectors against the printed tables, and the ring has no hand byte loop. ([`7d3d64c`](https://github.com/dstroy0/ProtoCore/commit/7d3d64c044dc7501d9afc67e3ee8502dc4808ab7))
 - The FTP session suite runs a whole STOR over EPSV and PASV, and the session holds its data host in the borrow. ([`ca8932f`](https://github.com/dstroy0/ProtoCore/commit/ca8932f3e9d9aa3ae98d7bcde456a796a156d386))
 - The LD2410 suite drives the UART binding in both bus arms, and the codec has no hand byte loop. ([`6fb7dc7`](https://github.com/dstroy0/ProtoCore/commit/6fb7dc711df19d6ef8ea768d1ccf597942fa8fc3))
@@ -1041,6 +1043,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`423a994`](https://github.com/dstroy0/ProtoCore/commit/423a9943ec2c46d7bb252e487985c5cd0f065539))
 - update the ESP32 build footprint table [skip ci] ([`2c76d49`](https://github.com/dstroy0/ProtoCore/commit/2c76d49a9239bdb57e553adc1baa9f370eb6767e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`25d54fa`](https://github.com/dstroy0/ProtoCore/commit/25d54faac80a0e7e4cece2590aeb4a745c243fdb))
 - update the ESP32 build footprint table [skip ci] ([`667b303`](https://github.com/dstroy0/ProtoCore/commit/667b30341557426bcbeac0758dd24a08b63c38e4))
