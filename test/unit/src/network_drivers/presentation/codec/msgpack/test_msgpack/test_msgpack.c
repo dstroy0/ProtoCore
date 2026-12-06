@@ -388,3 +388,168 @@ void test_null_string_is_empty(void)
 {
     ENC(MsgPack.put_str(&w_, NULL), "\xa0");
 }
+
+// ---------------------------------------------------------------------------
+// The 16 and 32 bit forms
+// ---------------------------------------------------------------------------
+
+// 65536 octets of payload and a 5 octet head. That is the shortest str 32 and bin 32 of the spec.
+static uint8_t g_big[5u + 65536u];
+static uint8_t g_big_src[65536u];
+
+static mmgr_span big_span(void)
+{
+    return EMBED_CALL(spat.from, SpatiumCfg, .buf = g_big, .cap = sizeof(g_big));
+}
+
+// str 16 and bin 16 carry a 16 bit length, and str 32 and bin 32 a 32 bit length, big-endian. Each reads back to a view
+// of the same octets.
+void test_spec_str_and_bin_16_and_32(void)
+{
+    for (size_t i = 0; i < sizeof(g_big_src); i++)
+    {
+        g_big_src[i] = (uint8_t)(i * 7u);
+    }
+    const char *s = NULL;
+    const uint8_t *b = NULL;
+    size_t n = 0;
+
+    mmgr_span w = big_span();
+    MsgPack.put_str_n(&w, (const char *)g_big_src, 256u);
+    TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
+    TEST_ASSERT_EQUAL_UINT(3u + 256u, w.pos);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY("\xda\x01\x00", g_big, 3u);
+    mmgr_cspan r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
+    TEST_ASSERT_TRUE(MsgPack.get_str(&r, &s, &n));
+    TEST_ASSERT_EQUAL_UINT(256u, n);
+    TEST_ASSERT_EQUAL_MEMORY(g_big_src, s, 256u);
+
+    w = big_span();
+    MsgPack.put_str_n(&w, (const char *)g_big_src, 65536u);
+    TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
+    TEST_ASSERT_EQUAL_UINT(5u + 65536u, w.pos);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY("\xdb\x00\x01\x00\x00", g_big, 5u);
+    r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
+    TEST_ASSERT_TRUE(MsgPack.get_str(&r, &s, &n));
+    TEST_ASSERT_EQUAL_UINT(65536u, n);
+    TEST_ASSERT_EQUAL_MEMORY(g_big_src, s, 65536u);
+
+    w = big_span();
+    MsgPack.put_bytes(&w, g_big_src, 256u);
+    TEST_ASSERT_EQUAL_UINT(3u + 256u, w.pos);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY("\xc5\x01\x00", g_big, 3u);
+    r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
+    TEST_ASSERT_TRUE(MsgPack.get_bytes(&r, &b, &n));
+    TEST_ASSERT_EQUAL_UINT(256u, n);
+    TEST_ASSERT_EQUAL_MEMORY(g_big_src, b, 256u);
+
+    w = big_span();
+    MsgPack.put_bytes(&w, g_big_src, 65536u);
+    TEST_ASSERT_EQUAL_UINT(5u + 65536u, w.pos);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY("\xc6\x00\x01\x00\x00", g_big, 5u);
+    r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
+    TEST_ASSERT_TRUE(MsgPack.get_bytes(&r, &b, &n));
+    TEST_ASSERT_EQUAL_UINT(65536u, n);
+    TEST_ASSERT_EQUAL_MEMORY(g_big_src, b, 65536u);
+}
+
+// array 32 and map 32 carry a 32 bit count, big-endian, from 65536 on. The count reads back.
+void test_spec_array_and_map_32(void)
+{
+    size_t count = 0;
+    ENC(MsgPack.put_array(&w_, 65535u), "\xdc\xff\xff");
+    ENC(MsgPack.put_array(&w_, 65536u), "\xdd\x00\x01\x00\x00");
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = g_buf, .cap = 5u);
+    TEST_ASSERT_TRUE(MsgPack.get_array(&r, &count));
+    TEST_ASSERT_EQUAL_UINT(65536u, count);
+
+    ENC(MsgPack.put_map(&w_, 65535u), "\xde\xff\xff");
+    ENC(MsgPack.put_map(&w_, 65536u), "\xdf\x00\x01\x00\x00");
+    r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = g_buf, .cap = 5u);
+    TEST_ASSERT_TRUE(MsgPack.get_map(&r, &count));
+    TEST_ASSERT_EQUAL_UINT(65536u, count);
+}
+
+// ---------------------------------------------------------------------------
+// What each reader refuses
+// ---------------------------------------------------------------------------
+
+// The int reader takes each width of the uint family, and the int family. uint 64 past the int 64 range keeps its two's
+// complement bits.
+void test_decode_int_takes_every_width(void)
+{
+    int64_t s = 0;
+    mmgr_cspan r = RD("\x05");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
+    TEST_ASSERT_EQUAL_INT64(5, s);
+    r = RD("\xcc\xff");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
+    TEST_ASSERT_EQUAL_INT64(255, s);
+    r = RD("\xce\xff\xff\xff\xff");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
+    TEST_ASSERT_EQUAL_INT64(4294967295LL, s);
+    r = RD("\xcf\x00\x00\x00\x00\x00\x00\x01\x00");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
+    TEST_ASSERT_EQUAL_INT64(256, s);
+    r = RD("\xcf\xff\xff\xff\xff\xff\xff\xff\xff");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
+    TEST_ASSERT_EQUAL_INT64(-1, s);
+}
+
+// An empty region, a format byte of another family, and a head that runs past the region are each refused, and the
+// error of the region is set.
+void test_each_reader_refuses_what_it_does_not_hold(void)
+{
+    uint64_t u = 0;
+    int64_t s = 0;
+    embed_bool flag = EMBED_FALSE;
+    float f = 0.0f;
+    const char *text = NULL;
+    size_t n = 0;
+    mmgr_cspan r;
+
+#define REFUSED(lit, call)                                                                                             \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        r = RD(lit);                                                                                                   \
+        TEST_ASSERT_FALSE(call);                                                                                       \
+        TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));                                               \
+    } while (0)
+
+    REFUSED("", MsgPack.get_uint(&r, &u));
+    REFUSED("\xcc", MsgPack.get_uint(&r, &u));
+    REFUSED("\xce\x00", MsgPack.get_uint(&r, &u));
+    REFUSED("\xcf\x00", MsgPack.get_uint(&r, &u));
+    REFUSED("\xd0\x01", MsgPack.get_uint(&r, &u)); // int 8 is not in the uint family
+
+    REFUSED("", MsgPack.get_int(&r, &s));
+    REFUSED("\xcc", MsgPack.get_int(&r, &s));
+    REFUSED("\xcd\x01", MsgPack.get_int(&r, &s));
+    REFUSED("\xce\x00", MsgPack.get_int(&r, &s));
+    REFUSED("\xcf", MsgPack.get_int(&r, &s));
+    REFUSED("\xd0", MsgPack.get_int(&r, &s));
+    REFUSED("\xd1\x00", MsgPack.get_int(&r, &s));
+    REFUSED("\xd2\x00", MsgPack.get_int(&r, &s));
+    REFUSED("\xc0", MsgPack.get_int(&r, &s)); // nil is not an integer
+
+    REFUSED("", MsgPack.get_bool(&r, &flag));
+    REFUSED("\xc0", MsgPack.get_bool(&r, &flag));
+    REFUSED("", MsgPack.get_null(&r));
+    REFUSED("\xc2", MsgPack.get_null(&r));
+
+    REFUSED("", MsgPack.get_float(&r, &f));
+    REFUSED("\xca\x00", MsgPack.get_float(&r, &f));
+    REFUSED("\xcb\x00", MsgPack.get_float(&r, &f));
+    REFUSED("\xcc\x01", MsgPack.get_float(&r, &f)); // uint 8 is not a float
+
+    REFUSED("", MsgPack.get_str(&r, &text, &n));
+    REFUSED("\xda\x00", MsgPack.get_str(&r, &text, &n));
+    REFUSED("\xdb\x00", MsgPack.get_str(&r, &text, &n));
+
+    REFUSED("", MsgPack.get_array(&r, &n));
+    REFUSED("\xdd\x00", MsgPack.get_array(&r, &n));
+    REFUSED("\xc0", MsgPack.get_array(&r, &n));
+    REFUSED("\x90", MsgPack.get_map(&r, &n)); // a fixarray is not a map
+
+#undef REFUSED
+}
