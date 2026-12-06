@@ -2000,7 +2000,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSHHostKey` | 965,400 | 93,844 |
+| `SSH` | `L5-Session/SSH` | 965,312 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 966,906 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |

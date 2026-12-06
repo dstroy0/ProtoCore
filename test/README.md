@@ -26297,7 +26297,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0xAD, g_out[25]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xBE, g_out[26]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xEF, g_out[27]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // nothing before the field is touched`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // the encoder changes nothing before the field`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[28]); // nor after it`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
@@ -26455,9 +26455,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc7296_notify_payload</b> &mdash; <i>A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.</i></summary>
+    <summary><b>test_rfc7296_notify_payload</b> &mdash; <i>A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.</i></summary>
 
-    * **Objective**: A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.
+    * **Objective**: A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.
     * **Assertions**:
       * `Assert equal int (16390, PROTOCORE_IKE_N_COOKIE)`
       * `Assert equal int (16430, PROTOCORE_IKE_N_FRAGMENTATION_SUPPORTED)`
@@ -26484,9 +26484,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc7296_delete_payload</b> &mdash; <i>Deleting the IKE SA itself names no SPI (sec 3.11).</i></summary>
+    <summary><b>test_rfc7296_delete_payload</b> &mdash; <i>A delete of the IKE SA itself names no SPI (sec 3.11).</i></summary>
 
-    * **Objective**: Deleting the IKE SA itself names no SPI (sec 3.11).
+    * **Objective**: A delete of the IKE SA itself names no SPI (sec 3.11).
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(4 + 4 + 8, IkeV.n);`
       * `TEST_ASSERT_EQUAL_HEX8(0x10, g_out[3]);`
@@ -26679,7 +26679,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
     * **Assertions**:
       * `Assert equal int (33, PROTOCORE_IKE_COOKIE_LEN)`
       * `TEST_ASSERT_EQUAL_size_t(33, IkeV.n);`
-      * `TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret leads. Thus the secret can be rotated`
+      * `TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret is first. Thus the responder can change the secret`
       * `Assert true (IkeV.ok)`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
@@ -26859,9 +26859,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc7383_fragments_reassemble_in_number_order</b> &mdash; <i>A copy of fragment 3, and a fragment that names 4 as the total, are refused.</i></summary>
+    <summary><b>test_rfc7383_fragments_reassemble_in_number_order</b> &mdash; <i>The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.</i></summary>
 
-    * **Objective**: A copy of fragment 3, and a fragment that names 4 as the total, are refused.
+    * **Objective**: The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.
     * **Assertions**:
       * `Assert false (IkeV.ok)`
       * `Assert true (IkeV.ok)`
@@ -26906,9 +26906,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies</b> &mdash; <i>A signature buffer shorter than r \\| s, and no private key, are refused.</i></summary>
+    <summary><b>test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies</b> &mdash; <i>The call stops a signature buffer shorter than r \\| s, and a call with no private key.</i></summary>
 
-    * **Objective**: A signature buffer shorter than r \\| s, and no private key, are refused.
+    * **Objective**: The call stops a signature buffer shorter than r \\| s, and a call with no private key.
     * **Assertions**:
       * `Assert true (IkeV.ok)`
       * `Assert true (IkeV.ok)`
@@ -29025,9 +29025,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_stream_resyncs_past_noise_and_reports_once</b> &mdash; <i>The stream is back in sync for the next frame, including a different frame kind.</i></summary>
+    <summary><b>test_stream_resyncs_past_noise_and_reports_once</b> &mdash; <i>The stream is back in sync for the next frame, also for a different frame kind.</i></summary>
 
-    * **Objective**: The stream is back in sync for the next frame, including a different frame kind.
+    * **Objective**: The stream is back in sync for the next frame, also for a different frame kind.
     * **Assertions**:
       * `Assert false message (Ld2410.ok, "reported before the last octet")`
       * `Assert true (Ld2410.ok)`
@@ -29281,9 +29281,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_build_config_writes_the_datasheet_registers_in_order</b> &mdash; <i>the two caller-supplied counts land big-endian, the way a 16-bit register write is framed.</i></summary>
+    <summary><b>test_build_config_writes_the_datasheet_registers_in_order</b> &mdash; <i>the two caller-supplied counts land big-endian, as in the frame of a 16-bit register write.</i></summary>
 
-    * **Objective**: the two caller-supplied counts land big-endian, the way a 16-bit register write is framed.
+    * **Objective**: the two caller-supplied counts land big-endian, as in the frame of a 16-bit register write.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(21, Ldc1614V.n);`
       * `TEST_ASSERT_EQUAL_HEX8(ORDER[i], buf[i * 3]);`
@@ -31092,7 +31092,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(240000u, b.max_ms);`
       * `TEST_ASSERT_EQUAL_UINT32(60000u, b.cur_ms); // starts at the nominal cadence`
       * `TEST_ASSERT_EQUAL_UINT16(40u, b.hi_thresh);`
-      * `TEST_ASSERT_EQUAL_UINT32(60000u, b.max_ms); // the ceiling is raised to the floor`
+      * `TEST_ASSERT_EQUAL_UINT32(60000u, b.max_ms); // the call moves the ceiling up to the floor`
       * `TEST_ASSERT_EQUAL_UINT32(60000u, b.cur_ms);`
       * `TEST_ASSERT_EQUAL_UINT16(1u, b.hi_thresh);`
   </details>
@@ -31105,7 +31105,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(2000u, MdnsAdaptiveV.ms); // at the threshold`
       * `TEST_ASSERT_EQUAL_UINT32(4000u, MdnsAdaptiveV.ms);`
       * `TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms);`
-      * `TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms); // held at the ceiling`
+      * `TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms); // stays at the ceiling`
       * `TEST_ASSERT_EQUAL_UINT32(8000u, MdnsAdaptiveV.ms);`
       * `TEST_ASSERT_EQUAL_UINT32(1500u, MdnsAdaptiveV.ms);`
       * `TEST_ASSERT_EQUAL_UINT32(0xF0000000u, MdnsAdaptiveV.ms);`
@@ -31120,7 +31120,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(4000u, MdnsAdaptiveV.ms);`
       * `TEST_ASSERT_EQUAL_UINT32(2000u, MdnsAdaptiveV.ms);`
       * `TEST_ASSERT_EQUAL_UINT32(1000u, MdnsAdaptiveV.ms);`
-      * `TEST_ASSERT_EQUAL_UINT32(1000u, MdnsAdaptiveV.ms); // held at the floor`
+      * `TEST_ASSERT_EQUAL_UINT32(1000u, MdnsAdaptiveV.ms); // stays at the floor`
       * `TEST_ASSERT_EQUAL_UINT32(1500u, MdnsAdaptiveV.ms);`
   </details>
 
@@ -40193,9 +40193,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ulinear16_decode</b> &mdash; <i>section 8.1.1 restricts ULINEAR16 to positive values.</i></summary>
+    <summary><b>test_ulinear16_decode</b> &mdash; <i>section 8.1.1 limits ULINEAR16 to positive values.</i></summary>
 
-    * **Objective**: section 8.1.1 restricts ULINEAR16 to positive values.
+    * **Objective**: section 8.1.1 limits ULINEAR16 to positive values.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(1199218, Pmbus.micro);`
       * `TEST_ASSERT_EQUAL_INT32(1000000, Pmbus.micro);`
@@ -40228,9 +40228,9 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_status_byte_bits</b> &mdash; <i>the eight are distinct single bits covering the byte</i></summary>
+    <summary><b>test_status_byte_bits</b> &mdash; <i>the eight are different single bits, and together they fill the byte</i></summary>
 
-    * **Objective**: the eight are distinct single bits covering the byte
+    * **Objective**: the eight are different single bits, and together they fill the byte
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX8(0x01, PROTOCORE_PMBUS_ST_NONE_ABOVE);`
       * `TEST_ASSERT_EQUAL_HEX8(0x02, PROTOCORE_PMBUS_ST_CML);`
@@ -66625,7 +66625,7 @@ A full directory of all **5905 test cases**, in **366** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(1, s.chan_first);`
       * `TEST_ASSERT_EQUAL_UINT8(14, s.chan_last);`
       * `TEST_ASSERT_EQUAL_UINT8(11, s.chan_first);`
-      * `TEST_ASSERT_EQUAL_UINT8(11, s.chan_last); // last is pulled up to first, never below it`
+      * `TEST_ASSERT_EQUAL_UINT8(11, s.chan_last); // the call moves last up to first, never below it`
       * `TEST_ASSERT_EQUAL_UINT8(11, s.channel);`
   </details>
 
