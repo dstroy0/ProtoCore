@@ -287,12 +287,12 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## git-hooks/
 
-| Script                | W | Flags | Shells out to                                       |
-| --------------------- | - | ----- | --------------------------------------------------- |
-| `add_cspell_words.py` | W |       |                                                     |
-| `merge_dependabot.sh` | W |       | gh, git                                             |
-| `post-commit`         |   |       | bash, git                                           |
-| `pre-commit`          | W |       | clang-format, git, npx, python, python3, sed, shfmt |
+| Script                | W | Flags | Shells out to                              |
+| --------------------- | - | ----- | ------------------------------------------ |
+| `add_cspell_words.py` | W |       |                                            |
+| `merge_dependabot.sh` | W |       | gh, git                                    |
+| `post-commit`         |   |       | bash, git                                  |
+| `pre-commit`          | W |       | clang-format, git, npx, python, sed, shfmt |
 
 Installed when git points at the directory (`harness.py hooks install`), and never as a copy into .git/hooks. Thus the hooks that run are the tracked ones.
 
