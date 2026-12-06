@@ -39,6 +39,8 @@ typedef struct
     uint16_t holding[PROTOCORE_MODBUS_HOLDING_REGS];
     uint16_t input[PROTOCORE_MODBUS_INPUT_REGS];
     ModbusWriteCb write_cb;
+    uint8_t adu[MODBUS_ADU_MAX];  ///< the TCP request that the receive path frames out of the ring
+    uint8_t resp[MODBUS_ADU_MAX]; ///< the TCP response to that request
 } ModbusCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -132,7 +134,11 @@ void protocore_modbus_get_coil(uint8_t *work)
 {
     uint16_t addr = ModbusV.get_coil_args.addr;
 
-    ModbusV.ok = (addr < PROTOCORE_MODBUS_COILS) ? bit_get(MODBUS_CTX(work)->coils, addr) : EMBED_FALSE;
+    ModbusV.ok = EMBED_FALSE; // a coil past the table reads as off
+    if (addr < PROTOCORE_MODBUS_COILS)
+    {
+        ModbusV.ok = bit_get(MODBUS_CTX(work)->coils, addr);
+    }
 }
 void protocore_modbus_set_coil(uint8_t *work)
 {
@@ -148,7 +154,11 @@ void protocore_modbus_get_discrete_input(uint8_t *work)
 {
     uint16_t addr = ModbusV.get_discrete_input_args.addr;
 
-    ModbusV.ok = (addr < PROTOCORE_MODBUS_DISCRETE_INPUTS) ? bit_get(MODBUS_CTX(work)->discrete, addr) : EMBED_FALSE;
+    ModbusV.ok = EMBED_FALSE; // an input past the table reads as off
+    if (addr < PROTOCORE_MODBUS_DISCRETE_INPUTS)
+    {
+        ModbusV.ok = bit_get(MODBUS_CTX(work)->discrete, addr);
+    }
 }
 void protocore_modbus_set_discrete_input(uint8_t *work)
 {
@@ -164,7 +174,11 @@ void protocore_modbus_get_holding_reg(uint8_t *work)
 {
     uint16_t addr = ModbusV.get_holding_reg_args.addr;
 
-    ModbusV.value = (addr < PROTOCORE_MODBUS_HOLDING_REGS) ? MODBUS_CTX(work)->holding[addr] : 0;
+    ModbusV.value = 0; // a register past the table reads as zero
+    if (addr < PROTOCORE_MODBUS_HOLDING_REGS)
+    {
+        ModbusV.value = MODBUS_CTX(work)->holding[addr];
+    }
 }
 void protocore_modbus_set_holding_reg(uint8_t *work)
 {
@@ -180,7 +194,11 @@ void protocore_modbus_get_input_reg(uint8_t *work)
 {
     uint16_t addr = ModbusV.get_input_reg_args.addr;
 
-    ModbusV.value = (addr < PROTOCORE_MODBUS_INPUT_REGS) ? MODBUS_CTX(work)->input[addr] : 0;
+    ModbusV.value = 0; // a register past the table reads as zero
+    if (addr < PROTOCORE_MODBUS_INPUT_REGS)
+    {
+        ModbusV.value = MODBUS_CTX(work)->input[addr];
+    }
 }
 void protocore_modbus_set_input_reg(uint8_t *work)
 {
@@ -217,13 +235,18 @@ static size_t pdu_exception(ModbusFunction fc, ModbusException code, uint8_t *ou
 
 // Process one PDU (function code + data) against the data model. Returns the
 // response PDU length, or 0 if it cannot fit (caller treats 0 as "send nothing").
+// A request whose response does not fit in @p out_cap changes no state.
 static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, size_t pdu_len, uint8_t *out,
                                            size_t out_cap)
 {
-    // Both callers already guarantee at least one PDU byte. Thus this guard cannot fire: the TCP path
-    // rejects len < 2 before computing pdu_len = len - 1, and the RTU path rejects req_len < 4 before
-    // computing pdu_len = req_len - 3. Kept as defense in depth for any future caller.
+    // Both callers give at least one PDU byte. The TCP path refuses len < 2 before pdu_len = len - 1, and the RTU
+    // path refuses req_len < 4 before pdu_len = req_len - 3. This guard holds the contract for each caller.
     if (pdu_len < 1)
+    {
+        return 0;
+    }
+    // The shortest response is an exception of 2 bytes. A smaller buffer holds no response.
+    if (out_cap < 2)
     {
         return 0;
     }
@@ -242,8 +265,13 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         }
         uint16_t start = rd16(pdu + 1);
         uint16_t qty = rd16(pdu + 3);
-        uint16_t limit = (fc == MODBUS_FC_READ_COILS) ? PROTOCORE_MODBUS_COILS : PROTOCORE_MODBUS_DISCRETE_INPUTS;
-        const uint8_t *src = (fc == MODBUS_FC_READ_COILS) ? MODBUS_CTX(work)->coils : MODBUS_CTX(work)->discrete;
+        uint16_t limit = PROTOCORE_MODBUS_DISCRETE_INPUTS;
+        const uint8_t *src = MODBUS_CTX(work)->discrete;
+        if (fc == MODBUS_FC_READ_COILS)
+        {
+            limit = PROTOCORE_MODBUS_COILS;
+            src = MODBUS_CTX(work)->coils;
+        }
         if (qty < 1 || qty > 2000)
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_VALUE, out);
@@ -279,9 +307,13 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         }
         uint16_t start = rd16(pdu + 1);
         uint16_t qty = rd16(pdu + 3);
-        uint16_t limit =
-            (fc == MODBUS_FC_READ_HOLDING_REGS) ? PROTOCORE_MODBUS_HOLDING_REGS : PROTOCORE_MODBUS_INPUT_REGS;
-        const uint16_t *src = (fc == MODBUS_FC_READ_HOLDING_REGS) ? MODBUS_CTX(work)->holding : MODBUS_CTX(work)->input;
+        uint16_t limit = PROTOCORE_MODBUS_INPUT_REGS;
+        const uint16_t *src = MODBUS_CTX(work)->input;
+        if (fc == MODBUS_FC_READ_HOLDING_REGS)
+        {
+            limit = PROTOCORE_MODBUS_HOLDING_REGS;
+            src = MODBUS_CTX(work)->holding;
+        }
         if (qty < 1 || qty > 125)
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_VALUE, out);
@@ -320,14 +352,14 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        if (out_cap < 5)
+        {
+            return 0;
+        }
         bit_set(MODBUS_CTX(work)->coils, addr, value == 0xFF00);
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, addr, 1);
-        }
-        if (out_cap < 5)
-        {
-            return 0;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = pdu, .bytes = 5); // echo request
         return 5;
@@ -345,14 +377,14 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        if (out_cap < 5)
+        {
+            return 0;
+        }
         MODBUS_CTX(work)->holding[addr] = value;
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, addr, 1);
-        }
-        if (out_cap < 5)
-        {
-            return 0;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = pdu, .bytes = 5);
         return 5;
@@ -375,6 +407,10 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        if (out_cap < 5)
+        {
+            return 0;
+        }
         for (uint16_t i = 0; i < qty; i++)
         {
             embed_bool v = (pdu[6 + (i >> 3)] >> (i & 7)) & 1u;
@@ -383,10 +419,6 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, start, qty);
-        }
-        if (out_cap < 5)
-        {
-            return 0;
         }
         out[0] = (uint8_t)fc;
         wr16(out + 1, start);
@@ -411,6 +443,10 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        if (out_cap < 5)
+        {
+            return 0;
+        }
         for (uint16_t i = 0; i < qty; i++)
         {
             MODBUS_CTX(work)->holding[start + i] = rd16(pdu + 6 + i * 2);
@@ -418,10 +454,6 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, start, qty);
-        }
-        if (out_cap < 5)
-        {
-            return 0;
         }
         out[0] = (uint8_t)fc;
         wr16(out + 1, start);
@@ -442,15 +474,15 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        if (out_cap < 7)
+        {
+            return 0;
+        }
         uint16_t cur = MODBUS_CTX(work)->holding[addr];
         MODBUS_CTX(work)->holding[addr] = (uint16_t)((cur & and_mask) | (or_mask & (uint16_t)~and_mask));
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, addr, 1);
-        }
-        if (out_cap < 7)
-        {
-            return 0;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = pdu, .bytes = 7); // echo request (address + both masks)
         return 7;
@@ -478,6 +510,11 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
+        uint8_t r_bytes = (uint8_t)(r_qty * 2);
+        if ((size_t)2 + r_bytes > out_cap)
+        {
+            return 0;
+        }
         for (uint16_t i = 0; i < w_qty; i++) // write first (§6.17)
         {
             MODBUS_CTX(work)->holding[w_start + i] = rd16(pdu + 10 + i * 2);
@@ -485,11 +522,6 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         if (MODBUS_CTX(work)->write_cb)
         {
             MODBUS_CTX(work)->write_cb((uint8_t)fc, w_start, w_qty);
-        }
-        uint8_t r_bytes = (uint8_t)(r_qty * 2);
-        if ((size_t)2 + r_bytes > out_cap)
-        {
-            return 0;
         }
         out[0] = (uint8_t)fc;
         out[1] = r_bytes;
@@ -675,14 +707,15 @@ static void close_conn(uint8_t slot)
 
 // The length of the ADU at the front of the rx ring, from its MBAP header. It is 0 while the header and a function
 // code are not in the ring yet. It is MODBUS_FRAME_BAD when the header is not one of Modbus TCP.
-static size_t mbap_frame_total(const TcpConn *conn, size_t avail)
+static size_t mbap_frame_total(uint8_t *work, const TcpConn *conn, size_t avail)
 {
     if (avail < 8) // MBAP (7) + at least a function code
     {
         return 0;
     }
-    uint8_t hdr[6];
-    ring_peek(conn, 0, hdr, 6);
+    // The header goes to the head of the request buffer. The peek of the whole frame writes it there again.
+    const uint8_t *const hdr = MODBUS_CTX(work)->adu;
+    ring_peek(conn, 0, MODBUS_CTX(work)->adu, 6);
     const uint16_t pid = (uint16_t)((hdr[2] << 8) | hdr[3]);
     const uint16_t len = (uint16_t)((hdr[4] << 8) | hdr[5]);
     if (pid != 0 || len < 2 || len > (MODBUS_ADU_MAX - 6))
@@ -702,7 +735,7 @@ void protocore_modbus_rx(uint8_t *work)
     for (;;)
     {
         const size_t avail = ring_avail(conn);
-        const size_t frame_total = mbap_frame_total(conn, avail);
+        const size_t frame_total = mbap_frame_total(work, conn, avail);
         if (frame_total == MODBUS_FRAME_BAD)
         {
             close_conn(slot); // not a Modbus TCP frame - drop the connection
@@ -713,20 +746,18 @@ void protocore_modbus_rx(uint8_t *work)
             break; // wait for the rest of the frame
         }
 
-        uint8_t adu[MODBUS_ADU_MAX];
-        ring_peek(conn, 0, adu, frame_total);
+        ring_peek(conn, 0, MODBUS_CTX(work)->adu, frame_total);
         ring_consume(conn, frame_total);
 
-        uint8_t resp[MODBUS_ADU_MAX];
-        ModbusV.process_adu_args.req = adu;
+        ModbusV.process_adu_args.req = MODBUS_CTX(work)->adu;
         ModbusV.process_adu_args.req_len = frame_total;
-        ModbusV.process_adu_args.resp = resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+        ModbusV.process_adu_args.resp = MODBUS_CTX(work)->resp;
+        ModbusV.process_adu_args.protocore_resp_cap = sizeof(MODBUS_CTX(work)->resp);
         protocore_modbus_process_adu(work);
         size_t rl = ModbusV.n;
         if (rl)
         {
-            raw_send(slot, resp, rl);
+            raw_send(slot, MODBUS_CTX(work)->resp, rl);
         }
     }
 }

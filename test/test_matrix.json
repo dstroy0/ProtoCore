@@ -3738,7 +3738,7 @@
       ]
     },
     "native_modbus": {
-      "desc": "Modbus TCP slave core + RTU framing (services/fieldbus/modbus). The suite covers the four-table data model, the MBAP header validation and echo, and the PDU dispatch for function codes 01 02 03 04 05 06 0F 10 16 17 with their exception responses. Every request/response pair is the worked example printed in Modbus Application Protocol V1.1b3 sec. 6.1-6.12, 6.16, 6.17 and sec. 7; the MBAP rules are Modbus Messaging on TCP/IP V1.0b sec. 3.1.3. The RTU arm covers CRC-16 validation, unit addressing and the silent broadcast. Data model widened to 256 entries so the spec's own addresses are in range. Pure host tests.",
+      "desc": "Modbus TCP slave core + RTU framing (services/fieldbus/modbus). The suite covers the four-table data model, the MBAP header validation and echo, and the PDU dispatch for function codes 01 02 03 04 05 06 0F 10 16 17 with their exception responses. Every request/response pair is the worked example printed in Modbus Application Protocol V1.1b3 sec. 6.1-6.12, 6.16, 6.17 and sec. 7; the MBAP rules are Modbus Messaging on TCP/IP V1.0b sec. 3.1.3. The RTU arm covers CRC-16 validation, unit addressing and the silent broadcast. A response that does not fit the buffer of the caller changes no state. The TCP receive path runs over a connection of the host peer: two requests in one segment, a request split over three segments, and a header that is not Modbus TCP. Data model widened to 256 entries so the spec's own addresses are in range.",
       "flags": [
         "-DPROTOCORE_ENABLE_MODBUS=1",
         "-DPROTOCORE_ENABLE_MODBUS_RTU=1",
