@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`286fd56`](https://github.com/dstroy0/ProtoCore/commit/286fd56a142da17679a89c3ba77eac50916436e4))
 - bump `github/codeql-action` from `4.39.3` to `4.39.5` ([`d91c2b4`](https://github.com/dstroy0/ProtoCore/commit/d91c2b40e737c5aa34b6f0ccab679de09dcdfc83))
 - bump `cspell` from `10.5.1` to `10.6.0` ([`9392a3e`](https://github.com/dstroy0/ProtoCore/commit/9392a3ed3d24ed9db75311ba5a36dcbda2010276))
 - update CHANGELOG.md [skip ci] ([`25b9155`](https://github.com/dstroy0/ProtoCore/commit/25b91559a9cb9b955de4cf02369214014b0cdc76))
@@ -541,6 +542,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The tunnel example, the changelog and four source comments name the OpenSSH server and the DNAT listener in words that the prose gate accepts. ([`f25e5ba`](https://github.com/dstroy0/ProtoCore/commit/f25e5ba20c4d1a9e5a8ca2d01497304f72e05a3f))
 - The captive portal answers each DNS query with one answer and drops a bad query, and the suite drives the form and the save route. ([`1b12083`](https://github.com/dstroy0/ProtoCore/commit/1b120832b1302399ca2adfef615c22b7bb425045))
 - The crash image module holds its chunk in a context, and the host example and its workflow pass the format check. ([`c663a69`](https://github.com/dstroy0/ProtoCore/commit/c663a698ffdd2cb04fb80dd6eb8c504144c0724a))
 - The commit hook writes every file of the matrix again and stops a commit whose generated files still do not match it. ([`d29e35a`](https://github.com/dstroy0/ProtoCore/commit/d29e35a1cbdf7ba1f7bc17d1b28a29566bc0e033))
@@ -1053,6 +1055,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3fad714`](https://github.com/dstroy0/ProtoCore/commit/3fad714c5057c42c801992481e567cbe49bfed31))
 - update the ESP32 build footprint table [skip ci] ([`e9529bd`](https://github.com/dstroy0/ProtoCore/commit/e9529bd3c4b65186c1799035cf3e0b8c768f596f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bbad8b0`](https://github.com/dstroy0/ProtoCore/commit/bbad8b02b2dbe4f4aa133a9ba9108c5c1faa9b23))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e4e25fb`](https://github.com/dstroy0/ProtoCore/commit/e4e25fba081c233041962b2e477d1e454f954c75))
