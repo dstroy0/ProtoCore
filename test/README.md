@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5852 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5857 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -30691,7 +30691,7 @@ A full directory of all **5852 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mdns_adaptive (10 tests)</b></summary>
+<summary><b>test_mdns_adaptive (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_refresher_is_half_the_rfc6762_record_lifetime</b></summary>
@@ -30816,6 +30816,66 @@ A full directory of all **5852 test cases**, in **365** test suite directories. 
       * `Assert false (MdnsAdaptiveV.ok)`
       * `Assert false (MdnsAdaptiveV.ok)`
       * `Assert false (MdnsAdaptiveV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_needs_a_config_and_a_station_on_a_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert false (live_begin(NULL))`
+      * `Assert false (live_begin(&cfg))`
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());`
+      * `Assert false (live_begin(&cfg))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tick_samples_the_air_and_moves_the_interval</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, MdnsAdaptiveV.value);`
+      * `TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());`
+      * `TEST_ASSERT_EQUAL_UINT16(10u, MdnsAdaptiveV.value);`
+      * `TEST_ASSERT_EQUAL_UINT32(LIVE_CEILING_MS, live_interval()); // 120000 is past the ceiling`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, MdnsAdaptiveV.value);`
+      * `TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, live_interval());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lower_ceiling_of_the_caller_holds_the_backoff</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_UINT32(80000u, live_interval());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tick_announces_each_interval_and_follows_a_roam</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, live_announces());`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, live_announces());`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, live_announces());`
+      * `Assert true (init_wifi_radio_physical(11u))`
+      * `TEST_ASSERT_EQUAL_UINT16(3u, MdnsAdaptiveV.value);`
+      * `TEST_ASSERT_EQUAL_UINT8(11u, protocore_net_channel());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_end_stops_the_capture_and_the_schedule</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `Assert false (protocore_phy_mock_deliver(LIVE_FRAME, (uint16_t)sizeof(LIVE_FRAME), -60, 0))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, live_announces());`
+      * `Assert true (live_begin(&cfg))`
   </details>
 
 </details>
