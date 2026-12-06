@@ -132,6 +132,12 @@ jobs:
             # Headers belong here too: inline code in a .h carries branches and shows up in the
             # coverage report under its own path (src/services/system/control/control.h has 36).
             grep -E '^src/.*\.(cpp|cc|c|h|hpp)$' changed_all.txt > changed_src.txt || true
+            # The source check starts at the last commit of test/coverage.xml, and not at BEFORE. A push cancels the
+            # run in progress. Thus a source change whose full run a later push cancels still gets a full run.
+            COV_BASE="$(git log -1 --format=%H -- test/coverage.xml)"
+            if [ -n "$COV_BASE" ]; then
+              git diff --name-only "$COV_BASE" "$HEAD" | grep -E '^src/.*\.(cpp|cc|c|h|hpp)$' >> changed_src.txt || true
+            fi
             # A source change re-measures everything. coverage.xml covers all of src/ and is written
             # only by a whole-matrix run, so an affected-only run would leave the files that just
             # changed described by their PREVIOUS line numbers - coverage silently mapped onto
