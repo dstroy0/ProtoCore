@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **409 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **410 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -281,6 +281,7 @@ The native test matrix has **409 environments**, one for each feature. [`harness
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
+| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
 | `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
@@ -729,7 +730,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5725 test cases**, in **359** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5734 test cases**, in **360** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -30423,6 +30424,120 @@ A full directory of all **5725 test cases**, in **359** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_mldsa_vectors (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_keygen</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
+      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_KEYGEN_CASES, count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_siggen</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint message (sig_len, record.len[ACVP_SIG], name_of(&record))`
+      * `Assert false message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
+      * `TEST_ASSERT_TRUE_MESSAGE(`
+      * `Assert true message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
+      * `Assert true message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
+      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_SIGGEN_CASES, count);`
+      * `Assert true (weak > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_acvp_sigver</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE_MESSAGE(MlDsa.verify(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK],`
+      * `Assert equal message (record.expect, valid, name_of(&record))`
+      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_SIGVER_CASES, count);`
+      * `Assert true (weak > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9881_examples</b></summary>
+
+    * **Assertions**:
+      * `Assert null message (refusal, refusal)`
+      * `Assert null message (bad, bad)`
+      * `Assert true (record.kind < 5u)`
+      * `Assert true (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
+      * `TEST_ASSERT_TRUE_MESSAGE(MlDsa.verify(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK],`
+      * `Assert true (MlDsa.sizes(record.set, NULL, &sk_len, NULL))`
+      * `Assert equal uint (sk_len, record.len[ACVP_SK])`
+      * `Assert true (MlDsa.keygen(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
+      * `Assert equal message (record.expect, differs == 0, name_of(&record))`
+      * `Assert equal message (record.expect, agree, name_of(&record))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK],`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, kinds[ACVP_KIND_KEYGEN]);`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, kinds[ACVP_KIND_SIGVER]);`
+      * `TEST_ASSERT_EQUAL_UINT32(6u, kinds[ACVP_KIND_KEYCHECK]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_verify_refuses_other_lengths</b></summary>
+
+    * **Assertions**:
+      * `Assert true (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG]))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK] - 1u, record.len[ACVP_SIG]))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK] + 1u, record.len[ACVP_SIG]))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG] - 1u))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG] + 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_verify_refuses_malformed_hints</b> &mdash; <i>A count above omega.</i></summary>
+
+    * **Objective**: A count above omega.
+    * **Assertions**:
+      * `Assert true message (total >= 2u, "the case needs two hints")`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
+      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
+      * `Assert true (verify_copy(&record, record.len[ACVP_PK], sig_len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_long_context_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
+      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_prehash_strengths</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(STRENGTH[hash], PqcPrehash.strength(hash));`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, PqcPrehash.strength(PROTOCORE_PQC_HASH_COUNT));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_unknown_inputs_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MlDsa.verify(g_work, 3u, g_pk, record.len[ACVP_PK], &message, g_sig, record.len[ACVP_SIG]))`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
+      * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
+      * `Assert false (MlDsa.keygen(g_work, 3u, g_mu, g_pk, g_sk))`
+      * `Assert false (MlDsa.sizes(3u, NULL, NULL, NULL))`
   </details>
 
 </details>

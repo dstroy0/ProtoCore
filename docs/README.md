@@ -260,10 +260,18 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── lms.c
 │   │   │   └── lms.h
+│   │   ├── mldsa/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── mldsa.c
+│   │   │   └── mldsa.h
 │   │   ├── mlkem/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── mlkem.c
 │   │   │   └── mlkem.h
+│   │   ├── pqc_prehash/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── pqc_prehash.c
+│   │   │   └── pqc_prehash.h
 │   │   ├── sntrup761/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── sntrup761.c
@@ -1945,7 +1953,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `RELAY+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/PortForward` | 897,016 | 112,156 |
 | `SNMP+UDP` | `L7-Application/SNMP` | 897,224 | 88,700 |
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 897,504 | 72,476 |
-| `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 897,952 | 79,164 |
+| `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 897,936 | 79,164 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 899,600 | 98,588 |
 | `OIDC` | `L7-Application/OidcAuth` | 901,520 | 81,228 |
 | `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 903,188 | 102,332 |
