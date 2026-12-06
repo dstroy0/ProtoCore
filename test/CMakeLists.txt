@@ -5719,7 +5719,7 @@ protocore_env(native_iface_bridge
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Interface-bridge glue bind table (server/net/iface_bridge/iface_bridge_hw).
+# Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw).
 protocore_env(native_iface_bridge_hw
   SUITE unit/src/server/net/iface_bridge/test_iface_bridge_hw
   SOURCES
@@ -9723,7 +9723,7 @@ protocore_env(native_relay
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Port-forward / DNAT listener bind table (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, and the host-length and table-full refusals.
+# Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connections of the host peer.
 protocore_env(native_relay_listener
   SUITE unit/src/server/net/relay/test_relay_listener
   SOURCES

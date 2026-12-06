@@ -1036,12 +1036,13 @@
 #endif
 
 // The state of the bridge glue. It has the listener of each rule, and the state of the handler and the shared SPI bus.
-// It also has the one chunk that a STREAM target moves on each pump. It comes from the persistent end. Thus a published
-// bind lasts longer than the connections that it serves. Proved against sizeof(BridgeGlueCtx) by a static_assert in
-// iface_bridge_hw.c.
+// It also has the one chunk that a STREAM target moves on each pump, and the frame and the read bytes of one
+// TRANSACTION. It comes from the persistent end. Thus a published bind lasts longer than the connections that it
+// serves. The 64 bytes of slack hold the flags and the 4-byte frame header. A static_assert in iface_bridge_hw.c
+// proves this size against sizeof(BridgeGlueCtx).
 #ifndef PROTOCORE_IFACE_BRIDGE_HW_BORROW
 #define PROTOCORE_IFACE_BRIDGE_HW_BORROW                                                                               \
-    ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 16u + PROTOCORE_BRIDGE_STREAM_CHUNK + 64u)
+    ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 16u + PROTOCORE_BRIDGE_STREAM_CHUNK + 2u * PROTOCORE_BRIDGE_TXN_MAX + 64u)
 #endif
 
 // The state of the WebDAV handler. It has the accessor root for each path, and the 207 Multi-Status build buffer
