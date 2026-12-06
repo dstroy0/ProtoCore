@@ -3443,7 +3443,7 @@
       ]
     },
     "native_ld2410": {
-      "desc": "LD2410 mmWave radar codec (server/peripherals/ld2410). The suite covers decoding a basic and an engineering-mode\nreport frame, rejecting malformed frames, the byte-by-byte stream reassembler (resync past\nnoise, split feeds, absurd-length drop), the presence/distance helpers, and the exact bytes\nof the config-command encoders. Pure - the UART pump is ESP32-only.",
+      "desc": "LD2410 mmWave radar codec (server/peripherals/ld2410). The suite covers decoding a basic and an engineering-mode\nreport frame, rejecting malformed frames, the byte-by-byte stream reassembler (resync past\nnoise, split feeds, absurd-length drop), the presence/distance helpers, and the exact bytes\nof the config-command encoders. The UART binding runs over the host UART seam: a poll takes report frames off the\nwire, and a change of configuration sends the three published frames.",
       "flags": [
         "-DPROTOCORE_ENABLE_LD2410=1"
       ],
@@ -3461,7 +3461,7 @@
     },
     
     "native_ld2410_nobus": {
-      "desc": "The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c. That arm had never been compiled - every host env states PROTOCORE_PLATFORM_HAS_BUS 1 - and it defined five pre-namespace flat functions while the table bound five entries nothing defined. The suite exercises the codec (framing, the resyncing reassembler, the command builders including cmd_restart, which builds a frame rather than sending one), identical in both arms.",
+      "desc": "The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c. The codec (framing, the resyncing reassembler, the command builders) is the same in both arms. In this arm the five UART entries report that no UART is there: begin and poll give false, last gives no report, and a change of configuration fails.",
       "flags": [
         "-DPROTOCORE_ENABLE_LD2410=1",
         "-DPROTOCORE_HAS_BUS=0"
