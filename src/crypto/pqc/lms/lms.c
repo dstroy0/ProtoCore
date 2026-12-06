@@ -313,17 +313,27 @@ static embed_bool lms_verify_one(uint8_t *work, const uint8_t *pub, size_t pub_l
     for (uint32_t level = 0u; level < tree->h; level++)
     {
         const uint8_t *const sibling = path + (size_t)level * tree->m;
-        const embed_bool right = (node & 1u) != 0u;
+        // A right child has its sibling on the left.
+        const uint8_t *first = value;
+        const uint8_t *second = sibling;
+        if ((node & 1u) != 0u)
+        {
+            first = sibling;
+            second = value;
+        }
         node >>= 1;
         lms_prefix(prefix, id, node, (uint16_t)LMS_D_INTR);
         hbs_hash_begin(LMS_INNER(work), tree->family);
         hbs_hash_feed(LMS_INNER(work), tree->family, prefix, LMS_PREFIX_LEN);
-        hbs_hash_feed(LMS_INNER(work), tree->family, right ? sibling : value, tree->m);
-        hbs_hash_feed(LMS_INNER(work), tree->family, right ? value : sibling, tree->m);
+        hbs_hash_feed(LMS_INNER(work), tree->family, first, tree->m);
+        hbs_hash_feed(LMS_INNER(work), tree->family, second, tree->m);
         hbs_hash_end(LMS_INNER(work), tree->family, value, tree->m);
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = root, .bytes = tree->m) == 0 ? EMBED_TRUE
-                                                                                                 : EMBED_FALSE;
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = root, .bytes = tree->m) != 0)
+    {
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
 }
 
 // --- the entries -------------------------------------------------------------

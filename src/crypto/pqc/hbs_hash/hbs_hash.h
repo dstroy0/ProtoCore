@@ -33,10 +33,6 @@
 /** @brief The widest output of the two families, in octets. */
 #define PROTOCORE_HBS_MAX_N 32u
 
-/** @brief The hash state of a region: a SHA-256 context or a sponge. */
-#define PROTOCORE_HBS_HASH_STATE                                                                                       \
-    (PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW)
-
 /** @brief One hash region: the hash state, then the 32 octets of the SHA-256 digest. */
 #define PROTOCORE_HBS_HASH_REGION (PROTOCORE_HBS_HASH_STATE + PROTOCORE_SHA256_DIGEST_LEN)
 static_assert(PROTOCORE_HBS_HASH_STATE % 8u == 0u,

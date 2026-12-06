@@ -58,7 +58,11 @@ static void xmss_param_fill(XmssParam *param, const XmssGroup *group, uint8_t he
 {
     param->family = group->family;
     param->n = group->n;
-    param->pad = (group->n == PROTOCORE_HBS_MAX_N) ? (uint8_t)PROTOCORE_HBS_MAX_N : 4u;
+    param->pad = 4u;
+    if (group->n == PROTOCORE_HBS_MAX_N)
+    {
+        param->pad = (uint8_t)PROTOCORE_HBS_MAX_N;
+    }
     param->height = height;
     param->layers = layers;
     param->layer_height = (uint8_t)(height / layers);
@@ -173,7 +177,12 @@ void protocore_xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *
     {
         masked[at] = (uint8_t)(in[at] ^ mask[at]);
     }
-    xmss_pad(keyed, param, (uint8_t)(blocks == 1u ? PROTOCORE_XMSS_PAD_F : PROTOCORE_XMSS_PAD_H));
+    uint8_t function = PROTOCORE_XMSS_PAD_H;
+    if (blocks == 1u)
+    {
+        function = PROTOCORE_XMSS_PAD_F;
+    }
+    xmss_pad(keyed, param, function);
     hbs_hash_once(XMSS_HASH(work), param->family, keyed, param->pad + param->n + span, out, param->n);
 }
 
@@ -182,7 +191,11 @@ void protocore_xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *
 uint32_t protocore_xmss_digit(const uint8_t *work, uint32_t index)
 {
     const uint32_t octet = PROTOCORE_XMSS_NODE(work)[index / 2u];
-    return (index % 2u == 0u) ? (octet >> 4) : (octet & 0x0Fu);
+    if (index % 2u == 0u)
+    {
+        return octet >> 4;
+    }
+    return octet & 0x0Fu;
 }
 
 void protocore_xmss_checksum(uint8_t *work, const XmssParam *param)
@@ -257,9 +270,16 @@ static void xmss_root(uint8_t *work, const XmssParam *param, const uint8_t *seed
     for (uint32_t height = 0u; height < param->layer_height; height++)
     {
         const uint8_t *const sibling = path + (size_t)height * param->n;
-        const embed_bool right = (leaf & 1u) != 0u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair, .src = right ? sibling : node, .bytes = param->n);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair + param->n, .src = right ? node : sibling, .bytes = param->n);
+        // A right child has its sibling on the left.
+        const uint8_t *first = node;
+        const uint8_t *second = sibling;
+        if ((leaf & 1u) != 0u)
+        {
+            first = sibling;
+            second = node;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair, .src = first, .bytes = param->n);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair + param->n, .src = second, .bytes = param->n);
         leaf >>= 1;
         protocore_xmss_adrs_set(work, 5u, height);
         protocore_xmss_adrs_set(work, 6u, leaf);
@@ -328,9 +348,11 @@ static embed_bool xmss_verify_param(uint8_t *work, const XmssParam *param, const
         xmss_root(work, param, seed, leaf, layer_sig + len * n);
         layer_sig += (len + param->layer_height) * n;
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = PROTOCORE_XMSS_NODE(work), .other = root, .bytes = n) == 0
-               ? EMBED_TRUE
-               : EMBED_FALSE;
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = PROTOCORE_XMSS_NODE(work), .other = root, .bytes = n) != 0)
+    {
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
 }
 
 // --- the entries -------------------------------------------------------------
@@ -378,7 +400,11 @@ embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, size_t cap, siz
         return EMBED_FALSE;
     }
     *pub_len = len;
-    *multi = (scheme != 0u) ? EMBED_TRUE : EMBED_FALSE;
+    *multi = EMBED_FALSE;
+    if (scheme != 0u)
+    {
+        *multi = EMBED_TRUE;
+    }
     return EMBED_TRUE;
 }
 

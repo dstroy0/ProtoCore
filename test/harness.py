@@ -1739,6 +1739,14 @@ def cmd_libs(a):
     return subprocess.run(cmd, cwd=ROOT).returncode
 
 
+def cmd_vectors(a):
+    """Fetch the pinned ACVP and RFC vectors and convert them into build/acvp, where the PQC suites read them."""
+    cmd = [sys.executable, "-I", os.path.join(ROOT, "tools", "crypto", "acvp_vectors.py")]
+    if a.offline:
+        cmd.append("--offline")
+    return subprocess.run(cmd, cwd=ROOT).returncode
+
+
 def unity_src():
     """Unity's own sources, from any env's libdeps."""
     base = os.path.join(ROOT, ".pio", "libdeps")
@@ -2715,6 +2723,13 @@ def build_parser():
         help="install the host build's libraries (Unity, littlefs) into .pio/libdeps/host",
     )
     p.set_defaults(fn=cmd_libs)
+
+    p = sub.add_parser(
+        "vectors",
+        help="fetch the pinned ACVP and RFC vectors of the PQC suites into build/acvp",
+    )
+    p.add_argument("--offline", action="store_true", help="use the local copies, and fail when one is wrong")
+    p.set_defaults(fn=cmd_vectors)
 
     keys = sub.add_parser("keys", help="test key provisioning").add_subparsers(dest="cmd", required=True)
     p = keys.add_parser("ensure")

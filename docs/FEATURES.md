@@ -3357,8 +3357,22 @@ the hardware test verified. No test of its tunnel through a remote server agains
 
 `PROTOCORE_ENABLE_PQC_SIG`
 
-Signature verification with the stateful hash-based schemes that NIST SP 800-208 approves. Each scheme has its own
-flag, and the default of each flag follows this one. Default off.
+The post-quantum signatures: ML-DSA (FIPS 204), and the verification of the stateful hash-based schemes that NIST
+SP 800-208 approves. Each scheme has its own flag, and the default of each flag follows this one. Default off.
+
+`PROTOCORE_ENABLE_MLDSA` makes keys, signs and verifies with ML-DSA-44, ML-DSA-65 and ML-DSA-87. It takes the message
+in the pure form, the form of HashML-DSA, the internal form, or as the message representative mu. The hash of HashML-DSA
+must give at least lambda bits of strength: 128, 192 or 256 for the three sets. Each entry refuses a weaker hash. A
+caller can make mu from the public key alone, as RFC 9881 Appendix D does. A key check makes the public key from an
+expanded private key, and refuses a key whose parts disagree (RFC 9881 sec 8.2).
+
+ML-DSA uses no heap. A key generation or a signature takes a borrow of `PROTOCORE_MLDSA_BORROW` (12,832 bytes). A
+verification takes `PROTOCORE_MLDSA_VERIFY_BORROW` (5,664 bytes). The module holds no matrix, and samples each entry
+of A when a product needs it.
+
+The ML-DSA tests run every case of the NIST ACVP `keyGen`, `sigGen` and `sigVer` vectors at a fixed commit: 615 cases.
+`test/harness.py vectors` gets them, and stops when a SHA-256 differs. The tests also use the examples of RFC 9881
+Appendix C: the keys of one seed, three self-signed certificates and three bad private keys.
 
 `PROTOCORE_ENABLE_LMS` verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
 SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight levels.

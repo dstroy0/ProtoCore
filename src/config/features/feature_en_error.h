@@ -731,20 +731,45 @@
 #ifndef PROTOCORE_SNTRUP761_BORROW
 #define PROTOCORE_SNTRUP761_BORROW PROTOCORE_SHA512_BORROW
 #endif
-// The LMS and HSS verifier borrow, split by offset in lms.c. First two hash regions, each the wider of a SHA-256
-// context and a sponge, and a digest of 32 octets. Then the input of one chain step, Q with its checksum, the candidate
-// key, one tree node and the hash prefix, 175 octets. Proved by a static_assert in lms.c.
-#ifndef PROTOCORE_LMS_BORROW
-#define PROTOCORE_LMS_BORROW                                                                                           \
-    (2 * (PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 240)
+// The hash state of a hash-based signature: the wider of a SHA-256 context and a sponge.
+#if PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_HBS_HASH_STATE PROTOCORE_SHA256_BORROW
+#else
+#define PROTOCORE_HBS_HASH_STATE PROTOCORE_SHA3_BORROW
 #endif
-// The XMSS and XMSS^MT borrow, split by offset in xmss.h. First one hash region, the wider of a SHA-256
-// context and a sponge, and a digest of 32 octets. Then the address, the pad, the input of F or H, the bitmask and two
-// tree nodes. Last, the WOTS+ key of 67 values of 32 octets and the public key of a sign call. The parts after the
-// region are 2,576 octets. Proved by a static_assert in xmss.h.
+// The LMS and HSS verifier borrow, split by offset in lms.c. First two hash regions, each the hash state and a digest
+// of 32 octets. Then the input of one chain step, Q with its checksum, the candidate key, one tree node and the hash
+// prefix, 175 octets. Proved by a static_assert in lms.c.
+#ifndef PROTOCORE_LMS_BORROW
+#define PROTOCORE_LMS_BORROW (2 * PROTOCORE_HBS_HASH_STATE + 240)
+#endif
+// The XMSS and XMSS^MT borrow, split by offset in xmss.h. First one hash region, the hash state and a digest of 32
+// octets. Then the address, the pad, the input of F or H, the bitmask and two tree nodes. Last, the WOTS+ key of 67
+// values of 32 octets and the public key of a sign call. The parts after the region are 2,576 octets. Proved by a
+// static_assert in xmss.h.
 #ifndef PROTOCORE_XMSS_BORROW
-#define PROTOCORE_XMSS_BORROW                                                                                          \
-    ((PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 2608)
+#define PROTOCORE_XMSS_BORROW (PROTOCORE_HBS_HASH_STATE + 2608)
+#endif
+// The pre-hash borrow of HashML-DSA and HashSLH-DSA: the wider of the SHA-512 and SHA-3 borrows. One hash runs at a
+// time. A static_assert in pqc_prehash.c proves that the SHA-256 and SHA-384 borrows fit in it too.
+#ifndef PROTOCORE_PQC_PREHASH_BORROW
+#if PROTOCORE_SHA512_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_PQC_PREHASH_BORROW PROTOCORE_SHA512_BORROW
+#else
+#define PROTOCORE_PQC_PREHASH_BORROW PROTOCORE_SHA3_BORROW
+#endif
+#endif
+// The ML-DSA borrows, split by offset in mldsa.c. First two sponges: one samples, and one hashes the message and the
+// commitment. Then 1,120 octets of seeds, digests, and one buffer for a squeeze or a packed field. Last, the
+// polynomials of 1,024 octets each.
+//
+// A verification needs 4 polynomials. A key generation or a signature needs k + 3, at most 11. The pre-hash runs in
+// the first polynomials, before they hold a value. Proved by static_asserts in mldsa.c.
+#ifndef PROTOCORE_MLDSA_VERIFY_BORROW
+#define PROTOCORE_MLDSA_VERIFY_BORROW (2 * PROTOCORE_SHA3_BORROW + 1120 + 4 * 1024)
+#endif
+#ifndef PROTOCORE_MLDSA_BORROW
+#define PROTOCORE_MLDSA_BORROW (2 * PROTOCORE_SHA3_BORROW + 1120 + 11 * 1024)
 #endif
 // The borrow of the generator, split by offset in rng.c. First the draw counter, the seeded flag, the seed, the nonce,
 // and the next seed of the ratchet. Then the region of ChaCha20. 88 octets over the own borrow of the cipher.
