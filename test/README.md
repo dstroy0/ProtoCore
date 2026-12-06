@@ -366,7 +366,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_redis_resp` | `PROTOCORE_ENABLE_REDIS=1` | `unit/src/services/iot/redis_resp/test_redis_resp` | RESP codec (services/iot/redis_resp), Redis serialization protocol specification. |
 | `native_regex` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/regex/test_regex` | test_regex against the native_stack_http stack. |
 | `native_relay` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/relay/test_relay` | TCP port-forward / DNAT byte pump (`server/net/relay`): the bidirectional engine that publishes an internal host:port through the server. |
-| `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener bind table (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, and the host-length and table-full refusals. |
+| `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, the host-length and table-full refusals, and a live relay between two connection... |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5821 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5828 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -45724,7 +45724,7 @@ A full directory of all **5821 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_relay_listener (10 tests)</b></summary>
+<summary><b>test_relay_listener (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_borrow_covers_the_context</b></summary>
@@ -45824,6 +45824,87 @@ A full directory of all **5821 test cases**, in **365** test suite directories. 
       * `Assert true (RELAY_LISTENER_CTX(work)->binds[0].active)`
       * `Assert true (RELAY_LISTENER_CTX(work)->binds[1].active)`
       * `Assert equal ptr (&RELAY_LISTENER_CTX(work)->binds[0], bind_by_listener(work, 2))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_relayed_connection_carries_bytes_both_ways</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(5u, host_peer_send(client, "HELLO", 5u));`
+      * `Assert equal string ("HELLO", tcp_captured())`
+      * `TEST_ASSERT_EQUAL_size_t(6u, host_peer_send(origin, "WORLD!", 6u));`
+      * `Assert equal string ("WORLD!", tcp_captured())`
+      * `Assert not null (br)`
+      * `TEST_ASSERT_EQUAL_UINT32(5u, br->relay.bytes_a2b);`
+      * `TEST_ASSERT_EQUAL_UINT32(6u, br->relay.bytes_b2a);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_close_of_the_origin_ends_the_bridge</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(origin, "BYE", 3u));`
+      * `Assert equal string ("BYE", tcp_captured())`
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+      * `Assert true (host_peer_fin_seen(client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_close_of_the_client_ends_the_bridge</b></summary>
+
+    * **Assertions**:
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+      * `Assert true (host_peer_fin_seen(origin))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_listener_with_no_origin_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (RelayListener.publish(work, 5, ORIGIN_HOST, ORIGIN_PORT))`
+      * `Assert not equal int (-1, client)`
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+      * `Assert equal int (-1, host_peer_conn_to(ORIGIN_PORT))`
+      * `Assert true (host_peer_fin_seen(client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_origin_by_name_waits_for_its_query</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ResolverV.ok)`
+      * `Assert true (RelayListener.publish(work, 0, "origin.example", ORIGIN_PORT))`
+      * `Assert not equal int (-1, client)`
+      * `Assert not null (br)`
+      * `Assert true (br->dialing)`
+      * `Assert true (br->dialing)`
+      * `Assert equal int (-1, host_peer_conn_to(ORIGIN_PORT))`
+      * `Assert false (host_peer_fin_seen(client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_dial_with_no_free_client_entry_closes_the_connection</b> &mdash; <i>Data for a slot with no bridge does nothing.</i></summary>
+
+    * **Objective**: Data for a slot with no bridge does nothing.
+    * **Assertions**:
+      * `Assert true (TcpClientV.i32 >= 0)`
+      * `Assert true (RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT))`
+      * `Assert not equal int (-1, client)`
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+      * `Assert equal int (-1, host_peer_conn_to(ORIGIN_PORT))`
+      * `Assert true (host_peer_fin_seen(client))`
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_bridge_table_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (RelayListener.publish(work, 0, ORIGIN_HOST, ORIGIN_PORT))`
+      * `Assert not equal int (-1, client)`
+      * `Assert null (bridge_by_conn(work, CLIENT_SLOT))`
+      * `Assert equal int (-1, host_peer_conn_to(ORIGIN_PORT))`
+      * `Assert true (host_peer_fin_seen(client))`
   </details>
 
 </details>
