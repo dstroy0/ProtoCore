@@ -10,8 +10,8 @@
  * The program takes 10.77.0.2/24 on the TAP device that its first argument names. A GET or a HEAD under /cdn/ goes to
  * the origin at 10.77.0.1:8080, the host side of the device, one time. The program keeps the response in RAM, and
  * serves the next requests from there. It follows Cache-Control, ETag and Last-Modified (RFC 9111), and asks the origin
- * again with a conditional request when an entry is stale. The X-Cache header of each response names its source: MISS,
- * HIT, REVALIDATED, or STALE when the origin fails and the program serves its last good copy.
+ * again with a conditional request when an entry is stale. The X-Cache header of each response names its source:
+ * MISS, HIT, REVALIDATED, or STALE. STALE is the last good copy, when the origin fails.
  *
  *     curl -i http://10.77.0.2/cdn/<path>
  *
@@ -33,10 +33,11 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // The length of a line of the console: cellul.len.
 #include "numeros_scribo/numeros_scribo.h"       // The text of the counters: numer.build.
-#include "ports/host/host_os.h"                  // The console of the program.
-#include "ports/idemip/idemip_net.h"             // The address and the pass of the stack.
-#include "protocore.h"                           // The server: on_http, begin_http, handle and send_text.
-#include "server/web/edge_cache/edge_cache/edge_cache.h"             // EdgeCacheStats: the counters.
+
+#include "ports/host/host_os.h"                          // The console of the program.
+#include "ports/idemip/idemip_net.h"                     // The address and the pass of the stack.
+#include "protocore.h"                                   // The server: on_http, begin_http, handle and send_text.
+#include "server/web/edge_cache/edge_cache/edge_cache.h" // EdgeCacheStats: the counters.
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h" // EdgeProxy: the map, the cache and the purge.
 
 /** @brief The address of interface 0 and its mask, in host order: 10.77.0.2/24. */
@@ -107,9 +108,12 @@ static void handle_stats(uint8_t slot, HttpReq *request)
         MMGR_U64,
         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
         MMGR_END};
-    const mmgr_fval values[] = {MMGR_VU64((uint64_t)stats.hits),         MMGR_VU64((uint64_t)stats.misses),
-                                MMGR_VU64((uint64_t)stats.revalidations_304), MMGR_VU64((uint64_t)stats.replaces_200),
-                                MMGR_VU64((uint64_t)stats.stores),       MMGR_VU64((uint64_t)stats.purges)};
+    const mmgr_fval values[] = {MMGR_VU64((uint64_t)stats.hits),
+                                MMGR_VU64((uint64_t)stats.misses),
+                                MMGR_VU64((uint64_t)stats.revalidations_304),
+                                MMGR_VU64((uint64_t)stats.replaces_200),
+                                MMGR_VU64((uint64_t)stats.stores),
+                                MMGR_VU64((uint64_t)stats.purges)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_stats_text, .cap = sizeof(edge_stats_text), .spec = spec,
                      .vals = values, .nvals = 6u);
     send_text(slot, 200, "text/plain", edge_stats_text);
@@ -120,11 +124,10 @@ static void handle_purge(uint8_t slot, HttpReq *request)
 {
     (void)request;
     const uint32_t purged = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), EDGE_PREFIX);
-    static const mmgr_field spec[] = {
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("purged ") - 1u), "purged "},
-        MMGR_U64,
-        {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
-        MMGR_END};
+    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("purged ") - 1u), "purged "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                      MMGR_END};
     const mmgr_fval values[] = {MMGR_VU64((uint64_t)purged)};
     (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_purge_text, .cap = sizeof(edge_purge_text), .spec = spec,
                      .vals = values, .nvals = 1u);

@@ -5,9 +5,9 @@
  * @file exc_coredump.c
  * @brief Read the stored crash image and offload it (see exc_decoder.h).
  *
- * The panic text a device prints dies with the reboot; the crash image the part writes to flash does
- * not. This reads that image back on the next boot - as a summary for the live panel, and as raw
- * bytes for a durable copy - then erases it so the next crash gets the space.
+ * The panic text that a device prints dies with the reboot. The crash image that the part writes to flash does
+ * not. This module reads that image back on the next boot. It gives a summary for the live panel, and raw bytes for
+ * a durable copy. Then it erases the image. Thus the next crash gets the space.
  *
  * Where the image lives, and how a summary is laid out, are the platform's answer: this reaches both
  * through the protocore_platform_crashdump_* seam. Thus the module runs the same on a host with the
@@ -23,11 +23,16 @@
 
 EMBED_BEGIN_DECLS
 
-// The chunk that a save streams the image through. A dump can be tens of KB, and RAM never holds all of it. One save
-// runs at a time, and so one chunk serves each save.
-static uint8_t s_exc_chunk[PROTOCORE_EXC_COREDUMP_CHUNK];
+// The state of the module, owned by one instance with internal linkage. It is the chunk that a save streams the image
+// through. A dump can be tens of KB, and RAM never holds all of it. One save runs at a time, and so one chunk serves
+// each save.
+typedef struct
+{
+    uint8_t chunk[PROTOCORE_EXC_COREDUMP_CHUNK];
+} ExcCoredumpCtx;
+static ExcCoredumpCtx s_exc_coredump;
 
-// The entries do not read the borrow. The namespace is the one symbol of the module, and the borrow names nothing
+// The entries do not read the borrow. The namespace is the only symbol of the module, and the borrow names nothing
 // else.
 void protocore_exc_present(const uint8_t *work)
 {
@@ -142,12 +147,13 @@ void protocore_exc_save(const uint8_t *work)
     while (off < size)
     {
         // Explicit cast narrows the chunk size, which PROTOCORE_EXC_COREDUMP_CHUNK holds within 32 bits
-        uint32_t n = (uint32_t)sizeof(s_exc_chunk);
+        uint32_t n = (uint32_t)sizeof(s_exc_coredump.chunk);
         if (size - off < n)
         {
             n = size - off;
         }
-        if (!protocore_platform_crashdump_read(off, s_exc_chunk, n) || file_sys->write(fh, s_exc_chunk, n) != (int)n)
+        if (!protocore_platform_crashdump_read(off, s_exc_coredump.chunk, n) ||
+            file_sys->write(fh, s_exc_coredump.chunk, n) != (int)n)
         {
             ok = EMBED_FALSE;
             break;
