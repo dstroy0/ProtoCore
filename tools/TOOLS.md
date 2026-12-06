@@ -224,7 +224,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 | Script                       | W | Flags                                       | Shells out to |
 | ---------------------------- | - | ------------------------------------------- | ------------- |
-| `acvp_vectors.py`            | W | `--offline`                                 |               |
+| `acvp_vectors.py`            | W | `--offline`                                 | curl          |
 | `curate_crypto_vectors.py`   | W |                                             | git, openssl  |
 | `gen_crypto_vectors.py`      | W |                                             |               |
 | `gen_ed25519_comb.py`        | W |                                             |               |
