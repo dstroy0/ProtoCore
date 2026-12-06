@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`8dc0cc1`](https://github.com/dstroy0/ProtoCore/commit/8dc0cc1ec9fe767cfafcf9d5e3bb613689359bfb))
 - update CHANGELOG.md [skip ci] ([`29fbc90`](https://github.com/dstroy0/ProtoCore/commit/29fbc90336e104fad6e6f77d4561292407320541))
 - update CHANGELOG.md [skip ci] ([`bc8e802`](https://github.com/dstroy0/ProtoCore/commit/bc8e8022b139b28aa20d202d84eaf80837ac682b))
 - update CHANGELOG.md [skip ci] ([`5920769`](https://github.com/dstroy0/ProtoCore/commit/59207699dbd653aad5b1f50d864d38dd447a7fda))
@@ -533,6 +534,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The FTP session suite runs a whole STOR over EPSV and PASV, and the session holds its data host in the borrow. ([`ca8932f`](https://github.com/dstroy0/ProtoCore/commit/ca8932f3e9d9aa3ae98d7bcde456a796a156d386))
 - The LD2410 suite drives the UART binding in both bus arms, and the codec has no hand byte loop. ([`6fb7dc7`](https://github.com/dstroy0/ProtoCore/commit/6fb7dc711df19d6ef8ea768d1ccf597942fa8fc3))
 - The adaptive mDNS suite drives begin, tick and end over the mock radio, which a case can now take off its channel. ([`eae1b76`](https://github.com/dstroy0/ProtoCore/commit/eae1b767465cd390b849606075a4e61871d3d79c))
 - The Modbus suite drives the TCP receive path over a peer connection, and a response that does not fit changes no state. ([`7a65001`](https://github.com/dstroy0/ProtoCore/commit/7a65001b37a7abb54eb8454b78c838d750d5d257))
@@ -1037,6 +1039,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`f325baf`](https://github.com/dstroy0/ProtoCore/commit/f325baf5a8efd7733e75957bbf29513682b814da))
+- update the ESP32 build footprint table [skip ci] ([`6b08315`](https://github.com/dstroy0/ProtoCore/commit/6b08315b73ec56edb5ba00437fe013242177d3c3))
 - update the ESP32 build footprint table [skip ci] ([`0e7e3ff`](https://github.com/dstroy0/ProtoCore/commit/0e7e3ff3575b372005cb08e8b14c3d60a3249c35))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3da2d71`](https://github.com/dstroy0/ProtoCore/commit/3da2d71fae3ed97d60c3c6df8790e75c3814d36a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`526e49f`](https://github.com/dstroy0/ProtoCore/commit/526e49fe3562940af28993da9e310e80eb444c54))
