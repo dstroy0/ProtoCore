@@ -744,7 +744,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5767 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5774 test cases**, in **363** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -25710,7 +25710,7 @@ A full directory of all **5767 test cases**, in **363** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ikev2 (19 tests)</b></summary>
+<summary><b>test_ikev2 (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7296_ike_header_layout</b> &mdash; <i>The same octets read back give the same header.</i></summary>
@@ -26147,6 +26147,103 @@ A full directory of all **5767 test cases**, in **363** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x40, g_out[6]); // 16390 = 0x4006`
       * `TEST_ASSERT_EQUAL_HEX8(0x06, g_out[7]);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(cookie, g_out + 8, 33);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends</b> &mdash; <i>Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.</i></summary>
+
+    * **Objective**: Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.
+    * **Assertions**:
+      * `Assert equal int (IKE_ST_SA_INIT_DONE, ex_init.state)`
+      * `Assert equal int (IKE_ST_SA_INIT_DONE, ex_resp.state)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_init.sa.resp_spi, 8);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SPI_I, ex_resp.sa.init_spi, 8);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, ex_msg1 + 8, 8);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_msg2 + 8, 8);`
+      * `TEST_ASSERT_EQUAL_HEX8(34, ex_msg1[18]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x08, ex_msg1[19]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg2[19] & 0x20);`
+      * `TEST_ASSERT_EQUAL_size_t(32u, k->sk_d_len);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, k->sk_a_len);`
+      * `TEST_ASSERT_EQUAL_size_t(36u, k->sk_e_len);`
+      * `TEST_ASSERT_EQUAL_size_t(32u, k->sk_p_len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, k->sk_d, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, k->sk_ei, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, k->sk_er, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, k->sk_pi, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, k->sk_pr, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_d, r->sk_d, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_ei, r->sk_ei, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_er, r->sk_er, 36);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pi, r->sk_pi, 32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pr, r->sk_pr, 32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends</b> &mdash; <i>Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.</i></summary>
+
+    * **Objective**: Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);`
+      * `Assert equal int (IKE_ST_AUTH_SENT, ex_init.state)`
+      * `TEST_ASSERT_EQUAL_HEX8(35, ex_msg3[18]);`
+      * `TEST_ASSERT_EQUAL_HEX8(1, ex_msg3[23]);`
+      * `Assert true (IkeV.ok)`
+      * `Assert equal int (IKE_PL_IDI, IkeV.opened.first_inner_type)`
+      * `TEST_ASSERT_EQUAL_size_t(idi_len + 4u + 4u + 32u, IkeV.opened.inner_len);`
+      * `TEST_ASSERT_EQUAL_HEX8(IKE_ID_FQDN, inner[4]);`
+      * `Assert equal memory (EX_IDI, inner + 8, sizeof(EX_IDI) - 1u)`
+      * `TEST_ASSERT_EQUAL_HEX8(IKE_AUTH_PSK, inner[idi_len + 4]);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(auth, inner + idi_len + 8, 32);`
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len4);`
+      * `Assert equal int (IKE_ST_ESTABLISHED, ex_resp.state)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg4[19] & 0x20);`
+      * `Assert true (ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u))`
+      * `Assert equal int (IKE_ST_ESTABLISHED, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len4);`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ex_initiator_on_auth(ex_msg4, ex_len4, other, sizeof(other) - 1u))`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len4);`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ex_initiator_on_sa_init(bad, ex_len2))`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len2);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_a_step_out_of_order_does_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len3);`
+      * `Assert equal int (IKE_ST_SA_INIT_SENT, ex_init.state)`
+      * `Assert true (ex_initiator_on_sa_init(ex_msg2, ex_len2))`
+      * `Assert false (ex_initiator_on_sa_init(ex_msg2, ex_len2))`
+      * `Assert equal int (IKE_ST_SA_INIT_DONE, ex_init.state)`
   </details>
 
 </details>
