@@ -1,7 +1,8 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the IKEv2 message and payload codec (services/security/ikev2/ikev2.h).
+// Host tests for the IKEv2 message and payload codec (services/security/ikev2/ikev2.h), the exchange of its two
+// roles, the key schedules of RFC 7296 sec 2.14, 2.17 and 2.18, and the fragments of RFC 7383.
 //
 // RFC 7296 sec 3.1 Figure 4 fixes the 28-octet IKE header field by field, and sec 3.2 fixes the
 // generic payload header that every payload begins with. test_rfc7296_ike_header_layout is the
@@ -1518,4 +1519,302 @@ void test_rfc7296_a_step_out_of_order_does_nothing(void)
     TEST_ASSERT_TRUE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
     TEST_ASSERT_FALSE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
     TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_init.state);
+}
+
+// ---------------------------------------------------------------------------
+// Child SA keys and the rekey of the IKE SA (RFC 7296 sec 2.17, sec 2.18)
+// ---------------------------------------------------------------------------
+
+// RFC 7296 sec 2.17: KEYMAT = prf+(SK_d, Ni | Nr). With a new key exchange it is prf+(SK_d, g^ir (new) | Ni | Nr).
+void test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d(void)
+{
+    ex_sa_init();
+    const uint8_t *const sk_d = ex_init.sa.keys.sk_d;
+    uint8_t seed[32u + 64u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = X_K, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 32, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
+
+    // Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.
+    uint8_t keymat[72];
+    uint8_t expect[72];
+    IkeV.work = g_work;
+    IkeV.keymat.sk_d = sk_d;
+    IkeV.keymat.sk_d_len = 32u;
+    IkeV.keymat.dh_secret = NULL;
+    IkeV.keymat.dh_len = 0u;
+    IkeV.keymat.ni = EX_NI;
+    IkeV.keymat.ni_len = 32u;
+    IkeV.keymat.nr = EX_NR;
+    IkeV.keymat.nr_len = 32u;
+    IkeV.out.buf = keymat;
+    IkeV.out.cap = sizeof(keymat);
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    ex_prf_plus(sk_d, 32u, seed + 32, 64u, expect, sizeof(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 32u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    ex_prf_plus(sk_d, 32u, seed, sizeof(seed), expect, sizeof(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+
+    // No SK_d, no room, and a nonce longer than sec 3.9 allows are each refused.
+    IkeV.keymat.sk_d = NULL;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.sk_d = sk_d;
+    IkeV.out.cap = 0u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.cap = sizeof(keymat);
+    IkeV.keymat.ni_len = PROTOCORE_IKE_NONCE_MAX + 1u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// RFC 7296 sec 2.18: the new IKE SA takes SKEYSEED = prf(SK_d (old), g^ir (new) | Ni | Nr), and then the keys of sec
+// 2.14 with the new SPIs. This test recomputes both steps with HMAC-SHA-256.
+void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
+{
+    ex_sa_init();
+    static uint8_t old_sk_d[32];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = old_sk_d, .src = ex_init.sa.keys.sk_d, .bytes = 32u);
+    static const uint8_t NEW_SPI_I[8] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7};
+    static const uint8_t NEW_SPI_R[8] = {0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7};
+
+    IkeKeyLengths lens = {.sk_d = 32u, .sk_a = 0u, .sk_e = 36u, .sk_p = 32u};
+    static IkeKeyMaterial keys;
+    IkeV.work = g_work;
+    IkeV.keymat.sk_d = old_sk_d;
+    IkeV.keymat.sk_d_len = 32u;
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 32u;
+    IkeV.keymat.ni = EX_NI;
+    IkeV.keymat.ni_len = 32u;
+    IkeV.keymat.nr = EX_NR;
+    IkeV.keymat.nr_len = 32u;
+    IkeV.keymat.spi_i = NEW_SPI_I;
+    IkeV.keymat.spi_r = NEW_SPI_R;
+    IkeV.keymat.lens = &lens;
+    IkeV.keymat.keys = &keys;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    uint8_t seed[96];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = X_K, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 32, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
+    uint8_t skeyseed[32];
+    HmacSha256.mac(g_work, old_sk_d, 32u, seed, sizeof(seed), skeyseed);
+    uint8_t s[80];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 32, .src = EX_NR, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 64, .src = NEW_SPI_I, .bytes = 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 72, .src = NEW_SPI_R, .bytes = 8u);
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_prf_plus(skeyseed, sizeof(skeyseed), s, sizeof(s), stream, EX_STREAM_LEN);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, keys.sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, keys.sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, keys.sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, keys.sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, keys.sk_pr, 32);
+    // The new SK_d is not the old one.
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0);
+
+    // Sec 2.18 requires a new key exchange. A rekey without g^ir, or with a secret too long for Group 31, is refused.
+    IkeV.keymat.dh_secret = NULL;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 33u;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.dh_len = 32u;
+    IkeV.keymat.spi_r = NULL;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// ---------------------------------------------------------------------------
+// Message fragmentation (RFC 7383)
+// ---------------------------------------------------------------------------
+
+// RFC 7383 sec 2.5: the Encrypted Fragment payload is the generic payload header, then Fragment Number and Total
+// Fragments as two 16-bit fields, then the IV, the ciphertext and the ICV. A parse of the body gives each part back.
+void test_rfc7383_encrypted_fragment_payload_layout(void)
+{
+    static const uint8_t IV[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7};
+    static const uint8_t CT[5] = {0x11, 0x22, 0x33, 0x44, 0x55};
+    static const uint8_t ICV[16] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7,
+                                    0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF};
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.pl.next_payload = IKE_PL_IDI;
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.total = 3u;
+    IkeV.sk.iv = IV;
+    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.ct = CT;
+    IkeV.sk.ct_len = sizeof(CT);
+    IkeV.sk.icv = ICV;
+    IkeV.sk.icv_len = sizeof(ICV);
+    Ike.skf_build(ikev2_work);
+    const size_t want = 4u + 4u + 8u + 5u + 16u;
+    TEST_ASSERT_EQUAL_size_t(want, IkeV.n);
+    TEST_ASSERT_EQUAL_HEX8(IKE_PL_IDI, g_out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[2]);
+    TEST_ASSERT_EQUAL_HEX8(want, g_out[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[4]); // Fragment Number, 2
+    TEST_ASSERT_EQUAL_HEX8(0x02, g_out[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[6]); // Total Fragments, 3
+    TEST_ASSERT_EQUAL_HEX8(0x03, g_out[7]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(IV, g_out + 8, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CT, g_out + 16, 5);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ICV, g_out + 21, 16);
+
+    IkeV.wire.msg = g_out + 4;
+    IkeV.wire.len = want - 4u;
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_EQUAL_UINT16(2u, IkeV.sk_ref.frag_num);
+    TEST_ASSERT_EQUAL_UINT16(3u, IkeV.sk_ref.total);
+    TEST_ASSERT_EQUAL_PTR(g_out + 8, IkeV.sk_ref.iv);
+    TEST_ASSERT_EQUAL_PTR(g_out + 16, IkeV.sk_ref.ct);
+    TEST_ASSERT_EQUAL_size_t(5u, IkeV.sk_ref.ct_len);
+    TEST_ASSERT_EQUAL_PTR(g_out + 21, IkeV.sk_ref.icv);
+}
+
+// RFC 7383 sec 2.5 and sec 2.6: both counters are 1 or more, and the Fragment Number is at most Total Fragments. A
+// build and a parse each refuse other values, and a body too short for the IV and the ICV.
+void test_rfc7383_fragment_counters_are_checked(void)
+{
+    static const uint8_t IV[8] = {0};
+    static const uint8_t ICV[16] = {0};
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.sk.iv = IV;
+    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.ct = NULL;
+    IkeV.sk.ct_len = 0u;
+    IkeV.sk.icv = ICV;
+    IkeV.sk.icv_len = sizeof(ICV);
+    static const uint16_t bad[3][2] = {{0u, 3u}, {1u, 0u}, {4u, 3u}};
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        IkeV.frag.frag_num = bad[i][0];
+        IkeV.frag.total = bad[i][1];
+        Ike.skf_build(ikev2_work);
+        TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+    }
+
+    uint8_t body[4u + 8u + 16u] = {0};
+    IkeV.wire.msg = body;
+    IkeV.wire.len = sizeof(body);
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        body[0] = (uint8_t)(bad[i][0] >> 8);
+        body[1] = (uint8_t)bad[i][0];
+        body[2] = (uint8_t)(bad[i][1] >> 8);
+        body[3] = (uint8_t)bad[i][1];
+        Ike.skf_parse(ikev2_work);
+        TEST_ASSERT_FALSE(IkeV.ok);
+    }
+    body[1] = 1u;
+    body[3] = 1u;
+    IkeV.wire.len = sizeof(body) - 1u;
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.wire.len = sizeof(body);
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+}
+
+// RFC 7383 sec 2.6: the receiver keeps the fragments in any order of arrival, and merges them in the order of their
+// numbers when each one has come. A second copy of a fragment, and a fragment with another Total Fragments, are
+// refused.
+void test_rfc7383_fragments_reassemble_in_number_order(void)
+{
+    static IkeFragReasm reasm;
+    static uint8_t pool[64];
+    IkeV.frag.reasm = &reasm;
+    IkeV.out.buf = pool;
+    IkeV.out.cap = sizeof(pool);
+    Ike.frag_reasm_init(ikev2_work);
+
+    static const char *const part[3] = {"one-", "two-", "three"};
+    static const size_t part_len[3] = {4u, 4u, 5u};
+    static const uint16_t order[3] = {3u, 1u, 2u};
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        const uint16_t num = order[i];
+        IkeV.frag.frag_num = num;
+        IkeV.frag.total = 3u;
+        IkeV.frag.chunk = (const uint8_t *)part[num - 1u];
+        IkeV.frag.chunk_len = part_len[num - 1u];
+        Ike.frag_reasm_complete(ikev2_work);
+        TEST_ASSERT_FALSE(IkeV.ok);
+        Ike.frag_reasm_add(ikev2_work);
+        TEST_ASSERT_TRUE(IkeV.ok);
+        if (i == 0u)
+        {
+            // A copy of fragment 3, and a fragment that names 4 as the total, are refused.
+            Ike.frag_reasm_add(ikev2_work);
+            TEST_ASSERT_FALSE(IkeV.ok);
+            IkeV.frag.frag_num = 1u;
+            IkeV.frag.total = 4u;
+            Ike.frag_reasm_add(ikev2_work);
+            TEST_ASSERT_FALSE(IkeV.ok);
+        }
+    }
+    Ike.frag_reasm_complete(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    uint8_t whole[32];
+    IkeV.out.buf = whole;
+    IkeV.out.cap = sizeof(whole);
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(13u, IkeV.n);
+    TEST_ASSERT_EQUAL_MEMORY("one-two-three", whole, 13u);
+
+    // A buffer too short for the whole message gets nothing.
+    IkeV.out.cap = 12u;
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+}
+
+// A reassembly that is not whole gives nothing. A fragment past PROTOCORE_IKE_FRAG_MAX, and one past the room of the
+// pool, are refused.
+void test_rfc7383_reassembly_refuses_what_it_cannot_hold(void)
+{
+    static IkeFragReasm reasm;
+    static uint8_t pool[8];
+    IkeV.frag.reasm = &reasm;
+    IkeV.out.buf = pool;
+    IkeV.out.cap = sizeof(pool);
+    Ike.frag_reasm_init(ikev2_work);
+
+    IkeV.frag.frag_num = 1u;
+    IkeV.frag.total = (uint16_t)(PROTOCORE_IKE_FRAG_MAX + 1u);
+    IkeV.frag.chunk = (const uint8_t *)"abc";
+    IkeV.frag.chunk_len = 3u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    IkeV.frag.total = 2u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    uint8_t whole[16];
+    IkeV.out.buf = whole;
+    IkeV.out.cap = sizeof(whole);
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.chunk = (const uint8_t *)"0123456";
+    IkeV.frag.chunk_len = 7u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
 }
