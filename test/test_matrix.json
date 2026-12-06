@@ -6788,7 +6788,7 @@
     },
 
     "native_curve25519_kat_hw": {
-      "desc": "RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). The host RSA/MPI HAL answers it. Thus both field arms run natively.",
+      "desc": "RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). The host RSA/MPI HAL answers it. Thus both field arms run natively. The second suite holds each entry of Fe25519 to the field identities of RFC 8032 sec 5.1, and to its refusal of a null operand.",
       "flags": ["-DPROTOCORE_RSA_MODMUL_HW=1"],
       "src": [
         "+<crypto/hash/sha512/sha512.c>",
@@ -6798,7 +6798,7 @@
         "+<ports/host/host_crypto_hal.c>",
         "+<crypto/asymmetric/fe25519/fe25519.c>"
       ],
-      "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519"]
+      "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519", "unit/src/crypto/asymmetric/test_fe25519"]
     },
 
     "native_rsa_kat": {

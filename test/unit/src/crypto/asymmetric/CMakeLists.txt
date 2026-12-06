@@ -5,6 +5,7 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_bignum_group14)
+add_subdirectory(test_fe25519)
 add_subdirectory(test_rsa_kat)
 add_subdirectory(test_ssh_ecdsa)
 add_subdirectory(test_ssh_ed25519)
