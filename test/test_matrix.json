@@ -1294,6 +1294,18 @@
       "tests": ["unit/src/crypto/pqc/test_lms_vectors"]
     },
 
+    "native_xmss_sign": {
+      "desc": "XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module. Each signature equals the octets of the RFC 8391 reference implementation.",
+      "flags": ["-DPROTOCORE_ENABLE_XMSS=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1"],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/pqc/xmss/xmss.c>",
+        "+<test/core_setup/hal/host/host_xmss_signer.c>"
+      ],
+      "tests": ["unit/src/crypto/pqc/test_xmss_sign"]
+    },
+
     "native_xmss_vectors": {
       "desc": "XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.",
       "flags": ["-DPROTOCORE_ENABLE_XMSS=1"],

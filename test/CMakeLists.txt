@@ -15435,6 +15435,32 @@ protocore_env(native_xmpp
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module.
+protocore_env(native_xmss_sign
+  SUITE unit/src/crypto/pqc/test_xmss_sign
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/xmss/xmss.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_xmss_signer.c"
+  DEFINES
+    "PROTOCORE_ENABLE_XMSS=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.
 protocore_env(native_xmss_vectors
   SUITE unit/src/crypto/pqc/test_xmss_vectors

@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr: the src filters of the test matrix name files in it
 
       - name: Install Clang-Format 22
         run: |
@@ -107,6 +109,14 @@ jobs:
       #   coverage_xml       test/coverage.xml satisfies the SonarQube generic format
       #   version_sites      every file that prints the version is in .bumpversion.cfg
       # ```
+      # The matrix_outputs guard renders test/CMakeLists.txt. The render names the sources and the include directories
+      # of the host packages in `.pio/libdeps/host`. Thus this job gets them as Test & Analyze does, and renders the
+      # same file.
+      - name: Install PlatformIO and the host libraries (Unity, littlefs)
+        run: |
+          python3 -m pip install --quiet --upgrade platformio
+          python3 test/harness.py libs
+
       - name: src/ guards (ci.py check)
         run: python3 -m tools.ci_tooling.ci check
 

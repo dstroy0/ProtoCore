@@ -3,75 +3,29 @@
 
 /**
  * @file xmss.c
- * @brief XMSS and XMSS^MT signature verification (RFC 8391, NIST SP 800-208). See xmss.h.
+ * @brief XMSS and XMSS^MT signature verification (RFC 8391, NIST SP 800-208), and the sign seam. See xmss.h.
  *
  * One arm. The hash is SHA-256 or SHAKE256 at a width of 24 or 32 octets, through hbs_hash.h. The Winternitz
  * parameter is 16 for each approved set. Thus a WOTS+ digit is one nibble, len1 = 2n and len2 = 3.
  *
  * XMSS is XMSS^MT with one layer and an index of 4 octets. Thus one walk verifies both. The call splits the borrow by
- * offset. The parts are one hash region, the address, the inputs of the keyed hashes and the WOTS+ key of one leaf.
+ * offset, as xmss.h states. The primitives there are not static, because a signer uses them too.
  */
 
-#include "protocore_config.h" // the entry point: the widths
+#include "protocore_config.h" // the entry point: the widths and the seams
 
 #if PROTOCORE_ENABLE_XMSS
 
-#include "crypto/pqc/hbs_hash/hbs_hash.h"
 #include "crypto/pqc/xmss/xmss.h"
 #include "endian/endian.h"
 
-// The function codes of the padding toByte(X, pad) of RFC 8391 sec 5.1.
-#define XMSS_PAD_F 0u
-#define XMSS_PAD_H 1u
-#define XMSS_PAD_HASH 2u
-#define XMSS_PAD_PRF 3u
-
-// The address types of RFC 8391 sec 2.5.
-#define XMSS_ADRS_OTS 0u
-#define XMSS_ADRS_LTREE 1u
-#define XMSS_ADRS_TREE 2u
-#define XMSS_ADRS_LEN 32u
-
-// w = 16: each digit is 4 bits, and the checksum of 2n digits fits in 3 digits.
-#define XMSS_W 16u
-#define XMSS_LEN2 3u
-#define XMSS_MAX_LEN (2u * PROTOCORE_HBS_MAX_N + XMSS_LEN2)
-#define XMSS_MAX_PAD 32u
-
-// The caller's borrow, split: the hash region, the address, the input of PRF and the input of F or H. Then the bitmask,
-// the running node with the checksum, one pair of tree nodes and the WOTS+ public key.
-#define XMSS_OFF_HASH 0u
-#define XMSS_OFF_ADRS (XMSS_OFF_HASH + PROTOCORE_HBS_HASH_REGION)
-#define XMSS_OFF_PRF_IN (XMSS_OFF_ADRS + XMSS_ADRS_LEN)
-#define XMSS_OFF_KEYED (XMSS_OFF_PRF_IN + XMSS_MAX_PAD + PROTOCORE_HBS_MAX_N + XMSS_ADRS_LEN)
-#define XMSS_OFF_MASK (XMSS_OFF_KEYED + XMSS_MAX_PAD + 3u * PROTOCORE_HBS_MAX_N)
-#define XMSS_OFF_NODE (XMSS_OFF_MASK + 2u * PROTOCORE_HBS_MAX_N)
-#define XMSS_OFF_PAIR (XMSS_OFF_NODE + PROTOCORE_HBS_MAX_N + 8u)
-#define XMSS_OFF_PK (XMSS_OFF_PAIR + 2u * PROTOCORE_HBS_MAX_N)
-static_assert(XMSS_OFF_PK + XMSS_MAX_LEN * PROTOCORE_HBS_MAX_N <= PROTOCORE_XMSS_BORROW,
-              "PROTOCORE_XMSS_BORROW is short of the hash region and the WOTS+ key - raise it in feature_en_error.h");
-
-#define XMSS_HASH(w) ((w) + XMSS_OFF_HASH)
-#define XMSS_ADRS(w) ((w) + XMSS_OFF_ADRS)
-#define XMSS_PRF_IN(w) ((w) + XMSS_OFF_PRF_IN)
-#define XMSS_KEYED(w) ((w) + XMSS_OFF_KEYED)
-#define XMSS_MASK(w) ((w) + XMSS_OFF_MASK)
-#define XMSS_NODE(w) ((w) + XMSS_OFF_NODE)
-#define XMSS_PAIR(w) ((w) + XMSS_OFF_PAIR)
-#define XMSS_PK(w) ((w) + XMSS_OFF_PK)
-
-// One parameter set: the hash, the width n, the pad, the total height and the layers. Then the height of one layer and
-// the length of the index in the signature.
-typedef struct
-{
-    uint8_t family;
-    uint8_t n;
-    uint8_t pad;
-    uint8_t height;
-    uint8_t layers;
-    uint8_t layer_height;
-    uint8_t idx_len;
-} XmssParam;
+#define XMSS_HASH(w) ((w) + PROTOCORE_XMSS_OFF_HASH)
+#define XMSS_ADRS(w) PROTOCORE_XMSS_ADRS(w)
+#define XMSS_PAD(w) ((w) + PROTOCORE_XMSS_OFF_PAD)
+#define XMSS_KEYED(w) ((w) + PROTOCORE_XMSS_OFF_KEYED)
+#define XMSS_MASK(w) ((w) + PROTOCORE_XMSS_OFF_MASK)
+#define XMSS_PAIR(w) ((w) + PROTOCORE_XMSS_OFF_PAIR)
+#define XMSS_PUB(w) ((w) + PROTOCORE_XMSS_OFF_PUB)
 
 // The hash and the width of a group of OIDs that SP 800-208 adds. The first group of each scheme is SHA2 at 32.
 typedef struct
@@ -79,6 +33,8 @@ typedef struct
     uint8_t family;
     uint8_t n;
 } XmssGroup;
+
+static const XmssGroup XMSS_SHA2_256 = {PROTOCORE_HBS_FAMILY_SHA256, 32u};
 
 static const XmssGroup XMSS_GROUPS[3] = {
     {PROTOCORE_HBS_FAMILY_SHA256, 24u},
@@ -109,33 +65,28 @@ static void xmss_param_fill(XmssParam *param, const XmssGroup *group, uint8_t he
     param->idx_len = idx_len;
 }
 
-// The XMSS set of an OID. EMBED_FALSE for an OID that SP 800-208 does not approve.
-static embed_bool xmss_param(uint32_t oid, XmssParam *param)
+embed_bool protocore_xmss_param_of(uint32_t oid, embed_bool multi, XmssParam *param)
 {
-    static const XmssGroup SHA2_256 = {PROTOCORE_HBS_FAMILY_SHA256, 32u};
-    if (oid >= 1u && oid <= 3u)
+    if (!multi)
     {
-        xmss_param_fill(param, &SHA2_256, XMSS_HEIGHTS[oid - 1u], 1u, 4u);
-        return EMBED_TRUE;
+        if (oid >= 1u && oid <= 3u)
+        {
+            xmss_param_fill(param, &XMSS_SHA2_256, XMSS_HEIGHTS[oid - 1u], 1u, 4u);
+            return EMBED_TRUE;
+        }
+        if (oid >= XMSS_OID_GROUPS && oid < XMSS_OID_GROUPS + 9u)
+        {
+            const uint32_t row = oid - XMSS_OID_GROUPS;
+            xmss_param_fill(param, &XMSS_GROUPS[row / 3u], XMSS_HEIGHTS[row % 3u], 1u, 4u);
+            return EMBED_TRUE;
+        }
+        return EMBED_FALSE;
     }
-    if (oid >= XMSS_OID_GROUPS && oid < XMSS_OID_GROUPS + 9u)
-    {
-        const uint32_t row = oid - XMSS_OID_GROUPS;
-        xmss_param_fill(param, &XMSS_GROUPS[row / 3u], XMSS_HEIGHTS[row % 3u], 1u, 4u);
-        return EMBED_TRUE;
-    }
-    return EMBED_FALSE;
-}
-
-// The XMSS^MT set of an OID. EMBED_FALSE for an OID that SP 800-208 does not approve.
-static embed_bool xmssmt_param(uint32_t oid, XmssParam *param)
-{
-    static const XmssGroup SHA2_256 = {PROTOCORE_HBS_FAMILY_SHA256, 32u};
     const XmssGroup *group = NULL;
     uint32_t row = 0u;
     if (oid >= 1u && oid <= 8u)
     {
-        group = &SHA2_256;
+        group = &XMSS_SHA2_256;
         row = oid - 1u;
     }
     else if (oid >= XMSSMT_OID_GROUPS && oid < XMSSMT_OID_GROUPS + 24u)
@@ -152,22 +103,28 @@ static embed_bool xmssmt_param(uint32_t oid, XmssParam *param)
     return EMBED_TRUE;
 }
 
-// --- the address and the keyed hashes ---------------------------------------
-
-static void xmss_word(uint8_t *adrs, uint32_t index, uint32_t value)
+size_t protocore_xmss_sig_len(const XmssParam *param)
 {
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = adrs + 4u * index, .val = value, .width = MMGR_ENDIAN_32);
+    const size_t len = 2u * param->n + PROTOCORE_XMSS_LEN2;
+    return param->idx_len + param->n + (size_t)param->layers * (len + param->layer_height) * param->n;
 }
 
-// A new address of @p type in the tree @p tree of layer @p layer. Words 4 to 7 are zero.
-static void xmss_adrs_begin(uint8_t *adrs, uint32_t layer, uint64_t tree, uint32_t type)
+// --- the address and the keyed hashes ---------------------------------------
+
+void protocore_xmss_adrs_set(uint8_t *work, uint32_t index, uint32_t value)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = adrs, .val = 0, .bytes = XMSS_ADRS_LEN);
-    xmss_word(adrs, 0u, layer);
-    xmss_word(adrs, 1u, (uint32_t)(tree >> 32));
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = XMSS_ADRS(work) + 4u * index, .val = value,
+               .width = MMGR_ENDIAN_32);
+}
+
+void protocore_xmss_adrs_begin(uint8_t *work, uint32_t layer, uint64_t tree, uint32_t type)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = XMSS_ADRS(work), .val = 0, .bytes = PROTOCORE_XMSS_ADRS_LEN);
+    protocore_xmss_adrs_set(work, 0u, layer);
+    protocore_xmss_adrs_set(work, 1u, (uint32_t)(tree >> 32));
     // The low half of the tree address. The high half is in word 1.
-    xmss_word(adrs, 2u, (uint32_t)(tree & 0xFFFFFFFFu));
-    xmss_word(adrs, 3u, type);
+    protocore_xmss_adrs_set(work, 2u, (uint32_t)(tree & 0xFFFFFFFFu));
+    protocore_xmss_adrs_set(work, 3u, type);
 }
 
 // toByte(code, pad): pad octets, of which only the last is not zero.
@@ -177,31 +134,37 @@ static void xmss_pad(uint8_t *dst, const XmssParam *param, uint8_t code)
     dst[param->pad - 1u] = code;
 }
 
+void protocore_xmss_keyed(uint8_t *work, const XmssParam *param, uint8_t code, const uint8_t *key, const uint8_t *in,
+                          size_t in_len, const uint8_t *tail, size_t tail_len, uint8_t *out)
+{
+    uint8_t *const region = XMSS_HASH(work);
+    xmss_pad(XMSS_PAD(work), param, code);
+    hbs_hash_begin(region, param->family);
+    hbs_hash_feed(region, param->family, XMSS_PAD(work), param->pad);
+    hbs_hash_feed(region, param->family, key, param->n);
+    hbs_hash_feed(region, param->family, in, in_len);
+    hbs_hash_feed(region, param->family, tail, tail_len);
+    hbs_hash_end(region, param->family, out, param->n);
+}
+
 // PRF(SEED, ADRS) = H(toByte(3, pad) || SEED || ADRS) of RFC 8391 sec 5.1, to @p out.
 static void xmss_prf(uint8_t *work, const XmssParam *param, const uint8_t *seed, uint8_t *out)
 {
-    uint8_t *const in = XMSS_PRF_IN(work);
-    xmss_pad(in, param, (uint8_t)XMSS_PAD_PRF);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = in + param->pad, .src = seed, .bytes = param->n);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = in + param->pad + param->n, .src = XMSS_ADRS(work),
-               .bytes = XMSS_ADRS_LEN);
-    hbs_hash_once(XMSS_HASH(work), param->family, in, param->pad + param->n + XMSS_ADRS_LEN, out, param->n);
+    protocore_xmss_keyed(work, param, (uint8_t)PROTOCORE_XMSS_PAD_PRF, seed, XMSS_ADRS(work), PROTOCORE_XMSS_ADRS_LEN,
+                         NULL, 0u, out);
 }
 
-// F of Algorithm 2 for one block, or RAND_HASH of Algorithm 7 for two blocks. The key and each bitmask come from PRF
-// under the address, with keyAndMask 0, then 1 and 2. @p out may be @p in.
-static void xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *seed, const uint8_t *in, uint32_t blocks,
-                       uint8_t *out)
+void protocore_xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *seed, const uint8_t *in,
+                          uint32_t blocks, uint8_t *out)
 {
     uint8_t *const keyed = XMSS_KEYED(work);
     uint8_t *const mask = XMSS_MASK(work);
-    uint8_t *const adrs = XMSS_ADRS(work);
     const size_t span = (size_t)blocks * param->n;
-    xmss_word(adrs, 7u, 0u);
+    protocore_xmss_adrs_set(work, 7u, 0u);
     xmss_prf(work, param, seed, keyed + param->pad);
     for (uint32_t block = 0u; block < blocks; block++)
     {
-        xmss_word(adrs, 7u, block + 1u);
+        protocore_xmss_adrs_set(work, 7u, block + 1u);
         xmss_prf(work, param, seed, mask + (size_t)block * param->n);
     }
     // Each octet of the input meets the octet of its mask. Each octet is one step of the mask.
@@ -210,65 +173,69 @@ static void xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *see
     {
         masked[at] = (uint8_t)(in[at] ^ mask[at]);
     }
-    xmss_pad(keyed, param, (uint8_t)(blocks == 1u ? XMSS_PAD_F : XMSS_PAD_H));
+    xmss_pad(keyed, param, (uint8_t)(blocks == 1u ? PROTOCORE_XMSS_PAD_F : PROTOCORE_XMSS_PAD_H));
     hbs_hash_once(XMSS_HASH(work), param->family, keyed, param->pad + param->n + span, out, param->n);
 }
 
 // --- WOTS+ and the trees ------------------------------------------------------
 
-// The digit @p index of the message and checksum: a nibble of @p node, then a nibble of its checksum at node + n.
-static uint32_t xmss_digit(const uint8_t *node, uint32_t index)
+uint32_t protocore_xmss_digit(const uint8_t *work, uint32_t index)
 {
-    const uint32_t octet = node[index / 2u];
+    const uint32_t octet = PROTOCORE_XMSS_NODE(work)[index / 2u];
     return (index % 2u == 0u) ? (octet >> 4) : (octet & 0x0Fu);
 }
 
-// Algorithm 6: the WOTS+ public key of the signature at @p sig over the n octets at XMSS_NODE(work), to XMSS_PK(work).
-// The address is an OTS address of the leaf.
-static void xmss_wots_key(uint8_t *work, const XmssParam *param, const uint8_t *seed, const uint8_t *sig)
+void protocore_xmss_checksum(uint8_t *work, const XmssParam *param)
 {
-    uint8_t *const node = XMSS_NODE(work);
-    uint8_t *const adrs = XMSS_ADRS(work);
+    // The checksum of len1 digits, shifted left by 4 bits, as two octets. Its top 3 nibbles are the digits len1 to
+    // len1 + 2.
     const uint32_t len1 = 2u * param->n;
-
-    // The checksum of len1 digits, shifted left by 4 bits, as two octets after the node. Its top 3 nibbles are the
-    // digits len1 to len1 + 2.
     uint32_t sum = 0u;
     for (uint32_t index = 0u; index < len1; index++)
     {
-        sum += (XMSS_W - 1u) - xmss_digit(node, index);
+        sum += (PROTOCORE_XMSS_W - 1u) - protocore_xmss_digit(work, index);
     }
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = node + param->n, .val = (sum << 4) & 0xFFFFu,
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = PROTOCORE_XMSS_NODE(work) + param->n, .val = (sum << 4) & 0xFFFFu,
                .width = MMGR_ENDIAN_16);
+}
 
-    uint8_t *const key = XMSS_PK(work);
-    for (uint32_t chain = 0u; chain < len1 + XMSS_LEN2; chain++)
+void protocore_xmss_chain(uint8_t *work, const XmssParam *param, const uint8_t *seed, uint8_t *value, uint32_t start,
+                          uint32_t end)
+{
+    for (uint32_t step = start; step < end; step++)
     {
-        uint8_t *const value = key + (size_t)chain * param->n;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = sig + (size_t)chain * param->n, .bytes = param->n);
-        xmss_word(adrs, 5u, chain);
-        for (uint32_t step = xmss_digit(node, chain); step < XMSS_W - 1u; step++)
-        {
-            xmss_word(adrs, 6u, step);
-            xmss_thash(work, param, seed, value, 1u, value);
-        }
+        protocore_xmss_adrs_set(work, 6u, step);
+        protocore_xmss_thash(work, param, seed, value, 1u, value);
     }
 }
 
-// Algorithm 8: the L-tree of the WOTS+ key at XMSS_PK(work). The leaf is the first n octets of the key. The address is
-// an L-tree address of the leaf.
-static void xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *seed)
+// Algorithm 6: the WOTS+ public key of the signature at @p sig over the node, to PROTOCORE_XMSS_PK(work). The address
+// is an OTS address of the leaf.
+static void xmss_wots_key(uint8_t *work, const XmssParam *param, const uint8_t *seed, const uint8_t *sig)
 {
-    uint8_t *const key = XMSS_PK(work);
-    uint8_t *const adrs = XMSS_ADRS(work);
-    uint32_t nodes = 2u * param->n + XMSS_LEN2;
+    protocore_xmss_checksum(work, param);
+    uint8_t *const key = PROTOCORE_XMSS_PK(work);
+    for (uint32_t chain = 0u; chain < 2u * param->n + PROTOCORE_XMSS_LEN2; chain++)
+    {
+        uint8_t *const value = key + (size_t)chain * param->n;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = sig + (size_t)chain * param->n, .bytes = param->n);
+        protocore_xmss_adrs_set(work, 5u, chain);
+        protocore_xmss_chain(work, param, seed, value, protocore_xmss_digit(work, chain), PROTOCORE_XMSS_W - 1u);
+    }
+}
+
+void protocore_xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *seed)
+{
+    uint8_t *const key = PROTOCORE_XMSS_PK(work);
+    uint32_t nodes = 2u * param->n + PROTOCORE_XMSS_LEN2;
     for (uint32_t height = 0u; nodes > 1u; height++)
     {
-        xmss_word(adrs, 5u, height);
+        protocore_xmss_adrs_set(work, 5u, height);
         for (uint32_t pair = 0u; pair < nodes / 2u; pair++)
         {
-            xmss_word(adrs, 6u, pair);
-            xmss_thash(work, param, seed, key + (size_t)pair * 2u * param->n, 2u, key + (size_t)pair * param->n);
+            protocore_xmss_adrs_set(work, 6u, pair);
+            protocore_xmss_thash(work, param, seed, key + (size_t)pair * 2u * param->n, 2u,
+                                 key + (size_t)pair * param->n);
         }
         // An odd node at the end goes up one level as it is.
         if ((nodes & 1u) != 0u)
@@ -280,14 +247,13 @@ static void xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *see
     }
 }
 
-// Algorithm 13: the root of one tree from the leaf at XMSS_PK(work) and the path at @p path, to XMSS_NODE(work). The
-// address is a tree address of the layer.
+// Algorithm 13: the root of one tree from the leaf at PROTOCORE_XMSS_PK(work) and the path at @p path, to the node.
+// The address is a tree address of the layer.
 static void xmss_root(uint8_t *work, const XmssParam *param, const uint8_t *seed, uint32_t leaf, const uint8_t *path)
 {
-    uint8_t *const node = XMSS_NODE(work);
+    uint8_t *const node = PROTOCORE_XMSS_NODE(work);
     uint8_t *const pair = XMSS_PAIR(work);
-    uint8_t *const adrs = XMSS_ADRS(work);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = node, .src = XMSS_PK(work), .bytes = param->n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = node, .src = PROTOCORE_XMSS_PK(work), .bytes = param->n);
     for (uint32_t height = 0u; height < param->layer_height; height++)
     {
         const uint8_t *const sibling = path + (size_t)height * param->n;
@@ -295,18 +261,18 @@ static void xmss_root(uint8_t *work, const XmssParam *param, const uint8_t *seed
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair, .src = right ? sibling : node, .bytes = param->n);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pair + param->n, .src = right ? node : sibling, .bytes = param->n);
         leaf >>= 1;
-        xmss_word(adrs, 5u, height);
-        xmss_word(adrs, 6u, leaf);
-        xmss_thash(work, param, seed, pair, 2u, node);
+        protocore_xmss_adrs_set(work, 5u, height);
+        protocore_xmss_adrs_set(work, 6u, leaf);
+        protocore_xmss_thash(work, param, seed, pair, 2u, node);
     }
 }
 
-// H_msg of RFC 8391 sec 5.1: H(toByte(2, pad) || r || root || toByte(idx, n) || M), to XMSS_NODE(work).
-static void xmss_message_hash(uint8_t *work, const XmssParam *param, const uint8_t *randomizer, const uint8_t *root,
-                              uint64_t idx, const uint8_t *msg, size_t msg_len)
+void protocore_xmss_message_hash(uint8_t *work, const XmssParam *param, const uint8_t *randomizer, const uint8_t *root,
+                                 uint64_t idx, const uint8_t *msg, size_t msg_len)
 {
+    // H(toByte(2, pad) || r || root || toByte(idx, n) || M).
     uint8_t *const head = XMSS_KEYED(work);
-    xmss_pad(head, param, (uint8_t)XMSS_PAD_HASH);
+    xmss_pad(head, param, (uint8_t)PROTOCORE_XMSS_PAD_HASH);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + param->pad, .src = randomizer, .bytes = param->n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + param->pad + param->n, .src = root, .bytes = param->n);
     uint8_t *const index = head + param->pad + 2u * param->n;
@@ -315,7 +281,7 @@ static void xmss_message_hash(uint8_t *work, const XmssParam *param, const uint8
     hbs_hash_begin(XMSS_HASH(work), param->family);
     hbs_hash_feed(XMSS_HASH(work), param->family, head, param->pad + 3u * param->n);
     hbs_hash_feed(XMSS_HASH(work), param->family, msg, msg_len);
-    hbs_hash_end(XMSS_HASH(work), param->family, XMSS_NODE(work), param->n);
+    hbs_hash_end(XMSS_HASH(work), param->family, PROTOCORE_XMSS_NODE(work), param->n);
 }
 
 // Algorithm 14 for one layer and Algorithm 17 for more. The key and the signature lengths are exact.
@@ -323,9 +289,8 @@ static embed_bool xmss_verify_param(uint8_t *work, const XmssParam *param, const
                                     const uint8_t *msg, size_t msg_len, const uint8_t *sig, size_t sig_len)
 {
     const size_t n = param->n;
-    const size_t len = 2u * n + XMSS_LEN2;
-    const size_t layer_len = (len + param->layer_height) * n;
-    if (pub_len != 4u + 2u * n || sig_len != param->idx_len + n + (size_t)param->layers * layer_len)
+    const size_t len = 2u * n + PROTOCORE_XMSS_LEN2;
+    if (pub_len != 4u + 2u * n || sig_len != protocore_xmss_sig_len(param))
     {
         return EMBED_FALSE;
     }
@@ -342,7 +307,7 @@ static embed_bool xmss_verify_param(uint8_t *work, const XmssParam *param, const
     const uint8_t *const root = pub + 4u;
     const uint8_t *const seed = root + n;
 
-    xmss_message_hash(work, param, sig + param->idx_len, root, idx, msg, msg_len);
+    protocore_xmss_message_hash(work, param, sig + param->idx_len, root, idx, msg, msg_len);
     const uint8_t *layer_sig = sig + param->idx_len + n;
     const uint64_t leaf_mask = (1ull << param->layer_height) - 1u;
     for (uint32_t layer = 0u; layer < param->layers; layer++)
@@ -350,22 +315,22 @@ static embed_bool xmss_verify_param(uint8_t *work, const XmssParam *param, const
         // The leaf of this layer is the low layer_height bits of the index, and the tree is the rest.
         const uint32_t leaf = (uint32_t)(idx & leaf_mask);
         idx >>= param->layer_height;
-        uint8_t *const adrs = XMSS_ADRS(work);
 
-        xmss_adrs_begin(adrs, layer, idx, XMSS_ADRS_OTS);
-        xmss_word(adrs, 4u, leaf);
+        protocore_xmss_adrs_begin(work, layer, idx, PROTOCORE_XMSS_ADRS_OTS);
+        protocore_xmss_adrs_set(work, 4u, leaf);
         xmss_wots_key(work, param, seed, layer_sig);
 
-        xmss_adrs_begin(adrs, layer, idx, XMSS_ADRS_LTREE);
-        xmss_word(adrs, 4u, leaf);
-        xmss_ltree(work, param, seed);
+        protocore_xmss_adrs_begin(work, layer, idx, PROTOCORE_XMSS_ADRS_LTREE);
+        protocore_xmss_adrs_set(work, 4u, leaf);
+        protocore_xmss_ltree(work, param, seed);
 
-        xmss_adrs_begin(adrs, layer, idx, XMSS_ADRS_TREE);
+        protocore_xmss_adrs_begin(work, layer, idx, PROTOCORE_XMSS_ADRS_TREE);
         xmss_root(work, param, seed, leaf, layer_sig + len * n);
-        layer_sig += layer_len;
+        layer_sig += (len + param->layer_height) * n;
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = XMSS_NODE(work), .other = root, .bytes = n) == 0 ? EMBED_TRUE
-                                                                                                     : EMBED_FALSE;
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = PROTOCORE_XMSS_NODE(work), .other = root, .bytes = n) == 0
+               ? EMBED_TRUE
+               : EMBED_FALSE;
 }
 
 // --- the entries -------------------------------------------------------------
@@ -379,7 +344,7 @@ static embed_bool xmss_verify_scheme(uint8_t *work, const uint8_t *pub, size_t p
     }
     const uint32_t oid = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = pub, .width = MMGR_ENDIAN_32);
     XmssParam param;
-    if (!(multi ? xmssmt_param(oid, &param) : xmss_param(oid, &param)))
+    if (!protocore_xmss_param_of(oid, multi, &param))
     {
         return EMBED_FALSE;
     }
@@ -397,5 +362,101 @@ embed_bool protocore_xmssmt_verify(uint8_t *work, const uint8_t *pub, size_t pub
 {
     return xmss_verify_scheme(work, pub, pub_len, msg, msg_len, sig, sig_len, EMBED_TRUE);
 }
+
+#if PROTOCORE_HAS_VENDOR_XMSS_SIGN
+
+embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, size_t cap, size_t *pub_len, embed_bool *multi)
+{
+    if (!pub || !pub_len || !multi)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t scheme = 0u;
+    const embed_word len = protocore_platform_xmss_public_key(key, pub, (embed_word)cap, &scheme);
+    if (len == 0u || len > cap)
+    {
+        return EMBED_FALSE;
+    }
+    *pub_len = len;
+    *multi = (scheme != 0u) ? EMBED_TRUE : EMBED_FALSE;
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_xmss_sign(uint8_t *work, uint32_t key, const uint8_t *msg, size_t msg_len, uint8_t *sig,
+                               size_t sig_cap, size_t *sig_len)
+{
+    if (!work || !sig || !sig_len || (!msg && msg_len > 0u))
+    {
+        return EMBED_FALSE;
+    }
+    *sig_len = 0u;
+    uint8_t *const pub = XMSS_PUB(work);
+    size_t pub_len = 0u;
+    embed_bool multi = EMBED_FALSE;
+    if (!protocore_xmss_public_key(key, pub, PROTOCORE_XMSS_MAX_PUB, &pub_len, &multi))
+    {
+        return EMBED_FALSE;
+    }
+    const embed_word len = protocore_platform_xmss_sign(key, msg, (embed_word)msg_len, sig, (embed_word)sig_cap);
+    if (len == 0u || len > sig_cap)
+    {
+        return EMBED_FALSE;
+    }
+    // A fault in the module can leak the key through a bad signature. Thus the call verifies each signature under the
+    // public key of the key, and wipes one that fails.
+    if (!xmss_verify_scheme(work, pub, pub_len, msg, msg_len, sig, len, multi))
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = sig, .val = 0, .bytes = len);
+        return EMBED_FALSE;
+    }
+    *sig_len = len;
+    return EMBED_TRUE;
+}
+
+uint64_t protocore_xmss_remaining(uint32_t key)
+{
+    return protocore_platform_xmss_remaining(key);
+}
+
+#else // PROTOCORE_HAS_VENDOR_XMSS_SIGN
+
+// No module holds a key. Thus each sign entry refuses, and the namespace keeps its layout.
+
+embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, size_t cap, size_t *pub_len, embed_bool *multi)
+{
+    (void)key;
+    (void)pub;
+    (void)cap;
+    (void)multi;
+    if (pub_len)
+    {
+        *pub_len = 0u;
+    }
+    return EMBED_FALSE;
+}
+
+embed_bool protocore_xmss_sign(uint8_t *work, uint32_t key, const uint8_t *msg, size_t msg_len, uint8_t *sig,
+                               size_t sig_cap, size_t *sig_len)
+{
+    (void)work;
+    (void)key;
+    (void)msg;
+    (void)msg_len;
+    (void)sig;
+    (void)sig_cap;
+    if (sig_len)
+    {
+        *sig_len = 0u;
+    }
+    return EMBED_FALSE;
+}
+
+uint64_t protocore_xmss_remaining(uint32_t key)
+{
+    (void)key;
+    return 0u;
+}
+
+#endif // PROTOCORE_HAS_VENDOR_XMSS_SIGN
 
 #endif // PROTOCORE_ENABLE_XMSS

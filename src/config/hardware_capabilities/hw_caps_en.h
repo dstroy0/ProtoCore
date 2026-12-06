@@ -94,4 +94,11 @@
 #define PROTOCORE_PLATFORM_HAS_VENDOR_CAN 0
 #endif
 
+// Whether a seam exists to call. Silicon has one where a hardware cryptographic module holds the XMSS keys and their
+// state. A host build has one only where its env links a model of that module. Thus the owner runs against it, and
+// does not resolve to the arm that refuses.
+#ifndef PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN
+#define PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN 0
+#endif
+
 #endif // PROTOCORE_HW_CAPS_EN_H
