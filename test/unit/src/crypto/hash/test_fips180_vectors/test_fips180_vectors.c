@@ -295,8 +295,7 @@ typedef struct
 
 // The five messages of RFC 6234 sec 8.5 against the five expected digests of one hash. TEST2 is the two-block message
 // at the block width of the hash.
-static void variant_check(const VariantHash *variant, const char *test2, size_t test2_len,
-                          const uint8_t *const want[5])
+static void variant_check(const VariantHash *variant, const char *test2, size_t test2_len, const uint8_t *const want[5])
 {
     static const uint8_t none[1] = {0};
     const uint8_t *const messages[5] = {none, (const uint8_t *)TEST1, (const uint8_t *)test2, million(), test4()};
@@ -328,14 +327,14 @@ static void variant_stream_check(const VariantHash *variant, const uint8_t *want
 
 static uint8_t g_sha256_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(8)));
 
-static const VariantHash SHA224 = {Sha256.sha224_hash, Sha256.sha224_init, Sha256.update, Sha256.sha224_final,
-                                   g_sha256_work,      PROTOCORE_SHA224_DIGEST_LEN};
-static const VariantHash SHA512_224 = {
-    Sha512.sha512_224_hash, Sha512.sha512_224_init, Sha512.update, Sha512.sha512_224_final,
-    g_sha512_work,          PROTOCORE_SHA512_224_DIGEST_LEN};
-static const VariantHash SHA512_256 = {
-    Sha512.sha512_256_hash, Sha512.sha512_256_init, Sha512.update, Sha512.sha512_256_final,
-    g_sha512_work,          PROTOCORE_SHA512_256_DIGEST_LEN};
+static const VariantHash SHA224 = {Sha256.sha224_hash,  Sha256.sha224_init, Sha256.update,
+                                   Sha256.sha224_final, g_sha256_work,      PROTOCORE_SHA224_DIGEST_LEN};
+static const VariantHash SHA512_224 = {Sha512.sha512_224_hash, Sha512.sha512_224_init,
+                                       Sha512.update,          Sha512.sha512_224_final,
+                                       g_sha512_work,          PROTOCORE_SHA512_224_DIGEST_LEN};
+static const VariantHash SHA512_256 = {Sha512.sha512_256_hash, Sha512.sha512_256_init,
+                                       Sha512.update,          Sha512.sha512_256_final,
+                                       g_sha512_work,          PROTOCORE_SHA512_256_DIGEST_LEN};
 
 void test_sha224_fips180_vectors(void)
 {

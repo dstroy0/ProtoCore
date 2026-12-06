@@ -35,20 +35,20 @@
 // w = 16: each digit is 4 bits, and the checksum of 2n digits fits in 3 digits.
 #define XMSS_W 16u
 #define XMSS_LEN2 3u
-#define XMSS_MAX_LEN (2u * HBS_MAX_N + XMSS_LEN2)
+#define XMSS_MAX_LEN (2u * PROTOCORE_HBS_MAX_N + XMSS_LEN2)
 #define XMSS_MAX_PAD 32u
 
 // The caller's borrow, split: the hash region, the address, the input of PRF and the input of F or H. Then the bitmask,
 // the running node with the checksum, one pair of tree nodes and the WOTS+ public key.
 #define XMSS_OFF_HASH 0u
-#define XMSS_OFF_ADRS (XMSS_OFF_HASH + HBS_HASH_REGION)
+#define XMSS_OFF_ADRS (XMSS_OFF_HASH + PROTOCORE_HBS_HASH_REGION)
 #define XMSS_OFF_PRF_IN (XMSS_OFF_ADRS + XMSS_ADRS_LEN)
-#define XMSS_OFF_KEYED (XMSS_OFF_PRF_IN + XMSS_MAX_PAD + HBS_MAX_N + XMSS_ADRS_LEN)
-#define XMSS_OFF_MASK (XMSS_OFF_KEYED + XMSS_MAX_PAD + 3u * HBS_MAX_N)
-#define XMSS_OFF_NODE (XMSS_OFF_MASK + 2u * HBS_MAX_N)
-#define XMSS_OFF_PAIR (XMSS_OFF_NODE + HBS_MAX_N + 8u)
-#define XMSS_OFF_PK (XMSS_OFF_PAIR + 2u * HBS_MAX_N)
-static_assert(XMSS_OFF_PK + XMSS_MAX_LEN * HBS_MAX_N <= PROTOCORE_XMSS_BORROW,
+#define XMSS_OFF_KEYED (XMSS_OFF_PRF_IN + XMSS_MAX_PAD + PROTOCORE_HBS_MAX_N + XMSS_ADRS_LEN)
+#define XMSS_OFF_MASK (XMSS_OFF_KEYED + XMSS_MAX_PAD + 3u * PROTOCORE_HBS_MAX_N)
+#define XMSS_OFF_NODE (XMSS_OFF_MASK + 2u * PROTOCORE_HBS_MAX_N)
+#define XMSS_OFF_PAIR (XMSS_OFF_NODE + PROTOCORE_HBS_MAX_N + 8u)
+#define XMSS_OFF_PK (XMSS_OFF_PAIR + 2u * PROTOCORE_HBS_MAX_N)
+static_assert(XMSS_OFF_PK + XMSS_MAX_LEN * PROTOCORE_HBS_MAX_N <= PROTOCORE_XMSS_BORROW,
               "PROTOCORE_XMSS_BORROW is short of the hash region and the WOTS+ key - raise it in feature_en_error.h");
 
 #define XMSS_HASH(w) ((w) + XMSS_OFF_HASH)
@@ -81,9 +81,9 @@ typedef struct
 } XmssGroup;
 
 static const XmssGroup XMSS_GROUPS[3] = {
-    {HBS_FAMILY_SHA256, 24u},
-    {HBS_FAMILY_SHAKE256, 32u},
-    {HBS_FAMILY_SHAKE256, 24u},
+    {PROTOCORE_HBS_FAMILY_SHA256, 24u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 32u},
+    {PROTOCORE_HBS_FAMILY_SHAKE256, 24u},
 };
 
 // RFC 8391 Table 2: the heights of XMSS, by OID within a group.
@@ -102,7 +102,7 @@ static void xmss_param_fill(XmssParam *param, const XmssGroup *group, uint8_t he
 {
     param->family = group->family;
     param->n = group->n;
-    param->pad = (group->n == HBS_MAX_N) ? (uint8_t)HBS_MAX_N : 4u;
+    param->pad = (group->n == PROTOCORE_HBS_MAX_N) ? (uint8_t)PROTOCORE_HBS_MAX_N : 4u;
     param->height = height;
     param->layers = layers;
     param->layer_height = (uint8_t)(height / layers);
@@ -112,7 +112,7 @@ static void xmss_param_fill(XmssParam *param, const XmssGroup *group, uint8_t he
 // The XMSS set of an OID. EMBED_FALSE for an OID that SP 800-208 does not approve.
 static embed_bool xmss_param(uint32_t oid, XmssParam *param)
 {
-    static const XmssGroup SHA2_256 = {HBS_FAMILY_SHA256, 32u};
+    static const XmssGroup SHA2_256 = {PROTOCORE_HBS_FAMILY_SHA256, 32u};
     if (oid >= 1u && oid <= 3u)
     {
         xmss_param_fill(param, &SHA2_256, XMSS_HEIGHTS[oid - 1u], 1u, 4u);
@@ -130,7 +130,7 @@ static embed_bool xmss_param(uint32_t oid, XmssParam *param)
 // The XMSS^MT set of an OID. EMBED_FALSE for an OID that SP 800-208 does not approve.
 static embed_bool xmssmt_param(uint32_t oid, XmssParam *param)
 {
-    static const XmssGroup SHA2_256 = {HBS_FAMILY_SHA256, 32u};
+    static const XmssGroup SHA2_256 = {PROTOCORE_HBS_FAMILY_SHA256, 32u};
     const XmssGroup *group = NULL;
     uint32_t row = 0u;
     if (oid >= 1u && oid <= 8u)

@@ -275,7 +275,7 @@ static void sha3_digest(uint8_t *work, uint32_t rate, size_t outlen)
 
 void protocore_sha3_sha3_224(uint8_t *work)
 {
-    sha3_digest(work, KECCAK_RATE_SHA3_224, 28);
+    sha3_digest(work, PROTOCORE_KECCAK_RATE_SHA3_224, 28);
 }
 
 void protocore_sha3_sha3_256(uint8_t *work)
@@ -285,7 +285,7 @@ void protocore_sha3_sha3_256(uint8_t *work)
 
 void protocore_sha3_sha3_384(uint8_t *work)
 {
-    sha3_digest(work, KECCAK_RATE_SHA3_384, 48);
+    sha3_digest(work, PROTOCORE_KECCAK_RATE_SHA3_384, 48);
 }
 
 void protocore_sha3_sha3_512(uint8_t *work)

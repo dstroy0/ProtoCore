@@ -337,8 +337,8 @@ void test_fips202_sha3_224_and_384(void)
         unhex(S384_MD[i], g_want);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 48, S384_MD[i]);
     }
-    TEST_ASSERT_EQUAL_UINT(144u, (unsigned)KECCAK_RATE_SHA3_224);
-    TEST_ASSERT_EQUAL_UINT(104u, (unsigned)KECCAK_RATE_SHA3_384);
+    TEST_ASSERT_EQUAL_UINT(144u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_224);
+    TEST_ASSERT_EQUAL_UINT(104u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_384);
 }
 
 // ---- the stream ------------------------------------------------------------
@@ -363,7 +363,7 @@ void test_stream_in_parts_matches_the_cavp_digest(void)
 {
     const size_t n = unhex(S256_LONG_MSG, g_msg);
     static const size_t PARTS[] = {1u, 0u, 134u, 1u, 100u, 36u, 1u};
-    stream_begin(KECCAK_RATE_SHA3_256, KECCAK_DOMAIN_SHA3);
+    stream_begin(KECCAK_RATE_SHA3_256, PROTOCORE_KECCAK_DOMAIN_SHA3);
     TEST_ASSERT_TRUE(Sha3V.ok);
     size_t at = 0u;
     for (size_t i = 0u; i < sizeof(PARTS) / sizeof(PARTS[0]); i++)
@@ -385,7 +385,7 @@ void test_stream_in_parts_matches_the_cavp_digest(void)
 void test_stream_one_octet_at_a_time_matches_shake256(void)
 {
     const size_t n = unhex(K256_MSG[3], g_msg);
-    stream_begin(KECCAK_RATE_SHAKE256, KECCAK_DOMAIN_SHAKE);
+    stream_begin(KECCAK_RATE_SHAKE256, PROTOCORE_KECCAK_DOMAIN_SHAKE);
     for (size_t i = 0u; i < n; i++)
     {
         stream_feed(g_msg + i, 1u);
@@ -400,15 +400,15 @@ void test_stream_one_octet_at_a_time_matches_shake256(void)
 // after the pad does not reach the state, and a squeeze before the pad has nothing to give.
 void test_stream_refuses_a_bad_rate_and_a_late_part(void)
 {
-    stream_begin(0u, KECCAK_DOMAIN_SHAKE);
+    stream_begin(0u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
     TEST_ASSERT_FALSE(Sha3V.ok);
-    stream_begin(200u, KECCAK_DOMAIN_SHAKE);
+    stream_begin(200u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
     TEST_ASSERT_FALSE(Sha3V.ok);
-    stream_begin(135u, KECCAK_DOMAIN_SHAKE);
+    stream_begin(135u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
     TEST_ASSERT_FALSE(Sha3V.ok);
 
     static const uint8_t MSG[3] = {'a', 'b', 'c'};
-    stream_begin(KECCAK_RATE_SHAKE256, KECCAK_DOMAIN_SHAKE);
+    stream_begin(KECCAK_RATE_SHAKE256, PROTOCORE_KECCAK_DOMAIN_SHAKE);
     TEST_ASSERT_TRUE(Sha3V.ok);
     keccak_squeeze(g_got, 8);
     TEST_ASSERT_FALSE(Sha3V.ok);
