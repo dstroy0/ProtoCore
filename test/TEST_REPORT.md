@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-06 00:17:43
-**Command:** `harness.py run` over 393 native envs
-**Result:** ✅ 6765 passed, 0 failed - 4103s
+**Generated:** 2026-12-06 03:50:13
+**Command:** `harness.py run` over 396 native envs
+**Result:** ✅ 6812 passed, 0 failed - 5809s
 
 ---
 
@@ -74,8 +74,11 @@
 | test_digest_vectors     | native_digest_vectors       |     9 |   ✅   |        - |
 | test_digest_vectors     | native_sha256_kat           |     9 |   ✅   |        - |
 | test_aes_block          | native_aes_block            |     7 |   ✅   |        - |
-| test_fips180_vectors    | native_fips180_vectors      |    11 |   ✅   |        - |
-| test_fips180_vectors    | native_fips180_vectors_hw   |    11 |   ✅   |        - |
+| test_fips180_vectors    | native_fips180_vectors      |    18 |   ✅   |        - |
+| test_fips180_vectors    | native_fips180_vectors_hw   |    18 |   ✅   |        - |
+| test_lms_vectors        | native_lms_vectors          |     9 |   ✅   |        - |
+| test_xmss_sign          | native_xmss_sign            |     6 |   ✅   |        - |
+| test_xmss_vectors       | native_xmss_vectors         |    10 |   ✅   |        - |
 | test_sp800_vectors      | native_sp800_vectors        |    18 |   ✅   |        - |
 | test_digest_vectors     | native_sha256_kat_hw        |     9 |   ✅   |        - |
 | test_sha384             | native_sha384_kat           |     9 |   ✅   |        - |
@@ -244,9 +247,9 @@
 | test_pn532              | native_pn532                |    11 |   ✅   |        - |
 | test_power_mgmt         | native_power_mgmt           |    22 |   ✅   |        - |
 | test_powerlink          | native_powerlink            |    11 |   ✅   |        - |
-| test_pqc_sha3           | native_pqc                  |    10 |   ✅   |        - |
+| test_pqc_sha3           | native_pqc                  |    14 |   ✅   |        - |
 | test_pqc_mlkem          | native_pqc                  |     9 |   ✅   |        - |
-| test_pqc_sha3           | native_sha3_kat             |    10 |   ✅   |        - |
+| test_pqc_sha3           | native_sha3_kat             |    14 |   ✅   |        - |
 | test_pqc_mlkem          | native_mlkem_kat            |     9 |   ✅   |        - |
 | test_pqc_sntrup761      | native_sntrup761_kat        |     7 |   ✅   |        - |
 | test_preempt_queue      | native_preempt_queue        |    16 |   ✅   |        - |
@@ -2232,47 +2235,122 @@
 
 ---
 
-## test_fips180_vectors - native_fips180_vectors - ✅ 11 passed
+## test_fips180_vectors - native_fips180_vectors - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                      | Status | Description |
-| --: | :---------------------------------------- | :----: | :---------- |
-|   1 | `test_sha1_empty_message`                 |   ✅   |             |
-|   2 | `test_sha1_rfc6234_test1`                 |   ✅   |             |
-|   3 | `test_sha1_rfc6234_test2`                 |   ✅   |             |
-|   4 | `test_sha1_rfc6234_test3_one_million_a`   |   ✅   |             |
-|   5 | `test_sha1_rfc6234_test4`                 |   ✅   |             |
-|   6 | `test_sha512_empty_message`               |   ✅   |             |
-|   7 | `test_sha512_rfc6234_test1`               |   ✅   |             |
-|   8 | `test_sha512_rfc6234_test2`               |   ✅   |             |
-|   9 | `test_sha512_rfc6234_test3_one_million_a` |   ✅   |             |
-|  10 | `test_sha512_rfc6234_test4`               |   ✅   |             |
-|  11 | `test_sha512_rfc6234_streaming_parts`     |   ✅   |             |
+|   # | Test                                       | Status | Description |
+| --: | :----------------------------------------- | :----: | :---------- |
+|   1 | `test_sha1_empty_message`                  |   ✅   |             |
+|   2 | `test_sha1_rfc6234_test1`                  |   ✅   |             |
+|   3 | `test_sha1_rfc6234_test2`                  |   ✅   |             |
+|   4 | `test_sha1_rfc6234_test3_one_million_a`    |   ✅   |             |
+|   5 | `test_sha1_rfc6234_test4`                  |   ✅   |             |
+|   6 | `test_sha512_empty_message`                |   ✅   |             |
+|   7 | `test_sha512_rfc6234_test1`                |   ✅   |             |
+|   8 | `test_sha512_rfc6234_test2`                |   ✅   |             |
+|   9 | `test_sha512_rfc6234_test3_one_million_a`  |   ✅   |             |
+|  10 | `test_sha512_rfc6234_test4`                |   ✅   |             |
+|  11 | `test_sha512_rfc6234_streaming_parts`      |   ✅   |             |
+|  12 | `test_sha224_fips180_vectors`              |   ✅   |             |
+|  13 | `test_sha224_streaming_parts`              |   ✅   |             |
+|  14 | `test_sha512_224_fips180_vectors`          |   ✅   |             |
+|  15 | `test_sha512_224_streaming_parts`          |   ✅   |             |
+|  16 | `test_sha512_256_fips180_vectors`          |   ✅   |             |
+|  17 | `test_sha512_256_streaming_parts`          |   ✅   |             |
+|  18 | `test_variant_digests_are_not_truncations` |   ✅   |             |
 
 </details>
 
 ---
 
-## test_fips180_vectors - native_fips180_vectors_hw - ✅ 11 passed
+## test_fips180_vectors - native_fips180_vectors_hw - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                      | Status | Description |
-| --: | :---------------------------------------- | :----: | :---------- |
-|   1 | `test_sha1_empty_message`                 |   ✅   |             |
-|   2 | `test_sha1_rfc6234_test1`                 |   ✅   |             |
-|   3 | `test_sha1_rfc6234_test2`                 |   ✅   |             |
-|   4 | `test_sha1_rfc6234_test3_one_million_a`   |   ✅   |             |
-|   5 | `test_sha1_rfc6234_test4`                 |   ✅   |             |
-|   6 | `test_sha512_empty_message`               |   ✅   |             |
-|   7 | `test_sha512_rfc6234_test1`               |   ✅   |             |
-|   8 | `test_sha512_rfc6234_test2`               |   ✅   |             |
-|   9 | `test_sha512_rfc6234_test3_one_million_a` |   ✅   |             |
-|  10 | `test_sha512_rfc6234_test4`               |   ✅   |             |
-|  11 | `test_sha512_rfc6234_streaming_parts`     |   ✅   |             |
+|   # | Test                                       | Status | Description |
+| --: | :----------------------------------------- | :----: | :---------- |
+|   1 | `test_sha1_empty_message`                  |   ✅   |             |
+|   2 | `test_sha1_rfc6234_test1`                  |   ✅   |             |
+|   3 | `test_sha1_rfc6234_test2`                  |   ✅   |             |
+|   4 | `test_sha1_rfc6234_test3_one_million_a`    |   ✅   |             |
+|   5 | `test_sha1_rfc6234_test4`                  |   ✅   |             |
+|   6 | `test_sha512_empty_message`                |   ✅   |             |
+|   7 | `test_sha512_rfc6234_test1`                |   ✅   |             |
+|   8 | `test_sha512_rfc6234_test2`                |   ✅   |             |
+|   9 | `test_sha512_rfc6234_test3_one_million_a`  |   ✅   |             |
+|  10 | `test_sha512_rfc6234_test4`                |   ✅   |             |
+|  11 | `test_sha512_rfc6234_streaming_parts`      |   ✅   |             |
+|  12 | `test_sha224_fips180_vectors`              |   ✅   |             |
+|  13 | `test_sha224_streaming_parts`              |   ✅   |             |
+|  14 | `test_sha512_224_fips180_vectors`          |   ✅   |             |
+|  15 | `test_sha512_224_streaming_parts`          |   ✅   |             |
+|  16 | `test_sha512_256_fips180_vectors`          |   ✅   |             |
+|  17 | `test_sha512_256_streaming_parts`          |   ✅   |             |
+|  18 | `test_variant_digests_are_not_truncations` |   ✅   |             |
+
+</details>
+
+---
+
+## test_lms_vectors - native_lms_vectors - ✅ 9 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                             | Status | Description       |
+| --: | :----------------------------------------------- | :----: | :---------------- |
+|   1 | `test_rfc_hss_test_cases_verify`                 |   ✅   |                   |
+|   2 | `test_acvp_lms_sigver_cases`                     |   ✅   |                   |
+|   3 | `test_lms_entry_verifies_the_one_level_hss_case` |   ✅   |                   |
+|   4 | `test_a_changed_signature_bit_fails`             |   ✅   |                   |
+|   5 | `test_a_changed_message_or_key_fails`            |   ✅   |                   |
+|   6 | `test_a_wrong_length_or_level_count_fails`       |   ✅   |                   |
+|   7 | `test_unknown_or_mixed_type_codes_fail`          |   ✅   | pub: u32str(L) \\ | \\  | u32str(lms type) \\ | \\  | u32str(ots type) \\ | \\  | I \\ | \\  | T[1]. |
+|   8 | `test_a_leaf_index_past_the_tree_fails`          |   ✅   |                   |
+|   9 | `test_missing_pointers_fail`                     |   ✅   |                   |
+
+</details>
+
+---
+
+## test_xmss_sign - native_xmss_sign - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                          | Status | Description                                                      |
+| --: | :-------------------------------------------- | :----: | :--------------------------------------------------------------- |
+|   1 | `test_signatures_equal_the_reference`         |   ✅   |                                                                  |
+|   2 | `test_each_signature_spends_one_index`        |   ✅   | The index of a signature is its first idx_len octets: 0, then 1. |
+|   3 | `test_an_exhausted_key_refuses`               |   ✅   |                                                                  |
+|   4 | `test_a_faulty_signature_is_wiped`            |   ✅   | The next signature has no fault, and the call gives it out.      |
+|   5 | `test_an_unknown_key_or_short_buffer_refuses` |   ✅   |                                                                  |
+|   6 | `test_missing_pointers_fail`                  |   ✅   | An empty message is a message.                                   |
+
+</details>
+
+---
+
+## test_xmss_vectors - native_xmss_vectors - ✅ 10 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                       | Status | Description                                     |
+| --: | :----------------------------------------- | :----: | :---------------------------------------------- |
+|   1 | `test_kat_sigver_cases`                    |   ✅   |                                                 |
+|   2 | `test_reference_signatures_verify`         |   ✅   |                                                 |
+|   3 | `test_each_entry_refuses_the_other_scheme` |   ✅   |                                                 |
+|   4 | `test_a_changed_signature_bit_fails`       |   ✅   |                                                 |
+|   5 | `test_a_changed_message_or_key_fails`      |   ✅   |                                                 |
+|   6 | `test_a_wrong_length_fails`                |   ✅   |                                                 |
+|   7 | `test_an_unapproved_oid_fails`             |   ✅   |                                                 |
+|   8 | `test_an_index_past_the_tree_fails`        |   ✅   | XMSS^MT SHA2_20/2_256 has an index of 3 octets. |
+|   9 | `test_sign_refuses_without_a_module`       |   ✅   |                                                 |
+|  10 | `test_missing_pointers_fail`               |   ✅   |                                                 |
 
 </details>
 
@@ -6706,23 +6784,27 @@
 
 ---
 
-## test_pqc_sha3 - native_pqc - ✅ 10 passed
+## test_pqc_sha3 - native_pqc - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                            | Status | Description |
-| --: | :---------------------------------------------- | :----: | :---------- |
-|   1 | `test_fips202_sha3_256`                         |   ✅   |             |
-|   2 | `test_fips202_sha3_256_three_blocks`            |   ✅   |             |
-|   3 | `test_fips202_sha3_512`                         |   ✅   |             |
-|   4 | `test_fips202_shake128`                         |   ✅   |             |
-|   5 | `test_fips202_shake256`                         |   ✅   |             |
-|   6 | `test_fips202_rates`                            |   ✅   |             |
-|   7 | `test_domain_separation_splits_sha3_from_shake` |   ✅   |             |
-|   8 | `test_incremental_squeeze_matches_one_shot`     |   ✅   |             |
-|   9 | `test_shake_output_is_a_prefix_stream`          |   ✅   |             |
-|  10 | `test_every_message_octet_reaches_the_digest`   |   ✅   |             |
+|   # | Test                                               | Status | Description                                  |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------- |
+|   1 | `test_fips202_sha3_256`                            |   ✅   |                                              |
+|   2 | `test_fips202_sha3_256_three_blocks`               |   ✅   |                                              |
+|   3 | `test_fips202_sha3_512`                            |   ✅   |                                              |
+|   4 | `test_fips202_shake128`                            |   ✅   |                                              |
+|   5 | `test_fips202_shake256`                            |   ✅   |                                              |
+|   6 | `test_fips202_rates`                               |   ✅   |                                              |
+|   7 | `test_domain_separation_splits_sha3_from_shake`    |   ✅   |                                              |
+|   8 | `test_incremental_squeeze_matches_one_shot`        |   ✅   |                                              |
+|   9 | `test_shake_output_is_a_prefix_stream`             |   ✅   |                                              |
+|  10 | `test_every_message_octet_reaches_the_digest`      |   ✅   |                                              |
+|  11 | `test_fips202_sha3_224_and_384`                    |   ✅   |                                              |
+|  12 | `test_stream_in_parts_matches_the_cavp_digest`     |   ✅   |                                              |
+|  13 | `test_stream_one_octet_at_a_time_matches_shake256` |   ✅   |                                              |
+|  14 | `test_stream_refuses_a_bad_rate_and_a_late_part`   |   ✅   | The refused calls left the stream as it was. |
 
 </details>
 
@@ -6749,23 +6831,27 @@
 
 ---
 
-## test_pqc_sha3 - native_sha3_kat - ✅ 10 passed
+## test_pqc_sha3 - native_sha3_kat - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                            | Status | Description |
-| --: | :---------------------------------------------- | :----: | :---------- |
-|   1 | `test_fips202_sha3_256`                         |   ✅   |             |
-|   2 | `test_fips202_sha3_256_three_blocks`            |   ✅   |             |
-|   3 | `test_fips202_sha3_512`                         |   ✅   |             |
-|   4 | `test_fips202_shake128`                         |   ✅   |             |
-|   5 | `test_fips202_shake256`                         |   ✅   |             |
-|   6 | `test_fips202_rates`                            |   ✅   |             |
-|   7 | `test_domain_separation_splits_sha3_from_shake` |   ✅   |             |
-|   8 | `test_incremental_squeeze_matches_one_shot`     |   ✅   |             |
-|   9 | `test_shake_output_is_a_prefix_stream`          |   ✅   |             |
-|  10 | `test_every_message_octet_reaches_the_digest`   |   ✅   |             |
+|   # | Test                                               | Status | Description                                  |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------- |
+|   1 | `test_fips202_sha3_256`                            |   ✅   |                                              |
+|   2 | `test_fips202_sha3_256_three_blocks`               |   ✅   |                                              |
+|   3 | `test_fips202_sha3_512`                            |   ✅   |                                              |
+|   4 | `test_fips202_shake128`                            |   ✅   |                                              |
+|   5 | `test_fips202_shake256`                            |   ✅   |                                              |
+|   6 | `test_fips202_rates`                               |   ✅   |                                              |
+|   7 | `test_domain_separation_splits_sha3_from_shake`    |   ✅   |                                              |
+|   8 | `test_incremental_squeeze_matches_one_shot`        |   ✅   |                                              |
+|   9 | `test_shake_output_is_a_prefix_stream`             |   ✅   |                                              |
+|  10 | `test_every_message_octet_reaches_the_digest`      |   ✅   |                                              |
+|  11 | `test_fips202_sha3_224_and_384`                    |   ✅   |                                              |
+|  12 | `test_stream_in_parts_matches_the_cavp_digest`     |   ✅   |                                              |
+|  13 | `test_stream_one_octet_at_a_time_matches_shake256` |   ✅   |                                              |
+|  14 | `test_stream_refuses_a_bad_rate_and_a_late_part`   |   ✅   | The refused calls left the stream as it was. |
 
 </details>
 
