@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`e073793`](https://github.com/dstroy0/ProtoCore/commit/e073793efbbc72ddb170a47c3a51be33d4a2fcf9))
 - update CHANGELOG.md [skip ci] ([`e84a82c`](https://github.com/dstroy0/ProtoCore/commit/e84a82c4ff5f0f1d834268cdaa94677c94a1bb35))
 - update CHANGELOG.md [skip ci] ([`987f187`](https://github.com/dstroy0/ProtoCore/commit/987f1870564b31c00f50fdaa53b3a83d7b51699c))
 - update CHANGELOG.md [skip ci] ([`7fcc906`](https://github.com/dstroy0/ProtoCore/commit/7fcc90695b5e9759f8214cb97321fbed48fda1c9))
@@ -520,6 +521,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The reverse SSH tunnel takes each connection of the relay to the web server of the device over a loopback interface of the stack. ([`5d334e1`](https://github.com/dstroy0/ProtoCore/commit/5d334e15b277cadcbf7eb93692993003f988fdf4))
+- The coverage run builds, runs and measures the test environments in parallel. ([`7748703`](https://github.com/dstroy0/ProtoCore/commit/7748703dfda6f22b81a73a228824aaaffa0a24e3))
+- The full coverage run measures the SSH and SFTP host examples under the OpenSSH ssh, sftp and scp clients. ([`dc56093`](https://github.com/dstroy0/ProtoCore/commit/dc560938645216d9e34f2908442639acdf7de997))
+- No SonarCloud issue stays open, and each borrow that no call writes is const. ([`9e358c7`](https://github.com/dstroy0/ProtoCore/commit/9e358c7be9def5ee37277632de55eb12d0f79973))
+- The write check knows the names of the SLH-DSA flag and of the PQC hash module. ([`3153717`](https://github.com/dstroy0/ProtoCore/commit/31537179019e15b1616de6d5332908011f150325))
 - SLH-DSA makes keys, signs and verifies with the 12 sets of FIPS 205, and passes each ACVP case of each set. ([`ee2a5cb`](https://github.com/dstroy0/ProtoCore/commit/ee2a5cbc4070f64ed6f431beee1376e7d7ce6956))
 - The vector tool gets each file through curl, because the NIST site refuses the client of the Python library. ([`88bf713`](https://github.com/dstroy0/ProtoCore/commit/88bf7133a81c922d7b20837e883aea70165867fb))
 - ML-DSA takes its key seed and signature randomness from an SP 800-90A HMAC_DRBG that an SP 800-90B entropy source seeds, as SP 800-90C requires. ([`47c3efa`](https://github.com/dstroy0/ProtoCore/commit/47c3efaa96ff814547c4d114782ad92daa21cbcb))
@@ -1004,6 +1010,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`2f9c5dc`](https://github.com/dstroy0/ProtoCore/commit/2f9c5dcff46eeb14bf490c01da3a0574927726fe))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`470b16b`](https://github.com/dstroy0/ProtoCore/commit/470b16b3e90e4a903b81f2433de5bbd420b6d403))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5584709`](https://github.com/dstroy0/ProtoCore/commit/5584709d1b8340cf4530dafd37534a267abd3b35))
 - update the ESP32 build footprint table [skip ci] ([`adb9cba`](https://github.com/dstroy0/ProtoCore/commit/adb9cba9c73c1892ad9c7c0ddb0afba3f4921933))
