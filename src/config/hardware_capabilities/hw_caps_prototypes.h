@@ -143,6 +143,25 @@ int protocore_platform_can_recv(protocore_can_frame *out);
 /** @brief Stop the controller and release it. */
 void protocore_platform_can_close(void);
 #endif
+#if PROTOCORE_HAS_VENDOR_XMSS_SIGN
+// The hardware cryptographic module of NIST SP 800-208 sec 8.1. It holds each XMSS or XMSS^MT private key and its
+// index, and gives each key a number. It moves the index forward before it gives out a signature.
+
+/**
+ * @brief The public key of key number @p key: u32str(OID) || root || SEED.
+ * @param multi set to 1 for an XMSS^MT key, and to 0 for an XMSS key
+ * @return its length, or 0 when the module has no key @p key or @p cap is short
+ */
+embed_word protocore_platform_xmss_public_key(uint32_t key, uint8_t *pub, embed_word cap, uint8_t *multi);
+/**
+ * @brief Sign @p msg with key number @p key, in the format of RFC 8391 sec 4.1.8 or sec 4.2.4.
+ * @return the signature length, or 0 when the module has no key @p key, the key has no index left, or @p cap is short
+ */
+embed_word protocore_platform_xmss_sign(uint32_t key, const uint8_t *msg, embed_word msg_len, uint8_t *sig,
+                                        embed_word cap);
+/** @brief The signatures that key @p key can still make: 0 for a key that the module does not hold. */
+uint64_t protocore_platform_xmss_remaining(uint32_t key);
+#endif
 
 EMBED_END_DECLS
 

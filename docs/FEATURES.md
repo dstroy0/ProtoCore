@@ -3366,15 +3366,21 @@ SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight
 `PROTOCORE_ENABLE_XMSS` verifies XMSS and XMSS^MT signatures (RFC 8391). It knows each parameter set of SP 800-208
 sec 5, with SHA2 or SHAKE256 at 192 or 256 bits.
 
-Neither module has a signer. SP 800-208 sec 8.1 puts the key generation and the signature of a stateful scheme in a
+Neither module makes keys. SP 800-208 sec 8.1 puts the key generation and the signature of a stateful scheme in a
 hardware cryptographic module. Thus a device that verifies a firmware image or a certificate needs the verifier only.
 
-Each verifier uses no heap. The caller gives it a borrow of `PROTOCORE_LMS_BORROW` (752 bytes) or
-`PROTOCORE_XMSS_BORROW` (2,856 bytes).
+A platform with such a module states `PROTOCORE_HAS_VENDOR_XMSS_SIGN` 1 and supplies the three seams of
+`hw_caps_prototypes.h`. The module holds each key and its index, and the XMSS module signs through it. The sign entry
+verifies each signature under the public key of the key before it gives the signature out. It writes zeros over a
+signature that does not verify. Where the platform states 0, the sign entries refuse.
+
+Each module uses no heap. The caller gives it a borrow of `PROTOCORE_LMS_BORROW` (752 bytes) or
+`PROTOCORE_XMSS_BORROW` (2,864 bytes).
 
 The LMS tests use the RFC 8554 Appendix F and RFC 9858 Appendix A test cases, and the NIST ACVP signature verification
 vectors. The XMSS tests use the XMSS KAT files and signatures from the RFC 8391 reference implementation. Each suite also
-changes one field of a valid signature, and the verifier must refuse each change.
+changes one field of a valid signature, and the verifier must refuse each change. A host model of the hardware module
+signs with the seeds and indexes of the reference signatures, and each signature must equal the reference.
 
 ## Power Governor
 

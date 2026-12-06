@@ -204,6 +204,20 @@ void test_an_index_past_the_tree_fails(void)
         verify(xmssmt, xmssmt->pub, xmssmt->pub_len, xmssmt->msg, xmssmt->msg_len, g_sig, xmssmt->sig_len));
 }
 
+// This build states PROTOCORE_HAS_VENDOR_XMSS_SIGN 0. Thus no module holds a key, and each sign entry refuses.
+void test_sign_refuses_without_a_module(void)
+{
+    const XmssKatCase *const kat = &REF_XMSS_CASES[1];
+    size_t len = 1u;
+    embed_bool multi = EMBED_TRUE;
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, &multi));
+    TEST_ASSERT_EQUAL_size_t(0u, len);
+    len = 1u;
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_EQUAL_size_t(0u, len);
+    TEST_ASSERT_TRUE(Xmss.remaining(0u) == 0u);
+}
+
 // The entries refuse a NULL pointer. They refuse a NULL message only where its length is not zero.
 void test_missing_pointers_fail(void)
 {

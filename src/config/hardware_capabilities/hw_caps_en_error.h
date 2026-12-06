@@ -217,4 +217,12 @@
     "ProtoCore: this vendor must state PROTOCORE_HAS_VENDOR_CAN (1 = an SDK CAN / TWAI driver, 0 = none, and the bus capture refuses). Choosing none is fine; defaulting into it is not."
 #endif
 
+// XMSS signer. 1 = a hardware cryptographic module holds an XMSS or XMSS^MT key and its state, and signs through the
+// seam (NIST SP 800-208 sec 8.1). 0 = there is none, and the sign entry of the XMSS module refuses. The verifier is
+// portable, and this flag does not gate it.
+#ifndef PROTOCORE_HAS_VENDOR_XMSS_SIGN
+#error                                                                                                                 \
+    "ProtoCore: this vendor must state PROTOCORE_HAS_VENDOR_XMSS_SIGN (1 = a hardware module that holds the XMSS key and state, 0 = none, and the XMSS sign entry refuses). Choosing none is fine; defaulting into it is not."
+#endif
+
 #endif // PROTOCORE_HW_CAPS_EN_ERROR_H

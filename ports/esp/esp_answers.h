@@ -356,4 +356,10 @@ EMBED_INLINE void protocore_platform_gpio_mode(uint8_t pin, uint8_t mode)
 #define PROTOCORE_HAS_VENDOR_CAN 1
 #endif
 
+// No ESP die carries a module that holds an XMSS key and its state. A board with an external one states 1 and
+// supplies the seam.
+#ifndef PROTOCORE_HAS_VENDOR_XMSS_SIGN
+#define PROTOCORE_HAS_VENDOR_XMSS_SIGN 0
+#endif
+
 #endif // PROTOCORE_VENDOR_ESP_ANSWERS_H

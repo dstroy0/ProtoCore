@@ -298,7 +298,12 @@ def make_runner(test):
     return os.path.isfile(os.path.join(sd, GENERATED_RUNNER))
 
 
-def render(envs, warn, dropped):
+def render(envs, warn, dropped, make_runners=True):
+    """The text of test/CMakeLists.txt. With make_runners False, a missing runner does not drop its target.
+
+    The text of a target does not depend on its runner. Thus a check of the file renders each target, also on a
+    checkout with no runners and no Unity generator, and writes no runner.
+    """
     out = [HEADER, render_owed(load_owed())]
     rendered = 0
     # What each suite directory declares itself to be. The step reads it one time. The matrix says which env runs which
@@ -331,7 +336,11 @@ def render(envs, warn, dropped):
                 dropped.append(targets[t])
                 warn.append("%s: the matrix runs %s and no CMakeLists declares it" % (targets[t], t))
                 continue
-            if not spec["own_main"] and not os.path.isfile(os.path.join(ROOT, "test", *t.split("/"), GENERATED_RUNNER)):
+            if (
+                make_runners
+                and not spec["own_main"]
+                and not os.path.isfile(os.path.join(ROOT, "test", *t.split("/"), GENERATED_RUNNER))
+            ):
                 # The runner comes from a generator, and is not in the repository. Thus a fresh checkout has no runners.
                 # protocore_add_suite() stops the configure, and names the runner, when one is not there, as a backstop.
                 # This step makes each runner here. Thus a fresh checkout builds.
@@ -381,7 +390,7 @@ def main():
 
     warn = []
     dropped = []
-    text, n = render(envs, warn, dropped)
+    text, n = render(envs, warn, dropped, make_runners=not a.check)
 
     # A dropped target is a target that the file loses, and this file is in the repository. Refuse the write, and do not
     # give back a smaller CMakeLists that looks correct. A target drops for one of two reasons. The suite has no

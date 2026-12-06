@@ -5,9 +5,10 @@ protocore_add_module(crypto/pqc/xmss
   GATE PROTOCORE_ENABLE_XMSS
   OPT 2
   SOURCES xmss.c
+  DEPS
+    crypto/pqc/hbs_hash
   PRIVATE_DEPS
     crypto/hash/sha256
     crypto/hash/sha3
-    crypto/pqc/hbs_hash
     mmgr
 )

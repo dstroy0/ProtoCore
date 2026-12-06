@@ -738,13 +738,13 @@
 #define PROTOCORE_LMS_BORROW                                                                                           \
     (2 * (PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 240)
 #endif
-// The XMSS and XMSS^MT verifier borrow, split by offset in xmss.c. First one hash region, the wider of a SHA-256
-// context and a sponge, and a digest of 32 octets. Then the address, the inputs of PRF and of F or H, the bitmask and
-// two tree nodes. Last, the WOTS+ key of 67 values of 32 octets. The parts after the region are 2,568 octets. Proved
-// by a static_assert in xmss.c.
+// The XMSS and XMSS^MT borrow, split by offset in xmss.h. First one hash region, the wider of a SHA-256
+// context and a sponge, and a digest of 32 octets. Then the address, the pad, the input of F or H, the bitmask and two
+// tree nodes. Last, the WOTS+ key of 67 values of 32 octets and the public key of a sign call. The parts after the
+// region are 2,576 octets. Proved by a static_assert in xmss.h.
 #ifndef PROTOCORE_XMSS_BORROW
 #define PROTOCORE_XMSS_BORROW                                                                                          \
-    ((PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 2600)
+    ((PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 2608)
 #endif
 // The borrow of the generator, split by offset in rng.c. First the draw counter, the seeded flag, the seed, the nonce,
 // and the next seed of the ratchet. Then the region of ChaCha20. 88 octets over the own borrow of the cipher.
