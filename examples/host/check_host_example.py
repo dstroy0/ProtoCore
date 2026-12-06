@@ -13,7 +13,10 @@
 
     python3 examples/host/check_host_example.py SSHReverseTunnel build/host/SSHReverseTunnel/SSHReverseTunnel
 
-For SSHReverseTunnel, the check also starts the relay: an OpenSSH server (sshd) on 10.77.0.1:2222, with new keys.
+    python3 examples/host/check_host_example.py EdgeCache build/host/EdgeCache/EdgeCache
+
+For SSHReverseTunnel, the check also starts the relay: an OpenSSH server (sshd) on 10.77.0.1:2222, with new keys. For
+EdgeCache, it starts the origin: an HTTP server of the check on 10.77.0.1:8080.
 
 The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
 program brings it up, and the check must run as an administrator. The example takes 10.77.0.2. The
@@ -27,6 +30,7 @@ import base64
 import contextlib
 import getpass
 import hashlib
+import http.server
 import os
 import re
 import shutil
@@ -34,7 +38,9 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -49,6 +55,13 @@ RELAY_DIR = Path(__file__).resolve().parents[2] / "build" / "host_relay"
 TUNNEL_URL = "http://127.0.0.1:8022/"
 TUNNEL_PAGE = "hello from the device behind NAT, over the reverse SSH tunnel\n"
 TUNNEL_SECONDS = 60
+
+# The origin of EdgeCache: an HTTP server of this check on the host side of the TAP device, and what it serves.
+ORIGIN_PORT = 8080
+ORIGIN_FRESH = b"a fresh object of the origin, kept for 300 s\n"
+ORIGIN_ETAG = '"v1"'
+ORIGIN_ETAG_BODY = b"an object of the origin with an entity tag\n"
+ORIGIN_SERVER = None
 
 
 def wait_for_address():
@@ -326,14 +339,183 @@ def check_ssh_reverse_tunnel():
     ]
 
 
+class OriginHandler(http.server.BaseHTTPRequestHandler):
+    """The origin of EdgeCache. Each request goes into the log of the server.
+
+    /cdn/fresh.txt stays fresh for 300 s. /cdn/etag.txt is stale after 1 s and carries an ETag. Thus the cache asks
+    again with If-None-Match, and the origin answers 304 to the tag. The origin drops the third request for
+    /cdn/etag.txt with no response, as an origin that fails does.
+    """
+
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        self.server.requests.append((self.path, dict(self.headers.items())))
+        if self.path == "/cdn/fresh.txt":
+            self.answer(200, ORIGIN_FRESH, {"Cache-Control": "max-age=300"})
+        elif self.path == "/cdn/etag.txt":
+            asked = sum(1 for path, _ in self.server.requests if path == "/cdn/etag.txt")
+            if asked >= 3:
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+            elif self.headers.get("If-None-Match") == ORIGIN_ETAG:
+                self.answer(304, b"", {"Cache-Control": "max-age=1", "ETag": ORIGIN_ETAG})
+            else:
+                self.answer(200, ORIGIN_ETAG_BODY, {"Cache-Control": "max-age=1", "ETag": ORIGIN_ETAG})
+        else:
+            self.answer(404, b"not here\n", {})
+
+    def answer(self, status, body, headers):
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        if status != 304:
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@contextlib.contextmanager
+def origin():
+    """The HTTP origin of EdgeCache on ORIGIN_PORT of the host side of the TAP device, in a thread of the check."""
+    server = http.server.ThreadingHTTPServer(("10.77.0.1", ORIGIN_PORT), OriginHandler)
+    server.requests = []
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    global ORIGIN_SERVER
+    ORIGIN_SERVER = server
+    try:
+        yield [], None
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def edge_request(path, method="GET", headers=None):
+    """The status, the headers and the body of one request to port 80 of the program."""
+    request = urllib.request.Request(f"http://{ADDRESS}{path}", method=method, headers=headers or {})
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with direct.open(request, timeout=10) as reply:
+            return reply.status, dict(reply.headers.items()), reply.read()
+    except urllib.error.HTTPError as error:
+        return error.code, dict(error.headers.items()), error.read()
+
+
+def origin_asks(path):
+    """The requests for path that the origin took."""
+    return [headers for asked, headers in ORIGIN_SERVER.requests if asked == path]
+
+
+def check_edge_cache():
+    results = []
+    status, headers, body = edge_request("/cdn/fresh.txt")
+    results.append(
+        (
+            "the first GET of a fresh object is a MISS with the body of the origin (RFC 9111 sec 3)",
+            status == 200 and headers.get("X-Cache") == "MISS" and body == ORIGIN_FRESH,
+        )
+    )
+    status, headers, body = edge_request("/cdn/fresh.txt")
+    results.append(
+        (
+            "the second GET is a HIT, and the origin took one request (RFC 9111 sec 4.2)",
+            status == 200
+            and headers.get("X-Cache") == "HIT"
+            and body == ORIGIN_FRESH
+            and len(origin_asks("/cdn/fresh.txt")) == 1,
+        )
+    )
+    results.append(("a HIT carries an Age header (RFC 9111 sec 5.1)", "Age" in headers))
+    status, headers, body = edge_request("/cdn/fresh.txt", headers={"Range": "bytes=0-4"})
+    results.append(
+        (
+            "a Range request gets 206 and the first five octets from the cache (RFC 9110 sec 14.2)",
+            status == 206 and body == ORIGIN_FRESH[:5] and headers.get("Content-Range", "").startswith("bytes 0-4/"),
+        )
+    )
+    status, headers, body = edge_request("/cdn/fresh.txt", method="HEAD")
+    results.append(
+        (
+            "a HEAD is a HIT with no body (RFC 9110 sec 9.3.2)",
+            status == 200 and headers.get("X-Cache") == "HIT" and body == b"",
+        )
+    )
+    edge_request("/cdn/fresh.txt", headers={"Authorization": "Basic dXNlcjpwYXNz"})
+    results.append(
+        (
+            "a request with Authorization does not come from the cache (RFC 9111 sec 3.5)",
+            len(origin_asks("/cdn/fresh.txt")) == 1,
+        )
+    )
+
+    status, headers, body = edge_request("/cdn/etag.txt")
+    results.append(("an object with an ETag is a MISS first", status == 200 and headers.get("X-Cache") == "MISS"))
+    time.sleep(2)
+    status, headers, body = edge_request("/cdn/etag.txt")
+    asks = origin_asks("/cdn/etag.txt")
+    results.append(
+        (
+            "a stale entry asks the origin with If-None-Match (RFC 9111 sec 4.3.1)",
+            len(asks) == 2 and asks[1].get("If-None-Match") == ORIGIN_ETAG,
+        )
+    )
+    results.append(
+        (
+            "the 304 of the origin gives REVALIDATED and the kept body (RFC 9111 sec 4.3.4)",
+            status == 200 and headers.get("X-Cache") == "REVALIDATED" and body == ORIGIN_ETAG_BODY,
+        )
+    )
+    time.sleep(2)
+    status, headers, body = edge_request("/cdn/etag.txt")
+    results.append(
+        (
+            "an origin that fails gives the last good copy as STALE (RFC 5861 sec 4)",
+            status == 200 and headers.get("X-Cache") == "STALE" and body == ORIGIN_ETAG_BODY,
+        )
+    )
+
+    status, _, body = edge_request("/cdn/missing.txt")
+    results.append(("a 404 of the origin goes to the client", status == 404))
+
+    status, _, body = edge_request("/cache/stats")
+    stats = dict(line.split() for line in body.decode().splitlines() if line)
+    results.append(
+        (
+            "the stats route counts the hits and the revalidation",
+            status == 200 and int(stats.get("hits", 0)) >= 2 and int(stats.get("revalidations", 0)) >= 1,
+        )
+    )
+    status, _, body = edge_request("/cache/purge", method="POST")
+    results.append(
+        (
+            "the purge route removes the entries under /cdn/",
+            status == 200 and body.startswith(b"purged ") and int(body.split()[1]) >= 1,
+        )
+    )
+    status, headers, body = edge_request("/cdn/fresh.txt")
+    results.append(
+        (
+            "after the purge the object is a MISS again, and the origin took a second request",
+            headers.get("X-Cache") == "MISS" and len(origin_asks("/cdn/fresh.txt")) == 2,
+        )
+    )
+    return results
+
+
 CHECKS = {
     "minimal": check_minimal,
     "Industrial": check_industrial,
     "SSH": check_ssh,
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
+    "EdgeCache": check_edge_cache,
 }
-SETUPS = {"SSHReverseTunnel": relay}
+SETUPS = {"SSHReverseTunnel": relay, "EdgeCache": origin}
 
 
 def main():

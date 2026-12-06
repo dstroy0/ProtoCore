@@ -11,6 +11,7 @@ services, with the TAP device in place of Wi-Fi.
 | [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                           | SSH on TCP port 22, an echo of each session channel            |
 | [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                   | SFTP and SCP over SSH on TCP port 22, RAM store                |
 | [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md) | SSH client to a relay, which forwards its port 8022 to HTTP 80 |
+| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)   | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/     |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -77,6 +78,17 @@ curl http://127.0.0.1:8022/
 
 The program reaches its own web server through the loopback interface of the stack, at 127.0.0.1:80.
 
+`EdgeCache` is a caching reverse proxy. A GET or a HEAD under `/cdn/` goes to an HTTP origin on the host side, at
+10.77.0.1:8080, one time. The program then serves the object from RAM. The `X-Cache` header of each response gives
+its source: `MISS`, `HIT`, `REVALIDATED` after a 304 of the origin, or `STALE` when the origin fails:
+
+```sh
+python3 -m http.server 8080 --bind 10.77.0.1
+curl -i http://10.77.0.2/cdn/<file>
+curl http://10.77.0.2/cache/stats
+curl -X POST http://10.77.0.2/cache/purge
+```
+
 ## Windows
 
 On Windows the TAP device is the driver in [`ports/host/win_tap`](../../ports/host/win_tap/). It gives Windows
@@ -127,7 +139,9 @@ the reply with what the example gives. For `SSH` it runs the ssh interop peer wi
 for each key exchange, cipher and MAC that the server offers, and reads the echo back. For `SSHSftp` it runs the sftp
 interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
 OpenSSH clients and compares each byte. For `SSHReverseTunnel` it starts an OpenSSH server as the relay, with keys
-and a configuration under `build/host_relay`, and reads the page twice through the tunnel:
+and a configuration under `build/host_relay`, and reads the page twice through the tunnel. For `EdgeCache` it serves
+the origin on 10.77.0.1:8080, and checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
+copy when the origin fails, and the purge:
 
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
