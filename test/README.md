@@ -247,7 +247,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_iec60870` | `PROTOCORE_ENABLE_IEC60870=1` | `unit/src/services/energy/iec60870/test_iec60870` | IEC 60870-5-101/-104 codec (services/energy/iec60870): the -104 APCI (I/S/U), the ASDU header + 3-octet IOA, and the -101 FT1.2 fixed/variable link frames (sum checksum). |
 | `native_iface` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_iface` | test_iface against the native_stack_http stack. |
 | `native_iface_bridge` | `PROTOCORE_ENABLE_IFACE_BRIDGE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/net/iface_bridge/iface_bridge/test_iface_bridge` | Interface bridge pure core (server/net/iface_bridge). |
-| `native_iface_bridge_hw` | `PROTOCORE_ENABLE_IFACE_BRIDGE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/iface_bridge/test_iface_bridge_hw` | Interface-bridge glue bind table (server/net/iface_bridge/iface_bridge_hw). |
+| `native_iface_bridge_hw` | `PROTOCORE_ENABLE_IFACE_BRIDGE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/iface_bridge/test_iface_bridge_hw` | Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw). |
 | `native_ikev2` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/security/ikev2/test_ikev2`, `unit/src/services/security/ikev2/test_ikev2_natt` | IKEv2 (RFC 7296) message + payload codec (services/security/ikev2): the 28-octet IKE header, the generic payload chain walker, the SA -> proposal -> transform tree (incl. |
 | `native_ikev2_natt_rfc3948` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/security/ikev2/test_ikev2_natt` | IKEv2 NAT traversal (services/security/ikev2/ikev2_natt.c). |
 | `native_ikev2_rfc7296` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/security/ikev2/test_ikev2` | IKEv2 message and payload codec (services/security/ikev2/ikev2.c). |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5828 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5838 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -25814,7 +25814,7 @@ A full directory of all **5828 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_iface_bridge_hw (8 tests)</b></summary>
+<summary><b>test_iface_bridge_hw (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_borrow_covers_the_context</b></summary>
@@ -25894,6 +25894,101 @@ A full directory of all **5828 test cases**, in **365** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_STREAM_CHUNK, sizeof(IFACE_BRIDGE_HW_CTX(work)->stream));`
       * `Assert true (chunk >= work)`
       * `Assert true (chunk + PROTOCORE_BRIDGE_STREAM_CHUNK <= work + PROTOCORE_IFACE_BRIDGE_HW_BORROW)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_i2c_frame_writes_then_reads_the_part</b> &mdash; <i>A poll of a TRANSACTION connection moves nothing.</i></summary>
+
+    * **Objective**: A poll of a TRANSACTION connection moves nothing.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_UINT8(reg, protocore_bus_host_txn_bytes(0u, &wlen)[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_half_of_an_i2c_frame_is_optional</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_spi_frame_is_a_write_then_a_read</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_uart_reply_is_filled_with_zeros</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_partial_frame_waits_for_its_bytes</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(2u, host_peer_send(client, g_frame, 2u)); // part of the header`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(client, &g_frame[2], 3u)); // the header and one write byte`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_size_t(n - 5u, host_peer_send(client, &g_frame[5], n - 5u));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_past_the_cap_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+      * `Assert true (host_peer_fin_seen(client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bus_fault_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `Assert true (host_peer_fin_seen(client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stream_target_pipes_both_ways</b> &mdash; <i>A read that fails moves nothing, and the bytes stay in the UART ring.</i></summary>
+
+    * **Objective**: A read that fails moves nothing, and the bytes stay in the UART ring.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(3u, host_peer_send(client, "ABC", 3u));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, protocore_bus_host_count());`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("ABC", protocore_bus_host_txn_bytes(0u, &wlen), 3u);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_listener_with_no_rule_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal int (-1, client)`
+      * `Assert true (host_peer_fin_seen(client))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_closed_connection_leaves_the_rule_in_place</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (IFACE_BRIDGE_HW_CTX(work)->binds[0].rule)`
+      * `Assert not equal int (-1, second)`
+      * `TEST_ASSERT_EQUAL_size_t(n, host_peer_send(second, g_frame, n));`
   </details>
 
 </details>
