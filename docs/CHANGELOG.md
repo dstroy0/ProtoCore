@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`acdea74`](https://github.com/dstroy0/ProtoCore/commit/acdea74d1d58aca3046dbb8fd9040dded43875b4))
 - update test report + coverage [skip ci] ([`7cd6a89`](https://github.com/dstroy0/ProtoCore/commit/7cd6a8920ff267dd5982ce2d06d64b1671bd3d24))
 - update CHANGELOG.md [skip ci] ([`3cab1ea`](https://github.com/dstroy0/ProtoCore/commit/3cab1eacdcbc6df996e52bd09a184c1eb50a2976))
 - update CHANGELOG.md [skip ci] ([`5bac7b1`](https://github.com/dstroy0/ProtoCore/commit/5bac7b1da4eed9501bacc0826e3f1e8c5a33da82))
@@ -512,6 +513,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SHA-3 and hash-based signature macros take the PROTOCORE_ prefix, FEATURES.md states the signature flag, and clang-format formats the FIPS 180 suite. ([`bf710d6`](https://github.com/dstroy0/ProtoCore/commit/bf710d61856eddef83e8ca7af5fb3ec9929d8991))
 - LMS, HSS, XMSS and XMSS^MT signatures verify against the RFC and NIST vectors, and SHA-2 and SHA-3 add their other digests and a stream. ([`b0cd6e9`](https://github.com/dstroy0/ProtoCore/commit/b0cd6e98150c316c8f4c4a37f10cc7056ce39f93))
 - The check of the repo fails when the ini or the test CMake does not match the test matrix, and the ini matches it again. ([`8a65ffe`](https://github.com/dstroy0/ProtoCore/commit/8a65ffe09c160230e385a185e030f628e66bcf6b))
 - A new suite checks SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 vectors, on the software arm and on the accelerator arm. ([`c2762e7`](https://github.com/dstroy0/ProtoCore/commit/c2762e7443e26b7d8b5bc7dac3cce525fef7fe77))
