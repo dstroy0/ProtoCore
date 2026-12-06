@@ -183,7 +183,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_entropy_source` | `PROTOCORE_ENABLE_ENTROPY_SOURCE=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_entropy_source` | The SP 800-90B entropy source over the host noise model. |
 | `native_espnow_envelope` | `PROTOCORE_ENABLE_ESPNOW=1` | `unit/src/services/radio/espnow/test_espnow` | ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c). |
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
-| `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
+| `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
 | `native_failsafe` | `PROTOCORE_ENABLE_FAILSAFE=1` | `unit/src/server/core/test_failsafe` | Software watchdog / deadlock detection + safe-state (server/failsafe): the wrap-safe overdue predicate, the lifeline registry, fire-once-per-episode breach callback, and JSON. |
 | `native_fanuc_j519` | `PROTOCORE_ENABLE_FANUC_J519=1` | `unit/src/services/machine_tool/fanuc_j519/test_fanuc_j519` | FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS. |
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5806 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5812 test cases**, in **365** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -16228,7 +16228,7 @@ A full directory of all **5806 test cases**, in **365** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_exc_decoder (13 tests)</b></summary>
+<summary><b>test_exc_decoder (19 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_espressif_published_panic</b></summary>
@@ -16373,6 +16373,81 @@ A full directory of all **5806 test cases**, in **365** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_present_reports_the_size_of_a_stored_image</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ExcV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(IMAGE_LEN, img.size);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, img.addr);`
+      * `Assert true (ExcV.ok)`
+      * `Assert true (ExcV.ok)`
+      * `Assert false (ExcV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_summary_decodes_the_stored_summary</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ExcV.ok)`
+      * `Assert equal int (-1, g_info.core)`
+      * `TEST_ASSERT_EQUAL_HEX32(0x400e14edu, g_info.pc);`
+      * `TEST_ASSERT_EQUAL_HEX32(0x3ffb5030u, g_info.excvaddr);`
+      * `Assert true (g_info.has_excvaddr)`
+      * `Assert equal string ("loopTask", g_info.cause)`
+      * `TEST_ASSERT_EQUAL_size_t(3u, g_info.frame_count);`
+      * `TEST_ASSERT_EQUAL_HEX32(0x400d2000u, g_info.frames[1].pc);`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, g_info.frames[1].sp);`
+      * `Assert false (ExcV.ok)`
+      * `Assert false (ExcV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_gives_a_range_of_the_image</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ExcV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_image + 100u, g_read, 200u);`
+      * `Assert false (ExcV.ok)`
+      * `Assert true (ExcV.ok)`
+      * `Assert false (ExcV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_save_streams_the_image_in_chunks</b></summary>
+
+    * **Assertions**:
+      * `Assert true (save(&g_file_sys, "/crash.bin"))`
+      * `Assert equal int (3, g_file_writes)`
+      * `TEST_ASSERT_EQUAL_size_t(IMAGE_LEN, g_file_len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_image, g_file, IMAGE_LEN);`
+      * `Assert equal int (1, g_file_closed)`
+      * `Assert equal int (0, g_file_removed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_write_removes_the_file</b></summary>
+
+    * **Assertions**:
+      * `Assert false (save(&g_file_sys, "/crash.bin"))`
+      * `Assert equal int (2, g_file_writes)`
+      * `Assert equal int (1, g_file_closed)`
+      * `Assert equal int (1, g_file_removed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_save_refuses_what_it_cannot_write</b></summary>
+
+    * **Assertions**:
+      * `Assert false (save(NULL, "/crash.bin"))`
+      * `Assert false (save(&g_file_sys, NULL))`
+      * `Assert false (save(&g_file_sys, ""))`
+      * `Assert false (save(&g_file_sys, "/crash.bin"))`
+      * `Assert equal int (0, g_file_writes)`
+      * `Assert false (save(&g_file_sys, "/crash.bin"))`
+      * `Assert equal int (0, g_file_writes)`
   </details>
 
 </details>
