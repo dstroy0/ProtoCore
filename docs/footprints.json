@@ -465,9 +465,9 @@
     "example": "L7-Application/CoreDump",
     "flags": "-DPROTOCORE_ENABLE_EXC_DECODER=1 -DPROTOCORE_ENABLE_FTP=1 -DPROTOCORE_ENABLE_FTP_SESSION=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 984042,
+    "flash_bytes": 984010,
     "flash_capacity": 1310720,
-    "ram_bytes": 81152,
+    "ram_bytes": 81664,
     "ram_capacity": 327680
   },
   "FILE_SERVING+MNT": {
