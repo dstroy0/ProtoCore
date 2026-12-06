@@ -1950,7 +1950,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `JWT` | `L6-Presentation/JWTAuth` | 889,440 | 74,716 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,916 | 79,092 |
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 890,084 | 77,116 |
-| `AUTH` | `L6-Presentation/DigestAuth` | 891,468 | 70,580 |
+| `AUTH` | `L6-Presentation/BasicAuth` | 891,408 | 70,580 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 891,524 | 75,868 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 891,920 | 75,188 |
 | `NTP+UDP` | `L7-Application/SNTP` | 892,664 | 75,900 |
@@ -2014,7 +2014,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,030,488 | 111,732 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,030,732 | 111,732 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
 
 <!-- prettier-ignore-end -->
