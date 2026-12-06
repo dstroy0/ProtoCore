@@ -859,7 +859,7 @@ static void net_ip4_fragment_fields(struct IdemipNetStorage *n, uint8_t proto, I
 }
 
 // Puts the frame of @p len octets in the kept transmit buffer into a region of the loopback interface. The loopif keeps
-// a copy. Thus the buffer stays held for the next frame. False where each region is full, as for a full ring.
+// a copy. Thus the buffer is free for the next frame. False where each region is full, as for a full ring.
 static embed_bool net_loop_post(struct IdemipNetStorage *n, size_t len)
 {
     LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);

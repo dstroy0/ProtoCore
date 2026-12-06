@@ -15,7 +15,7 @@
 
     python3 examples/host/check_host_example.py EdgeCache build/host/EdgeCache/EdgeCache
 
-For SSHReverseTunnel, the check also starts the relay: an OpenSSH server (sshd) on 10.77.0.1:2222, with new keys. For
+For SSHReverseTunnel, the check also starts an OpenSSH server (sshd) on 10.77.0.1:2222, with new keys. For
 EdgeCache, it starts the origin: an HTTP server of the check on 10.77.0.1:8080.
 
 The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
@@ -48,7 +48,7 @@ ADDRESS = "10.77.0.2"
 DEVICE = "pctap0"
 CLAIM_SECONDS = 30
 
-# The relay of SSHReverseTunnel: an OpenSSH server on the host side of the TAP device, and the forward that the program
+# The OpenSSH server of SSHReverseTunnel, on the host side of the TAP device, and the forward that the program
 # asks it for. Its keys, its configuration and its log go under build/ of the repository.
 RELAY_PORT = 2222
 RELAY_DIR = Path(__file__).resolve().parents[2] / "build" / "host_relay"
@@ -315,7 +315,7 @@ def relay():
 
 
 def tunnel_get():
-    """The body of GET / through the forward on the relay, or None when the forward gives none in TUNNEL_SECONDS."""
+    """The body of GET / through the forward on the server, or None when the forward gives none in TUNNEL_SECONDS."""
     direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     deadline = time.monotonic() + TUNNEL_SECONDS
     while time.monotonic() < deadline:
@@ -328,7 +328,7 @@ def tunnel_get():
 
 
 def check_ssh_reverse_tunnel():
-    """The page of the program, read on the host through the forward that the program asks the relay for."""
+    """The page of the program, read on the host through the forward that the program asks the server for."""
     first = tunnel_get()
     second = tunnel_get()
     log = (RELAY_DIR / "sshd.log").read_text(errors="replace")

@@ -1,7 +1,7 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# A reverse SSH tunnel to an OpenSSH relay on the host, as a program of the host on a TAP device.
+# A reverse SSH tunnel to an OpenSSH server on the host, as a program of the host on a TAP device.
 #
 #     cmake -S examples/host/SSHReverseTunnel -B build/host/SSHReverseTunnel
 #     cmake --build build/host/SSHReverseTunnel

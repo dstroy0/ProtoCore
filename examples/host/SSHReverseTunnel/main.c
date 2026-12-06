@@ -3,13 +3,13 @@
 
 /**
  * @file main.c
- * @brief A reverse SSH tunnel to an OpenSSH relay on the host, as a program of the host on a TAP device.
+ * @brief A reverse SSH tunnel to an OpenSSH server on the host, as a program of the host on a TAP device.
  *
  * This program is the twin of examples/L5-Session/SSHReverseTunnel.
  *
- * The program dials out to the relay, an OpenSSH server at 10.77.0.1:2222, the host side of the TAP device. It
- * authenticates with its ssh-ed25519 key (RFC 4252 sec 7, RFC 8709). Then it asks the relay to forward port 8022 back
- * (tcpip-forward, RFC 4254 sec 7.1). The relay binds that port on its loopback address. A connection to it comes back
+ * The program connects to an OpenSSH server at 10.77.0.1:2222, the host side of the TAP device. It authenticates
+ * with its ssh-ed25519 key (RFC 4252 sec 7, RFC 8709). Then it asks the server to forward port 8022 back
+ * (tcpip-forward, RFC 4254 sec 7.1). The server binds that port on its loopback address. A connection to it comes back
  * through the tunnel to the web server of the program on port 80. Thus `curl http://127.0.0.1:8022/` on the host
  * reads the page of the program.
  *
@@ -17,12 +17,13 @@
  *
  * The seed is the private ssh-ed25519 seed of the program. It comes from the environment, and so it does not show in
  * the list of processes. The program writes its public key at the start. Add that key to the authorized_keys of the
- * user on the relay. The pin is the SHA-256 of the host-key blob of the relay, in 64 hex digits:
+ * user on the server. The pin is the SHA-256 of the host key blob of the server, in 64 hex digits:
  *
  *     awk '{print $2}' /etc/ssh/ssh_host_ed25519_key.pub | base64 -d | sha256sum
  *
- * The handshake stops when the relay gives a different host key. The relay listens on port 2222, and so it does not
- * take port 22 from an SSH server of the host. When the tunnel fails, the program dials again after 5 seconds. The
+ * The handshake stops when the server gives a different host key. The server listens on port 2222, and so it does not
+ * take port 22 from the usual SSH server of the host. When the tunnel fails, the program connects again after 5
+ * seconds. The
  * sketch waits in a task of its own. The program has one thread, and so it measures the 5 seconds and runs the stack
  * in the meantime.
  *
@@ -54,10 +55,10 @@
 /** @brief The address of interface 0 and its mask, in host order: 10.77.0.2/24. */
 #define TUNNEL_HOST_ADDRESS 0x0A4D0002u
 #define TUNNEL_HOST_MASK 0xFFFFFF00u
-/** @brief The relay: the host side of the TAP device, 10.77.0.1, and its SSH port. */
+/** @brief The OpenSSH server: the host side of the TAP device, 10.77.0.1, and its SSH port. */
 #define TUNNEL_RELAY_ADDRESS 0x0A4D0001u
 #define TUNNEL_RELAY_PORT 2222u
-/** @brief The port that the relay binds on its loopback address, and the port of the web server of the program. */
+/** @brief The port that the server binds on its loopback address, and the port of the web server of the program. */
 #define TUNNEL_BIND_PORT 8022u
 #define TUNNEL_LOCAL_PORT 80u
 /** @brief The wait before the program dials again after a failure, in milliseconds. */
@@ -67,7 +68,7 @@
 
 static uint8_t tunnel_borrow[16]; // The borrow that an entry of SshAppClient and of Hex takes. Neither entry reads it.
 static uint8_t tunnel_seed[32];   // The private ssh-ed25519 seed of the program.
-static uint8_t tunnel_pin[32];    // The SHA-256 of the host-key blob of the relay.
+static uint8_t tunnel_pin[32];    // The SHA-256 of the host key blob of the server.
 static uint8_t tunnel_pub[32];    // the public ssh-ed25519 key of the program
 static char tunnel_pub_hex[TUNNEL_HEX_DIGITS + 1u];
 
@@ -122,14 +123,14 @@ static embed_bool tunnel_hex32(const char *text, uint8_t *out)
     return (embed_bool)(HexV.i32 == 32);
 }
 
-// The page that the relay forwards back.
+// The page that the OpenSSH server forwards back.
 static void tunnel_root(uint8_t slot, HttpReq *request)
 {
     (void)request;
     send_text(slot, 200, "text/plain", "hello from the device behind NAT, over the reverse SSH tunnel\n");
 }
 
-// Writes the public key of the program, so that an operator can add it to authorized_keys on the relay.
+// Writes the public key of the program. Thus an operator can add it to authorized_keys on the server.
 static void tunnel_say_pubkey(void)
 {
     SshAppClientV.seed = tunnel_seed;

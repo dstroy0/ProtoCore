@@ -3,7 +3,7 @@
 //
 // Host device model: TI LDC1612 / LDC1614 inductance-to-digital converter.
 //
-// The governing document is SNOSCY9A (LDC1612/LDC1614, rev March 2018), cached at docs/learn/datasheets/ldc1614.pdf.
+// The source document is SNOSCY9A (LDC1612/LDC1614, rev March 2018), cached at docs/learn/datasheets/ldc1614.pdf.
 // Every constant below carries the section it came from:
 //
 // ```
@@ -20,7 +20,7 @@
 //           CONFIG.SLEEP_MODE_EN (bit 13) at 0
 // ```
 //
-// The model latches the low half when the high half is read, and clears the four flags on that read. Thus a driver
+// A read of the high half latches the low half and clears the four flags. Thus a driver
 // that reads the pair in the other order, or that reads the high half twice, sees what the part gives.
 //
 // test/ style: plain host C, like the rest of the host HAL.
@@ -96,7 +96,7 @@ static inline uint32_t protocore_ldc1614_dev_txn(void *ctx, const uint8_t *w, ui
         if (wlen >= 3u)
         {
             const uint16_t v = (uint16_t)(((uint16_t)w[1] << 8) | w[2]);
-            // 7.6.2 / 7.6.3 / Figure 14: the data and the identity registers are read only.
+            // 7.6.2 / 7.6.3 / Figure 14: a host cannot write the data and the identity registers.
             if (d->ptr > 0x07u && d->ptr < PROTOCORE_LDC1614_DEV_MANUFACTURER_ID)
             {
                 d->reg[d->ptr] = v;

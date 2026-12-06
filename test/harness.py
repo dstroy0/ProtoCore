@@ -2475,9 +2475,9 @@ def cmd_run(a):
         print("unknown env: %s" % name)
         failed.append(name)
     known = [name for name in names if name in envs]
-    # Each runner is written once, before any env builds. Envs share suites, and a runner that one env rewrites while
-    # another compiles it is a torn file.
-    # Each suite directory has its own runner. Thus the runners are written in parallel.
+    # The harness writes each runner once, before any env builds. Envs share suites, and a runner that one env rewrites
+    # while another compiles it is a torn file. Each suite directory has its own runner. Thus the harness writes the
+    # runners in parallel.
     dirs = []
     for name in known:
         for sd in suite_dirs(envs[name]):
