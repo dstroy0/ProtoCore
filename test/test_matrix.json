@@ -1269,17 +1269,36 @@
     },
 
     "native_fips180_vectors": {
-      "desc": "SHA-1 and SHA-512 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.",
+      "desc": "SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.",
       "flags": [],
-      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha512/sha512.c>"],
+      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha512/sha512.c>"],
       "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
     },
 
     "native_fips180_vectors_hw": {
-      "desc": "The FIPS 180 and RFC 6234 SHA-1 and SHA-512 vectors with the accelerator arm selected, answered by the host SHA HAL.",
+      "desc": "The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL.",
       "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],
-      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha512/sha512.c>", "+<ports/host/host_sha_hal.c>"],
+      "src": [
+        "+<crypto/hash/sha1/sha1.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<ports/host/host_sha_hal.c>"
+      ],
       "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
+    },
+
+    "native_lms_vectors": {
+      "desc": "LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases. Also the NIST ACVP SP 800-208 sigVer vectors, and changed fields that must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_LMS=1"],
+      "src": ["+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha3/sha3.c>", "+<crypto/pqc/lms/lms.c>"],
+      "tests": ["unit/src/crypto/pqc/test_lms_vectors"]
+    },
+
+    "native_xmss_vectors": {
+      "desc": "XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.",
+      "flags": ["-DPROTOCORE_ENABLE_XMSS=1"],
+      "src": ["+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha3/sha3.c>", "+<crypto/pqc/xmss/xmss.c>"],
+      "tests": ["unit/src/crypto/pqc/test_xmss_vectors"]
     },
 
     "native_sp800_vectors": {

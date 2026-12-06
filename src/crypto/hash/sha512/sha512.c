@@ -3,11 +3,14 @@
 
 /**
  * @file sha512.c
- * @brief SHA-512 implementation (FIPS 180-4).
+ * @brief SHA-512, SHA-512/224 and SHA-512/256 implementation (FIPS 180-4).
  *
  * One context and one set of entries. Only the block compression has two arms - the accelerator where
  * the part carries one, the FIPS 180-4 rounds below where it does not. Shared by SSH
  * (Ed25519 / kex), PQC, and SMB 3.1.1 preauth integrity.
+ *
+ * SHA-512/224 and SHA-512/256 are SHA-512 with their own seeds and a digest of the leftmost 224 or 256 bits (FIPS
+ * 180-4 sec 5.3.6 and 6.7). Thus their entries use the same rounds, the same borrow and the same framing.
  *
  * The context is this file's. The module's own borrow is split by offset into the block as it
  * arrives, the padded last one, and the state copy finalizing compresses into.
@@ -101,6 +104,18 @@ static const uint64_t K512[80] = {
 static const uint64_t H0[8] = {
     0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL, 0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL,
     0x510e527fade682d1ULL, 0x9b05688c2b3e6c1fULL, 0x1f83d9abfb41bd6bULL, 0x5be0cd19137e2179ULL,
+};
+
+// The SHA-512/224 seed (FIPS 180-4 sec 5.3.6.1).
+static const uint64_t H0_512_224[8] = {
+    0x8c3d37c819544da2ULL, 0x73e1996689dcd4d6ULL, 0x1dfab7ae32ff9c82ULL, 0x679dd514582f9fcfULL,
+    0x0f6d2b697bd44da8ULL, 0x77e36f7304c48942ULL, 0x3f9d85a86a1d36c8ULL, 0x1112e6ad91d692a1ULL,
+};
+
+// The SHA-512/256 seed (FIPS 180-4 sec 5.3.6.2).
+static const uint64_t H0_512_256[8] = {
+    0x22312194fc2bf72cULL, 0x9f555fa3c84c64c2ULL, 0x2393b86b6f53b151ULL, 0x963877195940eabdULL,
+    0x96283ee2a88effe3ULL, 0xbe5e1e2553863992ULL, 0x2b0199fc2c85b8aaULL, 0x0eb72ddc81c52ca2ULL,
 };
 
 #if PROTOCORE_HAS_HW_SHA
@@ -303,14 +318,11 @@ static void sha512_block(uint64_t h[8], const uint8_t blk[PROTOCORE_SHA512_BLOCK
 
 // --- framing (one arm, both compressions) ----------------------------------
 
-// Seed the state.
-static void sha512_state_init(uint8_t *work)
+// Seed the state with H0, H0_512_224 or H0_512_256.
+static void sha512_state_init(uint8_t *work, const uint64_t seed[8])
 {
     Sha512Ctx *ctx = SHA512_CTX(work);
-    for (int i = 0; i < 8; i++)
-    {
-        ctx->s[i] = H0[i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ctx->s, .src = seed, .bytes = sizeof(ctx->s));
     ctx->n = 0;
     ctx->rxlen = 0;
 }
@@ -341,7 +353,9 @@ static void sha512_absorb(uint8_t *work, const uint8_t *data, size_t len)
     }
 }
 
-static void sha512_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA512_DIGEST_LEN])
+// Pad, compress the last block, and write the leftmost @p bytes of the state out as the digest. @p bytes is 64, 32 or
+// 28. Thus the digest is whole state words, or whole words and the high half of the next one.
+static void sha512_finish(uint8_t *work, uint8_t *digest, uint32_t bytes)
 {
     const Sha512Ctx *ctx = SHA512_CTX(work);
     const uint8_t *rx = SHA512_RX(work);
@@ -375,21 +389,24 @@ static void sha512_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA512_DIGEST_
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = tx + SHA512_LEN_OFF + 8, .val = len_lo, .width = MMGR_ENDIAN_64);
     sha512_block(fs, tx);
 
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest, .val = fs[0], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 8, .val = fs[1], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 16, .val = fs[2], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 24, .val = fs[3], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 32, .val = fs[4], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 40, .val = fs[5], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 48, .val = fs[6], .width = MMGR_ENDIAN_64);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 56, .val = fs[7], .width = MMGR_ENDIAN_64);
+    const uint32_t words = bytes / 8u;
+    for (uint32_t word = 0u; word < words; word++)
+    {
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 8u * word, .val = fs[word], .width = MMGR_ENDIAN_64);
+    }
+    if ((bytes % 8u) != 0u)
+    {
+        // The high half of the next word: SHA-512/224 ends four bytes into its fourth word.
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 8u * words, .val = fs[words] >> 32,
+                   .width = MMGR_ENDIAN_32);
+    }
 }
 
 // --- the entries -----------------------------------------------------------
 
 embed_bool protocore_sha512_init(uint8_t *work)
 {
-    sha512_state_init(work);
+    sha512_state_init(work, H0);
     return EMBED_TRUE;
 }
 
@@ -405,7 +422,7 @@ embed_bool protocore_sha512_final(uint8_t *work, uint8_t *out)
     {
         return EMBED_FALSE;
     }
-    sha512_finish(work, out);
+    sha512_finish(work, out, PROTOCORE_SHA512_DIGEST_LEN);
     return EMBED_TRUE;
 }
 
@@ -416,9 +433,65 @@ embed_bool protocore_sha512_hash(uint8_t *work, const uint8_t *data, size_t len,
     {
         return EMBED_FALSE;
     }
-    sha512_state_init(work);
+    sha512_state_init(work, H0);
     sha512_absorb(work, data, len);
-    sha512_finish(work, out);
+    sha512_finish(work, out, PROTOCORE_SHA512_DIGEST_LEN);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_224_init(uint8_t *work)
+{
+    sha512_state_init(work, H0_512_224);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_224_final(uint8_t *work, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha512_finish(work, out, PROTOCORE_SHA512_224_DIGEST_LEN);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_224_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha512_state_init(work, H0_512_224);
+    sha512_absorb(work, data, len);
+    sha512_finish(work, out, PROTOCORE_SHA512_224_DIGEST_LEN);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_256_init(uint8_t *work)
+{
+    sha512_state_init(work, H0_512_256);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_256_final(uint8_t *work, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha512_finish(work, out, PROTOCORE_SHA512_256_DIGEST_LEN);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha512_256_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha512_state_init(work, H0_512_256);
+    sha512_absorb(work, data, len);
+    sha512_finish(work, out, PROTOCORE_SHA512_256_DIGEST_LEN);
     return EMBED_TRUE;
 }
 

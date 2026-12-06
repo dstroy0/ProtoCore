@@ -68,7 +68,7 @@ PROTOCORE_NS_LAYOUT(MlKemNs, keygen, encaps, decaps);
 
 /**
  * @brief (ek, dk) from the two seeds, deterministic given them.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param work PROTOCORE_MLKEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param d MLKEM768_D_BYTES key-material seed
  * @param z MLKEM768_Z_BYTES implicit-reject seed
  * @param ek MLKEM768_EK_BYTES encapsulation key
@@ -78,7 +78,7 @@ PROTOCORE_NS_LAYOUT(MlKemNs, keygen, encaps, decaps);
 embed_bool protocore_ml_kem_keygen(uint8_t *work, const uint8_t *d, const uint8_t *z, uint8_t *ek, uint8_t *dk);
 /**
  * @brief (ct, ss) from a peer key and a message.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param work PROTOCORE_MLKEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param ek MLKEM768_EK_BYTES peer encapsulation key
  * @param m MLKEM768_MSG_BYTES encapsulation randomness
  * @param ct MLKEM768_CT_BYTES ciphertext
@@ -88,7 +88,7 @@ embed_bool protocore_ml_kem_keygen(uint8_t *work, const uint8_t *d, const uint8_
 embed_bool protocore_ml_kem_encaps(uint8_t *work, const uint8_t *ek, const uint8_t *m, uint8_t *ct, uint8_t *ss);
 /**
  * @brief The shared secret from a ciphertext, through the FO transform.
- * @param work PROTOCORE_ML_KEM_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param work PROTOCORE_MLKEM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param dk MLKEM768_DK_BYTES decapsulation key from a KeyGen
  * @param ct MLKEM768_CT_BYTES ciphertext from the peer's Encaps
  * @param ss MLKEM768_SS_BYTES shared secret

@@ -647,9 +647,9 @@
 #ifndef PROTOCORE_MD_BORROW
 #define PROTOCORE_MD_BORROW 448
 #endif
-// The Keccak borrow, split by offset in sha3.c. First the sponge that the streaming XOF carries across calls. Then the
-// sponge of the one-shot digests and XOFs. One KeccakCtx is 25 lanes plus the rate and the squeeze position, 208
-// octets, and the split holds two of them. Proved against the real split by a static_assert in sha3.c.
+// The Keccak borrow: one sponge, at offset 0 in sha3.c. A KeccakCtx is 25 lanes, the rate, the absorb and squeeze
+// positions, the domain byte and the padded flag, 216 octets. The borrow IS the sponge. Thus a stream and a one-shot
+// run in two borrows. Proved by a static_assert in sha3.c.
 #ifndef PROTOCORE_SHA3_BORROW
 #define PROTOCORE_SHA3_BORROW 224
 #endif
@@ -730,6 +730,21 @@
 // Proved by a static_assert in sntrup761.c.
 #ifndef PROTOCORE_SNTRUP761_BORROW
 #define PROTOCORE_SNTRUP761_BORROW PROTOCORE_SHA512_BORROW
+#endif
+// The LMS and HSS verifier borrow, split by offset in lms.c. First two hash regions, each the wider of a SHA-256
+// context and a sponge, and a digest of 32 octets. Then the input of one chain step, Q with its checksum, the candidate
+// key, one tree node and the hash prefix, 175 octets. Proved by a static_assert in lms.c.
+#ifndef PROTOCORE_LMS_BORROW
+#define PROTOCORE_LMS_BORROW                                                                                           \
+    (2 * (PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 240)
+#endif
+// The XMSS and XMSS^MT verifier borrow, split by offset in xmss.c. First one hash region, the wider of a SHA-256
+// context and a sponge, and a digest of 32 octets. Then the address, the inputs of PRF and of F or H, the bitmask and
+// two tree nodes. Last, the WOTS+ key of 67 values of 32 octets. The parts after the region are 2,568 octets. Proved
+// by a static_assert in xmss.c.
+#ifndef PROTOCORE_XMSS_BORROW
+#define PROTOCORE_XMSS_BORROW                                                                                          \
+    ((PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW ? PROTOCORE_SHA256_BORROW : PROTOCORE_SHA3_BORROW) + 2600)
 #endif
 // The borrow of the generator, split by offset in rng.c. First the draw counter, the seeded flag, the seed, the nonce,
 // and the next seed of the ratchet. Then the region of ChaCha20. 88 octets over the own borrow of the cipher.
