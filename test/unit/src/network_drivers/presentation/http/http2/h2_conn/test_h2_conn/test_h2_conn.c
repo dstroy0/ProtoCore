@@ -464,20 +464,23 @@ void test_h2_stream_id_must_increase(void)
          H2Conn.recv(g_conn), H2ConnV.ok));
 }
 
+// RFC 7541 sec C.3.1: the first request of the C.3 example. Its :authority literal adds a 57-octet entry to the dynamic
+// table.
+static const uint8_t RFC7541_C31[20] = {0x82, 0x86, 0x84, 0x41, 0x0f, 0x77, 0x77, 0x77, 0x2e, 0x65,
+                                        0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65, 0x2e, 0x63, 0x6f, 0x6d};
+
 void test_h2_headers_rfc7541_c31_block(void)
 {
     static Cap cap;
     establish(g_conn, &cap);
 
-    const uint8_t c31[20] = {0x82, 0x86, 0x84, 0x41, 0x0f, 0x77, 0x77, 0x77, 0x2e, 0x65,
-                             0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65, 0x2e, 0x63, 0x6f, 0x6d};
     uint8_t hf[64];
     TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf,
                       H2ConnV.recv_args.len =
                           (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
-                           H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = c31,
-                           H2FrameV.headers_args.block_len = sizeof c31, H2FrameV.headers_args.end_stream = EMBED_TRUE,
-                           H2Frame.build_headers(NULL), H2FrameV.n),
+                           H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = RFC7541_C31,
+                           H2FrameV.headers_args.block_len = sizeof RFC7541_C31,
+                           H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(NULL), H2FrameV.n),
                       H2Conn.recv(g_conn), H2ConnV.ok));
 
     TEST_ASSERT_EQUAL_INT(4, (int)cap.req_headers.n);
@@ -626,29 +629,129 @@ void test_h2_headers_bad_stream_id(void)
          H2Conn.recv(g_conn), H2ConnV.ok));
 }
 
-void test_h2_stream_table_full_rst(void)
+// The stream and the error code of the last RST_STREAM in the output of the engine.
+static void last_rst(const Cap *cap, uint32_t *stream_id, uint32_t *error)
+{
+    *stream_id = 0u;
+    *error = 0u;
+    size_t at = 0u;
+    while (at + 9u <= cap->out_len)
+    {
+        H2FrameV.parse_args.buf = &cap->out[at];
+        H2FrameV.parse_args.len = 9u;
+        H2Frame.parse_header(NULL);
+        const H2FrameHeader h = H2FrameV.header;
+        if (h.type == H2_RST_STREAM && h.length == 4u && at + 13u <= cap->out_len)
+        {
+            const uint8_t *const code = &cap->out[at + 9u];
+            *stream_id = h.stream_id;
+            *error = ((uint32_t)code[0] << 24) | ((uint32_t)code[1] << 16) | ((uint32_t)code[2] << 8) | code[3];
+        }
+        at += 9u + h.length;
+    }
+}
+
+// The stream that comes after a full table, and the octets of the HPACK dynamic table.
+#define H2_FIRST_REFUSED_STREAM (1u + 2u * (uint32_t)PROTOCORE_H2_MAX_STREAMS)
+static uint32_t hpack_used(void)
+{
+    return (uint32_t)HPACK_CTX(H2_CONN_CTX(g_conn)->hdec)->used;
+}
+
+// Opens streams 1, 3, 5 and on, up to PROTOCORE_H2_MAX_STREAMS of them, and clears the captured state.
+static void fill_stream_table(Cap *cap)
+{
+    establish(g_conn, cap);
+    for (uint32_t i = 0u; i < (uint32_t)PROTOCORE_H2_MAX_STREAMS; i++)
+    {
+        open_stream(g_conn, 1u + 2u * i);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cap, .val = 0u, .bytes = sizeof *cap);
+}
+
+// RFC 9113 sec 5.1.2: a stream past the advertised limit gets RST_STREAM with REFUSED_STREAM on its own id. Sec 4.3:
+// its header block still goes through the HPACK decoder, because the block changes the dynamic table. The block
+// reaches no callback of the application.
+void test_h2_stream_table_full_refuses_the_stream(void)
 {
     static Cap cap;
-    establish(g_conn, &cap);
-    uint8_t block[128];
-    size_t blen = build_request(block, sizeof block);
-    for (int i = 0; i < PROTOCORE_H2_MAX_STREAMS; i++)
+    fill_stream_table(&cap);
+    const uint32_t used = hpack_used();
+    TEST_ASSERT_TRUE(
+        feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31, sizeof RFC7541_C31));
+
+    uint32_t stream_id = 0u;
+    uint32_t error = 0u;
+    last_rst(&cap, &stream_id, &error);
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL));
+    TEST_ASSERT_EQUAL_UINT32(H2_FIRST_REFUSED_STREAM, stream_id);
+    TEST_ASSERT_EQUAL_UINT32(H2_REFUSED_STREAM, error);
+    TEST_ASSERT_EQUAL_UINT32(used + 57u, hpack_used());
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.req_headers.n);
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.headers_end_n);
+}
+
+// A refused HEADERS without END_HEADERS opens its block. The CONTINUATION that ends it is no connection error.
+void test_h2_refused_stream_block_spans_a_continuation(void)
+{
+    static Cap cap;
+    fill_stream_table(&cap);
+    const uint32_t used = hpack_used();
+    const size_t half = sizeof RFC7541_C31 / 2u;
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0u, H2_FIRST_REFUSED_STREAM, RFC7541_C31, half));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM,
+                                RFC7541_C31 + half, sizeof RFC7541_C31 - half));
+
+    uint32_t stream_id = 0u;
+    uint32_t error = 0u;
+    last_rst(&cap, &stream_id, &error);
+    TEST_ASSERT_EQUAL_UINT32(H2_FIRST_REFUSED_STREAM, stream_id);
+    TEST_ASSERT_EQUAL_UINT32(H2_REFUSED_STREAM, error);
+    TEST_ASSERT_EQUAL_UINT32(used + 57u, hpack_used());
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.req_headers.n);
+}
+
+// Each RST_STREAM from the engine frees the entry of its stream. A bad PRIORITY on each open stream does not fill the
+// table, and the next stream opens.
+void test_h2_each_stream_error_frees_its_entry(void)
+{
+    static Cap cap;
+    fill_stream_table(&cap);
+    const uint8_t prio[4] = {0};
+    for (uint32_t i = 0u; i < (uint32_t)PROTOCORE_H2_MAX_STREAMS; i++)
     {
-        uint8_t hf[160];
-        size_t hn = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
-                     H2FrameV.headers_args.stream_id = (uint32_t)(1 + 2 * i), H2FrameV.headers_args.block = block,
-                     H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_FALSE,
-                     H2Frame.build_headers(NULL), H2FrameV.n);
-        TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf, H2ConnV.recv_args.len = hn, H2Conn.recv(g_conn), H2ConnV.ok));
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_PRIORITY, 0u, 1u + 2u * i, prio, 4u));
     }
-    cap.out_len = 0;
-    uint8_t hf[160];
-    size_t hn = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
-                 H2FrameV.headers_args.stream_id = (uint32_t)(1 + 2 * PROTOCORE_H2_MAX_STREAMS),
-                 H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = blen,
-                 H2FrameV.headers_args.end_stream = EMBED_FALSE, H2Frame.build_headers(NULL), H2FrameV.n);
-    TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf, H2ConnV.recv_args.len = hn, H2Conn.recv(g_conn), H2ConnV.ok));
-    TEST_ASSERT_TRUE(count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL) >= 1);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_H2_MAX_STREAMS, (uint32_t)cap.resets);
+    cap.out_len = 0u;
+    open_stream(g_conn, H2_FIRST_REFUSED_STREAM);
+    TEST_ASSERT_EQUAL_INT(0, count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL));
+    TEST_ASSERT_EQUAL_UINT32(1u, (uint32_t)cap.headers_end_n);
+}
+
+// RFC 9113 sec 5.1: after a RST_STREAM from the engine, the peer can send DATA that it cannot take back. The engine
+// ignores it, and gives its octets back to the connection window (sec 6.9). The connection stays up.
+void test_h2_data_on_a_reset_stream_is_ignored(void)
+{
+    static Cap cap;
+    fill_stream_table(&cap);
+    TEST_ASSERT_TRUE(
+        feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31, sizeof RFC7541_C31));
+    cap.out_len = 0u;
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, 0u, H2_FIRST_REFUSED_STREAM, (const uint8_t *)"hello", 5u));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, NULL));
+    TEST_ASSERT_EQUAL_INT(0, count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.data_calls);
+
+    // The same holds for a stream that a stream error reset.
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1u);
+    const uint8_t prio[4] = {0};
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_PRIORITY, 0u, 1u, prio, 4u));
+    cap.out_len = 0u;
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_END_STREAM, 1u, (const uint8_t *)"hello", 5u));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, NULL));
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.data_calls);
 }
 
 void test_h2_continuation(void)
