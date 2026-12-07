@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **426 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **427 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -446,6 +446,7 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
 | `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
 | `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | - | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
+| `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
 | `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
@@ -746,7 +747,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6003 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6011 test cases**, in **368** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7997,6 +7998,7 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, direct_reason);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -8024,7 +8026,7 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
-      * `TEST_ASSERT_EQUAL_UINT32(2u, rd_u32(out + 5));`
+      * `TEST_ASSERT_EQUAL_UINT32(REFUSALS[k].reason, rd_u32(out + 5));`
       * `TEST_ASSERT_EQUAL_UINT16(9999u, forwarded_port);`
   </details>
 
@@ -39205,7 +39207,7 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(0u, g_window_first[0]);`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_capacity[0]);`
       * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
-      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_NEXT_REQ, next.msg.type_id);`
+      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_UA_ID_BRWS_NEXT_REQ, next.msg.type_id);`
       * `Assert false (next.release)`
       * `TEST_ASSERT_EQUAL_UINT32(1u, next.count);`
       * `TEST_ASSERT_EQUAL_UINT32(token, next.token[0]);`
@@ -39214,7 +39216,7 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_first[1]);`
       * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[0].status);`
       * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
   </details>
 
@@ -39247,11 +39249,11 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
       * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
       * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[1].status);`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[2].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[1].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[2].status);`
       * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
       * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[0].status);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -39265,13 +39267,13 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);`
       * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
       * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_NO_CNTN_PNTS, seen[0].status);`
       * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
       * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
       * `Assert equal uint (0u, protocore_opcua_build_browse_response(&req, browse_handler, &fresh, 52, 0, out, 64))`
       * `TEST_ASSERT_EQUAL_UINT32(0u, fresh.point[k].token);`
       * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
-      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_NO_CNTN_PNTS, seen[0].status);`
       * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
       * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
       * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
@@ -46920,6 +46922,85 @@ A full directory of all **6003 test cases**, in **367** test suite directories. 
       * `Assert false (rcwl0516_ok)`
       * `Assert false (rcwl0516_ok)`
       * `Assert false (rcwl0516_ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_recv (8 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_each_mode_carries_the_payload</b> &mdash; <i>The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).</i></summary>
+
+    * **Objective**: The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT_MESSAGE(`
+      * `TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(`
+      * `Assert equal int message (0, client_reads(s_wire, first + second), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(IGNORE), s_seen_len, MODES[k].name);`
+      * `Assert equal memory message (IGNORE, s_seen, sizeof(IGNORE), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, ssh_pkt[CLIENT].seq_no_recv, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_packet_in_two_parts_waits_for_the_second</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, client_reads(s_wire, len - 1u), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
+      * `Assert equal int message (0, client_reads(s_wire + len - 1u, 1u), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_changed_tag_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads(s_wire, len), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_1_a_length_past_the_region_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads(TOO_LONG, sizeof(TOO_LONG)), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5647_s7_2_a_length_off_the_block_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, client_reads(OFF_BLOCK, sizeof(OFF_BLOCK)))`
+      * `Assert equal int (-1, client_reads(EMPTY, sizeof(EMPTY)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_sequence_number_at_the_close_limit_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, client_reads(s_wire, len))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_the_server_frames_no_packet_at_the_close_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, client_reads(s_wire, len))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);`
+      * `Assert equal int (-1, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &refused, sizeof(s_wire), &dir))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_wrong_sequence_number_fails_the_mac</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads(s_wire, len), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
   </details>
 
 </details>
