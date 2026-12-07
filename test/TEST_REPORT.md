@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-07 13:37:57
-**Command:** `harness.py run` over 414 native envs
-**Result:** ✅ 7312 passed, 0 failed - 2938s
+**Generated:** 2026-12-07 18:53:03
+**Command:** `harness.py run` over 417 native envs
+**Result:** ✅ 7334 passed, 0 failed - 5543s
 
 ---
 
@@ -284,8 +284,8 @@
 | test_quic_frame         | native_quic_frame_rfc       |    13 |   ✅   |        - |
 | test_quic_packet        | native_quic_packet_rfc      |    10 |   ✅   |        - |
 | test_quic_server        | native_quic_server          |    12 |   ✅   |        - |
-| test_quic_tls           | native_quic_tls_rfc         |    12 |   ✅   |        - |
-| test_quic_tls           | native_quic_tls_pqc         |    12 |   ✅   |        - |
+| test_quic_tls           | native_quic_tls_rfc         |    13 |   ✅   |        - |
+| test_quic_tls           | native_quic_tls_pqc         |    13 |   ✅   |        - |
 | test_quic_tp            | native_quic_tp              |    10 |   ✅   |        - |
 | test_quic_varint        | native_quic_varint          |     8 |   ✅   |        - |
 | test_radio_power        | native_radio_power          |     6 |   ✅   |        - |
@@ -383,6 +383,8 @@
 | test_connection         | native_ssh_flow_sw          |    76 |   ✅   |        - |
 | test_connection         | native_ssh_forward          |    76 |   ✅   |        - |
 | test_auth               | native_ssh_kbdint           |    70 |   ✅   |        - |
+| test_kex_hybrid         | native_ssh_pqc              |     6 |   ✅   |        - |
+| test_kex_hybrid         | native_ssh_kex_hybrid_only  |     6 |   ✅   |        - |
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
 | test_statsd             | native_statsd               |    15 |   ✅   |        - |
@@ -407,10 +409,11 @@
 | test_tls13_msg          | native_tls13_msg            |    35 |   ✅   |        - |
 | test_tls13_rpk          | native_tls13_msg            |     4 |   ✅   |        - |
 | test_tls_conn           | native_tls_conn             |    25 |   ✅   |        - |
+| test_tls_hybrid         | native_tls_pqc              |     5 |   ✅   |        - |
 | test_tls_resumption     | native_tls_resumption       |    10 |   ✅   |        - |
 | test_tls_policy         | native_tls_policy           |    14 |   ✅   |        - |
 | test_tls_record         | native_tls_record           |    16 |   ✅   |        - |
-| test_tls_seam           | native_tls_seam             |    17 |   ✅   |        - |
+| test_tls_seam           | native_tls_seam             |    21 |   ✅   |        - |
 | test_totp               | native_security_totp        |    18 |   ✅   |        - |
 | test_trace_capture      | native_trace_capture        |    11 |   ✅   |        - |
 | test_transport          | native_transport            |    85 |   ✅   |        - |
@@ -7916,7 +7919,7 @@
 
 ---
 
-## test_quic_tls - native_quic_tls_rfc - ✅ 12 passed
+## test_quic_tls - native_quic_tls_rfc - ✅ 13 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -7933,14 +7936,15 @@
 |   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
 |   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
 |  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ⚠️   |                                                                                                 |
-|  11 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ⚠️   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
-|  12 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ⚠️   |                                                                                                 |
+|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`               |   ⚠️   |                                                                                                 |
+|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ⚠️   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ⚠️   |                                                                                                 |
 
 </details>
 
 ---
 
-## test_quic_tls - native_quic_tls_pqc - ✅ 12 passed
+## test_quic_tls - native_quic_tls_pqc - ✅ 13 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -7957,8 +7961,9 @@
 |   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
 |   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
 |  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ✅   |                                                                                                 |
-|  11 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
-|  12 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ✅   |                                                                                                 |
+|  11 | `test_pqc_the_hybrid_takes_its_own_x25519_key`               |   ✅   |                                                                                                 |
+|  12 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  13 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ✅   |                                                                                                 |
 
 </details>
 
@@ -10982,6 +10987,42 @@
 
 ---
 
+## test_kex_hybrid - native_ssh_pqc - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                        | Status | Description |
+| --: | :------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_server_offers_the_hybrids_first`  |   ✅   |             |
+|   2 | `test_the_client_offers_the_hybrids_first`  |   ✅   |             |
+|   3 | `test_a_client_with_only_classical_methods` |   ✅   |             |
+|   4 | `test_a_classical_name_first`               |   ✅   |             |
+|   5 | `test_a_client_gets_mlkem768x25519`         |   ✅   |             |
+|   6 | `test_a_client_gets_sntrup761x25519`        |   ✅   |             |
+
+</details>
+
+---
+
+## test_kex_hybrid - native_ssh_kex_hybrid_only - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                        | Status | Description |
+| --: | :------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_server_offers_the_hybrids_first`  |   ✅   |             |
+|   2 | `test_the_client_offers_the_hybrids_first`  |   ✅   |             |
+|   3 | `test_a_client_with_only_classical_methods` |   ✅   |             |
+|   4 | `test_a_classical_name_first`               |   ✅   |             |
+|   5 | `test_a_client_gets_mlkem768x25519`         |   ✅   |             |
+|   6 | `test_a_client_gets_sntrup761x25519`        |   ✅   |             |
+
+</details>
+
+---
+
 ## test_ssh_sftp - native_ssh_sftp - ✅ 17 passed
 
 <details>
@@ -11746,6 +11787,23 @@
 
 ---
 
+## test_tls_hybrid - native_tls_pqc - ✅ 5 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                           | Status | Description                                                                                     |
+| --: | :------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
+|   1 | `test_a_hybrid_share_gives_the_same_keys_on_both_ends`         |   ✅   |                                                                                                 |
+|   2 | `test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it` |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|   3 | `test_a_second_hello_with_no_hybrid_share_is_refused`          |   ✅   |                                                                                                 |
+|   4 | `test_a_bad_encapsulation_key_is_an_illegal_parameter`         |   ✅   |                                                                                                 |
+|   5 | `test_a_classical_client_gets_x25519`                          |   ✅   |                                                                                                 |
+
+</details>
+
+---
+
 ## test_tls_resumption - native_tls_resumption - ✅ 10 passed
 
 <details>
@@ -11822,7 +11880,7 @@
 
 ---
 
-## test_tls_seam - native_tls_seam - ✅ 17 passed
+## test_tls_seam - native_tls_seam - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11831,21 +11889,25 @@
 | --: | :--------------------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------------------------------------- |
 |   1 | `test_the_credential_is_a_raw_ed25519_keypair`                         |   ✅   |                                                                                                                                         |
 |   2 | `test_a_credential_of_the_wrong_shape_is_refused`                      |   ✅   |                                                                                                                                         |
-|   3 | `test_a_connection_needs_a_credential_first`                           |   ✅   | The other cases of the suite install one.                                                                                               |
-|   4 | `test_begin_binds_the_slot_and_leaves_it_unestablished`                |   ✅   |                                                                                                                                         |
-|   5 | `test_the_first_pump_begins_the_connection`                            |   ✅   |                                                                                                                                         |
-|   6 | `test_the_end_seals_a_close_notify_under_the_write_keys`               |   ✅   |                                                                                                                                         |
-|   7 | `test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify` |   ✅   |                                                                                                                                         |
-|   8 | `test_a_slot_outside_the_pool_is_refused`                              |   ✅   |                                                                                                                                         |
-|   9 | `test_a_partial_record_is_left_in_the_ring`                            |   ✅   | A header that claims 64 octets, with only 8 of them delivered.                                                                          |
-|  10 | `test_less_than_a_header_consumes_nothing`                             |   ✅   |                                                                                                                                         |
-|  11 | `test_an_over_long_fragment_is_not_framed`                             |   ✅   |                                                                                                                                         |
-|  12 | `test_a_malformed_record_fails_the_connection`                         |   ✅   | A complete handshake record whose body is not a ClientHello.                                                                            |
-|  13 | `test_a_write_before_the_handshake_is_refused`                         |   ✅   |                                                                                                                                         |
-|  14 | `test_a_read_with_nothing_buffered_reports_nothing`                    |   ✅   |                                                                                                                                         |
-|  15 | `test_free_wipes_the_key_generations`                                  |   ✅   | What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the sequence number starts again. |
-|  16 | `test_a_free_gives_the_connection_borrow_back`                         |   ✅   |                                                                                                                                         |
-|  17 | `test_a_slot_stands_up_again_after_a_free`                             |   ✅   |                                                                                                                                         |
+|   3 | `test_an_x509_certificate_of_the_seed_is_installed`                    |   ✅   |                                                                                                                                         |
+|   4 | `test_a_certificate_that_the_seed_cannot_sign_for_is_refused`          |   ✅   |                                                                                                                                         |
+|   5 | `test_a_raw_key_after_a_certificate_presents_no_certificate`           |   ✅   |                                                                                                                                         |
+|   6 | `test_a_connection_needs_a_credential_first`                           |   ✅   | The other cases of the suite install one.                                                                                               |
+|   7 | `test_begin_binds_the_slot_and_leaves_it_unestablished`                |   ✅   |                                                                                                                                         |
+|   8 | `test_the_first_pump_begins_the_connection`                            |   ✅   |                                                                                                                                         |
+|   9 | `test_the_finished_and_the_first_request_arrive_together`              |   ✅   |                                                                                                                                         |
+|  10 | `test_the_end_seals_a_close_notify_under_the_write_keys`               |   ✅   |                                                                                                                                         |
+|  11 | `test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify` |   ✅   |                                                                                                                                         |
+|  12 | `test_a_slot_outside_the_pool_is_refused`                              |   ✅   |                                                                                                                                         |
+|  13 | `test_a_partial_record_is_left_in_the_ring`                            |   ✅   | A header that claims 64 octets, with only 8 of them delivered.                                                                          |
+|  14 | `test_less_than_a_header_consumes_nothing`                             |   ✅   |                                                                                                                                         |
+|  15 | `test_an_over_long_fragment_is_not_framed`                             |   ✅   |                                                                                                                                         |
+|  16 | `test_a_malformed_record_fails_the_connection`                         |   ✅   | A complete handshake record whose body is not a ClientHello.                                                                            |
+|  17 | `test_a_write_before_the_handshake_is_refused`                         |   ✅   |                                                                                                                                         |
+|  18 | `test_a_read_with_nothing_buffered_reports_nothing`                    |   ✅   |                                                                                                                                         |
+|  19 | `test_free_wipes_the_key_generations`                                  |   ✅   | What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the sequence number starts again. |
+|  20 | `test_a_free_gives_the_connection_borrow_back`                         |   ✅   |                                                                                                                                         |
+|  21 | `test_a_slot_stands_up_again_after_a_free`                             |   ✅   |                                                                                                                                         |
 
 </details>
 
