@@ -7,6 +7,7 @@ protocore_add_module(server/web/dashboard/dashboard_routes
   PRIVATE_DEPS
     network_drivers/application/web_assets
     network_drivers/presentation/http/websocket
+    server/core/worker
     server/web/dashboard
     shared/mime
 )
