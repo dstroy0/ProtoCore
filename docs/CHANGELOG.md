@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`5bf30ad`](https://github.com/dstroy0/ProtoCore/commit/5bf30ad20423f22ec57dec39be24ab3f55452609))
+- update CHANGELOG.md [skip ci] ([`427d8eb`](https://github.com/dstroy0/ProtoCore/commit/427d8eb02215ac8369f43b1bed1e7376d0688496))
 - update test report + coverage [skip ci] ([`b31e57a`](https://github.com/dstroy0/ProtoCore/commit/b31e57a7e87e2e7b3a2282bd65515c12612933de))
 - update CHANGELOG.md [skip ci] ([`ae97acf`](https://github.com/dstroy0/ProtoCore/commit/ae97acf3673dc9a5bc623e670d2f593c8e42dc59))
 - update test report + coverage [skip ci] ([`b01e3ff`](https://github.com/dstroy0/ProtoCore/commit/b01e3ff02d61d08c12aaa5174a887bde19591fa5))
@@ -565,6 +567,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSHPostQuantum sketch names the fields of each wipe of its seed in the order of MemoriaCfg, as C++ asks. ([`d51368e`](https://github.com/dstroy0/ProtoCore/commit/d51368eaa3df91c4143c73676f1738c75aec5f29))
+- The GraphQL number parse stops the exponent loop at the clamp, and so it has three levels of blocks at most. ([`5fa4374`](https://github.com/dstroy0/ProtoCore/commit/5fa43743f9ded1eec3400c9b846e5b257ece0c84))
+- An update check verifies an image with HSS and XMSS under fixed keys of published vectors, as a host and an Arduino example. ([`3d66ecf`](https://github.com/dstroy0/ProtoCore/commit/3d66ecf05891eab22579ae6bfc5a782a48d1df69))
+- A signature service with ML-DSA-65 and SLH-DSA-SHA2-128f runs as a host and an Arduino example, and OpenSSL checks it both ways. ([`b88bfe9`](https://github.com/dstroy0/ProtoCore/commit/b88bfe99779e62ecb5016b14cf89af8d17ed5c71))
+- The TLS and SSH modules name each ML-KEM, Ed25519, X.509 and SHA-512 module that they include. ([`18e1fd4`](https://github.com/dstroy0/ProtoCore/commit/18e1fd4ee23b49905e41889ea622ebd6306a5575))
 - The SSH server and the TLS 1.3 server take the post-quantum hybrid key exchanges, with a host and an Arduino example of each. ([`d4d4ab8`](https://github.com/dstroy0/ProtoCore/commit/d4d4ab88adf7e29c6e439891544f0ce93d11f28a))
 - The sources clear each open SonarCloud issue, and the HTTP client reads a chunked body with no loop of four breaks. ([`cf07983`](https://github.com/dstroy0/ProtoCore/commit/cf07983e459f74cbb4b3d5bcb2269d571a207111))
 - The Python tool tests run the CI guards and the crypto table generator, and coverage.py measures each child Python process of a test. ([`5d5c820`](https://github.com/dstroy0/ProtoCore/commit/5d5c82032fa1f59205950574dc5aa82e13d67e93))
@@ -1134,6 +1141,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`29bfde6`](https://github.com/dstroy0/ProtoCore/commit/29bfde65fedf817b9c2729ba208685491d231b6c))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`9c8939b`](https://github.com/dstroy0/ProtoCore/commit/9c8939b210e81bd7e7e2146582426ffaf9fb98ad))
 - update the ESP32 build footprint table [skip ci] ([`63e2b26`](https://github.com/dstroy0/ProtoCore/commit/63e2b26cc3251118e15ee3d39fa5b9221b3fd00a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b9d84fb`](https://github.com/dstroy0/ProtoCore/commit/b9d84fb5a0a52549e633d079acb7399079634f21))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c78c8a8`](https://github.com/dstroy0/ProtoCore/commit/c78c8a8227b0a5117948058324d550c0872a2e10))
