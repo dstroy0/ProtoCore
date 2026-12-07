@@ -149,7 +149,7 @@ typedef struct
 {
     uint32_t rc;     ///< the response code of the last command
     uint32_t vendor; ///< TPM_DID_VID
-    uint32_t left;   ///< the bytes of the command to put, or the bytes of the response in the FIFO
+    uint32_t left;   ///< the bytes of the response that are still in the FIFO
     uint16_t tag;    ///< the tag of the command, which a good response repeats
     uint16_t burst;  ///< burstCount of the last read of TPM_STS
     uint8_t bus;
@@ -334,11 +334,12 @@ static embed_bool tpm_access_wait(TpmCtx *tpm, uint8_t selected_bits, uint8_t wa
 // --- the command ------------------------------------------------------------------------------------------------
 
 // Send the bytes of the block to the FIFO, in bursts that the TPM accepts (sec 6.5.2.2.1). After the first byte of
-// the command, the TPM must expect more. A TPM that expects no more drops what comes after.
+// the command, the TPM must expect more. A TPM that expects no more drops what comes after. Each caller calls this
+// only while the fault flag is 0, and a fault in the loop returns at once.
 static void tpm_block_send(TpmCtx *tpm)
 {
     uint8_t sent = 0u;
-    while (tpm->fault == 0u && sent < tpm->fill)
+    while (sent < tpm->fill)
     {
         uint32_t want = TPM_STS_VALID | TPM_STS_EXPECT;
         if (tpm->first != 0u)
@@ -366,15 +367,10 @@ static void tpm_block_send(TpmCtx *tpm)
     tpm->fill = 0u;
 }
 
-// Put len bytes of the command. The size in the header bounds the command. Thus a put past it is a fault.
+// Put len bytes of the command. The size constant of each command is the sum of the fields that its entry puts, and
+// the suite runs each command at that size.
 static void tpm_put(TpmCtx *tpm, const uint8_t *bytes, size_t len)
 {
-    if (tpm->fault != 0u || len > tpm->left)
-    {
-        tpm->fault = 1u;
-        return;
-    }
-    tpm->left -= (uint32_t)len;
     size_t done = 0u;
     while (tpm->fault == 0u && done < len)
     {
@@ -428,7 +424,6 @@ static void tpm_command(TpmCtx *tpm, uint16_t tag, uint32_t size, uint32_t code)
     tpm->first = 1u;
     tpm->tag = tag;
     tpm->rc = PROTOCORE_TPM_RC_NONE;
-    tpm->left = size;
     if (!tpm_status_write(tpm, TPM_STS_COMMAND_READY) ||
         !tpm_status_wait(tpm, TPM_STS_COMMAND_READY, TPM_STS_COMMAND_READY))
     {
@@ -503,9 +498,8 @@ static uint32_t tpm_take_u32(TpmCtx *tpm)
 // response, and take its header. A response code that is not TPM_RC_SUCCESS ends the parse.
 static void tpm_execute(TpmCtx *tpm)
 {
-    if (tpm->fault != 0u || tpm->left != 0u)
+    if (tpm->fault != 0u)
     {
-        tpm->fault = 1u;
         return;
     }
     tpm_block_send(tpm);

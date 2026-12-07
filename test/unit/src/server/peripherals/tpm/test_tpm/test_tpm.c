@@ -285,3 +285,312 @@ void test_a_public_key_too_long_for_the_buffer(void)
     TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len));
     assert_clean_bus();
 }
+
+// The calls of one whole flow, in order: begin, startup, the key, its public area, and a signature of a short message
+// in one part. The result is the count of calls that passed. The flow stops at the first call that fails.
+#define TEST_TPM_FLOW_CALLS 8u
+
+static uint32_t run_the_flow(const TpmLink *link)
+{
+    uint8_t *const work = protocore_tpm_span();
+    uint32_t key = 0u;
+    uint32_t sequence = 0u;
+    size_t len = 0u;
+    uint32_t passed = 0u;
+    if (!Tpm.begin(work, link))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.startup(work))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk_again, sizeof(s_pk_again), &len))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.sign_begin(work, key, s_context, sizeof(s_context), &sequence))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.sign_feed(work, sequence, s_message, 10u))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), &len))
+    {
+        return passed;
+    }
+    passed++;
+    if (!Tpm.flush(work, key))
+    {
+        return passed;
+    }
+    passed++;
+    return passed;
+}
+
+// Fail each transfer of the flow in turn, on a new part each time. A failed transfer must fail the call that made it.
+// The loop ends at the first run where the failure never comes, because the flow has fewer transfers than the skip.
+static void each_failed_transfer_fails_its_call(const TpmLink *link)
+{
+    uint32_t skip = 0u;
+    for (;;)
+    {
+        if (link->bus == PROTOCORE_TPM_BUS_SPI)
+        {
+            TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+        }
+        else
+        {
+            TEST_ASSERT_TRUE(protocore_tpm_dev_place_i2c(&s_part, PROTOCORE_TPM_I2C_ADDR));
+        }
+        protocore_bus_host_reset();
+        protocore_bus_host_fail_after(skip, 1u);
+        const uint32_t passed = run_the_flow(link);
+        if (protocore_bus_host_fail != 0u)
+        {
+            TEST_ASSERT_EQUAL_UINT32(TEST_TPM_FLOW_CALLS, passed);
+            break;
+        }
+        TEST_ASSERT_TRUE_MESSAGE(passed < TEST_TPM_FLOW_CALLS, "a failed transfer did not fail its call");
+        skip++;
+    }
+    TEST_ASSERT_TRUE(skip > 100u);
+}
+
+void test_spi_each_failed_transfer_fails_its_call(void)
+{
+    each_failed_transfer_fails_its_call(&s_spi);
+}
+
+void test_i2c_each_failed_transfer_fails_its_call(void)
+{
+    each_failed_transfer_fails_its_call(&s_i2c);
+}
+
+// A part that never sets one bit that the driver waits for. Each wait ends at PROTOCORE_TPM_WAIT_MS, and the call
+// fails. The same part then works when it sets the bit again.
+void test_a_part_that_hangs_times_out(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    uint32_t key = 0u;
+    size_t len = 0u;
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    s_part.access_hidden = PROTOCORE_TPM_DEV_ACCESS_ACTIVE;
+    TEST_ASSERT_FALSE(Tpm.begin(work, &s_spi));
+    s_part.access_hidden = 0u;
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+
+    const uint32_t hidden[] = {PROTOCORE_TPM_DEV_STS_COMMAND_READY, PROTOCORE_TPM_DEV_STS_DATA_AVAIL,
+                               PROTOCORE_TPM_DEV_STS_VALID};
+    for (uint32_t i = 0u; i < sizeof(hidden) / sizeof(hidden[0]); i++)
+    {
+        s_part.sts_hidden = hidden[i];
+        TEST_ASSERT_FALSE(Tpm.startup(work));
+        s_part.sts_hidden = 0u;
+        protocore_tpm_dev_power_cycle(&s_part);
+        TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    }
+    TEST_ASSERT_TRUE(Tpm.startup(work));
+
+    // A part of a message of 200 bytes is longer than one block. A part that does not set Expect after the first
+    // block takes no more of the command.
+    uint32_t sequence = 0u;
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, NULL, 0u, &sequence));
+    s_part.sts_hidden = PROTOCORE_TPM_DEV_STS_EXPECT;
+    TEST_ASSERT_FALSE(Tpm.sign_feed(work, sequence, s_message, 200u));
+    s_part.sts_hidden = 0u;
+
+    // A burstCount of 0 is a part that never takes a byte.
+    s_part.burst = 0u;
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    s_part.burst = 64u;
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+}
+
+// A part that gives bytes past the size in the header keeps dataAvail set. The driver must not end the command
+// while the TPM still has data.
+void test_bytes_past_the_size_fail_the_call(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    s_part.extra_bytes = 1u;
+    TEST_ASSERT_FALSE(Tpm.startup(work));
+    s_part.extra_bytes = 0u;
+    TEST_ASSERT_TRUE(Tpm.startup(work));
+}
+
+// One response byte that the part gives changed. Each change must fail the call. The table names the command, the
+// byte, the change, and what the change makes wrong.
+typedef struct
+{
+    uint8_t command; /**< 0 startup, 1 sign_begin, 2 mldsa_public, 3 mldsa_sign_end */
+    uint32_t at;
+    uint8_t change;
+    const char *wrong;
+} TestTpmCorruption;
+
+static const TestTpmCorruption s_corruptions[] = {
+    {0u, 1u, 0x01u, "the tag"},
+    {0u, 5u, 0x0Au, "a size of 0, shorter than the header"},
+    {0u, 5u, 0x01u, "a size of 11, one byte more than the part gives"},
+    {1u, 5u, 0x04u, "a size of 10, with no room for the handle of the sequence"},
+    {2u, 11u, 0x01u, "the size of the TPM2B_PUBLIC"},
+    {2u, 13u, 0x01u, "the type of the key"},
+    {2u, 23u, 0x01u, "the parameter set"},
+    {2u, 26u, 0x01u, "the length of the key"},
+    {3u, 15u, 0x01u, "the algorithm of the signature"},
+    {3u, 17u, 0x01u, "the length of the signature"},
+};
+
+void test_a_changed_response_byte_fails_the_call(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    for (uint32_t i = 0u; i < sizeof(s_corruptions) / sizeof(s_corruptions[0]); i++)
+    {
+        const TestTpmCorruption *const corruption = &s_corruptions[i];
+        TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+        TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+        uint32_t key = 0u;
+        uint32_t sequence = 0u;
+        size_t len = 0u;
+        if (corruption->command != 0u)
+        {
+            TEST_ASSERT_TRUE(Tpm.startup(work));
+            TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+        }
+        if (corruption->command == 3u)
+        {
+            TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, NULL, 0u, &sequence));
+        }
+        s_part.corrupt_at = corruption->at;
+        s_part.corrupt_xor = corruption->change;
+        embed_bool ok = EMBED_TRUE;
+        if (corruption->command == 0u)
+        {
+            ok = Tpm.startup(work);
+        }
+        else if (corruption->command == 1u)
+        {
+            ok = Tpm.sign_begin(work, key, NULL, 0u, &sequence);
+        }
+        else if (corruption->command == 2u)
+        {
+            ok = Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len);
+        }
+        else
+        {
+            ok = Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), &len);
+        }
+        TEST_ASSERT_FALSE_MESSAGE(ok, corruption->wrong);
+    }
+}
+
+// A burstCount above one block, and the wait states at the bound of the driver and one past it.
+void test_a_large_burst_and_the_bound_of_the_wait_states(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    s_part.burst = 300u;
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    sign_and_check(PROTOCORE_TPM_MLDSA_44);
+
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    s_part.wait_states = (uint16_t)PROTOCORE_TPM_WAIT_STATES;
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    s_part.wait_states = (uint16_t)(PROTOCORE_TPM_WAIT_STATES + 1u);
+    TEST_ASSERT_FALSE(Tpm.begin(work, &s_spi));
+}
+
+// A TPM_DID_VID of all zeros or all ones is a bus with no part that answers.
+void test_a_vendor_of_all_zeros_or_all_ones(void)
+{
+    const uint32_t vendors[] = {0u, 0xFFFFFFFFu};
+    for (uint32_t i = 0u; i < 2u; i++)
+    {
+        TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+        s_part.did_vid = vendors[i];
+        TEST_ASSERT_FALSE(Tpm.begin(protocore_tpm_span(), &s_spi));
+    }
+}
+
+// A part at an I2C address that the link names, and controllers that do not come up.
+void test_an_i2c_address_and_a_controller_that_does_not_come_up(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    const TpmLink other = {.bus = PROTOCORE_TPM_BUS_I2C, .i2c_addr = 0x2Fu};
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_i2c(&s_part, 0x2Fu));
+    TEST_ASSERT_TRUE(Tpm.begin(work, &other));
+    TEST_ASSERT_TRUE(Tpm.startup(work));
+    protocore_bus_host_fail_begin();
+    TEST_ASSERT_FALSE(Tpm.begin(work, &other));
+
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    protocore_bus_host_fail_begin();
+    TEST_ASSERT_FALSE(Tpm.begin(work, &s_spi));
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+}
+
+// A refusal of TPM2_SequenceUpdate fails the feed, and a feed of no bytes sends no command.
+void test_a_refused_part_of_a_message(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    TEST_ASSERT_TRUE(Tpm.startup(work));
+    uint32_t key = 0u;
+    uint32_t sequence = 0u;
+    size_t len = 0u;
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, NULL, 0u, &sequence));
+    const uint32_t commands = s_part.commands;
+    TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT32(commands, s_part.commands);
+    s_part.refuse_code = PROTOCORE_TPM_DEV_CC_SEQUENCE_UPDATE;
+    s_part.refuse_rc = PROTOCORE_TPM_DEV_RC_SIZE;
+    TEST_ASSERT_FALSE(Tpm.sign_feed(work, sequence, s_message, 10u));
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_SIZE, Tpm.response_code(work));
+    s_part.refuse_code = 0u;
+    // A signature that does not fit the buffer of the caller is a refusal.
+    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, 100u, &len));
+    assert_clean_bus();
+}
+
+// Each entry refuses a NULL or an out-of-range argument before any transfer.
+void test_each_entry_refuses_a_missing_argument(void)
+{
+    uint8_t *const work = protocore_tpm_span();
+    TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
+    TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
+    const uint32_t before = protocore_bus_host_count();
+    uint32_t key = 0u;
+    uint32_t sequence = 0u;
+    size_t len = 0u;
+    TEST_ASSERT_FALSE(Tpm.begin(NULL, &s_spi));
+    TEST_ASSERT_FALSE(Tpm.begin(work, NULL));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, NULL, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, NULL, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), NULL));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, 3u, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, NULL, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), NULL));
+    TEST_ASSERT_FALSE(Tpm.sign_begin(work, key, NULL, 0u, NULL));
+    TEST_ASSERT_FALSE(Tpm.sign_begin(work, key, NULL, 3u, &sequence));
+    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, 3u, s_sig, sizeof(s_sig), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, NULL, sizeof(s_sig), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), NULL));
+    TEST_ASSERT_EQUAL_UINT32(before, protocore_bus_host_count());
+}

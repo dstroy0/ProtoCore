@@ -154,13 +154,18 @@ typedef struct
 typedef struct
 {
     // What a suite sets.
-    uint16_t burst;       /**< the burstCount that the part gives, 1 to 64 */
-    uint8_t wait_states;  /**< the SPI wait states before each data phase */
-    uint8_t cs_pin;       /**< the chip select of the part on SPI */
-    uint32_t did_vid;     /**< TPM_DID_VID */
-    uint8_t seed[32];     /**< the primary seed of the storage hierarchy */
-    uint32_t refuse_code; /**< a command code that gets refuse_rc, or 0 */
-    uint32_t refuse_rc;
+    uint16_t burst;        /**< the burstCount that the part gives. 0 is a part that never takes or gives a byte */
+    uint16_t wait_states;  /**< the SPI wait states before each data phase */
+    uint8_t cs_pin;        /**< the chip select of the part on SPI */
+    uint32_t did_vid;      /**< TPM_DID_VID */
+    uint8_t seed[32];      /**< the primary seed of the storage hierarchy */
+    uint32_t refuse_code;  /**< a command code that gets refuse_rc, or 0 */
+    uint32_t refuse_rc;    /**< the response code of a refusal */
+    uint32_t sts_hidden;   /**< TPM_STS bits that the part never sets, as a part that hangs */
+    uint8_t access_hidden; /**< TPM_ACCESS bits that the part never sets */
+    uint32_t corrupt_at;   /**< the byte of each response that the FIFO gives changed */
+    uint8_t corrupt_xor;   /**< the change of that byte. 0 changes nothing */
+    uint32_t extra_bytes;  /**< bytes that the FIFO gives after each response, past the size in its header */
 
     // What a suite reads.
     uint32_t commands;     /**< the commands that the part executed */
@@ -189,7 +194,7 @@ typedef struct
     uint8_t spi_read;
     uint8_t spi_reg;
     uint8_t spi_len;
-    uint8_t spi_waits;
+    uint16_t spi_waits;
     uint32_t last_us;
 
     // The TPM.
@@ -830,7 +835,7 @@ static inline uint32_t protocore_tpm_dev_burst(const protocore_tpm_dev *d)
     }
     else if (d->state == PROTOCORE_TPM_DEV_COMPLETION)
     {
-        room = d->response_len - d->response_at;
+        room = d->response_len + d->extra_bytes - d->response_at;
         if (room > d->burst)
         {
             room = d->burst;
@@ -847,7 +852,7 @@ static inline uint32_t protocore_tpm_dev_status(const protocore_tpm_dev *d)
     {
         status |= PROTOCORE_TPM_DEV_STS_COMMAND_READY;
     }
-    if (d->state == PROTOCORE_TPM_DEV_COMPLETION && d->response_at < d->response_len)
+    if (d->state == PROTOCORE_TPM_DEV_COMPLETION && d->response_at < d->response_len + d->extra_bytes)
     {
         status |= PROTOCORE_TPM_DEV_STS_DATA_AVAIL;
     }
@@ -855,7 +860,7 @@ static inline uint32_t protocore_tpm_dev_status(const protocore_tpm_dev *d)
     {
         status |= PROTOCORE_TPM_DEV_STS_EXPECT;
     }
-    return status;
+    return status & ~d->sts_hidden;
 }
 
 // A write of byte 0 of TPM_STS (PTP Table 31).
@@ -924,6 +929,15 @@ static inline void protocore_tpm_dev_fifo_read(protocore_tpm_dev *d, uint8_t *ou
         if (d->state == PROTOCORE_TPM_DEV_COMPLETION && d->response_at < d->response_len)
         {
             out[i] = d->response[d->response_at];
+            if (d->response_at == d->corrupt_at)
+            {
+                out[i] = (uint8_t)(out[i] ^ d->corrupt_xor);
+            }
+            d->response_at++;
+        }
+        else if (d->state == PROTOCORE_TPM_DEV_COMPLETION && d->response_at < d->response_len + d->extra_bytes)
+        {
+            out[i] = 0xEEu; // a byte past the size in the header
             d->response_at++;
         }
     }
@@ -946,6 +960,7 @@ static inline void protocore_tpm_dev_register_read(protocore_tpm_dev *d, uint8_t
         {
             value |= PROTOCORE_TPM_DEV_ACCESS_ACTIVE;
         }
+        value &= ~(uint32_t)d->access_hidden;
         width = 1u;
     }
     else if (reg == PROTOCORE_TPM_DEV_REG_STS && d->active)

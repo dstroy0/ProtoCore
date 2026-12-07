@@ -102,6 +102,8 @@ typedef struct
 PROTOCORE_HOST_SHARED protocore_bus_host_rec protocore_bus_host_log[PROTOCORE_BUS_HOST_MAX_TXN];
 PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_log_len;
 PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_fail;
+PROTOCORE_HOST_SHARED uint32_t protocore_bus_host_fail_skip; /**< the transfers that pass before the failures */
+PROTOCORE_HOST_SHARED int protocore_bus_host_begin_fail;     /**< the next begin of a controller fails */
 
 /* Defined with the time base further down; the log stamps every transfer with it. */
 static inline uint32_t protocore_platform_micros(void);
@@ -109,7 +111,11 @@ static inline uint32_t protocore_platform_micros(void);
 /** @brief Record one transfer and capture its write span. 0 when a test asked it to fail. */
 static inline int protocore_bus_host_record(uint8_t kind, uint16_t target, const void *w, uint32_t wlen, uint32_t rlen)
 {
-    if (protocore_bus_host_fail > 0)
+    if (protocore_bus_host_fail > 0 && protocore_bus_host_fail_skip > 0)
+    {
+        protocore_bus_host_fail_skip--;
+    }
+    else if (protocore_bus_host_fail > 0)
     {
         protocore_bus_host_fail--;
         return 0;
@@ -170,7 +176,29 @@ static inline const uint8_t *protocore_bus_host_txn_bytes(uint32_t i, uint32_t *
 /** @brief Make the next @p n transfers fail, as a device that does not acknowledge would. */
 static inline void protocore_bus_host_fail_next(uint32_t n)
 {
+    protocore_bus_host_fail_skip = 0;
     protocore_bus_host_fail = n;
+}
+
+/** @brief Let @p skip transfers pass, then make the @p n transfers after them fail. */
+static inline void protocore_bus_host_fail_after(uint32_t skip, uint32_t n)
+{
+    protocore_bus_host_fail_skip = skip;
+    protocore_bus_host_fail = n;
+}
+
+/** @brief Make the next begin of an SPI or I2C controller fail, as a controller that does not come up. */
+static inline void protocore_bus_host_fail_begin(void)
+{
+    protocore_bus_host_begin_fail = 1;
+}
+
+/** @brief 1 when a test asked the next begin to fail. The call clears the request. */
+static inline int protocore_bus_host_begin_refused(void)
+{
+    const int refused = protocore_bus_host_begin_fail;
+    protocore_bus_host_begin_fail = 0;
+    return refused;
 }
 
 // Tells the bus owners that a seam exists. Thus their host arm drives it. The capture below then sees the bytes that a
@@ -237,6 +265,10 @@ static inline int protocore_platform_spi_begin(uint8_t host, int mosi, int miso,
     (void)sclk;
     (void)quadwp;
     (void)quadhd;
+    if (protocore_bus_host_begin_refused())
+    {
+        return 0;
+    }
     protocore_spi_host_up = 1;
     return 1;
 }
@@ -394,6 +426,10 @@ static inline int protocore_platform_i2c_begin(uint8_t bus, int sda, int scl, ui
     (void)sda;
     (void)scl;
     (void)hz;
+    if (protocore_bus_host_begin_refused())
+    {
+        return 0;
+    }
     protocore_i2c_host_up = 1;
     return 1;
 }
@@ -489,6 +525,8 @@ static inline void protocore_bus_host_reset(void)
     protocore_bus_host_rx_pos = 0;
     protocore_bus_host_log_len = 0;
     protocore_bus_host_fail = 0;
+    protocore_bus_host_fail_skip = 0;
+    protocore_bus_host_begin_fail = 0;
 }
 
 // ---------------------------------------------------------------------------
