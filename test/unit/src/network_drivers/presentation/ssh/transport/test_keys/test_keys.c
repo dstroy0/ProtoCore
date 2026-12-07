@@ -5,6 +5,9 @@
 // 5656 sec 3.1 and RFC 8709 sec 4. They verify the signatures of RFC 4252 sec 7 and RFC 4253 sec 8, and give the shared
 // secret of the key exchange. Each key, signature and shared secret is a vector of an RFC. Thus the suite checks the
 // transport against numbers that this library did not make.
+//
+// The suite also builds the SSH_MSG_KEXINIT of a client from the fields of RFC 4253 sec 7.1. It checks the negotiation
+// of each algorithm, and each malformed or out-of-place KEXINIT that the server must refuse.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
@@ -418,4 +421,132 @@ void test_s9_the_poll_starts_a_re_key_only_when_it_is_due(void)
     TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
     TEST_ASSERT_TRUE(phase_is(SSH_PHASE_KEXINIT));
     ssh_transport_key_re_exchange(MAX_SSH_CONNS);
+}
+
+// The ten name-lists of an SSH_MSG_KEXINIT of a client, in the order of RFC 4253 sec 7.1. Each list names one algorithm
+// that the server holds: curve25519-sha256 (RFC 8731), ssh-ed25519 (RFC 8709), aes256-ctr and hmac-sha2-256 (RFC 4344,
+// RFC 6668), and no compression. The two language lists are empty.
+#define KEXINIT_LISTS 10u
+static const char *const CLIENT_LISTS[KEXINIT_LISTS] = {
+    "curve25519-sha256", "ssh-ed25519", "aes256-ctr", "aes256-ctr", "hmac-sha2-256",
+    "hmac-sha2-256",     "none",        "none",       "",           ""};
+
+// A KEXINIT, and the offset of the length of each of its name-lists. The room past SSH_KEXINIT_MAX holds the other
+// fields of a KEXINIT with a list of SSH_KEXINIT_MAX - 1 octets.
+static uint8_t s_kexinit[SSH_KEXINIT_MAX + 256u];
+static size_t s_list_at[KEXINIT_LISTS];
+
+// Build a KEXINIT in s_kexinit from @p lists, and give its length. The fields are byte SSH_MSG_KEXINIT, byte[16]
+// cookie, the ten name-lists, boolean first_kex_packet_follows and uint32 0 (sec 7.1).
+static size_t kexinit_of(const char *const lists[KEXINIT_LISTS])
+{
+    size_t n = 0u;
+    s_kexinit[n] = SSH_MSG_KEXINIT;
+    n++;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kexinit + n, .val = 0x33, .bytes = 16u);
+    n += 16u;
+    for (size_t k = 0u; k < KEXINIT_LISTS; k++)
+    {
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lists[k], .cap = SSH_KEXINIT_MAX);
+        s_list_at[k] = n;
+        put_u32(s_kexinit + n, (uint32_t)len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = lists[k], .bytes = len);
+        n += 4u + len;
+    }
+    s_kexinit[n] = 0u;
+    n++;
+    put_u32(s_kexinit + n, 0u);
+    return n + 4u;
+}
+
+// Connection 0 holds an ssh-ed25519 host key, and its identification is out (sec 4.2). Then it parses the first
+// @p len octets of s_kexinit, and gives the result.
+static int server_parses(size_t len)
+{
+    static const uint8_t SEED[32] = {0x11};
+    protocore_ssh_hostkey_ed25519_set(SEED);
+    PhaseMachineV.reset_args.i = 0;
+    PhaseMachine.reset(protocore_ssh_transport_span());
+    PhaseMachineV.ident_done_args.i = 0;
+    PhaseMachine.ident_done(protocore_ssh_transport_span());
+    ssh_sess[0].kex_active = EMBED_FALSE;
+    SshTransportV.slot = 0;
+    SshTransportV.pkt.payload = s_kexinit;
+    SshTransportV.pkt.len = len;
+    SshTransport.kexinit_parse(protocore_ssh_transport_span());
+    return SshTransportV.i32;
+}
+
+// Sec 7.1: the server takes, from each list of the client, the first name that it also holds.
+void test_s7_1_a_kexinit_negotiates_each_algorithm(void)
+{
+    const size_t len = kexinit_of(CLIENT_LISTS);
+    TEST_ASSERT_EQUAL_INT(0, server_parses(len));
+    TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, ssh_sess[0].kex_alg);
+    TEST_ASSERT_EQUAL_UINT8(SSH_HOSTKEY_ED25519, ssh_sess[0].hostkey_alg);
+    TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_AES256CTR, ssh_sess[0].cipher_alg_c2s);
+    TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_AES256CTR, ssh_sess[0].cipher_alg_s2c);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MAC_HMAC_SHA256, ssh_sess[0].mac_alg_c2s);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MAC_HMAC_SHA256, ssh_sess[0].mac_alg_s2c);
+    TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
+}
+
+// Sec 7.1: a KEXINIT that ends inside a field is malformed. A cut inside the length of each name-list fails, and so
+// does a cut before the boolean and the reserved uint32 at the end.
+void test_s7_1_a_kexinit_cut_inside_a_field_fails(void)
+{
+    const size_t len = kexinit_of(CLIENT_LISTS);
+    for (size_t k = 0u; k < KEXINIT_LISTS; k++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, server_parses(s_list_at[k] + 2u), CLIENT_LISTS[k]);
+    }
+    TEST_ASSERT_EQUAL_INT(-1, server_parses(len - 1u));
+    TEST_ASSERT_EQUAL_INT(-1, server_parses(16u));
+}
+
+// Sec 7.1: when no name of a list is one that the server holds, the negotiation fails, and the connection ends. A MAC
+// list matters here, because aes256-ctr needs a MAC.
+void test_s7_1_a_list_with_no_common_name_fails(void)
+{
+    static const char *const NOTHING_IN_COMMON[8] = {
+        "diffie-hellman-group1-sha1", "ssh-dss", "3des-cbc", "3des-cbc", "hmac-md5", "hmac-md5", "zlib", "zlib"};
+    for (size_t k = 0u; k < 8u; k++)
+    {
+        const char *lists[KEXINIT_LISTS];
+        for (size_t m = 0u; m < KEXINIT_LISTS; m++)
+        {
+            lists[m] = CLIENT_LISTS[m];
+        }
+        lists[k] = NOTHING_IN_COMMON[k];
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, server_parses(kexinit_of(lists)), NOTHING_IN_COMMON[k]);
+    }
+}
+
+// Sec 7.1 and sec 9: a KEXINIT that arrives while an exchange runs fails, and so does a message that is not a KEXINIT.
+// A KEXINIT longer than the server can keep for the exchange hash fails too, and so does a connection past the pool.
+void test_s7_1_a_kexinit_out_of_place_or_too_long_fails(void)
+{
+    size_t len = kexinit_of(CLIENT_LISTS);
+    TEST_ASSERT_EQUAL_INT(0, server_parses(len));
+    SshTransport.kexinit_parse(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
+
+    s_kexinit[0] = SSH_MSG_NEWKEYS;
+    TEST_ASSERT_EQUAL_INT(-1, server_parses(len));
+
+    static char s_long[SSH_KEXINIT_MAX];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u);
+    const char *lists[KEXINIT_LISTS];
+    for (size_t m = 0u; m < KEXINIT_LISTS; m++)
+    {
+        lists[m] = CLIENT_LISTS[m];
+    }
+    lists[KEXINIT_LISTS - 1u] = s_long;
+    len = kexinit_of(lists);
+    TEST_ASSERT_TRUE(len > SSH_KEXINIT_MAX);
+    TEST_ASSERT_EQUAL_INT(-1, server_parses(len));
+
+    SshTransportV.slot = MAX_SSH_CONNS;
+    SshTransport.kexinit_parse(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
 }
