@@ -806,7 +806,7 @@ static size_t packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t
 }
 
 // Build one protected packet for a level into out; returns its length (0 = nothing to send).
-static size_t build_packet(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, size_t cap)
+static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, size_t cap)
 {
     QuicPnSpace *s = &qc->space[level];
     if (s->discarded)

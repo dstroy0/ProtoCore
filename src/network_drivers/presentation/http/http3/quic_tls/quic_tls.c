@@ -32,18 +32,17 @@ EMBED_BEGIN_DECLS
 #define TLS_ALERT_MISSING_EXTENSION 109
 #define TLS_ALERT_NO_APPLICATION_PROTOCOL 120
 
-/// Capacity of the encoded-transport-parameters scratch the EncryptedExtensions builder is fed.
+/// Capacity of the buffer of encoded transport parameters that goes to the EncryptedExtensions build.
 #define PROTOCORE_QUIC_TLS_TP_ENC_CAP 512
 
 /// Largest EncryptedExtensions this module can emit: handshake header (4) + extensions length (2)
 /// + the ALPN "h3" extension (9) + the transport-parameters extension header (4) + the parameters.
 #define PROTOCORE_QUIC_TLS_EE_MAX (4 + 2 + 9 + 4 + PROTOCORE_QUIC_TLS_TP_ENC_CAP)
 
-// EncryptedExtensions is the FIRST message written into flight_hs (flight_hs_len is reset to 0
-// immediately before it). Thus its emit() cannot overflow - which is why that failure path carries a
-// coverage exclusion. That only holds while flight_hs is at least one whole EncryptedExtensions,
-// and PROTOCORE_H3_CRYPTO_BUF is an overridable macro (protocore_config.h). Thus pin the relationship here:
-// a build that shrank it would silently make the excluded path reachable.
+// EncryptedExtensions is the FIRST message in flight_hs, and the code sets flight_hs_len to 0 just before it. Thus
+// its emit() cannot overflow, and that failure path has a coverage exclusion. This holds only while flight_hs holds
+// one whole EncryptedExtensions. PROTOCORE_H3_CRYPTO_BUF is a macro that a build can override (protocore_config.h).
+// Thus the assert below pins the relation. A build with a smaller buffer would make the excluded path reachable.
 static_assert(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
               "PROTOCORE_H3_CRYPTO_BUF (QuicTls.flight_hs) must hold a whole EncryptedExtensions: the fixed "
               "512-byte transport-parameter buffer plus the ALPN and extension framing");
@@ -54,15 +53,15 @@ static void fail(QuicTls *qt, uint8_t alert)
     qt->alert = alert;
 }
 
-// Point the key schedule's handle at this connection's schedule and its bytes. Every step below
-// reads them off the handle. Thus the binding is set before each call.
+// Point the handle of the key schedule at the schedule of this connection and its bytes. Each step below reads
+// them from the handle. Thus each call sets the binding first.
 static void ks_bind(QuicTls *qt)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &qt->ks;
     Tls13KsV.bind.s = qt->ks_store;
-    // RFC 9001 sec 5.1: this handshake offers TLS_AES_128_GCM_SHA256 only. Thus the schedule's hash is
-    // SHA-256. It is stated and not assumed because the schedule binds either.
+    // RFC 9001 sec 5.1: this handshake offers TLS_AES_128_GCM_SHA256 only. Thus the hash of the schedule is
+    // SHA-256. The code sets it, because the schedule binds either hash.
     Tls13KsV.bind.is384 = EMBED_FALSE;
 }
 
@@ -96,8 +95,8 @@ static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, size_
     Tls13Ks.transcript_update(ctx);
 }
 
-// The running Transcript-Hash so far. Finalizing compresses the padded blocks into a copy of the
-// state. Thus the context comes out untouched and keeps taking messages.
+// The current Transcript-Hash. The final step compresses the padded blocks into a copy of the state. Thus the
+// context does not change, and it continues to accept messages.
 static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 {
     Tls13KsV.bind.ks = &qt->ks;
@@ -108,9 +107,9 @@ static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 // Append a handshake message to both the outbound flight buffer and the transcript.
 static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *plen, size_t written)
 {
-    // *plen <= cap is the invariant this append maintains. Thus cap - *plen never underflows; refuse a
-    // write that would run past the flight buffer (each builder already caps to what it was told. Thus
-    // this only fires if that contract is ever broken - it keeps flight+*plen in bounds regardless).
+    // This append keeps *plen <= cap. Thus cap - *plen never underflows. Refuse a write past the flight buffer.
+    // Each build function stops at the cap that it gets. Thus this test fires only when that contract breaks, and it
+    // keeps flight+*plen in bounds in all cases.
     if (!written || written > cap - *plen)
     { // as its own capacity. Thus a non-zero return can never exceed it
         fail(qt, TLS_ALERT_INTERNAL_ERROR);
@@ -122,10 +121,10 @@ static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *p
 }
 
 #if PROTOCORE_ENABLE_PQC_KEX
-// Emit a HelloRetryRequest (RFC 8446 §4.1.4) asking the client to retry with an X25519MLKEM768
-// key_share, and restart the transcript per §4.4.1: message_hash(Hash(ClientHello1)) || HRR. Thus the
-// eventual transcript is message_hash || HRR || ClientHello2 || ServerHello || ... QUIC does its own
-// return-routability (Retry tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
+// Emit a HelloRetryRequest (RFC 8446 sec 4.1.4) that tells the client to retry with an X25519MLKEM768 key_share.
+// Then restart the transcript as sec 4.4.1 gives it: message_hash(Hash(ClientHello1)) || HRR. Thus the transcript
+// becomes message_hash || HRR || ClientHello2 || ServerHello || ... QUIC has its own return-routability (Retry
+// tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
 static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len,
                                    const Tls13ClientHello *ch)
 {
@@ -169,7 +168,7 @@ static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8
         return EMBED_FALSE;
     }
     qt->hrr_sent = EMBED_TRUE;
-    return EMBED_TRUE; // stay in QTLS_START, awaiting ClientHello2 at the Initial level
+    return EMBED_TRUE; // stay in QTLS_START, and wait for ClientHello2 at the Initial level
 }
 #endif
 
@@ -191,8 +190,8 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
         fail(qt, TLS_ALERT_PROTOCOL_VERSION);
         return EMBED_FALSE;
     }
-    // RFC 8446 sec 4.1.3: the ServerHello names a suite the client offered. This stack answers with
-    // one suite. Thus a ClientHello that did not offer it cannot be answered at all.
+    // RFC 8446 sec 4.1.3: the ServerHello names a suite that the client offered. This stack answers with one suite.
+    // Thus the stack has no answer to a ClientHello that does not offer it.
     if (!ch.offers_aes128gcm_sha256)
     {
         fail(qt, TLS_ALERT_HANDSHAKE_FAILURE);
@@ -202,8 +201,8 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 #if PROTOCORE_ENABLE_PQC_KEX
     // Prefer the PQ/T hybrid whenever the client sent a usable X25519MLKEM768 key_share.
     use_hybrid = ch.has_hybrid_share && ch.offers_x25519mlkem768;
-    // The client offered X25519MLKEM768 but sent only a classical key_share: ask it (once) to retry with
-    // the hybrid share and not silently downgrading to X25519 (RFC 8446 §4.1.4).
+    // The client offered X25519MLKEM768 but sent only a classical key_share. Tell it once to retry with the hybrid
+    // share, and do not fall back to X25519 without a sign (RFC 8446 sec 4.1.4).
     if (!use_hybrid && ch.offers_x25519mlkem768 && !ch.has_hybrid_share && !qt->hrr_sent)
     {
         return send_hello_retry(work, qt, msg, msg_len, &ch);
@@ -306,8 +305,8 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     transcript_add(qt, qt->transcript, msg, msg_len);
 
     // ServerHello (Initial-level flight). The Initial CRYPTO is one contiguous byte stream. Thus after a
-    // HelloRetryRequest the ServerHello is appended after the HRR already in flight_initial - build at the
-    // current offset (0 on the happy path, the HRR's end on a retry) and do not reset the length.
+    // HelloRetryRequest, the ServerHello goes after the HRR in flight_initial. Build at the current offset, and do
+    // not reset the length. The offset is 0 on the usual path, and the end of the HRR on a retry.
     Tls13MsgV.build_server_hello_args.out = qt->flight_initial + qt->flight_initial_len;
     Tls13MsgV.build_server_hello_args.cap = sizeof(qt->flight_initial) - qt->flight_initial_len;
     Tls13MsgV.build_server_hello_args.random = qt->cfg.random;
@@ -357,7 +356,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     if (!emit(qt, qt->flight_hs, sizeof(qt->flight_hs), &qt->flight_hs_len, n))
     {
         return EMBED_FALSE;
-        // PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX is pinned by the static_assert above
+        // The static_assert above pins PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX
     }
 
     Tls13MsgV.build_certificate_args.out = qt->flight_hs + qt->flight_hs_len;
@@ -418,7 +417,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + 32)
-    { // Finished here. Thus the type arm cannot be taken
+    { // process_message calls this only for a Finished. Thus no call takes the type arm
         fail(qt, TLS_ALERT_DECODE_ERROR);
         return EMBED_FALSE;
     }
@@ -434,7 +433,7 @@ static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, cons
     return EMBED_TRUE;
 }
 
-static embed_bool process_message(uint8_t *work, QuicTls *qt, int level, const uint8_t *msg, size_t msg_len)
+static embed_bool process_message(const uint8_t *work, QuicTls *qt, int level, const uint8_t *msg, size_t msg_len)
 {
     if (level == QUIC_ENC_INITIAL && qt->state == QTLS_START && msg[0] == TLS_HS_CLIENT_HELLO)
     {
@@ -487,11 +486,11 @@ void protocore_quic_tls_server_recv_crypto(uint8_t *work)
         size_t total = 4 + mlen;
         if (off + total > len)
         {
-            break; // an incomplete trailing message; wait for more bytes
+            break; // the last message is incomplete; wait for more bytes
         }
         if (!process_message(work, qt, level, data + off, total))
         {
-            QuicTlsServerV.n = off + total; // consumed through the offending message; state is FAILED/handled
+            QuicTlsServerV.n = off + total; // the count runs through the message that failed
             return;
         }
         off += total;
