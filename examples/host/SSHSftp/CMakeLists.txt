@@ -14,8 +14,9 @@ set(PROTOCORE_ENABLE_SSH_SFTP ON CACHE BOOL "" FORCE)
 set(PROTOCORE_ENABLE_SSH_SCP ON CACHE BOOL "" FORCE)
 set(PROTOCORE_ENABLE_MNT ON CACHE BOOL "" FORCE)
 
-# The RAM mount holds the files. A directory takes one entry. The interop peer puts files of up to 8 KiB.
-add_compile_definitions(PROTOCORE_MNT_RAM_FILES=16 PROTOCORE_MNT_RAM_FILE_SIZE=16384)
+# The RAM mount holds the files. A directory takes one entry. The interop peer puts files of up to 8 KiB, and lists a
+# directory of 22 files, which needs two NAME answers. Thus the mount holds its limit of 32 entries.
+add_compile_definitions(PROTOCORE_MNT_RAM_FILES=32 PROTOCORE_MNT_RAM_FILE_SIZE=16384)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../host_example.cmake")
 protocore_host_example(SSHSftp "${CMAKE_CURRENT_LIST_DIR}/main.c")
