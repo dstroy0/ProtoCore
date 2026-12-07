@@ -529,13 +529,13 @@ void test_h2s_client_reset_drops_the_request(void)
     TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
 }
 
-// The connection has one request at a time. A HEADERS block on another stream gets a reset of its stream. Its fields
-// do not go into the first request, and the first request goes on.
-void test_h2s_second_stream_leaves_the_first_request_whole(void)
+// The connection has one request at a time. A HEADERS block on a newer stream takes it over, and the engine resets no
+// stream. None of the fields of the earlier request stay, and the DATA of the earlier stream stays out of the body.
+void test_h2s_second_stream_takes_over_the_request(void)
 {
-    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}};
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"x-first", "1"}};
     const Chunk open[] = {{1u, "abc", EMBED_FALSE}};
-    feed_body(f, 3, open, 1u);
+    feed_body(f, 4, open, 1u);
 
     wire_reset();
     const Hdr other[] = {{":method", "GET"}, {":scheme", "https"}, {":path", "/other"}};
@@ -544,12 +544,13 @@ void test_h2s_second_stream_leaves_the_first_request_whole(void)
     data_add(&rest);
     wire_run();
     uint32_t err = 0u;
-    TEST_ASSERT_EQUAL_INT(1, out_count(H2_RST_STREAM, &err));
+    TEST_ASSERT_EQUAL_INT(0, out_count(H2_RST_STREAM, &err));
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
-    TEST_ASSERT_EQUAL_STRING("POST", http_pool[0].method);
-    TEST_ASSERT_EQUAL_STRING("/up", http_pool[0].path);
-    TEST_ASSERT_EQUAL_STRING("abcdef", (const char *)http_pool[0].body);
-    TEST_ASSERT_EQUAL_UINT32(1u, http_h2_stream[0]);
+    TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
+    TEST_ASSERT_EQUAL_STRING("/other", http_pool[0].path);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].header_count);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
+    TEST_ASSERT_EQUAL_UINT32(3u, http_h2_stream[0]);
 }
 
 // RFC 9113 sec 8.1.1: a body with a sum that does not equal the Content-Length makes the request malformed. The engine

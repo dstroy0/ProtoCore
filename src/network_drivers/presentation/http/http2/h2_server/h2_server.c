@@ -55,7 +55,6 @@ enum
     H2_PH_REQUIRED = H2_PH_METHOD | H2_PH_SCHEME | H2_PH_PATH,
     H2_HDR_REGULAR = 1u << 5, ///< a non-pseudo field came; no pseudo-header may follow
     H2_HDR_BAD = 1u << 6,     ///< the block is malformed (sec 8.2 / 8.3)
-    H2_HDR_BUSY = 1u << 7,    ///< the block came while the connection had the request of another stream
 };
 
 /**
@@ -273,7 +272,6 @@ static void cb_write(void *io, const uint8_t *data, size_t len)
 
 static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, const char *v, size_t vl)
 {
-    (void)stream_id;
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
@@ -281,13 +279,17 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
     uint8_t *header_bits = &H2_SERVER_CTX(work)->slot[slot].hmask;
     HttpReq *r = &http_pool[slot];
 
-    // The connection has one request at a time. A block that starts while it has the request of another stream is
-    // busy. The fields of a busy block do not go into that request.
-    if (*header_bits == 0u && r->parse_state != PARSE_METHOD)
+    // The connection has one request at a time. The first field of a block starts the request of its stream. A
+    // request of another stream gives way to it, and none of its fields stay.
+    if (*header_bits == 0u)
     {
-        *header_bits = H2_HDR_BUSY;
+        if (r->parse_state != PARSE_METHOD)
+        {
+            HttpParser.reset(protocore_http_parser_span(), r);
+        }
+        http_h2_stream[slot] = stream_id;
     }
-    if ((*header_bits & (H2_HDR_BAD | H2_HDR_BUSY)) != 0)
+    if ((*header_bits & H2_HDR_BAD) != 0)
     {
         return; // cb_headers_end resets the stream
     }
@@ -391,8 +393,9 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
     H2_SERVER_CTX(work)->slot[slot].hmask = 0; // this call judges the block; the next one starts clean
     HttpReq *const r = &http_pool[slot];
 
-    // The connection has the request of another stream. The engine resets this stream, and that request stays.
-    if ((header_bits & H2_HDR_BUSY) != 0 || (header_bits == 0u && r->parse_state != PARSE_METHOD))
+    // A block with no field is malformed. It started no request. Thus the engine resets its stream, and the request of
+    // another stream stays.
+    if (header_bits == 0u && r->parse_state != PARSE_METHOD)
     {
         return EMBED_FALSE;
     }
