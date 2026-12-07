@@ -1381,3 +1381,211 @@ void test_a_server_without_alpn_ignores_the_offer(void)
     TEST_ASSERT_TRUE(server_established());
     TEST_ASSERT_NULL(g_conn.alpn);
 }
+
+// ---------------------------------------------------------------------------
+// A man in the middle of the encrypted flight of the server. The handshake
+// keys come from the key schedule of the client. Thus the middle opens each
+// record of the server, changes one message, and seals it again under the
+// same keys. The client then judges the message, and not a record that
+// fails its tag.
+// ---------------------------------------------------------------------------
+
+#define ALERT_ILLEGAL_PARAMETER 47
+
+// The change that the middle makes to one handshake message. It gets the message and its length, and gives the new
+// length. A result of 0 drops the message.
+typedef size_t (*FlightEdit)(uint8_t *msg, size_t len);
+
+static uint8_t g_edit_type; // the handshake type of the message that the edit changes
+
+// Run a handshake, and pass the flight of the server through @p edit on its way to the client. The result is the
+// result of the client on the last record that it took: -1 when it refused one.
+static int run_edited_flight(FlightEdit edit)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_cfg)));
+    g_cli_cfg.ephemeral_priv = CLIENT_X25519_PRIV;
+    g_cli_cfg.random = SERVER_RANDOM;
+    g_cli_cfg.peer_pub = SERVER_ED_PUB;
+    g_cli_cfg.hostname = "example.com";
+    g_cli_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    g_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_cli_cfg;
+    TlsConnection.init(NULL);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+    TlsConnectionV.init_args.cfg = &g_cfg;
+    TlsConnection.init(NULL);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+    TlsConnection.start(NULL);
+    const size_t flight = feed_records(&g_conn, g_cli_out, TlsConnectionV.n, g_srv_out, sizeof(g_srv_out));
+    TEST_ASSERT_NOT_EQUAL(0u, flight);
+
+    static TlsRecordKeys open_keys;
+    static TlsRecordKeys seal_keys;
+    embed_bool keyed = EMBED_FALSE;
+    int result = 0;
+    for (size_t off = 0; off < flight && result >= 0;)
+    {
+        const size_t rn = record_len(g_srv_out + off, flight - off);
+        TEST_ASSERT_NOT_EQUAL(0u, rn);
+        uint8_t rec[1024];
+        size_t rec_n = rn;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rec, .src = g_srv_out + off, .bytes = rn);
+        off += rn;
+        if (rec[0] == PROTOCORE_TLS_CT_APPLICATION_DATA)
+        {
+            // The client took the ServerHello. Thus its schedule holds the handshake secret of the server.
+            if (!keyed)
+            {
+                cli_keys(&open_keys, g_cli_conn.ks.s + TLS13_KS_SERVER_HS);
+                cli_keys(&seal_keys, g_cli_conn.ks.s + TLS13_KS_SERVER_HS);
+                keyed = EMBED_TRUE;
+            }
+            uint8_t pt[1024];
+            TlsCiphertext info;
+            TlsRecordV.key.keys = &open_keys;
+            TlsRecordV.sealed.rec = rec;
+            TlsRecordV.sealed.rec_len = rn;
+            TlsRecordV.sealed.info = &info;
+            TlsRecordV.out_args.out = pt;
+            TlsRecordV.out_args.out_cap = sizeof(pt);
+            TlsRecord.unprotect(NULL);
+            TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the middle could not open a record of the server");
+            size_t pt_len = info.pt_len;
+            if (pt[0] == g_edit_type)
+            {
+                pt_len = edit(pt, pt_len);
+            }
+            if (pt_len == 0u)
+            {
+                continue;
+            }
+            TlsRecordV.key.keys = &seal_keys;
+            TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+            TlsRecordV.sealed.pt = pt;
+            TlsRecordV.sealed.pt_len = pt_len;
+            TlsRecordV.out_args.out = rec;
+            TlsRecordV.out_args.out_cap = sizeof(rec);
+            TlsRecord.protect(NULL);
+            rec_n = TlsRecordV.n;
+            TEST_ASSERT_NOT_EQUAL(0u, rec_n);
+        }
+        TlsConnectionV.conn = &g_cli_conn;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cli_conn.rx, .src = rec, .bytes = rec_n);
+        TlsConnectionV.io.rx_len = rec_n;
+        TlsConnectionV.out_args.out = g_cli_out;
+        TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+        TlsConnection.process(NULL);
+        result = TlsConnectionV.i32;
+    }
+    return result;
+}
+
+// The alert of the client after a refusal.
+static uint8_t client_alert(void)
+{
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.alert(NULL);
+    return TlsConnectionV.u8;
+}
+
+static size_t edit_none(uint8_t *msg, size_t len)
+{
+    (void)msg;
+    return len;
+}
+
+static size_t edit_drop(uint8_t *msg, size_t len)
+{
+    (void)msg;
+    (void)len;
+    return 0u;
+}
+
+// CertificateVerify (sec 4.4.3): algorithm(2), then signature<0..2^16-1>. A signature length past the message.
+static size_t edit_cv_cut(uint8_t *msg, size_t len)
+{
+    msg[6] = 0xFFu;
+    return len;
+}
+
+static uint16_t g_scheme; // the algorithm that the scheme edit writes
+
+static size_t edit_cv_scheme(uint8_t *msg, size_t len)
+{
+    msg[4] = (uint8_t)(g_scheme >> 8);
+    msg[5] = (uint8_t)g_scheme;
+    return len;
+}
+
+// Finished (sec 4.4.4): verify_data of Hash.length octets. A changed octet, or one octet less.
+static size_t edit_fin_flip(uint8_t *msg, size_t len)
+{
+    msg[len - 1u] ^= 0x01u;
+    return len;
+}
+
+static size_t edit_fin_short(uint8_t *msg, size_t len)
+{
+    msg[3] = (uint8_t)(msg[3] - 1u);
+    return len - 1u;
+}
+
+// A handshake type that has no place in the flight of a server (sec 4).
+static size_t edit_type(uint8_t *msg, size_t len)
+{
+    msg[0] = TLS_HS_CLIENT_HELLO;
+    return len;
+}
+
+// The middle that changes nothing leaves a handshake that completes. Thus each refusal below comes from the edit.
+void test_rfc8446_s4_an_unchanged_flight_through_the_middle_completes(void)
+{
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.established(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+}
+
+// RFC 8446 sec 4.4.3: a CertificateVerify that does not parse is a decode_error. An algorithm that the client did not
+// offer is an illegal_parameter. An algorithm that the client knows, under a key of another type, fails the signature
+// with a decrypt_error.
+void test_rfc8446_s4_4_3_a_bad_certificate_verify_is_refused(void)
+{
+    g_edit_type = TLS_HS_CERTIFICATE_VERIFY;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_cut));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    g_scheme = 0x0401u; // rsa_pkcs1_sha256, which sec 4.4.3 bars from a CertificateVerify
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_scheme));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, client_alert());
+    static const uint16_t OTHER_KEY[2] = {TLS_SIG_ECDSA_SECP256R1_SHA256, TLS_SIG_RSA_PSS_RSAE_SHA256};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        g_scheme = OTHER_KEY[k];
+        TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_scheme));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    }
+}
+
+// RFC 8446 sec 4.4.4: a Finished whose verify_data is not the MAC of the transcript is a decrypt_error. A Finished of
+// the wrong length is a decode_error. Sec 4.4.3: a Finished with no CertificateVerify before it is an
+// unexpected_message. Sec 4: a message of a type that has no place in the flight is an unexpected_message.
+void test_rfc8446_s4_4_4_a_bad_finished_or_order_is_refused(void)
+{
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_fin_flip));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_fin_short));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    g_edit_type = TLS_HS_CERTIFICATE_VERIFY;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_drop));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+    g_edit_type = TLS_HS_ENCRYPTED_EXTENSIONS;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_type));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+}
