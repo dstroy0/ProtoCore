@@ -1854,10 +1854,10 @@ workflow makes this table again from `docs/footprints.json`.
 | `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 317,484 | 24,980 |
 | `SEN0192` | `Drivers/Sen0192` | 319,544 | 24,204 |
 | `DMA+PREEMPT_QUEUE+GATEWAY+DMA_SIMULATE` | `Drivers/RadioGateway` | 319,648 | 28,364 |
-| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 320,032 | 25,492 |
 | `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 321,064 | 29,812 |
 | `AES256CTR+SHA256+HMAC_SHA256` | `L5-Session/SSHCryptoSelfTest` | 322,116 | 29,924 |
 | `LD2410` | `Drivers/Ld2410` | 322,140 | 24,684 |
+| `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 322,244 | 31,764 |
 | `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 323,004 | 27,532 |
 | `PCA9685` | `Drivers/Pca9685` | 324,704 | 27,340 |
 | `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 326,152 | 24,540 |
@@ -1943,7 +1943,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,284 | 67,324 |
 | `OTA` | `L7-Application/OTA` | 886,152 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
-| `GRAPHQL` | `L7-Application/GraphQL` | 886,876 | 73,004 |
+| `GRAPHQL` | `L7-Application/GraphQL` | 887,008 | 73,004 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 887,484 | 76,260 |
 | `CSRF` | `L7-Application/Csrf` | 888,508 | 69,524 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 888,944 | 67,556 |
@@ -1967,7 +1967,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 898,408 | 72,476 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 898,856 | 79,164 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 900,544 | 98,588 |
-| `OIDC` | `L7-Application/OidcAuth` | 902,432 | 81,228 |
+| `OIDC` | `L7-Application/OidcAuth` | 903,204 | 81,228 |
 | `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 904,136 | 102,332 |
 | `OPCUA+UMATI` | `L7-Application/Umati` | 906,184 | 78,212 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 906,236 | 78,476 |
@@ -1976,8 +1976,8 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+UDP+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 906,708 | 77,532 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 919,004 | 107,292 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,014 | 73,792 |
-| `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 921,935 | 78,504 |
 | `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 922,708 | 95,732 |
+| `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 922,787 | 78,504 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
 | `MNT` | `L7-Application/Mnt` | 931,540 | 71,356 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |

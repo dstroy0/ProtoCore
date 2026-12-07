@@ -745,7 +745,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5945 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5950 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -37953,7 +37953,7 @@ A full directory of all **5945 test cases**, in **366** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_oidc (23 tests)</b></summary>
+<summary><b>test_oidc (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7515_a2_signature</b></summary>
@@ -38176,6 +38176,27 @@ A full directory of all **5945 test cases**, in **366** test suite directories. 
       * `Assert not null (secure_hog)`
       * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
       * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
+      * `Assert true (kid_of("{\"kid\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}"))`
+      * `Assert equal string ("\"\\/\b\f\n\r\t", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\u0041\\u00e9\\u00E9\\u20AC\"}"))`
+      * `Assert equal string ("A\xC3\xA9\xC3\xA9\xE2\x82\xAC", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\uD83D\\uDE00\"}"))`
+      * `Assert equal string ("\xF0\x9F\x98\x80", OidcV.text)`
+      * `Assert false message (kid_of(BAD[i]), BAD[i])`
+      * `Assert equal string ("", OidcV.text)`
+      * `Assert true (kid_of(header))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_OIDC_KID_LEN - 1u,`
+      * `Assert false (kid_of(header))`
+      * `Assert equal string ("", OidcV.text)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", NULL, NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\\\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, NULL, "client-1", NOW))`
+      * `Assert not null (hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_ALG, result)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38206,6 +38227,27 @@ A full directory of all **5945 test cases**, in **366** test suite directories. 
       * `Assert not null (secure_hog)`
       * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
       * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
+      * `Assert true (kid_of("{\"kid\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}"))`
+      * `Assert equal string ("\"\\/\b\f\n\r\t", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\u0041\\u00e9\\u00E9\\u20AC\"}"))`
+      * `Assert equal string ("A\xC3\xA9\xC3\xA9\xE2\x82\xAC", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\uD83D\\uDE00\"}"))`
+      * `Assert equal string ("\xF0\x9F\x98\x80", OidcV.text)`
+      * `Assert false message (kid_of(BAD[i]), BAD[i])`
+      * `Assert equal string ("", OidcV.text)`
+      * `Assert true (kid_of(header))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_OIDC_KID_LEN - 1u,`
+      * `Assert false (kid_of(header))`
+      * `Assert equal string ("", OidcV.text)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", NULL, NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\\\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, NULL, "client-1", NOW))`
+      * `Assert not null (hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_ALG, result)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38230,6 +38272,55 @@ A full directory of all **5945 test cases**, in **366** test suite directories. 
       * `Assert not null (secure_hog)`
       * `Assert equal int (PROTOCORE_OIDC_ERR_SIGNATURE, result)`
       * `TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_token_kid_decodes_each_escape</b></summary>
+
+    * **Assertions**:
+      * `Assert true (kid_of("{\"kid\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}"))`
+      * `Assert equal string ("\"\\/\b\f\n\r\t", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\u0041\\u00e9\\u00E9\\u20AC\"}"))`
+      * `Assert equal string ("A\xC3\xA9\xC3\xA9\xE2\x82\xAC", OidcV.text)`
+      * `Assert true (kid_of("{\"kid\":\"\\uD83D\\uDE00\"}"))`
+      * `Assert equal string ("\xF0\x9F\x98\x80", OidcV.text)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_token_kid_refuses_each_bad_escape</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (kid_of(BAD[i]), BAD[i])`
+      * `Assert equal string ("", OidcV.text)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_kid_escape_past_its_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (kid_of(header))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_OIDC_KID_LEN - 1u,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_alg_and_aud_compare_decoded_strings</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", NULL, NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "client-1", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\\\"b", NOW))`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, NULL, "client-1", NOW))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_alg_compare_with_no_room_fails_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `Assert equal int (PROTOCORE_OIDC_ERR_ALG, result)`
+      * `Assert equal int (PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP))`
   </details>
 
 </details>
