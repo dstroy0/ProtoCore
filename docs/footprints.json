@@ -1133,7 +1133,7 @@
     "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32dev",
-    "flash_bytes": 965396,
+    "flash_bytes": 965404,
     "flash_capacity": 1310720,
     "ram_bytes": 93844,
     "ram_capacity": 327680
@@ -1142,7 +1142,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 992476,
+    "flash_bytes": 992480,
     "flash_capacity": 1310720,
     "ram_bytes": 122668,
     "ram_capacity": 327680
@@ -1151,7 +1151,7 @@
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1030728,
+    "flash_bytes": 1030736,
     "flash_capacity": 1310720,
     "ram_bytes": 111732,
     "ram_capacity": 327680
