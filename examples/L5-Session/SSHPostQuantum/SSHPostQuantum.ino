@@ -77,13 +77,13 @@ static bool install_host_key()
         Rng.fill(protocore_rng_span());
         if (!protocore_nvs_put_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = sizeof(seed), .val = 0);
             return false;
         }
         Serial.println("Host key: drew a new ssh-ed25519 seed, and put it in NVS");
     }
     protocore_ssh_hostkey_ed25519_set(seed);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = sizeof(seed), .val = 0);
     return protocore_ssh_hostkey_ed25519_available();
 }
 
