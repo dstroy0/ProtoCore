@@ -2029,3 +2029,110 @@ void test_rfc7296_certificate_payload_layout(void)
     Ike.cert_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
 }
+
+// Run IKE_SA_INIT and IKE_AUTH to the end on both sides. Both ends then hold the IKE SA.
+static void ex_establish(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
+}
+
+// Build a message of the exchange @p exchange over the SA @p sa, with Message ID @p msg_id and the inner chain
+// @p inner. The result is the length of the message in @p out, or 0.
+static size_t ex_sk_build(IkeSa *sa, IkeExchange exchange, embed_bool is_response, uint32_t msg_id,
+                          IkePayloadType first, const uint8_t *inner, size_t inner_len, const uint8_t *iv, uint8_t *out,
+                          size_t cap)
+{
+    ex_common();
+    IkeV.sess.sa = sa;
+    IkeV.msg.is_response = is_response;
+    IkeV.msg.message_id = msg_id;
+    IkeV.msg.first_inner_type = first;
+    IkeV.msg.inner = inner;
+    IkeV.msg.inner_len = inner_len;
+    IkeV.sk.iv = iv;
+    IkeV.out.buf = out;
+    IkeV.out.cap = cap;
+    if (exchange == IKE_CREATE_CHILD_SA)
+    {
+        Ike.create_child_sa_build(ikev2_work);
+    }
+    else
+    {
+        Ike.informational_build(ikev2_work);
+    }
+    return IkeV.n;
+}
+
+// Verify and decrypt the @p len octets of @p msg in place, under the SA @p sa. The result is the outcome of the open.
+static embed_bool ex_sk_open(IkeSa *sa, uint8_t *msg, size_t len)
+{
+    ex_common();
+    IkeV.sess.sa = sa;
+    IkeV.sk.msg = msg;
+    IkeV.sk.msg_len = len;
+    Ike.informational_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 7296 sec 1.4: an INFORMATIONAL request with an empty Encrypted payload is a liveness check, and the answer is
+// an empty response. Sec 3.1: Exchange Type 37. The original initiator sets the I flag, and a response sets the R
+// flag. Sec 2.14: each end sends under its own key and reads under the key of the peer.
+void test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways(void)
+{
+    ex_establish();
+    static uint8_t req[PROTOCORE_IKE_MSG_MAX];
+    const size_t rn =
+        ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONE, NULL, 0u, EX_IV_I, req, sizeof(req));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
+    TEST_ASSERT_EQUAL_HEX8(37, req[18]);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_INITIATOR, req[19]);
+    TEST_ASSERT_EQUAL_HEX8(2, req[23]);
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_resp.sa, req, rn));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+
+    static uint8_t resp[PROTOCORE_IKE_MSG_MAX];
+    const size_t sn =
+        ex_sk_build(&ex_resp.sa, IKE_INFORMATIONAL, EMBED_TRUE, 2u, IKE_PL_NONE, NULL, 0u, EX_IV_R, resp, sizeof(resp));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, sn);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_RESPONSE, resp[19]);
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_init.sa, resp, sn));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+}
+
+// RFC 7296 sec 1.3: a CREATE_CHILD_SA request carries its payloads inside the Encrypted payload, as Exchange Type 36.
+// The peer decrypts the chain with each octet the same. Sec 2.14: a message that the sender decrypts under its own
+// egress key fails. RFC 5282 sec 5.1: a changed octet fails the tag. With no SA, the build gives 0 and the open fails.
+void test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed(void)
+{
+    ex_establish();
+    // A Nonce payload: Next Payload 0, critical 0, Payload Length 4 + 16, and its Nonce Data.
+    static const uint8_t NONCE_PL[20] = {0,    0,    0,    20,   0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5,
+                                         0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF};
+    static uint8_t req[PROTOCORE_IKE_MSG_MAX];
+    const size_t rn = ex_sk_build(&ex_init.sa, IKE_CREATE_CHILD_SA, EMBED_FALSE, 3u, IKE_PL_NONCE, NONCE_PL,
+                                  sizeof(NONCE_PL), EX_IV_I, req, sizeof(req));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
+    TEST_ASSERT_EQUAL_HEX8(36, req[18]);
+    TEST_ASSERT_EQUAL_HEX8(3, req[23]);
+    static uint8_t copy[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = req, .bytes = rn);
+    TEST_ASSERT_FALSE(ex_sk_open(&ex_init.sa, copy, rn));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = req, .bytes = rn);
+    copy[rn - 1u] ^= 0x01u;
+    TEST_ASSERT_FALSE(ex_sk_open(&ex_resp.sa, copy, rn));
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_resp.sa, req, rn));
+    TEST_ASSERT_EQUAL_INT(IKE_PL_NONCE, IkeV.opened.first_inner_type);
+    TEST_ASSERT_EQUAL_size_t(sizeof(NONCE_PL), IkeV.opened.inner_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NONCE_PL, IkeV.opened.inner, sizeof(NONCE_PL));
+
+    TEST_ASSERT_EQUAL_size_t(
+        0u, ex_sk_build(NULL, IKE_CREATE_CHILD_SA, EMBED_FALSE, 4u, IKE_PL_NONE, NULL, 0u, EX_IV_I, req, sizeof(req)));
+    TEST_ASSERT_EQUAL_size_t(0u, ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 4u, IKE_PL_NONE, NULL, 0u,
+                                             NULL, req, sizeof(req)));
+    TEST_ASSERT_FALSE(ex_sk_open(NULL, req, rn));
+}
