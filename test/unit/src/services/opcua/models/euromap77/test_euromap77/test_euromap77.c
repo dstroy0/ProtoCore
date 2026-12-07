@@ -4,8 +4,7 @@
 // Host tests for the EUROMAP 77 / OPC 40077 IMM_MES_Interface model
 // (services/opcua/models/euromap77/euromap77.h).
 //
-// Every model expectation here is read out of the companion specification's own NodeSet, downloaded
-// in this session from OPCFoundation/UA-Nodeset:
+// Each model expectation here comes from the NodeSet of the companion specification, in OPCFoundation/UA-Nodeset:
 //
 // ```
 //   PlasticsRubber/IMM2MES/1.01/Opc.Ua.PlasticsRubber.IMM2MES.NodeSet2.xml
@@ -19,39 +18,30 @@
 //     LocalizedText 21, Enumeration 29, Duration 290)
 // ```
 //
-// plus OPC UA Part 3 sec 8.13 ("This Simple DataType is a Double that defines an interval of time in
-// milliseconds") and Part 6 sec 5.2.4 ("Enumerations are encoded as Int32 values"), both quoted from
-// reference.opcfoundation.org in this session.
+// The cases also rest on two texts of reference.opcfoundation.org. In OPC UA Part 3 sec 8.13, a Duration is a Double
+// of milliseconds. In Part 6 sec 5.2.4, an Enumeration is an Int32 on the wire.
 //
-// Two of these cases were written red and named a defect each; both are fixed, and the cases now
-// hold the source to the NodeSet:
+// Two cases hold the source to the NodeSet:
 //
-// ```
-//   test_the_namespace_uris_are_the_published_model_uris - the two URIs were
-//   http://www.euromap.org/euromap77/ and .../euromap83/. The namespaces moved to the OPC Foundation
-//   when the recommendation was published as OPC 40077 / OPC 40083. The NodeSet ModelUri values
-//   above are the ones a client resolves, and a grep for "euromap" over both NodeSets returns 0
-//   hits. A server advertising the old URI lands in a different namespace index. Thus a conforming
-//   client never matches the model.
-// ```
+//   test_the_namespace_uris_are_the_published_model_uris - a client resolves the model by the NodeSet ModelUri
+//   values above, and neither NodeSet names euromap.org. A server with another URI is in another namespace index.
+//   Thus a client that conforms never matches the model.
 //
-//   test_each_leaf_carries_the_reference_type_the_nodeset_publishes - the NodeSet models the
-//   MachineInformation, MachineStatus and ActiveJob leaves, and ActiveJobValues.JobStatus, as
-//   HasProperty (46) references to PropertyType (68) nodes. Only the other seven ActiveJobValues
-//   leaves are HasComponent (47) / BaseDataVariableType (63). Every leaf used to be emitted as
-//   HasComponent / BaseDataVariableType. Thus a client browsing HasProperty found nothing.
+//   test_each_leaf_carries_the_reference_type_the_nodeset_publishes - the NodeSet gives HasProperty (46) references
+//   to PropertyType (68) nodes for the MachineInformation, MachineStatus and ActiveJob leaves.
+//   ActiveJobValues.JobStatus is a HasProperty leaf too. Only the other seven ActiveJobValues leaves are HasComponent
+//   (47) / BaseDataVariableType (63). Thus a client that follows HasProperty finds each property leaf.
 //
-// Three published facts are NOT asserted, because the shared Variant cannot carry them:
-// MachineInformation.Manufacturer (ns=1;i=6004) and .Model (ns=1;i=6005) are LocalizedText and
-// ActiveJob.Material (i=6039, ValueRank 1) and .ProductName (i=6088, ValueRank 1) are String arrays,
-// while opcua.h:303-311 defines scalar built-ins only, with no LocalizedText and no array form.
-// euromap77.h:95 discloses the first ("all String"). Separately, euromap77.h:123 describes
-// ExpectedCycleTime as "Duration, seconds -> Double", where Part 3 sec 8.13 makes a Duration
-// milliseconds; the module only carries the caller's double. Thus no case can see the unit.
+// The cases do not check three published facts, because the shared Variant cannot carry them.
+// MachineInformation.Manufacturer (ns=1;i=6004) and .Model (ns=1;i=6005) are LocalizedText. ActiveJob.Material
+// (i=6039, ValueRank 1) and .ProductName (i=6088, ValueRank 1) are String arrays. The Variant of opcua.h has scalar
+// built-ins only, with no LocalizedText and no array form. euromap77.h states the first ("all String").
 //
-// The remaining cases are properties of the resolver - the value a Read returns is the one bound,
-// the full published width survives, a node outside the model is refused, a Browse stops at the
-// caller's bound, and an unbound model serves nothing.
+// euromap77.h also gives ExpectedCycleTime as "Duration, seconds -> Double", but Part 3 sec 8.13 makes a Duration
+// milliseconds. The module only carries the double of the caller. Thus no case can see the unit.
+//
+// The other cases check properties of the resolver. A Read returns the bound value, at the full published width. A
+// node outside the model gets a refusal. A Browse fills only its window, and an unbound model serves nothing.
 
 // The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's handler
 // contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the env does not
@@ -135,7 +125,8 @@ static const OpcUaReference *child(const OpcUaReference *refs, int32_t n, const 
 
 static int32_t browse(uint16_t ns, uint32_t id)
 {
-    return em77_browse(ns, id, g_refs, (uint32_t)(sizeof(g_refs) / sizeof(g_refs[0])));
+    const OpcUaBrowseWindow window = {g_refs, 0u, (uint32_t)(sizeof(g_refs) / sizeof(g_refs[0]))};
+    return em77_browse(ns, id, &window);
 }
 
 static uint32_t interface_id(void)
@@ -166,9 +157,9 @@ static embed_bool read_value(uint32_t id, OpcUaVariant *out)
     return em77_read(Euromap77V.ns, id, OPCUA_ATTR_VALUE, out);
 }
 
-// One Variable of the IMM_MES_Interface as OPC 40077 publishes it: where it hangs, its BrowseName,
-// the Variant its published DataType requires, and the ReferenceType + TypeDefinition the NodeSet
-// gives the reference that reaches it.
+// One Variable of the IMM_MES_Interface as OPC 40077 publishes it. It holds the parent of the Variable, its
+// BrowseName and the Variant that its published DataType requires. It holds the ReferenceType and the TypeDefinition
+// of the reference to it too.
 struct PublishedLeaf
 {
     const char *container;
@@ -179,15 +170,16 @@ struct PublishedLeaf
     uint32_t type_def;
 };
 
-// MachineInformation (ns=1;i=5001, imm.xml:2418) reaches all eight by HasProperty; Manufacturer
-// i=6004 and Model i=6005 are LocalizedText, the other six String.
-// MachineStatus (i=5006, :2979) reaches IsPresent i=6007 (Boolean) and MachineMode i=6008
-// (MachineModeEnumeration) by HasProperty.
-// ActiveJob (i=5002, :917) reaches all eight by HasProperty: ExpectedCycleTime i=6175 Duration,
-// NominalParts i=6003 UInt64, NumCavities i=6189 UInt32, MouldId/JobName/JobDescription String,
-// Material i=6039 and ProductName i=6088 String arrays.
-// ActiveJobValues (i=5013, :1371) reaches seven by HasComponent - the five UInt64 counters and the
-// two Duration times - and JobStatus i=6134 by HasProperty.
+// MachineInformation (ns=1;i=5001, imm.xml:2418) reaches all eight by HasProperty. Manufacturer i=6004 and Model
+// i=6005 are LocalizedText, and the other six are String. MachineStatus (i=5006, :2979) reaches IsPresent i=6007
+// (Boolean) and MachineMode i=6008 (MachineModeEnumeration) by HasProperty.
+//
+// ActiveJob (i=5002, :917) reaches all eight by HasProperty. ExpectedCycleTime i=6175 is a Duration, NominalParts
+// i=6003 is UInt64, and NumCavities i=6189 is UInt32. MouldId, JobName and JobDescription are String. Material i=6039
+// and ProductName i=6088 are String arrays.
+//
+// ActiveJobValues (i=5013, :1371) reaches seven by HasComponent: the five UInt64 counters and the two Duration times.
+// It reaches JobStatus i=6134 by HasProperty.
 static const struct PublishedLeaf LEAF[] = {
     {"MachineInformation", NULL, "Manufacturer", NOT_A_SCALAR, UA_HAS_PROPERTY, UA_PROPERTY_TYPE},
     {"MachineInformation", NULL, "Model", NOT_A_SCALAR, UA_HAS_PROPERTY, UA_PROPERTY_TYPE},
@@ -229,8 +221,8 @@ static const OpcUaReference *leaf_ref(const struct PublishedLeaf *l)
     return r;
 }
 
-// The namespace URI is what a client resolves the model by, and the NodeSets publish these two
-// ModelUri values; neither NodeSet mentions euromap.org at all.
+// A client resolves the model by its namespace URI. The NodeSets publish these two ModelUri values, and neither
+// NodeSet names euromap.org.
 void test_the_namespace_uris_are_the_published_model_uris(void)
 {
     TEST_ASSERT_EQUAL_STRING("http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/", EUROMAP77_NS_URI);
@@ -278,8 +270,8 @@ void test_the_job_status_enumeration_is_the_published_one(void)
 }
 
 // IMM_MES_InterfaceType (i=1007) reaches MachineInformation, MachineStatus and Jobs by HasComponent,
-// and Jobs reaches ActiveJob (i=5002) and ActiveJobValues (i=5013) the same way. Every BrowseName
-// below is the one the NodeSet spells; the counts are the subset euromap77.h:21-31 documents.
+// and Jobs reaches ActiveJob (i=5002) and ActiveJobValues (i=5013) the same way. Each BrowseName below matches
+// the NodeSet, and the counts are the subset that euromap77.h documents.
 void test_the_browse_hierarchy_carries_the_published_browsenames(void)
 {
     bind_machine();
@@ -351,9 +343,9 @@ void test_each_leaf_carries_the_reference_type_the_nodeset_publishes(void)
     }
 }
 
-// Each leaf's published DataType fixes the Variant it must carry: UInt64 for the five job counters
-// and NominalParts, UInt32 for NumCavities, Double for the three Durations (Part 3 sec 8.13), Int32
-// for the two enumerations (Part 6 sec 5.2.4), Boolean for IsPresent, String for the rest.
+// The published DataType of each leaf fixes its Variant. UInt64 is for the five job counters and NominalParts, and
+// UInt32 is for NumCavities. Double is for the three Durations (Part 3 sec 8.13), and Int32 is for the two
+// enumerations (Part 6 sec 5.2.4). Boolean is for IsPresent, and String is for the rest.
 void test_each_leaf_serves_the_variant_its_published_datatype_requires(void)
 {
     bind_machine();
@@ -542,8 +534,8 @@ void test_the_interface_name_comes_from_the_bound_model(void)
     TEST_ASSERT_EQUAL_STRING("IMM_MES_Interface", g_refs[0].browse_name);
 }
 
-// The Objects folder is ns0 i=85 and Organizes is i=35: that one reference is how a client walking
-// from the root reaches the interface at all.
+// The Objects folder is ns0 i=85, and Organizes is i=35. A client that starts at the root reaches the interface
+// only through that one reference.
 void test_the_objects_folder_organizes_the_interface(void)
 {
     bind_machine();
@@ -620,24 +612,27 @@ void test_an_unbound_model_serves_nothing(void)
     bind_machine();
 }
 
-// The caller's array bound is the only thing that decides how much is written: a short one truncates
-// to that many references and a zero one writes none.
+// The window decides which references the handler writes: a short one at index 3 holds the fourth to the sixth, and
+// an empty one holds none. Each call gives the count of all eight.
 void test_browse_respects_the_caller_bound(void)
 {
     bind_machine();
     const uint32_t info = node_at("MachineInformation", NULL);
+    TEST_ASSERT_EQUAL_INT32(8, browse(Euromap77V.ns, info));
 
     OpcUaReference few[3];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (few), .val = (uint8_t)(0), .bytes = (sizeof(few)));
-    const int32_t n = em77_browse(Euromap77V.ns, info, few, 3u);
-    TEST_ASSERT_EQUAL_INT32(3, n);
-    for (int32_t i = 0; i < n; i++)
+    const OpcUaBrowseWindow middle = {few, 3u, 3u};
+    TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &middle));
+    for (uint32_t i = 0; i < 3u; i++)
     {
-        TEST_ASSERT_NOT_NULL(few[i].browse_name);
+        TEST_ASSERT_EQUAL_STRING(g_refs[3u + i].browse_name, few[i].browse_name);
+        TEST_ASSERT_EQUAL_UINT32(g_refs[3u + i].target_id, few[i].target_id);
     }
 
     OpcUaReference one[1];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (one), .val = (uint8_t)(0), .bytes = (sizeof(one)));
-    TEST_ASSERT_EQUAL_INT32(0, em77_browse(Euromap77V.ns, info, one, 0u));
+    const OpcUaBrowseWindow empty = {one, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &empty));
     TEST_ASSERT_NULL(one[0].browse_name);
 }

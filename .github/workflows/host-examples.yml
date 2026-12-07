@@ -47,7 +47,15 @@ jobs:
       fail-fast: false
       matrix:
         example:
-          [minimal, Industrial, SSH, SSHSftp, SSHReverseTunnel, EdgeCache]
+          [
+            minimal,
+            Industrial,
+            SSH,
+            SSHSftp,
+            SSHReverseTunnel,
+            EdgeCache,
+            OpcUa,
+          ]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +65,11 @@ jobs:
       # check of SSHReverseTunnel runs the OpenSSH server as its relay. The check of EdgeCache runs its origin itself.
       - name: Install Ninja, sshpass and the OpenSSH server
         run: sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass openssh-server
+
+      # asyncua is the OPC UA client of the check of OpcUa: a stack of the OPC UA Binary protocol in Python.
+      - name: Install asyncua
+        if: ${{ matrix.example == 'OpcUa' }}
+        run: pip install 'asyncua==2.2.0'
 
       - name: Build
         run: |

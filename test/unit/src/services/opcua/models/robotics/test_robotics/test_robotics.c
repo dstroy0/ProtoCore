@@ -3,23 +3,23 @@
 //
 // Host tests for the OPC UA for Robotics model (services/opcua/models/robotics/robotics.h).
 //
-// Two published sources anchor this file. The OPC UA base NodeIds (OPC 10000-6 Annex A, the
-// Opc.Ua.NodeIds.csv the OPC Foundation publishes) fix ObjectsFolder = 85, Organizes = 35,
-// HasComponent = 47, BaseObjectType = 58, BaseDataVariableType = 63, NodeClass Object = 1 /
-// Variable = 2 and the Value attribute id = 13. The companion spec OPC 40010-1 fixes the
-// BrowseNames, published in the OPC Foundation's Opc.Ua.Robotics.NodeIds.csv: MotionDeviceSystemType
-// carries MotionDevices, Controllers and SafetyStates; MotionDeviceType carries MotionDeviceCategory,
-// ProductCode, SerialNumber, Axes and a ParameterSet with OnPath, InControl and SpeedOverride; an
-// axis carries ActualPosition, ActualSpeed, ActualAcceleration and MotionProfile.
+// Two published sources anchor this file. The OPC UA base NodeIds come from OPC 10000-6 Annex A, in the
+// Opc.Ua.NodeIds.csv of the OPC Foundation. They fix ObjectsFolder = 85, Organizes = 35, HasComponent = 47,
+// BaseObjectType = 58 and BaseDataVariableType = 63. They also fix NodeClass Object = 1, NodeClass Variable = 2 and
+// the Value attribute id = 13.
 //
-// test_axis_variables_read_their_own_axis is the load-bearing case. Every other node id in this
-// model is a constant; the axis ids are computed (AXIS_BASE + k*10 + sub). Thus an arithmetic slip
-// there does not fail loudly - it silently reports axis 2's position as axis 3's, which is a robot
-// telling a monitoring client the wrong joint is where it is.
+// The companion spec OPC 40010-1 fixes the BrowseNames, in the Opc.Ua.Robotics.NodeIds.csv of the OPC Foundation.
+// MotionDeviceSystemType has MotionDevices, Controllers and SafetyStates. MotionDeviceType has MotionDeviceCategory,
+// ProductCode, SerialNumber, Axes and a ParameterSet with OnPath, InControl and SpeedOverride. An axis has
+// ActualPosition, ActualSpeed, ActualAcceleration and MotionProfile.
 //
-// The MotionDeviceCategory / MotionProfile / OperationalMode numeric enumerations of OPC 40010-1
-// were NOT obtainable (the document is behind registration and the published NodeIds file names the
-// enums without their values). Thus those are covered as a round-trip property and not as
+// test_axis_variables_read_their_own_axis is the most important case. Each other node id of this model is a
+// constant, but the model computes the axis ids (AXIS_BASE + k*10 + sub). An error in that arithmetic does not fail
+// loudly. It gives the position of axis 2 as the position of axis 3. Thus a robot tells a client the wrong place of
+// a joint.
+//
+// OPC 40010-1 is behind a registration, and the published NodeIds file gives the MotionDeviceCategory, MotionProfile
+// and OperationalMode enumerations without their numeric values. Thus the cases check a round trip, and not
 // published numbers.
 
 // The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's
@@ -33,7 +33,7 @@
 
 #define REF_MAX 16
 
-// The index the server gave this model, which is what its nodes are served at.
+// The index that the server gave this model. The nodes of the model use it.
 static uint16_t model_ns(void)
 {
     return protocore_opcua_namespace_index(ROBOTICS_NS_URI);
@@ -81,9 +81,16 @@ void tearDown(void)
     Robotics.bind(protocore_robotics_span(), NULL);
 }
 
+// Browses (ns, id) with a window from index 0 that holds @p capacity references, and gives the count of all of them.
+static int32_t browse_first(uint16_t ns, uint32_t id, OpcUaReference *entries, uint32_t capacity)
+{
+    const OpcUaBrowseWindow window = {entries, 0u, capacity};
+    return robotics_browse(ns, id, &window);
+}
+
 static int32_t browse(uint32_t id, int32_t want)
 {
-    int32_t n = robotics_browse(model_ns(), id, g_ref, REF_MAX);
+    int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
     TEST_ASSERT_EQUAL_INT32(want, n);
     return n;
 }
@@ -106,14 +113,14 @@ static OpcUaVariant read_ok(uint32_t id)
 // The MotionDeviceSystem node id, found the way a client finds it.
 static uint32_t root(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, robotics_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     return g_ref[0].target_id;
 }
 
 // ns0 i=85 is the Objects folder; it Organizes (35) the MotionDeviceSystem.
 void test_objects_folder_organizes_the_motion_device_system(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, robotics_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_REFTYPE_ORGANIZES, g_ref[0].ref_type_id);
     TEST_ASSERT_TRUE(g_ref[0].is_forward);
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);
@@ -122,7 +129,7 @@ void test_objects_folder_organizes_the_motion_device_system(void)
     TEST_ASSERT_EQUAL_STRING("Cell-1", g_ref[0].browse_name);
 
     g_mds.name = NULL;
-    TEST_ASSERT_EQUAL_INT32(1, robotics_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_STRING("MotionDeviceSystem", g_ref[0].browse_name);
 }
 
@@ -177,8 +184,8 @@ void test_motion_device_identity(void)
     {
         TEST_ASSERT_EQUAL_STRING(NAMES[i], g_ref[i].browse_name);
     }
-    // MotionDeviceType reaches every nameplate leaf by HasProperty (46) to a PropertyType (68) node,
-    // per Opc.Ua.Robotics.NodeSet2.xml. A client browsing for a property finds nothing otherwise.
+    // MotionDeviceType reaches each nameplate leaf by HasProperty (46) to a PropertyType (68) node, as
+    // Opc.Ua.Robotics.NodeSet2.xml gives it. A client that browses for a property finds nothing with another pair.
     for (int32_t i = 0; i < 5; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_VARIABLE, g_ref[i].node_class);
@@ -287,7 +294,7 @@ void test_axis_beyond_the_bound_count_is_absent(void)
     OpcUaVariant v;
     TEST_ASSERT_TRUE(robotics_read(model_ns(), axis3 + 1u, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), axis4 + 1u, OPCUA_ATTR_VALUE, &v));
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), axis4, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), axis4, g_ref, REF_MAX));
 
     // and a sub-id past the four axis variables is not one either
     TEST_ASSERT_FALSE(robotics_read(model_ns(), axis3 + 5u, OPCUA_ATTR_VALUE, &v));
@@ -346,7 +353,7 @@ void test_safety_state(void)
     TEST_ASSERT_TRUE(read_ok(g_ref[2].target_id).b);
 }
 
-// A null model string is served as an empty String, never as a null a client would dereference.
+// The server gives a null model string as an empty String, and never as a null pointer that a client follows.
 void test_null_strings_read_as_empty(void)
 {
     g_mds.controller.sw_revision = NULL;
@@ -378,12 +385,12 @@ void test_reads_outside_the_model_are_refused(void)
     TEST_ASSERT_FALSE(robotics_read((uint16_t)(model_ns() + 1), manufacturer, OPCUA_ATTR_VALUE, &v));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE + 1u, &v));
 
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), manufacturer, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), 1u, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse((uint16_t)(model_ns() + 1), r, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), manufacturer, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), r, g_ref, REF_MAX));
 }
 
-// Before a model is bound there is nothing to serve, including from the Objects folder.
+// Before a bind, the model serves nothing, and the Objects folder holds nothing of it.
 void test_nothing_is_served_before_bind(void)
 {
     OpcUaVariant v;
@@ -394,19 +401,31 @@ void test_nothing_is_served_before_bind(void)
     uint32_t manufacturer = g_ref[0].target_id;
 
     Robotics.bind(protocore_robotics_span(), NULL);
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(0, 85, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), r, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), r, g_ref, REF_MAX));
     TEST_ASSERT_FALSE(robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE, &v));
 }
 
-// A Browse never writes past the caller's array.
+// A Browse fills only the entries of its window, and it gives the count of all the references of the node.
 void test_browse_respects_the_reference_cap(void)
 {
     uint32_t r = root();
-    TEST_ASSERT_EQUAL_INT32(2, robotics_browse(model_ns(), r, g_ref, 2));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    const OpcUaBrowseWindow front = {g_ref, 0u, 2u};
+    TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &front));
     TEST_ASSERT_EQUAL_STRING("MotionDevices", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("Controllers", g_ref[1].browse_name);
-    TEST_ASSERT_EQUAL_INT32(0, robotics_browse(model_ns(), r, g_ref, 0));
+    TEST_ASSERT_NULL(g_ref[2].browse_name);
+
+    const OpcUaBrowseWindow back = {g_ref, 2u, 2u};
+    TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &back));
+    TEST_ASSERT_EQUAL_STRING("SafetyStates", g_ref[0].browse_name);
+    TEST_ASSERT_EQUAL_STRING("Controllers", g_ref[1].browse_name);
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    const OpcUaBrowseWindow empty = {g_ref, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &empty));
+    TEST_ASSERT_NULL(g_ref[0].browse_name);
 }
 
 // The whole model is reachable from ns0 i=85 with no dead reference: every Object yields children
@@ -423,7 +442,7 @@ void test_every_reference_resolves(void)
     while (head < tail)
     {
         uint32_t id = queue[head++];
-        int32_t n = robotics_browse(model_ns(), id, g_ref, REF_MAX);
+        int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));

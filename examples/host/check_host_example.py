@@ -26,6 +26,7 @@ Each check of an example sends one request and compares the reply with what the 
 0 when each check passes, and 1 when one fails. The output of the example follows the result.
 """
 
+import asyncio
 import base64
 import contextlib
 import getpass
@@ -426,6 +427,113 @@ def check_ssh_reverse_tunnel():
     return results
 
 
+# The endpoint of OpcUa, and the value of each scalar type that the check writes to its variable. Each row holds the
+# id, the name of the asyncua VariantType and the value. Each value is exact in its type.
+OPCUA_URL = f"opc.tcp://{ADDRESS}:4840/"
+OPCUA_WRITES = (
+    (20, "Boolean", True),
+    (21, "Int32", -123456),
+    (22, "UInt32", 4000000000),
+    (23, "Int64", -(2**40)),
+    (24, "UInt64", 2**63 + 5),
+    (25, "Float", 1.5),
+    (26, "Double", -2.25),
+    (27, "String", "written by asyncua"),
+)
+OPCUA_NAMES = {
+    "Uptime",
+    "FreeHeap",
+    "Temperature",
+    "Setpoint",
+    "BoolValue",
+    "Int32Value",
+    "UInt32Value",
+    "Int64Value",
+    "UInt64Value",
+    "FloatValue",
+    "DoubleValue",
+    "StringValue",
+}
+
+
+def check_opcua():
+    """The OPC UA services of the program, through asyncua, the reference Python OPC UA stack.
+
+    The check browses the Objects folder, and reads the variables. It writes a value of each scalar type and reads it
+    back. Then it writes a value of the wrong type, a String past the bound of the program, and a read-only variable.
+    Each of these must fail with its status, and the String must keep its value.
+    """
+    try:
+        from asyncua import Client, ua
+    except ImportError:
+        return [("asyncua is installed (pip install asyncua)", False)]
+
+    async def status_of(node, value, variant_type):
+        try:
+            await node.write_value(ua.DataValue(ua.Variant(value, getattr(ua.VariantType, variant_type))))
+        except ua.UaStatusCodeError as error:
+            return error.code
+        return ua.StatusCodes.Good
+
+    async def session():
+        results = []
+        async with Client(url=OPCUA_URL, timeout=10) as client:
+            results.append(("asyncua opens a SecureChannel and a Session (OPC UA Part 4 sec 5.5, 5.6)", True))
+            # The twelve references are more than one BrowseResult of the server holds. Thus asyncua gets a
+            # ContinuationPoint, and BrowseNext gives the rest.
+            references = await client.nodes.objects.get_references()
+            names = {reference.BrowseName.Name for reference in references}
+            results.append(
+                (
+                    "Browse and BrowseNext list each variable of the Objects folder once (Part 4 sec 5.8.2, 5.8.3)",
+                    names == OPCUA_NAMES and len(references) == len(OPCUA_NAMES),
+                )
+            )
+            uptime = await client.get_node("ns=1;i=1").read_value()
+            temperature = await client.get_node("ns=1;i=3").read_value()
+            setpoint = await client.get_node("ns=1;i=10").read_value()
+            results.append(
+                (
+                    f"Read gives the Uptime, the Temperature and the Setpoint (Part 4 sec 5.10.2): {uptime}, "
+                    f"{temperature}, {setpoint}",
+                    isinstance(uptime, int) and temperature == 23.5 and setpoint == 100,
+                )
+            )
+            for node_id, variant_type, value in OPCUA_WRITES:
+                node = client.get_node(f"ns=1;i={node_id}")
+                status = await status_of(node, value, variant_type)
+                back = await node.read_value()
+                results.append(
+                    (
+                        f"Write of the {variant_type} value and a Read give it back (Part 4 sec 5.10.4, Part 6 sec 5.2.2)",
+                        status == ua.StatusCodes.Good and back == value,
+                    )
+                )
+            status = await status_of(client.get_node("ns=1;i=20"), 7, "Int32")
+            results.append(
+                ("Write of an Int32 to the Boolean gives BadTypeMismatch", status == ua.StatusCodes.BadTypeMismatch)
+            )
+            string = client.get_node("ns=1;i=27")
+            status = await status_of(string, "s" * 40, "String")
+            back = await string.read_value()
+            results.append(
+                (
+                    "Write of a String of 40 octets gives BadOutOfRange, and the String keeps its value",
+                    status == ua.StatusCodes.BadOutOfRange and back == OPCUA_WRITES[-1][2],
+                )
+            )
+            status = await status_of(client.get_node("ns=1;i=1"), 5, "UInt32")
+            results.append(
+                ("Write of the read-only Uptime gives BadNotWritable", status == ua.StatusCodes.BadNotWritable)
+            )
+        return results
+
+    try:
+        return asyncio.run(session())
+    except (OSError, asyncio.TimeoutError, ua.UaError) as error:
+        return [(f"the OPC UA session completes ({type(error).__name__}: {error})", False)]
+
+
 class OriginHandler(http.server.BaseHTTPRequestHandler):
     """The origin of EdgeCache. Each request goes into the log of the server.
 
@@ -601,6 +709,7 @@ CHECKS = {
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,
+    "OpcUa": check_opcua,
 }
 SETUPS = {"SSHReverseTunnel": relay, "EdgeCache": origin}
 

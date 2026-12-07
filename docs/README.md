@@ -2050,8 +2050,8 @@ After `proto_begin()`, only one allocation can occur. It is inside the construct
 `fs::File`, in the mount backend that `serve_file()` uses (`ports/esp/esp_mnt_fs.cpp`). That
 is a detail of the Arduino FS implementation, and the library does not control it.
 
-Each pool above is a fixed BSS array, with a size from the compile time constants. Thus the memory cost
-is exactly what the configuration says, and it never grows at run time. For the measured flash and static
+Each pool above is a fixed BSS array, with a size from the compile time constants. Thus the configuration
+sets the memory cost, and it never grows at run time. For the measured flash and static
 RAM cost of each optional feature, see the [Build Footprint](#build-footprint) table above.
 
 ## Feature Flags & Configuration
@@ -2624,7 +2624,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_RELAY_MAX_CONNS` | `4` | Max concurrent forward connections (bridge table size) of the forward listener. |
 | `PROTOCORE_RELAY_MAX_PUBLISH` | `4` | Max published forward ports (bind table size) of the forward listener. |
 | `PROTOCORE_REQUEST_TIMEOUT_MS` | `10000` | Request-header read deadline in milliseconds (slow-loris defense). |
-| `PROTOCORE_ROBOTICS_AXES` | `6` | Number of Axes the robotics MotionDevice exposes (default 6; must fit PROTOCORE_OPCUA_REF_MAX). |
+| `PROTOCORE_ROBOTICS_AXES` | `6` | Number of Axes the robotics MotionDevice exposes (default 6). |
 | `PROTOCORE_ROBOTICS_NS` | `1` | NamespaceIndex the robotics MotionDeviceSystem nodes live at (default 1). |
 | `PROTOCORE_RTC_I2C_ADDR` | `0x68` | I2C address of the RTC (the DS1307/DS3231 address is always 0x68). |
 | `PROTOCORE_SCPI_ERR_QUEUE` | `8` | SCPI error/event queue depth (entries). |
@@ -2799,7 +2799,7 @@ Pass `NULL` to use the compile-time default [`CONN_TIMEOUT_MS`](@ref CONN_TIMEOU
 | `on_ws(path, on_connect, on_message, on_close)` | Register a WebSocket route.                 |
 | `ws_send_text(ws_id, text)`                     | Send a UTF-8 text frame to a client.        |
 | `ws_send_binary(ws_id, data, len)`              | Send a binary frame to a client.            |
-| `ws_disconnect(ws_id)`                          | Send Close frame and mark slot for cleanup. |
+| `ws_disconnect(ws_id)`                          | Send Close and mark the entry for cleanup.  |
 
 In `on_message`, read the received payload from `ws_pool[ws_id].buf` (length in `ws_pool[ws_id].payload_len`).
 
@@ -2990,7 +2990,7 @@ reason. The overlap is by design.
 | -------------------------------------------- | --------------------------------------------------------------- |
 | [ROADMAP.md](ROADMAP.md)                     | Unfinished work only: Now / Next / Later / Partial              |
 | [DELIVERED.md](DELIVERED.md)                 | Work that was undertaken and finished                           |
-| [TODO.md](TODO.md)                           | Outstanding fixes and maintenance                               |
+| [TODO.md](TODO.md)                           | Open fixes and maintenance                                      |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Deliberate constraints and caveats                              |
 | [TUNING.md](TUNING.md)                       | Performance tuning: worker count, core/affinity, poll knobs     |
 | [test/README.md](../test/README.md)          | Test suites, environment matrix, per-test directory, how to run |
@@ -3019,7 +3019,7 @@ This library is dual-licensed.
 
 **Commercial.** For teams and applications that cannot meet the AGPLv3 copyleft requirements, a commercial license is available. Contact: Douglas Quigg (dstroy0), dquigg123@gmail.com
 
-**Educators.** Teaching with this? We'd love that. **SERIOUSLY**. Squirty is meant to keep children engaged on the docs page. The docs and styling are set up to appeal to them, hobbyists, and anyone who wants to learn but doesn't know how to style things or glue services together. The library documentation is extensive, extremely thorough, and useful to professionals as well as educators as a teaching tool/classroom prop. If sharing your source under the AGPLv3 isn't practical for a classroom or lab, or you have concerns that have stopped you from using copyleft licensed software before, email Douglas Quigg (dstroy0) at dquigg123@gmail.com from your school address and we'll see what we can do. ESP32 boards are cheap and a hands-on HTTP / IoT-edge stack is a great way into embedded networking. Thus we're glad to look at education-focused requests one by one. We can't promise an exception for every situation, but please ask. (This is just for genuine educational use; for products, see the commercial option above.) I can help you set up a github repo your students can push to that will help you review their submissions, and walk you through setting up flags for your rubric items. We really need to make an effort to get as many people as possible into the profession, looking at how things work, figuring out how they work on a deeper level, and entering the profession, we need their ideas, we need them now. All great discoveries have come from fresh perspective.
+**Educators.** Teaching with this? We'd love that. **SERIOUSLY**. Squirty is meant to keep children engaged on the docs page. The docs and styling are set up to appeal to them, hobbyists, and anyone who wants to learn but doesn't know how to style things or glue services together. The library documentation is extensive and useful to professionals as well as educators as a teaching tool/classroom prop. If sharing your source under the AGPLv3 isn't practical for a classroom or lab, or you have concerns that have stopped you from using copyleft licensed software before, email Douglas Quigg (dstroy0) at dquigg123@gmail.com from your school address and we'll see what we can do. ESP32 boards are cheap and a hands-on HTTP / IoT-edge stack is a great way into embedded networking. Thus we're glad to look at education-focused requests one by one. We can't promise an exception for every situation, but please ask. (This is just for genuine educational use; for products, see the commercial option above.) I can help you set up a github repo your students can push to that will help you review their submissions, and walk you through setting up flags for your rubric items. We really need to make an effort to get as many people as possible into the profession, looking at how things work, figuring out how they work on a deeper level, and entering the profession, we need their ideas, we need them now. All great discoveries have come from fresh perspective.
 
 ---
 

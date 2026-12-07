@@ -3,23 +3,22 @@
 //
 // Host tests for the umati / OPC UA for Machine Tools model (services/opcua/models/umati/umati.h).
 //
-// Two published sources anchor this file. The OPC UA base NodeIds (OPC 10000-6 Annex A, the
-// Opc.Ua.NodeIds.csv the OPC Foundation publishes) fix ObjectsFolder = 85, Organizes = 35,
-// HasComponent = 47, BaseObjectType = 58, BaseDataVariableType = 63, NodeClass Object = 1 /
-// Variable = 2, and the Value attribute id = 13. The companion spec OPC 40501-1 fixes the
-// BrowseNames, published in the OPC Foundation's Opc.Ua.MachineTool.NodeIds.csv: MachineToolType
-// carries Identification, Monitoring, Production and Notification; Monitoring carries MachineTool
-// with OperationMode and PowerOnDuration; the channel and spindle monitoring types carry
-// FeedOverride, ChannelState and IsRotating.
+// Two published sources anchor this file. The OPC UA base NodeIds come from OPC 10000-6 Annex A, in the
+// Opc.Ua.NodeIds.csv of the OPC Foundation. They fix ObjectsFolder = 85, Organizes = 35, HasComponent = 47,
+// BaseObjectType = 58 and BaseDataVariableType = 63. They also fix NodeClass Object = 1, NodeClass Variable = 2 and
+// the Value attribute id = 13.
 //
-// test_objects_folder_organizes_the_machine_tool is the load-bearing case: a client reaches this
-// whole model by browsing ns0 i=85. Thus if that one reference carries the wrong ReferenceType or the
-// wrong NodeClass the machine is invisible no matter how correct the rest of the tree is.
+// The companion spec OPC 40501-1 fixes the BrowseNames, in the Opc.Ua.MachineTool.NodeIds.csv of the OPC Foundation.
+// MachineToolType has Identification, `Monitoring`, Production and Notification. `Monitoring` has MachineTool with
+// OperationMode and PowerOnDuration. The channel and spindle types of `Monitoring` have FeedOverride, ChannelState
+// and IsRotating.
 //
-// The OperationMode / ChannelState numeric enumerations of OPC 40501-1 were NOT obtainable (the
-// document is behind registration and the published NodeIds file names the enum without its
-// values). Thus those are covered as a round-trip property - the bound value is what a Read returns -
-// and not as published numbers.
+// test_objects_folder_organizes_the_machine_tool is the most important case: a client reaches this whole model from
+// ns0 i=85. If that one reference has the wrong ReferenceType or the wrong NodeClass, no client can see the machine.
+//
+// OPC 40501-1 is behind a registration, and the published NodeIds file gives the OperationMode and ChannelState
+// enumerations without their numeric values. Thus the cases check a round trip: a Read returns the bound value. They
+// do not check published numbers.
 
 // The .c. Thus the Read and Browse resolvers are reachable: they answer the OPC UA server's
 // handler contract (Part 4 sec 5.9.2 / sec 5.11.2). So they are internal to the module and the
@@ -32,7 +31,7 @@
 
 #define REF_MAX 16
 
-// The index the server gave this model, which is what its nodes are served at.
+// The index that the server gave this model. The nodes of the model use it.
 static uint16_t model_ns(void)
 {
     return protocore_opcua_namespace_index(UMATI_NS_URI);
@@ -76,17 +75,24 @@ void tearDown(void)
     Umati.bind(protocore_umati_span(), NULL);
 }
 
+// Browses (ns, id) with a window from index 0 that holds @p capacity references, and gives the count of all of them.
+static int32_t browse_first(uint16_t ns, uint32_t id, OpcUaReference *entries, uint32_t capacity)
+{
+    const OpcUaBrowseWindow window = {entries, 0u, capacity};
+    return umati_browse(ns, id, &window);
+}
+
 // Browse a node and require exactly @p want references back.
 static int32_t browse(uint32_t id, int32_t want)
 {
-    int32_t n = umati_browse(model_ns(), id, g_ref, REF_MAX);
+    int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
     TEST_ASSERT_EQUAL_INT32(want, n);
     return n;
 }
 
-// One reference: its BrowseName, NodeClass, and the reference and TypeDefinition the NodeSet
-// publishes for that edge - which is HasProperty to PropertyType for everything under
-// Identification and HasComponent to BaseDataVariableType for the monitoring leaves.
+// One reference: its BrowseName and NodeClass, and the reference and TypeDefinition that the NodeSet publishes for
+// that edge. Everything under Identification has HasProperty to PropertyType. The leaves of the `Monitoring` types
+// have HasComponent to BaseDataVariableType.
 static void assert_ref_as(int32_t i, const char *name, uint32_t node_class, uint32_t ref_type, uint32_t type_def)
 {
     TEST_ASSERT_EQUAL_STRING_MESSAGE(name, g_ref[i].browse_name, name);
@@ -104,7 +110,7 @@ static void assert_prop(int32_t i, const char *name)
     assert_ref_as(i, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, OPCUA_TYPEDEF_PROPERTY);
 }
 
-// A component leaf, as the monitoring types reach theirs.
+// A component leaf, as the `Monitoring` types reach theirs.
 static void assert_ref(int32_t i, const char *name, uint32_t node_class)
 {
     assert_ref_as(i, name, node_class, OPCUA_REFTYPE_HAS_COMPONENT,
@@ -127,10 +133,10 @@ static OpcUaVariant read_ok(uint32_t id)
     return v;
 }
 
-// ns0 i=85 is the Objects folder; it Organizes (35) the MachineTool, which is how a client finds it.
+// ns0 i=85 is the Objects folder. It Organizes (35) the MachineTool, and a client finds the machine through it.
 void test_objects_folder_organizes_the_machine_tool(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_UINT32(OPCUA_REFTYPE_ORGANIZES, g_ref[0].ref_type_id);
     TEST_ASSERT_TRUE(g_ref[0].is_forward);
     TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);
@@ -140,14 +146,14 @@ void test_objects_folder_organizes_the_machine_tool(void)
 
     // an unnamed machine still browses, under the type's own name
     g_mt.name = NULL;
-    TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     TEST_ASSERT_EQUAL_STRING("MachineTool", g_ref[0].browse_name);
 }
 
 // MachineToolType's four components, OPC 40501-1.
 void test_machine_tool_components(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     uint32_t root = g_ref[0].target_id; // whatever id the Objects folder pointed at
 
     browse(root, 4);
@@ -169,7 +175,7 @@ void test_machine_tool_components(void)
 // Identification's six variables carry the Machinery / MachineTool BrowseNames.
 void test_identification_variables(void)
 {
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
     browse(root, 4);
     uint32_t ident = g_ref[0].target_id;
@@ -197,7 +203,7 @@ void test_identification_variables(void)
 // Monitoring's sub-objects: the machine itself, one channel, one spindle, three linear axes.
 void test_monitoring_sub_objects(void)
 {
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
     browse(root, 4);
     uint32_t mon = g_ref[1].target_id;
@@ -212,7 +218,7 @@ void test_monitoring_sub_objects(void)
         ids[i] = g_ref[i].target_id;
     }
 
-    // Monitoring/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)
+    // `Monitoring`/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)
     browse(ids[0], 2);
     TEST_ASSERT_EQUAL_STRING("OperationMode", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("PowerOnDuration", g_ref[1].browse_name);
@@ -223,7 +229,7 @@ void test_monitoring_sub_objects(void)
     TEST_ASSERT_EQUAL_INT(OPCUA_VAR_DOUBLE, pod.type);
     assert_f64(1234.5, pod.f64);
 
-    // Monitoring/Channel
+    // `Monitoring`/Channel
     browse(ids[1], 4);
     TEST_ASSERT_EQUAL_STRING("ChannelState", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("FeedOverride", g_ref[1].browse_name);
@@ -234,7 +240,7 @@ void test_monitoring_sub_objects(void)
     assert_f64(50.0, read_ok(g_ref[2].target_id).f64);
     TEST_ASSERT_EQUAL_STRING("O1234.NC", read_ok(g_ref[3].target_id).str);
 
-    // Monitoring/Spindle
+    // `Monitoring`/Spindle
     browse(ids[2], 3);
     TEST_ASSERT_EQUAL_STRING("RotationSpeed", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("Override", g_ref[1].browse_name);
@@ -248,7 +254,7 @@ void test_monitoring_sub_objects(void)
 // Each axis object exposes exactly one ActualPosition, and each reads its own value.
 void test_axes_expose_one_position_each(void)
 {
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
     browse(root, 4);
     uint32_t mon = g_ref[1].target_id;
@@ -270,7 +276,7 @@ void test_axes_expose_one_position_each(void)
 // Production and Notification.
 void test_production_and_notification(void)
 {
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
     browse(root, 4);
     uint32_t prod = g_ref[2].target_id;
@@ -304,11 +310,11 @@ void test_production_and_notification(void)
     TEST_ASSERT_EQUAL_UINT32(500u, read_ok(g_ref[1].target_id).u32);
 }
 
-// A null model string is served as an empty String, never as a null pointer a client would deref.
+// The server gives a null model string as an empty String, and never as a null pointer that a client follows.
 void test_null_strings_read_as_empty(void)
 {
     g_mt.ident.manufacturer = NULL;
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
     browse(root, 4);
     uint32_t ident = g_ref[0].target_id;
@@ -321,12 +327,12 @@ void test_null_strings_read_as_empty(void)
     TEST_ASSERT_EQUAL_INT32(0, v.str_len);
 }
 
-// A Read outside the model, in another namespace, or of another attribute is a clean miss: the
-// server answers BadNodeIdUnknown and not inventing a value.
+// A Read outside the model, in another namespace, or of another attribute is a clean miss. The server answers
+// BadNodeIdUnknown, and it does not give a value of its own.
 void test_reads_outside_the_model_are_refused(void)
 {
     OpcUaVariant v;
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
 
     TEST_ASSERT_FALSE(umati_read(model_ns(), 1u, OPCUA_ATTR_VALUE, &v));
@@ -335,34 +341,46 @@ void test_reads_outside_the_model_are_refused(void)
     TEST_ASSERT_FALSE(umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE + 1u, &v));
 
     // a leaf Variable has no children, and an unknown node is not in the model
-    TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), root + 101u, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), 1u, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, umati_browse((uint16_t)(model_ns() + 1), root, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root + 101u, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), root, g_ref, REF_MAX));
 }
 
-// Before a model is bound there is nothing to serve, including from the Objects folder.
+// Before a bind, the model serves nothing, and the Objects folder holds nothing of it.
 void test_nothing_is_served_before_bind(void)
 {
     OpcUaVariant v;
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
 
     Umati.bind(protocore_umati_span(), NULL);
-    TEST_ASSERT_EQUAL_INT32(-1, umati_browse(0, 85, g_ref, REF_MAX));
-    TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), root, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root, g_ref, REF_MAX));
     TEST_ASSERT_FALSE(umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE, &v));
 }
 
-// A Browse never writes past the caller's array: a max below the child count truncates.
+// A Browse fills only the entries of its window, and it gives the count of all the references of the node.
 void test_browse_respects_the_reference_cap(void)
 {
-    umati_browse(0, 85, g_ref, REF_MAX);
+    browse_first(0, 85, g_ref, REF_MAX);
     uint32_t root = g_ref[0].target_id;
 
-    TEST_ASSERT_EQUAL_INT32(2, umati_browse(model_ns(), root, g_ref, 2));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    const OpcUaBrowseWindow front = {g_ref, 0u, 2u};
+    TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &front));
     TEST_ASSERT_EQUAL_STRING("Identification", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("Monitoring", g_ref[1].browse_name);
-    TEST_ASSERT_EQUAL_INT32(0, umati_browse(model_ns(), root, g_ref, 0));
+    TEST_ASSERT_NULL(g_ref[2].browse_name);
+
+    const OpcUaBrowseWindow back = {g_ref, 2u, 2u};
+    TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &back));
+    TEST_ASSERT_EQUAL_STRING("Production", g_ref[0].browse_name);
+    TEST_ASSERT_EQUAL_STRING("Notification", g_ref[1].browse_name);
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    const OpcUaBrowseWindow empty = {g_ref, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &empty));
+    TEST_ASSERT_NULL(g_ref[0].browse_name);
 }
 
 // The whole model is reachable from ns0 i=85 with no dead reference: every Object browsed here
@@ -374,13 +392,13 @@ void test_every_reference_resolves(void)
     uint32_t tail = 0;
     uint32_t variables = 0;
 
-    TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));
+    TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));
     queue[tail++] = g_ref[0].target_id;
 
     while (head < tail)
     {
         uint32_t id = queue[head++];
-        int32_t n = umati_browse(model_ns(), id, g_ref, REF_MAX);
+        int32_t n = browse_first(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
@@ -400,7 +418,7 @@ void test_every_reference_resolves(void)
             }
         }
     }
-    // 6 Identification + 2 Monitoring/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production
+    // 6 Identification + 2 `Monitoring`/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production
     // + 2 Notification = 22
     TEST_ASSERT_EQUAL_UINT32(22u, variables);
 }
