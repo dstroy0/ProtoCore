@@ -96,15 +96,20 @@ jobs:
           # serves those objects across examples and runs. The toolchain itself is left unwrapped: its
           # xtensa-esp32-elf-* binaries derive the real compiler from their own file name, so a shim that
           # renames them breaks every compile.
+        # pio ci copies only the paths that it gets into the project. A sketch can have C sources and headers beside
+        # its .ino, as the Arduino IDE builds them. Thus the step gives each of them too. build_opt.h holds flags,
+        # and the step gives those through EX_FLAGS.
         run: |
           set -o pipefail
           export PLATFORMIO_BUILD_CACHE_DIR="$HOME/.pio-build-cache"
+          mapfile -t EX_SOURCES < <(find "$(dirname "$EX_INO")" -maxdepth 1 -type f \
+            \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) ! -name build_opt.h | sort)
           pio ci --board="$EX_BOARD" \
             --project-option="framework=arduino" \
             --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
             --lib="." \
             --project-option="build_flags=$EX_FLAGS" \
-            "$EX_INO" 2>&1 | tee build.log
+            "$EX_INO" "${EX_SOURCES[@]}" 2>&1 | tee build.log
           mkdir -p frag
           python -m tools.ci_tooling.generate.example_footprints fragment build.log frag/footprint.json
       - name: Upload footprint fragment

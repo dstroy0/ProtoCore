@@ -39,7 +39,8 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
   --project-option="build_flags=-DPROTOCORE_ENABLE_LMS=1 -DPROTOCORE_ENABLE_XMSS=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=4096 -DMAX_CONNS=2" \
-  --lib="." examples/L7-Application/PostQuantumUpdateCheck/PostQuantumUpdateCheck.ino
+  --lib="." examples/L7-Application/PostQuantumUpdateCheck/PostQuantumUpdateCheck.ino \
+  examples/L7-Application/PostQuantumUpdateCheck/update_check.c examples/L7-Application/PostQuantumUpdateCheck/update_check.h
 ```
 
 Then send the signature and the message of RFC 8554 Test Case 1. With the signature in `tc1.sig` and the

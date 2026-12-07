@@ -45,7 +45,8 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
   --project-option="build_flags=-DPROTOCORE_ENABLE_TPM=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=8192 -DMAX_CONNS=1" \
-  --lib="." examples/L7-Application/TpmSigner/TpmSigner.ino
+  --lib="." examples/L7-Application/TpmSigner/TpmSigner.ino \
+  examples/L7-Application/TpmSigner/tpm_signer.c examples/L7-Application/TpmSigner/tpm_signer.h
 ```
 
 Then sign a file with the TPM, and verify the signature with OpenSSL 3.5 or later. OpenSSL reads a public key as a
