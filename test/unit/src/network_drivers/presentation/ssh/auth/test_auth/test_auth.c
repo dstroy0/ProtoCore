@@ -1260,6 +1260,61 @@ static void test_sec7_a_full_pool_fails_the_signature_closed(void)
     pubkey_disarm();
 }
 
+static embed_bool auth_is_complete(void);
+
+// Start a password change on connection 0 (RFC 4252 sec 8), and report @p outcome for it. Then send the reply that the
+// change deferred.
+static void change_then_reply(embed_bool outcome)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_reset(0);
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    auth_pw_change_report(0, outcome);
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+}
+
+// RFC 4252 sec 8: the reply to a change waits for the application. A change that succeeds ends authentication with
+// SUCCESS, and one that fails draws FAILURE. The reply takes the outcome, and a second reply finds none.
+static void test_sec8_the_deferred_reply_carries_the_outcome(void)
+{
+    change_then_reply(EMBED_TRUE);
+    TEST_ASSERT_TRUE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    setUp();
+    change_then_reply(EMBED_FALSE);
+    TEST_ASSERT_FALSE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_FALSE(auth_is_complete());
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
+// RFC 4252 sec 5.1: after SUCCESS the server sends no more replies. A change that waits when another method ends
+// authentication gets no reply, and the module drops its outcome.
+static void test_sec5_1_a_change_after_success_gets_no_reply(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    auth_pw_change_report(0, EMBED_TRUE);
+    PhaseMachineV.auth_done_args.i = 0;
+    PhaseMachine.auth_done(protocore_ssh_auth_span());
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
 // Move connection 0 past its key exchange and its service request (RFC 4253 sec 7 and sec 10). Authentication is next.
 static void run_to_auth(void)
 {
@@ -1455,6 +1510,8 @@ int main(void)
     RUN_TEST(test_sec7_a_good_signature_draws_success);
     RUN_TEST(test_sec7_a_signature_that_does_not_verify_draws_failure);
     RUN_TEST(test_sec7_a_full_pool_fails_the_signature_closed);
+    RUN_TEST(test_sec8_the_deferred_reply_carries_the_outcome);
+    RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
     RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);
     RUN_TEST(test_dispatch_sec5_1_a_request_after_success_is_ignored);
     RUN_TEST(test_dispatch_sec5_a_request_out_of_place_or_cut_fails);
