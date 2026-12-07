@@ -1485,7 +1485,6 @@ tools/dev_env/yank_includes.py	16
 tools/git-hooks/merge_dependabot.sh	12
 tools/include_footprint.py	17
 tools/pid_tune.py	8
-tools/prose/session_prose.py	11
 tools/prose/ste_check.py	8
 tools/psram/README.md	4
 tools/psram/rebuild_arduino_core_psram.sh	19
