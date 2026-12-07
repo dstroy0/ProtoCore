@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-06 23:23:39
-**Command:** `harness.py run` over 412 native envs
-**Result:** ✅ 7068 passed, 0 failed - 3031s
+**Generated:** 2026-12-07 03:36:25
+**Command:** `harness.py run` over 413 native envs
+**Result:** ✅ 7204 passed, 0 failed - 5650s
 
 ---
 
@@ -59,7 +59,7 @@
 | test_csrf               | native_csrf                 |    15 |   ✅   |        - |
 | test_ct_eq              | native_ct_eq                |     8 |   ✅   |        - |
 | test_ct_eq              | native_ct_eq_unit           |     8 |   ✅   |        - |
-| test_dashboard          | native_dashboard            |    13 |   ✅   |        - |
+| test_dashboard          | native_dashboard            |    21 |   ✅   |        - |
 | test_dbm                | native_dbm                  |    23 |   ✅   |        - |
 | test_dds                | native_dds_rtps             |    16 |   ✅   |        - |
 | test_der                | native_der                  |    32 |   ✅   |        - |
@@ -148,7 +148,7 @@
 | test_goose              | native_goose                |    10 |   ✅   |        - |
 | test_gpib               | native_gpib                 |    15 |   ✅   |        - |
 | test_gpio_map           | native_gpio_map             |    22 |   ✅   |        - |
-| test_graphql            | native_graphql_exec         |    20 |   ✅   |        - |
+| test_graphql            | native_graphql_exec         |    27 |   ✅   |        - |
 | test_grpcweb            | native_grpcweb_frame        |    13 |   ✅   |        - |
 | test_guardrails         | native_guardrails           |    13 |   ✅   |        - |
 | test_boot               | native_boot                 |    10 |   ✅   |        - |
@@ -215,7 +215,7 @@
 | test_melsec             | native_melsec               |    11 |   ✅   |        - |
 | test_middleware         | native_middleware           |    11 |   ✅   |        - |
 | test_mms                | native_mms                  |     8 |   ✅   |        - |
-| test_mnt                | native_mnt                  |    32 |   ✅   |        - |
+| test_mnt                | native_mnt                  |    37 |   ✅   |        - |
 | test_modbus             | native_modbus               |    24 |   ✅   |        - |
 | test_modbus_master      | native_modbus_master        |    27 |   ✅   |        - |
 | test_mpr121             | native_mpr121               |    21 |   ✅   |        - |
@@ -243,7 +243,7 @@
 | test_oauth2_transport   | native_oauth2_transport     |     7 |   ✅   |        - |
 | test_observability      | native_observability        |    23 |   ✅   |        - |
 | test_ocit               | native_ocit_msg             |     9 |   ✅   |        - |
-| test_oidc               | native_oidc_rfc7515         |    11 |   ✅   |        - |
+| test_oidc               | native_oidc_rfc7515         |    28 |   ✅   |        - |
 | test_opcua              | native_opcua                |    25 |   ✅   |        - |
 | test_opcua_client       | native_opcua_client         |    31 |   ✅   |        - |
 | test_openadr            | native_openadr              |     7 |   ✅   |        - |
@@ -355,18 +355,19 @@
 | test_zlib               | native_ssh                  |     1 |   ✅   |        - |
 | test_inflate            | native_ssh                  |     1 |   ✅   |        - |
 | test_phase_machine      | native_ssh                  |    22 |   ✅   |        - |
-| test_transport          | native_ssh                  |    41 |   ✅   |        - |
+| test_transport          | native_ssh                  |    43 |   ✅   |        - |
 | test_ssh                | native_ssh                  |    13 |   ✅   |        - |
 | test_client             | native_ssh                  |     2 |   ✅   |        - |
 | test_server             | native_ssh                  |    16 |   ✅   |        - |
 | test_network            | native_ssh                  |    20 |   ✅   |        - |
-| test_auth               | native_ssh                  |    46 |   ✅   |        - |
-| test_connection         | native_ssh                  |    62 |   ✅   |        - |
+| test_auth               | native_ssh                  |    51 |   ✅   |        - |
+| test_connection         | native_ssh                  |    73 |   ✅   |        - |
+| test_keys               | native_ssh_keys             |    18 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat           |    11 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat_hw        |    11 |   ✅   |        - |
 | test_ssh_chachapoly     | native_chachapoly_kat       |     8 |   ✅   |        - |
-| test_client             | native_ssh_client           |     8 |   ✅   |        - |
-| test_connection         | native_ssh_conn             |    62 |   ✅   |        - |
+| test_client             | native_ssh_client           |     9 |   ✅   |        - |
+| test_connection         | native_ssh_conn             |    73 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa            |    14 |   ✅   |        - |
 | test_ssh_rsa            | native_ssh_rsa              |    12 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa_hw         |    14 |   ✅   |        - |
@@ -377,10 +378,10 @@
 | test_rsa_kat            | native_rsa_kat_hw           |    12 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14       |    10 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14_hw    |    10 |   ✅   |        - |
-| test_connection         | native_ssh_flow             |    62 |   ✅   |        - |
-| test_connection         | native_ssh_flow_sw          |    62 |   ✅   |        - |
-| test_connection         | native_ssh_forward          |    62 |   ✅   |        - |
-| test_auth               | native_ssh_kbdint           |    57 |   ✅   |        - |
+| test_connection         | native_ssh_flow             |    73 |   ✅   |        - |
+| test_connection         | native_ssh_flow_sw          |    73 |   ✅   |        - |
+| test_connection         | native_ssh_forward          |    73 |   ✅   |        - |
+| test_auth               | native_ssh_kbdint           |    62 |   ✅   |        - |
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
 | test_statsd             | native_statsd               |    15 |   ✅   |        - |
@@ -396,7 +397,7 @@
 | test_telemetry          | native_telemetry            |    20 |   ✅   |        - |
 | test_telnet             | native_telnet               |    24 |   ✅   |        - |
 | test_template           | native_template             |     6 |   ✅   |        - |
-| test_thread             | native_radio_thread         |    19 |   ✅   |        - |
+| test_thread             | native_radio_thread         |    32 |   ✅   |        - |
 | test_time_compat        | native_time_compat          |     9 |   ✅   |        - |
 | test_console            | native_console              |    12 |   ✅   |        - |
 | test_time_source        | native_time_fallback        |     8 |   ✅   |        - |
@@ -1886,7 +1887,7 @@
 
 ---
 
-## test_dashboard - native_dashboard - ✅ 13 passed
+## test_dashboard - native_dashboard - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1906,6 +1907,14 @@
 |  11 | `test_a_table_past_the_widget_limit_is_clamped`         |   ✅   | One member per widget means one colon per widget.                                                        |
 |  12 | `test_serializing_with_nothing_to_serialize_is_refused` |   ✅   |                                                                                                          |
 |  13 | `test_a_short_buffer_fails_closed`                      |   ✅   | One byte short of the whole document: the count fits but the terminator does not.                        |
+|  14 | `test_a_member_name_with_no_separator_is_refused`       |   ✅   |                                                                                                          |
+|  15 | `test_the_frame_helper_gives_the_rfc6455_example`       |   ✅   |                                                                                                          |
+|  16 | `test_begin_serves_the_page_and_the_layout`             |   ✅   | The W3C Server-Sent Events stream at <path>/stream.                                                      |
+|  17 | `test_the_stream_sends_a_seed_and_each_publish`         |   ✅   |                                                                                                          |
+|  18 | `test_a_control_frame_reaches_the_callback`             |   ✅   | RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.  |
+|  19 | `test_a_base_path_too_long_registers_nothing`           |   ✅   |                                                                                                          |
+|  20 | `test_a_layout_past_its_buffer_answers_500`             |   ✅   |                                                                                                          |
+|  21 | `test_a_full_pool_fails_closed`                         |   ✅   | A new subscriber with no room for the seed gets the stream and no seed.                                  |
 
 </details>
 
@@ -4132,7 +4141,7 @@
 
 ---
 
-## test_graphql - native_graphql_exec - ✅ 20 passed
+## test_graphql - native_graphql_exec - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4159,6 +4168,13 @@
 |  18 | `test_short_buffer_reports_overflow`                      |   ✅   |                                                                                        |
 |  19 | `test_null_inputs_are_refused`                            |   ✅   |                                                                                        |
 |  20 | `test_argument_accessor_without_values_reports_absence`   |   ✅   |                                                                                        |
+|  21 | `test_number_values_follow_sec_2_9_1_and_2_9_2`           |   ✅   |                                                                                        |
+|  22 | `test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5` |   ✅   |                                                                                        |
+|  23 | `test_a_name_that_starts_with_a_digit_is_a_request_error` |   ✅   |                                                                                        |
+|  24 | `test_name_and_argument_bounds_are_request_errors`        |   ✅   |                                                                                        |
+|  25 | `test_the_string_pool_bound_is_a_request_error`           |   ✅   |                                                                                        |
+|  26 | `test_control_characters_leave_as_json_escapes`           |   ✅   |                                                                                        |
+|  27 | `test_a_path_past_its_bound_is_an_overflow`               |   ✅   |                                                                                        |
 
 </details>
 
@@ -5909,45 +5925,50 @@
 
 ---
 
-## test_mnt - native_mnt - ✅ 32 passed
+## test_mnt - native_mnt - ✅ 37 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                            | Status | Description |
-| --: | :---------------------------------------------- | :----: | :---------- |
-|   1 | `test_a_bound_root_is_a_directory_of_the_store` |   ✅   |             |
-|   2 | `test_write_then_read_file`                     |   ✅   |             |
-|   3 | `test_streamed_write_and_read`                  |   ✅   |             |
-|   4 | `test_write_mode_truncates`                     |   ✅   |             |
-|   5 | `test_append_extends`                           |   ✅   |             |
-|   6 | `test_remove_and_rename`                        |   ✅   |             |
-|   7 | `test_missing_file_fails_closed`                |   ✅   |             |
-|   8 | `test_remove_refuses_the_root_itself`           |   ✅   |             |
-|   9 | `test_read_buffer_too_small_fails_closed`       |   ✅   |             |
-|  10 | `test_file_full_is_bounded`                     |   ✅   |             |
-|  11 | `test_file_pool_exhaustion`                     |   ✅   |             |
-|  12 | `test_handle_pool_exhaustion`                   |   ✅   |             |
-|  13 | `test_unmounted_fails_closed`                   |   ✅   |             |
-|  14 | `test_ram_guard_subconditions`                  |   ✅   |             |
-|  15 | `test_unmounted_all_entry_points`               |   ✅   |             |
-|  16 | `test_handle_validity_edges`                    |   ✅   |             |
-|  17 | `test_write_to_read_handle_rejected`            |   ✅   |             |
-|  18 | `test_rename_argument_guards`                   |   ✅   |             |
-|  19 | `test_rename_overwrites_destination`            |   ✅   |             |
-|  20 | `test_read_file_handle_exhaustion`              |   ✅   |             |
-|  21 | `test_write_file_larger_than_capacity`          |   ✅   |             |
-|  22 | `test_zero_progress_backend_terminates`         |   ✅   |             |
-|  23 | `test_root_without_trailing_slash`              |   ✅   |             |
-|  24 | `test_leaf_joins_onto_a_directory`              |   ✅   |             |
-|  25 | `test_remove_takes_the_whole_subtree`           |   ✅   |             |
-|  26 | `test_remove_file_and_missing_unchanged`        |   ✅   |             |
-|  27 | `test_copy_file`                                |   ✅   |             |
-|  28 | `test_copy_takes_the_whole_subtree`             |   ✅   |             |
-|  29 | `test_tree_ops_refuse_traversal`                |   ✅   |             |
-|  30 | `test_unbound_root_fails_closed`                |   ✅   |             |
-|  31 | `test_null_store_is_intentional_and_says_so`    |   ✅   |             |
-|  32 | `test_status_separates_the_reasons`             |   ✅   |             |
+|   # | Test                                                          | Status | Description                                                                    |
+| --: | :------------------------------------------------------------ | :----: | :----------------------------------------------------------------------------- |
+|   1 | `test_a_bound_root_is_a_directory_of_the_store`               |   ✅   |                                                                                |
+|   2 | `test_write_then_read_file`                                   |   ✅   |                                                                                |
+|   3 | `test_streamed_write_and_read`                                |   ✅   |                                                                                |
+|   4 | `test_write_mode_truncates`                                   |   ✅   |                                                                                |
+|   5 | `test_append_extends`                                         |   ✅   |                                                                                |
+|   6 | `test_remove_and_rename`                                      |   ✅   |                                                                                |
+|   7 | `test_missing_file_fails_closed`                              |   ✅   |                                                                                |
+|   8 | `test_remove_refuses_the_root_itself`                         |   ✅   |                                                                                |
+|   9 | `test_read_buffer_too_small_fails_closed`                     |   ✅   |                                                                                |
+|  10 | `test_file_full_is_bounded`                                   |   ✅   |                                                                                |
+|  11 | `test_file_pool_exhaustion`                                   |   ✅   |                                                                                |
+|  12 | `test_handle_pool_exhaustion`                                 |   ✅   |                                                                                |
+|  13 | `test_unmounted_fails_closed`                                 |   ✅   |                                                                                |
+|  14 | `test_ram_guard_subconditions`                                |   ✅   |                                                                                |
+|  15 | `test_unmounted_all_entry_points`                             |   ✅   |                                                                                |
+|  16 | `test_handle_validity_edges`                                  |   ✅   |                                                                                |
+|  17 | `test_write_to_read_handle_rejected`                          |   ✅   |                                                                                |
+|  18 | `test_rename_argument_guards`                                 |   ✅   |                                                                                |
+|  19 | `test_rename_overwrites_destination`                          |   ✅   |                                                                                |
+|  20 | `test_read_file_handle_exhaustion`                            |   ✅   |                                                                                |
+|  21 | `test_write_file_larger_than_capacity`                        |   ✅   |                                                                                |
+|  22 | `test_zero_progress_backend_terminates`                       |   ✅   |                                                                                |
+|  23 | `test_root_without_trailing_slash`                            |   ✅   |                                                                                |
+|  24 | `test_leaf_joins_onto_a_directory`                            |   ✅   |                                                                                |
+|  25 | `test_remove_takes_the_whole_subtree`                         |   ✅   |                                                                                |
+|  26 | `test_remove_file_and_missing_unchanged`                      |   ✅   |                                                                                |
+|  27 | `test_copy_file`                                              |   ✅   |                                                                                |
+|  28 | `test_copy_takes_the_whole_subtree`                           |   ✅   |                                                                                |
+|  29 | `test_tree_ops_refuse_traversal`                              |   ✅   |                                                                                |
+|  30 | `test_unbound_root_fails_closed`                              |   ✅   |                                                                                |
+|  31 | `test_null_store_is_intentional_and_says_so`                  |   ✅   | The bind came before the store, and so the store has no directory of the root. |
+|  32 | `test_status_separates_the_reasons`                           |   ✅   |                                                                                |
+|  33 | `test_a_file_or_a_directory_needs_its_parent`                 |   ✅   |                                                                                |
+|  34 | `test_a_rename_needs_the_parent_of_its_destination`           |   ✅   |                                                                                |
+|  35 | `test_a_directory_rename_moves_each_entry_below_it`           |   ✅   |                                                                                |
+|  36 | `test_a_rename_replaces_only_an_entry_of_its_kind`            |   ✅   |                                                                                |
+|  37 | `test_a_directory_rename_past_the_name_bound_changes_nothing` |   ✅   | 43 octets.                                                                     |
 
 </details>
 
@@ -6695,24 +6716,41 @@
 
 ---
 
-## test_oidc - native_oidc_rfc7515 - ✅ 11 passed
+## test_oidc - native_oidc_rfc7515 - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                             | Status | Description                                                                            |
-| --: | :----------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_rfc7515_a2_signature`                      |   ✅   |                                                                                        |
-|   2 | `test_jwks_find_loads_the_rsa_key`               |   ✅   | The modulus of a 2048-bit key has its top bit set.                                     |
-|   3 | `test_token_kid`                                 |   ✅   | {"alg":"RS256","kid":"2011-04-29"} - the `kid` value RFC 7517 Appendix A.1 uses.       |
-|   4 | `test_verify_resolves_the_key_itself`            |   ✅   | A JWK Set that does not have the key gives a key failure, and not a signature failure. |
-|   5 | `test_tampered_token_fails_the_signature`        |   ✅   | The last character of the signature segment.                                           |
-|   6 | `test_alg_must_be_rs256`                         |   ✅   |                                                                                        |
-|   7 | `test_malformed_tokens`                          |   ✅   | A token longer than the module accepts is refused on its length alone.                 |
-|   8 | `test_issuer_must_match`                         |   ✅   | A null or empty Issuer Identifier states the caller is not checking it.                |
-|   9 | `test_audience_must_contain_the_client_id`       |   ✅   |                                                                                        |
-|  10 | `test_expiry`                                    |   ✅   |                                                                                        |
-|  11 | `test_claims_are_cleared_before_each_validation` |   ✅   |                                                                                        |
+|   # | Test                                               | Status | Description                                                                            |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_rfc7515_a2_signature`                        |   ✅   |                                                                                        |
+|   2 | `test_jwks_find_loads_the_rsa_key`                 |   ✅   | The modulus of a 2048-bit key has its top bit set.                                     |
+|   3 | `test_token_kid`                                   |   ✅   | {"alg":"RS256","kid":"2011-04-29"} - the `kid` value RFC 7517 Appendix A.1 uses.       |
+|   4 | `test_verify_resolves_the_key_itself`              |   ✅   | A JWK Set that does not have the key gives a key failure, and not a signature failure. |
+|   5 | `test_tampered_token_fails_the_signature`          |   ✅   | The last character of the signature segment.                                           |
+|   6 | `test_alg_must_be_rs256`                           |   ✅   |                                                                                        |
+|   7 | `test_malformed_tokens`                            |   ✅   | The verify refuses a token longer than the module accepts on its length alone.         |
+|   8 | `test_issuer_must_match`                           |   ✅   | A null or empty Issuer Identifier states the caller is not checking it.                |
+|   9 | `test_audience_must_contain_the_client_id`         |   ✅   |                                                                                        |
+|  10 | `test_expiry`                                      |   ✅   |                                                                                        |
+|  11 | `test_claims_are_cleared_before_each_validation`   |   ✅   |                                                                                        |
+|  12 | `test_each_token_carries_its_payload`              |   ✅   |                                                                                        |
+|  13 | `test_the_claims_of_a_valid_token`                 |   ✅   |                                                                                        |
+|  14 | `test_a_claim_past_its_buffer_is_empty`            |   ✅   |                                                                                        |
+|  15 | `test_audience_in_its_string_and_array_forms`      |   ✅   |                                                                                        |
+|  16 | `test_not_before`                                  |   ✅   |                                                                                        |
+|  17 | `test_an_exp_past_the_signed_64_bit_range_fails`   |   ✅   |                                                                                        |
+|  18 | `test_parts_that_do_not_decode`                    |   ✅   |                                                                                        |
+|  19 | `test_token_kid_reads_the_string_member`           |   ✅   | Start g_jwks again with @p text.                                                       |
+|  20 | `test_a_modulus_with_one_leading_zero_octet_loads` |   ✅   |                                                                                        |
+|  21 | `test_a_jwks_without_a_usable_key_loads_nothing`   |   ✅   | RFC 7517 sec 4.5: the `kid` selects one JWK.                                           |
+|  22 | `test_the_kid_selects_one_jwk`                     |   ✅   |                                                                                        |
+|  23 | `test_a_full_pool_fails_closed`                    |   ✅   |                                                                                        |
+|  24 | `test_token_kid_decodes_each_escape`               |   ✅   |                                                                                        |
+|  25 | `test_token_kid_refuses_each_bad_escape`           |   ✅   |                                                                                        |
+|  26 | `test_a_kid_escape_past_its_buffer`                |   ✅   |                                                                                        |
+|  27 | `test_alg_and_aud_compare_decoded_strings`         |   ✅   |                                                                                        |
+|  28 | `test_an_alg_compare_with_no_room_fails_closed`    |   ✅   |                                                                                        |
 
 </details>
 
@@ -9760,54 +9798,56 @@
 
 ---
 
-## test_transport - native_ssh - ✅ 41 passed
+## test_transport - native_ssh - ✅ 43 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                         | Status | Description                             |
-| --: | :----------------------------------------------------------- | :----: | :-------------------------------------- |
-|   1 | `test_sec6_packet_length_excludes_itself_and_the_mac`        |   ✅   |                                         |
-|   2 | `test_sec6_payload_length_is_packet_minus_padding_minus_one` |   ✅   |                                         |
-|   3 | `test_sec6_payload_is_carried_unchanged`                     |   ✅   |                                         |
-|   4 | `test_sec6_payload_offset_matches_the_in_place_form`         |   ✅   |                                         |
-|   5 | `test_sec6_at_least_four_bytes_of_padding`                   |   ✅   | Every payload length across two blocks. |
-|   6 | `test_sec6_padding_never_exceeds_255`                        |   ✅   |                                         |
-|   7 | `test_sec6_total_is_a_multiple_of_eight_unencrypted`         |   ✅   |                                         |
-|   8 | `test_sec6_minimum_packet_is_sixteen_bytes`                  |   ✅   |                                         |
-|   9 | `test_sec6_block_aligned_payload_still_pads`                 |   ✅   | 4 + 1 + 3 = 8.                          |
-|  10 | `test_sec6_1_the_required_payload_size_is_carried`           |   ✅   |                                         |
-|  11 | `test_reassembly_holds_the_largest_accepted_packet`          |   ✅   |                                         |
-|  12 | `test_sec6_1_oversized_payload_is_refused`                   |   ✅   |                                         |
-|  13 | `test_sec6_undersized_wire_is_refused`                       |   ✅   |                                         |
-|  14 | `test_sec6_4_send_counter_starts_at_zero`                    |   ✅   |                                         |
-|  15 | `test_sec6_4_send_counter_increments_per_packet`             |   ✅   |                                         |
-|  16 | `test_sec6_4_counters_are_per_slot`                          |   ⚠️   |                                         |
-|  17 | `test_slot_past_the_pool_is_refused`                         |   ✅   |                                         |
-|  18 | `test_sec7_2_initial_iv_client_to_server_is_A`               |   ✅   |                                         |
-|  19 | `test_sec7_2_initial_iv_server_to_client_is_B`               |   ✅   |                                         |
-|  20 | `test_sec7_2_encryption_key_client_to_server_is_C`           |   ✅   |                                         |
-|  21 | `test_sec7_2_encryption_key_server_to_client_is_D`           |   ✅   |                                         |
-|  22 | `test_sec7_2_integrity_key_client_to_server_is_E`            |   ✅   |                                         |
-|  23 | `test_sec7_2_integrity_key_server_to_client_is_F`            |   ✅   |                                         |
-|  24 | `test_sec7_2_the_six_labels_give_six_distinct_keys`          |   ✅   |                                         |
-|  25 | `test_sec7_2_extension_chains_k1_into_k2`                    |   ✅   |                                         |
-|  26 | `test_sec7_2_key_data_is_taken_from_the_beginning`           |   ✅   |                                         |
-|  27 | `test_rfc4251_sec5_mpint_padding_changes_the_key`            |   ✅   |                                         |
-|  28 | `test_sec7_2_rekey_uses_the_new_h_with_the_first_session_id` |   ✅   |                                         |
-|  29 | `test_sec7_2_rekey_keys_differ_from_the_first_exchange`      |   ✅   |                                         |
-|  30 | `test_sec7_3_two_key_epochs_exist_per_slot`                  |   ✅   |                                         |
-|  31 | `test_out_len_is_clamped_to_the_chain`                       |   ✅   |                                         |
-|  32 | `test_sec11_1_field_order`                                   |   ✅   |                                         |
-|  33 | `test_sec11_1_empty_description`                             |   ✅   |                                         |
-|  34 | `test_sec11_1_undersized_buffer_builds_nothing`              |   ✅   |                                         |
-|  35 | `test_rfc4250_reason_codes`                                  |   ✅   |                                         |
-|  36 | `test_sec11_4_field_order`                                   |   ✅   |                                         |
-|  37 | `test_rfc4250_unimplemented_is_message_3`                    |   ✅   |                                         |
-|  38 | `test_sec11_4_carries_the_rejected_sequence_number`          |   ✅   |                                         |
-|  39 | `test_sec6_4_sequence_number_wraps`                          |   ✅   |                                         |
-|  40 | `test_sec11_4_undersized_buffer_builds_nothing`              |   ✅   |                                         |
-|  41 | `test_sec11_4_slot_past_the_pool_is_refused`                 |   ✅   |                                         |
+|   # | Test                                                             | Status | Description                            |
+| --: | :--------------------------------------------------------------- | :----: | :------------------------------------- |
+|   1 | `test_sec6_packet_length_excludes_itself_and_the_mac`            |   ✅   |                                        |
+|   2 | `test_sec6_payload_length_is_packet_minus_padding_minus_one`     |   ✅   |                                        |
+|   3 | `test_sec6_payload_is_carried_unchanged`                         |   ✅   |                                        |
+|   4 | `test_sec6_payload_offset_matches_the_in_place_form`             |   ✅   |                                        |
+|   5 | `test_sec6_at_least_four_bytes_of_padding`                       |   ✅   | Each payload length across two blocks. |
+|   6 | `test_sec6_padding_never_exceeds_255`                            |   ✅   |                                        |
+|   7 | `test_sec6_total_is_a_multiple_of_eight_unencrypted`             |   ✅   |                                        |
+|   8 | `test_sec6_minimum_packet_is_sixteen_bytes`                      |   ✅   |                                        |
+|   9 | `test_sec6_block_aligned_payload_still_pads`                     |   ✅   | 4 + 1 + 3 = 8.                         |
+|  10 | `test_sec6_1_the_required_payload_size_is_carried`               |   ✅   |                                        |
+|  11 | `test_reassembly_holds_the_largest_accepted_packet`              |   ✅   |                                        |
+|  12 | `test_sec6_1_oversized_payload_is_refused`                       |   ✅   |                                        |
+|  13 | `test_sec6_undersized_wire_is_refused`                           |   ✅   |                                        |
+|  14 | `test_sec6_4_send_counter_starts_at_zero`                        |   ✅   |                                        |
+|  15 | `test_sec6_4_send_counter_increments_per_packet`                 |   ✅   |                                        |
+|  16 | `test_sec6_4_counters_are_per_slot`                              |   ⚠️   |                                        |
+|  17 | `test_slot_past_the_pool_is_refused`                             |   ✅   |                                        |
+|  18 | `test_sec7_2_initial_iv_client_to_server_is_A`                   |   ✅   |                                        |
+|  19 | `test_sec7_2_initial_iv_server_to_client_is_B`                   |   ✅   |                                        |
+|  20 | `test_sec7_2_encryption_key_client_to_server_is_C`               |   ✅   |                                        |
+|  21 | `test_sec7_2_encryption_key_server_to_client_is_D`               |   ✅   |                                        |
+|  22 | `test_sec7_2_integrity_key_client_to_server_is_E`                |   ✅   |                                        |
+|  23 | `test_sec7_2_integrity_key_server_to_client_is_F`                |   ✅   |                                        |
+|  24 | `test_sec7_2_the_six_labels_give_six_distinct_keys`              |   ✅   |                                        |
+|  25 | `test_sec7_2_extension_chains_k1_into_k2`                        |   ✅   |                                        |
+|  26 | `test_sec7_2_key_data_is_taken_from_the_beginning`               |   ✅   |                                        |
+|  27 | `test_rfc4251_sec5_mpint_padding_changes_the_key`                |   ✅   |                                        |
+|  28 | `test_sec7_2_rekey_uses_the_new_h_with_the_first_session_id`     |   ✅   |                                        |
+|  29 | `test_sec7_2_rekey_keys_differ_from_the_first_exchange`          |   ✅   |                                        |
+|  30 | `test_sec7_3_two_key_epochs_exist_per_slot`                      |   ✅   |                                        |
+|  31 | `test_out_len_is_clamped_to_the_chain`                           |   ✅   |                                        |
+|  32 | `test_sec11_1_field_order`                                       |   ✅   |                                        |
+|  33 | `test_sec11_1_empty_description`                                 |   ✅   |                                        |
+|  34 | `test_sec11_1_undersized_buffer_builds_nothing`                  |   ✅   |                                        |
+|  35 | `test_rfc4250_reason_codes`                                      |   ✅   |                                        |
+|  36 | `test_sec11_4_field_order`                                       |   ✅   |                                        |
+|  37 | `test_rfc4250_unimplemented_is_message_3`                        |   ✅   |                                        |
+|  38 | `test_sec11_4_carries_the_rejected_sequence_number`              |   ✅   |                                        |
+|  39 | `test_sec6_4_sequence_number_wraps`                              |   ✅   |                                        |
+|  40 | `test_sec11_4_undersized_buffer_builds_nothing`                  |   ✅   |                                        |
+|  41 | `test_sec11_4_slot_past_the_pool_is_refused`                     |   ✅   |                                        |
+|  42 | `test_s11_1_disconnect_carries_the_reason_and_resets_the_state`  |   ✅   |                                        |
+|  43 | `test_s11_1_disconnect_that_does_not_fit_still_resets_the_state` |   ✅   |                                        |
 
 </details>
 
@@ -9912,7 +9952,7 @@
 
 ---
 
-## test_auth - native_ssh - ✅ 46 passed
+## test_auth - native_ssh - ✅ 51 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9965,12 +10005,17 @@
 |  44 | `test_sec7_request_is_the_signed_data_without_the_session_id`  |   ✅   |             |
 |  45 | `test_sec7_long_session_identifier_is_carried_whole`           |   ✅   |             |
 |  46 | `test_sec7_undersized_span_is_reported`                        |   ✅   |             |
+|  47 | `test_sec7_a_probe_for_an_accepted_key_draws_pk_ok`            |   ✅   |             |
+|  48 | `test_sec7_a_probe_for_a_refused_key_draws_failure`            |   ✅   |             |
+|  49 | `test_sec7_a_good_signature_draws_success`                     |   ✅   |             |
+|  50 | `test_sec7_a_signature_that_does_not_verify_draws_failure`     |   ✅   |             |
+|  51 | `test_sec7_a_full_pool_fails_the_signature_closed`             |   ✅   |             |
 
 </details>
 
 ---
 
-## test_connection - native_ssh - ✅ 62 passed
+## test_connection - native_ssh - ✅ 73 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10039,6 +10084,47 @@
 |  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
 |  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
+|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
+|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
+|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
+|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
+|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
+|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
+|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
+|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
+|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
+|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+
+</details>
+
+---
+
+## test_keys - native_ssh_keys - ✅ 18 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                         | Status | Description                                                                                                 |
+| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------- |
+|   1 | `test_x25519_shared_secret_is_the_rfc_7748_k`                |   ✅   |                                                                                                             |
+|   2 | `test_x25519_refuses_a_low_order_point_and_a_wrong_length`   |   ✅   |                                                                                                             |
+|   3 | `test_p256_shared_secret_is_the_rfc_5903_girx`               |   ✅   |                                                                                                             |
+|   4 | `test_p256_refuses_a_point_off_the_curve_and_a_wrong_length` |   ✅   |                                                                                                             |
+|   5 | `test_group14_shared_secret_and_its_range`                   |   ✅   |                                                                                                             |
+|   6 | `test_shared_secret_refuses_null_and_an_unknown_method`      |   ✅   |                                                                                                             |
+|   7 | `test_each_rfc_blob_is_valid`                                |   ✅   |                                                                                                             |
+|   8 | `test_each_broken_blob_is_not_valid`                         |   ✅   |                                                                                                             |
+|   9 | `test_each_algorithm_name_takes_its_own_blob`                |   ✅   |                                                                                                             |
+|  10 | `test_each_rfc_signature_verifies`                           |   ✅   |                                                                                                             |
+|  11 | `test_each_changed_signature_fails`                          |   ✅   |                                                                                                             |
+|  12 | `test_each_host_key_signature_verifies`                      |   ✅   |                                                                                                             |
+|  13 | `test_each_wrong_host_key_signature_fails`                   |   ✅   | A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks. |
+|  14 | `test_a_full_pool_fails_each_check_closed`                   |   ✅   |                                                                                                             |
+|  15 | `test_s9_a_re_key_is_due_at_the_volume_or_the_time_bound`    |   ✅   |                                                                                                             |
+|  16 | `test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral`       |   ✅   |                                                                                                             |
+|  17 | `test_s9_a_re_key_that_cannot_build_its_kexinit_fails`       |   ✅   |                                                                                                             |
+|  18 | `test_s9_the_poll_starts_a_re_key_only_when_it_is_due`       |   ✅   |                                                                                                             |
 
 </details>
 
@@ -10110,7 +10196,7 @@
 
 ---
 
-## test_client - native_ssh_client - ✅ 8 passed
+## test_client - native_ssh_client - ✅ 9 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10118,19 +10204,20 @@
 |   # | Test                                                 | Status | Description |
 | --: | :--------------------------------------------------- | :----: | :---------- |
 |   1 | `test_the_role_starts_idle`                          |   ✅   |             |
-|   2 | `test_a_configuration_without_a_host_does_not_start` |   ✅   |             |
-|   3 | `test_a_configuration_without_a_key_does_not_start`  |   ✅   |             |
-|   4 | `test_a_null_configuration_does_not_start`           |   ✅   |             |
-|   5 | `test_end_returns_the_role_to_idle`                  |   ✅   |             |
-|   6 | `test_end_is_idempotent`                             |   ✅   |             |
-|   7 | `test_polling_an_idle_role_is_inert`                 |   ✅   |             |
-|   8 | `test_crypto_work_comes_from_the_slot`               |   ✅   |             |
+|   2 | `test_a_failed_dial_reports_failed`                  |   ✅   |             |
+|   3 | `test_a_configuration_without_a_host_does_not_start` |   ✅   |             |
+|   4 | `test_a_configuration_without_a_key_does_not_start`  |   ✅   |             |
+|   5 | `test_a_null_configuration_does_not_start`           |   ✅   |             |
+|   6 | `test_end_returns_the_role_to_idle`                  |   ✅   |             |
+|   7 | `test_end_is_idempotent`                             |   ✅   |             |
+|   8 | `test_polling_an_idle_role_is_inert`                 |   ✅   |             |
+|   9 | `test_crypto_work_comes_from_the_slot`               |   ✅   |             |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 62 passed
+## test_connection - native_ssh_conn - ✅ 73 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10199,6 +10286,17 @@
 |  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
 |  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
+|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
+|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
+|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
+|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
+|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
+|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
+|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
+|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
+|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
+|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
 
 </details>
 
@@ -10445,7 +10543,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 62 passed
+## test_connection - native_ssh_flow - ✅ 73 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10514,12 +10612,23 @@
 |  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
 |  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
+|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
+|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
+|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
+|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
+|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
+|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
+|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
+|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
+|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
+|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 62 passed
+## test_connection - native_ssh_flow_sw - ✅ 73 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10588,12 +10697,23 @@
 |  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
 |  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
+|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
+|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
+|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
+|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
+|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
+|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
+|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
+|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
+|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
+|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 62 passed
+## test_connection - native_ssh_forward - ✅ 73 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10662,12 +10782,23 @@
 |  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
 |  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ✅   |                                                                                                                                  |
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
+|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
+|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
+|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
+|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
+|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
+|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
+|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
+|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
+|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
+|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
+|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
 
 </details>
 
 ---
 
-## test_auth - native_ssh_kbdint - ✅ 57 passed
+## test_auth - native_ssh_kbdint - ✅ 62 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10720,17 +10851,22 @@
 |  44 | `test_sec7_request_is_the_signed_data_without_the_session_id`  |   ✅   |             |
 |  45 | `test_sec7_long_session_identifier_is_carried_whole`           |   ✅   |             |
 |  46 | `test_sec7_undersized_span_is_reported`                        |   ✅   |             |
-|  47 | `test_sec5_message_numbers`                                    |   ✅   |             |
-|  48 | `test_sec3_2_request_field_order`                              |   ✅   |             |
-|  49 | `test_sec3_4_the_one_response_reaches_the_verifier`            |   ✅   |             |
-|  50 | `test_sec3_4_rejected_response_fails`                          |   ✅   |             |
-|  51 | `test_sec3_4_zero_responses_against_one_prompt_fails`          |   ✅   |             |
-|  52 | `test_sec3_4_two_responses_against_one_prompt_fails`           |   ✅   |             |
-|  53 | `test_sec3_4_count_past_the_packet_fails`                      |   ✅   |             |
-|  54 | `test_sec3_4_response_without_a_prompt_is_refused`             |   ✅   |             |
-|  55 | `test_sec3_4_the_exchange_is_single_use`                       |   ✅   |             |
-|  56 | `test_sec3_4_wrong_message_number_is_refused`                  |   ✅   |             |
-|  57 | `test_slot_past_the_pool_is_refused`                           |   ✅   |             |
+|  47 | `test_sec7_a_probe_for_an_accepted_key_draws_pk_ok`            |   ✅   |             |
+|  48 | `test_sec7_a_probe_for_a_refused_key_draws_failure`            |   ✅   |             |
+|  49 | `test_sec7_a_good_signature_draws_success`                     |   ✅   |             |
+|  50 | `test_sec7_a_signature_that_does_not_verify_draws_failure`     |   ✅   |             |
+|  51 | `test_sec7_a_full_pool_fails_the_signature_closed`             |   ✅   |             |
+|  52 | `test_sec5_message_numbers`                                    |   ✅   |             |
+|  53 | `test_sec3_2_request_field_order`                              |   ✅   |             |
+|  54 | `test_sec3_4_the_one_response_reaches_the_verifier`            |   ✅   |             |
+|  55 | `test_sec3_4_rejected_response_fails`                          |   ✅   |             |
+|  56 | `test_sec3_4_zero_responses_against_one_prompt_fails`          |   ✅   |             |
+|  57 | `test_sec3_4_two_responses_against_one_prompt_fails`           |   ✅   |             |
+|  58 | `test_sec3_4_count_past_the_packet_fails`                      |   ✅   |             |
+|  59 | `test_sec3_4_response_without_a_prompt_is_refused`             |   ✅   |             |
+|  60 | `test_sec3_4_the_exchange_is_single_use`                       |   ✅   |             |
+|  61 | `test_sec3_4_wrong_message_number_is_refused`                  |   ✅   |             |
+|  62 | `test_slot_past_the_pool_is_refused`                           |   ✅   |             |
 
 </details>
 
@@ -11250,32 +11386,45 @@
 
 ---
 
-## test_thread - native_radio_thread - ✅ 19 passed
+## test_thread - native_radio_thread - ✅ 32 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                    | Status | Description                                                                                                         |
-| --: | :-------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------ |
-|   1 | `test_x25_catalog_check_value`          |   ✅   |                                                                                                                     |
-|   2 | `test_rfc1662_good_fcs_residue`         |   ✅   |                                                                                                                     |
-|   3 | `test_rfc1662_escape_table`             |   ✅   |                                                                                                                     |
-|   4 | `test_frame_round_trip`                 |   ✅   |                                                                                                                     |
-|   5 | `test_decode_rejects_a_corrupted_frame` |   ✅   |                                                                                                                     |
-|   6 | `test_decode_framing_faults`            |   ✅   | A payload that does not fit the caller's buffer is refused and not truncated into it.                               |
-|   7 | `test_encode_bounds`                    |   ✅   | The frame is all-or-nothing: one octet short of the exact length writes nothing.                                    |
-|   8 | `test_spinel_packed_uint_vectors`       |   ✅   |                                                                                                                     |
-|   9 | `test_spinel_packed_uint_faults`        |   ✅   | A four-byte buffer cannot hold the five-byte encoding of a 32-bit value.                                            |
-|  10 | `test_spinel_header_bit_layout`         |   ✅   | Interface 0, transaction 1: 0b10 000 1 -> 0x81.                                                                     |
-|  11 | `test_spinel_command_build_and_parse`   |   ✅   | Setting the PAN id: the property is 0x36, still one packed octet, and the value is the uint16 0x1234 little-endian. |
-|  12 | `test_spinel_command_through_hdlc`      |   ✅   |                                                                                                                     |
-|  13 | `test_spinel_value_wire_layout`         |   ✅   |                                                                                                                     |
-|  14 | `test_spinel_value_round_trip`          |   ✅   |                                                                                                                     |
-|  15 | `test_spinel_cursor_bounds_latch`       |   ✅   | A value with no NUL is not a UTF8 field.                                                                            |
-|  16 | `test_spinel_property_registry`         |   ✅   |                                                                                                                     |
-|  17 | `test_spinel_status_names`              |   ✅   |                                                                                                                     |
-|  18 | `test_spinel_last_status_decode`        |   ✅   |                                                                                                                     |
-|  19 | `test_null_arguments_are_refused`       |   ✅   |                                                                                                                     |
+|   # | Test                                                    | Status | Description                                                                                                         |
+| --: | :------------------------------------------------------ | :----: | :------------------------------------------------------------------------------------------------------------------ |
+|   1 | `test_x25_catalog_check_value`                          |   ✅   |                                                                                                                     |
+|   2 | `test_rfc1662_good_fcs_residue`                         |   ✅   |                                                                                                                     |
+|   3 | `test_rfc1662_escape_table`                             |   ✅   |                                                                                                                     |
+|   4 | `test_frame_round_trip`                                 |   ✅   |                                                                                                                     |
+|   5 | `test_decode_rejects_a_corrupted_frame`                 |   ✅   |                                                                                                                     |
+|   6 | `test_decode_framing_faults`                            |   ✅   | The decode refuses a payload that does not fit the caller's buffer, and does not cut it to fit.                     |
+|   7 | `test_encode_bounds`                                    |   ✅   | The encode writes the full frame or no frame: one octet short of the exact length writes nothing.                   |
+|   8 | `test_spinel_packed_uint_vectors`                       |   ✅   |                                                                                                                     |
+|   9 | `test_spinel_packed_uint_faults`                        |   ✅   | A four-byte buffer cannot hold the five-byte encoding of a 32-bit value.                                            |
+|  10 | `test_spinel_header_bit_layout`                         |   ✅   | Interface 0, transaction 1: 0b10 000 1 -> 0x81.                                                                     |
+|  11 | `test_spinel_command_build_and_parse`                   |   ✅   | Setting the PAN id: the property is 0x36, still one packed octet, and the value is the uint16 0x1234 little-endian. |
+|  12 | `test_spinel_command_through_hdlc`                      |   ✅   |                                                                                                                     |
+|  13 | `test_spinel_value_wire_layout`                         |   ✅   |                                                                                                                     |
+|  14 | `test_spinel_value_round_trip`                          |   ✅   |                                                                                                                     |
+|  15 | `test_spinel_cursor_bounds_latch`                       |   ✅   | A value with no NUL is not a UTF8 field.                                                                            |
+|  16 | `test_spinel_property_registry`                         |   ✅   |                                                                                                                     |
+|  17 | `test_spinel_status_names`                              |   ✅   |                                                                                                                     |
+|  18 | `test_spinel_last_status_decode`                        |   ✅   |                                                                                                                     |
+|  19 | `test_null_arguments_are_refused`                       |   ✅   |                                                                                                                     |
+|  20 | `test_encode_refuses_each_short_room`                   |   ✅   |                                                                                                                     |
+|  21 | `test_command_build_refuses_each_short_room`            |   ✅   |                                                                                                                     |
+|  22 | `test_command_parse_refuses_a_truncated_integer`        |   ✅   |                                                                                                                     |
+|  23 | `test_each_reader_refuses_a_short_value`                |   ✅   | The reader of each fixed width takes its octets with a NULL out.                                                    |
+|  24 | `test_variable_readers_refuse_a_latched_or_short_value` |   ✅   | A UTF-8 text at the end of its value has no NUL.                                                                    |
+|  25 | `test_spinel_i32_wire_layout`                           |   ✅   |                                                                                                                     |
+|  26 | `test_each_writer_refuses_no_room`                      |   ✅   | A NULL source latches the error, also on a NULL writer.                                                             |
+|  27 | `test_each_property_names_itself`                       |   ✅   |                                                                                                                     |
+|  28 | `test_each_status_code_names_itself`                    |   ✅   |                                                                                                                     |
+|  29 | `test_decode_drops_a_frame_past_its_bound`              |   ✅   |                                                                                                                     |
+|  30 | `test_decode_with_a_full_pool_drops_the_frame`          |   ✅   |                                                                                                                     |
+|  31 | `test_command_parse_reads_a_long_value`                 |   ✅   |                                                                                                                     |
+|  32 | `test_put_utf8_refuses_a_text_past_a_value`             |   ✅   |                                                                                                                     |
 
 </details>
 
