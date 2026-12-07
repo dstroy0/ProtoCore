@@ -4,17 +4,18 @@ Each example here is a program of the host in plain C. It runs the library and i
 device of Linux or of Windows. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
 services, with the TAP device in place of Wi-Fi.
 
-| Example                                  | Twin of                                                                       | Services                                                                 |
-| ---------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`minimal/`](minimal/)                   | [`esp-idf/minimal`](../esp-idf/minimal/)                                      | HTTP on TCP port 80, one route                                           |
-| [`Industrial/`](Industrial/)             | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)         | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161                       |
-| [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                               | SSH on TCP port 22, an echo of each session channel                      |
-| [`SSHPostQuantum/`](SSHPostQuantum/)     | [`L5-Session/SSHPostQuantum`](../L5-Session/SSHPostQuantum/README.md)         | SSH on TCP port 22 with the ML-KEM and sntrup761 hybrid key exchanges    |
-| [`HTTPSPostQuantum/`](HTTPSPostQuantum/) | [`L4-Transport/HTTPSPostQuantum`](../L4-Transport/HTTPSPostQuantum/README.md) | HTTPS on TCP port 443 with the X25519MLKEM768 hybrid key exchange        |
-| [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                       | SFTP and SCP over SSH on TCP port 22, RAM store                          |
-| [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md)     | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
-| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)       | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
-| [`OpcUa/`](OpcUa/)                       | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)                   | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
+| Example                                    | Twin of                                                                             | Services                                                                 |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`minimal/`](minimal/)                     | [`esp-idf/minimal`](../esp-idf/minimal/)                                            | HTTP on TCP port 80, one route                                           |
+| [`Industrial/`](Industrial/)               | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)               | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161                       |
+| [`SSH/`](SSH/)                             | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                                     | SSH on TCP port 22, an echo of each session channel                      |
+| [`SSHPostQuantum/`](SSHPostQuantum/)       | [`L5-Session/SSHPostQuantum`](../L5-Session/SSHPostQuantum/README.md)               | SSH on TCP port 22 with the ML-KEM and sntrup761 hybrid key exchanges    |
+| [`HTTPSPostQuantum/`](HTTPSPostQuantum/)   | [`L4-Transport/HTTPSPostQuantum`](../L4-Transport/HTTPSPostQuantum/README.md)       | HTTPS on TCP port 443 with the X25519MLKEM768 hybrid key exchange        |
+| [`PostQuantumSigner/`](PostQuantumSigner/) | [`L7-Application/PostQuantumSigner`](../L7-Application/PostQuantumSigner/README.md) | HTTP on TCP port 80, ML-DSA-65 and SLH-DSA-SHA2-128f sign and verify     |
+| [`SSHSftp/`](SSHSftp/)                     | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                             | SFTP and SCP over SSH on TCP port 22, RAM store                          |
+| [`SSHReverseTunnel/`](SSHReverseTunnel/)   | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md)           | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
+| [`EdgeCache/`](EdgeCache/)                 | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)             | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
+| [`OpcUa/`](OpcUa/)                         | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)                         | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -93,6 +94,15 @@ openssl x509 -inform DER -in cert.der -out cert.pem
 PROTOCORE_TLS_CERT=cert.der PROTOCORE_TLS_SEED=seed.bin build/host/HTTPSPostQuantum/HTTPSPostQuantum pctap0
 curl -v --cacert cert.pem --curves X25519MLKEM768 https://10.77.0.2/
 openssl s_client -connect 10.77.0.2:443 -CAfile cert.pem -groups X25519MLKEM768
+```
+
+`PostQuantumSigner` signs and verifies on port 80 with ML-DSA-65 and SLH-DSA-SHA2-128f. It draws the seeds of its keys
+at each start. The routes and the OpenSSL commands that check its signatures are in the
+[README of its twin](../L7-Application/PostQuantumSigner/README.md):
+
+```sh
+curl -s http://10.77.0.2/slhdsa/pk -o slhdsa.pk
+curl -s --data-binary @message.bin http://10.77.0.2/slhdsa/sign -o message.sig
 ```
 
 For the file services, use `SSHSftp` in place of `minimal`. Then:
@@ -191,6 +201,10 @@ For `HTTPSPostQuantum` it makes an Ed25519 key and a certificate for 10.77.0.2 u
 to the example. Then curl and `openssl s_client` fetch the page on X25519MLKEM768, and verify the certificate. A client
 that offers the hybrid with a share for X25519 only must get one HelloRetryRequest for X25519MLKEM768 (RFC 8446
 sec 4.1.4). A client with X25519 only must get X25519.
+
+For `PostQuantumSigner` it makes an OpenSSL key of each set under `build/host_signer`. OpenSSL must verify the
+signature of the example, and the example must verify the signature of OpenSSL. A signature with one bit changed
+must get 403, and a body with no room for a signature must get 400.
 
 For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
 OpenSSH clients and compares each byte.

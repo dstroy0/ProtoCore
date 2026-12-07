@@ -4,7 +4,6 @@
 # file moves, since a moved file starts again at zero under its new name.
 CMakeLists.txt	19
 cmake/ProtoCoreModule.cmake	30
-cmake/ProtoCoreOptions.cmake	10
 cmake/ProtoCoreSuite.cmake	19
 docs/ARCHITECTURE.md	31
 docs/AUDIT.md	1
