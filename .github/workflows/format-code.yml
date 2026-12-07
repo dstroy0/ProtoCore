@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: true # include/MMgr: the src filters of the test matrix name files in it
+          fetch-depth: 0 # full history: the coverage_xml guard reads the tree of the last commit of test/coverage.xml
 
       - name: Install Clang-Format 22
         run: |
