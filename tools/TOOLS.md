@@ -72,8 +72,8 @@ function. Thus the column is a floor, and not a ceiling.
 | format the whole tree                            | `tools/harness.py ci fmt` (`--check` to report only)               |
 | see the branches with no coverage, per file      | `tools/harness.py ci cov map --cov <report>`                       |
 | plan coverage work that will not collide         | `tools/harness.py ci cov plan`                                     |
-| run coverage over a few envs                     | `tools/harness.py ci cov run --env ...`                            |
-| rebuild the coverage baseline from scratch       | `tools/harness.py ci cov base`                                     |
+| run coverage over a few envs                     | `test/harness.py run --coverage --coverage-out <report> <env> ...` |
+| rebuild the coverage report of the whole matrix  | `test/harness.py run --coverage`                                   |
 | compile every Arduino example for real           | `tools/harness.py ci check examples`                               |
 | read a whole file at image density               | `tools/harness.py view png`                                        |
 | move line ranges from one file into another      | `tools/harness.py edit move --dry-run`                             |
@@ -104,6 +104,8 @@ The entry point, the root finder, and the two measurements that belong to no fam
 | `harness.py`           |   | `--all --check`                                                         | bash, git     |
 | `include_footprint.py` |   | `--check --issues --json --per-file --src`                              |               |
 | `pid_tune.py`          |   | `--autotune --kd --ki --kp --na --nb --out-max --out-min --png --sweep` |               |
+| `test_findroot.py`     |   |                                                                         | python        |
+| `test_pid_tune.py`     | W |                                                                         | python        |
 
 ## ci_tooling
 
@@ -137,6 +139,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
 | `stamp_version.py`             | W | `--check --list --write`       |                              |
 | `test_check_coverage_xml.py`   |   |                                |                              |
+| `test_check_guards.py`         | W |                                | python                       |
 | `test_check_matrix_outputs.py` |   |                                |                              |
 
 `check_frame_specs.py` writes only under `--fix`. `compile_examples.sh` builds on a remote host. Every guard here is reachable as `harness.py ci check <name>`.
@@ -170,18 +173,15 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## coverage/
 
-| Script                  | W | Flags                                                         | Shells out to            |
-| ----------------------- | - | ------------------------------------------------------------- | ------------------------ |
-| `cmake_coverage.py`     |   | `--cc --envs --jobs --report-only`                            | cmake, gcovr, python     |
-| `covbase.py`            |   | `--build-dir --only --out --reports-dir --resume`             |                          |
-| `covmap.py`             |   | `--cov --limit --summary`                                     |                          |
-| `covplan.py`            | W | `--cov --json`                                                |                          |
-| `covrun.py`             |   | `--build-dir --env --jobs --keep-reports --reports-dir --src` | pio, python, python3     |
-| `dedupe_sonar_cov.py`   | W |                                                               |                          |
-| `gen_coverage.sh`       | W |                                                               | gcovr, pio, python3, sed |
-| `test_kept_coverage.py` | W |                                                               |                          |
+| Script                  | W | Flags                              | Shells out to        |
+| ----------------------- | - | ---------------------------------- | -------------------- |
+| `cmake_coverage.py`     |   | `--cc --envs --jobs --report-only` | cmake, gcovr, python |
+| `covmap.py`             |   | `--cov --limit --summary`          |                      |
+| `covplan.py`            | W | `--cov --json`                     |                      |
+| `dedupe_sonar_cov.py`   | W |                                    |                      |
+| `test_kept_coverage.py` | W |                                    |                      |
 
-`covrun.py` is the inner loop over a few envs; `covbase.py` is the full-matrix rebuild. Reachable as `harness.py ci cov <name>`.
+`test/harness.py run --coverage` writes the coverage report, for named envs or for the whole matrix. covmap, covplan and dedupe_sonar_cov read a report. Reachable as `harness.py ci cov <name>`.
 
 ## lib/ - imported, never run
 
@@ -201,6 +201,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_compiledb.sh`          | W |                     | cmake, python3, sed |
 | `merge_compiledb.py`        | W | `--baseline --root` |                     |
 | `python_coverage.py`        |   |                     | python              |
+| `test_sonar_scripts.py`     | W |                     | python              |
 | `trim_coverage.py`          | W |                     |                     |
 
 ## assets/
@@ -239,7 +240,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_ssh_rsa_vectors.py`     | W |                                             |               |
 | `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
 | `gen_tls_record_kat.py`      |   |                                             |               |
-| `test_gen_crypto_vectors.py` |   |                                             |               |
+| `test_gen_crypto_vectors.py` | W |                                             | python        |
 
 ## dev_env/ - the conversion tools and the readers
 
@@ -248,6 +249,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `build_envs.sh`       |   |                                                                                                                          | pio             |
 | `capsweep.py`         |   | `--quiet`                                                                                                                |                 |
 | `codemask.py`         |   |                                                                                                                          |                 |
+| `codemask_test.py`    |   |                                                                                                                          |                 |
 | `commit.py`           |   | `--amend --dry --no-signoff`                                                                                             | git             |
 | `funnel.py`           |   |                                                                                                                          |                 |
 | `funnel_test.py`      |   |                                                                                                                          |                 |

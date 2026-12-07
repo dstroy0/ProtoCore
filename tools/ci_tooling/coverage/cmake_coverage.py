@@ -3,26 +3,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Coverage from the CMake build: configure instrumented, run ctest, gcovr, union.
 
-The suite is built and run by CMake - `ctest --test-dir build/native` is what turns 441 tests green.
-Coverage used to come from somewhere else entirely: `pio run` per env into .pio_cov, which has not
-linked for some time (about 1,079 undefined references across the matrix, on a clean tree). So the
-measured build and the tested build were two different builds, and only one of them worked.
+CMake builds and runs the suite, and this script measures that same build.
 
-This measures the one that works.
-
+docs-check: quoting
     cmake -S test -B build/cov  -DCMAKE_C_FLAGS="--coverage -O0 -fprofile-update=atomic"
     ctest --test-dir build/cov
     gcovr per env directory -> coverage_reports/<env>.json
     gcovr --add-tracefile   -> test/coverage.xml   (SonarQube generic)
+docs-check: end quoting
 
-Per env and not one pass over the whole tree, for the reason gen_coverage.sh already gives: a
-single gcovr over every env's objects cannot tell which env exercised which line, and one env that
-aborts takes the whole report with it. A union of per-env tracefiles loses only the env that failed.
+The script runs gcovr one time for each env, and not one time over the whole tree. One gcovr over the
+objects of each env cannot tell which env ran which line. Also, one env that stops takes the whole report
+with it. A union of the tracefiles of each env loses only the env that failed.
 
+docs-check: quoting
 Usage:
     python -m tools.ci_tooling.coverage.cmake_coverage                # configure, build, run, report
     python -m tools.ci_tooling.coverage.cmake_coverage --report-only  # gcovr over an existing build
     python -m tools.ci_tooling.coverage.cmake_coverage --envs native_mnt native_arena
+docs-check: end quoting
 """
 
 import argparse
@@ -40,7 +39,7 @@ BUILD = os.path.join(ROOT, "build", "cov")
 REPORTS = os.path.join(ROOT, "coverage_reports")
 OUT = os.path.join(ROOT, "test", "coverage.xml")
 
-# gcov and ThreadSanitizer do not mix: tsan replaces the runtime the counters are written by.
+# gcov and ThreadSanitizer do not mix: tsan replaces the runtime that writes the counters.
 SKIP = {"native_tsan"}
 
 
@@ -59,10 +58,9 @@ def configure(cc):
         "-G",
         "Ninja",
         "-DCMAKE_BUILD_TYPE=Debug",
-        # -O0 so a line maps to the statement that wrote it. At -O1 the optimiser folds and moves
-        # code, and a report against folded lines says a branch was never taken when it no longer
-        # exists as a branch.
-        # An atomic counter update keeps the counts of threaded tests, which gcovr reads as negative otherwise.
+        # -O0 maps each line to its statement. At -O1 the optimizer folds and moves code. A report
+        # over folded lines then shows a branch with no run, where the branch no longer exists.
+        # An atomic update keeps the counts of threaded tests. Without it, gcovr reads some counts as negative.
         "-DCMAKE_C_FLAGS=--coverage -O0 -fprofile-update=atomic",
         "-DCMAKE_EXE_LINKER_FLAGS=--coverage",
     ]
@@ -111,7 +109,7 @@ def main():
             sys.exit("configure failed for %s" % BUILD)
         if run(["cmake", "--build", BUILD, "-j", a.jobs, "--", "-k", "0"]).returncode != 0:
             print("build reported failures; measuring what did build", file=sys.stderr)
-        # Tests may fail; their counters are still written and still worth reporting.
+        # A test can fail. Its counters still go to disk, and the report still uses them.
         run(["ctest", "--test-dir", BUILD, "-j", a.jobs, "--output-on-failure"], stdout=subprocess.DEVNULL)
 
     os.makedirs(REPORTS, exist_ok=True)
@@ -134,15 +132,13 @@ def main():
     if not ok:
         sys.exit("no tracefiles; nothing to union")
 
-    # --merge-mode-functions=separate is required, not a preference: without it gcovr 8.6 exits 64
-    # and writes nothing at all.
+    # The union needs --merge-mode-functions=separate. Without it, gcovr stops with status 64 and
+    # writes no report.
     #
-    # 107 names under src/ are defined twice in one file, under opposite arms of a conditional -
-    # sha256_block at 102 and 148, blk_enc, ecdsa_hw_on/off, and the rest of the hardware-accelerated
-    # against software-fallback pairs. That is deliberate, and the matrix runs both arms on purpose:
-    # native_sha256_kat and native_sha256_kat_hw are the same suite over the two implementations. So
-    # the union sees one name at two line numbers and the default merge mode refuses it. `separate`
-    # keeps them apart, which is what they are - two functions, not one measured twice.
+    # Some names under src/ have two definitions in one file, under the two arms of a conditional.
+    # Examples are the pairs of a hardware path and a software path, such as sha256_block. The matrix
+    # runs both arms. Thus the union sees one name at two line numbers, and the default merge mode
+    # refuses it. The `separate` mode keeps the two functions apart.
     r = run(
         [
             "gcovr",
