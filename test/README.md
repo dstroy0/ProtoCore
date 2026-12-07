@@ -746,7 +746,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5984 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6003 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -16482,9 +16482,11 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     <summary><b>test_browse_respects_the_caller_bound</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(3, n);`
-      * `Assert not null (few[i].browse_name)`
-      * `TEST_ASSERT_EQUAL_INT32(0, em77_browse(Euromap77V.ns, info, one, 0u));`
+      * `TEST_ASSERT_EQUAL_INT32(8, browse(Euromap77V.ns, info));`
+      * `TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &middle));`
+      * `Assert equal string (g_refs[3u + i].browse_name, few[i].browse_name)`
+      * `TEST_ASSERT_EQUAL_UINT32(g_refs[3u + i].target_id, few[i].target_id);`
+      * `TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &empty));`
       * `Assert null (one[0].browse_name)`
   </details>
 
@@ -38755,7 +38757,7 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_opcua (25 tests)</b></summary>
+<summary><b>test_opcua (31 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_part6_builtin_type_encodings</b> &mdash; <i>Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first.</i></summary>
@@ -39167,9 +39169,120 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
       * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_REQ, req.msg.type_id);`
       * `TEST_ASSERT_EQUAL_UINT32(2u, req.total);`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, req.requested_max);`
       * `TEST_ASSERT_EQUAL_UINT32(85u, req.items[0].id);`
       * `TEST_ASSERT_EQUAL_UINT32(86u, req.items[1].id);`
-      * `Assert equal uint (0u, protocore_opcua_build_browse_response(&req, browse_handler, 1, 0, out, 24))`
+      * `TEST_ASSERT_EQUAL_INT32(2, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NODE_ID_UNKNOWN, seen[1].status);`
+      * `TEST_ASSERT_EQUAL_INT32(0, seen[1].count);`
+      * `Assert equal uint (0u, protocore_opcua_build_browse_response(&req, browse_handler, &points, 1, 0, out, 24))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_window_keeps_its_range</b></summary>
+
+    * **Assertions**:
+      * `Assert null (protocore_opcua_browse_entry(&window, 0u))`
+      * `Assert null (protocore_opcua_browse_entry(&window, 1u))`
+      * `Assert equal ptr (&entries[0], protocore_opcua_browse_entry(&window, 2u))`
+      * `Assert equal ptr (&entries[2], protocore_opcua_browse_entry(&window, 4u))`
+      * `Assert null (protocore_opcua_browse_entry(&window, 5u))`
+      * `Assert null (protocore_opcua_browse_entry(&empty, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_next_continues_a_long_list</b> &mdash; <i>the last part freed the point: the same ContinuationPoint is now invalid</i></summary>
+
+    * **Objective**: the last part freed the point: the same ContinuationPoint is now invalid
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);`
+      * `Assert not equal (0u, seen[0].token)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, g_window_first[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_capacity[0]);`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_NEXT_REQ, next.msg.type_id);`
+      * `Assert false (next.release)`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, next.count);`
+      * `TEST_ASSERT_EQUAL_UINT32(token, next.token[0]);`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_first[1]);`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_keeps_the_requested_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);`
+      * `Assert not equal (0u, token)`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `Assert true (seen[0].token != token)`
+      * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_next_releases_and_refuses_points</b> &mdash; <i>the release freed the point</i></summary>
+
+    * **Objective**: the release freed the point
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `Assert true (next.release)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, next.token[2]);`
+      * `TEST_ASSERT_EQUAL_INT32(3, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
+      * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[1].status);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[2].status);`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_without_a_free_point_is_refused</b> &mdash; <i>a response that does not fit takes no point</i></summary>
+
+    * **Objective**: a response that does not fit takes no point
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);`
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);`
+      * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
+      * `TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);`
+      * `Assert equal uint (0u, protocore_opcua_build_browse_response(&req, browse_handler, &fresh, 52, 0, out, 64))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, fresh.point[k].token);`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);`
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_next_request_short_body</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `Assert false (protocore_opcua_parse_browse_next(g_msg, cut, &next))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48091,14 +48204,14 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     <summary><b>test_objects_folder_organizes_the_motion_device_system</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(1, robotics_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_REFTYPE_ORGANIZES, g_ref[0].ref_type_id);`
       * `Assert true (g_ref[0].is_forward)`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_TYPEDEF_BASE_OBJECT, g_ref[0].type_def_id);`
       * `TEST_ASSERT_EQUAL_UINT16(model_ns(), g_ref[0].target_ns);`
       * `Assert equal string ("Cell-1", g_ref[0].browse_name)`
-      * `TEST_ASSERT_EQUAL_INT32(1, robotics_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `Assert equal string ("MotionDeviceSystem", g_ref[0].browse_name)`
   </details>
 
@@ -48127,9 +48240,9 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_motion_device_identity</b> &mdash; <i>MotionDeviceType reaches every nameplate leaf by HasProperty (46) to a PropertyType (68) node, per Opc.Ua.Robotics.NodeSet2.xml.</i></summary>
+    <summary><b>test_motion_device_identity</b> &mdash; <i>MotionDeviceType reaches each nameplate leaf by HasProperty (46) to a PropertyType (68) node, as Opc.Ua.Robotics.NodeSet2.xml gives it.</i></summary>
 
-    * **Objective**: MotionDeviceType reaches every nameplate leaf by HasProperty (46) to a PropertyType (68) node, per Opc.Ua.Robotics.NodeSet2.xml.
+    * **Objective**: MotionDeviceType reaches each nameplate leaf by HasProperty (46) to a PropertyType (68) node, as Opc.Ua.Robotics.NodeSet2.xml gives it.
     * **Assertions**:
       * `Assert equal string (NAMES[i], g_ref[i].browse_name)`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_VARIABLE, g_ref[i].node_class);`
@@ -48190,7 +48303,7 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     * **Assertions**:
       * `Assert true (robotics_read(model_ns(), axis3 + 1u, OPCUA_ATTR_VALUE, &v))`
       * `Assert false (robotics_read(model_ns(), axis4 + 1u, OPCUA_ATTR_VALUE, &v))`
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), axis4, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), axis4, g_ref, REF_MAX));`
       * `Assert false (robotics_read(model_ns(), axis3 + 5u, OPCUA_ATTR_VALUE, &v))`
   </details>
 
@@ -48247,17 +48360,17 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
       * `Assert false (robotics_read(model_ns(), r, OPCUA_ATTR_VALUE, &v))`
       * `Assert false (robotics_read((uint16_t)(model_ns() + 1), manufacturer, OPCUA_ATTR_VALUE, &v))`
       * `Assert false (robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE + 1u, &v))`
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), manufacturer, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), 1u, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse((uint16_t)(model_ns() + 1), r, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), manufacturer, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), r, g_ref, REF_MAX));`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_nothing_is_served_before_bind</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(0, 85, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, robotics_browse(model_ns(), r, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), r, g_ref, REF_MAX));`
       * `Assert false (robotics_read(model_ns(), manufacturer, OPCUA_ATTR_VALUE, &v))`
   </details>
 
@@ -48265,10 +48378,15 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     <summary><b>test_browse_respects_the_reference_cap</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(2, robotics_browse(model_ns(), r, g_ref, 2));`
+      * `TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &front));`
       * `Assert equal string ("MotionDevices", g_ref[0].browse_name)`
       * `Assert equal string ("Controllers", g_ref[1].browse_name)`
-      * `TEST_ASSERT_EQUAL_INT32(0, robotics_browse(model_ns(), r, g_ref, 0));`
+      * `Assert null (g_ref[2].browse_name)`
+      * `TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &back));`
+      * `Assert equal string ("SafetyStates", g_ref[0].browse_name)`
+      * `Assert equal string ("Controllers", g_ref[1].browse_name)`
+      * `TEST_ASSERT_EQUAL_INT32(3, robotics_browse(model_ns(), r, &empty));`
+      * `Assert null (g_ref[0].browse_name)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -60706,7 +60824,7 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg (24 tests)</b></summary>
+<summary><b>test_tls13_msg (34 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8448_server_hello_bytes</b></summary>
@@ -60928,6 +61046,100 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_refuses_a_body_that_ends_in_a_field</b></summary>
+
+    * **Assertions**:
+      * `Assert false (server_hello_parses(g_sh, n))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_refuses_bad_legacy_fields</b></summary>
+
+    * **Assertions**:
+      * `Assert true (server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)))`
+      * `Assert false (server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)))`
+      * `Assert false (server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_refuses_an_extension_past_its_block</b></summary>
+
+    * **Assertions**:
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EXTS, sizeof(EXTS))))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_refuses_a_bad_key_share</b></summary>
+
+    * **Assertions**:
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))))`
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, LONGER, sizeof(LONGER))))`
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_refuses_a_bad_cookie</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, SHORT, sizeof(SHORT))))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_server_hello_parse_reads_the_connection_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Tls13MsgV.ok)`
+      * `Assert true (sh.has_conn_id)`
+      * `Assert equal uint (2u, sh.conn_id_len)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xc1, sh.conn_id[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xd2, sh.conn_id[1]);`
+      * `Assert true (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))))`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_client_hello_parse_refuses_a_body_that_ends_in_a_field</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (Tls13MsgV.ok, "a ClientHello cut inside a field was accepted")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_client_hello_parse_refuses_extensions_that_do_not_end_the_body</b> &mdash; <i>legacy_session_id of 32 octets, in a body that ends 10 octets into it.</i></summary>
+
+    * **Objective**: legacy_session_id of 32 octets, in a body that ends 10 octets into it.
+    * **Assertions**:
+      * `Assert false message (Tls13MsgV.ok, "the last extension ran past the extensions block")`
+      * `Assert false message (Tls13MsgV.ok, "the extensions block ran past the body")`
+      * `Assert false message (Tls13MsgV.ok, "a session ID past the body was accepted")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_certificate_parse_refuses_a_body_that_ends_in_a_field</b> &mdash; <i>A certificate_request_context longer than the body, and a first CertificateEntry of length 0.</i></summary>
+
+    * **Objective**: A certificate_request_context longer than the body, and a first CertificateEntry of length 0.
+    * **Assertions**:
+      * `Assert not equal (0u, len)`
+      * `Assert false message (Tls13MsgV.ok, "a Certificate cut inside a field was accepted")`
+      * `Assert false (Tls13MsgV.ok)`
+      * `Assert false (Tls13MsgV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_cert_verify_parse_refuses_a_bad_signature_length</b> &mdash; <i>SignatureScheme ed25519 (0x0807), and a signature of 3 octets.</i></summary>
+
+    * **Objective**: SignatureScheme ed25519 (0x0807), and a signature of 3 octets.
+    * **Assertions**:
+      * `Assert true (Tls13MsgV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0807, scheme);`
+      * `Assert equal uint (3u, sig_len)`
+      * `Assert false (Tls13MsgV.ok)`
+      * `Assert false (Tls13MsgV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_hello_retry_request_parses_as_a_server_hello</b></summary>
 
     * **Assertions**:
@@ -61086,7 +61298,7 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (19 tests)</b></summary>
+<summary><b>test_tls_conn (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -61322,6 +61534,38 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     * **Assertions**:
       * `Assert false message (run_handshake(&cli, &srv), "a CertificateVerify under the wrong key was accepted")`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, TlsConnectionV.u8);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_selects_a_protocol_that_the_client_offers</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (run_handshake(&cli, &srv), "the handshake with ALPN did not complete")`
+      * `Assert true (server_established())`
+      * `Assert equal ptr (SERVER_ALPN[1], g_conn.alpn)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_shared_protocol_is_no_application_protocol</b> &mdash; <i>The ClientHello is one record.</i></summary>
+
+    * **Objective**: The ClientHello is one record.
+    * **Assertions**:
+      * `Assert true (TlsConnectionV.ok)`
+      * `Assert true (TlsConnectionV.ok)`
+      * `Assert not equal (0u, ch)`
+      * `Assert less than int (0, TlsConnectionV.i32)`
+      * `TEST_ASSERT_EQUAL_UINT8(120u, server_alert());`
+      * `Assert false (server_established())`
+      * `Assert null (g_conn.alpn)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_without_alpn_ignores_the_offer</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (run_handshake(&cli, &srv), "the handshake did not complete")`
+      * `Assert true (server_established())`
+      * `Assert null (g_conn.alpn)`
   </details>
 
 </details>
@@ -64019,14 +64263,14 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
 
     * **Objective**: an unnamed machine still browses, under the type's own name
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_REFTYPE_ORGANIZES, g_ref[0].ref_type_id);`
       * `Assert true (g_ref[0].is_forward)`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[0].node_class);`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_TYPEDEF_BASE_OBJECT, g_ref[0].type_def_id);`
       * `Assert equal string ("VMC-1", g_ref[0].browse_name)`
       * `TEST_ASSERT_EQUAL_UINT16(model_ns(), g_ref[0].target_ns);`
-      * `TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `Assert equal string ("MachineTool", g_ref[0].browse_name)`
   </details>
 
@@ -64035,7 +64279,7 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
 
     * **Objective**: Identification is an add-in (Part 3), and Machinery and MachineTool both attach it as an add-in; the other three are components.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `Assert equal string ("Identification", g_ref[0].browse_name)`
       * `Assert equal string ("Monitoring", g_ref[1].browse_name)`
       * `Assert equal string ("Production", g_ref[2].browse_name)`
@@ -64062,9 +64306,9 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_monitoring_sub_objects</b> &mdash; <i>Monitoring/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)</i></summary>
+    <summary><b>test_monitoring_sub_objects</b> &mdash; <i>`Monitoring`/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)</i></summary>
 
-    * **Objective**: Monitoring/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)
+    * **Objective**: `Monitoring`/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)
     * **Assertions**:
       * `Assert equal string (NAMES[i], g_ref[i].browse_name)`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, g_ref[i].node_class);`
@@ -64135,17 +64379,17 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
       * `Assert false (umati_read(model_ns(), root, OPCUA_ATTR_VALUE, &v))`
       * `Assert false (umati_read((uint16_t)(model_ns() + 1), root + 101u, OPCUA_ATTR_VALUE, &v))`
       * `Assert false (umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE + 1u, &v))`
-      * `TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), root + 101u, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), 1u, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, umati_browse((uint16_t)(model_ns() + 1), root, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root + 101u, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), 1u, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first((uint16_t)(model_ns() + 1), root, g_ref, REF_MAX));`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_nothing_is_served_before_bind</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(-1, umati_browse(0, 85, g_ref, REF_MAX));`
-      * `TEST_ASSERT_EQUAL_INT32(-1, umati_browse(model_ns(), root, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(-1, browse_first(model_ns(), root, g_ref, REF_MAX));`
       * `Assert false (umati_read(model_ns(), root + 101u, OPCUA_ATTR_VALUE, &v))`
   </details>
 
@@ -64153,18 +64397,23 @@ A full directory of all **5984 test cases**, in **367** test suite directories. 
     <summary><b>test_browse_respects_the_reference_cap</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(2, umati_browse(model_ns(), root, g_ref, 2));`
+      * `TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &front));`
       * `Assert equal string ("Identification", g_ref[0].browse_name)`
       * `Assert equal string ("Monitoring", g_ref[1].browse_name)`
-      * `TEST_ASSERT_EQUAL_INT32(0, umati_browse(model_ns(), root, g_ref, 0));`
+      * `Assert null (g_ref[2].browse_name)`
+      * `TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &back));`
+      * `Assert equal string ("Production", g_ref[0].browse_name)`
+      * `Assert equal string ("Notification", g_ref[1].browse_name)`
+      * `TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &empty));`
+      * `Assert null (g_ref[0].browse_name)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_every_reference_resolves</b> &mdash; <i>6 Identification + 2 Monitoring/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22</i></summary>
+    <summary><b>test_every_reference_resolves</b> &mdash; <i>6 Identification + 2 `Monitoring`/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22</i></summary>
 
-    * **Objective**: 6 Identification + 2 Monitoring/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22
+    * **Objective**: 6 Identification + 2 `Monitoring`/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(1, umati_browse(0, 85, g_ref, REF_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(1, browse_first(0, 85, g_ref, REF_MAX));`
       * `Assert true (n > 0)`
       * `Assert true message (umati_read(model_ns(), kids[i].target_id, OPCUA_ATTR_VALUE, &v)`
       * `Assert true (tail < 64)`
