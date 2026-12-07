@@ -133,8 +133,6 @@ BASELINE_ARGS = {
 BASELINE_DEFAULT = ["owned_context", "src_banned"]
 
 COV = {
-    "run": "coverage.covrun",
-    "base": "coverage.covbase",
     "map": "coverage.covmap",
     "plan": "coverage.covplan",
     "dedupe": "coverage.dedupe_sonar_cov",

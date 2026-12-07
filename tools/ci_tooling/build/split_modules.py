@@ -37,7 +37,7 @@ SRC = os.path.join(ROOT, "src")
 
 # Where a source filter or an include may name a moved file.
 SCAN_EXT = (".c", ".h", ".cpp", ".ino", ".json", ".ini", ".py", ".md", ".yml", ".yaml", ".txt")
-SKIP_DIRS = {".git", ".pio", ".pio_base", ".pio_cov", "build", "__pycache__", ".cache", ".cov_base"}
+SKIP_DIRS = {".git", ".pio", ".pio_cov", "build", "__pycache__", ".cache"}
 
 
 def rel(p, base=ROOT):

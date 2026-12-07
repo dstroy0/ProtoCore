@@ -49,24 +49,21 @@ that is too slow, a single build with all features is faster, but slightly less 
 
 SonarCloud does not run the tests. It only shows the coverage from a report that you import. Thus without
 a report, it shows **0%**.
-[`tools/ci_tooling/coverage/gen_coverage.sh`](../tools/ci_tooling/coverage/gen_coverage.sh) builds and runs
-the native Unity test environments with gcov instrumentation (`-fprofile-arcs -ftest-coverage -lgcov`, into
-a separate `.pio_cov` build directory).
+`python test/harness.py run --coverage` builds and runs the native Unity test environments with gcov
+instrumentation (`--coverage`, into a separate `.pio_cov` build directory).
 
 It writes **one gcovr `tracefile` for each environment**. Then it combines them with
-`gcovr --add-tracefile` into `coverage.xml` (the generic coverage format of SonarQube, for `src/` only).
-The split by environment is necessary. In a single pass, gcov cannot combine **the same source, compiled
-with different `-D` flags**, across environments, and it stops with a worker exception.
+`gcovr --add-tracefile` into `test/coverage.xml` (the generic coverage format of SonarQube, for `src/`
+only). The split by environment is necessary. In a single pass, gcov cannot combine **the same source,
+compiled with different `-D` flags**, across environments, and it stops with a worker exception.
 
-Thus gcovr reads each environment from its own build directory, and the script combines the reports after
+Thus gcovr reads each environment from its own build directory, and the harness combines the reports after
 that. A line has coverage if it has coverage in one environment. The scan reads the result through
-`sonar.coverageReportPaths=coverage.xml`.
+`sonar.coverageReportPaths=test/coverage.xml`.
 
-Git ignores `coverage.xml`, `coverage_reports/` and `.pio_cov`, and the CI job makes them again. Run it
-locally with `bash tools/ci_tooling/coverage/gen_coverage.sh`, or give a subset of environment names as
-arguments. The coverage run does not include the ThreadSanitizer environment, because tsan and gcov do not
-work together. The step makes the CI job approximately two times longer, because it runs each test
-environment on top of the build of the compilation database.
+Git tracks `test/coverage.xml`, and the Test & Analyze workflow writes it again when it runs the whole matrix.
+Git ignores `coverage_reports/` and `.pio_cov`. To measure a subset, give environment names and a report
+path: `python test/harness.py run --coverage --coverage-out build/part.xml native_x native_y`.
 
 SonarCloud reports ~68% line coverage. That is lower than the ~84% of gcovr over the files of the native
 build. The reason is that SonarCloud also counts the files for the ESP32 or the platform only, which the

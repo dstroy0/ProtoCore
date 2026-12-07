@@ -1109,8 +1109,8 @@ DIRS = [
         "tools/ci_tooling/coverage",
         "coverage/",
         "",
-        "`covrun.py` is the inner loop over a few envs; `covbase.py` is the full-matrix rebuild. "
-        "Reachable as `harness.py ci cov <name>`.",
+        "`test/harness.py run --coverage` writes the coverage report, for named envs or for the whole matrix. "
+        "covmap, covplan and dedupe_sonar_cov read a report. Reachable as `harness.py ci cov <name>`.",
     ),
     ("tools/ci_tooling/lib", "lib/ - imported, never run", "", ""),
     ("tools/ci_tooling/sonar", "sonar/", "", ""),
