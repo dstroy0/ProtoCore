@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`9d37c5a`](https://github.com/dstroy0/ProtoCore/commit/9d37c5afd9f9772dc7c6961aba125373603ded27))
+- update CHANGELOG.md [skip ci] ([`0be1b16`](https://github.com/dstroy0/ProtoCore/commit/0be1b16e593c997aadda24dfde6cdb8076b061e8))
 - update test report + coverage [skip ci] ([`5bf30ad`](https://github.com/dstroy0/ProtoCore/commit/5bf30ad20423f22ec57dec39be24ab3f55452609))
 - update CHANGELOG.md [skip ci] ([`427d8eb`](https://github.com/dstroy0/ProtoCore/commit/427d8eb02215ac8369f43b1bed1e7376d0688496))
 - update test report + coverage [skip ci] ([`b31e57a`](https://github.com/dstroy0/ProtoCore/commit/b31e57a7e87e2e7b3a2282bd65515c12612933de))
@@ -567,6 +569,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The ESP32 build and the READMEs give PlatformIO the sources beside a sketch, as the Arduino IDE builds them. ([`bfae2c8`](https://github.com/dstroy0/ProtoCore/commit/bfae2c858fd2109cdf37ff2afafc66696cc15633))
+- A TPM 2.0 driver on SPI and I2C signs with an ML-DSA key in the TPM, and a model of the part tests it. ([`98db3f2`](https://github.com/dstroy0/ProtoCore/commit/98db3f24ba72f60343152a6c66bff91b768899fa))
+- The ESP32 profile gives LMS, XMSS, SLH-DSA and HMAC-DRBG their hashes, and the hook and the Feature Tables job keep it current. ([`c3a6440`](https://github.com/dstroy0/ProtoCore/commit/c3a6440450a9174049bef9f489348cce464da568))
 - The SSHPostQuantum sketch names the fields of each wipe of its seed in the order of MemoriaCfg, as C++ asks. ([`d51368e`](https://github.com/dstroy0/ProtoCore/commit/d51368eaa3df91c4143c73676f1738c75aec5f29))
 - The GraphQL number parse stops the exponent loop at the clamp, and so it has three levels of blocks at most. ([`5fa4374`](https://github.com/dstroy0/ProtoCore/commit/5fa43743f9ded1eec3400c9b846e5b257ece0c84))
 - An update check verifies an image with HSS and XMSS under fixed keys of published vectors, as a host and an Arduino example. ([`3d66ecf`](https://github.com/dstroy0/ProtoCore/commit/3d66ecf05891eab22579ae6bfc5a782a48d1df69))
@@ -1141,6 +1146,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6d0c0e6`](https://github.com/dstroy0/ProtoCore/commit/6d0c0e6ea9277b53e6367c034dbd1758eb0b80f5))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`71f69a6`](https://github.com/dstroy0/ProtoCore/commit/71f69a6b725cb9dc8025c3b1d7e87fce4c4d57b8))
 - update the ESP32 build footprint table [skip ci] ([`29bfde6`](https://github.com/dstroy0/ProtoCore/commit/29bfde65fedf817b9c2729ba208685491d231b6c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`9c8939b`](https://github.com/dstroy0/ProtoCore/commit/9c8939b210e81bd7e7e2146582426ffaf9fb98ad))
 - update the ESP32 build footprint table [skip ci] ([`63e2b26`](https://github.com/dstroy0/ProtoCore/commit/63e2b26cc3251118e15ee3d39fa5b9221b3fd00a))
