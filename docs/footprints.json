@@ -815,7 +815,7 @@
     "example": "L7-Application/NtpServer",
     "flags": "-DPROTOCORE_ENABLE_NTP_SERVER=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 853392,
+    "flash_bytes": 853408,
     "flash_capacity": 1310720,
     "ram_bytes": 55460,
     "ram_capacity": 327680
@@ -1124,7 +1124,7 @@
     "example": "L6-Presentation/SecureWebSocket",
     "flags": "-DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_TLS=1",
     "board": "esp32dev",
-    "flash_bytes": 941472,
+    "flash_bytes": 941512,
     "flash_capacity": 1310720,
     "ram_bytes": 103300,
     "ram_capacity": 327680
@@ -1133,7 +1133,7 @@
     "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32dev",
-    "flash_bytes": 965408,
+    "flash_bytes": 965456,
     "flash_capacity": 1310720,
     "ram_bytes": 93844,
     "ram_capacity": 327680
@@ -1142,7 +1142,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 992464,
+    "flash_bytes": 992512,
     "flash_capacity": 1310720,
     "ram_bytes": 122668,
     "ram_capacity": 327680
@@ -1151,7 +1151,7 @@
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1030740,
+    "flash_bytes": 1030804,
     "flash_capacity": 1310720,
     "ram_bytes": 111732,
     "ram_capacity": 327680
@@ -1223,7 +1223,7 @@
     "example": "L4-Transport/TlsResumption",
     "flags": "-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RESUMPTION=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DMAX_CONNS=4 -DPROTOCORE_TLS_ARENA_SIZE=32768",
     "board": "esp32dev",
-    "flash_bytes": 934688,
+    "flash_bytes": 934732,
     "flash_capacity": 1310720,
     "ram_bytes": 117524,
     "ram_capacity": 327680
@@ -1232,7 +1232,7 @@
     "example": "L4-Transport/HTTPS",
     "flags": "-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1",
     "board": "esp32dev",
-    "flash_bytes": 932200,
+    "flash_bytes": 932240,
     "flash_capacity": 1310720,
     "ram_bytes": 98324,
     "ram_capacity": 327680
@@ -1243,6 +1243,15 @@
     "board": "esp32dev",
     "flash_bytes": 1023904,
     "ram_bytes": 121352
+  },
+  "TLS+TLS_RPK+X509+PQC_KEX": {
+    "example": "L4-Transport/HTTPSPostQuantum",
+    "flags": "-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_X509=1 -DPROTOCORE_ENABLE_PQC_KEX=1",
+    "board": "esp32dev",
+    "flash_bytes": 943504,
+    "flash_capacity": 1310720,
+    "ram_bytes": 102532,
+    "ram_capacity": 327680
   },
   "TOTP": {
     "example": "L7-Application/Totp",
@@ -1257,9 +1266,9 @@
     "example": "L7-Application/UdpTelemetry",
     "flags": "-DPROTOCORE_ENABLE_UDP_TELEMETRY=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 844728,
+    "flash_bytes": 909489,
     "flash_capacity": 1310720,
-    "ram_bytes": 47444,
+    "ram_bytes": 50436,
     "ram_capacity": 327680
   },
   "WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE": {
@@ -1311,9 +1320,9 @@
     "example": "Peripherals/WifiSniffer",
     "flags": "-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1",
     "board": "esp32dev",
-    "flash_bytes": 747160,
+    "flash_bytes": 811821,
     "flash_capacity": 1310720,
-    "ram_bytes": 45276,
+    "ram_bytes": 48252,
     "ram_capacity": 327680
   },
   "WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP": {
