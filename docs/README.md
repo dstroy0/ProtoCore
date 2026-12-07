@@ -1943,7 +1943,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `CBOR` | `L6-Presentation/Cbor` | 883,112 | 67,324 |
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,164 | 68,676 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 883,352 | 67,380 |
-| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,396 | 67,348 |
+| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,412 | 67,348 |
 | `DIAG` | `L7-Application/Diagnostics` | 883,564 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 883,588 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 883,988 | 73,820 |
@@ -1953,7 +1953,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 887,008 | 73,004 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 887,488 | 76,260 |
-| `CSRF` | `L7-Application/Csrf` | 888,512 | 69,524 |
+| `CSRF` | `L7-Application/Csrf` | 888,496 | 69,524 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 888,948 | 67,556 |
 | `JWT` | `L6-Presentation/JWTAuth` | 889,456 | 74,716 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,920 | 79,092 |
@@ -1964,6 +1964,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+UDP` | `L7-Application/DnsResolver` | 892,864 | 76,316 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 892,960 | 75,572 |
 | `core/Sysadmin` | `Foundation/Sysadmin` | 893,248 | 67,260 |
+| `LMS+XMSS` | `L7-Application/PostQuantumUpdateCheck` | 893,276 | 90,660 |
 | `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 893,492 | 71,868 |
 | `MDNS+UDP` | `L7-Application/mDNS` | 894,576 | 77,916 |
 | `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 894,744 | 77,732 |
@@ -1982,6 +1983,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `OPCUA+UMATI` | `L7-Application/Umati` | 906,896 | 78,308 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 907,076 | 78,572 |
 | `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 907,120 | 78,324 |
+| `TPM` | `L7-Application/TpmSigner` | 919,450 | 99,272 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 919,956 | 107,372 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,018 | 73,792 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 922,791 | 78,504 |
