@@ -24,15 +24,12 @@ import re
 
 from codemask import code_mask
 
-# The module's context, with or without an initializer. Matching only the bare `static T s_x;`
-# form reported a module with an initialized context as holding no state at all, which produced a
-# conversion that left the context in BSS and carved no borrow.
-# `static SimaticCtx s_ctx;` and `static struct TlsStorage s_store;` are the same thing: the
-# module's own context. The Ns path already read both spellings, and the flat path reading only the
-# typedef'd one made a module with the struct spelling scan as holding no state at all.
+# The module's context, with or without an initializer. A context with an initializer is state, and
+# the pattern must find it. Otherwise the context stays in BSS and the module gets no borrow.
+# `static SimaticCtx s_ctx;` and `static struct TlsStorage s_store;` are both the context of the
+# module. Thus the pattern reads both spellings.
 # An ALL_CAPS token between `static` and the type is a placement attribute (PSRAM, a section), not
-# the type. Reading it as one made every context that carries one invisible here - and those are the
-# big ones, which is the whole reason a module gets a placement attribute in the first place.
+# the type. The large contexts carry these attributes. Thus the pattern must not read one as the type.
 STATIC_CTX = re.compile(
     r"^static\s+(?:(?P<attr>[A-Z_][A-Z0-9_]*)\s+)?(?P<type>(?:struct\s+)?\w+)\s+(?P<name>s_\w+)\s*"
     r"(?P<init>=[^;]*)?;\s*$",
@@ -229,8 +226,8 @@ def funnel(src, module, borrow, notes, stated=()):
 
     # A function that reaches the context needs the borrow to reach it with - and so does a
     # function that only passes the borrow on to one that does. Threading a helper puts `work` in
-    # its callers. Thus the scan repeats until no body names a `work` it was never given. One pass
-    # left the callers of a threaded helper referencing an identifier that is not there.
+    # its callers. Thus the scan repeats until no body names a `work` that it does not have. The
+    # scan stops after 64 passes.
     threaded, callbacks = [], []
     for _ in range(64):
         mask = code_mask(src)

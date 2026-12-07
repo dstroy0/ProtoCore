@@ -1,17 +1,25 @@
 """Self-test for nsmap.py: what its call pattern matches, and the two things it must not do twice.
 
-Each case here is a defect the tool showed in its first run: a dotted key met its own output on the
-next pass and was reported as an arity mismatch, and every call it had already refused was reported
-again on every restart. Thus one loop condition printed seventeen times.
+A dotted key meets its own output on the next pass, and the tool must not report it as an arity
+mismatch. A rewrite restarts the scan, and the tool must report each refused call one time only.
+The test files go in the build folder of the repository.
 """
 
+import contextlib
 import io
+import json
 import os
+import shutil
+import subprocess
 import sys
-import tempfile
 
-sys.path.insert(0, __file__.rsplit("nsmap_test.py", 1)[0])
-from nsmap import call_pattern, convert  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from nsmap import R, call_pattern, convert, main  # noqa: E402
+
+WORK = os.path.join(R, "build", "test_nsmap")
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
 
 FAIL = 0
 
@@ -27,15 +35,11 @@ def check(name, got, want):
 
 
 def run(src, spec):
-    """Convert a throwaway file and return (text, rewritten, skipped)."""
-    fd, p = tempfile.mkstemp(suffix=".c")
-    os.close(fd)
+    """Convert a file in the build folder and return (text, rewritten, skipped)."""
+    p = os.path.join(WORK, "case.c")
     io.open(p, "w", encoding="utf-8", newline="").write(src)
-    try:
-        n, skipped = convert(p, spec, dry=False)
-        return io.open(p, encoding="utf-8").read(), n, skipped
-    finally:
-        os.remove(p)
+    n, skipped = convert(p, spec, dry=False)
+    return io.open(p, encoding="utf-8").read(), n, skipped
 
 
 FLAT = {
@@ -94,6 +98,55 @@ print("convert: an argument count the map does not state is reported, not guesse
 out, n, skipped = run("void f(void)\n{\n    protocore_coap_reset(1, 2);\n}\n", FLAT)
 check("nothing was rewritten", n, 0)
 check("and it says what it saw", skipped, [(3, "takes 2 args, the map states 0")])
+
+print("convert: what is not a call")
+out, n, skipped = run("void f(void)\n{\n    other();\n}\n", FLAT)
+check("a file with no call is left alone", (n, skipped), (0, []))
+src = "void f(void)\n{\n    // protocore_coap_reset() in a comment\n    protocore_coap_reset();\n}\n"
+out, n, skipped = run(src, FLAT)
+check("a name in a comment stays, and the call converts", n, 1)
+check("the comment is the same", "// protocore_coap_reset() in a comment" in out, True)
+out, n, skipped = run("void protocore_coap_reset(void)\n{\n}\n", FLAT)
+check("a definition is reported", skipped, [(1, "definition, not a call")])
+
+print("convert: a seed comes before the arguments")
+SEEDED = {
+    "object": "Coap",
+    "ctx": "Coap.internal",
+    "entries": {"protocore_coap_count": {"entry": "count", "members": ["n.k"], "seed": {"n.mode": "1"}}},
+}
+out, n, skipped = run("void f(void)\n{\n    protocore_coap_count(4);\n}\n", SEEDED)
+check("the seed and the argument are staged", out.index("Coap.n.mode = 1;") < out.index("Coap.n.k = 4;"), True)
+check("the entry runs on the context", "Coap.count(Coap.internal);" in out, True)
+
+
+def printed(argv):
+    text = io.StringIO()
+    with contextlib.redirect_stdout(text):
+        value = main(argv)
+    return value, text.getvalue()
+
+
+print("main: the map, the files and the dry run")
+spec_path = os.path.join(WORK, "map.json")
+target = os.path.join(WORK, "main.c")
+relative = "build/test_nsmap/main.c"
+io.open(spec_path, "w", encoding="utf-8").write(json.dumps(dict(FLAT, files=[relative])))
+io.open(target, "w", encoding="utf-8", newline="").write(
+    "void f(void)\n{\n    protocore_coap_reset();\n    protocore_coap_reset(1);\n}\n"
+)
+value, out = printed([spec_path, "--dry"])
+check("the dry run returns 0", value, 0)
+check("the dry run names the file", "build/test_nsmap/main.c: 1 rewritten (DRY, nothing written)" in out, True)
+check("and the call for the hand", "BY HAND build/test_nsmap/main.c:4  takes 1 args, the map states 0" in out, True)
+check("and it writes nothing", "Coap.internal" in io.open(target, encoding="utf-8").read(), False)
+value, out = printed([spec_path, target])
+check("a real run writes the file", "Coap.internal" in io.open(target, encoding="utf-8").read(), True)
+check("and counts the rewrite", "total: 1 rewritten, 1 for hand conversion" in out, True)
+value, out = printed([])
+check("no argument prints the usage", (value, "nsmap.py <map.json>" in out), (2, True))
+script = subprocess.run([sys.executable, os.path.join(HERE, "nsmap.py")], capture_output=True, text=True)
+check("the script without an argument exits 2", script.returncode, 2)
 
 print("\nFAILURES: %d" % FAIL)
 sys.exit(1 if FAIL else 0)

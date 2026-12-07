@@ -3,7 +3,8 @@
 import sys
 
 sys.path.insert(0, __file__.rsplit("funnel_test.py", 1)[0])
-from funnel import find_context, funnel  # noqa: E402
+from codemask import code_mask  # noqa: E402
+from funnel import FUNC, _shared_body_start, _take_span, _thread, find_context, funnel, void_work_line  # noqa: E402
 
 SRC = """typedef struct
 {
@@ -62,8 +63,8 @@ check("its address is still passed bare", 'on_ws("/p", cb_hit);' in out)
 
 check("(void)work dropped where work is read", "(void)work;" not in out)
 
-# A caller that only passes the borrow on still needs one: threading a helper puts `work` into its
-# callers, and a single pass left them naming an identifier they had never been given.
+# A caller that only passes the borrow on still needs one. A helper that takes the borrow puts
+# `work` into its callers. Thus each caller up the chain must take the borrow too.
 CHAIN = (
     "typedef struct\n{\n    int n;\n} BarCtx;\n"
     "static BarCtx s_bar;\n\n"
@@ -93,8 +94,8 @@ check("initialized context is refused", any(n.startswith("REFUSED:") for n in in
 check("and the file is left alone", iout == INIT)
 
 # A vendor callback whose signature changed between SDK versions is two heads in `#if` / `#else`
-# arms over ONE body. espnow's on_recv is that shape: the borrow was declared twice, both times
-# inside the first arm. Thus the SDK-5 build had a redefinition and the older build had none.
+# arms over ONE body. espnow's on_recv has that shape. The borrow must come one time, after the
+# #endif. A borrow inside one arm is a redefinition in one build and is absent in the other.
 ARMS = """\
 typedef struct
 {
@@ -138,6 +139,50 @@ check(
 check("the span holder is not state either", find_context("static FooOwnCtx s_own;\n") is None)
 _m = find_context("static struct FooInternal s_h = {.ns = &Foo};\nstatic FooCtx s_foo;\n")
 check("a context past the handle is still the one found", _m is not None and _m.group("name") == "s_foo")
+
+print("\nthe edges of each step")
+check("no context, no change", funnel("int x;\n", "foo", "B", notes) == "int x;\n")
+check("and a note says so", notes[-1] == "no file-static context to funnel")
+
+SEEDED = "typedef struct\n{\n    int n;\n} GwCtx;\nstatic GwCtx s_gw = {.n = 3};\n\nstatic int rd(void)\n{\n    return s_gw.n;\n}\n"
+snotes = []
+sout = funnel(SEEDED, "gw", "PROTOCORE_GW_BORROW", snotes, stated=("n",))
+check("a stated default lets the move go on", "GW_CTX(work)->n" in sout and not snotes[0].startswith("REFUSED"))
+
+SPACED = (
+    "typedef struct\n{\n    int n;\n} FooCtx;\nstatic FooCtx s_foo;\n\n"
+    "static int cb(int k)\n{\n    return s_foo.n + k;\n}\n\n"
+    "static int helper(int k)\n{\n    return s_foo.n + k;\n}\n\n"
+    "void reg(void)\n{\n    hook(cb );\n    helper( /* k */ 2);\n}\n"
+)
+pnotes = []
+pout = funnel(SPACED, "foo", "PROTOCORE_FOO_BORROW", pnotes)
+check("a name before a space and a comma is a callback", "int cb(int k)" in pout)
+check("a callback that returns a value gets a note", any("cb returns int" in n for n in pnotes))
+check("a call with a comment in it takes the borrow", "helper(work,  /* k */ 2)" in pout)
+
+check("_thread leaves a file without the name", _thread("int x;\n", "gone", code_mask("int x;\n")) == "int x;\n")
+two = "static void a(void)\n{\n}\n"
+check("_take_span leaves a file without the name", _take_span(two, "gone", "foo", code_mask(two), []) == two)
+
+LONE = "#if X\nstatic void a(void)\n{\n#else\nstatic void b(void)\n{\n#endif\n    run();\n}\n"
+lf = [g for g in FUNC.finditer(LONE) if g.group("name") == "a"][0]
+check("an #else arm without the name keeps one head", _shared_body_start(LONE, lf, "a") == lf.end())
+OPEN = "#if X\nstatic void a(void)\n{\n#else\nstatic void a(void)\n{\n"
+of = [g for g in FUNC.finditer(OPEN) if g.group("name") == "a"][0]
+check("an #else arm with no #endif keeps one head", _shared_body_start(OPEN, of, "a") == of.end())
+
+check("a (void)work with code after it on the line stays", void_work_line("(void)work; x();\n") is None)
+check("the next one on a line of its own goes", void_work_line("(void)work; x();\n  (void)work;\n") == (17, 31))
+
+LINKS = 70
+CHAIN64 = "typedef struct\n{\n    int n;\n} BarCtx;\nstatic BarCtx s_bar;\n\n"
+CHAIN64 += "static int f0(int k)\n{\n    return s_bar.n + k;\n}\n"
+for link in range(1, LINKS):
+    CHAIN64 += "\nstatic int f%d(int k)\n{\n    return f%d(k);\n}\n" % (link, link - 1)
+long_out = funnel(CHAIN64, "bar", "PROTOCORE_BAR_BORROW", [])
+check("the scan stops after 64 passes", "static int f63(uint8_t *restrict work, int k)" in long_out)
+check("and a link past them keeps its head", "static int f69(int k)" in long_out)
 
 print("\nFAILURES: %d" % FAIL)
 sys.exit(1 if FAIL else 0)
