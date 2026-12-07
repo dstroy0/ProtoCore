@@ -7,18 +7,20 @@
 #   build/tessera_host/tessera_run --processors 8 --name voice_pdftotext -- \
 #       bash tools/prose/voice_pdftotext.sh D:/voice
 #
-# The text goes to build/voice/text/ and never into the tree: it is the books' text. The tree
-# retains voice.tsv, the words and their counts, which voice_count.py writes from it.
+# The text goes to build/voice/text/ and never into the tree, because it is the text of the books.
+# The tree retains voice.tsv, the words and their counts in it.
 #
-# Each title is converted from one PDF. The folder holds scans of the same lectures beside the
-# editions with a text layer, and a title counted twice would count every word in it twice. The
-# scans are left out, and so are the two excerpt volumes (Six Easy Pieces and Six Not-So-Easy
-# Pieces reprint chapters of the Lectures), the older edition of Feynman's Tips, the second version
-# of the Volume 2 PDF, and the Lost Lecture, whose text is the Goodsteins'.
+# The script converts each title from one PDF. The folder holds scans of the same lectures beside
+# the editions with a text layer. A count that reads a title twice counts each word in it twice.
+# Thus the script leaves out the scans.
 #
-# The Lectures on Computation are left out as well. Their fonts carry no map to Unicode, and every
-# extractor tried (pdftotext, pdftotext -raw, pypdf, pypdfium2) gave 34 to 40 percent of the words
-# in accented characters that are for other characters, with the characters between them misread too.
+# It also leaves out the two excerpt volumes and the older edition of Feynman's Tips. Six Easy
+# Pieces and Six Not-So-Easy Pieces reprint chapters of the Lectures. It leaves out the second
+# version of the Volume 2 PDF, and the Lost Lecture. The text of the Lost Lecture is the Goodsteins'.
+#
+# The script leaves out the Lectures on Computation too. Their fonts have no map to Unicode. Each
+# extractor (pdftotext, pdftotext -raw, pypdf, pypdfium2) gives 34 to 40 percent of the words in
+# accented characters that stand for other characters. It also reads the characters between them wrong.
 
 set -u
 
@@ -47,10 +49,12 @@ done
 [ "$missing" -eq 0 ] || exit 1
 
 # -enc UTF-8 retains the typographic quotes and the ligatures as characters. -nopgbrk leaves out the
-# form feed between pages, which would otherwise glue a page's last word to the next page's first.
-# -raw retains the text in the order the page draws it. Without it pdftotext positions the text out by
-# position and splits a word wherever the glyphs are spaced apart: in QED that gave "p hoton" and
-# "throug h", and 94.78 percent of its words were known to the other texts against 98.43 with -raw.
+# form feed between pages. Without it, the last word of a page joins the first word of the next page.
+#
+# -raw retains the text in the order that the page draws it. Without it, pdftotext puts the text in
+# the order of its position, and it splits a word where the glyphs have space between them. In QED
+# that gives "p hoton" and "throug h". With -raw, 98.43 percent of the words of QED are in the other
+# texts, and without it 94.78 percent are.
 rm -f "$OUT"/*.txt
 for title in "${TITLES[@]}"; do
     printf '%s\0' "$title"

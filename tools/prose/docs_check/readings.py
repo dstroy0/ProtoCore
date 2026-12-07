@@ -30,7 +30,6 @@ USAGE = (
     "  docs_check --show=<regex> [<root> ...]  the lines the matching findings sit on",
     "  docs_check --slack                      ratchet ceilings nothing reaches",
     "  docs_check --rate [<root> ...]          banned shapes as a rate, against the drawn bars",
-    "  docs_check --harmonics                  the voice as a rhythm spectrum, and writes its band",
     "  docs_check --sample --words N <root>    one continuous sample, and writes it with a manifest",
     "  docs_check --plain <path> ...           the prose with the mathematics taken out",
 )
@@ -169,20 +168,12 @@ def reading(argv, option_value):
         print("  --holes takes the diff to read: --holes=<path>")
         return 4
 
-    # The four instruments. Each is imported where it is asked for and never at the package root:
-    # two of them pull numpy in and one resolves the repository with git, and a scan that wanted
-    # none of that would pay for all three.
+    # The three instruments. This function imports each one only when the command line asks for it. Thus a scan
+    # that asks for none of them does not load them.
     if "--rate" in argv:
         from .rate import show_rate
 
         return show_rate(words_given(argv))
-
-    if "--harmonics" in argv:
-        from .harmonics import show_harmonics
-
-        # A reading that returns nothing would read as None here, and None is this function's way
-        # of saying run the scan instead. Every reading answers with a status.
-        return show_harmonics() or 0
 
     if "--sample" in argv:
         from .sample import show_sample

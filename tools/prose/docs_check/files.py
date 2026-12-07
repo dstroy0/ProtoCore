@@ -73,8 +73,8 @@ def checked_file(path):
 
 
 # Fetched or generated, and none of it authored here. target is what cargo writes for ui.
-# fixtures holds the positive control for machine_distance.py, written deliberately in the register
-# being detected. Repairing it deletes the only sample of the thing.
+# fixtures holds a page written deliberately in the machine register. Repairing it deletes the only
+# sample of the thing.
 #
 # A directory holding its own `.git` is the root of another checkout: a linked worktree, which is a
 # full copy of this tree, or a repository nested in it. Neither is read. A repository with N linked

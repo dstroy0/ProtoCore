@@ -11,8 +11,8 @@ from .locale import LOCALE
 # ====================================================================
 # THE THREE STAGES, AND WHAT MEASURED THEM
 # ====================================================================
-# The list above is one flat table and it was built by noticing. tools/prose/ban_evidence.py
-# scored every pattern in it against 1,108,054 words of human research papers under build/papers,
+# The list above is one flat table and it was built by noticing. A count scored every pattern in it
+# against 1,108,054 words of human research papers under build/papers,
 # and against the 403,111 words of prose in this tree. That run split the table into three stages
 # that filter at different widths, and the stages behave nothing alike.
 #
@@ -36,7 +36,6 @@ from .locale import LOCALE
 #
 # One caution the numbers earn. Absence from the papers is not proof a phrase is machine written:
 # the papers are linguistics and a phrase can be missing because the domain is.
-# Re-run ban_evidence.py after changing this table.
 #
 # MEASURED AGAINST THE MACHINE'S OWN PROSE, WHICH SETTLED IT
 #
@@ -72,12 +71,11 @@ from .locale import LOCALE
 # What each pattern costs a human writer, per hundred thousand words of the research papers.
 # Measured, not estimated. A pattern absent from this table fired zero times in all 154 of them.
 #
-# Counted over 759,815 words, the papers after english_gate takes them down to English. The divisor
+# Counted over 759,815 words, the English of the papers and nothing else. The divisor
 # has to be that gated count and not the raw 1,108,054 tokens, which carry the Salishan orthography,
 # the interlinear glosses and the IPA that fill these pages. Dividing by the raw count puts every
 # rate here about 40 percent low: rather reads 40.4 against 57.6, in order to 26.6 against 44.4.
 # docs-check: end quoting
-# Regenerate with tools/prose/ban_evidence.py after any change to the table above.
 HUMAN_RATE = {
     r"\brather\b": 57.6,
     r"\bin (order to|terms of)\b": 44.4,

@@ -1653,11 +1653,7 @@ utils/maint/engine/order_check.py	trade a held precept against cost	trade a met 
 utils/maint/engine/order_check.py	Counting precepts held then weights one	Counting precepts met then weights one
 utils/maint/engine/order_check.py	A foundation that held up three stories	A foundation that supported three stories
 tools/prose/dependence_decay.py	IT HAS TO BE HELD FIXED.	IT HAS TO BE RETAINED FIXED.
-tools/prose/english_gate.py	built once and held.	built once and retained.
 tools/prose/fix_prose.py	Held inside this module,	Retained inside this module,
-tools/prose/machine_distance.py	are all held fixed and	are all retained fixed and
-tools/prose/machine_distance.py	Half the papers held out as the reference pole	Half the papers withheld as the reference pole
-tools/prose/machine_distance.py	The reference pole has to be held out of the blocks	The reference pole has to be excluded from the blocks
 utils/maint/repotools/docs/docs_maint/quotes.py	for when you want it held.	for when you want it enforced.
 utils/maint/texbuild/navier_stokes_sets_figure.py	modes held, outside two boxes	modes retained, outside two boxes
 utils/maint/texbuild/navier_stokes_sets_figure.py	modes held:	modes retained:
