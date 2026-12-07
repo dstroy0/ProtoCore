@@ -1193,14 +1193,26 @@ void test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket(void
 
 #if PROTOCORE_SSH_PORT_FORWARD
 // The offset of the @p n octets of @p needle in the first @p len octets of @p hay, or -1.
+//
+// memor.chr jumps to each place of the first octet of the needle. Then memor.cmp tests the rest.
 static long find_bytes(const uint8_t *hay, size_t len, const char *needle, size_t n)
 {
-    for (size_t at = 0u; at + n <= len; at++)
+    size_t at = 0u;
+    while (n > 0u && at + n <= len)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + at, .other = needle, .bytes = n) == 0)
+        const uint8_t *const hit =
+            (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = hay + at, .bytes = len - at, .val = needle[0]);
+        if (hit == NULL)
+        {
+            return -1;
+        }
+        // Explicit cast: hit lies in hay, at or past hay + at. Thus the difference is not negative.
+        at = (size_t)(hit - hay);
+        if (at + n <= len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = hit, .other = needle, .bytes = n) == 0)
         {
             return (long)at;
         }
+        at++;
     }
     return -1;
 }
@@ -1311,6 +1323,77 @@ void test_s7_2_a_remote_forward_carries_octets_both_ways(void)
     sent = protocore_net_host_sent(&sent_len);
     TEST_ASSERT_TRUE_MESSAGE(find_bytes(sent, sent_len, from_client, sizeof(from_client) - 1u) >= 0,
                              "the channel data of the client never reached the forwarded connection");
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 6.10: a command that ends on a signal gives the client an "exit-signal" request with want_reply FALSE.
+// The request carries the signal name without the "SIG" prefix, the core dump flag, the error message and the language
+// tag. The SSH stream is plaintext, on the real stack of the host link. Thus the payload shows in what the stack sent.
+// A channel that is not open, or a request with no signal name, sends nothing and fails.
+void test_s6_10_exit_signal_reaches_the_client(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    host_peer_begin();
+    ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = 2222;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2222u));
+    ssh_pkt_init(0);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span()); // an earlier case of the run can hold SSH entry 0
+    SshNetworkV.ssh_slot = 0;
+    SshNetworkV.handle = 0;
+    SshNetworkV.stream.kind = SSH_STREAM_ACCEPTED;
+    SshNetwork.claim(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT(0, SshNetworkV.i32);
+    const uint32_t local = open_session(7u, 32768u);
+
+    // byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name,
+    // boolean core dumped, string error message, string language tag.
+    uint8_t want[64];
+    size_t wn = 0u;
+    want[wn++] = SSH_MSG_CHANNEL_REQUEST;
+    wr_u32(want + wn, 7u);
+    wn += 4u;
+    wn += put_string(want + wn, "exit-signal");
+    want[wn++] = 0u;
+    wn += put_string(want + wn, "KILL");
+    want[wn++] = 1u;
+    wn += put_string(want + wn, "killed by the test");
+    wn += put_string(want + wn, "");
+
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.channel = local;
+    SshConnectionV.chan.signal_name = "KILL";
+    SshConnectionV.chan.core_dumped = EMBED_TRUE;
+    SshConnectionV.chan.err_msg = "killed by the test";
+    SshConnection.channel_send_exit_signal(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+    host_peer_pump();
+    size_t sent_len = 0u;
+    const uint8_t *sent = protocore_net_host_sent(&sent_len);
+    TEST_ASSERT_TRUE_MESSAGE(find_bytes(sent, sent_len, (const char *)want, wn) >= 0,
+                             "the exit-signal request never reached the SSH stream");
+
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.channel = local;
+    SshConnectionV.chan.signal_name = NULL;
+    SshConnection.channel_send_exit_signal(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.channel = local + 1u;
+    SshConnectionV.chan.signal_name = "KILL";
+    SshConnection.channel_send_exit_signal(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
