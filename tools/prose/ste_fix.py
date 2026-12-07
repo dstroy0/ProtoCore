@@ -209,14 +209,14 @@ OPEN_MARK = re.compile(r"^\s*(?:#+|//+|/\*+|\*+(?!/))\s?")
 OPEN_QUOTE = re.compile(r"^\s*(?:\"{3}|'{3})\s?")
 
 
-def word_set(path, column=0):
+def word_set(path):
     """The words of the first column of a table or a list, in lower case."""
     found = set()
     if not os.path.isfile(path):
         return found
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
-            first = line.split("\t")[column].strip().lower()
+            first = line.split("\t")[0].strip().lower()
             if first and not first.startswith("#"):
                 found.add(first)
     return found
