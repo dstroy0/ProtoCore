@@ -174,6 +174,7 @@ import argparse
 import concurrent.futures
 import errno
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -1947,6 +1948,18 @@ def _compile_each(cmds, jobs):
     return None
 
 
+def host_compiler():
+    """The C compiler of the direct build, or None.
+
+    The ccache masquerade dir comes first. It keys on the preprocessed source and the flags. Thus the library and Unity
+    compiles that envs repeat hit the cache, and the compiler does not run again.
+    """
+    for c in ("/usr/lib/ccache/gcc", "/usr/lib/ccache/cc"):
+        if os.path.isfile(c):
+            return c
+    return shutil.which("gcc") or shutil.which("cc")
+
+
 def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, runners=None):
     """Compile an env's sources + its suite into one binary and run it. Returns (rc, output).
 
@@ -1957,14 +1970,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
     @p runners maps a suite directory to its generated runner, or to None where the suite has its own main(). Where the
     caller gives it, this call does not write a runner. Thus envs that share a suite can build at the same time.
     """
-    # The ccache masquerade dir first: it keys on the preprocessed source and flags. Thus the library
-    # and Unity compiles repeated across envs hit the cache instead of running the compiler again.
-    cc = None
-    for c in ("/usr/lib/ccache/gcc", "/usr/lib/ccache/cc"):
-        if os.path.isfile(c):
-            cc = c
-            break
-    cc = cc or shutil.which("gcc") or shutil.which("cc")
+    cc = host_compiler()
     if not cc:
         return 1, "no gcc on PATH"
     usrc = unity_src()
@@ -2010,8 +2016,11 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
         # threads, and a plain counter update from two threads loses counts. gcovr then reads negative hits and ignores
         # the lines. An atomic update keeps every count. The .gcno files keep the absolute path of each source. Thus gcov
         # finds the sources from the object directory of the env, where cov_one runs it.
+        #
+        # -MMD writes a depfile beside each object. The kept measurement of an env names each file that the depfiles
+        # list, and env_inputs reads them.
         if coverage:
-            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path"]
+            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path", "-MMD"]
         # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
         # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
         # at compile. Thus their relocations are never resolved.
@@ -2232,6 +2241,109 @@ def cov_merge(gc, out_rel):
     return True
 
 
+# The files that set each build and each run of the harness. A change to one of them makes each kept measurement stale.
+COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json", "tools/crypto/acvp_vectors.py")
+
+# The target of a depfile, up to the colon after the object. An absolute target on Windows has a colon of its own.
+DEP_TARGET = re.compile(r"^.*?\.o:\s", re.S)
+
+
+def file_digest(path, memo):
+    """The SHA-256 of a file under ROOT as hex, or a fixed mark when the file is not there. @p memo keeps each digest."""
+    if path not in memo:
+        try:
+            with open(os.path.join(ROOT, path), "rb") as fh:
+                memo[path] = hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            memo[path] = "missing"
+    return memo[path]
+
+
+def toolchain_id(gc):
+    """The versions of the compiler and of gcovr, and the digest of each file of COV_KEEP_FILES, as one text."""
+    lines = []
+    for cmd in ([host_compiler() or "gcc", "--version"], gc + ["--version"]):
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        lines.append((p.stdout.strip().splitlines() or [""])[0])
+    memo = {}
+    lines += ["%s %s" % (path, file_digest(path, memo)) for path in COV_KEEP_FILES]
+    return "\n".join(lines)
+
+
+def env_stamp(toolchain, entry, inputs, memo):
+    """One digest over the toolchain, the matrix entry of an env, and the content of each input of the env."""
+    h = hashlib.sha256(toolchain.encode())
+    h.update(json.dumps(entry, sort_keys=True).encode())
+    for path in sorted(inputs):
+        h.update(("\n%s %s" % (path, file_digest(path, memo))).encode())
+    return h.hexdigest()
+
+
+def env_inputs(name, e):
+    """Each file under ROOT that the last coverage build of an env read, as a path from ROOT.
+
+    The list is the union of the depfiles of the objects of the env, and of each file in its suite directories. The
+    suite directories hold the data files that a suite reads when it runs. The generated runner is not in the list.
+    The suite files and the harness give its content.
+    """
+    found = set()
+    objdir = os.path.join(ROOT, COV_BUILD, name)
+    for entry in sorted(os.listdir(objdir)) if os.path.isdir(objdir) else []:
+        if not entry.endswith(".d"):
+            continue
+        with open(os.path.join(objdir, entry), encoding="utf-8", errors="replace") as fh:
+            listed = DEP_TARGET.sub("", fh.read().replace("\\\n", " "), count=1).split()
+        found.update(listed)
+    for sd in suite_dirs(e):
+        if os.path.isdir(sd):
+            found.update(os.path.join(sd, f) for f in os.listdir(sd) if os.path.isfile(os.path.join(sd, f)))
+    inputs = set()
+    for path in found:
+        rel = os.path.relpath(os.path.join(ROOT, path), ROOT).replace("\\", "/")
+        if not rel.startswith("../") and os.path.basename(rel) != GENERATED_RUNNER:
+            inputs.add(rel)
+    return sorted(inputs)
+
+
+def kept_run(keep_dir, name, e, toolchain, memo):
+    """The Unity output of the kept measurement of an env, when its stamp still holds. Else None.
+
+    The stamp holds when the toolchain, the matrix entry, and each input that the kept build read are the same. Then a
+    new build compiles the same text with the same compiler, and the kept tracefile is that measurement.
+    """
+    base = os.path.join(keep_dir, name)
+    try:
+        with open(base + ".stamp", encoding="utf-8") as fh:
+            stamp = json.load(fh)
+        with open(base + ".out", encoding="utf-8") as fh:
+            out = fh.read()
+    except (OSError, ValueError):
+        return None
+    if not os.path.isfile(base + ".json") or env_stamp(toolchain, e, stamp["inputs"], memo) != stamp["stamp"]:
+        return None
+    return out
+
+
+def keep_run(keep_dir, name, e, out, toolchain, memo):
+    """Keep the tracefile, the Unity output and the stamp of the env that has just passed, for the next run."""
+    os.makedirs(keep_dir, exist_ok=True)
+    base = os.path.join(keep_dir, name)
+    inputs = env_inputs(name, e)
+    shutil.copyfile(os.path.join(ROOT, COV_REPORTS, name + ".json"), base + ".json")
+    with open(base + ".out", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(out)
+    with open(base + ".stamp", "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"stamp": env_stamp(toolchain, e, inputs, memo), "inputs": inputs}, fh)
+
+
+def prune_kept(keep_dir, names):
+    """Remove each kept measurement of an env that is not in @p names."""
+    for entry in os.listdir(keep_dir) if os.path.isdir(keep_dir) else []:
+        stem, ext = os.path.splitext(entry)
+        if ext in (".json", ".out", ".stamp") and stem not in names:
+            os.unlink(os.path.join(keep_dir, entry))
+
+
 HOST_COV = "build/host_cov"  # the instrumented host examples and their tracefiles
 
 
@@ -2445,6 +2557,9 @@ def cmd_run(a):
     if a.add_tracefile and not a.coverage:
         print("error: --add-tracefile adds to the coverage report, and so it needs --coverage")
         return 2
+    if a.keep_dir and not a.coverage:
+        print("error: --keep-dir keeps the coverage of each env, and so it needs --coverage")
+        return 2
     if a.pio:
         return run_pio(a)
     # --debug, --coverage and --report-out each read one env's own build or its own Unity output,
@@ -2495,13 +2610,28 @@ def cmd_run(a):
     # files, binary and tracefile. The workers share the -j count. Thus a run of few envs compiles each env wide.
     workers = max(1, min(a.jobs, len(known)))
     per_env = max(1, a.jobs // workers)
+    keep_dir = os.path.join(ROOT, a.keep_dir) if a.keep_dir else None
+    toolchain = toolchain_id(gc) if keep_dir else ""
+    memo = {}
+    kept = set()
 
     def one(name):
+        # An env whose stamp holds compiles the same text as the kept build. Thus its kept tracefile and its kept
+        # Unity output are this run's measurement, and the env does not build again.
+        out = kept_run(keep_dir, name, envs[name], toolchain, memo) if keep_dir else None
+        if out is not None:
+            os.makedirs(os.path.join(ROOT, COV_REPORTS), exist_ok=True)
+            shutil.copyfile(os.path.join(keep_dir, name + ".json"), os.path.join(ROOT, COV_REPORTS, name + ".json"))
+            kept.add(name)
+            return 0, out, True, True
         rc, out = build_and_run(name, envs[name], per_env, a.keep or a.debug, a.verbose, a.debug, a.coverage, runners)
         built = "BUILD FAILED" not in out
         # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message
         # that gcovr gives for an empty build.
         measured = not a.coverage or (built and cov_one(gc, name))
+        # Only a pass is kept. An env that fails builds again at each run, until it passes.
+        if keep_dir and rc == 0 and built and measured:
+            keep_run(keep_dir, name, envs[name], out, toolchain, memo)
         return rc, out, built, measured
 
     outcome = {}
@@ -2511,7 +2641,8 @@ def cmd_run(a):
             name = futures[fut]
             rc, out, built, measured = fut.result()
             outcome[name] = (rc, out, built, measured)
-            print("[%d/%d] %-34s %s" % (i, len(known), name, "PASS" if rc == 0 else "FAIL"), flush=True)
+            state = ("PASS" if rc == 0 else "FAIL") + (" (kept)" if name in kept else "")
+            print("[%d/%d] %-34s %s" % (i, len(known), name, state), flush=True)
             if rc != 0 or a.verbose:
                 print(out, flush=True)
             if not measured:
@@ -2534,6 +2665,9 @@ def cmd_run(a):
             for suite, cases in by_suite.items():
                 results.append((name, suite, cases))
     print("\n%d/%d envs passed" % (total - len(failed), total))
+    if keep_dir:
+        print("%d envs used their kept measurement, and %d built" % (len(kept), len(known) - len(kept)))
+        prune_kept(keep_dir, set(envs))
     if failed:
         print("failed: " + " ".join(failed))
     if a.report_out:
@@ -2848,6 +2982,11 @@ def build_parser():
         default=[],
         metavar="JSON",
         help="with --coverage: a gcovr JSON tracefile to union with the envs, such as one of host-coverage",
+    )
+    p.add_argument(
+        "--keep-dir",
+        metavar="DIR",
+        help="with --coverage: keep each env's measurement here, and use it again while its inputs are the same",
     )
     p.add_argument("--report-out", metavar="PATH", help="write the run's TEST_REPORT.md here")
     p.add_argument("--pio", action="store_true", help="run the envs through `pio test` instead")
