@@ -34,6 +34,7 @@ import http.server
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -259,59 +260,119 @@ def no_relay():
     yield [], None
 
 
-@contextlib.contextmanager
-def relay():
+def descendants(pid):
+    """The process IDs below @p pid, at each depth, from /proc. sshd forks one child for each connection."""
+    parents = {}
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                stat = (entry / "stat").read_text()
+            except OSError:
+                continue
+            # The name of the command is in parentheses and can hold a space. The parent ID is the second field after it.
+            parents[int(entry.name)] = int(stat.rsplit(")", 1)[1].split()[1])
+    found = []
+    todo = [pid]
+    while todo:
+        current = todo.pop()
+        children = [child for child, parent in parents.items() if parent == current]
+        found += children
+        todo += children
+    return found
+
+
+class Relay:
     """The OpenSSH server that SSHReverseTunnel dials, on RELAY_PORT of the host side of the TAP device.
 
     The keys are new at each run. sshd runs as the user of the check. Thus it accepts only that user, and only with the
-    key of the program. It needs no root when the user is not root. The context gives the arguments of the program
-    after the TAP device, and its environment, which holds the seed.
+    key of the program. It needs no root when the user is not root. A restart ends the connection of the program, and
+    can limit the key exchange of the server to one method. The program then dials again with that method.
     """
+
+    def __init__(self):
+        self.server = None
+        self.sshd = None
+
+    def start(self, kex=None):
+        """Write the configuration, and start sshd. When @p kex is given, sshd offers only that key exchange."""
+        lines = [
+            f"Port {RELAY_PORT}",
+            "ListenAddress 10.77.0.1",
+            f"HostKey {RELAY_DIR / 'host_key'}",
+            f"PidFile {RELAY_DIR / 'sshd.pid'}",
+            f"AuthorizedKeysFile {RELAY_DIR / 'authorized_keys'}",
+            "AuthenticationMethods publickey",
+            "PasswordAuthentication no",
+            "KbdInteractiveAuthentication no",
+            "UsePAM no",
+            "StrictModes no",
+            "PermitRootLogin prohibit-password",
+            "AllowTcpForwarding remote",
+            "GatewayPorts no",
+            # DEBUG1 writes the key exchange that sshd agrees, as "kex: algorithm: <name>".
+            "LogLevel DEBUG1",
+        ]
+        if kex is not None:
+            lines.append(f"KexAlgorithms {kex}")
+        config = RELAY_DIR / "sshd_config"
+        config.write_text("\n".join(lines) + "\n")
+        with open(RELAY_DIR / "sshd.log", "ab") as log:
+            self.server = subprocess.Popen(
+                [self.sshd, "-D", "-e", "-f", str(config)], stdout=log, stderr=subprocess.STDOUT
+            )
+
+    def stop(self):
+        """Stop sshd and each process of a connection. Thus the forward on the server closes too."""
+        below = descendants(self.server.pid) if sys.platform.startswith("linux") else []
+        for pid in below:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
+        self.server.terminate()
+        self.server.wait(timeout=5)
+
+    def restart(self, kex):
+        """Stop sshd, and start it again with @p kex as its one key exchange."""
+        self.stop()
+        self.start(kex)
+
+    def log(self):
+        """The log of each sshd of the run, in order."""
+        return (RELAY_DIR / "sshd.log").read_text(errors="replace")
+
+
+RELAY = Relay()
+
+# The key exchanges of a restart of the server, each with its standard. The client puts diffie-hellman-group14-sha256
+# first in its list, and so the first connection agrees that method.
+RELAY_KEX = (
+    ("curve25519-sha256", "RFC 8731 sec 3"),
+    ("ecdh-sha2-nistp256", "RFC 5656 sec 4"),
+)
+
+
+@contextlib.contextmanager
+def relay():
+    """Make the keys and start the OpenSSH server. The context gives the arguments of the program after the TAP device, and its
+    environment, which holds the seed."""
     shutil.rmtree(RELAY_DIR, ignore_errors=True)
     RELAY_DIR.mkdir(parents=True)
     for key in ("host_key", "device_key"):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(RELAY_DIR / key)], check=True)
     (RELAY_DIR / "authorized_keys").write_text((RELAY_DIR / "device_key.pub").read_text())
     host_blob = base64.b64decode((RELAY_DIR / "host_key.pub").read_text().split()[1])
-    config = RELAY_DIR / "sshd_config"
-    config.write_text(
-        "\n".join(
-            [
-                f"Port {RELAY_PORT}",
-                "ListenAddress 10.77.0.1",
-                f"HostKey {RELAY_DIR / 'host_key'}",
-                f"PidFile {RELAY_DIR / 'sshd.pid'}",
-                f"AuthorizedKeysFile {RELAY_DIR / 'authorized_keys'}",
-                "AuthenticationMethods publickey",
-                "PasswordAuthentication no",
-                "KbdInteractiveAuthentication no",
-                "UsePAM no",
-                "StrictModes no",
-                "PermitRootLogin prohibit-password",
-                "AllowTcpForwarding remote",
-                "GatewayPorts no",
-                "LogLevel VERBOSE",
-            ]
-        )
-        + "\n"
-    )
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         # sshd as root separates its privileges into this directory, which the package of the server makes.
         Path("/run/sshd").mkdir(mode=0o755, exist_ok=True)
     search = os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/usr/local/sbin"])
-    sshd = shutil.which("sshd", path=search)
-    if sshd is None:
+    RELAY.sshd = shutil.which("sshd", path=search)
+    if RELAY.sshd is None:
         raise OSError("no sshd: install the OpenSSH server")
-    with open(RELAY_DIR / "sshd.log", "wb") as log:
-        server = subprocess.Popen([sshd, "-D", "-e", "-f", str(config)], stdout=log, stderr=subprocess.STDOUT)
-        try:
-            seed = ed25519_seed(RELAY_DIR / "device_key").hex()
-            yield [getpass.getuser(), hashlib.sha256(host_blob).hexdigest()], dict(
-                os.environ, PROTOCORE_TUNNEL_SEED=seed
-            )
-        finally:
-            server.terminate()
-            server.wait(timeout=5)
+    RELAY.start()
+    try:
+        seed = ed25519_seed(RELAY_DIR / "device_key").hex()
+        yield [getpass.getuser(), hashlib.sha256(host_blob).hexdigest()], dict(os.environ, PROTOCORE_TUNNEL_SEED=seed)
+    finally:
+        RELAY.stop()
 
 
 def tunnel_get():
@@ -328,15 +389,36 @@ def tunnel_get():
 
 
 def check_ssh_reverse_tunnel():
-    """The page of the program, read on the host through the forward that the program asks the server for."""
+    """The page of the program, read on the host through the forward that the program asks the server for.
+
+    Then for each method of RELAY_KEX, the server starts again with only that method. The program dials again, and the
+    page comes back through the new forward.
+    """
     first = tunnel_get()
     second = tunnel_get()
-    log = (RELAY_DIR / "sshd.log").read_text(errors="replace")
-    return [
+    log = RELAY.log()
+    results = [
         ("the relay accepts the ssh-ed25519 key of the program (RFC 4252 sec 7)", "Accepted publickey" in log),
+        (
+            "the first connection agrees diffie-hellman-group14-sha256 (RFC 8268 sec 3)",
+            "kex: algorithm: diffie-hellman-group14-sha256" in log,
+        ),
         ("GET / on 127.0.0.1:8022 gives the page of the program (RFC 4254 sec 7.1)", first == TUNNEL_PAGE),
         ("a second GET / opens a second forwarded channel and gives the page", second == TUNNEL_PAGE),
     ]
+    for kex, standard in RELAY_KEX:
+        mark = len(log)
+        RELAY.restart(kex)
+        page = tunnel_get()
+        log = RELAY.log()
+        agreed = f"kex: algorithm: {kex}" in log[mark:]
+        results.append(
+            (
+                f"with a relay that offers only {kex}, the program dials again and GET / gives the page ({standard})",
+                agreed and page == TUNNEL_PAGE,
+            )
+        )
+    return results
 
 
 class OriginHandler(http.server.BaseHTTPRequestHandler):

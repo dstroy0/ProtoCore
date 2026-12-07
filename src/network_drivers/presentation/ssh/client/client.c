@@ -1219,7 +1219,6 @@ static void protocore_ssh_client_end(const uint8_t *work)
 static void cli_fail(const char *why)
 {
     PROTOCORE_LOGW(LOG_FWD_FAIL, ((const mmgr_fval[]){MMGR_VSTR(why)}), 1);
-    SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_FAILED;
     SshNetworkV.ssh_slot = SSH_CLI_SLOT;
     SshNetwork.chan_close_all(protocore_ssh_network_span());
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->cid >= 0)
@@ -1227,11 +1226,14 @@ static void cli_fail(const char *why)
         TcpClientV.cid = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
         TcpClient.close(protocore_tcp_client_span());
     }
-    SSH_CLIENT_CTX(protocore_ssh_client_span())->cid = -1;
     SshNetworkV.ssh_slot = SSH_CLI_SLOT;
     SshNetwork.release(protocore_ssh_network_span());
     ssh_keymat_wipe(SSH_CLI_SLOT);
     cli_wipe();
+    // The wipe sets each field to zero. The state and the connection follow it. Thus a program reads FAILED and dials
+    // again, and a later poll finds no connection.
+    SSH_CLIENT_CTX(protocore_ssh_client_span())->cid = -1;
+    SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_FAILED;
 }
 
 // Wipe the state of the client. The KEX private, its public, the hybrid decapsulation key and the session id are all
