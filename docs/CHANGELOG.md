@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`309c171`](https://github.com/dstroy0/ProtoCore/commit/309c171617257464f650c40f7cacb4a4fb7054a5))
 - update CHANGELOG.md [skip ci] ([`5691fa9`](https://github.com/dstroy0/ProtoCore/commit/5691fa9ee97b1c52a5b60689d03fbe1d919882fe))
 - update CHANGELOG.md [skip ci] ([`0754e88`](https://github.com/dstroy0/ProtoCore/commit/0754e88015e2a824c6acee522a86851a62817a51))
 - update test report + coverage [skip ci] ([`c641b32`](https://github.com/dstroy0/ProtoCore/commit/c641b322fcbe4144d083be80acf09a28ae6a218e))
@@ -573,6 +574,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- CodeQL does not run the stack address query, because each call of the platform puts its arguments in a global record. ([`7755a3b`](https://github.com/dstroy0/ProtoCore/commit/7755a3b871e5c052acaa70a1a43632cf9639e1ed))
 - The TPM, DNP3, GraphQL, DTLS and HTTP/2 code fixes each CodeQL and SonarCloud finding that is not of the stack address rule. ([`bf9a504`](https://github.com/dstroy0/ProtoCore/commit/bf9a504fae2cb5e984202cb7f0c8ab0b4027021d))
 - The test run stores the coverage of each test, and builds again only a test whose inputs changed. ([`4c125ed`](https://github.com/dstroy0/ProtoCore/commit/4c125eda6031f54a04c6d7f1dfaacc98e6934383))
 - The signer sketch turns the generator on, and the host check verifies an empty message with OpenSSL. ([`9246026`](https://github.com/dstroy0/ProtoCore/commit/9246026feea7dbb3c19bc8eaac0a2b8d04a92648))
