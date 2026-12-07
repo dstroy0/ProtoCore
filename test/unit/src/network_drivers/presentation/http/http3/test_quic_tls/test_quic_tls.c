@@ -85,8 +85,9 @@ typedef struct
     embed_bool alpn_h3; ///< ALPN carries "h3"
     embed_bool quic_tp; ///< the quic_transport_parameters extension is present
 #if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool pqc_group; ///< supported_groups carries X25519MLKEM768 before x25519
-    embed_bool pqc_share; ///< key_share carries an X25519MLKEM768 entry before the x25519 one
+    embed_bool pqc_group;    ///< supported_groups carries X25519MLKEM768 before x25519
+    embed_bool pqc_share;    ///< key_share carries an X25519MLKEM768 entry before the x25519 one
+    embed_bool x25519_other; ///< the x25519 entry carries a key that is not the X25519 key of the hybrid
 #endif
 } ChOpts;
 
@@ -187,9 +188,23 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
 #endif
     if (o->share)
     {
+        const uint8_t *x25519_pub = g_client_pub;
+#if PROTOCORE_ENABLE_PQC_KEX
+        // The key of the classical share, from the scalar 0x44 repeated. It is not the key of the hybrid share.
+        static uint8_t other_pub[32];
+        if (o->x25519_other)
+        {
+            uint8_t other_priv[32];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = other_priv, .val = 0x44u, .bytes = sizeof(other_priv));
+            Curve25519V.x25519_base_args.out = other_pub;
+            Curve25519V.x25519_base_args.scalar = other_priv;
+            Curve25519.x25519_base(tw);
+            x25519_pub = other_pub;
+        }
+#endif
         w16(&w, TLS_GROUP_X25519);
         w16(&w, 32);
-        wn(&w, g_client_pub, 32);
+        wn(&w, x25519_pub, 32);
     }
 
     w16(&w, 0x0010); // application_layer_protocol_negotiation (RFC 7301)
@@ -734,6 +749,35 @@ void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
     ChOpts o = CH_FULL;
     o.pqc_group = EMBED_TRUE;
     o.pqc_share = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&o));
+    TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
+    size_t sh_len = 0u;
+    const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);
+    Tls13ServerHello parsed;
+    parse_server_hello(sh, sh_len, &parsed);
+    TEST_ASSERT_FALSE(parsed.is_hrr);
+
+    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    uint8_t hash[32];
+    Sha256.init(hash_work);
+    Sha256.update(hash_work, g_ch, g_ch_len);
+    Sha256.update(hash_work, sh, sh_len);
+    Sha256.final(hash_work, hash);
+    hybrid_keys_agree(&parsed, hash);
+#else
+    TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
+#endif
+}
+
+// A client can send an x25519 share beside the hybrid share, with a key of its own. OpenSSL 3.5 does. The server must
+// take the X25519 key inside the hybrid share, or the two ends derive other keys.
+void test_pqc_the_hybrid_takes_its_own_x25519_key(void)
+{
+#if PROTOCORE_ENABLE_PQC_KEX
+    ChOpts o = CH_FULL;
+    o.pqc_group = EMBED_TRUE;
+    o.pqc_share = EMBED_TRUE;
+    o.x25519_other = EMBED_TRUE;
     TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&o));
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
     size_t sh_len = 0u;

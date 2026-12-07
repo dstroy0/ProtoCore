@@ -78,12 +78,13 @@ typedef struct
 {
     const uint8_t *session_id; ///< legacy_session_id (echoed back in ServerHello)
     uint8_t session_id_len;
-    uint8_t client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share or has_hybrid_share)
+    uint8_t client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share)
     embed_bool has_key_share;
 #if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool offers_x25519mlkem768; ///< supported_groups contains X25519MLKEM768
-    embed_bool has_hybrid_share;      ///< key_share carried an X25519MLKEM768 entry
-    const uint8_t *client_mlkem_ek;   ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
+    embed_bool offers_x25519mlkem768;    ///< supported_groups contains X25519MLKEM768
+    embed_bool has_hybrid_share;         ///< key_share carried an X25519MLKEM768 entry
+    const uint8_t *client_mlkem_ek;      ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
+    const uint8_t *client_hybrid_x25519; ///< the X25519 key after that key (32 B, aliases input)
 #endif
     embed_bool offers_tls13;            ///< supported_versions contains 0x0304
     embed_bool offers_aes128gcm_sha256; ///< cipher_suites contains TLS_AES_128_GCM_SHA256

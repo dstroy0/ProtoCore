@@ -45,6 +45,7 @@
 #include "crypto/pqc/mlkem/mlkem.h" // MlKem (PQ/T hybrid KEX responder)
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
+#include "crypto/hash/sha512/sha512.h"      // Sha512: K = SHA512(K_PQ || K_CL) of sntrup761x25519
 #include "crypto/pqc/sntrup761/sntrup761.h" // Sntrup761 (sntrup761x25519 responder)
 #endif
 #if PROTOCORE_ENABLE_SSH_ZLIB
@@ -259,10 +260,6 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
     ext_info[0] = ',';
     const char *extension_text = Extension.info_indicator(protocore_ssh_transport_span(), as_client);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = ext_info + 1, .src = extension_text, .cap = sizeof(ext_info) - 1);
-    const char *c1 = KEX_C25519;
-    const char *c2 = KEX_C25519_LIBSSH;
-    const char *dh = KEX_DH;
-    const char *ec = KEX_ECDH_NISTP256; // NIST P-256 ECDH (RFC 5656)
     size_t n = 0;
     // Post-quantum hybrids advertised first: a PQC-capable peer (OpenSSH 9.9+, which also lists them first) negotiates
     // one over classical X25519, closing the harvest-now-decrypt-later gap. Each has its own gate. Thus a build with a
@@ -288,6 +285,22 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
                            .at = sb_sntrup, .text = ",", .text_len = sizeof(",") - 1u);
     n += EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_sntrup_out, .cap = sb_sntrup_cap, .at = sb_sntrup);
 #endif
+#if PROTOCORE_SSH_KEX_HYBRID_ONLY
+    // The list holds the hybrids and the indicator. Each hybrid above ends with its comma. Thus the indicator goes in
+    // with no comma of its own.
+    char *const sb_ext_out = out + n;
+    const size_t sb_ext_cap = cap - n;
+    const size_t sb_ext = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_ext_out, .cap = sb_ext_cap, .at = 0u,
+                                     .text = ext_info + 1);
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_ext_out, .cap = sb_ext_cap, .at = sb_ext) == 0)
+    {
+        sb_ext_out[0] = '\0';
+    }
+#else
+    const char *c1 = KEX_C25519;
+    const char *c2 = KEX_C25519_LIBSSH;
+    const char *dh = KEX_DH;
+    const char *ec = KEX_ECDH_NISTP256; // NIST P-256 ECDH (RFC 5656)
     if (SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->prefer_rsa)
     {
         char *const sb157_out = out + n;
@@ -340,6 +353,7 @@ static void build_kex_list(char *out, size_t cap, embed_bool as_client)
             sb159_out[0] = '\0';
         }
     }
+#endif
 }
 static void build_hostkey_list(char *out, size_t cap, embed_bool as_client)
 {
@@ -841,6 +855,8 @@ static int negotiate_kex(const uint8_t *list, uint32_t nlen, SshKexAlg *out, emb
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
     kc[nk++] = (AlgCand){KEX_SNTRUP761, SSH_KEX_SNTRUP761_X25519, EMBED_TRUE}; // OpenSSH's other PQC default
 #endif
+    // A build of hybrids only has no classical candidate. Thus a list with no hybrid finds no method.
+#if !PROTOCORE_SSH_KEX_HYBRID_ONLY
     if (SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->prefer_rsa)
     {
         kc[nk++] = (AlgCand){KEX_DH, SSH_KEX_DH_GROUP14, EMBED_TRUE};
@@ -855,6 +871,7 @@ static int negotiate_kex(const uint8_t *list, uint32_t nlen, SshKexAlg *out, emb
         kc[nk++] = (AlgCand){KEX_ECDH_NISTP256, SSH_KEX_ECDH_NISTP256, EMBED_TRUE};
         kc[nk++] = (AlgCand){KEX_DH, SSH_KEX_DH_GROUP14, EMBED_TRUE};
     }
+#endif
     int tag = 0;
     int idx = negotiate_alg(list, nlen, kc, nk, &tag, as_client);
     if (idx < 0)
@@ -3673,6 +3690,18 @@ int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, 
         protocore_ssh_transport_kexinit_parse(protocore_ssh_transport_span());
         if (SshTransportV.i32 != 0)
         {
+            // sec 7.1: with no common algorithm, both sides must disconnect. Sec 11.1 gives the reason to the peer.
+            // RFC 4250 sec 4.2.2 numbers it SSH_DISCONNECT_KEY_EXCHANGE_FAILED.
+            static const char desc[] = "key exchange failed";
+            size_t dn = 0;
+            if (ssh_pkt_build_disconnect(SSH_DISCONNECT_KEY_EXCHANGE_FAILED, desc, sizeof(desc) - 1, reply.buf, &dn,
+                                         reply.cap) == 0)
+            {
+                SshNetworkV.ssh_slot = i;
+                SshNetworkV.msg.payload = reply.buf;
+                SshNetworkV.msg.len = dn;
+                SshNetwork.emit(protocore_ssh_network_span());
+            }
             protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }

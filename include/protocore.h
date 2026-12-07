@@ -681,14 +681,19 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg);
 /**
  * @brief Load the TLS server credential (call before begin).
  *
- * The TLS 1.3 engine presents an RFC 7250 raw public key, and no X.509 chain. The credential is the 32-byte Ed25519
- * public key and the 32-byte Ed25519 seed that matches it. A TLS listener needs it before it can complete a handshake.
+ * The key of the TLS 1.3 engine is Ed25519. A @p cert of 32 bytes is the public key, and the engine presents it as an
+ * RFC 7250 raw public key. A longer @p cert is the DER of one X.509 certificate whose key is that Ed25519 key (RFC
+ * 8410), and the engine presents it. It needs PROTOCORE_ENABLE_X509.
  *
- * @param cert     The Ed25519 public key.
- * @param cert_len 32.
+ * The engine keeps a pointer to the DER and does not copy it. Thus the DER must stay in place while the listener runs.
+ * A TLS listener needs the credential before it can complete a handshake.
+ *
+ * @param cert     The Ed25519 public key, or the DER of a certificate for it.
+ * @param cert_len 32, or the length of the DER.
  * @param key      The Ed25519 seed of that key.
  * @param key_len  32.
- * @return true on success; false where a pointer is NULL or a length is not 32.
+ * @return true on success. False where a pointer is NULL or @p key_len is not 32. False where the DER does not parse,
+ *         where its key is not Ed25519, or where its key is not the key of the seed.
  */
 embed_bool tls_cert(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
 
@@ -706,8 +711,8 @@ int32_t listen_tls(uint16_t port);
  * Equivalent to `tls_cert(...); listen_tls(port); begin(cfg);`.
  *
  * @param port     TLS port (typically 443).
- * @param cert     The Ed25519 public key (see tls_cert()).
- * @param cert_len 32.
+ * @param cert     The Ed25519 public key, or the DER of a certificate for it (see tls_cert()).
+ * @param cert_len 32, or the length of the DER.
  * @param key      The Ed25519 seed of that key.
  * @param key_len  32.
  * @param cfg      Optional runtime config.

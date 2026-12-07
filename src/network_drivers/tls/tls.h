@@ -83,7 +83,10 @@ typedef struct
     const uint8_t *peer_pub;       ///< 32-byte raw public key the peer must present, or NULL to skip verification
     const uint8_t *ephemeral_priv; ///< 32-byte X25519 ephemeral private key (fresh per handshake)
     const uint8_t *random;         ///< 32-byte Hello random (fresh per handshake)
-    const char *hostname;          ///< Client: the SNI to offer, and the name that a certificate must speak for.
+#if PROTOCORE_ENABLE_PQC_KEX
+    const uint8_t *mlkem_m; ///< Server: the 32-byte message m of ML-KEM-768 Encaps (FIPS 203), fresh per handshake
+#endif
+    const char *hostname; ///< Client: the SNI to offer, and the name that a certificate must speak for.
 
     // Client: the trust anchor for the validation of a presented X.509 chain (RFC 5280 sec 6.1). When it is not null,
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
@@ -316,10 +319,13 @@ EMBED_ENUM_BYTE(protocore_tls_state,
 /**
  * @brief Install the credential this end presents, before any connection begins.
  *
- * The credential is an RFC 7250 raw public key. The parameter @p cert is the 32-byte Ed25519 public key. The parameter
- * @p key is the 32-byte signing seed that matches it. This end presents no X.509 chain, and asks the peer for none.
+ * The parameter @p key is the 32-byte Ed25519 signing seed. A @p cert of 32 bytes is its public key, and this end
+ * presents it as an RFC 7250 raw public key. A longer @p cert is the DER of one X.509 certificate whose key is the key
+ * of the seed (RFC 8410), and this end presents it. That needs PROTOCORE_ENABLE_X509. This end keeps a pointer to the
+ * DER, and does not copy it. This end asks the peer for no credential.
  *
- * @return true once a connection may begin.
+ * @return true once a connection may begin. False for a DER that does not parse, or whose key is not the key of the
+ *         seed.
  */
 embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
 

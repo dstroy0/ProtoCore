@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **427 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **429 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -443,9 +443,10 @@ The native test matrix has **427 environments**, one for each feature. [`harness
 | `native_ssh_hardened` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=0`, `PROTOCORE_ENABLE_TCP=1` | - | SSH built with password auth disabled (publickey-only hardening) |
 | `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
+| `native_ssh_kex_hybrid_only` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_SSH_KEX_HYBRID_ONLY=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). |
 | `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
 | `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
-| `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | - | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
+| `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
@@ -475,9 +476,10 @@ The native test matrix has **427 environments**, one for each feature. [`harness
 | `native_tls13_msg` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/test_tls13_msg`, `unit/src/network_drivers/tls/test_tls13_rpk` | TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight. |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
 | `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
+| `native_tls_pqc` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/handshake/test_tls_hybrid` | The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). |
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
-| `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
+| `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
@@ -747,7 +749,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6059 test cases**, in **368** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6075 test cases**, in **370** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -29708,6 +29710,57 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_kex_hybrid (6 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_offers_the_hybrids_first</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_client_offers_the_hybrids_first</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_with_only_classical_methods</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, parsed)`
+      * `Assert equal int (0, parsed)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, ssh_sess[0].kex_alg);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_classical_name_first</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("curve25519-sha256,sntrup761x25519-sha512@openssh.com"))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_SNTRUP761_X25519, ssh_sess[0].kex_alg);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, ssh_sess[0].kex_alg);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_gets_mlkem768x25519</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("mlkem768x25519-sha256,curve25519-sha256"))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_MLKEM768_X25519, ssh_sess[0].kex_alg);`
+      * `Assert true (ssh_sess[0].kex_active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_gets_sntrup761x25519</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256"))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_SNTRUP761_X25519, ssh_sess[0].kex_alg);`
+      * `Assert true (ssh_sess[0].kex_active)`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_keys (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -46317,7 +46370,7 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_tls (12 tests)</b></summary>
+<summary><b>test_quic_tls (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_server_flight_order</b> &mdash; <i>sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256</i></summary>
@@ -46448,6 +46501,15 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (g_ch_len, feed_client_hello(&o))`
+      * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
+      * `Assert false (parsed.is_hrr)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pqc_the_hybrid_takes_its_own_x25519_key</b></summary>
 
     * **Assertions**:
       * `Assert equal uint (g_ch_len, feed_client_hello(&o))`
@@ -62197,6 +62259,64 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_tls_hybrid (5 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_hybrid_share_gives_the_same_keys_on_both_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (wrote > 0, "the server owed a flight")`
+      * `Assert false (sh.is_hrr)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it</b> &mdash; <i>message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).</i></summary>
+
+    * **Objective**: message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
+    * **Assertions**:
+      * `Assert true message (hrr_wrote > 0, "the server owed a HelloRetryRequest")`
+      * `Assert equal uint ((size_t)hrr_wrote, hrr_rec_len)`
+      * `Assert true (hrr_len <= sizeof(hrr))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, hrr + 6, 32);`
+      * `Assert true (parsed.is_hrr)`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, parsed.group);`
+      * `Assert true message (wrote > 0, "the server owed a flight after the retry")`
+      * `Assert false (sh.is_hrr)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_hello_with_no_hybrid_share_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_handshake(g_ch, ch_len) > 0)`
+      * `Assert true (feed_handshake(g_ch, ch_len) < 0)`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bad_encapsulation_key_is_an_illegal_parameter</b></summary>
+
+    * **Assertions**:
+      * `Assert true (feed_handshake(g_ch, ch_len) < 0)`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_classical_client_gets_x25519</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (wrote > 0, "the server owed a flight")`
+      * `Assert false (sh.is_hrr)`
+      * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, sh.group);`
+      * `Assert equal uint (32u, sh.share_len)`
+      * `Assert true (Curve25519V.ok)`
+      * `Assert true message (TlsRecordV.ok, "the two ends hold other handshake keys")`
+      * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, g_pt[0]);`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_tls_policy (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -62685,7 +62805,7 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (17 tests)</b></summary>
+<summary><b>test_tls_seam (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_credential_is_a_raw_ed25519_keypair</b></summary>
@@ -62703,6 +62823,36 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
       * `Assert false (protocore_tls_global_init(SERVER_ED_PUB, 32, NULL, 32))`
       * `Assert false (protocore_tls_global_init(SERVER_ED_PUB, 31, SERVER_ED_SEED, 32))`
       * `Assert false (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 16))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_x509_certificate_of_the_seed_is_installed</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32))`
+      * `Assert true (protocore_tls_ready())`
+      * `Assert true (protocore_tls_conn_begin(0))`
+      * `Assert equal ptr (X509_ED25519_DER, connection->cfg->cert_der)`
+      * `Assert equal uint (sizeof(X509_ED25519_DER), connection->cfg->cert_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_that_the_seed_cannot_sign_for_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), SERVER_ED_SEED, 32))`
+      * `Assert false (protocore_tls_global_init(X509_P256_DER, sizeof(X509_P256_DER), X509_ED25519_LEAF_SEED, 32))`
+      * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_raw_key_after_a_certificate_presents_no_certificate</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32))`
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert true (protocore_tls_conn_begin(0))`
+      * `Assert null (protocore_tls_conn_at(0)->cfg->cert_der)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -62734,6 +62884,22 @@ A full directory of all **6059 test cases**, in **368** test suite directories. 
       * `Assert true (sent_length > PROTOCORE_TLS_PLAINTEXT_HDR_LEN)`
       * `TEST_ASSERT_EQUAL_HEX8(0x16u, sent[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, connection->alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_finished_and_the_first_request_arrive_together</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert not null (pcb)`
+      * `Assert true (TlsConnectionV.ok)`
+      * `Assert true (hello_len > 0u)`
+      * `Assert equal int (0, protocore_tls_handshake(0))`
+      * `Assert true (finished_len > 0u)`
+      * `Assert true (request_len > 0u)`
+      * `Assert equal int (1, protocore_tls_handshake(0))`
+      * `Assert equal int ((int)(sizeof(REQUEST) - 1u), protocore_tls_read(0, got, sizeof(got)))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(REQUEST, got, sizeof(REQUEST) - 1u);`
   </details>
 
   <details style="margin-left: 20px;">

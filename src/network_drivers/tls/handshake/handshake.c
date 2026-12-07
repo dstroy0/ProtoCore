@@ -30,12 +30,15 @@
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #include "crypto/aead/aesgcm/aesgcm.h" // AesGcm: the seal and the open of a session ticket
 #endif
+#if PROTOCORE_ENABLE_PQC_KEX
+#include "crypto/pqc/mlkem/mlkem.h" // MlKem.encaps: the ML-KEM-768 half of X25519MLKEM768
+#endif
 
 // The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. It is one borrow for each live TLS
 // connection, from the persistent end. The init takes it, and the release gives it back.
 #define PROTOCORE_TLS_CONN_BORROW                                                                                      \
     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + PROTOCORE_TLS_CONN_REC_CAP + PROTOCORE_TLS_CONN_TERMS_CAP +                  \
-     PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP)
+     PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP + PROTOCORE_TLS_CONN_KEM_CAP)
 static_assert(PROTOCORE_WORK_TLS_CONN >= (size_t)MAX_TLS_CONNS * PROTOCORE_TLS_CONN_BORROW,
               "PROTOCORE_WORK_TLS_CONN must cover one TX + RX + terms + state borrow per TLS connection: raise it in "
               "protocore_config.h");
@@ -60,6 +63,20 @@ static_assert(PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PRO
 #define TLS_OFF_KS (TLS_OFF_HELLO + sizeof(Tls13ClientHello))
 #define TLS_OFF_SIGN (TLS_OFF_KS + PROTOCORE_TLS13_KS_BORROW)
 #define TLS_OFF_PEERKEY (TLS_OFF_SIGN + TLS_SIGN_WORK)
+#define TLS_OFF_KEM (TLS_OFF_PEERKEY + PROTOCORE_TLS_CONN_PEERKEY_CAP)
+
+#if PROTOCORE_ENABLE_PQC_KEX
+// The KEM region (draft-ietf-tls-ecdhe-mlkem sec 4.2). The share of the server is the ML-KEM-768 ciphertext, then the
+// X25519 key of this end. The secret is the ML-KEM secret, then the X25519 secret.
+#define TLS_KEM_SHARE 0u
+#define TLS_KEM_SHARE_LEN ((size_t)MLKEM768_CT_BYTES + TLS_X25519_SHARE_LEN)
+#define TLS_KEM_SECRET TLS_KEM_SHARE_LEN
+#define TLS_KEM_SECRET_LEN ((size_t)MLKEM768_SS_BYTES + TLS_X25519_SHARE_LEN)
+static_assert(TLS_KEM_SECRET + TLS_KEM_SECRET_LEN <= PROTOCORE_TLS_CONN_KEM_CAP,
+              "PROTOCORE_TLS_CONN_KEM_CAP must hold the share and the secret of X25519MLKEM768");
+static_assert(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
+              "the sign work of a connection must hold the work of ML-KEM-768 Encaps");
+#endif
 
 // The subjectPublicKey of the peer, which lives longer than the message buffer of its Certificate: the algorithm of the
 // key, its length, then the octets.
@@ -309,6 +326,76 @@ static void uint32_big_endian_write(uint8_t *at, uint32_t value)
 // Server
 // ---------------------------------------------------------------------------
 
+// The key share of the server, and the secret that the key schedule takes (RFC 8446 sec 4.2.8, 7.1).
+typedef struct
+{
+    const uint8_t *share; ///< the key_exchange of the ServerHello
+    size_t share_len;     ///< its length
+    uint8_t *secret;      ///< the (EC)DHE input of the key schedule
+    size_t secret_len;    ///< its length
+    uint16_t group;       ///< the NamedGroup of the share
+} TlsServerShare;
+
+#if PROTOCORE_ENABLE_PQC_KEX
+// The server takes X25519MLKEM768 when the client offers that group and sends a share for it.
+static embed_bool server_hybrid_selected(const Tls13ClientHello *hello)
+{
+    return hello->offers_x25519mlkem768 && hello->has_hybrid_share;
+}
+#endif
+
+// The key share of this end, and the shared secret with the share of the client. The result is FALSE after a fail.
+static embed_bool server_share_make(TlsServerShare *made)
+{
+    TlsConn *const conn = TlsConnectionV.conn;
+    const uint8_t *client_x25519 = conn->hello->client_x25519;
+    made->share = conn->terms + TLS_TERM_SHARE;
+    made->share_len = TLS_X25519_SHARE_LEN;
+    made->secret = conn->terms + TLS_TERM_SECRET;
+    made->secret_len = TLS_X25519_SHARE_LEN;
+    made->group = TLS_GROUP_X25519;
+    uint8_t *x25519_share = conn->terms + TLS_TERM_SHARE;
+    uint8_t *x25519_secret = conn->terms + TLS_TERM_SECRET;
+#if PROTOCORE_ENABLE_PQC_KEX
+    if (server_hybrid_selected(conn->hello))
+    {
+        // TX is at offset 0 of the borrow. Thus the KEM region is at TLS_OFF_KEM from TX.
+        uint8_t *const kem = conn->tx + TLS_OFF_KEM;
+        // draft-ietf-tls-ecdhe-mlkem sec 4.2: an encapsulation key that fails the check of FIPS 203 sec 7.2 is an
+        // illegal_parameter.
+        if (!MlKem.encaps(conn->sign_work, conn->hello->client_mlkem_ek, conn->cfg->mlkem_m, kem + TLS_KEM_SHARE,
+                          kem + TLS_KEM_SECRET))
+        {
+            fail(TLS_ALERT_ILLEGAL_PARAMETER);
+            return EMBED_FALSE;
+        }
+        client_x25519 = conn->hello->client_hybrid_x25519;
+        made->share = kem + TLS_KEM_SHARE;
+        made->share_len = TLS_KEM_SHARE_LEN;
+        made->secret = kem + TLS_KEM_SECRET;
+        made->secret_len = TLS_KEM_SECRET_LEN;
+        made->group = TLS_GROUP_X25519MLKEM768;
+        x25519_share = kem + TLS_KEM_SHARE + MLKEM768_CT_BYTES;
+        x25519_secret = kem + TLS_KEM_SECRET + MLKEM768_SS_BYTES;
+    }
+#endif
+    Curve25519V.x25519_base_args.scalar = conn->cfg->ephemeral_priv;
+    Curve25519V.x25519_base_args.out = x25519_share;
+    Curve25519.x25519_base(conn->sign_work);
+    Curve25519V.x25519_args.scalar = conn->cfg->ephemeral_priv;
+    Curve25519V.x25519_args.point = client_x25519;
+    Curve25519V.x25519_args.out = x25519_secret;
+    Curve25519.x25519(conn->sign_work);
+    if (!Curve25519V.ok)
+    {
+        // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was a
+        // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
+        fail(TLS_ALERT_ILLEGAL_PARAMETER);
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
+}
+
 // The whole server answer to a ClientHello: ServerHello in the clear, then the encrypted flight. Bytes written to out,
 // or a negative failure that carries an alert, in ns->i32.
 static void server_flight(const uint8_t *work)
@@ -317,18 +404,9 @@ static void server_flight(const uint8_t *work)
     uint8_t *const out = TlsConnectionV.out_args.out;
     const size_t out_cap = TlsConnectionV.out_args.out_cap;
 
-    Curve25519V.x25519_base_args.scalar = conn->cfg->ephemeral_priv;
-    Curve25519V.x25519_base_args.out = conn->terms + TLS_TERM_SHARE;
-    Curve25519.x25519_base(conn->sign_work);
-    Curve25519V.x25519_args.scalar = conn->cfg->ephemeral_priv;
-    Curve25519V.x25519_args.point = conn->hello->client_x25519;
-    Curve25519V.x25519_args.out = conn->terms + TLS_TERM_SECRET;
-    Curve25519.x25519(conn->sign_work);
-    if (!Curve25519V.ok)
+    TlsServerShare made;
+    if (!server_share_make(&made))
     {
-        // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was a
-        // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
-        fail(TLS_ALERT_ILLEGAL_PARAMETER);
         return;
     }
 
@@ -340,9 +418,9 @@ static void server_flight(const uint8_t *work)
     Tls13MsgV.build_server_hello_args.random = conn->cfg->random;
     Tls13MsgV.build_server_hello_args.session_id = conn->hello->session_id;
     Tls13MsgV.build_server_hello_args.session_id_len = conn->hello->session_id_len;
-    Tls13MsgV.build_server_hello_args.share = conn->terms + TLS_TERM_SHARE;
-    Tls13MsgV.build_server_hello_args.share_len = TLS_X25519_SHARE_LEN;
-    Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
+    Tls13MsgV.build_server_hello_args.share = made.share;
+    Tls13MsgV.build_server_hello_args.share_len = made.share_len;
+    Tls13MsgV.build_server_hello_args.group = made.group;
     Tls13MsgV.build_server_hello_args.suite = protocore_tls_cipher_code(conn->cfg->cipher);
     Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
     Tls13MsgV.build_server_hello_args.conn_id = NULL;
@@ -381,10 +459,12 @@ static void server_flight(const uint8_t *work)
     // The handshake traffic keys, from CH..SH, protect all data from here.
     transcript_peek(TLS_TERM_HASH);
     Tls13KsV.bind.ks = &conn->ks;
-    Tls13KsV.step.ecdhe = conn->terms + TLS_TERM_SECRET;
-    Tls13KsV.step.ecdhe_len = TLS_X25519_SHARE_LEN;
+    Tls13KsV.step.ecdhe = made.secret;
+    Tls13KsV.step.ecdhe_len = made.secret_len;
     Tls13KsV.step.ch_sh_hash = conn->terms + TLS_TERM_HASH;
     Tls13Ks.handshake(work);
+    // The handshake secret holds the shared secret now. Thus the shared secret has no other use.
+    mmgr_buf_zero(made.secret, made.secret_len);
     keys_derive(work, &conn->hs_tx, conn->ks.s + TLS13_KS_SERVER_HS);
     keys_derive(work, &conn->hs_rx, conn->ks.s + TLS13_KS_CLIENT_HS);
     conn->hs_keys_ready = EMBED_TRUE;
@@ -513,9 +593,9 @@ static const char *alpn_select(const TlsConnConfig *cfg, const uint8_t *list, si
 
 // RFC 8446 sec 4.1.4: the parameters are acceptable, but the ClientHello does not carry enough to continue. Thus the
 // answer is a HelloRetryRequest that names the group of the share that this end wants. Sec 4.4.1: ClientHello1 leaves
-// the transcript as a synthetic message_hash. Thus the live hash starts again over that substitute, before this end
-// folds in the HelloRetryRequest.
-static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t len)
+// the transcript as a synthetic message_hash. Thus the live hash starts again over that substitute. Then this end folds
+// in the HelloRetryRequest. @p group is the group of the share that this end wants.
+static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t len, uint16_t group)
 {
     TlsConn *c = TlsConnectionV.conn;
 
@@ -540,7 +620,7 @@ static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t l
     Tls13MsgV.build_hello_retry_request_args.cap = PROTOCORE_TLS_CONN_MSG_CAP;
     Tls13MsgV.build_hello_retry_request_args.session_id = c->hello->session_id;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = c->hello->session_id_len;
-    Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
+    Tls13MsgV.build_hello_retry_request_args.selected_group = group;
     Tls13MsgV.build_hello_retry_request_args.suite = protocore_tls_cipher_code(c->cfg->cipher);
     Tls13MsgV.build_hello_retry_request_args.cookie = NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
@@ -678,21 +758,35 @@ static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size
     // listed. Thus this end refuses a client that did not offer it, and does not answer with it.
     const embed_bool offered = protocore_tls_cipher_is384(conn->cfg->cipher) ? conn->hello->offers_aes256gcm_sha384
                                                                              : conn->hello->offers_aes128gcm_sha256;
-    if (!conn->hello->offers_tls13 || !conn->hello->offers_x25519 || !conn->hello->offers_ed25519 || !offered)
+    // The group this end wants, and whether the client sent a share for it. X25519 is the group of each build.
+    embed_bool group_offered = conn->hello->offers_x25519;
+    uint16_t group_wanted = TLS_GROUP_X25519;
+    embed_bool share_present = conn->hello->has_key_share;
+#if PROTOCORE_ENABLE_PQC_KEX
+    // draft-ietf-tls-ecdhe-mlkem: this end prefers X25519MLKEM768 to X25519. A client that offers the hybrid gets it.
+    // A client that offers it with no share for it gets a HelloRetryRequest for it.
+    if (conn->hello->offers_x25519mlkem768)
+    {
+        group_offered = EMBED_TRUE;
+        group_wanted = TLS_GROUP_X25519MLKEM768;
+        share_present = conn->hello->has_hybrid_share;
+    }
+#endif
+    if (!conn->hello->offers_tls13 || !group_offered || !conn->hello->offers_ed25519 || !offered)
     {
         fail(TLS_ALERT_HANDSHAKE_FAILURE);
         return;
     }
     // Sec 4.1.1: the group is acceptable and the share is absent. That is the HelloRetryRequest case, and not a
     // failure. Sec 4.1.4: a second one on the same connection never occurs.
-    if (!conn->hello->has_key_share)
+    if (!share_present)
     {
         if (conn->hrr_sent)
         {
             fail(TLS_ALERT_UNEXPECTED_MESSAGE);
             return;
         }
-        server_hello_retry(work, msg, len);
+        server_hello_retry(work, msg, len, group_wanted);
         return;
     }
     // ALPN (RFC 7301 sec 3.2): take the first configured protocol that the client also offers. If the client offered

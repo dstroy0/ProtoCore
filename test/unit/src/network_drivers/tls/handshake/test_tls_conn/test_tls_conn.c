@@ -22,9 +22,8 @@
 // - sec 4.1.1: parameters that do not overlap (handshake_failure or insufficient_security). The RFC
 //   permits either. Thus the case accepts either.
 //
-// test_a_missing_key_share_owes_a_hello_retry_request FAILS by design. RFC 8446 sec 4.1.1 makes a HelloRetryRequest a
-// MUST when the server selects a group that the client offered with no matching key_share. This driver refuses the
-// connection. The case asserts the requirement of the RFC.
+// RFC 8446 sec 4.1.1 makes a HelloRetryRequest a MUST when the server selects a group that the client offered with no
+// matching key_share. test_a_missing_key_share_owes_a_hello_retry_request asserts that requirement.
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
@@ -684,14 +683,11 @@ void test_no_overlapping_parameters_is_a_handshake_failure(void)
     }
 }
 
-// FAILS BY DESIGN. RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial
-// ClientHello has no compatible 'key_share' extension. The server MUST then answer with a
-// HelloRetryRequest (Section 4.1.4). This ClientHello lists x25519 in supported_groups, and carries
-// no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
+// RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial ClientHello has no compatible
+// 'key_share' extension. The server MUST then answer with a HelloRetryRequest (Section 4.1.4). This ClientHello lists
+// x25519 in supported_groups, and carries no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
 //
-// The HelloRetryRequest is a
-// ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest". The file
-// handshake.c answers handshake_failure, and writes nothing.
+// The HelloRetryRequest is a ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest".
 void test_a_missing_key_share_owes_a_hello_retry_request(void)
 {
     uint8_t ch[512];
