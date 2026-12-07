@@ -268,7 +268,6 @@ src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	2
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.h	9
 src/network_drivers/presentation/http/http3/quic_server/quic_server.c	24
 src/network_drivers/presentation/http/http3/quic_server/quic_server.h	14
-src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c	19
 src/network_drivers/presentation/http/http3/quic_tls/quic_tls.h	16
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c	4
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.h	7

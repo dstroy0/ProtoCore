@@ -538,13 +538,10 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
             }
             const size_t exponent = digit_run(lx);
             int ex = 0;
-            for (size_t k = 0u; k < exponent; k++)
+            // The clamp stops at 400. The double overflows to inf at 10^400, and the clamp bounds the loop below.
+            for (size_t k = 0u; (k < exponent) && (ex < 400); k++)
             {
-                // The clamp stops at 400. The double overflows to inf at 10^400, and the clamp bounds the loop below.
-                if (ex < 400)
-                {
-                    ex = ex * 10 + (lx->p[k] - '0');
-                }
+                ex = ex * 10 + (lx->p[k] - '0');
             }
             lx->p += exponent;
             double m = 1.0;
@@ -744,13 +741,11 @@ static embed_bool parse_document(uint8_t *work, GqlLexer *lx)
             doc->err = PROTOCORE_GQL_ERR_PARSE; // only the query OperationType
             return EMBED_FALSE;
         }
-        if (peek(lx) != '{') // the operation Name is optional (sec 2.3)
+        // The operation Name is optional (sec 2.3).
+        if ((peek(lx) != '{') && !parse_name(work, lx, doc->word, sizeof(doc->word)))
         {
-            if (!parse_name(work, lx, doc->word, sizeof(doc->word)))
-            {
-                flag_request_error(work);
-                return EMBED_FALSE;
-            }
+            flag_request_error(work);
+            return EMBED_FALSE;
         }
     }
     doc->root = parse_selection_set(work, lx, 1);
@@ -879,7 +874,7 @@ static void w_scalar(GqlWriter *w, const protocore_gql_value *v)
         }
         else
         {
-            w_json_str(w, "");
+            w_raw(w, "\"\"", 2u);
         }
         break;
     default:

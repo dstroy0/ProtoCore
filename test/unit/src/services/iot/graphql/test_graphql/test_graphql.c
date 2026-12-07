@@ -695,7 +695,7 @@ void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
     static const char *const FLOATS[] = {
         "{ probe(count: 1.5) }",     "{ probe(count: -0.25) }",        "{ probe(count: 1e50) }",
         "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
-        "{ probe(count: -1.5e-3) }",
+        "{ probe(count: -1.5e-3) }", "{ probe(count: 1e4000) }",       "{ probe(count: 1e-4000) }",
     };
     for (size_t i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
     {

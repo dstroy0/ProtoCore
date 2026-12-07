@@ -605,7 +605,7 @@ static int handle_client_finished(const uint8_t *work, DtlsConn *c, const uint8_
     return 0;
 }
 
-static int dispatch_message(uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, size_t tls_len, uint8_t *out,
+static int dispatch_message(const uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, size_t tls_len, uint8_t *out,
                             size_t out_cap, size_t *out_len)
 {
     if (c->state == DTLS_CONN_STATE_START && tls_msg[0] == TLS_HS_CLIENT_HELLO)
