@@ -64,6 +64,12 @@ def add_args(p) -> None:
         default="ssh",
         help="path to the ssh client (e.g. a locally built OpenSSH >= 9.9 for mlkem)",
     )
+    p.add_argument(
+        "--keys",
+        default=None,
+        help="a directory of client keys that the device accepts (id_ed25519, id_ecdsa, id_rsa) and one it refuses "
+        "(id_refused): the peer then signs in with each key by the publickey method",
+    )
 
 
 NAME = "ssh"
@@ -91,17 +97,27 @@ def _password_route(args):
     return [], env
 
 
-def _session(ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, verbose="-v"):
+def _session(ssh, route, args, *, kex=None, hostkey=None, cipher=None, mac=None, identity=None, verbose="-v"):
     """Run one OpenSSH session forcing the given algorithms; return (trace, stdout, timed_out).
 
     The client asks for a shell with no terminal (-T). RFC 4254 sec 6.2 lets a server refuse a pty-req, and OpenSSH
     ends a forced terminal session (-tt) on that refusal. The echo of the device keeps its shell open until the client
     ends it. Thus the peer writes the marker, reads until the marker comes back, and then ends the client itself.
+
+    With @p identity, a pair of the key file and the signature algorithm, the client signs in by the publickey method
+    with that key alone. Else it signs in by the password method.
     """
     prefix, env = route
+    if identity:
+        key, algorithm = identity
+        prefix, env = [], None
+        method = ["-o", "PasswordAuthentication=no", "-o", "PreferredAuthentications=publickey",
+                  "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-i", str(key),
+                  "-o", f"PubkeyAcceptedAlgorithms={algorithm}"]  # fmt: skip
+    else:
+        method = ["-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password"]
     cmd = prefix + [ssh, verbose, "-T", "-p", str(args.port),
-           "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-           "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
+           "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", *method,
            "-o", f"ConnectTimeout={int(args.timeout)}"]  # fmt: skip
     if kex:
         cmd += ["-o", f"KexAlgorithms={kex}"]
@@ -218,7 +234,36 @@ def run(args) -> bool:
                 _matrix_check(pr, ssh, route, args, f"mac {m}", f"MAC: {m} compression:", kex=_KEX,
                               hostkey=_HOSTKEY, cipher="aes256-ctr", mac=m)  # fmt: skip
 
+    if args.keys:
+        _publickey_checks(pr, ssh, route, args, Path(args.keys))
+
     return pr.summary()
+
+
+# Each key that the device accepts, with the signature algorithm that the client uses for it and its standard. One RSA
+# key signs with each hash of RFC 8332, and the device reads the hash from the name of the algorithm.
+_KEYS = (
+    ("id_ed25519", "ssh-ed25519", "RFC 8709 sec 6"),
+    ("id_ecdsa", "ecdsa-sha2-nistp256", "RFC 5656 sec 3.1.2"),
+    ("id_rsa", "rsa-sha2-256", "RFC 8332 sec 3"),
+    ("id_rsa", "rsa-sha2-512", "RFC 8332 sec 3"),
+)
+
+
+def _publickey_checks(pr, ssh, route, args, keys) -> None:
+    """Sign in with each key of _KEYS by the publickey method (RFC 4252 sec 7), and then with a key that the device
+    does not accept. The device must accept each key of _KEYS, and must refuse the last key."""
+    for name, algorithm, standard in _KEYS:
+        trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER,
+                                         identity=(keys / name, algorithm))  # fmt: skip
+        ok = (not timed_out) and 'using "publickey"' in trace and "Authenticated to " in trace and _MARKER in out
+        detail = _grep1(trace, "Authenticated to") or _grep1(trace, "Permission denied") or "no echo"
+        pr.check(f"publickey sign-in with an {algorithm} key ({standard}, RFC 4252 sec 7)", ok, detail)
+    trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER,
+                                     identity=(keys / "id_refused", "ssh-ed25519"))  # fmt: skip
+    refused = (not timed_out) and "Authenticated to " not in trace and _MARKER not in out
+    pr.check("the device refuses a key that it does not accept (RFC 4252 sec 7)", refused,
+             _grep1(trace, "Permission denied") or _grep1(trace, "Authenticated to"))  # fmt: skip
 
 
 def _matrix_check(pr, ssh, route, args, label, neg_needle, **algos) -> None:

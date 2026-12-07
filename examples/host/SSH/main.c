@@ -7,17 +7,22 @@
  *
  * This program is the twin of examples/L5-Session/SSH.
  *
- * The server runs the SSH transport, the password method of the user authentication, and the connection protocol
- * (RFC 4253, RFC 4252, RFC 4254). The data callback sends each CHANNEL_DATA back on the same channel. Thus a client
- * that types a line reads the same line back.
+ * The server runs the SSH transport, the password and publickey methods of the user authentication, and the
+ * connection protocol (RFC 4253, RFC 4252, RFC 4254). The data callback sends each CHANNEL_DATA back on the same
+ * channel. Thus a client that types a line reads the same line back.
  *
  * The program attaches the TAP device that its first argument names (pctap0 when there is none) and gives interface 0
- * the address 10.77.0.2/24. At each start it draws a new ssh-ed25519 host key (RFC 8709) from the generator of the
- * library. The sketch reads an RSA host key from NVS, and the host has no NVS. A client sees a new host key at each
- * start.
+ * the address 10.77.0.2/24. At each start it draws a new ssh-ed25519 host key (RFC 8709) and a new
+ * ecdsa-sha2-nistp256 host key (RFC 5656) from the generator of the library. The sketch reads an RSA host key from
+ * NVS. A client sees new host keys at each start.
  *
  * The password check accepts admin / s3cret. Change it before the program serves a network that you do not control.
- * The sketch also accepts each public key for admin. This program does not, because the host has no list of keys.
+ * The publickey check accepts admin with a key whose blob has a pinned SHA-256. The variable PROTOCORE_SSH_KEY_PINS
+ * holds the pins, 64 hex digits for each, with nothing between them, in ascending order:
+ *
+ *     awk '{print $2}' ~/.ssh/id_ed25519.pub | base64 -d | sha256sum
+ *
+ * With no variable, the program has no pins and refuses each public key. The sketch accepts each public key for admin.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -31,24 +36,43 @@
 #include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
 #endif
 
+#include <stdlib.h> // The pins of the public keys: getenv.
+
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The text compares and lengths: cellul.eq and cellul.len.
 #include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a text with no length of its own.
-#include "crypto/rng/rng.h"                      // The host key seed: Rng.fill.
-#include "memoria_operor/memoria_operor.h"       // The wipe of the seed: memor.set.
-#include "ports/host/host_os.h"                  // The console of the program.
-#include "ports/idemip/idemip_net.h"             // The address and the pass of the stack.
+#include "crypto/hash/sha256/sha256.h"           // The digest of a public key blob: Sha256.hash.
+#include "crypto/rng/rng.h"                      // The host key seeds: Rng.fill.
 
-#include "network_drivers/presentation/ssh/auth/auth.h"                     // SshAuth: the password check.
+#include "memoria_operor/memoria_operor.h" // The wipe of a seed and the compare of a pin: memor.
+#include "ports/host/host_os.h"            // The console of the program.
+#include "ports/idemip/idemip_net.h"       // The address and the pass of the stack.
+#include "shared/hex/hex.h"                // The pins in: Hex.decode.
+
+#include "network_drivers/presentation/ssh/auth/auth.h"                     // SshAuth: the password and key checks.
 #include "network_drivers/presentation/ssh/connection/connection.h"         // SshConnection: the channel echo.
-#include "network_drivers/presentation/ssh/transport/transport/transport.h" // The ssh-ed25519 host key.
+#include "network_drivers/presentation/ssh/transport/transport/transport.h" // The host keys.
 
 #include "protocore.h" // The server: listen, proto_begin, handle.
 
 /** @brief The address of interface 0 and its mask, in host order: 10.77.0.2/24. */
 #define SSH_HOST_ADDRESS 0x0A4D0002u
 #define SSH_HOST_MASK 0xFFFFFF00u
+
+/** @brief The most public keys that PROTOCORE_SSH_KEY_PINS can pin. */
+#define SSH_HOST_PINS 4u
+/** @brief The octets of one pin: the SHA-256 of a public key blob. */
+#define SSH_HOST_PIN_BYTES 32u
+/** @brief The hex digits of one pin. */
+#define SSH_HOST_PIN_DIGITS (2u * SSH_HOST_PIN_BYTES)
+/** @brief The most draws of a P-256 scalar. A draw at or past the order of the curve installs no key. */
+#define SSH_HOST_ECDSA_DRAWS 4u
+
+static uint8_t ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in ascending order.
+static size_t ssh_host_pin_count;                                // The count of pins in ssh_host_pins.
+static uint8_t ssh_host_sha_work[PROTOCORE_SHA256_BORROW];       // The region of the digest of a key blob.
+static uint8_t ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
 
 // Writes @p text to the output of the program.
 static void ssh_host_say(const char *text)
@@ -93,6 +117,79 @@ static embed_bool ssh_host_password(const char *user, const char *password)
                       .ci = EMBED_FALSE);
 }
 
+// Reads the pins of @p text: SSH_HOST_PIN_DIGITS hex digits for each pin, with nothing between them. A null text gives
+// no pins. The result is false for a length that is not a whole count of pins, or for more than SSH_HOST_PINS pins. It
+// is false for a character that is not a hex digit, or for pins that do not ascend.
+static embed_bool ssh_host_read_pins(const char *text)
+{
+    ssh_host_pin_count = 0u;
+    if (text == NULL)
+    {
+        return EMBED_TRUE;
+    }
+    const size_t len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SSH_HOST_PINS * SSH_HOST_PIN_DIGITS + 1u);
+    if ((len % SSH_HOST_PIN_DIGITS) != 0u || len > SSH_HOST_PINS * SSH_HOST_PIN_DIGITS)
+    {
+        return EMBED_FALSE;
+    }
+    HexV.io.text = text;
+    HexV.io.n = len;
+    HexV.io.bytes = &ssh_host_pins[0][0];
+    HexV.io.cap = sizeof(ssh_host_pins);
+    Hex.decode(ssh_host_borrow);
+    // Explicit cast widens the count of bytes, which the bound of 4 pins holds far below the range of int32_t
+    if (HexV.i32 != (int32_t)(len / 2u))
+    {
+        return EMBED_FALSE;
+    }
+    const size_t count = len / SSH_HOST_PIN_DIGITS;
+    for (size_t k = 1u; k < count; k++)
+    {
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = ssh_host_pins[k - 1u], .other = ssh_host_pins[k],
+                       .bytes = SSH_HOST_PIN_BYTES) >= 0)
+        {
+            return EMBED_FALSE;
+        }
+    }
+    ssh_host_pin_count = count;
+    return EMBED_TRUE;
+}
+
+// The publickey check of the example: admin, with a key blob whose SHA-256 is a pin. The pins ascend. Thus the check
+// is a binary search.
+static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, size_t blob_len)
+{
+    uint8_t digest[SSH_HOST_PIN_BYTES];
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = user, .cap = MMGR_CARCER_MAX, .other = "admin",
+                    .ci = EMBED_FALSE) ||
+        !Sha256.hash(ssh_host_sha_work, blob, blob_len, digest))
+    {
+        return EMBED_FALSE;
+    }
+    size_t low = 0u;
+    size_t high = ssh_host_pin_count;
+    while (low < high)
+    {
+        const size_t middle = low + (high - low) / 2u;
+        const int order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = ssh_host_pins[middle],
+                                     .bytes = SSH_HOST_PIN_BYTES);
+        if (order == 0)
+        {
+            return EMBED_TRUE;
+        }
+        if (order < 0)
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return EMBED_FALSE;
+}
+
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
 static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
@@ -103,7 +200,8 @@ static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, s
     SshConnection.channel_send_data(protocore_ssh_connection_span());
 }
 
-// Draws a new ssh-ed25519 seed, installs the host key, and wipes the seed.
+// Draws a new ssh-ed25519 seed and a new P-256 scalar, installs the two host keys, and wipes the seeds. A scalar at or
+// past the order of the curve installs no key. Thus the scalar draws again, SSH_HOST_ECDSA_DRAWS times at most.
 static void ssh_host_key(void)
 {
     uint8_t seed[32];
@@ -111,6 +209,11 @@ static void ssh_host_key(void)
     RngV.fill_args.len = sizeof(seed);
     Rng.fill(protocore_rng_span());
     protocore_ssh_hostkey_ed25519_set(seed);
+    for (uint32_t draw = 0u; (draw < SSH_HOST_ECDSA_DRAWS) && !protocore_ssh_hostkey_ecdsa_available(); draw++)
+    {
+        Rng.fill(protocore_rng_span());
+        protocore_ssh_hostkey_ecdsa_set(seed);
+    }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
 }
 
@@ -125,15 +228,22 @@ int main(int argc, char **argv)
     }
     (void)protocore_net_set_addr4(SSH_HOST_ADDRESS, SSH_HOST_MASK, 0u);
 
-    // --- SSH: the host key, the password check, the echo, and the listener on :22 ---
-    ssh_host_key();
-    if (!protocore_ssh_hostkey_ed25519_available())
+    // --- SSH: the host keys, the password and key checks, the echo, and the listener on :22 ---
+    if (!ssh_host_read_pins(getenv("PROTOCORE_SSH_KEY_PINS")))
     {
-        ssh_host_say("ssh: the host key did not install\n");
+        ssh_host_say("ssh: PROTOCORE_SSH_KEY_PINS needs up to 4 ascending pins of 64 hex digits each\n");
+        return 1;
+    }
+    ssh_host_key();
+    if (!protocore_ssh_hostkey_ed25519_available() || !protocore_ssh_hostkey_ecdsa_available())
+    {
+        ssh_host_say("ssh: a host key did not install\n");
         return 1;
     }
     SshAuthV.cbs.password_cb = ssh_host_password;
     SshAuth.set_password_cb(protocore_ssh_auth_span());
+    SshAuthV.cbs.pubkey_cb = ssh_host_publickey;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
     SshConnectionV.data_cb = ssh_host_echo;
     SshConnection.set_data_cb(protocore_ssh_connection_span());
     listen(22u, PROTO_SSH);

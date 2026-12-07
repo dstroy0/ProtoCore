@@ -58,6 +58,16 @@ TUNNEL_URL = "http://127.0.0.1:8022/"
 TUNNEL_PAGE = "hello from the device behind NAT, over the reverse SSH tunnel\n"
 TUNNEL_SECONDS = 60
 
+# The client keys of the ssh peer for SSH, under build/ of the repository. The example pins the first three, and
+# refuses the last one.
+SSH_KEYS_DIR = Path(__file__).resolve().parents[2] / "build" / "host_ssh_keys"
+SSH_KEYS = (
+    ("id_ed25519", ("-t", "ed25519")),
+    ("id_ecdsa", ("-t", "ecdsa", "-b", "256")),
+    ("id_rsa", ("-t", "rsa", "-b", "2048")),
+)
+SSH_KEY_REFUSED = "id_refused"
+
 # The origin of EdgeCache: an HTTP server of this check on the host side of the TAP device, and what it serves.
 ORIGIN_PORT = 8080
 ORIGIN_FRESH = b"a fresh object of the origin, kept for 300 s\n"
@@ -215,9 +225,26 @@ def interop_results(peer, *extra):
     return results
 
 
+@contextlib.contextmanager
+def user_keys():
+    """Make the client keys of SSH_KEYS and the key that the example refuses, with no passphrase.
+
+    The context gives no more arguments. Its environment holds PROTOCORE_SSH_KEY_PINS: the SHA-256 of the blob of each
+    key of SSH_KEYS, in 64 hex digits, in ascending order.
+    """
+    shutil.rmtree(SSH_KEYS_DIR, ignore_errors=True)
+    SSH_KEYS_DIR.mkdir(parents=True)
+    for name, kind in (*SSH_KEYS, (SSH_KEY_REFUSED, ("-t", "ed25519"))):
+        subprocess.run(["ssh-keygen", "-q", *kind, "-N", "", "-f", str(SSH_KEYS_DIR / name)], check=True)
+    blobs = [base64.b64decode((SSH_KEYS_DIR / f"{name}.pub").read_text().split()[1]) for name, _ in SSH_KEYS]
+    pins = "".join(sorted(hashlib.sha256(blob).hexdigest() for blob in blobs))
+    yield [], dict(os.environ, PROTOCORE_SSH_KEY_PINS=pins)
+
+
 def check_ssh():
-    """The ssh interop peer: the OpenSSH client opens a session, and then a session for each algorithm on offer."""
-    return interop_results("ssh", "--matrix")
+    """The ssh interop peer: the OpenSSH client opens a session, and then a session for each algorithm on offer. Then
+    it signs in with each key of SSH_KEYS, and with the key that the example refuses."""
+    return interop_results("ssh", "--matrix", "--keys", str(SSH_KEYS_DIR))
 
 
 def check_sshsftp():
@@ -711,7 +738,7 @@ CHECKS = {
     "EdgeCache": check_edge_cache,
     "OpcUa": check_opcua,
 }
-SETUPS = {"SSHReverseTunnel": relay, "EdgeCache": origin}
+SETUPS = {"SSH": user_keys, "SSHReverseTunnel": relay, "EdgeCache": origin}
 
 
 def main():
