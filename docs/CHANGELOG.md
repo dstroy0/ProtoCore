@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ceb15a4`](https://github.com/dstroy0/ProtoCore/commit/ceb15a45040c038801ab3d14ee9786d57d73db88))
 - update test report + coverage [skip ci] ([`e24f6c0`](https://github.com/dstroy0/ProtoCore/commit/e24f6c017c66f0861bc7073dc14bc66df2d366c5))
 - update CHANGELOG.md [skip ci] ([`605619a`](https://github.com/dstroy0/ProtoCore/commit/605619a56ceb41bfbb7083c13e9b49f3f729f42b))
 - update CHANGELOG.md [skip ci] ([`5692ff5`](https://github.com/dstroy0/ProtoCore/commit/5692ff5089e80fd0211ab3254520156153ad3fa6))
@@ -545,6 +546,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The OIDC module reads each string escape of RFC 8259, and compares the alg and the audience after it reads their escapes. ([`ef6395d`](https://github.com/dstroy0/ProtoCore/commit/ef6395dd087275db6cec79a7f0aa368d9f255a02))
 - The Thread codec scans through MMgr with its frame in a temporary cell, and the suite covers each bound of each reader and writer. ([`a378871`](https://github.com/dstroy0/ProtoCore/commit/a3788711e990a1d89c4c63d2229d7dac3140d677))
 - The dashboard scans through MMgr with its text in temporary cells, and the suite drives each route through the host server. ([`27b1fbc`](https://github.com/dstroy0/ProtoCore/commit/27b1fbcae6626d2275c864e9ea73f9253146ffba))
 - The OIDC module scans through MMgr with its text in temporary cells, and the suite verifies tokens that OpenSSL signed with the key of RFC 7515. ([`f644004`](https://github.com/dstroy0/ProtoCore/commit/f644004762c85b1e0891fa9c1e6dbaf529700229))
@@ -1064,6 +1066,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`cd5d10e`](https://github.com/dstroy0/ProtoCore/commit/cd5d10e3bee734cd6d91068d6e1e6c177186f38e))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e7b697c`](https://github.com/dstroy0/ProtoCore/commit/e7b697cf5e21b5a5a30db606e25d89512eccd212))
 - update the ESP32 build footprint table [skip ci] ([`700bfbf`](https://github.com/dstroy0/ProtoCore/commit/700bfbfb49a6e905bc058780a3a1ac1f4b56cf7e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5d32cf4`](https://github.com/dstroy0/ProtoCore/commit/5d32cf4840f84bd334724d055b283d87b9ab2558))
 - update the ESP32 build footprint table [skip ci] ([`f7f98ee`](https://github.com/dstroy0/ProtoCore/commit/f7f98eeee28a906174a95c611acdbb908655018a))
