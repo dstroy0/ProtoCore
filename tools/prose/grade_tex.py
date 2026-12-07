@@ -1,44 +1,44 @@
-"""Runs the prose gate over LaTeX, which the gate itself does not read.
+"""Runs the prose gate over LaTeX reduced to plain text, as a second reading of each .tex file.
 
-docs_check checks .md, .py, .c and .h. Pointed at this tree's theory/ it reports six files and
-exits clean while skipping fifteen .tex files carrying 11,409 words, the majority of the prose in
-the repository. That is not the checker being wrong; it is the checker being pointed at a format it
-never claimed. The count at the foot of the run is the only signal, and a number that looks like an
-answer is the failure this whole class shares.
+The gate reads .tex itself, through its own view of the markup. This script removes the markup by
+its own rules, and runs the gate on the plain text. A finding that only one of the two views shows
+points at a rule of one of the two views.
 
-So the LaTeX is reduced to plain text here and the gate is run on that.
-
+docs-check: quoting
     python tools/prose/grade_tex.py                 # every .tex under theory/
     python tools/prose/grade_tex.py path.tex ...    # named files
     python tools/prose/grade_tex.py --strict        # every note becomes breaking
+docs-check: end quoting
 
-WHY ONE OUTPUT LINE PER INPUT LINE
+ONE OUTPUT LINE FOR EACH INPUT LINE
 
-Every finding the gate reports carries a line number, and a number that points into a stripped
-temporary file is useless to whoever has to fix it. So the reduction is line by line and never
-reflows: line 40 of the plain text is line 40 of the .tex, and the findings are rewritten to name
-the real file. A stripper that joined paragraphs would read better and report nothing anyone could
-act on.
+Each finding of the gate carries a line number. A number that points into the plain copy does not
+help the person who must repair the .tex. Thus the reduction goes line by line and never joins two
+lines. Line 40 of the plain text is line 40 of the .tex. The script writes each finding again with
+the name of the real file.
 
-WHAT THIS DELIBERATELY DOES NOT DO
+WHAT THIS DOES NOT DO
 
-It does not parse LaTeX. Macros are stripped by pattern, and the argument of a text-bearing command
-is retained while the command itself goes. Maths comes out entirely: the gate measures English and an
-equation is not English. Where a construct is not recognized the text is left in place and never
-dropped, and a hit may therefore land on something that was never prose. That is the right way to be
-wrong in: a false finding is read and dismissed, a dropped paragraph is never graded at all.
+It does not parse LaTeX. A pattern removes each macro, and the script keeps the argument of a
+command that carries text. All mathematics goes, because the gate measures English. A construct
+that the script does not know stays in place. Thus a finding can land on text that is not prose. A
+false finding costs one read, and a dropped paragraph gets no grade at all.
 """
 
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
-import tempfile
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-CHECK = os.path.join(HERE, "utils", "maint", "prose", "docs_check")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import docs_check  # noqa: E402
+
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CHECK = os.path.join(HERE, "tools", "prose", "docs_check")
 THEORY = os.path.join(HERE, "theory")
+ROOM = os.path.join(HERE, "build", "grade_tex")
 
 # Commands whose braced argument is prose and belongs in the graded text.
 RETAIN_ARGUMENT = (
@@ -82,16 +82,16 @@ DROP_ENVIRONMENT = (
 
 def flatten(line):
     """One line of LaTeX reduced to the English in it."""
-    # A comment starts at an unescaped percent.
+    # A comment starts at a percent sign with no backslash before it.
     line = re.sub(r"(?<!\\)%.*$", "", line)
 
-    # Inline and display maths.
+    # Inline and display mathematics.
     line = re.sub(r"\$\$.*?\$\$", " ", line)
     line = re.sub(r"(?<!\\)\$.*?(?<!\\)\$", " ", line)
     line = re.sub(r"\\\(.*?\\\)", " ", line)
     line = re.sub(r"\\\[.*?\\\]", " ", line)
 
-    # References and citations carry keys instead of prose.
+    # A reference or a citation carries a key and no prose.
     line = re.sub(
         r"\\(label|ref|eqref|cite|citep|autoref|pageref|input|include|usepackage"
         r"|bibliography|bibliographystyle|hypersetup|newcommand|renewcommand"
@@ -100,13 +100,13 @@ def flatten(line):
         line,
     )
 
-    # Text-bearing commands: retain the argument, drop the command. Repeated because arguments nest.
+    # A command that carries text: keep the argument, and remove the command. Arguments nest, and
+    # thus the loop does this four times.
     for _ in range(4):
         line = re.sub(r"\\(" + "|".join(RETAIN_ARGUMENT) + r")\s*\*?\s*(\[[^\]]*\])?\s*\{([^{}]*)\}", r"\3", line)
 
-    # Any remaining command, with its optional argument. The braced argument is left in place: it is
-    # more often prose than not, and leaving it risks a false finding while dropping it risks
-    # grading nothing.
+    # Each other command, with its optional argument. The braced argument stays in place, because it
+    # is prose more often than not. A false finding costs less than a paragraph with no grade.
     line = re.sub(r"\\[a-zA-Z@]+\s*\*?\s*(\[[^\]]*\])?", " ", line)
     line = re.sub(r"\\[^a-zA-Z]", " ", line)
 
@@ -116,21 +116,8 @@ def flatten(line):
 
 
 def reads_tex():
-    """Which extensions the gate itself reads, taken from the gate and never remembered.
-
-    This tool was written because the checker read .md .py .c .h and skipped every .tex in the tree.
-    That has since been fixed upstream, and a message here still claiming otherwise would be exactly
-    the stale-but-plausible statement this whole exercise is about. So the answer is read out of the
-    checker's own source at run time and is right whichever way it changes next.
-    """
-    try:
-        with io.open(CHECK, encoding="utf-8") as handle:
-            for line in handle:
-                if line.startswith("CHECKED"):
-                    return line.split("=", 1)[1].strip()
-    except OSError:
-        pass
-    return "unknown"
+    """The extension list of the gate, read from the gate at run time."""
+    return ", ".join(docs_check.CHECKED)
 
 
 def reduce_file(path):
@@ -171,17 +158,16 @@ def main():
         sys.stderr.write("no .tex found under %s\n" % THEORY)
         return 1
 
-    if not os.path.exists(CHECK):
-        sys.stderr.write("no docs_check at %s\n" % CHECK)
-        return 1
-
-    room = tempfile.mkdtemp(prefix="grade_tex_")
+    # The plain copies go under build/, which git ignores. Each run starts the folder again from no file.
+    room = ROOM
+    shutil.rmtree(room, ignore_errors=True)
+    os.makedirs(room)
     made = {}
     total_words = 0
     for path in targets:
         text, words = reduce_file(path)
         total_words += words
-        # Flat names, because the checker prints the path it was given and it has to map back.
+        # Flat names, because the checker prints the path that it gets, and the script maps that path back.
         are_in = os.path.join(room, os.path.basename(path).replace(".tex", "") + ".md")
         with io.open(are_in, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
@@ -191,8 +177,8 @@ def main():
     call = [sys.executable, CHECK] + order + (["--strict"] if strict else [])
     done = subprocess.run(call, capture_output=True, text=True)
 
-    # Findings name the temporary file. Rewrite them to the .tex they came from; the line numbers
-    # already line up because the reduction never reflows.
+    # Each finding names the plain copy. The loop puts the name of the .tex in its place. The line
+    # numbers agree, because the reduction never joins two lines.
     for line in (done.stdout + done.stderr).split("\n"):
         for are_in, real in made.items():
             if are_in in os.path.normcase(line):
@@ -204,10 +190,7 @@ def main():
 
     print("")
     print("%d .tex file(s), %d word(s) of prose graded" % (len(targets), total_words))
-    if ".tex" in reads_tex():
-        print("  the gate now reads .tex directly: this tool is a second opinion on the stripping")
-    else:
-        print("  the gate reads %s: none of this would otherwise be checked" % reads_tex())
+    print("  the gate reads %s, and this run is a second reading of the .tex files" % reads_tex())
     return done.returncode
 
 

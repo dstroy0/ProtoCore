@@ -1,37 +1,37 @@
-"""Builds fix-table rows by swapping one phrase inside a line, with the rest copied from the file.
+"""Builds rows of the fix table. Each row changes one phrase inside a line, and copies the rest from the file.
 
 WHY THIS EXISTS
 
-The first attempt at the source tree typed whole replacement lines from a report that truncates its
-display at ninety-two characters. Twenty lines lost the end of a sentence: "A winner cleared the"
-became "A winner cle". Every one of those still cleared its finding. The gate went green on
-twenty mutilated comments, and only a length comparison against the original found them.
+A person can type a replacement line from a report. The report cuts each line at a fixed width, and
+thus the typed line can lose the end of a sentence. The cut line still clears its finding, and the gate passes.
 
-So no replacement is typed here. A caller names a file, a line, the phrase to remove and the phrase
-to put in its place. Everything around the phrase is read out of the file and copied verbatim into
-both sides of the row, and that makes losing the tail of a line impossible instead of unlikely.
+Thus this script types no replacement. A caller names a file, a line, the phrase to remove and the
+phrase to put in its place. The script copies the text around the phrase from the file into both
+sides of the row. Thus a row cannot lose the end of a line.
 
+docs-check: quoting
     python tools/prose/build_fixes.py plan.tsv        # report the rows it would add
     python tools/prose/build_fixes.py plan.tsv --write
+docs-check: end quoting
 
 A plan row is four fields: file, line number, exact phrase to remove, phrase to put in its place.
-The phrase must appear on that line. The window taken around it grows until it is unique in the
-file, and a phrase that cannot be made unique is reported instead of guessed at.
+The phrase must appear on that line. The window around the phrase grows until it occurs one time in
+the file. The script reports a phrase that has no such window, and it does not guess.
 """
 
 import io
 import os
 import sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prose_fixes.tsv")
 
 
 def window(lines, number, phrase):
     """The smallest span of the line around `phrase` that appears once in the whole file.
 
-    Grows outward a few characters at a time. A one-line comment repeated verbatim elsewhere in the
-    file cannot be addressed this way and is reported instead of replaced at the wrong site.
+    The span grows by eight characters on each side at a time. A line that occurs two times in the
+    file has no such span. The script reports it, and does not replace text at the wrong site.
     """
     line = lines[number - 1]
     at = line.find(phrase)
@@ -81,7 +81,7 @@ def main():
             bad += 1
             continue
 
-        # The only edit is the phrase. Everything else in the span came out of the file.
+        # The only edit is the phrase. The rest of the span is the text of the file.
         fresh = span.replace(phrase, into)
         if fresh == span:
             print("  SKIP  %s:%d  the replacement changes nothing" % (name, number))

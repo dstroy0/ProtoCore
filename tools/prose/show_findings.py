@@ -1,15 +1,16 @@
-"""Prints each prose finding with the whole line it sits on, ready to be rewritten.
+"""Prints each prose finding with the whole line that holds it, for a rewrite.
 
-Fixing a finding needs the sentence instead of the token. The gate prints a file, a line and a phrase,
-which is enough to locate but not enough to rewrite, and rewriting from the phrase alone is how a
-replacement ends up saying less than the original did.
+A fix of a finding needs the sentence, and not only the token. The gate prints a file, a line and a
+phrase. That shows the site, but a rewrite from the phrase alone can say less than the original.
 
+docs-check: quoting
     python tools/prose/show_findings.py src hooks          # checked types
     python tools/prose/show_findings.py --unread src       # types the gate does not read
-    python tools/prose/show_findings.py --tsv src          # tab separated, for building a fix table
+    python tools/prose/show_findings.py --tsv src          # tab separated, for a fix table
+docs-check: end quoting
 
-One line of output per finding. Two findings on one source line appear twice and both get
-rewritten in the same pass instead of one being cleared and the other left located.
+The script prints one line for each finding. A source line with two findings shows two times. Thus
+one pass rewrites both, and the second does not stay in place.
 """
 
 import io
@@ -18,8 +19,8 @@ import re
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-CHECK = os.path.join(HERE, "utils", "maint", "prose", "docs_check")
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CHECK = os.path.join(HERE, "tools", "prose", "docs_check")
 UNREAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "grade_unread.py")
 
 # A finding line, and the first ":<line>:" after at least one octet of path inside it.

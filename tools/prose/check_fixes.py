@@ -1,33 +1,27 @@
-"""Grade the repair table itself, because nothing else does.
+"""Grades the repair table, prose_fixes.tsv. No other check reads it.
 
-`prose_fixes.tsv` is a find-and-replace table applied to source files. Two faults in it are
-invisible everywhere else, and one of each was live when this was written.
+`prose_fixes.tsv` is a table of find and replace rows for source files. This script looks for two
+faults in it, and no other check sees either fault.
 
 FAULT ONE: A REPLACEMENT THAT IS ITSELF BANNED
 
-Line 20 replaced `is exactly the` with `is precisely the`. Both are banned by `docs_check` - the
-first at its line 63, the second at line 85 - so the rule carried a banned phrase from one form
-to another and reported success. It survived because its target is a `.h`, and the docs gate blanks
-code. The file the rule edits is a file the gate does not read. A repair table that can introduce
-the thing it repairs is worse than no table, because the run comes back clean.
+A row can replace one banned phrase with another banned phrase. When the target is a file that the
+gate does not read, the run reports success. A table that writes the fault that it repairs is worse
+than no table, because the run looks clean.
 
-FAULT TWO: A REPLACEMENT THAT DELETES A WORD AND LEAVES A HOLE
+FAULT TWO: A REPLACEMENT THAT REMOVES A WORD AND LEAVES A HOLE
 
-A rule whose replacement drops a word can leave a sentence ungrammatical, and NO gate can see it: a
-broken sentence still renders, contains no banned token, and is therefore neither breaking nor
-prose. Found in the tree, all from this shape:
+A replacement with fewer words can leave a sentence that is not grammatical. No gate sees that,
+because a broken sentence contains no banned token. Two examples of the shape:
 
+docs-check: quoting
     `is the one to take seriously`  ->  `is the to take seriously`
-    "what remains after every"      ->  "what remains every"
     "the arm whose arithmetic"      ->  "the whose arithmetic"
+docs-check: end quoting
 
-The mechanism is always the same. Text was written with a banned token inside it, a rule removed the
-token, and the sentence around it was never re-read. The repair cannot be to restore the word, since
-that restores the ban; it has to be a rewrite, which a table cannot do.
-
-So deletions are not banned here - sometimes dropping a word IS the correct repair - they are
-REPORTED, every one, for a human to read the resulting sentence. The check is that someone looked,
-not that the rule is forbidden.
+The repair of such a row is a rewrite of the sentence, which a table cannot do. A removal can also
+be the correct repair. Thus this script does not ban a row with fewer words. It lists each such row,
+and a person reads each sentence that results.
 
     python tools/prose/check_fixes.py
 """
@@ -38,11 +32,11 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = os.path.join(HERE, "prose_fixes.tsv")
 
-sys.path.insert(0, os.path.join(ROOT, "utils", "maint", "prose"))
-import docs_check
+sys.path.insert(0, HERE)
+import docs_check  # noqa: E402
 
 
 def rows_of(path):
@@ -62,10 +56,10 @@ def rows_of(path):
 
 
 def banned_in(text):
-    """Every banned pattern this text matches, by the same list the docs gate uses.
+    """Every banned pattern that this text matches, from the list of the docs gate.
 
-    Read from `docs_check.BANNED` instead of copied. The two cannot drift apart. A second copy
-    of a ban list is the same defect this file exists to catch, one level up.
+    The script reads `docs_check.BANNED` and keeps no copy of it. Thus the two lists cannot drift
+    apart.
     """
     hits = []
     for pattern in docs_check.BANNED:
@@ -92,8 +86,8 @@ def main():
             broken += 1
             continue
 
-        # THE REPLACEMENT MUST BE CLEAN. The thing being written into the file is graded by the same
-        # list that would reject it if a human typed it there.
+        # THE REPLACEMENT MUST BE CLEAN. The same list that refuses a phrase that a person types
+        # grades the text that the row writes.
         hits = banned_in(replace)
         if hits:
             print("  BREAK line %d: the REPLACEMENT is itself banned" % number)
@@ -105,7 +99,7 @@ def main():
             broken += 1
             continue
 
-        # A rule that does not shorten cannot leave a hole. Only the shrinking ones are listed.
+        # A row that keeps its count of words cannot leave a hole. The list holds only the rows with fewer words.
         if len(replace.split()) < len(find.split()):
             deletions.append((number, target, find, replace))
 
