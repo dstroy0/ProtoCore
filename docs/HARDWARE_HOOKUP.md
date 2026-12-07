@@ -267,7 +267,7 @@ the matching header in `src/services/`, and to its description in [FEATURES.md](
 | Host Link     | `PROTOCORE_ENABLE_HOSTLINK`      | Serial (RS-232/422/485)    | transceiver                     | 9600 7E2, unit 00-31            | Omron PLCs (C-mode)                |
 | FINS          | `PROTOCORE_ENABLE_FINS`          | UDP                        | Wi-Fi/Ethernet                  | UDP port 9600                   | Omron PLCs (FINS)                  |
 | MELSEC        | `PROTOCORE_ENABLE_MELSEC`        | TCP or UDP                 | Wi-Fi/Ethernet                  | port set on the PLC             | Mitsubishi PLCs (MC 3E)            |
-| S7comm        | `PROTOCORE_ENABLE_S7COMM`        | TCP (ISO-on-TCP)           | Wi-Fi/Ethernet                  | port 102, rack/slot             | Siemens S7-300/400/1200/1500       |
+| S7comm        | `PROTOCORE_ENABLE_S7COMM`        | TCP (ISO-on-TCP)           | Wi-Fi/Ethernet                  | port 102, `rack`/`slot`         | Siemens S7-300/400/1200/1500       |
 | BACnet/IP     | `PROTOCORE_ENABLE_BACNET`        | UDP                        | Wi-Fi/Ethernet                  | UDP port 47808                  | Building automation controllers    |
 | EtherNet/IP   | `PROTOCORE_ENABLE_ENIP`          | TCP + UDP                  | Wi-Fi/Ethernet                  | TCP 44818, UDP 2222             | Allen-Bradley / ODVA devices       |
 | CIP           | `PROTOCORE_ENABLE_CIP`           | over EtherNet/IP           | Wi-Fi/Ethernet                  | (rides ENIP)                    | CIP objects on ODVA devices        |
@@ -475,7 +475,7 @@ Poll a string of sensors, and publish the values over Wi-Fi. See `src/server/per
 `PROTOCORE_ENABLE_DMX`. DMX512 drives stage lights and the lights of a structure over **RS-485**, at
 **250 kbit/s, 8N2**. Thus connect the same RS-485 transceiver as in the RS-485 section above. A `MAX485` is
 the classic part of low cost. DMX goes in one direction, and it works by position. Each light listens on a
-start address, and reads N channel slots that follow it.
+start address, and reads the N channels that follow it.
 
 - Send a universe: fill a channel array, and call
   `protocore_dmx_build(buf, cap, DMX_SC_DIMMER, channels, n)`. Your transport sends a **break**, and then
@@ -697,9 +697,9 @@ gives the link.
 
 - **Flag:** `PROTOCORE_ENABLE_S7COMM` (it needs `PROTOCORE_ENABLE_COTP`).
 - **Hardware:** Wi-Fi/Ethernet to a Siemens S7 PLC.
-- **Settings:** **TCP port 102** (ISO-on-TCP). A **rack and slot** number gives the address of the CPU of
-  the connection. For example, rack 0 / slot 1 or slot 2 on an S7-300, and rack 0 / slot 1 on an
-  S7-1200/1500. The PLC must also allow "PUT/GET" access for external reads.
+- **Settings:** **TCP port 102** (ISO-on-TCP). The **`rack`** and **`slot`** numbers give the address of
+  the CPU of the connection. For example, `rack` 0 and `slot` 2 on an S7-300, and `rack` 0 and `slot` 1 on
+  an S7-1200/1500. The PLC must also allow "PUT/GET" access for external reads.
 - **Codec:** `protocore_s7comm_build_setup` / `protocore_s7comm_build_read_request` /
   `protocore_s7comm_parse_header` / `protocore_s7comm_read_next_item`, in a frame from
   `protocore_cotp_build_dt` + `protocore_cotp_tpkt_build`. See `src/services/fieldbus/s7comm/s7comm.h`.
