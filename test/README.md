@@ -746,7 +746,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5964 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5975 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7521,7 +7521,7 @@ A full directory of all **5964 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (62 tests)</b></summary>
+<summary><b>test_connection (73 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8081,6 +8081,157 @@ A full directory of all **5964 test cases**, in **367** test suite directories. 
       * `Assert true message (find_bytes(sent, sent_len, from_peer, sizeof(from_peer) - 1u)`
       * `Assert equal int (0, SshConnectionV.i32)`
       * `Assert true message (find_bytes(sent, sent_len, from_client, sizeof(from_client) - 1u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_each_session_request_with_its_fields_succeeds</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "shell", NULL, 0));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "exec", fields, n));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "exec", NULL, 0));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "env", fields, n));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "env", fields, 8u));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "x11-req", NULL, 0));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_4_a_request_with_no_reply_or_no_room</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (-1, channel_request(local, "shell", EMBED_TRUE, NULL, 0, out, 4u, &olen))`
+      * `Assert equal int (-1, channel_request(local + 1u, "shell", EMBED_TRUE, NULL, 0, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_2_a_pty_req_with_no_terminal_to_give_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", fields, n));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", fields, n));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_pty_calls);`
+      * `Assert false (channel_pty(local, dims))`
+      * `Assert false (channel_pty(local + 1u, dims))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_7_a_window_change_resizes_the_pty_that_it_names</b> &mdash; <i>A window-change with no owner hook still resizes the pty.</i></summary>
+
+    * **Objective**: A window-change with no owner hook still resizes the pty.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "pty-req", fields, n));`
+      * `Assert true (channel_pty(local, dims))`
+      * `TEST_ASSERT_EQUAL_UINT32(80u, dims[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(24u, dims[1]);`
+      * `TEST_ASSERT_EQUAL_UINT32(640u, dims[2]);`
+      * `TEST_ASSERT_EQUAL_UINT32(480u, dims[3]);`
+      * `Assert equal int (0, channel_request(local, "window-change", EMBED_FALSE, fields, n, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_resize_calls);`
+      * `TEST_ASSERT_EQUAL_UINT32(132u, s_resize[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(1000u, s_resize[3]);`
+      * `Assert true (channel_pty(local, dims))`
+      * `TEST_ASSERT_EQUAL_UINT32(132u, dims[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(50u, dims[1]);`
+      * `TEST_ASSERT_EQUAL_UINT32(1056u, dims[2]);`
+      * `TEST_ASSERT_EQUAL_UINT32(1000u, dims[3]);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "window-change", fields, n));`
+      * `Assert true (channel_pty(local, dims))`
+      * `TEST_ASSERT_EQUAL_UINT32(100u, dims[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_7_a_window_change_with_no_pty_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", fields, n));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", fields, 12u));`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_resize_calls);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_an_inbound_window_adjust_widens_the_peer_window</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, window_adjust(local, 400u, 9u))`
+      * `Assert not null (SshConnectionV.found)`
+      * `TEST_ASSERT_EQUAL_UINT32(500u, SshConnectionV.found->flow.peer_window);`
+      * `Assert equal int (-1, window_adjust(local, 400u, 8u))`
+      * `Assert equal int (-1, window_adjust(local + 1u, 400u, 9u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_extended_data_takes_the_window_and_draws_a_refill</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, extended_data(local, first, 13u + first, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (0, extended_data(local, second, 13u + second, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(9u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_WINDOW_ADJUST, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));`
+      * `TEST_ASSERT_EQUAL_UINT32(first + second, rd_u32(out + 5));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_extended_data_past_the_window_or_malformed_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (-1, extended_data(local, 4u, 8u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, extended_data(local, 4u, 15u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, extended_data(local + 1u, 4u, 17u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, extended_data(local, 4u, 0u, out, sizeof(out), &olen))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_an_open_failure_frees_the_channel_that_waits</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, open_forwarded_to_client(out, 8u))`
+      * `Assert true (local >= 0)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN, out[0]);`
+      * `Assert equal int (-1, open_failure(pkt, 4u))`
+      * `Assert equal int (0, open_failure(pkt, n))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);`
+      * `Assert false (s_confirm_ok)`
+      * `Assert equal int (-1, open_failure(pkt, n))`
+      * `Assert equal int (local, again)`
+      * `Assert equal int (0, open_failure(pkt, n))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_2_the_pty_fields_are_present_only_when_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SshConnectionV.ok)`
+      * `Assert false (SshConnectionV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_an_open_confirmation_opens_the_channel_that_waits</b> &mdash; <i>A build can have a pool of one channel.</i></summary>
+
+    * **Objective**: A build can have a pool of one channel.
+    * **Assertions**:
+      * `Assert true (local >= 0)`
+      * `Assert equal int (-1, open_confirm(pkt, 16u))`
+      * `Assert equal int (0, open_confirm(pkt, sizeof(pkt)))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);`
+      * `Assert true (s_confirm_ok)`
+      * `Assert not null (SshConnectionV.found)`
+      * `Assert true (SshConnectionV.found->open)`
+      * `Assert false (SshConnectionV.found->pending)`
+      * `TEST_ASSERT_EQUAL_UINT32(33u, SshConnectionV.found->peer_id);`
+      * `TEST_ASSERT_EQUAL_UINT32(1000u, SshConnectionV.found->flow.peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(500u, SshConnectionV.found->flow.peer_max_pkt);`
+      * `Assert equal int (-1, open_confirm(pkt, sizeof(pkt)))`
+      * `Assert true (next >= 0)`
+      * `Assert equal int (0, open_confirm(pkt, sizeof(pkt)))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);`
   </details>
 
 </details>
