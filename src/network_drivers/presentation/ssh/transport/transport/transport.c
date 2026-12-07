@@ -68,6 +68,9 @@ SshSession ssh_sess[MAX_SSH_CONNS];
 // ---------------------------------------------------------------------------
 
 // Arrays, and not pointers, because the KEXINIT worst case below sums sizeof() over these.
+// The X25519 shared secret of a low-order point: 32 zero octets (RFC 7748 sec 6.1).
+static const uint8_t kSharedSecretZero[32] = {0};
+
 static const char KEX_DH[] = "diffie-hellman-group14-sha256";
 static const char KEX_C25519[] = "curve25519-sha256";
 static const char KEX_C25519_LIBSSH[] = "curve25519-sha256@libssh.org"; // identical wire protocol
@@ -3907,43 +3910,34 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
     switch (e->alg)
     {
     case SSH_KEX_CURVE25519: {
+        // The shared secret goes straight into the last 32 octets of k_be.
         if (peer_pub_len != 32)
         {
             return EMBED_FALSE;
         }
-        uint8_t k32[32];
         Curve25519V.x25519_args.scalar = e->priv;
         Curve25519V.x25519_args.point = peer_pub;
-        Curve25519V.x25519_args.out = k32;
+        Curve25519V.x25519_args.out = k_be + (256 - 32);
         Curve25519.x25519(e->work);
         // Reject a low-order peer point (all-zero shared secret) - RFC 7748 sec 6.1.
-        uint8_t zacc = 0;
-        for (int b = 0; b < 32; b++)
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = k_be + (256 - 32), .other = kSharedSecretZero, .bytes = 32) == 0)
         {
-            zacc |= k32[b];
-        }
-        if (zacc == 0)
-        {
-            mmgr_buf_zero(k32, 32);
             return EMBED_FALSE;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = k_be + (256 - 32), .src = k32, .bytes = 32);
-        mmgr_buf_zero(k32, 32);
         return EMBED_TRUE;
     }
     case SSH_KEX_ECDH_NISTP256: {
+        // The x coordinate of the shared point goes straight into the last 32 octets of k_be. A refused point leaves
+        // k_be all zero.
         if (peer_pub_len != PROTOCORE_ECDSA_P256_PUB_LEN)
         {
             return EMBED_FALSE;
         }
-        uint8_t k32[PROTOCORE_ECDSA_P256_COORD_LEN];
-        embed_bool ecdsa_ok = Ecdsa.ecdh(e->work, peer_pub, e->priv, k32);
-        if (!ecdsa_ok)
+        if (!Ecdsa.ecdh(e->work, peer_pub, e->priv, k_be + (256 - PROTOCORE_ECDSA_P256_COORD_LEN)))
         {
+            mmgr_buf_zero(k_be, 256);
             return EMBED_FALSE;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = k_be + (256 - 32), .src = k32, .bytes = 32);
-        mmgr_buf_zero(k32, 32);
         return EMBED_TRUE;
     }
     case SSH_KEX_DH_GROUP14: {
