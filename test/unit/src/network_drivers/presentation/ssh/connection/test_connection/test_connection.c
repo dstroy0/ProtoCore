@@ -547,7 +547,7 @@ void test_s5_3_sending_close_alone_does_not_free_the_channel_number()
     TEST_ASSERT_TRUE(ssh_chan[0][id].open);
 }
 
-// Both halves are in. This party has closed the channel, and it can use the number again.
+// Both halves are in. This party frees the channel, and it can use the number again.
 void test_s5_3_both_closes_free_the_channel_number()
 {
     uint32_t id = open_session(5, 1000);
@@ -1293,4 +1293,441 @@ void test_s7_2_a_remote_forward_carries_octets_both_ways(void)
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
+}
+
+// A CHANNEL_REQUEST of the type @p rtype on the channel @p local, with @p fields_len octets of fields after want_reply
+// (RFC 4254 sec 5.4). The handler writes its reply into @p out. The call gives the result of the handler.
+static int channel_request(uint32_t local, const char *rtype, embed_bool want_reply, const uint8_t *fields,
+                           size_t fields_len, uint8_t *out, size_t cap, size_t *out_len)
+{
+    static uint8_t pkt[256];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_REQUEST;
+    wr_u32(pkt + n, local);
+    n += 4;
+    n += put_string(pkt + n, rtype);
+    pkt[n++] = (uint8_t)want_reply;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pkt + n, .src = fields, .bytes = fields_len);
+    n += fields_len;
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = n;
+    SshConnectionV.chan.out = out;
+    SshConnectionV.chan.cap = cap;
+    SshConnection.channel_handle_request(protocore_ssh_connection_span());
+    *out_len = SshConnectionV.chan.out_len;
+    return SshConnectionV.i32;
+}
+
+// The reply of a request with want_reply TRUE: CHANNEL_SUCCESS or CHANNEL_FAILURE, then the channel of the peer.
+static uint8_t request_reply(uint32_t local, const char *rtype, const uint8_t *fields, size_t fields_len)
+{
+    uint8_t out[16] = {0};
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, channel_request(local, rtype, EMBED_TRUE, fields, fields_len, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(5u, olen);
+    TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));
+    return out[0];
+}
+
+static embed_bool s_pty_answer;
+static uint32_t s_pty_calls;
+static uint32_t s_resize[4];
+static uint32_t s_resize_calls;
+
+static embed_bool pty_hook(uint8_t i, uint32_t channel, const SshPtyRequest *pty)
+{
+    (void)i;
+    (void)channel;
+    (void)pty;
+    s_pty_calls++;
+    return s_pty_answer;
+}
+
+static void resize_hook(uint8_t i, uint32_t channel, uint32_t width_chars, uint32_t height_rows, uint32_t width_px,
+                        uint32_t height_px)
+{
+    (void)i;
+    (void)channel;
+    s_resize[0] = width_chars;
+    s_resize[1] = height_rows;
+    s_resize[2] = width_px;
+    s_resize[3] = height_px;
+    s_resize_calls++;
+}
+
+static void install_pty_hooks(SshPtyReqCb pty, SshWindowChangeCb resize)
+{
+    SshConnectionV.pty_req_cb = pty;
+    SshConnection.set_pty_req_cb(protocore_ssh_connection_span());
+    SshConnectionV.window_change_cb = resize;
+    SshConnection.set_window_change_cb(protocore_ssh_connection_span());
+    s_pty_calls = 0;
+    s_resize_calls = 0;
+}
+
+// The terminal dimensions that the channel @p local carries. The call gives false where the channel has no pty.
+static embed_bool channel_pty(uint32_t local, uint32_t dims[4])
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.channel = local;
+    SshConnection.channel_pty(protocore_ssh_connection_span());
+    dims[0] = SshConnectionV.pty.width_chars;
+    dims[1] = SshConnectionV.pty.height_rows;
+    dims[2] = SshConnectionV.pty.width_px;
+    dims[3] = SshConnectionV.pty.height_px;
+    return SshConnectionV.ok;
+}
+
+// RFC 4254 sec 6.5: "shell" has no fields, "exec" has the command. Sec 6.4: "env" has a name and a value. A request
+// that stops before its fields is not the request that it names, and draws CHANNEL_FAILURE.
+void test_sec6_each_session_request_with_its_fields_succeeds(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t fields[64];
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "shell", NULL, 0));
+    size_t n = put_string(fields, "ls -l");
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "exec", fields, n));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "exec", NULL, 0));
+    n = put_string(fields, "LANG");
+    n += put_string(fields + n, "C");
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "env", fields, n));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "env", fields, 8u));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "x11-req", NULL, 0));
+}
+
+// RFC 4254 sec 5.4: a request with want_reply FALSE draws no reply. A request that this end cannot read, or one for a
+// channel that is not open, is an error. A reply that does not fit is an error.
+void test_sec5_4_a_request_with_no_reply_or_no_room(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t out[16];
+    size_t olen = 99u;
+    TEST_ASSERT_EQUAL_INT(0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+    TEST_ASSERT_EQUAL_INT(-1, channel_request(local, "shell", EMBED_TRUE, NULL, 0, out, 4u, &olen));
+    TEST_ASSERT_EQUAL_INT(-1, channel_request(local + 1u, "shell", EMBED_TRUE, NULL, 0, out, sizeof(out), &olen));
+
+    static const uint8_t short_pkt[3] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u};
+    static const uint8_t no_flag[13] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 'e', 'x', 'e', 'c'};
+    static const uint8_t bad_name[9] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 9u};
+    static const uint8_t wrong_type[1] = {SSH_MSG_CHANNEL_DATA};
+    const uint8_t *const bad[4] = {short_pkt, no_flag, bad_name, wrong_type};
+    const size_t bad_len[4] = {sizeof(short_pkt), sizeof(no_flag), sizeof(bad_name), sizeof(wrong_type)};
+    for (size_t k = 0; k < 4u; k++)
+    {
+        SshConnectionV.chan.slot = 0;
+        SshConnectionV.chan.payload = bad[k];
+        SshConnectionV.chan.len = bad_len[k];
+        SshConnectionV.chan.out = out;
+        SshConnectionV.chan.cap = sizeof(out);
+        SshConnection.channel_handle_request(protocore_ssh_connection_span());
+        TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+    }
+}
+
+// RFC 4254 sec 6.2: the owner of the session decides if it has a terminal to give. No handler and a handler that says
+// no each draw CHANNEL_FAILURE, and the channel has no pty.
+void test_sec6_2_a_pty_req_with_no_terminal_to_give_fails(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t fields[64];
+    const size_t n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
+    uint32_t dims[4];
+    install_pty_hooks(NULL, NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", fields, n));
+    s_pty_answer = EMBED_FALSE;
+    install_pty_hooks(pty_hook, NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", fields, n));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_pty_calls);
+    TEST_ASSERT_FALSE(channel_pty(local, dims));
+    TEST_ASSERT_FALSE(channel_pty(local + 1u, dims));
+}
+
+// RFC 4254 sec 6.2 and 6.7: a pty that the owner gives keeps the dimensions of the request. A window-change replaces
+// them, tells the owner, and draws no reply.
+void test_sec6_7_a_window_change_resizes_the_pty_that_it_names(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t fields[64];
+    size_t n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
+    uint32_t dims[4];
+    s_pty_answer = EMBED_TRUE;
+    install_pty_hooks(pty_hook, resize_hook);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "pty-req", fields, n));
+    TEST_ASSERT_TRUE(channel_pty(local, dims));
+    TEST_ASSERT_EQUAL_UINT32(80u, dims[0]);
+    TEST_ASSERT_EQUAL_UINT32(24u, dims[1]);
+    TEST_ASSERT_EQUAL_UINT32(640u, dims[2]);
+    TEST_ASSERT_EQUAL_UINT32(480u, dims[3]);
+
+    n = put_u32(fields, 0, 132u);
+    n = put_u32(fields, n, 50u);
+    n = put_u32(fields, n, 1056u);
+    n = put_u32(fields, n, 1000u);
+    uint8_t out[16];
+    size_t olen = 99u;
+    TEST_ASSERT_EQUAL_INT(0, channel_request(local, "window-change", EMBED_FALSE, fields, n, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+    TEST_ASSERT_EQUAL_UINT32(1u, s_resize_calls);
+    TEST_ASSERT_EQUAL_UINT32(132u, s_resize[0]);
+    TEST_ASSERT_EQUAL_UINT32(1000u, s_resize[3]);
+    TEST_ASSERT_TRUE(channel_pty(local, dims));
+    TEST_ASSERT_EQUAL_UINT32(132u, dims[0]);
+    TEST_ASSERT_EQUAL_UINT32(50u, dims[1]);
+    TEST_ASSERT_EQUAL_UINT32(1056u, dims[2]);
+    TEST_ASSERT_EQUAL_UINT32(1000u, dims[3]);
+
+    // A window-change with no owner hook still resizes the pty.
+    install_pty_hooks(pty_hook, NULL);
+    n = put_u32(fields, 0, 100u);
+    n = put_u32(fields, n, 30u);
+    n = put_u32(fields, n, 0u);
+    n = put_u32(fields, n, 0u);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "window-change", fields, n));
+    TEST_ASSERT_TRUE(channel_pty(local, dims));
+    TEST_ASSERT_EQUAL_UINT32(100u, dims[0]);
+    install_pty_hooks(NULL, NULL);
+}
+
+// RFC 4254 sec 6.7: a window-change on a channel with no pty, or one that stops early, changes nothing.
+void test_sec6_7_a_window_change_with_no_pty_changes_nothing(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t fields[16];
+    size_t n = put_u32(fields, 0, 132u);
+    n = put_u32(fields, n, 50u);
+    n = put_u32(fields, n, 1056u);
+    n = put_u32(fields, n, 1000u);
+    install_pty_hooks(NULL, resize_hook);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", fields, n));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", fields, 12u));
+    TEST_ASSERT_EQUAL_UINT32(0u, s_resize_calls);
+    install_pty_hooks(NULL, NULL);
+}
+
+// A WINDOW_ADJUST of @p add for the channel @p local, in a message of @p len octets (RFC 4254 sec 5.2).
+static int window_adjust(uint32_t local, uint32_t add, size_t len)
+{
+    uint8_t pkt[9];
+    pkt[0] = SSH_MSG_CHANNEL_WINDOW_ADJUST;
+    wr_u32(pkt + 1, local);
+    wr_u32(pkt + 5, add);
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = len;
+    SshConnection.channel_handle_window_adjust(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+// RFC 4254 sec 5.2: "After receiving this message, the recipient MAY send the given number of bytes more than it was
+// previously allowed to send". A short message, or one for a channel that is not open, is an error.
+void test_sec5_2_an_inbound_window_adjust_widens_the_peer_window(void)
+{
+    const uint32_t local = open_session(7u, 100u);
+    TEST_ASSERT_EQUAL_INT(0, window_adjust(local, 400u, 9u));
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.id = local;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    TEST_ASSERT_NOT_NULL(SshConnectionV.found);
+    TEST_ASSERT_EQUAL_UINT32(500u, SshConnectionV.found->flow.peer_window);
+    TEST_ASSERT_EQUAL_INT(-1, window_adjust(local, 400u, 8u));
+    TEST_ASSERT_EQUAL_INT(-1, window_adjust(local + 1u, 400u, 9u));
+}
+
+// An EXTENDED_DATA message of @p dlen octets of type 1 (stderr) on the channel @p local (RFC 4254 sec 5.2).
+static int extended_data(uint32_t local, uint32_t dlen, size_t len, uint8_t *out, size_t cap, size_t *out_len)
+{
+    static uint8_t pkt[16u + SSH_CHAN_WINDOW];
+    pkt[0] = SSH_MSG_CHANNEL_EXTENDED_DATA;
+    wr_u32(pkt + 1, local);
+    wr_u32(pkt + 5, 1u);
+    wr_u32(pkt + 9, dlen);
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = len;
+    SshConnectionV.chan.out = out;
+    SshConnectionV.chan.cap = cap;
+    SshConnection.channel_handle_extended_data(protocore_ssh_connection_span());
+    *out_len = SshConnectionV.chan.out_len;
+    return SshConnectionV.i32;
+}
+
+// RFC 4254 sec 5.2: extended data takes window space as data does. This end refills the window with a WINDOW_ADJUST
+// when the window falls below half of its size.
+void test_sec5_2_extended_data_takes_the_window_and_draws_a_refill(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t out[16];
+    size_t olen = 99u;
+    const uint32_t first = SSH_CHAN_WINDOW / 4u;
+    TEST_ASSERT_EQUAL_INT(0, extended_data(local, first, 13u + first, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+    const uint32_t second = SSH_CHAN_WINDOW / 2u;
+    TEST_ASSERT_EQUAL_INT(0, extended_data(local, second, 13u + second, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(9u, olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_WINDOW_ADJUST, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));
+    TEST_ASSERT_EQUAL_UINT32(first + second, rd_u32(out + 5));
+}
+
+// RFC 4254 sec 5.2: extended data past the window is an error. A message that stops early, or one for a channel that
+// is not open, is an error too.
+void test_sec5_2_extended_data_past_the_window_or_malformed_is_refused(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t out[16];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(
+        -1, extended_data(local, SSH_CHAN_WINDOW + 1u, 13u + SSH_CHAN_WINDOW + 1u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 8u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 15u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, extended_data(local + 1u, 4u, 17u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 0u, out, sizeof(out), &olen));
+}
+
+static uint32_t s_confirm_calls;
+static embed_bool s_confirm_ok;
+
+static void confirm_hook(uint8_t slot, uint32_t channel, embed_bool ok)
+{
+    (void)slot;
+    (void)channel;
+    s_confirm_calls++;
+    s_confirm_ok = ok;
+}
+
+// RFC 4254 sec 7.2: this end opens a forwarded-tcpip channel, and the channel waits for the answer of the client. The
+// call gives the local channel number.
+static int open_forwarded_to_client(uint8_t *out, size_t cap)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.fwd.conn_addr = "127.0.0.1";
+    SshConnectionV.fwd.conn_port = 8022u;
+    SshConnectionV.fwd.orig_addr = "192.0.2.1";
+    SshConnectionV.fwd.orig_port = 50000u;
+    SshConnectionV.chan.out = out;
+    SshConnectionV.chan.cap = cap;
+    SshConnection.channel_open_forwarded(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+static int open_failure(const uint8_t *pkt, size_t len)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = len;
+    SshConnection.channel_handle_open_failure(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+// RFC 4254 sec 5.1: an OPEN_FAILURE frees the channel that waits, and tells the owner of the forward. A second one for
+// the same channel, a short one and one for no channel that waits are each an error.
+void test_sec5_1_an_open_failure_frees_the_channel_that_waits(void)
+{
+    uint8_t out[128];
+    TEST_ASSERT_EQUAL_INT(-1, open_forwarded_to_client(out, 8u));
+    const int local = open_forwarded_to_client(out, sizeof(out));
+    TEST_ASSERT_TRUE(local >= 0);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN, out[0]);
+
+    SshConnectionV.forward_confirm_cb = confirm_hook;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+    s_confirm_calls = 0;
+    s_confirm_ok = EMBED_TRUE;
+    uint8_t pkt[32];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_OPEN_FAILURE;
+    wr_u32(pkt + n, (uint32_t)local);
+    n += 4;
+    wr_u32(pkt + n, 1u); // SSH_OPEN_ADMINISTRATIVELY_PROHIBITED
+    n += 4;
+    n += put_string(pkt + n, "no");
+    n += put_string(pkt + n, "");
+    TEST_ASSERT_EQUAL_INT(-1, open_failure(pkt, 4u));
+    TEST_ASSERT_EQUAL_INT(0, open_failure(pkt, n));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);
+    TEST_ASSERT_FALSE(s_confirm_ok);
+    TEST_ASSERT_EQUAL_INT(-1, open_failure(pkt, n));
+
+    SshConnectionV.forward_confirm_cb = NULL;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+    const int again = open_forwarded_to_client(out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT(local, again);
+    wr_u32(pkt + 1, (uint32_t)again);
+    TEST_ASSERT_EQUAL_INT(0, open_failure(pkt, n));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);
+}
+
+// RFC 4254 sec 6.2: a pty-req carries TERM, four dimensions and the modes. The check gives true only where each field
+// is whole.
+void test_sec6_2_the_pty_fields_are_present_only_when_whole(void)
+{
+    uint8_t p[64];
+    const size_t n = build_pty(p, "vt100", 5u, 80u, 24u, 0u, 0u, "\0", 1u);
+    SshConnectionV.pty.p = p;
+    SshConnectionV.chan.len = n;
+    SshConnectionV.pty.off = 0;
+    SshConnection.pty_req_fields_present(protocore_ssh_connection_span());
+    TEST_ASSERT_TRUE(SshConnectionV.ok);
+    SshConnectionV.pty.p = p;
+    SshConnectionV.chan.len = n - 1u;
+    SshConnectionV.pty.off = 0;
+    SshConnection.pty_req_fields_present(protocore_ssh_connection_span());
+    TEST_ASSERT_FALSE(SshConnectionV.ok);
+}
+
+static int open_confirm(const uint8_t *pkt, size_t len)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.payload = pkt;
+    SshConnectionV.chan.len = len;
+    SshConnection.channel_handle_open_confirm(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+// RFC 4254 sec 5.1: an OPEN_CONFIRMATION opens the channel that waits. It takes the channel of the peer, the window and
+// the maximum packet, and tells the owner of the forward. A second one, a short one and one for no channel that waits
+// are each an error.
+void test_sec5_1_an_open_confirmation_opens_the_channel_that_waits(void)
+{
+    uint8_t out[128];
+    const int local = open_forwarded_to_client(out, sizeof(out));
+    TEST_ASSERT_TRUE(local >= 0);
+    SshConnectionV.forward_confirm_cb = confirm_hook;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+    s_confirm_calls = 0;
+    s_confirm_ok = EMBED_FALSE;
+
+    uint8_t pkt[17];
+    pkt[0] = SSH_MSG_CHANNEL_OPEN_CONFIRMATION;
+    wr_u32(pkt + 1, (uint32_t)local);
+    wr_u32(pkt + 5, 33u);
+    wr_u32(pkt + 9, 1000u);
+    wr_u32(pkt + 13, 500u);
+    TEST_ASSERT_EQUAL_INT(-1, open_confirm(pkt, 16u));
+    TEST_ASSERT_EQUAL_INT(0, open_confirm(pkt, sizeof(pkt)));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);
+    TEST_ASSERT_TRUE(s_confirm_ok);
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.id = (uint32_t)local;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    TEST_ASSERT_NOT_NULL(SshConnectionV.found);
+    TEST_ASSERT_TRUE(SshConnectionV.found->open);
+    TEST_ASSERT_FALSE(SshConnectionV.found->pending);
+    TEST_ASSERT_EQUAL_UINT32(33u, SshConnectionV.found->peer_id);
+    TEST_ASSERT_EQUAL_UINT32(1000u, SshConnectionV.found->flow.peer_window);
+    TEST_ASSERT_EQUAL_UINT32(500u, SshConnectionV.found->flow.peer_max_pkt);
+    TEST_ASSERT_EQUAL_INT(-1, open_confirm(pkt, sizeof(pkt)));
+
+    SshConnectionV.forward_confirm_cb = NULL;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+    // A build can have a pool of one channel. Thus the case frees the pool before the next open.
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    const int next = open_forwarded_to_client(out, sizeof(out));
+    TEST_ASSERT_TRUE(next >= 0);
+    wr_u32(pkt + 1, (uint32_t)next);
+    TEST_ASSERT_EQUAL_INT(0, open_confirm(pkt, sizeof(pkt)));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);
 }
