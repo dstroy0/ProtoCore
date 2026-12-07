@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`64fed02`](https://github.com/dstroy0/ProtoCore/commit/64fed023cb7e340ddc0126fb65eb5c3bfb4cde93))
+- update CHANGELOG.md [skip ci] ([`1019d2f`](https://github.com/dstroy0/ProtoCore/commit/1019d2f575acc2fc7b5087c0d1f7c6d605a622e6))
 - update test report + coverage [skip ci] ([`47c6067`](https://github.com/dstroy0/ProtoCore/commit/47c6067b43114d863867684f9d253bfd5c5a2843))
 - update CHANGELOG.md [skip ci] ([`82a16fa`](https://github.com/dstroy0/ProtoCore/commit/82a16fa0281f08a0faf801f0f9a6ea78a94a51fc))
 - update test report + coverage [skip ci] ([`88b4227`](https://github.com/dstroy0/ProtoCore/commit/88b4227447d90c133bd7a3e5be01897c53f506c2))
@@ -557,6 +559,24 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The software RSA multiply reduces by Montgomery, and the SSH host example signs with its RSA host key inside the check timeout. ([`c7bca5d`](https://github.com/dstroy0/ProtoCore/commit/c7bca5df8dc0a764154a77f60b3596c975b902ca))
+- A newer HTTP/2 stream takes over the request of its connection, and no field of the earlier request stays. ([`bd8dccf`](https://github.com/dstroy0/ProtoCore/commit/bd8dccf40a9cab6dd7f249e44d1fba6b62eb7a24))
+- The HTTP/2 engine refuses a stream past its limit on that stream, reads its HPACK block, and ignores DATA after a reset. ([`cd95eec`](https://github.com/dstroy0/ProtoCore/commit/cd95eec9dbc26db24e47fdda31b16fb2a97b4d62))
+- The HTTP client refuses a chunk size or Content-Length that breaks its grammar, and neither one can wrap to a short length. ([`739b9e7`](https://github.com/dstroy0/ProtoCore/commit/739b9e724b69254fd339ea1c69e4b63331557c90))
+- The HTTP/2 bridge waits for the body and refuses a field past its bound, and each parser refuses a Content-Length of ten digits. ([`dd60cb2`](https://github.com/dstroy0/ProtoCore/commit/dd60cb25b3c4adb5b85494420c1a56181c0c2dbd))
+- The TOTP HMAC, the ESP transform and the QUIC Retry tag fail closed on a full secure pool. ([`2e5f328`](https://github.com/dstroy0/ProtoCore/commit/2e5f328a07b2fca26997bcb022c66cd4ebb3a601))
+- The SMB2 KDF and each AEAD fail closed on a full secure pool, and the suite checks the published SMB 3.0 keys. ([`752d4e7`](https://github.com/dstroy0/ProtoCore/commit/752d4e7730e8c3bfd05cb9a494ccd0e1b6a29717))
+- The EdgeCache host check asks for a range past the end, a gzip object with an Age, and an object that no cache may keep. ([`2ca10a7`](https://github.com/dstroy0/ProtoCore/commit/2ca10a7c8b99be7596283f91df86550cbb0af10c))
+- The edge cache reads its lengths, dates, Age and Vary names through MMgr, and a length past its bound no longer ends a body early. ([`76b4d8a`](https://github.com/dstroy0/ProtoCore/commit/76b4d8abed943f6049b53914f1ca8eece15ee1b9))
+- The OPC UA suite fills the NamespaceArray, and checks that the Variant codec, the Read parser and the Write parser fail closed. ([`ed29d57`](https://github.com/dstroy0/ProtoCore/commit/ed29d57a3bba08fd2a598d7b867bd68c216f361c))
+- The QUIC TLS suite sends an X25519MLKEM768 share, draws one HelloRetryRequest for it, and checks that both ends derive the same keys. ([`0f59967`](https://github.com/dstroy0/ProtoCore/commit/0f59967941b27af77fe67a39ddbad8f691c59642))
+- The README of the host examples names the rekey, the closed forward and the absent key that the tunnel check asks of OpenSSH. ([`96eed47`](https://github.com/dstroy0/ProtoCore/commit/96eed478643e3fd331fd89a0f3263e528e507104))
+- The SSH client sends its KEXINIT reply before the key exchange, and the tunnel check has OpenSSH rekey and refuse the forward and the key. ([`57f563b`](https://github.com/dstroy0/ProtoCore/commit/57f563bf8764bef39df13ac8edb455aee4df6c8d))
+- The TLS message suite gives the ClientHello parser each extension with a bad body, and the parser does not set the field of that extension. ([`61825d8`](https://github.com/dstroy0/ProtoCore/commit/61825d886b035bcada7b4e982f1b2a48fcff0934))
+- The TLS connection suite changes one message of the server flight in the middle, and the client refuses each with the alert of RFC 8446. ([`b442431`](https://github.com/dstroy0/ProtoCore/commit/b44243178f21793e44eabf40f5c52aecc126ffae))
+- The IKEv2 suite opens an Encrypted payload of RFC 7296 sec 3.14, and checks that the open refuses each bad length and Pad Length. ([`eded0c6`](https://github.com/dstroy0/ProtoCore/commit/eded0c6b4fd30e7d055b0a0ab3402ba1ce76cc77))
+- An IKEv2 seal or open with a full secure pool fails closed, and a message build that cannot seal sets its plaintext to zero. ([`4d917ed`](https://github.com/dstroy0/ProtoCore/commit/4d917ed2121b021ded75daa00429a3dab9e9504f))
+- The IKEv2 suite sends INFORMATIONAL and CREATE_CHILD_SA over an established SA both ways, and a wrong key, a changed octet or no SA fails. ([`de4c658`](https://github.com/dstroy0/ProtoCore/commit/de4c658fecf91aa2fbb4452009fb1a601e9f15ef))
 - The test directory of the README counts the new SSH dispatch, change reply and signal cases. ([`8930301`](https://github.com/dstroy0/ProtoCore/commit/89303016518d34154f9218fb3919c3734fafd578))
 - The SSH connection suite sends the signal request of RFC 4254 sec 6.10 on the host link, and its search jumps to each first byte. ([`f3a06ca`](https://github.com/dstroy0/ProtoCore/commit/f3a06cab5c8788e14170f938f55b3801ff07b9c6))
 - The SSH connection suite routes each channel message through the dispatch before and after authentication, and an unknown number too. ([`2c67399`](https://github.com/dstroy0/ProtoCore/commit/2c67399e81498af929087d29d7aef7058910ad49))
@@ -1104,6 +1124,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`886e4fb`](https://github.com/dstroy0/ProtoCore/commit/886e4fb20f648203941db4270efa5873b5d7f664))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e357592`](https://github.com/dstroy0/ProtoCore/commit/e35759246412ade9cd6f95abd78018256cbc78e0))
 - update the ESP32 build footprint table [skip ci] ([`9e262ec`](https://github.com/dstroy0/ProtoCore/commit/9e262ec690a7a9bfa4716ae1fa79a12cd3969e85))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`878719e`](https://github.com/dstroy0/ProtoCore/commit/878719e2741a9e62681d13b81b3844361636398b))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`98329a7`](https://github.com/dstroy0/ProtoCore/commit/98329a7551031bab83d1de6463a3f2e4af001944))
