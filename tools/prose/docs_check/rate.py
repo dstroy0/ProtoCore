@@ -89,12 +89,15 @@ def sentences(text):
 
 
 def burstiness(lengths):
-    """Mean, spread and coefficient of variation of sentence length."""
+    """Mean, spread and coefficient of variation of sentence length.
+
+    Each length that sentences() gives is 3 or more. Thus the mean of five or more lengths is never 0.
+    """
     if len(lengths) < 5:
         return 0.0, 0.0, 0.0
     mean = sum(lengths) / float(len(lengths))
     spread = (sum((n - mean) ** 2 for n in lengths) / float(len(lengths))) ** 0.5
-    return mean, spread, (spread / mean if mean else 0.0)
+    return mean, spread, spread / mean
 
 
 def verdict(rate):
