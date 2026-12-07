@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5691fa9`](https://github.com/dstroy0/ProtoCore/commit/5691fa9ee97b1c52a5b60689d03fbe1d919882fe))
 - update CHANGELOG.md [skip ci] ([`0754e88`](https://github.com/dstroy0/ProtoCore/commit/0754e88015e2a824c6acee522a86851a62817a51))
 - update test report + coverage [skip ci] ([`c641b32`](https://github.com/dstroy0/ProtoCore/commit/c641b322fcbe4144d083be80acf09a28ae6a218e))
 - update CHANGELOG.md [skip ci] ([`ba530e4`](https://github.com/dstroy0/ProtoCore/commit/ba530e42d641ba0fb31b0779a7bbfaee33d3afdb))
@@ -572,6 +573,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The TPM, DNP3, GraphQL, DTLS and HTTP/2 code fixes each CodeQL and SonarCloud finding that is not of the stack address rule. ([`bf9a504`](https://github.com/dstroy0/ProtoCore/commit/bf9a504fae2cb5e984202cb7f0c8ab0b4027021d))
 - The test run stores the coverage of each test, and builds again only a test whose inputs changed. ([`4c125ed`](https://github.com/dstroy0/ProtoCore/commit/4c125eda6031f54a04c6d7f1dfaacc98e6934383))
 - The signer sketch turns the generator on, and the host check verifies an empty message with OpenSSL. ([`9246026`](https://github.com/dstroy0/ProtoCore/commit/9246026feea7dbb3c19bc8eaac0a2b8d04a92648))
 - The hardware, interop and README pages use approved words, and the source tree of the README is out of the word scan. ([`8ab9762`](https://github.com/dstroy0/ProtoCore/commit/8ab97621573f25d9fc5f0c9facef5e4f79d662ed))
@@ -1152,6 +1154,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b5bbb36`](https://github.com/dstroy0/ProtoCore/commit/b5bbb36795c055721786b431aa0b6b6db2607197))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3a46f24`](https://github.com/dstroy0/ProtoCore/commit/3a46f24d3a107fe92e76cd38e4ec803acfe931f6))
 - update the ESP32 build footprint table [skip ci] ([`8d219a9`](https://github.com/dstroy0/ProtoCore/commit/8d219a9b1c62dce8aaad9146f3e0d271ce1398f0))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`300efee`](https://github.com/dstroy0/ProtoCore/commit/300efeec49b47bb23d145c806621bdf9dacb24a8))
