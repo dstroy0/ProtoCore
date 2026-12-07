@@ -1882,11 +1882,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 845,856 | 55,412 |
 | `PTP+UDP` | `L7-Application/Ptp` | 848,332 | 54,068 |
 | `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 851,156 | 60,268 |
-| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 853,408 | 55,460 |
+| `NTP_SERVER+TIME_SOURCE+NMEA0183+NTP+UDP` | `L7-Application/NtpServer` | 853,392 | 55,460 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+HISLIP` | `L7-Application/HiSlip` | 857,496 | 78,148 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+SCPI` | `L7-Application/Scpi` | 857,808 | 77,892 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 857,872 | 78,148 |
-| `DNC+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EthernetDnc` | 857,892 | 77,500 |
+| `DNC+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EthernetDnc` | 857,908 | 77,500 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+VXI11` | `L7-Application/Vxi11` | 858,692 | 78,276 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+HAAS_MDC` | `L7-Application/HaasMdc` | 858,768 | 77,532 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+GPIB` | `L7-Application/Gpib` | 859,372 | 77,668 |
@@ -1894,7 +1894,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `SMTP+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmtpAlert` | 860,684 | 81,740 |
 | `COAP+COAP_OBSERVE+UDP` | `L7-Application/CoapObserve` | 860,956 | 58,196 |
 | `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 861,276 | 58,508 |
-| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 865,036 | 81,708 |
+| `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 865,076 | 81,708 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 870,656 | 81,252 |
 | `WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/WebSocketClient` | 874,704 | 93,268 |
 | `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 879,320 | 67,252 |
@@ -1943,11 +1943,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,288 | 67,324 |
 | `OTA` | `L7-Application/OTA` | 886,156 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
-| `GRAPHQL` | `L7-Application/GraphQL` | 887,008 | 73,004 |
+| `GRAPHQL` | `L7-Application/GraphQL` | 887,012 | 73,004 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 887,488 | 76,260 |
 | `CSRF` | `L7-Application/Csrf` | 888,512 | 69,524 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 888,948 | 67,556 |
-| `JWT` | `L6-Presentation/JWTAuth` | 889,440 | 74,716 |
+| `JWT` | `L6-Presentation/JWTAuth` | 889,456 | 74,716 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,920 | 79,092 |
 | `WEBSOCKET` | `L6-Presentation/WebSocket` | 890,088 | 77,116 |
 | `AUTH` | `L6-Presentation/DigestAuth` | 891,480 | 70,580 |
@@ -1966,9 +1966,9 @@ workflow makes this table again from `docs/footprints.json`.
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 898,420 | 72,476 |
 | `OPCUA` | `L7-Application/OpcUa` | 898,856 | 78,132 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 898,860 | 79,164 |
-| `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 902,628 | 98,588 |
+| `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 902,664 | 98,588 |
 | `OIDC` | `L7-Application/OidcAuth` | 903,780 | 81,228 |
-| `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 906,360 | 102,332 |
+| `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 906,396 | 102,332 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmbFileClient` | 906,512 | 94,668 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 906,712 | 77,532 |
 | `OPCUA+UMATI` | `L7-Application/Umati` | 906,896 | 78,308 |
@@ -1977,7 +1977,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 919,956 | 107,372 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,018 | 73,792 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 922,791 | 78,504 |
-| `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 925,272 | 95,740 |
+| `EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+EDGE_MESH+EDGE_CACHE_SLOTS+EDGE_FETCH_SLOTS+MESH_MAX_PEERS+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MeshCache` | 925,300 | 95,740 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
 | `MNT` | `L7-Application/Mnt` | 931,544 | 71,356 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
@@ -2010,7 +2010,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
 | `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 992,464 | 122,668 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
-| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 996,490 | 112,808 |
+| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 996,530 | 112,808 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
@@ -2669,7 +2669,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_RFWD_BRIDGE_MAX` | `2` | Maximum concurrent bridged connections across all remote forwards. |
 | `PROTOCORE_SSH_RFWD_MAX` | `1` | Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`). |
 | `PROTOCORE_SSH_SCP_CHUNK` | `1024u` | The octets that one send of an SCP download reads from its file: at most one SSH packet of channel data. |
-| `PROTOCORE_SSH_SLOT_BYTES` | `20096u` | The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to end. |
 | `PROTOCORE_SSH_ZLIB_ACK_DRAM` | `0` | Acknowledge that the SSH compressor is in internal DRAM (no PSRAM). |
 | `PROTOCORE_SSH_ZLIB_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the per-connection SSH compression state in external PSRAM (ESP32). |
 | `PROTOCORE_SSH_ZLIB_MAX_IN` | `2048` | Largest uncompressed payload that the s2c compressor accepts in one call (bytes). |

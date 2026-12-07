@@ -31,7 +31,6 @@ digraph flag_deps {
   NTP_SERVER [label="NTP_SERVER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ntp-server", target="_blank", tooltip="PROTOCORE_ENABLE_NTP_SERVER - needs UDP"];
   NTRIP_CASTER [label="NTRIP_CASTER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ntrip-caster", target="_blank", tooltip="PROTOCORE_ENABLE_NTRIP_CASTER - needs NMEA0183"];
   OIDC [label="OIDC", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#oidc", target="_blank", tooltip="PROTOCORE_ENABLE_OIDC - needs SSH"];
-  PQC_KEX [label="PQC_KEX", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#pqc-kex", target="_blank", tooltip="PROTOCORE_ENABLE_PQC_KEX - needs SSH_SNTRUP761"];
   PROVISIONING [label="PROVISIONING", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#provisioning", target="_blank", tooltip="PROTOCORE_ENABLE_PROVISIONING - needs WEB_ASSETS"];
   RANGE [label="RANGE", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#range", target="_blank", tooltip="PROTOCORE_ENABLE_RANGE - needs EDGE_CACHE"];
   RELAY [label="RELAY", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#relay", target="_blank", tooltip="PROTOCORE_ENABLE_RELAY - needs TCP_CLIENT"];
@@ -43,7 +42,6 @@ digraph flag_deps {
   SSH [label="SSH", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh", target="_blank", tooltip="PROTOCORE_ENABLE_SSH - enables 1"];
   SSH_CLIENT [label="SSH_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-client", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_CLIENT - needs SSH_PORT_FORWARD"];
   SSH_PORT_FORWARD [label="SSH_PORT_FORWARD", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-port-forward", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_PORT_FORWARD - enables 1"];
-  SSH_SNTRUP761 [label="SSH_SNTRUP761", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#ssh-sntrup761", target="_blank", tooltip="PROTOCORE_ENABLE_SSH_SNTRUP761 - enables 1"];
   STATSD [label="STATSD", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#statsd", target="_blank", tooltip="PROTOCORE_ENABLE_STATSD - needs UDP"];
   SYSLOG [label="SYSLOG", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#syslog", target="_blank", tooltip="PROTOCORE_ENABLE_SYSLOG - needs UDP"];
   TCP_CLIENT [label="TCP_CLIENT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#tcp-client", target="_blank", tooltip="PROTOCORE_ENABLE_TCP_CLIENT - needs DNS_RESOLVER - enables 8"];
@@ -65,7 +63,6 @@ digraph flag_deps {
   NMEA0183 -> NTRIP_CASTER;
   SSH -> OIDC;
   SSH_PORT_FORWARD -> SSH_CLIENT;
-  SSH_SNTRUP761 -> PQC_KEX;
   TCP_CLIENT -> DNC;
   TCP_CLIENT -> FTP_SESSION;
   TCP_CLIENT -> HTTP_CLIENT;

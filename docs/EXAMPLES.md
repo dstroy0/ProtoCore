@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 151 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 153 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -96,13 +96,14 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L4 · Transport · 7 examples</summary>
+<summary>L4 · Transport · 8 examples</summary>
 
 <p class="pc-desc">Connections, encryption and flood defense:</p>
 
 - @subpage md_examples_2L4-Transport_2AcceptThrottle_2README "AcceptThrottle"
 - @subpage md_examples_2L4-Transport_2DiffServ_2README "DiffServ"
 - @subpage md_examples_2L4-Transport_2HTTPS_2README "HTTPS"
+- @subpage md_examples_2L4-Transport_2HTTPSPostQuantum_2README "HTTPSPostQuantum"
 - @subpage md_examples_2L4-Transport_2IpAllowlist_2README "IpAllowlist"
 - @subpage md_examples_2L4-Transport_2KeepAlive_2README "KeepAlive"
 - @subpage md_examples_2L4-Transport_2PerIpThrottle_2README "PerIpThrottle"
@@ -111,7 +112,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L5 · Session · 7 examples</summary>
+<summary>L5 · Session · 8 examples</summary>
 
 <p class="pc-desc">Interactive consoles:</p>
 
@@ -119,6 +120,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L5-Session_2SSH_2README "SSH"
 - @subpage md_examples_2L5-Session_2SSHCryptoSelfTest_2README "SSHCryptoSelfTest"
 - @subpage md_examples_2L5-Session_2SSHHostKey_2README "SSHHostKey"
+- @subpage md_examples_2L5-Session_2SSHPostQuantum_2README "SSHPostQuantum"
 - @subpage md_examples_2L5-Session_2SSHReverseTunnel_2README "SSHReverseTunnel"
 - @subpage md_examples_2L5-Session_2SSHSftp_2README "SSHSftp"
 - @subpage md_examples_2L5-Session_2Telnet_2README "Telnet"
