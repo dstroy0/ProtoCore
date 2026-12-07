@@ -13670,6 +13670,82 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332).
+protocore_env(native_ssh_keys
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_keys
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_SSH_SFTP=1"
+    "PROTOCORE_ENABLE_SSH_SCP=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_SSE=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # The RSA host key of SSH (ssh_rsa.h) over the host NVS table.
 protocore_env(native_ssh_rsa
   SUITE unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa

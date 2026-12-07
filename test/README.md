@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **425 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **426 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -443,6 +443,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_ssh_hardened` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=0`, `PROTOCORE_ENABLE_TCP=1` | - | SSH built with password auth disabled (publickey-only hardening) |
 | `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
+| `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
 | `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
 | `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | - | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
@@ -745,7 +746,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5950 test cases**, in **366** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5964 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -29209,6 +29210,166 @@ A full directory of all **5950 test cases**, in **366** test suite directories. 
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert not null (((char *)(size_t)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_keys (14 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_x25519_shared_secret_is_the_rfc_7748_k</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_kex_shared_secret(&e, X25519_KB, sizeof(X25519_KB), s_k))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(X25519_K, s_k + 224, 32);`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 224);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_x25519_refuses_a_low_order_point_and_a_wrong_length</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_kex_shared_secret(&e, ZERO, sizeof(ZERO), s_k))`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 256);`
+      * `Assert false (ssh_kex_shared_secret(&e, X25519_KB, 31u, s_k))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_p256_shared_secret_is_the_rfc_5903_girx</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_kex_shared_secret(&e, P256_GR, sizeof(P256_GR), s_k))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(P256_GIRX, s_k + 224, 32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_p256_refuses_a_point_off_the_curve_and_a_wrong_length</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_kex_shared_secret(&e, off_curve, sizeof(P256_GR), s_k))`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 256);`
+      * `Assert false (ssh_kex_shared_secret(&e, P256_GR, 64u, s_k))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_group14_shared_secret_and_its_range</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_kex_shared_secret(&e, F_TWO, sizeof(F_TWO), s_k))`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 255);`
+      * `TEST_ASSERT_EQUAL_HEX8(2u, s_k[255]);`
+      * `Assert false (ssh_kex_shared_secret(&e, F_ONE, sizeof(F_ONE), s_k))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_shared_secret_refuses_null_and_an_unknown_method</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_kex_shared_secret(NULL, X25519_KB, sizeof(X25519_KB), s_k))`
+      * `Assert false (ssh_kex_shared_secret(&e, NULL, sizeof(X25519_KB), s_k))`
+      * `Assert false (ssh_kex_shared_secret(&unknown, X25519_KB, sizeof(X25519_KB), s_k))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_rfc_blob_is_valid</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_pubkey_blob_valid(ED25519_BLOB, sizeof(ED25519_BLOB)))`
+      * `Assert true (ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB)))`
+      * `Assert true (ssh_pubkey_blob_valid(RSA_BLOB, sizeof(RSA_BLOB)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_broken_blob_is_not_valid</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_pubkey_blob_valid(ED25519_BLOB, sizeof(ED25519_BLOB) - 1u))`
+      * `Assert false (ssh_pubkey_blob_valid(ED25519_BLOB, 10u))`
+      * `Assert false (ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)))`
+      * `Assert false (ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)))`
+      * `Assert false (ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB) - 1u))`
+      * `Assert false (ssh_pubkey_blob_valid(ECDSA_BLOB, 4u + 19u + 4u + 8u))`
+      * `Assert false (ssh_pubkey_blob_valid(ECDSA_BLOB, 4u + 19u + 2u))`
+      * `Assert false (ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)))`
+      * `Assert false (ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)))`
+      * `Assert false (ssh_pubkey_blob_valid(RSA_BLOB, sizeof(RSA_BLOB) - 1u))`
+      * `Assert false (ssh_pubkey_blob_valid(RSA_BLOB, 4u + 7u + 2u))`
+      * `Assert false (ssh_pubkey_blob_valid(RSA_BLOB, 2u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_algorithm_name_takes_its_own_blob</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB)))`
+      * `Assert true (ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB)))`
+      * `Assert true (ssh_pubkey_algo_supported("rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)))`
+      * `Assert true (ssh_pubkey_algo_supported("rsa-sha2-512", RSA_BLOB, sizeof(RSA_BLOB)))`
+      * `Assert false (ssh_pubkey_algo_supported("ssh-ed25519", RSA_BLOB, sizeof(RSA_BLOB)))`
+      * `Assert false (ssh_pubkey_algo_supported("ssh-dss", RSA_BLOB, sizeof(RSA_BLOB)))`
+      * `Assert false (ssh_pubkey_algo_supported(NULL, RSA_BLOB, sizeof(RSA_BLOB)))`
+      * `Assert false (ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_rfc_signature_verifies</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB)`
+      * `Assert true (ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB)`
+      * `Assert true (ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)`
+      * `Assert true (ssh_pubkey_verify(0, "rsa-sha2-512", RSA_BLOB, sizeof(RSA_BLOB)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_changed_signature_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), sig, sizeof(ED25519_SIG)`
+      * `Assert false (ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB)`
+      * `Assert false (ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB)`
+      * `Assert false (ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB)`
+      * `Assert false (ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)`
+      * `Assert false (ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)`
+      * `Assert false (ssh_pubkey_verify(MAX_SSH_CONNS, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_host_key_signature_verifies</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_TRUE(`
+      * `Assert true (ssh_hostkey_verify(0, ECDSA_BLOB, sizeof(ECDSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)))`
+      * `Assert true (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)))`
+      * `Assert true (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_wrong_host_key_signature_fails</b> &mdash; <i>A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks.</i></summary>
+
+    * **Objective**: A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks.
+    * **Assertions**:
+      * `Assert false (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)))`
+      * `Assert false (ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)))`
+      * `Assert false (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, 4u + 12u, RSA_MSG, sizeof(RSA_MSG)))`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)))`
+      * `Assert false (ssh_hostkey_verify(0, ED25519_BLOB, 2u, s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)))`
+      * `Assert false (ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)))`
+      * `Assert false (ssh_hostkey_verify(0, ECDSA_BLOB, 2u, s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)))`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (ssh_hostkey_verify(0, ECDSA_BLOB, sizeof(ECDSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_fails_each_check_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `Assert false (valid)`
+      * `Assert false (verified)`
+      * `Assert false (host)`
   </details>
 
 </details>

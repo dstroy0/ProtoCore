@@ -7,6 +7,7 @@
 add_subdirectory(test_comp)
 add_subdirectory(test_extension)
 add_subdirectory(test_inflate)
+add_subdirectory(test_keys)
 add_subdirectory(test_phase_machine)
 add_subdirectory(test_ssh_rsa)
 add_subdirectory(test_transport)
