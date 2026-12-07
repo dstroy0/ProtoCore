@@ -21,6 +21,7 @@ force-exclude = '''
 source = ["tools"]
 omit = ["tools/**/test_*.py", "tools/**/*_test.py"]
 patch = ["subprocess"]
+branch = true
 parallel = true
 relative_files = true
 data_file = "build/pycov/coverage"
