@@ -400,7 +400,9 @@ def check_ssh_reverse_tunnel():
     results = [
         ("the relay accepts the ssh-ed25519 key of the program (RFC 4252 sec 7)", "Accepted publickey" in log),
         (
-            "the first connection agrees diffie-hellman-group14-sha256 (RFC 8268 sec 3)",
+            "the first connection agrees diffie-hellman-group14-sha256 (RFC 8268 sec 3) (the log of the server gives: "
+            + (", ".join(re.findall(r"kex: algorithm: (\S+)", log)) or "no key exchange")
+            + ")",
             "kex: algorithm: diffie-hellman-group14-sha256" in log,
         ),
         ("GET / on 127.0.0.1:8022 gives the page of the program (RFC 4254 sec 7.1)", first == TUNNEL_PAGE),
