@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 153 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 154 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -151,7 +151,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L7 · Application · 89 examples</summary>
+<summary>L7 · Application · 90 examples</summary>
 
 <p class="pc-desc">Routes, protocols, services and clients:</p>
 
@@ -214,6 +214,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2PathParams_2README "PathParams"
 - @subpage md_examples_2L7-Application_2PidTuning_2README "PidTuning"
 - @subpage md_examples_2L7-Application_2PortForward_2README "PortForward"
+- @subpage md_examples_2L7-Application_2PostQuantumSigner_2README "PostQuantumSigner"
 - @subpage md_examples_2L7-Application_2PowerGovernor_2README "PowerGovernor"
 - @subpage md_examples_2L7-Application_2PrometheusMetrics_2README "PrometheusMetrics"
 - @subpage md_examples_2L7-Application_2Provisioning_2README "Provisioning"

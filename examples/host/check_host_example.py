@@ -13,6 +13,8 @@
 
     python3 examples/host/check_host_example.py HTTPSPostQuantum build/host/HTTPSPostQuantum/HTTPSPostQuantum
 
+    python3 examples/host/check_host_example.py PostQuantumSigner build/host/PostQuantumSigner/PostQuantumSigner
+
     python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
     python3 examples/host/check_host_example.py SSHReverseTunnel build/host/SSHReverseTunnel/SSHReverseTunnel
@@ -370,6 +372,100 @@ def check_https_post_quantum():
             negotiated_group(classical) == "X25519" and TLS_PAGE in classical,
         )
     )
+    return results
+
+
+# The two signature sets of PostQuantumSigner. Each row holds the route and the name in OpenSSL. Then it holds the
+# bytes of a public key and of a signature (FIPS 204 Table 2, FIPS 205 Table 2). The OpenSSL keys and the files of each
+# case go under SIGNER_DIR.
+SIGNER_SETS = (
+    ("mldsa", "ML-DSA-65", 1952, 3309),
+    ("slhdsa", "SLH-DSA-SHA2-128f", 32, 17088),
+)
+SIGNER_DIR = Path(__file__).resolve().parents[2] / "build" / "host_signer"
+SIGNER_MESSAGE = b"a firmware image, or any other message, to sign\n"
+
+
+def signer_request(path, body=None):
+    """The status and the body of a GET of path, or of a POST of body to path, on port 80."""
+    request = urllib.request.Request(
+        f"http://{ADDRESS}{path}", data=body, headers={"Content-Type": "application/octet-stream"}
+    )
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with direct.open(request, timeout=60) as reply:
+            return reply.status, reply.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def openssl_verifies(key_der, message, signature):
+    """Whether openssl pkeyutl verifies the signature file over the message file under the SubjectPublicKeyInfo DER."""
+    command = ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key_der), "-keyform", "DER", "-rawin"]
+    run = subprocess.run([*command, "-in", str(message), "-sigfile", str(signature)], capture_output=True, text=True)
+    return run.returncode == 0 and "Signature Verified Successfully" in run.stdout
+
+
+def check_post_quantum_signer():
+    """OpenSSL and the example check the signatures of each other, for ML-DSA-65 and for SLH-DSA-SHA2-128f.
+
+    The form is pure, and the context is empty (FIPS 204 sec 5.2, FIPS 205 sec 10.2.1). The SubjectPublicKeyInfo of a
+    key of OpenSSL is a fixed prefix, then the raw key (RFC 9881, RFC 9909). Thus the check puts that prefix before the
+    raw key of the example. A signature with one bit changed, or a body with no room for a key and a signature, gets
+    no 200.
+    """
+    results = []
+    shutil.rmtree(SIGNER_DIR, ignore_errors=True)
+    SIGNER_DIR.mkdir(parents=True)
+    message = SIGNER_DIR / "message.bin"
+    message.write_bytes(SIGNER_MESSAGE)
+    other = SIGNER_DIR / "other.bin"
+    other.write_bytes(SIGNER_MESSAGE + b"!")
+    for route, algorithm, key_len, signature_len in SIGNER_SETS:
+        status, device_key = signer_request(f"/{route}/pk")
+        results.append(
+            (
+                f"GET /{route}/pk gives a {algorithm} key of {key_len} octets",
+                (status, len(device_key)) == (200, key_len),
+            )
+        )
+
+        openssl_key = SIGNER_DIR / f"{route}.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", algorithm, "-out", str(openssl_key)], check=True)
+        public = ["openssl", "pkey", "-in", str(openssl_key), "-pubout", "-outform", "DER"]
+        spki = subprocess.run(public, check=True, capture_output=True).stdout
+        device_der = SIGNER_DIR / f"{route}_device.der"
+        device_der.write_bytes(spki[:-key_len] + device_key)
+
+        status, signature = signer_request(f"/{route}/sign", SIGNER_MESSAGE)
+        signed = SIGNER_DIR / f"{route}_device.sig"
+        signed.write_bytes(signature)
+        made = (status, len(signature)) == (200, signature_len)
+        results.append(
+            (
+                f"OpenSSL verifies the {algorithm} signature of the example",
+                made and openssl_verifies(device_der, message, signed),
+            )
+        )
+        results.append(
+            (
+                f"OpenSSL refuses that {algorithm} signature over another message",
+                not openssl_verifies(device_der, other, signed),
+            )
+        )
+
+        openssl_signed = SIGNER_DIR / f"{route}_openssl.sig"
+        sign = ["openssl", "pkeyutl", "-sign", "-inkey", str(openssl_key), "-rawin", "-in", str(message)]
+        subprocess.run([*sign, "-out", str(openssl_signed)], check=True)
+        openssl_signature = openssl_signed.read_bytes()
+        status, _ = signer_request(f"/{route}/verify", spki[-key_len:] + openssl_signature + SIGNER_MESSAGE)
+        results.append((f"the example verifies a {algorithm} signature of OpenSSL", status == 200))
+        changed = bytearray(openssl_signature)
+        changed[len(changed) // 2] ^= 0x01
+        status, _ = signer_request(f"/{route}/verify", spki[-key_len:] + bytes(changed) + SIGNER_MESSAGE)
+        results.append((f"the example refuses that {algorithm} signature with one bit changed (403)", status == 403))
+        status, _ = signer_request(f"/{route}/verify", spki[-key_len:])
+        results.append((f"the example refuses a {algorithm} body with no signature (400)", status == 400))
     return results
 
 
@@ -987,6 +1083,7 @@ CHECKS = {
     "SSH": check_ssh,
     "SSHPostQuantum": check_ssh_post_quantum,
     "HTTPSPostQuantum": check_https_post_quantum,
+    "PostQuantumSigner": check_post_quantum_signer,
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,

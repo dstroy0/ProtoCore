@@ -53,6 +53,7 @@ jobs:
             SSH,
             SSHPostQuantum,
             HTTPSPostQuantum,
+            PostQuantumSigner,
             SSHSftp,
             SSHReverseTunnel,
             EdgeCache,
