@@ -3249,7 +3249,7 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
         return -1;
     }
 
-    // Build SSH_MSG_DISCONNECT payload (RFC 4253 §11.1):
+    // Write the SSH_MSG_DISCONNECT payload (RFC 4253 §11.1) in place, after the packet head:
     //
     // ```
     //   byte    SSH_MSG_DISCONNECT
@@ -3257,22 +3257,20 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
     //   string  description (empty)
     //   string  language tag (empty)
     // ```
-    uint8_t payload[13];
-    payload[0] = SSH_MSG_DISCONNECT;
-    payload[1] = (uint8_t)(reason_code >> 24);
-    payload[2] = (uint8_t)(reason_code >> 16);
-    payload[3] = (uint8_t)(reason_code >> 8);
-    payload[4] = (uint8_t)(reason_code);
-    payload[5] = 0;
-    payload[6] = 0;
-    payload[7] = 0;
-    payload[8] = 0; // empty description
-    payload[9] = 0;
-    payload[10] = 0;
-    payload[11] = 0;
-    payload[12] = 0; // empty language
-
-    int rc = ssh_pkt_send(i, payload, sizeof(payload), out, out_len, out_cap, dir);
+    int rc = -1;
+    if (out != NULL && out_cap > SSH_WIRE_PAYLOAD_OFF)
+    {
+        mmgr_span w =
+            EMBED_CALL(spat.from, SpatiumCfg, .buf = out + SSH_WIRE_PAYLOAD_OFF, .cap = out_cap - SSH_WIRE_PAYLOAD_OFF);
+        EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_DISCONNECT);
+        EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = reason_code, .bytes = 4);
+        EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 0, .bytes = 4); // empty description
+        EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 0, .bytes = 4); // empty language
+        if (EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
+        {
+            rc = ssh_pkt_send_at(i, out, w.pos, out_len, out_cap, dir);
+        }
+    }
 
     // Zero packet state and key material regardless of send success.
     ssh_pkt_init(i);
