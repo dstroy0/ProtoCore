@@ -10,6 +10,7 @@ protocore_add_module(network_drivers/tls/handshake
     crypto/asymmetric/ed25519
     crypto/aead/aesgcm
     crypto/ct_eq
+    crypto/pqc/mlkem
     crypto/x509/x509
     crypto/x509/x509_types
     crypto/x509/x509_verify

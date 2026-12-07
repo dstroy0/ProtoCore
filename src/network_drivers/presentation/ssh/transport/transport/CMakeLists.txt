@@ -20,6 +20,7 @@ protocore_add_module(network_drivers/presentation/ssh/transport/transport
     crypto/asymmetric/ed25519
     crypto/asymmetric/rsa
     crypto/ct_eq
+    crypto/hash/sha512
     crypto/mac/hmac_sha256
     crypto/mac/hmac_sha512
     crypto/pqc/mlkem
