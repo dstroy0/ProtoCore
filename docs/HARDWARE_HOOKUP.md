@@ -19,8 +19,8 @@ change with the microcontroller that you bought. RS-485 is RS-485, and a twisted
 A link with no common ground fails on each board. That material applies on all boards.
 
 The **specific** parts are for the ESP32: the toolchain commands, `LED_BUILTIN`, the TWAI controller and
-ESP-NOW. The reason is that the ESP32 is the silicon that this library runs on now. They are specific on
-purpose. The words "the UART peripheral of your board" teach a new user nothing.
+ESP-NOW. The reason is that the ESP32 is the silicon that this library runs on now. Thus these parts name
+the ESP32. The words "the UART peripheral of your board" teach a new user nothing.
 
 A guide for the first steps that hides hardware that the library does not support yet would be worse,
 and not more portable. When a second architecture comes (see [ROADMAP.md](ROADMAP.md)), the parts for a
@@ -394,7 +394,7 @@ a frame, then hand it to the codec.
   from **1 to 247** (0 is a broadcast with no reply).
 - **Codec:** `protocore_modbus_rtu_process_adu()` checks the CRC-16 and the unit address, and gives the
   frame to the PDU layer, which a host test covers. The code drops a bad CRC, or an address that does not
-  match, with no reply. That is exactly what the specification requires. See
+  match, with no reply. The specification requires this. See
   `src/services/fieldbus/modbus/modbus/modbus.h`.
 
 ### DF1 (Allen-Bradley)
@@ -581,8 +581,8 @@ generator sets. The connections are the same as above (a transceiver and the end
 the PGN, the source and the destination. It also puts together messages of more than one packet:
 
 - Read a received frame: `protocore_j1939_decode_id(frame.id, &id)` gives you the PGN, the source and the
-  destination. The 8 data bytes are the signals (SPNs) of the parameter group. You scale them as the PGN
-  definition says.
+  destination. The 8 data bytes are the signals (SPNs) of the parameter group. Scale them with the values
+  that the definition of the PGN gives.
 - Ask a device for a PGN: `protocore_j1939_build_request(&frame, my_addr, dest, pgn)`.
 - Announce your address:
   `protocore_j1939_build_address_claim(&frame, my_addr, protocore_j1939_build_name(...))`.
@@ -633,7 +633,7 @@ The codec uses the J1939 id functions, and it adds Fast Packet:
 
 - Receive: read the id with `protocore_j1939_decode_id()`. For a PGN of a single frame, read the 8 bytes
   directly. For a Fast Packet PGN, give each frame to `protocore_n2k_fastpacket_feed(&rx, &frame)` until
-  `N2K_FP_COMPLETE`. Then read `rx.buf` as the PGN definition says.
+  `N2K_FP_COMPLETE`. Then read `rx.buf` with the layout that the definition of the PGN gives.
 - Send: call `protocore_n2k_build_single()` for a short PGN. For a long one, call
   `protocore_n2k_fastpacket_build_frame()` in a loop, `protocore_n2k_fastpacket_num_frames()` times.
 
