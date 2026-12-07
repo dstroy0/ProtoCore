@@ -4,14 +4,14 @@
 // Host tests for the TLS 1.3 server handshake state machine QUIC runs
 // (network_drivers/presentation/http/http3/quic_tls.h, RFC 9001 / RFC 8446).
 //
-// No published trace exists for a handshake with this server's own ephemeral key. Thus the anchor is
-// the property the specification is built on: the two ends must arrive at the same secrets from the
-// same transcript. test_handshake_interop_round_trip runs the CLIENT half in the test - its own
-// X25519, its own transcript hash, its own RFC 8446 sec 7.1 key schedule - and requires the packet
-// keys to match the server's octet for octet, then makes the server accept a client Finished the
-// test computed. A server that hashed the wrong messages, keyed off the wrong secret or ordered its
-// flight differently cannot pass it. The flight ordering is RFC 8446 sec 4.4 / sec 2 Figure 1, and
-// each rejection below cites the sentence that requires it.
+// No published trace exists for a handshake with the ephemeral key of this server. Thus the anchor is a
+// property of the specification: the two ends get the same secrets from the same transcript.
+// The case test_handshake_interop_round_trip runs the CLIENT half in the test, with its own X25519, transcript hash and
+// RFC 8446 sec 7.1 key schedule. It requires the packet keys of the two ends to agree octet for octet.
+// Then the server must accept a client Finished that the test computes. A server with the wrong messages in
+// its hash, the wrong secret or a wrong flight order cannot pass it.
+//
+// The flight order is RFC 8446 sec 4.4 and sec 2 Figure 1. Each failure case below cites its sentence.
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
@@ -19,6 +19,9 @@
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#if PROTOCORE_ENABLE_PQC_KEX
+#include "crypto/pqc/mlkem/mlkem.h" // the ML-KEM-768 half of the X25519MLKEM768 share of the client
+#endif
 
 #include <unity.h>
 
@@ -40,7 +43,7 @@ void tearDown(void)
 // A self-signed DER blob stands in for the leaf certificate: this module only length-prefixes it.
 static const uint8_t CERT_DER[8] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02};
 
-static uint8_t g_ch[512];
+static uint8_t g_ch[2048];
 static size_t g_ch_len;
 static uint8_t g_client_priv[32];
 static uint8_t g_client_pub[32];
@@ -81,7 +84,27 @@ typedef struct
     embed_bool ed25519; ///< signature_algorithms carries ed25519
     embed_bool alpn_h3; ///< ALPN carries "h3"
     embed_bool quic_tp; ///< the quic_transport_parameters extension is present
+#if PROTOCORE_ENABLE_PQC_KEX
+    embed_bool pqc_group; ///< supported_groups carries X25519MLKEM768 before x25519
+    embed_bool pqc_share; ///< key_share carries an X25519MLKEM768 entry before the x25519 one
+#endif
 } ChOpts;
+
+#if PROTOCORE_ENABLE_PQC_KEX
+// The ML-KEM-768 pair of the client, from fixed seeds. Thus a run is reproducible (FIPS 203 sec 7.1).
+static uint8_t g_mlkem_ek[MLKEM768_EK_BYTES];
+static uint8_t g_mlkem_dk[MLKEM768_DK_BYTES];
+static uint8_t g_mlkem_work[PROTOCORE_MLKEM_BORROW];
+
+static void pqc_client_keys(void)
+{
+    uint8_t d[32];
+    uint8_t z[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
+    TEST_ASSERT_TRUE(MlKem.keygen(g_mlkem_work, d, z, g_mlkem_ek, g_mlkem_dk));
+}
+#endif
 
 static const ChOpts CH_FULL = {EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE};
 
@@ -122,9 +145,19 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     w8(&w, 2);
     w16(&w, o->tls13 ? 0x0304 : 0x0303);
 
+    embed_bool pqc_group = EMBED_FALSE;
+    embed_bool pqc_share = EMBED_FALSE;
+#if PROTOCORE_ENABLE_PQC_KEX
+    pqc_group = o->pqc_group;
+    pqc_share = o->pqc_share;
+#endif
     w16(&w, 0x000a); // supported_groups
-    w16(&w, 4);
-    w16(&w, 2);
+    w16(&w, pqc_group ? 6 : 4);
+    w16(&w, pqc_group ? 4 : 2);
+    if (pqc_group)
+    {
+        w16(&w, TLS_GROUP_X25519MLKEM768);
+    }
     w16(&w, o->group ? TLS_GROUP_X25519 : 0x0017); // secp256r1
 
     w16(&w, 0x000d); // signature_algorithms
@@ -132,11 +165,28 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     w16(&w, 2);
     w16(&w, o->ed25519 ? TLS_SIG_ED25519 : 0x0403); // ecdsa_secp256r1_sha256
 
+    // draft-ietf-tls-ecdhe-mlkem sec 4.1: the X25519MLKEM768 share of the client is the ML-KEM-768 encapsulation key,
+    // then the X25519 public key.
+    const uint16_t pqc_entry = pqc_share ? (uint16_t)(4u + 1184u + 32u) : 0u;
+    if (o->share || pqc_share)
+    {
+        const uint16_t x_entry = o->share ? 36u : 0u;
+        w16(&w, 0x0033); // key_share
+        w16(&w, (uint16_t)(2u + pqc_entry + x_entry));
+        w16(&w, (uint16_t)(pqc_entry + x_entry));
+    }
+#if PROTOCORE_ENABLE_PQC_KEX
+    if (pqc_share)
+    {
+        pqc_client_keys();
+        w16(&w, TLS_GROUP_X25519MLKEM768);
+        w16(&w, MLKEM768_EK_BYTES + 32u);
+        wn(&w, g_mlkem_ek, MLKEM768_EK_BYTES);
+        wn(&w, g_client_pub, 32);
+    }
+#endif
     if (o->share)
     {
-        w16(&w, 0x0033); // key_share
-        w16(&w, 38);
-        w16(&w, 36);
         w16(&w, TLS_GROUP_X25519);
         w16(&w, 32);
         wn(&w, g_client_pub, 32);
@@ -245,7 +295,7 @@ void test_rfc8446_server_flight_order(void)
     // sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256
     TEST_ASSERT_EQUAL_UINT(4u + 32u, msg_len(hs + off - 36));
 
-    // RFC 9001 sec 4.1: Initial keys are not derived here; Handshake and 1-RTT keys are, both ways
+    // RFC 9001 sec 4.1: this state machine gives no Initial keys. It gives Handshake and 1-RTT keys, both ways.
     QuicTlsServerV.keys_args.qt = &g_qt;
     QuicTlsServerV.keys_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.keys_args.is_server = EMBED_TRUE;
@@ -311,11 +361,11 @@ void test_rfc8446_server_hello_fields(void)
 
 // The whole handshake, with the client half computed here.
 //
-// RFC 8446 sec 7.1: the Handshake Secret is HKDF-Extract over the (EC)DHE shared secret, and each
-// traffic secret is Derive-Secret of it over a Transcript-Hash the two ends compute independently.
-// If the server hashed the same messages in the same order and used the same shared secret, the
-// client's packet keys equal the server's - RFC 9001 sec 5.1 makes those keys a pure function of the
-// traffic secret. Thus comparing the nonce bases compares the secrets.
+// RFC 8446 sec 7.1: the Handshake Secret is HKDF-Extract over the (EC)DHE shared secret. Each traffic secret is
+// Derive-Secret of it over a Transcript-Hash, and each end computes that hash alone. RFC 9001 sec 5.1 makes the
+// packet keys a pure function of the traffic secret. Thus the packet keys of the two ends agree only when the
+// server hashes the same messages in order, with the same shared secret. A compare of the nonce bases
+// is a compare of the secrets.
 void test_handshake_interop_round_trip(void)
 {
     static uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW];
@@ -421,7 +471,7 @@ void test_handshake_interop_round_trip(void)
     QuicTlsServer.keys(quic_tls_work);
     TEST_ASSERT_EQUAL_MEMORY(QuicTlsServerV.pkt_keys->iv, mine.iv, 12);
 
-    // the client Finished is taken over the same transcript under the client's handshake secret
+    // the client Finished covers the same transcript, under the handshake secret of the client
     uint8_t cfin[36];
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
@@ -442,7 +492,7 @@ void test_handshake_interop_round_trip(void)
     TEST_ASSERT_EQUAL_INT(QTLS_DONE, g_qt.state);
     TEST_ASSERT_TRUE(g_qt.complete);
 
-    // and one flipped octet in it is a decrypt_error and not a completed handshake
+    // one changed octet in it gives decrypt_error, and the handshake does not complete
     server_start();
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
@@ -516,7 +566,7 @@ void test_negotiation_failures(void)
         QuicTlsServerV.flight_args.len = &n;
         QuicTlsServer.flight(quic_tls_work);
         (void)QuicTlsServerV.bytes;
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, n, WHY[i]); // nothing is sent after a failure
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, n, WHY[i]); // the server sends nothing after a failure
     }
 }
 
@@ -532,8 +582,8 @@ void test_rfc9001_missing_transport_parameters(void)
     TEST_ASSERT_EQUAL_UINT8(109, g_qt.alert); // missing_extension
 }
 
-// The CRYPTO stream is a byte stream. Thus a run that stops inside a handshake message is left for the
-// next call and not parsed from whatever follows it in memory.
+// The CRYPTO stream is a byte stream. Thus the server keeps a run that stops inside a handshake message for the
+// next call. It does not parse the bytes after that run in memory.
 void test_partial_crypto_is_not_consumed(void)
 {
     server_start();
@@ -561,7 +611,7 @@ void test_partial_crypto_is_not_consumed(void)
 }
 
 // RFC 9001 sec 4.1.3 pairs each handshake message with the encryption level it belongs at. Thus a
-// ClientHello arriving at the Handshake level, or a second one after the flight went out, is an
+// ClientHello at the Handshake level, or a second one after the flight went out, is an
 // unexpected_message.
 void test_message_at_the_wrong_level_or_state(void)
 {
@@ -587,7 +637,7 @@ void test_message_at_the_wrong_level_or_state(void)
     TEST_ASSERT_EQUAL_UINT8(10, g_qt.alert);
 }
 
-// A message that is not a ClientHello at all is a decode_error, not a partially applied handshake.
+// A message that is not a ClientHello gives decode_error. The server applies no part of it.
 void test_malformed_client_hello(void)
 {
     static const uint8_t TRUNCATED[8] = {TLS_HS_CLIENT_HELLO, 0x00, 0x00, 0x04, 0x03, 0x03, 0x00, 0x00};
@@ -601,11 +651,188 @@ void test_malformed_client_hello(void)
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
     TEST_ASSERT_EQUAL_UINT8(50, g_qt.alert); // decode_error
 
-    // and once failed, later bytes are drained and not reprocessed
+    // after the failure, the server takes later bytes and does not parse them
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.recv_crypto_args.data = TRUNCATED;
     QuicTlsServerV.recv_crypto_args.len = 4;
     QuicTlsServer.recv_crypto(quic_tls_work);
     TEST_ASSERT_EQUAL_UINT(4u, QuicTlsServerV.n);
+}
+
+#if PROTOCORE_ENABLE_PQC_KEX
+static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
+
+// The bytes that the server owes at @p level, and their count in @p len.
+static const uint8_t *server_flight(int level, size_t *len)
+{
+    *len = 0u;
+    QuicTlsServerV.flight_args.qt = &g_qt;
+    QuicTlsServerV.flight_args.level = level;
+    QuicTlsServerV.flight_args.len = len;
+    QuicTlsServer.flight(quic_tls_work);
+    return QuicTlsServerV.bytes;
+}
+
+// Parse the ServerHello or HelloRetryRequest of @p len octets at @p sh into @p out.
+static void parse_server_hello(const uint8_t *sh, size_t len, Tls13ServerHello *out)
+{
+    Tls13MsgV.parse_server_hello_args.msg = sh;
+    Tls13MsgV.parse_server_hello_args.len = len;
+    Tls13MsgV.parse_server_hello_args.out = out;
+    Tls13MsgV.parse_server_hello_args.dtls = EMBED_FALSE;
+    Tls13Msg.parse_server_hello(tls13_msg_work);
+    TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, "the server sent a ServerHello that does not parse");
+}
+
+// The client side of the X25519MLKEM768 share in @p sh: decapsulate the ciphertext, and run X25519 on the public
+// key after it (draft-ietf-tls-ecdhe-mlkem sec 4.2). The shared secret is the ML-KEM secret, then the X25519 one.
+// Then check that the client and the server derive the same Handshake keys from the transcript hash @p hash.
+static void hybrid_keys_agree(const Tls13ServerHello *sh, const uint8_t *hash)
+{
+    static uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW];
+    static uint8_t keys_work[PROTOCORE_QUIC_KEYS_BORROW];
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, sh->group);
+    TEST_ASSERT_EQUAL_UINT(MLKEM768_CT_BYTES + 32u, sh->share_len);
+    uint8_t ecdhe[64];
+    TEST_ASSERT_TRUE(MlKem.decaps(g_mlkem_work, g_mlkem_dk, sh->share, ecdhe));
+    Curve25519V.x25519_args.out = ecdhe + 32;
+    Curve25519V.x25519_args.scalar = g_client_priv;
+    Curve25519V.x25519_args.point = sh->share + MLKEM768_CT_BYTES;
+    Curve25519.x25519(tw);
+    TEST_ASSERT_TRUE(Curve25519V.ok);
+
+    Tls13KeySchedule ks;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ks_store, .val = 0u, .bytes = sizeof(ks_store));
+    Tls13KsV.bind.kdf = &TLS13_KDF;
+    Tls13KsV.bind.ks = &ks;
+    Tls13KsV.bind.s = ks_store;
+    Tls13Ks.early(NULL);
+    TEST_ASSERT_TRUE(Tls13KsV.ok);
+    Tls13KsV.step.ecdhe = ecdhe;
+    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ch_sh_hash = hash;
+    Tls13Ks.handshake(NULL);
+
+    QuicPacketKeys mine;
+    QuicCrypto.keys_from_secret(quic_crypto_work, keys_work, ks.s + TLS13_KS_SERVER_HS, &mine);
+    QuicTlsServerV.keys_args.qt = &g_qt;
+    QuicTlsServerV.keys_args.level = QUIC_ENC_HANDSHAKE;
+    QuicTlsServerV.keys_args.is_server = EMBED_TRUE;
+    QuicTlsServer.keys(quic_tls_work);
+    TEST_ASSERT_EQUAL_MEMORY_MESSAGE(mine.iv, QuicTlsServerV.pkt_keys->iv, 12, "the two ends hold other keys");
+}
+#endif
+
+// Each env of this suite registers the cases below. A build with no X25519MLKEM768 ignores them.
+
+// draft-ietf-tls-ecdhe-mlkem sec 4: a client that sends an X25519MLKEM768 share gets the hybrid group. The server
+// share is the ML-KEM-768 ciphertext, then its X25519 key, and both ends derive the same Handshake keys.
+void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
+{
+#if PROTOCORE_ENABLE_PQC_KEX
+    ChOpts o = CH_FULL;
+    o.pqc_group = EMBED_TRUE;
+    o.pqc_share = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&o));
+    TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
+    size_t sh_len = 0u;
+    const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);
+    Tls13ServerHello parsed;
+    parse_server_hello(sh, sh_len, &parsed);
+    TEST_ASSERT_FALSE(parsed.is_hrr);
+
+    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    uint8_t hash[32];
+    Sha256.init(hash_work);
+    Sha256.update(hash_work, g_ch, g_ch_len);
+    Sha256.update(hash_work, sh, sh_len);
+    Sha256.final(hash_work, hash);
+    hybrid_keys_agree(&parsed, hash);
+#else
+    TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
+#endif
+}
+
+// RFC 8446 sec 4.1.4: a client that offers X25519MLKEM768 with no share for it gets one HelloRetryRequest. The
+// request names that group. Sec 4.4.1: the transcript then starts with message_hash, the hash of ClientHello1. A
+// second ClientHello with the hybrid share completes, and both ends derive the same keys from that transcript.
+// RFC 9001 sec 4.1.3: the Initial CRYPTO stream is one byte stream. Thus the ServerHello follows the HelloRetryRequest
+// in it.
+void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
+{
+#if PROTOCORE_ENABLE_PQC_KEX
+    ChOpts o = CH_FULL;
+    o.pqc_group = EMBED_TRUE;
+    static uint8_t ch1[2048];
+    const size_t ch1_len = feed_client_hello(&o);
+    TEST_ASSERT_EQUAL_UINT(g_ch_len, ch1_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ch1, .src = g_ch, .bytes = ch1_len);
+    TEST_ASSERT_EQUAL_INT(QTLS_START, g_qt.state);
+    size_t hrr_len = 0u;
+    const uint8_t *hrr_at = server_flight(QUIC_ENC_INITIAL, &hrr_len);
+    static uint8_t hrr[512];
+    TEST_ASSERT_TRUE(hrr_len > 0u && hrr_len <= sizeof(hrr));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hrr, .src = hrr_at, .bytes = hrr_len);
+    Tls13ServerHello parsed;
+    parse_server_hello(hrr, hrr_len, &parsed);
+    TEST_ASSERT_TRUE(parsed.is_hrr);
+    TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, parsed.group);
+
+    o.pqc_share = EMBED_TRUE;
+    g_ch_len = build_client_hello(g_ch, &o);
+    QuicTlsServerV.recv_crypto_args.qt = &g_qt;
+    QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
+    QuicTlsServerV.recv_crypto_args.data = g_ch;
+    QuicTlsServerV.recv_crypto_args.len = g_ch_len;
+    QuicTlsServer.recv_crypto(quic_tls_work);
+    TEST_ASSERT_EQUAL_UINT(g_ch_len, QuicTlsServerV.n);
+    TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
+    size_t stream_len = 0u;
+    const uint8_t *stream = server_flight(QUIC_ENC_INITIAL, &stream_len);
+    TEST_ASSERT_TRUE(stream_len > hrr_len);
+    TEST_ASSERT_EQUAL_MEMORY(hrr, stream, hrr_len);
+    const uint8_t *const sh = stream + hrr_len;
+    const size_t sh_len = stream_len - hrr_len;
+    parse_server_hello(sh, sh_len, &parsed);
+    TEST_ASSERT_FALSE(parsed.is_hrr);
+
+    // message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
+    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    uint8_t mh[4u + 32u] = {254u, 0u, 0u, 32u};
+    Sha256.init(hash_work);
+    Sha256.update(hash_work, ch1, ch1_len);
+    Sha256.final(hash_work, mh + 4);
+    uint8_t hash[32];
+    Sha256.init(hash_work);
+    Sha256.update(hash_work, mh, sizeof(mh));
+    Sha256.update(hash_work, hrr, hrr_len);
+    Sha256.update(hash_work, g_ch, g_ch_len);
+    Sha256.update(hash_work, sh, sh_len);
+    Sha256.final(hash_work, hash);
+    hybrid_keys_agree(&parsed, hash);
+#else
+    TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
+#endif
+}
+
+// RFC 8446 sec 4.1.4: the server sends one HelloRetryRequest. A second ClientHello that still has no hybrid share is
+// a handshake_failure. Thus a client cannot hold the server in a loop.
+void test_pqc_a_second_hello_with_no_hybrid_share_fails(void)
+{
+#if PROTOCORE_ENABLE_PQC_KEX
+    ChOpts o = CH_FULL;
+    o.pqc_group = EMBED_TRUE;
+    (void)feed_client_hello(&o);
+    TEST_ASSERT_TRUE(g_qt.hrr_sent);
+    QuicTlsServerV.recv_crypto_args.qt = &g_qt;
+    QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
+    QuicTlsServerV.recv_crypto_args.data = g_ch;
+    QuicTlsServerV.recv_crypto_args.len = g_ch_len;
+    QuicTlsServer.recv_crypto(quic_tls_work);
+    TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
+    TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure
+#else
+    TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
+#endif
 }

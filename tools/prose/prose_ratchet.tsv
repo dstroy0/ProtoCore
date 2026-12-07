@@ -1263,7 +1263,6 @@ test/unit/src/network_drivers/presentation/http/http3/test_qpack/test_qpack.c	16
 test/unit/src/network_drivers/presentation/http/http3/test_quic_crypto/test_quic_crypto.c	27
 test/unit/src/network_drivers/presentation/http/http3/test_quic_frame/test_quic_frame.c	25
 test/unit/src/network_drivers/presentation/http/http3/test_quic_packet/test_quic_packet.c	9
-test/unit/src/network_drivers/presentation/http/http3/test_quic_tls/test_quic_tls.c	13
 test/unit/src/network_drivers/presentation/http/http3/test_quic_tp/test_quic_tp.c	7
 test/unit/src/network_drivers/presentation/http/http3/test_quic_varint/test_quic_varint.c	10
 test/unit/src/network_drivers/presentation/http/websocket/test_websocket/test_websocket.c	1
