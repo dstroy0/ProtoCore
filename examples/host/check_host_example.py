@@ -15,6 +15,9 @@
 
     python3 examples/host/check_host_example.py PostQuantumSigner build/host/PostQuantumSigner/PostQuantumSigner
 
+    python3 examples/host/check_host_example.py PostQuantumUpdateCheck \
+        build/host/PostQuantumUpdateCheck/PostQuantumUpdateCheck
+
     python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
     python3 examples/host/check_host_example.py SSHReverseTunnel build/host/SSHReverseTunnel/SSHReverseTunnel
@@ -466,6 +469,75 @@ def check_post_quantum_signer():
         results.append((f"the example refuses that {algorithm} signature with one bit changed (403)", status == 403))
         status, _ = signer_request(f"/{route}/verify", spki[-key_len:])
         results.append((f"the example refuses a {algorithm} body with no signature (400)", status == 400))
+    return results
+
+
+# The published vectors of PostQuantumUpdateCheck: the C headers of the unit tests of LMS and XMSS.
+VECTOR_DIR = Path(__file__).resolve().parents[2] / "test" / "unit" / "src" / "crypto" / "pqc"
+LMS_VECTORS = VECTOR_DIR / "test_lms_vectors" / "lms_kat.h"
+XMSS_VECTORS = VECTOR_DIR / "test_xmss_vectors" / "xmss_kat.h"
+
+
+def c_array(path, name):
+    """The bytes of the array that path declares as static const uint8_t name[...]."""
+    body = re.search(r"static const uint8_t " + name + r"\[\d+\] = \{(.*?)\};", path.read_text(encoding="utf-8"), re.S)
+    return bytes(int(octet, 16) for octet in re.findall(r"0x([0-9a-fA-F]{2})", body.group(1)))
+
+
+def update_body(signature, image):
+    """The body of a check: the length of the signature in 4 bytes of network order, the signature, then the image."""
+    return struct.pack(">I", len(signature)) + signature + image
+
+
+def one_bit_changed(data):
+    """data with the low bit of its middle byte changed."""
+    changed = bytearray(data)
+    changed[len(changed) // 2] ^= 0x01
+    return bytes(changed)
+
+
+def check_post_quantum_update_check():
+    """The example checks the published HSS and XMSS vectors under its fixed keys, and refuses each change.
+
+    The HSS key is that of RFC 8554 Appendix F, Test Case 1. Test Case 2 has another key, and so its signature gets 403.
+    The XMSS key is that of the XMSS-SHA2_10_256 KAT set. Of its ten cases only tc 10 is valid, and each of the other
+    nine has one nibble changed in the message or in the signature.
+    """
+    results = []
+    hss_sig = c_array(LMS_VECTORS, "RFC8554_TC1_SIG")
+    hss_image = c_array(LMS_VECTORS, "RFC8554_TC1_MSG")
+    cases = (
+        ("the HSS signature of RFC 8554 Test Case 1", "hss", update_body(hss_sig, hss_image), 200),
+        (
+            "that HSS signature over an image with one bit changed",
+            "hss",
+            update_body(hss_sig, one_bit_changed(hss_image)),
+            403,
+        ),
+        ("that HSS signature with one bit changed", "hss", update_body(one_bit_changed(hss_sig), hss_image), 403),
+        (
+            "the HSS signature of RFC 8554 Test Case 2, under another key",
+            "hss",
+            update_body(c_array(LMS_VECTORS, "RFC8554_TC2_SIG"), c_array(LMS_VECTORS, "RFC8554_TC2_MSG")),
+            403,
+        ),
+        ("the HSS signature of Test Case 1 on the XMSS route", "xmss", update_body(hss_sig, hss_image), 403),
+        ("a length longer than the body", "hss", struct.pack(">I", len(hss_sig) + 1) + hss_sig, 400),
+        ("a body with no room for a length", "xmss", b"\x00\x00\x00", 400),
+    )
+    for label, route, body, expected in cases:
+        status, _ = signer_request(f"/update/{route}", body)
+        results.append((f"{label} gets {expected}", status == expected))
+    for case in range(1, 11):
+        signature = c_array(XMSS_VECTORS, f"KAT_SHA2_10_256_TC{case}_SIG")
+        image = c_array(XMSS_VECTORS, f"KAT_SHA2_10_256_TC{case}_MSG")
+        expected = 200 if case == 10 else 403
+        status, _ = signer_request("/update/xmss", update_body(signature, image))
+        results.append((f"XMSS-SHA2_10_256 tc {case} gets {expected}", status == expected))
+    signature = c_array(XMSS_VECTORS, "KAT_SHA2_10_256_TC10_SIG")
+    image = one_bit_changed(c_array(XMSS_VECTORS, "KAT_SHA2_10_256_TC10_MSG"))
+    status, _ = signer_request("/update/xmss", update_body(signature, image))
+    results.append(("the signature of tc 10 over an image with one bit changed gets 403", status == 403))
     return results
 
 
@@ -1084,6 +1156,7 @@ CHECKS = {
     "SSHPostQuantum": check_ssh_post_quantum,
     "HTTPSPostQuantum": check_https_post_quantum,
     "PostQuantumSigner": check_post_quantum_signer,
+    "PostQuantumUpdateCheck": check_post_quantum_update_check,
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,
