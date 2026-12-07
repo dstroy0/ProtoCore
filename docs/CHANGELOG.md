@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`88b4227`](https://github.com/dstroy0/ProtoCore/commit/88b4227447d90c133bd7a3e5be01897c53f506c2))
+- update CHANGELOG.md [skip ci] ([`56bd0dc`](https://github.com/dstroy0/ProtoCore/commit/56bd0dcc77ff09b1bb0d8e94b13e0c12cc880135))
 - update CHANGELOG.md [skip ci] ([`016a977`](https://github.com/dstroy0/ProtoCore/commit/016a977762faeda8c2d1249d320f6b6dcde2d844))
 - update CHANGELOG.md [skip ci] ([`2ea514d`](https://github.com/dstroy0/ProtoCore/commit/2ea514d89d49e348f57123f22ad239b9a7932f4c))
 - update CHANGELOG.md [skip ci] ([`ca54d59`](https://github.com/dstroy0/ProtoCore/commit/ca54d59c0b9fc53f473c2435ac1713e811335342))
@@ -553,6 +555,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The GraphQL writer, the QUIC packet code and the DTLS dispatch clear the six open SonarCloud issues. ([`af5ff73`](https://github.com/dstroy0/ProtoCore/commit/af5ff7355415847af32e2af87e4336f3f26ad7b3))
+- The OPC UA server continues a long Browse by BrowseNext, and a host example checks each scalar type with asyncua. ([`0f4476f`](https://github.com/dstroy0/ProtoCore/commit/0f4476fcbfb67aa2955aaee51702a45a94755120))
+- The modules of the dashboard routes and of the Thread radio name the worker module as a dependency. ([`048e675`](https://github.com/dstroy0/ProtoCore/commit/048e675c3c8af1d2008de79cb9d21a96458c2e98))
+- The ClientHello parser requires the extensions block to end the body, and the suite checks each field of each parser against a short body. ([`8a76e28`](https://github.com/dstroy0/ProtoCore/commit/8a76e289b2808cee6efcf7077ddc743bcc40422e))
+- The TLS suite checks that the server selects a protocol that the client offers, and refuses a client with no shared protocol. ([`cd92819`](https://github.com/dstroy0/ProtoCore/commit/cd9281915fa14f66bb58f3a39c5211a9afaaf211))
 - Each start of the reverse tunnel server offers one key exchange, and so the check does not depend on the OpenSSH version. ([`efed7fc`](https://github.com/dstroy0/ProtoCore/commit/efed7fcd65bac88d4b78e70597e3da6e6d1e2a8f))
 - The reverse tunnel check gives each key exchange that the log of the server records for the first connection. ([`acd144f`](https://github.com/dstroy0/ProtoCore/commit/acd144f7fea345bed3d4a3745c35a8d3bd6bda58))
 - After a failure the SSH client stays FAILED, and the reverse tunnel connects again when the server stops and starts. ([`364447a`](https://github.com/dstroy0/ProtoCore/commit/364447aeab87ac68e7d64f1c423807cfa62fa495))
