@@ -46,12 +46,18 @@ DEFAULT_ROOTS = tuple(
     )
 )
 
-for one in DEFAULT_ROOTS:
-    if not os.path.exists(one):
-        raise SystemExit(
-            "docs_check: %s is listed as a prose root and does not exist. A missing "
-            "root reads as zero findings and exits 0, which passes every commit." % one
-        )
+
+def refuse_missing(roots):
+    """Stop with a reason at the first root that does not exist. A missing root reads no file, and the run passes."""
+    for one in roots:
+        if not os.path.exists(one):
+            raise SystemExit(
+                "docs_check: %s is listed as a prose root and does not exist. A missing "
+                "root reads as zero findings and exits 0, which passes every commit." % one
+            )
+
+
+refuse_missing(DEFAULT_ROOTS)
 
 
 # The environment a git query runs under, with the caller's own repository passed off.

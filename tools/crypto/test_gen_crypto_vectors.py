@@ -12,6 +12,7 @@
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import unittest
 
@@ -46,6 +47,24 @@ class EachTableMatchesTheTree(unittest.TestCase):
         for name, path in tracked.items():
             made = os.path.join(WORK, os.path.basename(path))
             self.assertEqual(read(made), read(path), "%s differs from %s" % (made, path))
+
+    def test_the_script_writes_the_tables_of_the_tree(self):
+        # The script writes the tables in the tree. The test keeps the bytes of each table, and puts them back after
+        # the run. Thus a run that writes other bytes changes no file of the tree.
+        tracked = {getattr(gen_crypto_vectors, name): None for name in OUTPUTS}
+        for path in tracked:
+            tracked[path] = read(path)
+        try:
+            run = subprocess.run(
+                [sys.executable, "-m", "tools.crypto.gen_crypto_vectors"], cwd=ROOT, capture_output=True, text=True
+            )
+            self.assertEqual(0, run.returncode, run.stderr)
+            for path, before in tracked.items():
+                self.assertEqual(before, read(path), "the script changed %s" % path)
+        finally:
+            for path, before in tracked.items():
+                with open(path, "wb") as fh:
+                    fh.write(before)
 
     def test_a_field_takes_its_kind(self):
         vector = {"result": "valid", "count": "7", "msg": "00ff"}

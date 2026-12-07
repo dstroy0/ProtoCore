@@ -42,6 +42,18 @@ def option_value(name):
     return None
 
 
+def repository_name(path):
+    """The path of a file from the root of the repository, with forward slashes.
+
+    A file outside the repository keeps its full path. No ratchet entry and no line of a change names such a file.
+    """
+    root = os.path.join(os.path.abspath(REPOSITORY), "")
+    full = os.path.abspath(path)
+    if os.path.normcase(full).startswith(os.path.normcase(root)):
+        return full[len(root) :].replace("\\", "/")
+    return path
+
+
 def main():
     # Findings quote the text they flag, which can hold any character (U+2212 in a formula). A
     # Windows console defaults to cp1252 and raised on it, ending the run before later findings
@@ -164,12 +176,7 @@ def main():
         checked += 1
         said = prose_only(path, lines, ledger)
 
-        # relpath raises across Windows drives. A file on another drive lies outside the repository,
-        # and no ratchet entry names it by a relative path.
-        try:
-            name = os.path.relpath(path, REPOSITORY).replace("\\", "/")
-        except ValueError:
-            name = path
+        name = repository_name(path)
 
         # A generated region is reported and attributed, never skipped. A structural finding sits
         # inside one as readily as anywhere else, and a rule that skipped marked regions reports a

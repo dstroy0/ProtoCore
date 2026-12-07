@@ -139,15 +139,23 @@ AUTHORITY = {
 for _pattern, _cited in GRAMMAR_AUTHORITY.items():
     AUTHORITY.setdefault(_pattern, _cited)
 
-# A selector that names nothing is drift, and drift in a table like this is silent: the tier simply
-# stops being claimed and every finding in it prints as house style. Raised at import rather than
-# reported at runtime, because a tier that quietly holds no patterns reports clean forever.
-_ORPHANS = tuple(one for one in AUTHORITY if one not in BANNED)
-if _ORPHANS:
-    raise SystemExit(
-        "docs_check: AUTHORITY names %d pattern(s) that are not in BANNED. A tier "
-        "selector matching nothing reports clean forever.\n  %s" % (len(_ORPHANS), "\n  ".join(_ORPHANS))
-    )
+
+def orphans_of(authority, banned):
+    """The selectors of authority that name no pattern of banned. The import stops when there is one.
+
+    A selector that names no pattern makes no finding. Thus its tier reports clean for all time, and no
+    run shows the fault. The stop at import shows it before the first run.
+    """
+    orphans = tuple(one for one in authority if one not in banned)
+    if orphans:
+        raise SystemExit(
+            "docs_check: AUTHORITY names %d pattern(s) that are not in BANNED. A tier "
+            "selector matching nothing reports clean forever.\n  %s" % (len(orphans), "\n  ".join(orphans))
+        )
+    return orphans
+
+
+_ORPHANS = orphans_of(AUTHORITY, BANNED)
 
 
 # The tokens whose ban holds in comments only. None is: of the three code-comments:200 bans

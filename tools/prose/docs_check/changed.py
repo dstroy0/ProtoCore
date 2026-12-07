@@ -70,8 +70,6 @@ def untracked_lines(added):
     """
     said = git_lines(["ls-files", "--others", "--exclude-standard"])
     for name in said or ():
-        if not name:
-            continue
         where = os.path.join(REPOSITORY, name)
         if not os.path.isfile(where):
             continue
