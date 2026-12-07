@@ -10,12 +10,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
+#include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess: the authed flag of a dispatch
 #include <stdint.h>
 #include <unity.h>
 #if PROTOCORE_SSH_PORT_FORWARD
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/server/server.h"
-#include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "network_drivers/session/session.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
@@ -1751,4 +1751,64 @@ void test_sec5_1_an_open_confirmation_opens_the_channel_that_waits(void)
     wr_u32(pkt + 1, (uint32_t)next);
     TEST_ASSERT_EQUAL_INT(0, open_confirm(pkt, sizeof(pkt)));
     TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);
+}
+
+// Route one message of number @p msg_type through the dispatch of connection 0, and give the result.
+static int dispatch(uint8_t msg_type, const uint8_t *payload, size_t len)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.msg_type = msg_type;
+    SshConnectionV.chan.payload = payload;
+    SshConnectionV.chan.len = len;
+    SshConnection.dispatch(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+// RFC 4254 sec 1 and RFC 4252 sec 6: the connection protocol runs after authentication. Each of its messages on a
+// connection that did not authenticate ends the connection. A connection past the pool fails too.
+void test_dispatch_each_message_before_authentication_fails(void)
+{
+    static const uint8_t NUMBERS[] = {
+        SSH_MSG_GLOBAL_REQUEST,  SSH_MSG_CHANNEL_OPEN, SSH_MSG_CHANNEL_OPEN_CONFIRMATION, SSH_MSG_CHANNEL_OPEN_FAILURE,
+        SSH_MSG_CHANNEL_REQUEST, SSH_MSG_CHANNEL_DATA, SSH_MSG_CHANNEL_EXTENDED_DATA,     SSH_MSG_CHANNEL_WINDOW_ADJUST,
+        SSH_MSG_CHANNEL_EOF,     SSH_MSG_CHANNEL_CLOSE};
+    static const uint8_t BODY[16] = {0};
+    ssh_sess[0].authed = EMBED_FALSE;
+    for (size_t k = 0u; k < sizeof(NUMBERS); k++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, dispatch(NUMBERS[k], BODY, sizeof(BODY)), "a message before authentication");
+    }
+    SshConnectionV.chan.slot = MAX_SSH_CONNS;
+    SshConnection.dispatch(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+}
+
+// RFC 4254 sec 5.2 and sec 5.3: after authentication the dispatch routes extended data, a window adjust, an EOF and a
+// CLOSE to their channel. A malformed extended data ends the connection. RFC 4253 sec 11.4: a number that the
+// connection protocol does not know draws SSH_MSG_UNIMPLEMENTED, and the connection stays up.
+void test_dispatch_routes_each_channel_message_after_authentication(void)
+{
+    ssh_sess[0].authed = EMBED_TRUE;
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t pkt[32];
+    pkt[0] = SSH_MSG_CHANNEL_EXTENDED_DATA;
+    wr_u32(pkt + 1, local);
+    wr_u32(pkt + 5, 1u); // SSH_EXTENDED_DATA_STDERR
+    wr_u32(pkt + 9, 4u);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_EXTENDED_DATA, pkt, 17u));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_EXTENDED_DATA, pkt, 15u));
+
+    pkt[0] = SSH_MSG_CHANNEL_WINDOW_ADJUST;
+    wr_u32(pkt + 1, local);
+    wr_u32(pkt + 5, 1024u);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_WINDOW_ADJUST, pkt, 9u));
+    pkt[0] = SSH_MSG_CHANNEL_EOF;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_EOF, pkt, 5u));
+    pkt[0] = SSH_MSG_CHANNEL_CLOSE;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u));
+    TEST_ASSERT_FALSE(ssh_chan[0][0].open);
+
+    static const uint8_t UNKNOWN[] = {127u};
+    TEST_ASSERT_EQUAL_INT(0, dispatch(127u, UNKNOWN, sizeof(UNKNOWN)));
+    ssh_sess[0].authed = EMBED_FALSE;
 }
