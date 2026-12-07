@@ -104,6 +104,16 @@ void test_rfc9112_6_3_body_framing(void)
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 
+    // A length of more than nine digits is an error before it converts. 2^32 + 1 and 2^64 + 1 must not wrap to a body
+    // of one octet. If they did, the octets after it would parse as the next request.
+    r = feed("POST /x HTTP/1.1\r\nContent-Length: 4294967297\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
+    r = feed("POST /x HTTP/1.1\r\nContent-Length: 18446744073709551617\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
+    r = feed("POST /x HTTP/1.1\r\nContent-Length: 000000003\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(3u, r->content_length);
+
     // Rule 3: a message with both a Transfer-Encoding and a Content-Length header field is an error. This parser
     // decodes no transfer coding. Thus it fails closed on each Transfer-Encoding.
     r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");

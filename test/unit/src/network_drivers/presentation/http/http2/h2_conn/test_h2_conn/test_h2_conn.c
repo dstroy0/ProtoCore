@@ -67,6 +67,9 @@ typedef struct
     char body[BODY_MAX];
     size_t body_len;
     embed_bool data_end;
+    size_t data_calls;
+    uint32_t reset_sid;
+    size_t resets;
 } Cap;
 
 static void cap_write(void *io, const uint8_t *d, size_t n)
@@ -104,6 +107,13 @@ static void cap_data(void *app, uint32_t sid, const uint8_t *d, size_t n, embed_
         c->body[c->body_len] = 0;
     }
     c->data_end = es;
+    c->data_calls++;
+}
+static void cap_reset(void *app, uint32_t sid)
+{
+    Cap *c = (Cap *)app;
+    c->reset_sid = sid;
+    c->resets++;
 }
 
 static uint8_t g_conn[PROTOCORE_H2_CONN_BORROW];
@@ -116,6 +126,7 @@ static H2Callbacks mk_cb(Cap *c)
     cb.on_header = cap_hdr;
     cb.on_headers_end = cap_hend;
     cb.on_data = cap_data;
+    cb.on_stream_reset = cap_reset;
     cb.io = c;
     cb.app = c;
     return cb;
@@ -506,6 +517,30 @@ void test_h2_trailers_on_open_stream(void)
     TEST_ASSERT_EQUAL_INT(0, count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL));
     TEST_ASSERT_EQUAL_UINT32((uint32_t)headers_after_request, (uint32_t)cap.req_headers.n);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)ends_after_request, (uint32_t)cap.headers_end_n);
+    // The trailer section ends the body. The application gets that end as an empty DATA call with END_STREAM.
+    TEST_ASSERT_EQUAL_UINT32(1u, (uint32_t)cap.data_calls);
+    TEST_ASSERT_TRUE(cap.data_end);
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)cap.body_len);
+}
+
+// The application gets each reset of a stream. It gets one that the peer sends (RFC 9113 sec 6.4), and one that the
+// engine sends for a stream error (sec 5.4.2).
+void test_h2_each_stream_reset_reaches_the_application(void)
+{
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    const uint8_t err[4] = {0, 0, 0, 8};
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_RST_STREAM, 0, 1, err, 4));
+    TEST_ASSERT_EQUAL_UINT32(1u, (uint32_t)cap.resets);
+    TEST_ASSERT_EQUAL_UINT32(1u, cap.reset_sid);
+
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    const uint8_t prio[4] = {0};
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_PRIORITY, 0, 1, prio, 4)); // a wrong length is a stream error
+    TEST_ASSERT_EQUAL_UINT32(1u, (uint32_t)cap.resets);
+    TEST_ASSERT_EQUAL_UINT32(1u, cap.reset_sid);
 }
 
 void test_h2_trailers_without_end_stream_reset_the_stream(void)
