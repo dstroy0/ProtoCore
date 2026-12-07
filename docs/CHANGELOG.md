@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`9608c67`](https://github.com/dstroy0/ProtoCore/commit/9608c67cfc4ebbaae6442d335d0b0634b37a413d))
+- update CHANGELOG.md [skip ci] ([`2866b17`](https://github.com/dstroy0/ProtoCore/commit/2866b17b172a7f1cf428e111b3b260980db93e57))
 - update test report + coverage [skip ci] ([`64fed02`](https://github.com/dstroy0/ProtoCore/commit/64fed023cb7e340ddc0126fb65eb5c3bfb4cde93))
 - update CHANGELOG.md [skip ci] ([`1019d2f`](https://github.com/dstroy0/ProtoCore/commit/1019d2f575acc2fc7b5087c0d1f7c6d605a622e6))
 - update test report + coverage [skip ci] ([`47c6067`](https://github.com/dstroy0/ProtoCore/commit/47c6067b43114d863867684f9d253bfd5c5a2843))
@@ -559,6 +561,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The coverage guard reads each source file from the commit that wrote the report, and the Format Code checkout gets the whole history. ([`54327dd`](https://github.com/dstroy0/ProtoCore/commit/54327ddbc3c8472362fb71e69b2846d61195dc3a))
 - The software RSA multiply reduces by Montgomery, and the SSH host example signs with its RSA host key inside the check timeout. ([`c7bca5d`](https://github.com/dstroy0/ProtoCore/commit/c7bca5df8dc0a764154a77f60b3596c975b902ca))
 - A newer HTTP/2 stream takes over the request of its connection, and no field of the earlier request stays. ([`bd8dccf`](https://github.com/dstroy0/ProtoCore/commit/bd8dccf40a9cab6dd7f249e44d1fba6b62eb7a24))
 - The HTTP/2 engine refuses a stream past its limit on that stream, reads its HPACK block, and ignores DATA after a reset. ([`cd95eec`](https://github.com/dstroy0/ProtoCore/commit/cd95eec9dbc26db24e47fdda31b16fb2a97b4d62))
@@ -1124,6 +1127,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e97b7a1`](https://github.com/dstroy0/ProtoCore/commit/e97b7a143c56cf5fe34c626e70a2c75af2505b2f))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5bb51cc`](https://github.com/dstroy0/ProtoCore/commit/5bb51cc9dc0f7128716465bd6fa781c96e1ede23))
 - update the ESP32 build footprint table [skip ci] ([`886e4fb`](https://github.com/dstroy0/ProtoCore/commit/886e4fb20f648203941db4270efa5873b5d7f664))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e357592`](https://github.com/dstroy0/ProtoCore/commit/e35759246412ade9cd6f95abd78018256cbc78e0))
 - update the ESP32 build footprint table [skip ci] ([`9e262ec`](https://github.com/dstroy0/ProtoCore/commit/9e262ec690a7a9bfa4716ae1fa79a12cd3969e85))
