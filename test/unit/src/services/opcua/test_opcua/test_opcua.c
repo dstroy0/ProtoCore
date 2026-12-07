@@ -1426,11 +1426,25 @@ void test_write_request_and_response(void)
 }
 
 // The resolver setters accept a handler and a null. Thus an application can install and remove one.
+static embed_bool read_resolver(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
+{
+    (void)ns;
+    (void)id;
+    (void)attribute;
+    (void)out;
+    return EMBED_FALSE;
+}
+
 void test_resolver_registration(void)
 {
     protocore_opcua_set_browse_handler(browse_handler);
+    TEST_ASSERT_TRUE(protocore_opcua_browse_handler() == browse_handler);
     protocore_opcua_set_browse_handler(NULL);
+    TEST_ASSERT_NULL(protocore_opcua_browse_handler());
+    protocore_opcua_set_read_handler(read_resolver);
+    TEST_ASSERT_TRUE(protocore_opcua_read_handler() == read_resolver);
     protocore_opcua_set_read_handler(NULL);
+    TEST_ASSERT_NULL(protocore_opcua_read_handler());
     protocore_opcua_set_write_handler(NULL);
     protocore_opcua_set_endpoint_url("opc.tcp://127.0.0.1:4840");
 
@@ -1474,4 +1488,136 @@ void test_qualifiedname_and_localizedtext(void)
     w.ok = EMBED_TRUE;
     protocore_ua_w_localizedtext(&w, "en", "Temperature");
     TEST_ASSERT_EQUAL_HEX8(0x03, buf[0]); // Locale and Text
+}
+
+// Part 3 sec 8.2.2: index 0 of the NamespaceArray is the core namespace, and no model gets it. Each new URI takes the
+// next index, and a URI with the same text gets the index that it holds. A full array gives 0. Thus a caller sees
+// that it got no index.
+void test_namespace_array_gives_each_uri_one_index(void)
+{
+    static const char *const URIS[PROTOCORE_OPCUA_NAMESPACES] = {"urn:test:a", "urn:test:b", "urn:test:c",
+                                                                 "urn:test:d"};
+    TEST_ASSERT_EQUAL_UINT16(0, protocore_opcua_namespace_index(NULL));
+    TEST_ASSERT_EQUAL_STRING(OPCUA_CORE_NS_URI, protocore_opcua_namespace_uri(0));
+    for (uint16_t i = 0; i < PROTOCORE_OPCUA_NAMESPACES; i++)
+    {
+        TEST_ASSERT_EQUAL_UINT16(i + 1u, protocore_opcua_namespace_index(URIS[i]));
+    }
+    char same[16] = "urn:test:b";
+    TEST_ASSERT_EQUAL_UINT16(2, protocore_opcua_namespace_index(same));
+    TEST_ASSERT_EQUAL_UINT16(0, protocore_opcua_namespace_index("urn:test:e"));
+    TEST_ASSERT_EQUAL_UINT16(PROTOCORE_OPCUA_NAMESPACES + 1u, protocore_opcua_namespace_count());
+    TEST_ASSERT_EQUAL_STRING(URIS[PROTOCORE_OPCUA_NAMESPACES - 1],
+                             protocore_opcua_namespace_uri(PROTOCORE_OPCUA_NAMESPACES));
+    TEST_ASSERT_NULL(protocore_opcua_namespace_uri(PROTOCORE_OPCUA_NAMESPACES + 1u));
+}
+
+// Part 6 sec 5.2.2.16: the Variant codec fails closed. The writer refuses a built-in type that it does not encode.
+// The reader refuses a type that it does not decode, and a String that runs past the end of the message.
+void test_variant_codec_fails_closed(void)
+{
+    uint8_t buf[16];
+    OpcUaVariant v;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &v, .val = 0u, .bytes = sizeof(v));
+    v.type = (OpcUaVariantType)13; // DateTime (Part 6 sec 5.1.2), which the encoder has no case for
+    UaWriter w = {buf, sizeof(buf), 0, EMBED_TRUE};
+    protocore_ua_w_variant(&w, &v);
+    TEST_ASSERT_FALSE(w.ok);
+
+    OpcUaVariant got;
+    static const uint8_t DATETIME[9] = {0x0D, 0, 0, 0, 0, 0, 0, 0, 0};
+    UaReader r = {DATETIME, sizeof(DATETIME), 0, EMBED_FALSE};
+    TEST_ASSERT_FALSE(protocore_ua_r_variant(&r, &got));
+    TEST_ASSERT_TRUE(r.err);
+
+    static const uint8_t LONG_STRING[8] = {OPCUA_VAR_STRING, 0x08, 0x00, 0x00, 0x00, 'a', 'b', 'c'};
+    UaReader r2 = {LONG_STRING, sizeof(LONG_STRING), 0, EMBED_FALSE};
+    TEST_ASSERT_FALSE(protocore_ua_r_variant(&r2, &got));
+    TEST_ASSERT_TRUE(r2.err);
+
+    // a lost Reference fails the frame closed, and the writer writes nothing of it
+    UaWriter w2 = {buf, sizeof(buf), 0, EMBED_TRUE};
+    protocore_ua_w_reference(&w2, NULL);
+    TEST_ASSERT_FALSE(w2.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, w2.n);
+}
+
+// The MSG envelope of a service request, up to its RequestHeader, with the TypeId @p type_id.
+static void start_request(uint16_t type_id)
+{
+    start("MSG");
+    put_u32(1);
+    put_u32(2);
+    put_u32(3);
+    put_u32(4);
+    put_nodeid(0, type_id);
+    put_request_header(5);
+}
+
+// Part 4 sec 7.29: a ReadValueId carries an IndexRange and a DataEncoding name. The parser reads past both, and the
+// node after them parses whole. Part 6 sec 5.2.2.9: a NodeId with an unknown encoding byte fails the request.
+void test_read_request_reads_past_the_range_and_the_encoding(void)
+{
+    start_request(OPCUA_ID_READ_REQ);
+    put_u64(0); // MaxAge
+    put_u32(0); // TimestampsToReturn
+    put_u32(2);
+    put_nodeid(1, 100);
+    put_u32(OPCUA_ATTR_VALUE);
+    put_str("1:2");            // IndexRange
+    put_u16(0);                // DataEncoding.NamespaceIndex
+    put_str("Default Binary"); // DataEncoding.Name
+    put_nodeid(2, 101);
+    put_u32(OPCUA_ATTR_VALUE);
+    put_str(NULL);
+    put_u16(0);
+    put_str(NULL);
+    size_t n = finish();
+    OpcUaReadRequest req;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_read(g_msg, n, &req));
+    TEST_ASSERT_EQUAL_UINT32(2u, req.count);
+    TEST_ASSERT_EQUAL_UINT16(2, req.items[1].ns);
+    TEST_ASSERT_EQUAL_UINT32(101u, req.items[1].id);
+
+    start_request(OPCUA_ID_READ_REQ);
+    put_u64(0);
+    put_u32(0);
+    put_u32(1);
+    put_u8(0x07); // no NodeId encoding of Part 6 sec 5.2.2.9 has this byte
+    n = finish();
+    TEST_ASSERT_FALSE(protocore_opcua_parse_read(g_msg, n, &req));
+}
+
+// Part 4 sec 5.10.4: a WriteValue carries an IndexRange too, and the parser reads past it. A NodeId with an unknown
+// encoding byte, or a frame that is not a MSG, fails the request.
+void test_write_request_reads_past_the_range_and_fails_closed(void)
+{
+    start_request(OPCUA_ID_WRITE_REQ);
+    put_u32(1);
+    put_nodeid(1, 200);
+    put_u32(OPCUA_ATTR_VALUE);
+    put_str("0"); // IndexRange
+    put_u8(0x01); // DataValue: Value present
+    put_u8(OPCUA_VAR_BOOL);
+    put_u8(1);
+    size_t n = finish();
+    OpcUaWriteRequest req;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_write(g_msg, n, &req));
+    TEST_ASSERT_EQUAL_UINT32(1u, req.count);
+    TEST_ASSERT_EQUAL_INT(OPCUA_VAR_BOOL, req.items[0].value.type);
+    TEST_ASSERT_TRUE(req.items[0].value.b);
+
+    start_request(OPCUA_ID_WRITE_REQ);
+    put_u32(1);
+    put_u8(0x07);
+    n = finish();
+    TEST_ASSERT_FALSE(protocore_opcua_parse_write(g_msg, n, &req));
+
+    start_request(OPCUA_ID_WRITE_REQ);
+    put_u32(0);
+    n = finish();
+    g_msg[0] = 'O';
+    g_msg[1] = 'P';
+    g_msg[2] = 'N';
+    TEST_ASSERT_FALSE(protocore_opcua_parse_write(g_msg, n, &req));
 }
