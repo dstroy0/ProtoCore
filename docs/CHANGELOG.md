@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`47c6067`](https://github.com/dstroy0/ProtoCore/commit/47c6067b43114d863867684f9d253bfd5c5a2843))
+- update CHANGELOG.md [skip ci] ([`82a16fa`](https://github.com/dstroy0/ProtoCore/commit/82a16fa0281f08a0faf801f0f9a6ea78a94a51fc))
 - update test report + coverage [skip ci] ([`88b4227`](https://github.com/dstroy0/ProtoCore/commit/88b4227447d90c133bd7a3e5be01897c53f506c2))
 - update CHANGELOG.md [skip ci] ([`56bd0dc`](https://github.com/dstroy0/ProtoCore/commit/56bd0dcc77ff09b1bb0d8e94b13e0c12cc880135))
 - update CHANGELOG.md [skip ci] ([`016a977`](https://github.com/dstroy0/ProtoCore/commit/016a977762faeda8c2d1249d320f6b6dcde2d844))
@@ -555,6 +557,18 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The test directory of the README counts the new SSH dispatch, change reply and signal cases. ([`8930301`](https://github.com/dstroy0/ProtoCore/commit/89303016518d34154f9218fb3919c3734fafd578))
+- The SSH connection suite sends the signal request of RFC 4254 sec 6.10 on the host link, and its search jumps to each first byte. ([`f3a06ca`](https://github.com/dstroy0/ProtoCore/commit/f3a06cab5c8788e14170f938f55b3801ff07b9c6))
+- The SSH connection suite routes each channel message through the dispatch before and after authentication, and an unknown number too. ([`2c67399`](https://github.com/dstroy0/ProtoCore/commit/2c67399e81498af929087d29d7aef7058910ad49))
+- The SSH auth suite sends the late reply of a password change for each outcome, and drops it after a SUCCESS of another method. ([`4b08a2a`](https://github.com/dstroy0/ProtoCore/commit/4b08a2a0fd09be3e8f5d32adb2865c8f7f6d5141))
+- The SSH auth suite routes each message number through the auth dispatch, and counts the failures to the bound of RFC 4252 sec 4. ([`b5620f5`](https://github.com/dstroy0/ProtoCore/commit/b5620f588f79a083864b30857a2d713b475a887f))
+- The SSH transport suite checks the identification string of RFC 4253 sec 4.2 in one read and in two, and each bad string. ([`b06e8ad`](https://github.com/dstroy0/ProtoCore/commit/b06e8ad148d678861a02ac07d4c0d2f69ce91851))
+- The SSH key suite builds a client KEXINIT from RFC 4253 sec 7.1, and checks the negotiation and each KEXINIT that the server must refuse. ([`5942b4e`](https://github.com/dstroy0/ProtoCore/commit/5942b4e718a0d72b2c3329c47d6b441539535445))
+- An SSH suite frames a packet on one connection and reads it on another in each cipher mode, and checks each packet that must fail. ([`002f16d`](https://github.com/dstroy0/ProtoCore/commit/002f16d8d529ad4d2fa308fcbaf00eda6055afb7))
+- The SSH host example reads an RSA host key from the file that PROTOCORE_SSH_RSA_KEY names, and OpenSSH checks both RSA host key hashes. ([`dfd072c`](https://github.com/dstroy0/ProtoCore/commit/dfd072c8b08cd39252c402b31123ec46d141eddb))
+- The SSH host example forwards ports, and each forward open that fails carries its RFC 4254 reason code, which OpenSSH reads back. ([`d3b8529`](https://github.com/dstroy0/ProtoCore/commit/d3b85292ff7ce089561e4f232113abb5dc1ac1e4))
+- The SSH host example draws an ECDSA host key and accepts the public keys that its pins name, and OpenSSH signs in with each. ([`d58458a`](https://github.com/dstroy0/ProtoCore/commit/d58458a32c904d862ab681036e0c3c63ca1298bb))
+- The six new OPC UA macros carry the PROTOCORE_ prefix within 31 characters, as the naming law of SYMBOLS.md requires. ([`f96c78f`](https://github.com/dstroy0/ProtoCore/commit/f96c78fc83020cd35bcf49604d88c744ae3d3c36))
 - The GraphQL writer, the QUIC packet code and the DTLS dispatch clear the six open SonarCloud issues. ([`af5ff73`](https://github.com/dstroy0/ProtoCore/commit/af5ff7355415847af32e2af87e4336f3f26ad7b3))
 - The OPC UA server continues a long Browse by BrowseNext, and a host example checks each scalar type with asyncua. ([`0f4476f`](https://github.com/dstroy0/ProtoCore/commit/0f4476fcbfb67aa2955aaee51702a45a94755120))
 - The modules of the dashboard routes and of the Thread radio name the worker module as a dependency. ([`048e675`](https://github.com/dstroy0/ProtoCore/commit/048e675c3c8af1d2008de79cb9d21a96458c2e98))
@@ -1090,6 +1104,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`9e262ec`](https://github.com/dstroy0/ProtoCore/commit/9e262ec690a7a9bfa4716ae1fa79a12cd3969e85))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`878719e`](https://github.com/dstroy0/ProtoCore/commit/878719e2741a9e62681d13b81b3844361636398b))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`98329a7`](https://github.com/dstroy0/ProtoCore/commit/98329a7551031bab83d1de6463a3f2e4af001944))
 - update the ESP32 build footprint table [skip ci] ([`dbfdec2`](https://github.com/dstroy0/ProtoCore/commit/dbfdec237a5ae7988328f6b3e88a832844cdb168))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8d1e9dc`](https://github.com/dstroy0/ProtoCore/commit/8d1e9dc944d906e9341ea82f152c347ec1028fa9))
