@@ -134,7 +134,6 @@ src/crypto/asymmetric/ecdsa/ecdsa.h	9
 src/crypto/asymmetric/ed25519/ed25519.c	15
 src/crypto/asymmetric/ed25519/ed25519.h	5
 src/crypto/asymmetric/fe25519/fe25519.h	20
-src/crypto/asymmetric/rsa/rsa.c	14
 src/crypto/asymmetric/rsa/rsa.h	14
 src/crypto/cipher/aes256ctr/aes256ctr.c	5
 src/crypto/cipher/aes256ctr/aes256ctr.h	14
