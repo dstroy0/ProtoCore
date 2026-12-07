@@ -1308,3 +1308,76 @@ void test_a_certificate_signed_by_the_wrong_key_is_refused(void)
     TlsConnection.alert(NULL);
     TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, TlsConnectionV.u8);
 }
+
+// RFC 7301 sec 3.2: the server selects one protocol that the client offers. This server lists "http/1.1" first, and
+// the client offers only "h2". Thus the server selects "h2".
+void test_the_server_selects_a_protocol_that_the_client_offers(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    static const char *const SERVER_ALPN[] = {"http/1.1", "h2"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    srv.alpn = SERVER_ALPN;
+    srv.alpn_count = 2;
+    TEST_ASSERT_TRUE_MESSAGE(run_handshake(&cli, &srv), "the handshake with ALPN did not complete");
+    TEST_ASSERT_TRUE(server_established());
+    TEST_ASSERT_EQUAL_PTR(SERVER_ALPN[1], g_conn.alpn);
+}
+
+// RFC 7301 sec 3.2: a server that supports none of the protocols of the client sends the fatal
+// "no_application_protocol" alert (120).
+void test_no_shared_protocol_is_no_application_protocol(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    static const char *const SERVER_ALPN[] = {"http/1.1", "mqtt"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    srv.alpn = SERVER_ALPN;
+    srv.alpn_count = 2;
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &cli;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+    TlsConnectionV.init_args.cfg = &srv;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+    TlsConnection.start(NULL);
+    const size_t ch = TlsConnectionV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, ch);
+
+    // The ClientHello is one record. The server refuses it.
+    TlsConnectionV.conn = &g_conn;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_conn.rx, .src = g_cli_out, .bytes = ch);
+    TlsConnectionV.io.rx_len = ch;
+    TlsConnectionV.out_args.out = g_srv_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_srv_out);
+    TlsConnection.process(NULL);
+    TEST_ASSERT_LESS_THAN_INT(0, TlsConnectionV.i32);
+    TEST_ASSERT_EQUAL_UINT8(120u, server_alert());
+    TEST_ASSERT_FALSE(server_established());
+    TEST_ASSERT_NULL(g_conn.alpn);
+}
+
+// RFC 7301 sec 3.1: a server with no ALPN list ignores the extension of the client, and the handshake completes with
+// no protocol selected.
+void test_a_server_without_alpn_ignores_the_offer(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    TEST_ASSERT_TRUE_MESSAGE(run_handshake(&cli, &srv), "the handshake did not complete");
+    TEST_ASSERT_TRUE(server_established());
+    TEST_ASSERT_NULL(g_conn.alpn);
+}
