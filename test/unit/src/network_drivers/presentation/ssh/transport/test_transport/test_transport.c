@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// transport/transport.c (RFC 4253 sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4): the
-// binary packet protocol, the keys a key exchange produces, and the two messages every
-// implementation has to be able to send.
+// The cases of transport/transport.c (RFC 4253 sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4). They check
+// the binary packet protocol and the keys of a key exchange. They also check the messages that each
+// implementation must send.
 
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include <stdint.h>
@@ -14,9 +14,8 @@ static uint8_t s_work[PROTOCORE_SSH_KDF_BORROW];
 static uint8_t s_K[256];
 static uint8_t s_H[32];
 
-// The sec 7.2 expectations below came from an independent implementation of that section (python
-// hashlib) reading the section text, not from this code - so a match means the derivation agrees
-// with the RFC and not with itself.
+// The sec 7.2 values below come from a different implementation of that section, in Python hashlib. It reads the
+// text of the section, and not this code. Thus a match shows that the derivation agrees with the RFC.
 static const uint8_t K7_2_A[] = {0x9A, 0x5A, 0x36, 0x79, 0x1B, 0x45, 0x0D, 0x2D, 0xAF, 0xAA, 0x8D,
                                  0xEC, 0x44, 0xEC, 0x58, 0x69, 0xDE, 0x2A, 0x87, 0x9D, 0x29, 0xE7,
                                  0x93, 0x6F, 0xBF, 0xC0, 0xF7, 0xFF, 0xFE, 0xAE, 0x63, 0x88};
@@ -52,8 +51,8 @@ static uint32_t rd_u32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-// session_id == H is what the first key exchange produces (sec 7.2: "The exchange hash H from the
-// first key exchange is additionally used as the session identifier").
+// The first key exchange gives session_id == H. Sec 7.2 makes the exchange hash H of the first key exchange the
+// session identifier too.
 static SshKdfInputs first_exchange(void)
 {
     SshKdfInputs in = {.work = s_work,
@@ -135,7 +134,7 @@ void test_sec6_payload_offset_matches_the_in_place_form(void)
 
 void test_sec6_at_least_four_bytes_of_padding(void)
 {
-    // Every payload length across two blocks. Thus the tightest case is covered and not assumed.
+    // Each payload length across two blocks. Thus the case checks the tightest length, and does not assume it.
     for (size_t len = 1; len <= 32; len++)
     {
         uint8_t payload[32];
@@ -188,7 +187,7 @@ void test_sec6_minimum_packet_is_sixteen_bytes(void)
 
 void test_sec6_block_aligned_payload_still_pads(void)
 {
-    // 4 + 1 + 3 = 8. Thus a 3-byte payload would be aligned with no padding at all.
+    // 4 + 1 + 3 = 8. Thus a 3-byte payload fills the block with no padding at all.
     const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2};
     const size_t wlen = frame(payload, sizeof(payload));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT8(4u, s_wire[4]);
@@ -219,7 +218,7 @@ void test_sec6_undersized_wire_is_refused(void)
     const uint8_t payload[] = {SSH_MSG_IGNORE, 1, 2, 3};
     SshDir dir = {EMBED_FALSE, 0};
     size_t wlen = 0;
-    uint8_t small[8]; // a conforming packet is at least 16
+    uint8_t small[8]; // a correct packet has 16 octets or more
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(0, payload, sizeof(payload), small, &wlen, sizeof(small), &dir));
 }
 
@@ -530,4 +529,35 @@ void test_sec11_4_slot_past_the_pool_is_refused(void)
     uint8_t out[SSH_UNIMPLEMENTED_LEN];
     size_t n = 0;
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(MAX_SSH_CONNS, out, &n, sizeof(out)));
+}
+
+// RFC 4253 sec 11.1: SSH_MSG_DISCONNECT is the message number, the reason code, an empty description and an empty
+// language tag. The packet takes one sequence number, and then the connection state goes back to its start.
+void test_s11_1_disconnect_carries_the_reason_and_resets_the_state(void)
+{
+    SshDir dir = {EMBED_FALSE, 0};
+    size_t wlen = 0;
+    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, sizeof(s_wire), &dir));
+    const uint32_t packet_len =
+        ((uint32_t)s_wire[0] << 24) | ((uint32_t)s_wire[1] << 16) | ((uint32_t)s_wire[2] << 8) | (uint32_t)s_wire[3];
+    TEST_ASSERT_EQUAL_size_t(4u + packet_len, wlen);
+    TEST_ASSERT_EQUAL_UINT32(1u + 13u + s_wire[4], packet_len);
+    static const uint8_t PAYLOAD[13] = {SSH_MSG_DISCONNECT, 0u, 0u, 0u, 11u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, s_wire + SSH_WIRE_PAYLOAD_OFF, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[0].seq_no_send);
+}
+
+// A buffer too small for the packet, a NULL buffer and a connection past the pool each give -1. The state of a
+// connection in the pool still goes back to its start.
+void test_s11_1_disconnect_that_does_not_fit_still_resets_the_state(void)
+{
+    SshDir dir = {EMBED_FALSE, 0};
+    size_t wlen = 0;
+    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(0, (const uint8_t *)"\x02", 1u, s_wire, &wlen, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_UINT32(1u, ssh_pkt[0].seq_no_send);
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, SSH_WIRE_PAYLOAD_OFF + 12u, &dir));
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[0].seq_no_send);
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, NULL, &wlen, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, SSH_WIRE_PAYLOAD_OFF, &dir));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(MAX_SSH_CONNS, 11u, s_wire, &wlen, sizeof(s_wire), &dir));
 }

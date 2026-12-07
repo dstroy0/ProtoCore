@@ -1290,7 +1290,6 @@ test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14
 test/unit/src/network_drivers/presentation/ssh/transport/test_comp/test_comp.c	16
 test/unit/src/network_drivers/presentation/ssh/transport/test_extension/test_extension.c	7
 test/unit/src/network_drivers/presentation/ssh/transport/test_inflate/test_inflate.c	5
-test/unit/src/network_drivers/presentation/ssh/transport/test_transport/test_transport.c	7
 test/unit/src/network_drivers/presentation/ssh/transport/test_zlib/test_zlib.c	8
 test/unit/src/network_drivers/presentation/ssh/transport/transport/test_transport/test_transport.c	3
 test/unit/src/network_drivers/presentation/telnet/test_telnet/test_telnet.c	5
