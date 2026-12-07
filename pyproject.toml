@@ -15,10 +15,12 @@ force-exclude = '''
 
 # coverage.py, for the tests of the Python tools. tools/ci_tooling/sonar/python_coverage.py runs each test under it, and
 # the SonarCloud scan reads the report. relative_files gives paths from the root of the checkout, which the scan
-# resolves. The tests are not source, and thus they are not in the report.
+# resolves. The tests are not source, and thus they are not in the report. A test can run a tool in a Python
+# subprocess. The subprocess patch measures that subprocess too, and parallel gives each process its own data file.
 [tool.coverage.run]
 source = ["tools"]
 omit = ["tools/**/test_*.py", "tools/**/*_test.py"]
+patch = ["subprocess"]
 parallel = true
 relative_files = true
 data_file = "build/pycov/coverage"
