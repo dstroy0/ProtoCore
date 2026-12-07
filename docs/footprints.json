@@ -147,7 +147,7 @@
     "example": "L7-Application/Csrf",
     "flags": "-DPROTOCORE_ENABLE_CSRF=1",
     "board": "esp32dev",
-    "flash_bytes": 888496,
+    "flash_bytes": 888512,
     "flash_capacity": 1310720,
     "ram_bytes": 69524,
     "ram_capacity": 327680
