@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`b01e3ff`](https://github.com/dstroy0/ProtoCore/commit/b01e3ff02d61d08c12aaa5174a887bde19591fa5))
+- update CHANGELOG.md [skip ci] ([`c27eb9a`](https://github.com/dstroy0/ProtoCore/commit/c27eb9ad2b258e6e46f97622ddbd67f758702d35))
 - update test report + coverage [skip ci] ([`9608c67`](https://github.com/dstroy0/ProtoCore/commit/9608c67cfc4ebbaae6442d335d0b0634b37a413d))
 - update CHANGELOG.md [skip ci] ([`2866b17`](https://github.com/dstroy0/ProtoCore/commit/2866b17b172a7f1cf428e111b3b260980db93e57))
 - update test report + coverage [skip ci] ([`64fed02`](https://github.com/dstroy0/ProtoCore/commit/64fed023cb7e340ddc0126fb65eb5c3bfb4cde93))
@@ -561,6 +563,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The sources clear each open SonarCloud issue, and the HTTP client reads a chunked body with no loop of four breaks. ([`cf07983`](https://github.com/dstroy0/ProtoCore/commit/cf07983e459f74cbb4b3d5bcb2269d571a207111))
+- The Python tool tests run the CI guards and the crypto table generator, and coverage.py measures each child Python process of a test. ([`5d5c820`](https://github.com/dstroy0/ProtoCore/commit/5d5c82032fa1f59205950574dc5aa82e13d67e93))
 - The coverage guard reads each source file from the commit that wrote the report, and the Format Code checkout gets the whole history. ([`54327dd`](https://github.com/dstroy0/ProtoCore/commit/54327ddbc3c8472362fb71e69b2846d61195dc3a))
 - The software RSA multiply reduces by Montgomery, and the SSH host example signs with its RSA host key inside the check timeout. ([`c7bca5d`](https://github.com/dstroy0/ProtoCore/commit/c7bca5df8dc0a764154a77f60b3596c975b902ca))
 - A newer HTTP/2 stream takes over the request of its connection, and no field of the earlier request stays. ([`bd8dccf`](https://github.com/dstroy0/ProtoCore/commit/bd8dccf40a9cab6dd7f249e44d1fba6b62eb7a24))
@@ -1127,6 +1131,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c78c8a8`](https://github.com/dstroy0/ProtoCore/commit/c78c8a8227b0a5117948058324d550c0872a2e10))
 - update the ESP32 build footprint table [skip ci] ([`e97b7a1`](https://github.com/dstroy0/ProtoCore/commit/e97b7a143c56cf5fe34c626e70a2c75af2505b2f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5bb51cc`](https://github.com/dstroy0/ProtoCore/commit/5bb51cc9dc0f7128716465bd6fa781c96e1ede23))
 - update the ESP32 build footprint table [skip ci] ([`886e4fb`](https://github.com/dstroy0/ProtoCore/commit/886e4fb20f648203941db4270efa5873b5d7f664))
