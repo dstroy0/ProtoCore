@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`42f3f42`](https://github.com/dstroy0/ProtoCore/commit/42f3f42640db2ef5109b2d313515ca58760e1399))
 - update CHANGELOG.md [skip ci] ([`ca40754`](https://github.com/dstroy0/ProtoCore/commit/ca407545f667421970ad8833684497c06d86d8c6))
 - update CHANGELOG.md [skip ci] ([`61dd68f`](https://github.com/dstroy0/ProtoCore/commit/61dd68f0354ca6bb91af8d48aaadce3e97d68421))
 - update CHANGELOG.md [skip ci] ([`ceb15a4`](https://github.com/dstroy0/ProtoCore/commit/ceb15a45040c038801ab3d14ee9786d57d73db88))
@@ -548,6 +549,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH key suite checks when a re-key falls due and the KEXINIT and new ephemeral that it sends, against RFC 4253 sec 9. ([`2f31556`](https://github.com/dstroy0/ProtoCore/commit/2f315569a04c9e5ee1f87a29e577c5c40a073cf4))
+- The SSH disconnect writes its message in place through a span, and the transport suite checks the message and the state after it. ([`b3e68d2`](https://github.com/dstroy0/ProtoCore/commit/b3e68d2f5714d4513830c9a3cc61f712f4f420ba))
+- The auth suite checks the public key method of RFC 4252 with a signature under the Ed25519 key of RFC 8032. ([`9e511ed`](https://github.com/dstroy0/ProtoCore/commit/9e511ed73db41b05138ee1aaf34c366bed228474))
 - The connection suite checks each channel request, the window adjust, extended data and each answer to an open against RFC 4254. ([`71ecb48`](https://github.com/dstroy0/ProtoCore/commit/71ecb48c91efe9dab2a1102ab45aa2f29b49726f))
 - The SSH transport writes the shared secret straight into K, and a new suite checks each key blob and signature against RFC vectors. ([`40ffb58`](https://github.com/dstroy0/ProtoCore/commit/40ffb58815139eb7e8ecce53ab6211ff23967c0e))
 - The OIDC module reads each string escape of RFC 8259, and compares the alg and the audience after it reads their escapes. ([`ef6395d`](https://github.com/dstroy0/ProtoCore/commit/ef6395dd087275db6cec79a7f0aa368d9f255a02))
@@ -1070,6 +1074,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e5d6148`](https://github.com/dstroy0/ProtoCore/commit/e5d61480d550160c1a1e8122fb7d08f8eddba081))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ab019c8`](https://github.com/dstroy0/ProtoCore/commit/ab019c894cea9d6fc256272072040aa33e75fde2))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8fcfa3f`](https://github.com/dstroy0/ProtoCore/commit/8fcfa3f22d8faea6d2174faafb205383f9225119))
 - update the ESP32 build footprint table [skip ci] ([`f036879`](https://github.com/dstroy0/ProtoCore/commit/f0368799e76a4484a9a7daa25577a5f609015048))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`16ad4d7`](https://github.com/dstroy0/ProtoCore/commit/16ad4d726de8ec8f58af7ce5fd47bb3eeba2ece0))
