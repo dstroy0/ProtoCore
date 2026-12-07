@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-07 07:12:15
+**Generated:** 2026-12-07 13:37:57
 **Command:** `harness.py run` over 414 native envs
-**Result:** ✅ 7264 passed, 0 failed - 8038s
+**Result:** ✅ 7312 passed, 0 failed - 2938s
 
 ---
 
@@ -117,15 +117,15 @@
 | test_dtls_conn          | native_dtls_conn            |    40 |   ✅   |        - |
 | test_dtls_handshake     | native_dtls_hs              |    22 |   ✅   |        - |
 | test_dtls_tls13         | native_dtls_tls13_rfc       |    12 |   ✅   |        - |
-| test_edge_fetch         | native_edge_cache           |    17 |   ✅   |        - |
+| test_edge_fetch         | native_edge_cache           |    18 |   ✅   |        - |
 | test_edge_cache_proxy   | native_edge_cache_proxy     |     8 |   ✅   |        - |
-| test_edge_cache         | native_edge_cache_core      |    31 |   ✅   |        - |
+| test_edge_cache         | native_edge_cache_core      |    33 |   ✅   |        - |
 | test_edge_cache_sd      | native_edge_cache_sd        |    23 |   ✅   |        - |
 | test_edge_mesh          | native_edge_mesh            |    28 |   ✅   |        - |
 | test_enip               | native_enip                 |     9 |   ✅   |        - |
 | test_enocean            | native_enocean              |    11 |   ✅   |        - |
 | test_enocean            | native_enocean_esp3         |    11 |   ✅   |        - |
-| test_esp                | native_system_esp           |    14 |   ✅   |        - |
+| test_esp                | native_system_esp           |    15 |   ✅   |        - |
 | test_espnow             | native_espnow_envelope      |    11 |   ✅   |        - |
 | test_euromap77          | native_euromap77            |    19 |   ✅   |        - |
 | test_exc_decoder        | native_exc_decoder          |    19 |   ✅   |        - |
@@ -152,9 +152,9 @@
 | test_grpcweb            | native_grpcweb_frame        |    13 |   ✅   |        - |
 | test_guardrails         | native_guardrails           |    13 |   ✅   |        - |
 | test_boot               | native_boot                 |    10 |   ✅   |        - |
-| test_h2_conn            | native_h2conn               |    41 |   ✅   |        - |
+| test_h2_conn            | native_h2conn               |    45 |   ✅   |        - |
 | test_h2_frame           | native_h2_frame_rfc         |    16 |   ✅   |        - |
-| test_h2_server          | native_h2server             |    15 |   ✅   |        - |
+| test_h2_server          | native_h2server             |    25 |   ✅   |        - |
 | test_h3_conn            | native_h3_conn              |    23 |   ✅   |        - |
 | test_h3_e2e             | native_h3_e2e               |     1 |   ✅   |        - |
 | test_h3_server          | native_h3_server            |     3 |   ✅   |        - |
@@ -170,7 +170,7 @@
 | test_hotswap            | native_hotswap              |    31 |   ✅   |        - |
 | test_hpack_table        | native_hpack                |    15 |   ✅   |        - |
 | test_hpack              | native_codec_hpack_prim     |    13 |   ✅   |        - |
-| test_http_client        | native_http_client          |    14 |   ✅   |        - |
+| test_http_client        | native_http_client          |    17 |   ✅   |        - |
 | test_http_date          | native_http_date            |    10 |   ✅   |        - |
 | test_http_delivery      | native_http_delivery        |    16 |   ✅   |        - |
 | test_http_parser        | native_http_parser          |    17 |   ✅   |        - |
@@ -181,9 +181,9 @@
 | test_iface              | native_iface                |     7 |   ✅   |        - |
 | test_iface_bridge       | native_iface_bridge         |    11 |   ✅   |        - |
 | test_iface_bridge_hw    | native_iface_bridge_hw      |    18 |   ✅   |        - |
-| test_ikev2              | native_ikev2                |    36 |   ✅   |        - |
+| test_ikev2              | native_ikev2                |    41 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2                |     7 |   ✅   |        - |
-| test_ikev2              | native_ikev2_rfc7296        |    36 |   ✅   |        - |
+| test_ikev2              | native_ikev2_rfc7296        |    41 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2_natt_rfc3948   |     7 |   ✅   |        - |
 | test_ina219             | native_ina219               |    25 |   ✅   |        - |
 | test_inflate            | native_codec_inflate        |    11 |   ✅   |        - |
@@ -244,7 +244,7 @@
 | test_observability      | native_observability        |    23 |   ✅   |        - |
 | test_ocit               | native_ocit_msg             |     9 |   ✅   |        - |
 | test_oidc               | native_oidc_rfc7515         |    28 |   ✅   |        - |
-| test_opcua              | native_opcua                |    31 |   ✅   |        - |
+| test_opcua              | native_opcua                |    35 |   ✅   |        - |
 | test_opcua_client       | native_opcua_client         |    31 |   ✅   |        - |
 | test_openadr            | native_openadr              |     7 |   ✅   |        - |
 | test_http_ota           | native_ota                  |     6 |   ✅   |        - |
@@ -280,12 +280,12 @@
 | test_ptp                | native_ptp_wire             |    22 |   ✅   |        - |
 | test_qpack              | native_qpack_rfc            |    13 |   ✅   |        - |
 | test_quic_conn          | native_quic_conn            |    52 |   ✅   |        - |
-| test_quic_crypto        | native_quic_crypto_rfc      |    10 |   ✅   |        - |
+| test_quic_crypto        | native_quic_crypto_rfc      |    11 |   ✅   |        - |
 | test_quic_frame         | native_quic_frame_rfc       |    13 |   ✅   |        - |
 | test_quic_packet        | native_quic_packet_rfc      |    10 |   ✅   |        - |
 | test_quic_server        | native_quic_server          |    12 |   ✅   |        - |
-| test_quic_tls           | native_quic_tls_rfc         |     9 |   ✅   |        - |
-| test_quic_tls           | native_quic_tls_pqc         |     9 |   ✅   |        - |
+| test_quic_tls           | native_quic_tls_rfc         |    12 |   ✅   |        - |
+| test_quic_tls           | native_quic_tls_pqc         |    12 |   ✅   |        - |
 | test_quic_tp            | native_quic_tp              |    10 |   ✅   |        - |
 | test_quic_varint        | native_quic_varint          |     8 |   ✅   |        - |
 | test_radio_power        | native_radio_power          |     6 |   ✅   |        - |
@@ -323,7 +323,7 @@
 | test_signaling          | native_signaling            |     9 |   ✅   |        - |
 | test_simatic            | native_simatic              |    24 |   ✅   |        - |
 | test_sleep_sched        | native_sleep_sched          |    11 |   ✅   |        - |
-| test_smb2               | native_smb                  |    12 |   ✅   |        - |
+| test_smb2               | native_smb                  |    14 |   ✅   |        - |
 | test_smb_crypto         | native_smb                  |     7 |   ✅   |        - |
 | test_ntlm               | native_smb                  |    14 |   ✅   |        - |
 | test_ntlmssp            | native_smb                  |     9 |   ✅   |        - |
@@ -333,7 +333,7 @@
 | test_ntlm               | native_ntlm_v2              |    14 |   ✅   |        - |
 | test_ntlmssp            | native_ntlmssp              |     9 |   ✅   |        - |
 | test_spnego             | native_spnego               |     8 |   ✅   |        - |
-| test_smb2               | native_smb2_wire            |    12 |   ✅   |        - |
+| test_smb2               | native_smb2_wire            |    14 |   ✅   |        - |
 | test_pentest            | native_smb_pentest          |    10 |   ✅   |        - |
 | test_smbus              | native_smbus                |    30 |   ✅   |        - |
 | test_smtp               | native_smtp                 |    39 |   ✅   |        - |
@@ -404,14 +404,14 @@
 | test_time_source        | native_time_fallback        |     8 |   ✅   |        - |
 | test_http_clock         | native_http_clock           |     4 |   ✅   |        - |
 | test_tls13_kdf          | native_tls13_kdf            |    13 |   ✅   |        - |
-| test_tls13_msg          | native_tls13_msg            |    34 |   ✅   |        - |
+| test_tls13_msg          | native_tls13_msg            |    35 |   ✅   |        - |
 | test_tls13_rpk          | native_tls13_msg            |     4 |   ✅   |        - |
-| test_tls_conn           | native_tls_conn             |    22 |   ✅   |        - |
+| test_tls_conn           | native_tls_conn             |    25 |   ✅   |        - |
 | test_tls_resumption     | native_tls_resumption       |    10 |   ✅   |        - |
 | test_tls_policy         | native_tls_policy           |    14 |   ✅   |        - |
 | test_tls_record         | native_tls_record           |    16 |   ✅   |        - |
 | test_tls_seam           | native_tls_seam             |    17 |   ✅   |        - |
-| test_totp               | native_security_totp        |    17 |   ✅   |        - |
+| test_totp               | native_security_totp        |    18 |   ✅   |        - |
 | test_trace_capture      | native_trace_capture        |    11 |   ✅   |        - |
 | test_transport          | native_transport            |    85 |   ✅   |        - |
 | test_concurrency        | native_tsan                 |     2 |   ✅   |        - |
@@ -3271,30 +3271,31 @@
 
 ---
 
-## test_edge_fetch - native_edge_cache - ✅ 17 passed
+## test_edge_fetch - native_edge_cache - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                            | Status | Description |
-| --: | :---------------------------------------------- | :----: | :---------- |
-|   1 | `test_fetch_content_length`                     |   ✅   |             |
-|   2 | `test_fetch_chunked`                            |   ✅   |             |
-|   3 | `test_fetch_close_delimited`                    |   ✅   |             |
-|   4 | `test_fetch_oversize`                           |   ✅   |             |
-|   5 | `test_fetch_timeout`                            |   ✅   |             |
-|   6 | `test_fetch_open_fail`                          |   ✅   |             |
-|   7 | `test_resp_complete_unit`                       |   ✅   |             |
-|   8 | `test_fetch_send_fail`                          |   ✅   |             |
-|   9 | `test_fetch_end_releases_once`                  |   ✅   |             |
-|  10 | `test_fetch_pump_after_terminal_is_inert`       |   ✅   |             |
-|  11 | `test_fetch_malformed_status_line`              |   ✅   |             |
-|  12 | `test_fetch_closed_before_complete`             |   ✅   |             |
-|  13 | `test_chunked_hex_sizes`                        |   ✅   |             |
-|  14 | `test_chunked_trailers`                         |   ✅   |             |
-|  15 | `test_head_end_near_miss_separators`            |   ✅   |             |
-|  16 | `test_unusable_framing_headers_fall_through`    |   ✅   |             |
-|  17 | `test_transfer_encoding_case_and_length_bounds` |   ✅   |             |
+|   # | Test                                               | Status | Description                             |
+| --: | :------------------------------------------------- | :----: | :-------------------------------------- |
+|   1 | `test_fetch_content_length`                        |   ✅   |                                         |
+|   2 | `test_fetch_chunked`                               |   ✅   |                                         |
+|   3 | `test_fetch_close_delimited`                       |   ✅   |                                         |
+|   4 | `test_fetch_oversize`                              |   ✅   |                                         |
+|   5 | `test_fetch_timeout`                               |   ✅   |                                         |
+|   6 | `test_fetch_open_fail`                             |   ✅   |                                         |
+|   7 | `test_resp_complete_unit`                          |   ✅   |                                         |
+|   8 | `test_fetch_send_fail`                             |   ✅   |                                         |
+|   9 | `test_fetch_end_releases_once`                     |   ✅   |                                         |
+|  10 | `test_fetch_pump_after_terminal_is_inert`          |   ✅   |                                         |
+|  11 | `test_fetch_malformed_status_line`                 |   ✅   |                                         |
+|  12 | `test_fetch_closed_before_complete`                |   ✅   |                                         |
+|  13 | `test_chunked_hex_sizes`                           |   ✅   |                                         |
+|  14 | `test_a_length_past_the_counter_does_not_complete` |   ✅   | 2^64 + 1 wraps to 1 in a 64-bit counter |
+|  15 | `test_chunked_trailers`                            |   ✅   |                                         |
+|  16 | `test_head_end_near_miss_separators`               |   ✅   |                                         |
+|  17 | `test_unusable_framing_headers_fall_through`       |   ✅   |                                         |
+|  18 | `test_transfer_encoding_case_and_length_bounds`    |   ✅   |                                         |
 
 </details>
 
@@ -3320,7 +3321,7 @@
 
 ---
 
-## test_edge_cache - native_edge_cache_core - ✅ 31 passed
+## test_edge_cache - native_edge_cache_core - ✅ 33 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3358,6 +3359,8 @@
 |  29 | `test_rfc9111_a_304_freshens_and_keeps_the_stored_content`         |   ✅   |                                                          |
 |  30 | `test_freshness_falls_back_to_the_default_ttl`                     |   ✅   |                                                          |
 |  31 | `test_an_expires_in_the_past_stores_as_stale`                      |   ✅   |                                                          |
+|  32 | `test_rfc9111_age_is_delta_seconds_with_a_clamp`                   |   ✅   |                                                          |
+|  33 | `test_rfc9111_vary_name_past_the_bound_gives_no_key`               |   ✅   |                                                          |
 
 </details>
 
@@ -3505,7 +3508,7 @@
 
 ---
 
-## test_esp - native_system_esp - ✅ 14 passed
+## test_esp - native_system_esp - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -3526,6 +3529,7 @@
 |  12 | `test_replay_window_advances_cleanly`                 |   ✅   |                                                                                |
 |  13 | `test_replay_accepts_a_monotone_stream`               |   ✅   |                                                                                |
 |  14 | `test_replay_first_packet_may_be_any_sequence`        |   ✅   |                                                                                |
+|  15 | `test_a_full_secure_pool_fails_each_transform_closed` |   ✅   | With room again, the same packet opens.                                        |
 
 </details>
 
@@ -4253,54 +4257,58 @@
 
 ---
 
-## test_h2_conn - native_h2conn - ✅ 41 passed
+## test_h2_conn - native_h2conn - ✅ 45 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description |
-| --: | :------------------------------------------------------ | :----: | :---------- |
-|   1 | `test_init_and_request`                                 |   ✅   |             |
-|   2 | `test_respond_roundtrip`                                |   ✅   |             |
-|   3 | `test_ping_and_split_recv`                              |   ✅   |             |
-|   4 | `test_bad_preface`                                      |   ✅   |             |
-|   5 | `test_h2_headers_padded_priority`                       |   ✅   |             |
-|   6 | `test_h2_headers_pad_overflow`                          |   ✅   |             |
-|   7 | `test_h2_stream_id_must_increase`                       |   ✅   |             |
-|   8 | `test_h2_headers_rfc7541_c31_block`                     |   ✅   |             |
-|   9 | `test_h2_trailers_on_open_stream`                       |   ✅   |             |
-|  10 | `test_h2_trailers_without_end_stream_reset_the_stream`  |   ✅   |             |
-|  11 | `test_h2_trailers_reject_pseudo_headers`                |   ✅   |             |
-|  12 | `test_h2_headers_on_ended_stream_is_a_connection_error` |   ✅   |             |
-|  13 | `test_h2_headers_bad_stream_id`                         |   ✅   |             |
-|  14 | `test_h2_stream_table_full_rst`                         |   ✅   |             |
-|  15 | `test_h2_continuation`                                  |   ✅   |             |
-|  16 | `test_h2_continuation_guards`                           |   ✅   |             |
-|  17 | `test_h2_data`                                          |   ✅   |             |
-|  18 | `test_h2_window_update`                                 |   ✅   |             |
-|  19 | `test_h2_rst_priority_push`                             |   ✅   |             |
-|  20 | `test_h2_goaway_then_ignore`                            |   ✅   |             |
-|  21 | `test_h2_settings_ack_and_bad`                          |   ✅   |             |
-|  22 | `test_h2_ping_bad`                                      |   ✅   |             |
-|  23 | `test_h2_frame_too_big`                                 |   ✅   |             |
-|  24 | `test_h2_respond_paths_and_goaway`                      |   ✅   |             |
-|  25 | `test_h2_more_guards`                                   |   ✅   |             |
-|  26 | `test_h2_continuation_more`                             |   ✅   |             |
-|  27 | `test_h2_respond_content_type_too_big`                  |   ✅   |             |
-|  28 | `test_h2_null_callbacks`                                |   ✅   |             |
-|  29 | `test_h2_headers_stream_zero`                           |   ✅   |             |
-|  30 | `test_h2_continuation_without_headers`                  |   ✅   |             |
-|  31 | `test_h2_idle_stream_frames_are_connection_errors`      |   ✅   |             |
-|  32 | `test_h2_window_update_on_a_closed_stream_is_ignored`   |   ✅   |             |
-|  33 | `test_h2_frame_size_and_stream_id_rules`                |   ✅   |             |
-|  34 | `test_h2_content_length_must_match_the_data`            |   ✅   |             |
-|  35 | `test_h2_continuation_flood_is_bounded`                 |   ✅   |             |
-|  36 | `test_h2_data_empty_and_unknown_stream`                 |   ✅   |             |
-|  37 | `test_h2_window_update_zero_and_overflow`               |   ✅   |             |
-|  38 | `test_h2_data_after_end_stream_resets_the_stream`       |   ✅   |             |
-|  39 | `test_h2_continuation_after_stream_freed`               |   ✅   |             |
-|  40 | `test_h2_respond_default_chunk_size`                    |   ✅   |             |
-|  41 | `test_h2_respond_content_length_no_room`                |   ✅   |             |
+|   # | Test                                                    | Status | Description                                            |
+| --: | :------------------------------------------------------ | :----: | :----------------------------------------------------- |
+|   1 | `test_init_and_request`                                 |   ✅   |                                                        |
+|   2 | `test_respond_roundtrip`                                |   ✅   |                                                        |
+|   3 | `test_ping_and_split_recv`                              |   ✅   |                                                        |
+|   4 | `test_bad_preface`                                      |   ✅   |                                                        |
+|   5 | `test_h2_headers_padded_priority`                       |   ✅   |                                                        |
+|   6 | `test_h2_headers_pad_overflow`                          |   ✅   |                                                        |
+|   7 | `test_h2_stream_id_must_increase`                       |   ✅   |                                                        |
+|   8 | `test_h2_headers_rfc7541_c31_block`                     |   ✅   |                                                        |
+|   9 | `test_h2_trailers_on_open_stream`                       |   ✅   | The trailer section ends the body.                     |
+|  10 | `test_h2_each_stream_reset_reaches_the_application`     |   ✅   |                                                        |
+|  11 | `test_h2_trailers_without_end_stream_reset_the_stream`  |   ✅   |                                                        |
+|  12 | `test_h2_trailers_reject_pseudo_headers`                |   ✅   |                                                        |
+|  13 | `test_h2_headers_on_ended_stream_is_a_connection_error` |   ✅   |                                                        |
+|  14 | `test_h2_headers_bad_stream_id`                         |   ✅   |                                                        |
+|  15 | `test_h2_stream_table_full_refuses_the_stream`          |   ✅   |                                                        |
+|  16 | `test_h2_refused_stream_block_spans_a_continuation`     |   ✅   |                                                        |
+|  17 | `test_h2_each_stream_error_frees_its_entry`             |   ✅   |                                                        |
+|  18 | `test_h2_data_on_a_reset_stream_is_ignored`             |   ✅   | The same holds for a stream that a stream error reset. |
+|  19 | `test_h2_continuation`                                  |   ✅   |                                                        |
+|  20 | `test_h2_continuation_guards`                           |   ✅   |                                                        |
+|  21 | `test_h2_data`                                          |   ✅   |                                                        |
+|  22 | `test_h2_window_update`                                 |   ✅   |                                                        |
+|  23 | `test_h2_rst_priority_push`                             |   ✅   |                                                        |
+|  24 | `test_h2_goaway_then_ignore`                            |   ✅   |                                                        |
+|  25 | `test_h2_settings_ack_and_bad`                          |   ✅   |                                                        |
+|  26 | `test_h2_ping_bad`                                      |   ✅   |                                                        |
+|  27 | `test_h2_frame_too_big`                                 |   ✅   |                                                        |
+|  28 | `test_h2_respond_paths_and_goaway`                      |   ✅   |                                                        |
+|  29 | `test_h2_more_guards`                                   |   ✅   |                                                        |
+|  30 | `test_h2_continuation_more`                             |   ✅   |                                                        |
+|  31 | `test_h2_respond_content_type_too_big`                  |   ✅   |                                                        |
+|  32 | `test_h2_null_callbacks`                                |   ✅   |                                                        |
+|  33 | `test_h2_headers_stream_zero`                           |   ✅   |                                                        |
+|  34 | `test_h2_continuation_without_headers`                  |   ✅   |                                                        |
+|  35 | `test_h2_idle_stream_frames_are_connection_errors`      |   ✅   |                                                        |
+|  36 | `test_h2_window_update_on_a_closed_stream_is_ignored`   |   ✅   |                                                        |
+|  37 | `test_h2_frame_size_and_stream_id_rules`                |   ✅   |                                                        |
+|  38 | `test_h2_content_length_must_match_the_data`            |   ✅   |                                                        |
+|  39 | `test_h2_continuation_flood_is_bounded`                 |   ✅   |                                                        |
+|  40 | `test_h2_data_empty_and_unknown_stream`                 |   ✅   |                                                        |
+|  41 | `test_h2_window_update_zero_and_overflow`               |   ✅   |                                                        |
+|  42 | `test_h2_data_after_end_stream_resets_the_stream`       |   ✅   |                                                        |
+|  43 | `test_h2_continuation_after_stream_freed`               |   ✅   |                                                        |
+|  44 | `test_h2_respond_default_chunk_size`                    |   ✅   |                                                        |
+|  45 | `test_h2_respond_content_length_no_room`                |   ✅   |                                                        |
 
 </details>
 
@@ -4334,28 +4342,38 @@
 
 ---
 
-## test_h2_server - native_h2server - ✅ 15 passed
+## test_h2_server - native_h2server - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                         | Status | Description                                                                                            |
-| --: | :------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------- |
-|   1 | `test_h2s_minimal_request_is_accepted`       |   ✅   | RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream. |
-|   2 | `test_h2s_path_query_split`                  |   ✅   |                                                                                                        |
-|   3 | `test_h2s_missing_method_is_malformed`       |   ✅   |                                                                                                        |
-|   4 | `test_h2s_missing_scheme_is_malformed`       |   ✅   |                                                                                                        |
-|   5 | `test_h2s_missing_path_is_malformed`         |   ✅   |                                                                                                        |
-|   6 | `test_h2s_empty_path_is_malformed`           |   ✅   |                                                                                                        |
-|   7 | `test_h2s_duplicate_pseudo_is_malformed`     |   ✅   |                                                                                                        |
-|   8 | `test_h2s_pseudo_after_regular_is_malformed` |   ✅   |                                                                                                        |
-|   9 | `test_h2s_unknown_pseudo_is_malformed`       |   ✅   |                                                                                                        |
-|  10 | `test_h2s_uppercase_name_is_malformed`       |   ✅   |                                                                                                        |
-|  11 | `test_h2s_bad_name_bytes_are_malformed`      |   ✅   |                                                                                                        |
-|  12 | `test_h2s_padded_value_is_malformed`         |   ✅   |                                                                                                        |
-|  13 | `test_h2s_connection_specific_is_malformed`  |   ✅   |                                                                                                        |
-|  14 | `test_h2s_te_trailers_only`                  |   ✅   |                                                                                                        |
-|  15 | `test_h2s_mask_clears_between_blocks`        |   ✅   |                                                                                                        |
+|   # | Test                                                          | Status | Description                                                                                            |
+| --: | :------------------------------------------------------------ | :----: | :----------------------------------------------------------------------------------------------------- |
+|   1 | `test_h2s_minimal_request_is_accepted`                        |   ✅   | RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream. |
+|   2 | `test_h2s_path_query_split`                                   |   ✅   |                                                                                                        |
+|   3 | `test_h2s_missing_method_is_malformed`                        |   ✅   |                                                                                                        |
+|   4 | `test_h2s_missing_scheme_is_malformed`                        |   ✅   |                                                                                                        |
+|   5 | `test_h2s_missing_path_is_malformed`                          |   ✅   |                                                                                                        |
+|   6 | `test_h2s_empty_path_is_malformed`                            |   ✅   |                                                                                                        |
+|   7 | `test_h2s_duplicate_pseudo_is_malformed`                      |   ✅   |                                                                                                        |
+|   8 | `test_h2s_pseudo_after_regular_is_malformed`                  |   ✅   |                                                                                                        |
+|   9 | `test_h2s_unknown_pseudo_is_malformed`                        |   ✅   |                                                                                                        |
+|  10 | `test_h2s_uppercase_name_is_malformed`                        |   ✅   |                                                                                                        |
+|  11 | `test_h2s_bad_name_bytes_are_malformed`                       |   ✅   |                                                                                                        |
+|  12 | `test_h2s_padded_value_is_malformed`                          |   ✅   |                                                                                                        |
+|  13 | `test_h2s_connection_specific_is_malformed`                   |   ✅   |                                                                                                        |
+|  14 | `test_h2s_te_trailers_only`                                   |   ✅   |                                                                                                        |
+|  15 | `test_h2s_mask_clears_between_blocks`                         |   ✅   |                                                                                                        |
+|  16 | `test_h2s_value_control_bytes_and_a_bare_colon_are_malformed` |   ✅   |                                                                                                        |
+|  17 | `test_h2s_fields_past_their_bound_are_refused`                |   ✅   |                                                                                                        |
+|  18 | `test_h2s_bad_content_length_resets_the_stream`               |   ✅   | A request that ends with its headers has no body.                                                      |
+|  19 | `test_h2s_content_length_past_the_body_is_refused`            |   ✅   |                                                                                                        |
+|  20 | `test_h2s_body_waits_for_the_end_of_the_stream`               |   ✅   |                                                                                                        |
+|  21 | `test_h2s_data_of_another_stream_stays_out_of_the_body`       |   ✅   |                                                                                                        |
+|  22 | `test_h2s_trailer_section_ends_the_body`                      |   ✅   |                                                                                                        |
+|  23 | `test_h2s_client_reset_drops_the_request`                     |   ✅   |                                                                                                        |
+|  24 | `test_h2s_second_stream_takes_over_the_request`               |   ✅   |                                                                                                        |
+|  25 | `test_h2s_body_that_breaks_its_bounds_is_refused`             |   ✅   | The DATA after the 413 does not change the verdict.                                                    |
 
 </details>
 
@@ -4745,27 +4763,30 @@
 
 ---
 
-## test_http_client - native_http_client - ✅ 14 passed
+## test_http_client - native_http_client - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                                                                          |
-| --: | :------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_target_uri_split`                            |   ✅   | an explicit port overrides the scheme default                                        |
-|   2 | `test_target_uri_refusals`                         |   ✅   | a host or path longer than the caller's buffer is refused, not truncated             |
-|   3 | `test_get_request_message`                         |   ✅   | a request with no content declares no Content-Length                                 |
-|   4 | `test_host_field_carries_only_a_non_default_port`  |   ✅   | 443 is not the default for http.                                                     |
-|   5 | `test_post_request_message`                        |   ✅   |                                                                                      |
-|   6 | `test_post_defaults_the_content_type`              |   ✅   |                                                                                      |
-|   7 | `test_build_refuses_a_short_buffer`                |   ✅   | the field section fits but the content does not: one octet short of header plus body |
-|   8 | `test_status_line`                                 |   ✅   | RFC 9110 sec 15: the range is 100..599, at both ends                                 |
-|   9 | `test_malformed_responses_are_refused`             |   ✅   |                                                                                      |
-|  10 | `test_body_framing_follows_the_rfc9112_precedence` |   ✅   | item 6: a valid Content-Length without Transfer-Encoding                             |
-|  11 | `test_chunked_must_be_the_final_coding`            |   ✅   | and a coding list that ends in chunked is the final coding                           |
-|  12 | `test_a_short_body_is_clamped_to_what_arrived`     |   ✅   | a Content-Length of zero frames an empty body even with octets in the buffer         |
-|  13 | `test_field_names_are_case_insensitive`            |   ✅   |                                                                                      |
-|  14 | `test_body_offset_is_past_the_field_section`       |   ✅   |                                                                                      |
+|   # | Test                                               | Status | Description                                                                           |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------ |
+|   1 | `test_target_uri_split`                            |   ✅   | an explicit port overrides the scheme default                                         |
+|   2 | `test_target_uri_refusals`                         |   ✅   | the split refuses a host or path longer than the caller's buffer, and does not cut it |
+|   3 | `test_get_request_message`                         |   ✅   | a request with no content declares no Content-Length                                  |
+|   4 | `test_host_field_carries_only_a_non_default_port`  |   ✅   | 443 is not the default for http.                                                      |
+|   5 | `test_post_request_message`                        |   ✅   |                                                                                       |
+|   6 | `test_post_defaults_the_content_type`              |   ✅   |                                                                                       |
+|   7 | `test_build_refuses_a_short_buffer`                |   ✅   | the field section fits but the content does not: one octet short of header plus body  |
+|   8 | `test_status_line`                                 |   ✅   | RFC 9110 sec 15: the range is 100..599, at both ends                                  |
+|   9 | `test_malformed_responses_are_refused`             |   ✅   |                                                                                       |
+|  10 | `test_body_framing_follows_the_rfc9112_precedence` |   ✅   | item 6: a valid Content-Length without Transfer-Encoding                              |
+|  11 | `test_chunked_must_be_the_final_coding`            |   ✅   | and a coding list that ends in chunked is the final coding                            |
+|  12 | `test_a_short_body_is_clamped_to_what_arrived`     |   ✅   | a Content-Length of zero frames an empty body even with octets in the buffer          |
+|  13 | `test_chunked_framing_follows_rfc9112_sec_7_1`     |   ✅   | a chunk-ext and BWS after the chunk-size (sec 7.1.1)                                  |
+|  14 | `test_a_short_chunked_body_keeps_what_arrived`     |   ✅   |                                                                                       |
+|  15 | `test_content_length_must_be_digits`               |   ✅   | OWS after the value (RFC 9112 sec 5.1)                                                |
+|  16 | `test_field_names_are_case_insensitive`            |   ✅   |                                                                                       |
+|  17 | `test_body_offset_is_past_the_field_section`       |   ✅   |                                                                                       |
 
 </details>
 
@@ -5021,49 +5042,54 @@
 
 ---
 
-## test_ikev2 - native_ikev2 - ✅ 36 passed
+## test_ikev2 - native_ikev2 - ✅ 41 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                 | Status | Description                                                                                                                |
-| --: | :------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc7296_ike_header_layout`                                     |   ✅   | The same octets read back give the same header.                                                                            |
-|   2 | `test_length_is_patched_in_place`                                    |   ✅   |                                                                                                                            |
-|   3 | `test_rfc7296_generic_payload_header`                                |   ✅   | A payload with an empty body is still four octets long.                                                                    |
-|   4 | `test_payload_chain_is_walked_forward`                               |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
-|   5 | `test_payload_chain_rejects_bad_lengths`                             |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
-|   6 | `test_rfc7296_sa_proposal_transform_tree`                            |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
-|   7 | `test_sa_proposal_with_an_spi`                                       |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
-|   8 | `test_rfc7296_ke_payload`                                            |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
-|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                            |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
-|  10 | `test_rfc7296_notify_payload`                                        |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
-|  11 | `test_rfc7296_delete_payload`                                        |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
-|  12 | `test_rfc7296_traffic_selectors`                                     |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
-|  13 | `test_rfc7296_configuration_payload`                                 |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
-|  14 | `test_rfc5282_sk_payload_envelope`                                   |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
-|  15 | `test_rfc7748_curve25519_key_exchange`                               |   ✅   | Alice's private key, a                                                                                                     |
-|  16 | `test_dh_refuses_other_groups_and_lengths`                           |   ✅   |                                                                                                                            |
-|  17 | `test_rfc7296_suite_key_lengths`                                     |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
-|  18 | `test_rfc7296_prf_plus_is_one_stream`                                |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
-|  19 | `test_rfc7296_stateless_cookie`                                      |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
-|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`     |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
-|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`      |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
-|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder` |   ✅   |                                                                                                                            |
-|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator` |   ✅   |                                                                                                                            |
-|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`         |   ✅   |                                                                                                                            |
-|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`              |   ✅   |                                                                                                                            |
-|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                      |   ✅   |                                                                                                                            |
-|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                   |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
-|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`    |   ✅   | The new SK_d is not the old one.                                                                                           |
-|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                     |   ✅   |                                                                                                                            |
-|  30 | `test_rfc7383_fragment_counters_are_checked`                         |   ✅   |                                                                                                                            |
-|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                  |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
-|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                |   ✅   |                                                                                                                            |
-|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
-|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`         |   ✅   |                                                                                                                            |
-|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`           |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
-|  36 | `test_rfc7296_certificate_payload_layout`                            |   ✅   |                                                                                                                            |
+|   # | Test                                                                   | Status | Description                                                                                                                |
+| --: | :--------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc7296_ike_header_layout`                                       |   ✅   | The same octets read back give the same header.                                                                            |
+|   2 | `test_length_is_patched_in_place`                                      |   ✅   |                                                                                                                            |
+|   3 | `test_rfc7296_generic_payload_header`                                  |   ✅   | A payload with an empty body is still four octets long.                                                                    |
+|   4 | `test_payload_chain_is_walked_forward`                                 |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
+|   5 | `test_payload_chain_rejects_bad_lengths`                               |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
+|   6 | `test_rfc7296_sa_proposal_transform_tree`                              |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
+|   7 | `test_sa_proposal_with_an_spi`                                         |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
+|   8 | `test_rfc7296_ke_payload`                                              |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
+|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                              |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
+|  10 | `test_rfc7296_notify_payload`                                          |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
+|  11 | `test_rfc7296_delete_payload`                                          |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
+|  12 | `test_rfc7296_traffic_selectors`                                       |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
+|  13 | `test_rfc7296_configuration_payload`                                   |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
+|  14 | `test_rfc5282_sk_payload_envelope`                                     |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
+|  15 | `test_rfc7748_curve25519_key_exchange`                                 |   ✅   | Alice's private key, a                                                                                                     |
+|  16 | `test_dh_refuses_other_groups_and_lengths`                             |   ✅   |                                                                                                                            |
+|  17 | `test_rfc7296_suite_key_lengths`                                       |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
+|  18 | `test_rfc7296_prf_plus_is_one_stream`                                  |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
+|  19 | `test_rfc7296_stateless_cookie`                                        |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`       |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
+|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`        |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
+|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder`   |   ✅   |                                                                                                                            |
+|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator`   |   ✅   |                                                                                                                            |
+|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`           |   ✅   |                                                                                                                            |
+|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`                |   ✅   |                                                                                                                            |
+|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                        |   ✅   |                                                                                                                            |
+|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                     |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
+|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`      |   ✅   | The new SK_d is not the old one.                                                                                           |
+|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                       |   ✅   |                                                                                                                            |
+|  30 | `test_rfc7383_fragment_counters_are_checked`                           |   ✅   |                                                                                                                            |
+|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                    |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
+|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                  |   ✅   |                                                                                                                            |
+|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                  |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
+|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`           |   ✅   |                                                                                                                            |
+|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`             |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
+|  36 | `test_rfc7296_certificate_payload_layout`                              |   ✅   |                                                                                                                            |
+|  37 | `test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways`    |   ✅   |                                                                                                                            |
+|  38 | `test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed` |   ✅   | A Nonce payload: Next Payload 0, critical 0, Payload Length 4 + 16, and its Nonce Data.                                    |
+|  39 | `test_rfc5282_seal_and_open_give_the_nist_vector`                      |   ✅   |                                                                                                                            |
+|  40 | `test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload`       |   ✅   | Seal a plaintext of one octet, a Pad Length of 5, under a good tag.                                                        |
+|  41 | `test_rfc5282_a_full_secure_pool_fails_the_aead_closed`                |   ✅   |                                                                                                                            |
 
 </details>
 
@@ -5088,49 +5114,54 @@
 
 ---
 
-## test_ikev2 - native_ikev2_rfc7296 - ✅ 36 passed
+## test_ikev2 - native_ikev2_rfc7296 - ✅ 41 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                 | Status | Description                                                                                                                |
-| --: | :------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc7296_ike_header_layout`                                     |   ✅   | The same octets read back give the same header.                                                                            |
-|   2 | `test_length_is_patched_in_place`                                    |   ✅   |                                                                                                                            |
-|   3 | `test_rfc7296_generic_payload_header`                                |   ✅   | A payload with an empty body is still four octets long.                                                                    |
-|   4 | `test_payload_chain_is_walked_forward`                               |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
-|   5 | `test_payload_chain_rejects_bad_lengths`                             |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
-|   6 | `test_rfc7296_sa_proposal_transform_tree`                            |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
-|   7 | `test_sa_proposal_with_an_spi`                                       |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
-|   8 | `test_rfc7296_ke_payload`                                            |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
-|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                            |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
-|  10 | `test_rfc7296_notify_payload`                                        |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
-|  11 | `test_rfc7296_delete_payload`                                        |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
-|  12 | `test_rfc7296_traffic_selectors`                                     |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
-|  13 | `test_rfc7296_configuration_payload`                                 |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
-|  14 | `test_rfc5282_sk_payload_envelope`                                   |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
-|  15 | `test_rfc7748_curve25519_key_exchange`                               |   ✅   | Alice's private key, a                                                                                                     |
-|  16 | `test_dh_refuses_other_groups_and_lengths`                           |   ✅   |                                                                                                                            |
-|  17 | `test_rfc7296_suite_key_lengths`                                     |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
-|  18 | `test_rfc7296_prf_plus_is_one_stream`                                |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
-|  19 | `test_rfc7296_stateless_cookie`                                      |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
-|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`     |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
-|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`      |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
-|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder` |   ✅   |                                                                                                                            |
-|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator` |   ✅   |                                                                                                                            |
-|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`         |   ✅   |                                                                                                                            |
-|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`              |   ✅   |                                                                                                                            |
-|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                      |   ✅   |                                                                                                                            |
-|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                   |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
-|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`    |   ✅   | The new SK_d is not the old one.                                                                                           |
-|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                     |   ✅   |                                                                                                                            |
-|  30 | `test_rfc7383_fragment_counters_are_checked`                         |   ✅   |                                                                                                                            |
-|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                  |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
-|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                |   ✅   |                                                                                                                            |
-|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
-|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`         |   ✅   |                                                                                                                            |
-|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`           |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
-|  36 | `test_rfc7296_certificate_payload_layout`                            |   ✅   |                                                                                                                            |
+|   # | Test                                                                   | Status | Description                                                                                                                |
+| --: | :--------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc7296_ike_header_layout`                                       |   ✅   | The same octets read back give the same header.                                                                            |
+|   2 | `test_length_is_patched_in_place`                                      |   ✅   |                                                                                                                            |
+|   3 | `test_rfc7296_generic_payload_header`                                  |   ✅   | A payload with an empty body is still four octets long.                                                                    |
+|   4 | `test_payload_chain_is_walked_forward`                                 |   ✅   | Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.                                 |
+|   5 | `test_payload_chain_rejects_bad_lengths`                               |   ✅   | A first type of none says the chain is empty before it starts.                                                             |
+|   6 | `test_rfc7296_sa_proposal_transform_tree`                              |   ✅   | 4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40                                    |
+|   7 | `test_sa_proposal_with_an_spi`                                         |   ✅   | A proposal with no transforms is not a proposal, and an SPI Size with no SPI is not one either.                            |
+|   8 | `test_rfc7296_ke_payload`                                              |   ✅   | A body with no room for the Group Num and RESERVED is not a KE payload.                                                    |
+|   9 | `test_rfc7296_nonce_id_and_auth_payloads`                              |   ✅   | ID Type 3 is ID_RFC822_ADDR (sec 3.5).                                                                                     |
+|  10 | `test_rfc7296_notify_payload`                                          |   ✅   | A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.                                                    |
+|  11 | `test_rfc7296_delete_payload`                                          |   ✅   | A delete of the IKE SA itself names no SPI (sec 3.11).                                                                     |
+|  12 | `test_rfc7296_traffic_selectors`                                       |   ✅   | A selector whose address halves are not the same length is malformed: the remainder after the 8-octet head has to be even. |
+|  13 | `test_rfc7296_configuration_payload`                                   |   ✅   | A Length that runs past the attribute area is malformed.                                                                   |
+|  14 | `test_rfc5282_sk_payload_envelope`                                     |   ✅   | The body carves back apart by the lengths the negotiated transform defines.                                                |
+|  15 | `test_rfc7748_curve25519_key_exchange`                                 |   ✅   | Alice's private key, a                                                                                                     |
+|  16 | `test_dh_refuses_other_groups_and_lengths`                             |   ✅   |                                                                                                                            |
+|  17 | `test_rfc7296_suite_key_lengths`                                       |   ✅   | AES-GCM-256 with no separate integrity transform.                                                                          |
+|  18 | `test_rfc7296_prf_plus_is_one_stream`                                  |   ✅   | The blocks after T1 are not repeats of it: Ti feeds Ti+1.                                                                  |
+|  19 | `test_rfc7296_stateless_cookie`                                        |   ✅   | A cookie made for a different initiator, address or nonce does not verify here.                                            |
+|  20 | `test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends`       |   ✅   | Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.                    |
+|  21 | `test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends`        |   ✅   | Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.                                                |
+|  22 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder`   |   ✅   |                                                                                                                            |
+|  23 | `test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator`   |   ✅   |                                                                                                                            |
+|  24 | `test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder`           |   ✅   |                                                                                                                            |
+|  25 | `test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction`                |   ✅   |                                                                                                                            |
+|  26 | `test_rfc7296_a_step_out_of_order_does_nothing`                        |   ✅   |                                                                                                                            |
+|  27 | `test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d`                     |   ✅   | Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.                                                        |
+|  28 | `test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d`      |   ✅   | The new SK_d is not the old one.                                                                                           |
+|  29 | `test_rfc7383_encrypted_fragment_payload_layout`                       |   ✅   |                                                                                                                            |
+|  30 | `test_rfc7383_fragment_counters_are_checked`                           |   ✅   |                                                                                                                            |
+|  31 | `test_rfc7383_fragments_reassemble_in_number_order`                    |   ✅   | The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.                                         |
+|  32 | `test_rfc7383_reassembly_refuses_what_it_cannot_hold`                  |   ✅   |                                                                                                                            |
+|  33 | `test_rfc7296_rsa_auth_verifies_an_openssl_signature`                  |   ✅   | No key, no signature, and a scratch region too short for SignedOctets are each refused.                                    |
+|  34 | `test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature`           |   ✅   |                                                                                                                            |
+|  35 | `test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies`             |   ✅   | The call stops a signature buffer shorter than r \\                                                                        | s, and a call with no private key. |
+|  36 | `test_rfc7296_certificate_payload_layout`                              |   ✅   |                                                                                                                            |
+|  37 | `test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways`    |   ✅   |                                                                                                                            |
+|  38 | `test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed` |   ✅   | A Nonce payload: Next Payload 0, critical 0, Payload Length 4 + 16, and its Nonce Data.                                    |
+|  39 | `test_rfc5282_seal_and_open_give_the_nist_vector`                      |   ✅   |                                                                                                                            |
+|  40 | `test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload`       |   ✅   | Seal a plaintext of one octet, a Pad Length of 5, under a good tag.                                                        |
+|  41 | `test_rfc5282_a_full_secure_pool_fails_the_aead_closed`                |   ✅   |                                                                                                                            |
 
 </details>
 
@@ -6757,44 +6788,48 @@
 
 ---
 
-## test_opcua - native_opcua - ✅ 31 passed
+## test_opcua - native_opcua - ✅ 35 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                            | Status | Description                                                                                             |
-| --: | :---------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------ |
-|   1 | `test_part6_builtin_type_encodings`             |   ✅   | Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first. |
-|   2 | `test_reader_inverts_the_writer`                |   ✅   |                                                                                                         |
-|   3 | `test_bounds_latch`                             |   ✅   |                                                                                                         |
-|   4 | `test_string_decoding`                          |   ✅   |                                                                                                         |
-|   5 | `test_nodeid_encoding_forms`                    |   ✅   |                                                                                                         |
-|   6 | `test_nodeid_round_trip`                        |   ✅   |                                                                                                         |
-|   7 | `test_nodeid_non_numeric_forms_are_skipped`     |   ✅   | String form: 03, ns, Int32 length, bytes                                                                |
-|   8 | `test_datetime_epoch`                           |   ✅   | one second later is exactly 10^7 ticks later                                                            |
-|   9 | `test_uacp_header`                              |   ✅   | the size field is little-endian like every other integer                                                |
-|  10 | `test_hello_parse`                              |   ✅   | a MessageSize that disagrees with the octets delivered is not a complete message                        |
-|  11 | `test_ack_negotiation`                          |   ✅   | a client that asks for less than the server can hold gets what it asked for                             |
-|  12 | `test_error_message`                            |   ✅   | a null reason is the null String form.                                                                  |
-|  13 | `test_service_nodeids_match_the_registry`       |   ✅   | and the StatusCodes the services return                                                                 |
-|  14 | `test_open_secure_channel`                      |   ✅   | a buffer that cannot hold the whole response writes nothing                                             |
-|  15 | `test_open_secure_channel_rejects_wrong_frames` |   ✅   | rebuild with a CloseSecureChannel type id instead                                                       |
-|  16 | `test_msg_envelope`                             |   ✅   |                                                                                                         |
-|  17 | `test_session_responses`                        |   ✅   | an unknown service draws a ServiceFault with BadServiceUnsupported                                      |
-|  18 | `test_variant_round_trip`                       |   ✅   | a null Variant is the encoding byte 0 alone                                                             |
-|  19 | `test_datavalue_mask`                           |   ✅   | a Bad status sets bit 1 as well                                                                         |
-|  20 | `test_read_request_and_response`                |   ✅   | the response carries one DataValue per captured node, in request order                                  |
-|  21 | `test_read_request_is_clamped`                  |   ✅   |                                                                                                         |
-|  22 | `test_browse_request_and_response`              |   ✅   | Part 3 sec 8.30 NodeClass and Part 5 the standard ReferenceType / VariableType NodeIds                  |
-|  23 | `test_browse_window_keeps_its_range`            |   ✅   |                                                                                                         |
-|  24 | `test_browse_next_continues_a_long_list`        |   ✅   | the last part freed the point: the same ContinuationPoint is now invalid                                |
-|  25 | `test_browse_keeps_the_requested_bound`         |   ✅   |                                                                                                         |
-|  26 | `test_browse_next_releases_and_refuses_points`  |   ✅   | the release freed the point                                                                             |
-|  27 | `test_browse_without_a_free_point_is_refused`   |   ✅   | a response that does not fit takes no point                                                             |
-|  28 | `test_browse_next_request_short_body`           |   ✅   |                                                                                                         |
-|  29 | `test_write_request_and_response`               |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
-|  30 | `test_resolver_registration`                    |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
-|  31 | `test_qualifiedname_and_localizedtext`          |   ✅   |                                                                                                         |
+|   # | Test                                                       | Status | Description                                                                                             |
+| --: | :--------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------ |
+|   1 | `test_part6_builtin_type_encodings`                        |   ✅   | Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first. |
+|   2 | `test_reader_inverts_the_writer`                           |   ✅   |                                                                                                         |
+|   3 | `test_bounds_latch`                                        |   ✅   |                                                                                                         |
+|   4 | `test_string_decoding`                                     |   ✅   |                                                                                                         |
+|   5 | `test_nodeid_encoding_forms`                               |   ✅   |                                                                                                         |
+|   6 | `test_nodeid_round_trip`                                   |   ✅   |                                                                                                         |
+|   7 | `test_nodeid_non_numeric_forms_are_skipped`                |   ✅   | String form: 03, ns, Int32 length, bytes                                                                |
+|   8 | `test_datetime_epoch`                                      |   ✅   | one second later is exactly 10^7 ticks later                                                            |
+|   9 | `test_uacp_header`                                         |   ✅   | the size field is little-endian like every other integer                                                |
+|  10 | `test_hello_parse`                                         |   ✅   | a MessageSize that disagrees with the octets delivered is not a complete message                        |
+|  11 | `test_ack_negotiation`                                     |   ✅   | a client that asks for less than the server can hold gets what it asked for                             |
+|  12 | `test_error_message`                                       |   ✅   | a null reason is the null String form.                                                                  |
+|  13 | `test_service_nodeids_match_the_registry`                  |   ✅   | and the StatusCodes the services return                                                                 |
+|  14 | `test_open_secure_channel`                                 |   ✅   | a buffer that cannot hold the whole response writes nothing                                             |
+|  15 | `test_open_secure_channel_rejects_wrong_frames`            |   ✅   | rebuild with a CloseSecureChannel type id instead                                                       |
+|  16 | `test_msg_envelope`                                        |   ✅   |                                                                                                         |
+|  17 | `test_session_responses`                                   |   ✅   | an unknown service draws a ServiceFault with BadServiceUnsupported                                      |
+|  18 | `test_variant_round_trip`                                  |   ✅   | a null Variant is the encoding byte 0 alone                                                             |
+|  19 | `test_datavalue_mask`                                      |   ✅   | a Bad status sets bit 1 as well                                                                         |
+|  20 | `test_read_request_and_response`                           |   ✅   | the response carries one DataValue per captured node, in request order                                  |
+|  21 | `test_read_request_is_clamped`                             |   ✅   |                                                                                                         |
+|  22 | `test_browse_request_and_response`                         |   ✅   | Part 3 sec 8.30 NodeClass and Part 5 the standard ReferenceType / VariableType NodeIds                  |
+|  23 | `test_browse_window_keeps_its_range`                       |   ✅   |                                                                                                         |
+|  24 | `test_browse_next_continues_a_long_list`                   |   ✅   | the last part freed the point: the same ContinuationPoint is now invalid                                |
+|  25 | `test_browse_keeps_the_requested_bound`                    |   ✅   |                                                                                                         |
+|  26 | `test_browse_next_releases_and_refuses_points`             |   ✅   | the release freed the point                                                                             |
+|  27 | `test_browse_without_a_free_point_is_refused`              |   ✅   | a response that does not fit takes no point                                                             |
+|  28 | `test_browse_next_request_short_body`                      |   ✅   |                                                                                                         |
+|  29 | `test_write_request_and_response`                          |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
+|  30 | `test_resolver_registration`                               |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
+|  31 | `test_qualifiedname_and_localizedtext`                     |   ✅   |                                                                                                         |
+|  32 | `test_namespace_array_gives_each_uri_one_index`            |   ✅   |                                                                                                         |
+|  33 | `test_variant_codec_fails_closed`                          |   ✅   | a lost Reference fails the frame closed, and the writer writes nothing of it                            |
+|  34 | `test_read_request_reads_past_the_range_and_the_encoding`  |   ✅   |                                                                                                         |
+|  35 | `test_write_request_reads_past_the_range_and_fails_closed` |   ✅   |                                                                                                         |
 
 </details>
 
@@ -7787,23 +7822,24 @@
 
 ---
 
-## test_quic_crypto - native_quic_crypto_rfc - ✅ 10 passed
+## test_quic_crypto - native_quic_crypto_rfc - ✅ 11 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description                                                                                                                      |
-| --: | :------------------------------------------ | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_fips197_aes128_block`                 |   ✅   |                                                                                                                                  |
-|   2 | `test_gcm_test_case_4`                      |   ✅   | one flipped ciphertext bit must fail the tag check, and nothing may be written on failure                                        |
-|   3 | `test_rfc9001_a1_initial_secret_chain`      |   ✅   |                                                                                                                                  |
-|   4 | `test_rfc9001_a1_packet_keys`               |   ✅   |                                                                                                                                  |
-|   5 | `test_rfc9001_a3_server_initial`            |   ✅   | the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets + 99 frame octets + the 16-octet tag. |
-|   6 | `test_rfc9001_a2_client_initial`            |   ✅   | Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag.                                                           |
-|   7 | `test_rfc9001_a4_retry_integrity_tag`       |   ✅   | the ODCID is authenticated.                                                                                                      |
-|   8 | `test_tampered_packet_fails_authentication` |   ✅   | a flipped octet in the connection ID, which is associated data                                                                   |
-|   9 | `test_parameter_bounds`                     |   ✅   | 18 + 2 + 8 + 16 = 44 octets needed                                                                                               |
-|  10 | `test_short_header_round_trip`              |   ✅   | 0x42: short form, Fixed Bit, 3-octet packet number; then a 4-octet connection id                                                 |
+|   # | Test                                             | Status | Description                                                                                                                      |
+| --: | :----------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_fips197_aes128_block`                      |   ✅   |                                                                                                                                  |
+|   2 | `test_gcm_test_case_4`                           |   ✅   | one flipped ciphertext bit must fail the tag check, and a failed open must write nothing                                         |
+|   3 | `test_rfc9001_a1_initial_secret_chain`           |   ✅   |                                                                                                                                  |
+|   4 | `test_rfc9001_a1_packet_keys`                    |   ✅   |                                                                                                                                  |
+|   5 | `test_rfc9001_a3_server_initial`                 |   ✅   | the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets + 99 frame octets + the 16-octet tag. |
+|   6 | `test_rfc9001_a2_client_initial`                 |   ✅   | Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag.                                                           |
+|   7 | `test_rfc9001_a4_retry_integrity_tag`            |   ✅   | the tag covers the ODCID.                                                                                                        |
+|   8 | `test_a_full_secure_pool_gives_a_zero_retry_tag` |   ✅   |                                                                                                                                  |
+|   9 | `test_tampered_packet_fails_authentication`      |   ✅   | a flipped octet in the connection ID, in the associated data                                                                     |
+|  10 | `test_parameter_bounds`                          |   ✅   | 18 + 2 + 8 + 16 = 44 octets needed                                                                                               |
+|  11 | `test_short_header_round_trip`                   |   ✅   | 0x42: short form, Fixed Bit, 3-octet packet number; then a 4-octet connection id                                                 |
 
 </details>
 
@@ -7880,43 +7916,49 @@
 
 ---
 
-## test_quic_tls - native_quic_tls_rfc - ✅ 9 passed
+## test_quic_tls - native_quic_tls_rfc - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description                                                                  |
-| --: | :------------------------------------------ | :----: | :--------------------------------------------------------------------------- |
-|   1 | `test_rfc8446_server_flight_order`          |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                 |
-|   2 | `test_rfc8446_server_hello_fields`          |   ✅   | the share is the public half of the configured ephemeral private key         |
-|   3 | `test_handshake_interop_round_trip`         |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share |
-|   4 | `test_rfc9001_peer_transport_parameters`    |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                  |
-|   5 | `test_negotiation_failures`                 |   ✅   |                                                                              |
-|   6 | `test_rfc9001_missing_transport_parameters` |   ✅   |                                                                              |
-|   7 | `test_partial_crypto_is_not_consumed`       |   ✅   |                                                                              |
-|   8 | `test_message_at_the_wrong_level_or_state`  |   ✅   |                                                                              |
-|   9 | `test_malformed_client_hello`               |   ✅   | and once failed, later bytes are drained and not reprocessed                 |
+|   # | Test                                                         | Status | Description                                                                                     |
+| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc8446_server_flight_order`                           |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
+|   2 | `test_rfc8446_server_hello_fields`                           |   ✅   | the share is the public half of the configured ephemeral private key                            |
+|   3 | `test_handshake_interop_round_trip`                          |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
+|   4 | `test_rfc9001_peer_transport_parameters`                     |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
+|   5 | `test_negotiation_failures`                                  |   ✅   |                                                                                                 |
+|   6 | `test_rfc9001_missing_transport_parameters`                  |   ✅   |                                                                                                 |
+|   7 | `test_partial_crypto_is_not_consumed`                        |   ✅   |                                                                                                 |
+|   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
+|   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
+|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ⚠️   |                                                                                                 |
+|  11 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ⚠️   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  12 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ⚠️   |                                                                                                 |
 
 </details>
 
 ---
 
-## test_quic_tls - native_quic_tls_pqc - ✅ 9 passed
+## test_quic_tls - native_quic_tls_pqc - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description                                                                  |
-| --: | :------------------------------------------ | :----: | :--------------------------------------------------------------------------- |
-|   1 | `test_rfc8446_server_flight_order`          |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                 |
-|   2 | `test_rfc8446_server_hello_fields`          |   ✅   | the share is the public half of the configured ephemeral private key         |
-|   3 | `test_handshake_interop_round_trip`         |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share |
-|   4 | `test_rfc9001_peer_transport_parameters`    |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                  |
-|   5 | `test_negotiation_failures`                 |   ✅   |                                                                              |
-|   6 | `test_rfc9001_missing_transport_parameters` |   ✅   |                                                                              |
-|   7 | `test_partial_crypto_is_not_consumed`       |   ✅   |                                                                              |
-|   8 | `test_message_at_the_wrong_level_or_state`  |   ✅   |                                                                              |
-|   9 | `test_malformed_client_hello`               |   ✅   | and once failed, later bytes are drained and not reprocessed                 |
+|   # | Test                                                         | Status | Description                                                                                     |
+| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc8446_server_flight_order`                           |   ✅   | sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256                                    |
+|   2 | `test_rfc8446_server_hello_fields`                           |   ✅   | the share is the public half of the configured ephemeral private key                            |
+|   3 | `test_handshake_interop_round_trip`                          |   ✅   | the client's (EC)DHE secret, from its own private key and the server's share                    |
+|   4 | `test_rfc9001_peer_transport_parameters`                     |   ✅   | RFC 9000 sec 18.2 defaults for what the client did not send                                     |
+|   5 | `test_negotiation_failures`                                  |   ✅   |                                                                                                 |
+|   6 | `test_rfc9001_missing_transport_parameters`                  |   ✅   |                                                                                                 |
+|   7 | `test_partial_crypto_is_not_consumed`                        |   ✅   |                                                                                                 |
+|   8 | `test_message_at_the_wrong_level_or_state`                   |   ✅   |                                                                                                 |
+|   9 | `test_malformed_client_hello`                                |   ✅   | after the failure, the server takes later bytes and does not parse them                         |
+|  10 | `test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends` |   ✅   |                                                                                                 |
+|  11 | `test_pqc_a_hello_retry_request_asks_for_the_hybrid_share`   |   ✅   | message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1). |
+|  12 | `test_pqc_a_second_hello_with_no_hybrid_share_fails`         |   ✅   |                                                                                                 |
 
 </details>
 
@@ -8854,25 +8896,27 @@
 
 ---
 
-## test_smb2 - native_smb - ✅ 12 passed
+## test_smb2 - native_smb - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description                                                                            |
-| --: | :--------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_smb2_header_layout`               |   ✅   |                                                                                        |
-|   2 | `test_header_parse_fails_closed`               |   ✅   |                                                                                        |
-|   3 | `test_protocol_constants`                      |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
-|   4 | `test_direct_tcp_transport_framing`            |   ✅   | The three length octets are big-endian.                                                |
-|   5 | `test_negotiate_request_body`                  |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
-|   6 | `test_negotiate_response_parse`                |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
-|   7 | `test_signing_round_trip_and_tamper_detection` |   ✅   | Verification leaves the message as it found it.                                        |
-|   8 | `test_cmac_signing_is_a_distinct_algorithm`    |   ✅   |                                                                                        |
-|   9 | `test_transform_header_constants`              |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
-|  10 | `test_transform_round_trip_for_every_cipher`   |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
-|  11 | `test_transform_fails_closed`                  |   ✅   |                                                                                        |
-|  12 | `test_key_derivation_separates_its_outputs`    |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|   # | Test                                               | Status | Description                                                                            |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_smb2_header_layout`                   |   ✅   |                                                                                        |
+|   2 | `test_header_parse_fails_closed`                   |   ✅   |                                                                                        |
+|   3 | `test_protocol_constants`                          |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
+|   4 | `test_direct_tcp_transport_framing`                |   ✅   | The three length octets are big-endian.                                                |
+|   5 | `test_negotiate_request_body`                      |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
+|   6 | `test_negotiate_response_parse`                    |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
+|   7 | `test_signing_round_trip_and_tamper_detection`     |   ✅   | Verification leaves the message as it found it.                                        |
+|   8 | `test_cmac_signing_is_a_distinct_algorithm`        |   ✅   |                                                                                        |
+|   9 | `test_transform_header_constants`                  |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
+|  10 | `test_transform_round_trip_for_every_cipher`       |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
+|  11 | `test_transform_fails_closed`                      |   ✅   |                                                                                        |
+|  12 | `test_key_derivation_separates_its_outputs`        |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|  13 | `test_smb30_keys_match_the_published_example`      |   ✅   |                                                                                        |
+|  14 | `test_a_full_secure_pool_fails_each_cipher_closed` |   ✅   |                                                                                        |
 
 </details>
 
@@ -9138,25 +9182,27 @@
 
 ---
 
-## test_smb2 - native_smb2_wire - ✅ 12 passed
+## test_smb2 - native_smb2_wire - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description                                                                            |
-| --: | :--------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_smb2_header_layout`               |   ✅   |                                                                                        |
-|   2 | `test_header_parse_fails_closed`               |   ✅   |                                                                                        |
-|   3 | `test_protocol_constants`                      |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
-|   4 | `test_direct_tcp_transport_framing`            |   ✅   | The three length octets are big-endian.                                                |
-|   5 | `test_negotiate_request_body`                  |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
-|   6 | `test_negotiate_response_parse`                |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
-|   7 | `test_signing_round_trip_and_tamper_detection` |   ✅   | Verification leaves the message as it found it.                                        |
-|   8 | `test_cmac_signing_is_a_distinct_algorithm`    |   ✅   |                                                                                        |
-|   9 | `test_transform_header_constants`              |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
-|  10 | `test_transform_round_trip_for_every_cipher`   |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
-|  11 | `test_transform_fails_closed`                  |   ✅   |                                                                                        |
-|  12 | `test_key_derivation_separates_its_outputs`    |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|   # | Test                                               | Status | Description                                                                            |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_smb2_header_layout`                   |   ✅   |                                                                                        |
+|   2 | `test_header_parse_fails_closed`                   |   ✅   |                                                                                        |
+|   3 | `test_protocol_constants`                          |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
+|   4 | `test_direct_tcp_transport_framing`                |   ✅   | The three length octets are big-endian.                                                |
+|   5 | `test_negotiate_request_body`                      |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
+|   6 | `test_negotiate_response_parse`                    |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
+|   7 | `test_signing_round_trip_and_tamper_detection`     |   ✅   | Verification leaves the message as it found it.                                        |
+|   8 | `test_cmac_signing_is_a_distinct_algorithm`        |   ✅   |                                                                                        |
+|   9 | `test_transform_header_constants`                  |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
+|  10 | `test_transform_round_trip_for_every_cipher`       |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
+|  11 | `test_transform_fails_closed`                      |   ✅   |                                                                                        |
+|  12 | `test_key_derivation_separates_its_outputs`        |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|  13 | `test_smb30_keys_match_the_published_example`      |   ✅   |                                                                                        |
+|  14 | `test_a_full_secure_pool_fails_each_cipher_closed` |   ✅   |                                                                                        |
 
 </details>
 
@@ -11600,7 +11646,7 @@
 
 ---
 
-## test_tls13_msg - native_tls13_msg - ✅ 34 passed
+## test_tls13_msg - native_tls13_msg - ✅ 35 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11630,17 +11676,18 @@
 |  21 | `test_server_hello_parse_reads_the_connection_id`                     |   ✅   |                                                                                                               |
 |  22 | `test_client_hello_parse_refuses_a_body_that_ends_in_a_field`         |   ✅   |                                                                                                               |
 |  23 | `test_client_hello_parse_refuses_extensions_that_do_not_end_the_body` |   ✅   | legacy_session_id of 32 octets, in a body that ends 10 octets into it.                                        |
-|  24 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
-|  25 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
-|  26 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
-|  27 | `test_client_hello_round_trips_through_the_server_parser`             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
-|  28 | `test_client_hello_offers_the_alpn_it_was_given`                      |   ✅   |                                                                                                               |
-|  29 | `test_client_hello_echoes_a_cookie`                                   |   ✅   |                                                                                                               |
-|  30 | `test_client_hello_refuses_a_short_buffer`                            |   ✅   |                                                                                                               |
-|  31 | `test_dtls_client_hello_carries_the_legacy_cookie`                    |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
-|  32 | `test_cert_verify_round_trip`                                         |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
-|  33 | `test_finished_round_trip`                                            |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
-|  34 | `test_flight_parsers_refuse_truncation`                               |   ✅   |                                                                                                               |
+|  24 | `test_client_hello_parse_drops_an_extension_with_a_bad_body`          |   ✅   |                                                                                                               |
+|  25 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
+|  26 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
+|  27 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
+|  28 | `test_client_hello_round_trips_through_the_server_parser`             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
+|  29 | `test_client_hello_offers_the_alpn_it_was_given`                      |   ✅   |                                                                                                               |
+|  30 | `test_client_hello_echoes_a_cookie`                                   |   ✅   |                                                                                                               |
+|  31 | `test_client_hello_refuses_a_short_buffer`                            |   ✅   |                                                                                                               |
+|  32 | `test_dtls_client_hello_carries_the_legacy_cookie`                    |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
+|  33 | `test_cert_verify_round_trip`                                         |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
+|  34 | `test_finished_round_trip`                                            |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
+|  35 | `test_flight_parsers_refuse_truncation`                               |   ✅   |                                                                                                               |
 
 </details>
 
@@ -11662,35 +11709,38 @@
 
 ---
 
-## test_tls_conn - native_tls_conn - ✅ 22 passed
+## test_tls_conn - native_tls_conn - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                              | Status | Description                                                                  |
-| --: | :---------------------------------------------------------------- | :----: | :--------------------------------------------------------------------------- |
-|   1 | `test_rfc8446_cert_verify_content_worked_example`                 |   ✅   | Same section: the context string of the client differs by one word.          |
-|   2 | `test_full_handshake_on_rfc8448_key_material`                     |   ✅   | The two published pairs: base(priv) is the public half each document prints. |
-|   3 | `test_no_overlapping_parameters_is_a_handshake_failure`           |   ✅   |                                                                              |
-|   4 | `test_a_missing_key_share_owes_a_hello_retry_request`             |   ✅   |                                                                              |
-|   5 | `test_a_length_past_the_message_boundary_is_a_decode_error`       |   ✅   |                                                                              |
-|   6 | `test_a_message_in_the_wrong_order_is_unexpected_message`         |   ✅   |                                                                              |
-|   7 | `test_a_middlebox_change_cipher_spec_is_dropped`                  |   ✅   |                                                                              |
-|   8 | `test_a_wrong_client_finished_is_decrypt_error`                   |   ✅   |                                                                              |
-|   9 | `test_application_data_needs_the_handshake`                       |   ✅   |                                                                              |
-|  10 | `test_a_failed_connection_stays_failed`                           |   ✅   |                                                                              |
-|  11 | `test_client_and_server_complete_a_handshake`                     |   ✅   |                                                                              |
-|  12 | `test_the_sha384_suite_completes_a_handshake`                     |   ✅   |                                                                              |
-|  13 | `test_a_client_that_did_not_offer_the_listeners_suite_is_refused` |   ✅   |                                                                              |
-|  14 | `test_a_client_refuses_the_wrong_peer_key`                        |   ✅   | The test feeds the flight record by record until the client refuses one.     |
-|  15 | `test_a_certificate_chain_authenticates_the_server`               |   ✅   |                                                                              |
-|  16 | `test_a_certificate_for_another_name_is_refused`                  |   ✅   |                                                                              |
-|  17 | `test_a_chain_to_another_anchor_is_refused`                       |   ✅   |                                                                              |
-|  18 | `test_a_certificate_outside_its_validity_is_refused`              |   ✅   |                                                                              |
-|  19 | `test_a_certificate_signed_by_the_wrong_key_is_refused`           |   ✅   |                                                                              |
-|  20 | `test_the_server_selects_a_protocol_that_the_client_offers`       |   ✅   |                                                                              |
-|  21 | `test_no_shared_protocol_is_no_application_protocol`              |   ✅   | The ClientHello is one record.                                               |
-|  22 | `test_a_server_without_alpn_ignores_the_offer`                    |   ✅   |                                                                              |
+|   # | Test                                                               | Status | Description                                                                  |
+| --: | :----------------------------------------------------------------- | :----: | :--------------------------------------------------------------------------- |
+|   1 | `test_rfc8446_cert_verify_content_worked_example`                  |   ✅   | Same section: the context string of the client differs by one word.          |
+|   2 | `test_full_handshake_on_rfc8448_key_material`                      |   ✅   | The two published pairs: base(priv) is the public half each document prints. |
+|   3 | `test_no_overlapping_parameters_is_a_handshake_failure`            |   ✅   |                                                                              |
+|   4 | `test_a_missing_key_share_owes_a_hello_retry_request`              |   ✅   |                                                                              |
+|   5 | `test_a_length_past_the_message_boundary_is_a_decode_error`        |   ✅   |                                                                              |
+|   6 | `test_a_message_in_the_wrong_order_is_unexpected_message`          |   ✅   |                                                                              |
+|   7 | `test_a_middlebox_change_cipher_spec_is_dropped`                   |   ✅   |                                                                              |
+|   8 | `test_a_wrong_client_finished_is_decrypt_error`                    |   ✅   |                                                                              |
+|   9 | `test_application_data_needs_the_handshake`                        |   ✅   |                                                                              |
+|  10 | `test_a_failed_connection_stays_failed`                            |   ✅   |                                                                              |
+|  11 | `test_client_and_server_complete_a_handshake`                      |   ✅   |                                                                              |
+|  12 | `test_the_sha384_suite_completes_a_handshake`                      |   ✅   |                                                                              |
+|  13 | `test_a_client_that_did_not_offer_the_listeners_suite_is_refused`  |   ✅   |                                                                              |
+|  14 | `test_a_client_refuses_the_wrong_peer_key`                         |   ✅   | The test feeds the flight record by record until the client refuses one.     |
+|  15 | `test_a_certificate_chain_authenticates_the_server`                |   ✅   |                                                                              |
+|  16 | `test_a_certificate_for_another_name_is_refused`                   |   ✅   |                                                                              |
+|  17 | `test_a_chain_to_another_anchor_is_refused`                        |   ✅   |                                                                              |
+|  18 | `test_a_certificate_outside_its_validity_is_refused`               |   ✅   |                                                                              |
+|  19 | `test_a_certificate_signed_by_the_wrong_key_is_refused`            |   ✅   |                                                                              |
+|  20 | `test_the_server_selects_a_protocol_that_the_client_offers`        |   ✅   |                                                                              |
+|  21 | `test_no_shared_protocol_is_no_application_protocol`               |   ✅   | The ClientHello is one record.                                               |
+|  22 | `test_a_server_without_alpn_ignores_the_offer`                     |   ✅   |                                                                              |
+|  23 | `test_rfc8446_s4_an_unchanged_flight_through_the_middle_completes` |   ✅   |                                                                              |
+|  24 | `test_rfc8446_s4_4_3_a_bad_certificate_verify_is_refused`          |   ✅   |                                                                              |
+|  25 | `test_rfc8446_s4_4_4_a_bad_finished_or_order_is_refused`           |   ✅   |                                                                              |
 
 </details>
 
@@ -11801,7 +11851,7 @@
 
 ---
 
-## test_totp - native_security_totp - ✅ 17 passed
+## test_totp - native_security_totp - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11825,6 +11875,7 @@
 |  15 | `test_base32_refuses_bad_input`                  |   ✅   |                                                                                          |
 |  16 | `test_long_key_is_hashed_to_the_block`           |   ✅   | 65 bytes takes the hashed path, 64 the padded one.                                       |
 |  17 | `test_counter_is_a_full_64_bit_moving_factor`    |   ✅   | 20000000000 seconds at X = 30 is step 0x27BC86AA, past 2^31 in seconds but not in steps. |
+|  18 | `test_a_full_secure_pool_fails_each_otp_closed`  |   ✅   |                                                                                          |
 
 </details>
 
