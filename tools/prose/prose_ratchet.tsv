@@ -405,7 +405,6 @@ src/server/web/spa_router/spa_router.h	29
 src/server/web/web_terminal/web_terminal.c	9
 src/server/web/web_terminal/web_terminal.h	5
 src/services/energy/c37118/c37118.h	5
-src/services/energy/dnp3/dnp3.c	2
 src/services/energy/dnp3/dnp3.h	29
 src/services/energy/goose/goose.c	2
 src/services/energy/goose/goose.h	8

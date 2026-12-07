@@ -324,9 +324,13 @@ void test_ping_and_split_recv(void)
     in_add(H2_PREFACE, H2_PREFACE_LEN);
     const uint8_t op[8] = {9, 8, 7, 6, 5, 4, 3, 2};
     uint8_t ping[9 + 8];
-    (H2FrameV.write_args.buf = ping, H2FrameV.write_args.cap = sizeof ping, H2FrameV.write_args.length = 8,
-     H2FrameV.write_args.type = H2_PING, H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 0,
-     H2Frame.write_header(NULL), H2FrameV.n);
+    H2FrameV.write_args.buf = ping;
+    H2FrameV.write_args.cap = sizeof ping;
+    H2FrameV.write_args.length = 8;
+    H2FrameV.write_args.type = H2_PING;
+    H2FrameV.write_args.flags = 0;
+    H2FrameV.write_args.stream_id = 0;
+    H2Frame.write_header(NULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ping + 9), .src = (op), .bytes = (8));
     in_add(ping, sizeof ping);
 
@@ -383,9 +387,13 @@ static uint8_t g_frame[IN_MAX];
 static embed_bool feed_frame(uint8_t *c, uint8_t type, uint8_t flags, uint32_t sid, const uint8_t *pl, size_t pn)
 {
     TEST_ASSERT_TRUE(9 + pn <= IN_MAX);
-    (H2FrameV.write_args.buf = g_frame, H2FrameV.write_args.cap = 9, H2FrameV.write_args.length = (uint32_t)pn,
-     H2FrameV.write_args.type = type, H2FrameV.write_args.flags = flags, H2FrameV.write_args.stream_id = sid,
-     H2Frame.write_header(NULL), H2FrameV.n);
+    H2FrameV.write_args.buf = g_frame;
+    H2FrameV.write_args.cap = 9;
+    H2FrameV.write_args.length = (uint32_t)pn;
+    H2FrameV.write_args.type = type;
+    H2FrameV.write_args.flags = flags;
+    H2FrameV.write_args.stream_id = sid;
+    H2Frame.write_header(NULL);
     if (pn)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_frame + 9), .src = (pl), .bytes = (pn));
