@@ -2000,7 +2000,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
-| `SSH` | `L5-Session/SSHHostKey` | 965,400 | 93,844 |
+| `SSH` | `L5-Session/SSHHostKey` | 965,396 | 93,844 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 966,906 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
@@ -2008,13 +2008,13 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 983,582 | 72,840 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 984,010 | 81,664 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
-| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 992,604 | 122,668 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 992,472 | 122,668 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 993,850 | 112,800 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,030,732 | 111,732 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,030,728 | 111,732 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
 
 <!-- prettier-ignore-end -->
