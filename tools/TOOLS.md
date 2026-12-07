@@ -109,9 +109,10 @@ The entry point, the root finder, and the two measurements that belong to no fam
 
 One entry point for CI: `harness.py ci` passes the arguments to it as they are. Thus `harness.py ci help` is its whole surface.
 
-| Script  | W | Flags     | Shells out to                         |
-| ------- | - | --------- | ------------------------------------- |
-| `ci.py` |   | `--check` | clang-format, git, npx, python, shfmt |
+| Script       | W | Flags     | Shells out to                         |
+| ------------ | - | --------- | ------------------------------------- |
+| `ci.py`      |   | `--check` | clang-format, git, npx, python, shfmt |
+| `test_ci.py` |   |           |                                       |
 
 ## check/ - fails CI, writes nothing
 
@@ -237,6 +238,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_ssh_rsa_vectors.py`     | W |                                             |               |
 | `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
 | `gen_tls_record_kat.py`      |   |                                             |               |
+| `test_gen_crypto_vectors.py` |   |                                             |               |
 
 ## dev_env/ - the conversion tools and the readers
 
