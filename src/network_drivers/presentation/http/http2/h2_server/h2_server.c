@@ -10,6 +10,7 @@
 
 #if PROTOCORE_ENABLE_HTTP2 && PROTOCORE_ENABLE_TLS
 
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.span: the name and length reads
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http2/h2_conn/h2_conn.h"
 #include "network_drivers/presentation/http/http2/h2_server/h2_server.h"
@@ -20,8 +21,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The per-slot engines are large (~28 KB each). Thus the pool does not fit internal DRAM alongside
-// TLS - it lives in PSRAM (PROTOCORE_H2_POOL_IN_PSRAM). Same mechanism/caveat as the TLS arena: it
+// The engine of each connection is large (~28 KB). Thus the pool does not fit internal DRAM beside
+// TLS, and PSRAM holds it (PROTOCORE_H2_POOL_IN_PSRAM). Same mechanism/caveat as the TLS arena: it
 // needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does
 // nothing. See tools/psram/README.md.
 #if PROTOCORE_H2_POOL_IN_PSRAM && PROTOCORE_HAS_PSRAM
@@ -42,8 +43,8 @@ EMBED_BEGIN_DECLS
 #endif
 
 // RFC 9113 sec 8.3 defines five request pseudo-headers and sec 8.3.1 makes three of them mandatory.
-// One bit each. Thus a repeat is an AND that comes back nonzero, the mandatory set is one XOR at the
-// end of the block, and "a pseudo-header followed a regular field" is a single bit already being set.
+// Each has one bit. Thus a repeat is an AND that comes back nonzero, and the mandatory set is one XOR
+// at the end of the block. A pseudo-header after a regular field is one bit that a field already set.
 enum
 {
     H2_PH_METHOD = 1u << 0,
@@ -52,27 +53,25 @@ enum
     H2_PH_AUTHORITY = 1u << 3,
     H2_PH_PROTOCOL = 1u << 4,
     H2_PH_REQUIRED = H2_PH_METHOD | H2_PH_SCHEME | H2_PH_PATH,
-    H2_HDR_REGULAR = 1u << 5, ///< a non-pseudo field has been seen; no pseudo-header may follow
+    H2_HDR_REGULAR = 1u << 5, ///< a non-pseudo field came; no pseudo-header may follow
     H2_HDR_BAD = 1u << 6,     ///< the block is malformed (sec 8.2 / 8.3)
+    H2_HDR_BUSY = 1u << 7,    ///< the block came while the connection had the request of another stream
 };
 
 /**
- * @brief The engine's compile-time storage: one HTTP/2 connection per transport slot.
+ * @brief The engine's compile-time storage: one HTTP/2 connection for each transport connection.
  *
  * One named owner, unreachable from any other translation unit.
  */
-// The per-slot connection state and the header-block bits. Only what is not derivable: the
-// regions live at fixed offsets in the caller's borrow. Thus the macro below computes them from the
-// pointer and not the context storing them.
-// One connection's slot: the bytes it owns and the header-block bits being judged on it. The
-// bytes are the connection's, drawn once and carried across a reuse, because the persistent end
-// is never given back.
+// The state of one connection: the bits of the header block that the bridge judges now. The regions
+// are at fixed offsets in the borrow of the caller. Thus the macro below computes them from the
+// pointer, and no context stores them.
 typedef struct
 {
-    uint8_t hmask; ///< header-block bits, cleared when the block is judged
+    uint8_t hmask; ///< header-block bits; cb_headers_end clears them when it judges the block
 } H2Slot;
 
-// One slot per transport connection. Only what is not derivable: the region lives at a fixed
+// One entry for each transport connection. Only what is not derivable: the region is at a fixed
 // offset in the caller's borrow. Thus the macro below computes it from the pointer.
 typedef struct
 {
@@ -96,8 +95,8 @@ static_assert(H2_SERVER_OFF_CTX % _Alignof(H2ServerCtx) == 0,
               "pointer; pad the region ahead of it");
 
 // The engine's bytes, stated at link time. Every width here is a compile-time constant. Thus the
-// storage is BSS the loader zeroes and not something drawn at run time: one connection's borrow
-// per transport slot, and the slot table itself.
+// storage is BSS that the loader zeroes, and no run-time draw. It is one engine borrow for each
+// transport connection, and the table of connection entries.
 static uint8_t s_conn[MAX_CONNS][PROTOCORE_H2_CONN_BORROW];
 static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
 
@@ -107,60 +106,57 @@ static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
         const uint8_t *: (const H2ServerCtx *)(const void *)((w) + H2_SERVER_OFF_CTX),                                 \
         default: (H2ServerCtx *)(void *)((w) + H2_SERVER_OFF_CTX))
 
-// The bytes a field name may carry: an RFC 9110 token minus the uppercase letters RFC 9113 sec 8.2.1
-// forbids. Thus lowercase, digits and !#$%&'*+-.^_`|~ - one bit each over the 256 byte values. A byte
-// selects its word with >> 5 and its bit with & 31, both of which the compiler emits as shifts.
-// ':' is deliberately absent: it is legal only as the sec 8.3 pseudo-header marker at index 0.
-static const uint32_t H2_NAME_BYTE_OK[8] = {0x00000000u, 0x03FF6CFAu, 0xC0000000u, 0x57FFFFFFu,
-                                            0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u};
+// The bytes of a field name: an RFC 9110 token without the uppercase letters that RFC 9113 sec 8.2.1 forbids. The
+// set has no ':', because a ':' is legal only as the pseudo-header marker of sec 8.3 at index 0.
+static const char H2_NAME_BYTES[] = "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyz";
 
+// The most digits of a Content-Length that this server reads. A longer run is past each body that it takes, and its
+// value can wrap a size_t.
+#define H2_LENGTH_DIGITS 9u
+static_assert(999999999ull <= (unsigned long long)SIZE_MAX, "H2_LENGTH_DIGITS must fit in a size_t");
+
+// RFC 9113 sec 8.2.1 and 8.3: a name of one or more bytes of H2_NAME_BYTES, after one ':' at index 0 at most.
 static embed_bool name_ok(const char *n, size_t nl)
 {
-    if (nl == 0)
+    size_t lead = 0u;
+    if (nl > 0u && n[0] == ':')
+    {
+        lead = 1u;
+    }
+    if (nl == lead)
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < nl; i++)
-    {
-        const uint8_t ch = (uint8_t)n[i];
-        if (ch == ':')
-        {
-            if (i != 0)
-            {
-                return EMBED_FALSE;
-            }
-            continue;
-        }
-        if (((H2_NAME_BYTE_OK[ch >> 5] >> (ch & 31u)) & 1u) == 0u)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return EMBED_TRUE;
+    const size_t run =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = n + lead, .cap = nl - lead, .other = H2_NAME_BYTES);
+    return run == nl - lead;
 }
 
-// RFC 9113 sec 8.2.1: a field value carries no NUL, CR or LF, and neither leads nor trails with a
-// space or a horizontal tab.
+// RFC 9113 sec 8.2.1: a field value has no NUL, CR or LF. It does not start or end with a space or a horizontal tab.
 static embed_bool value_ok(const char *v, size_t vl)
 {
-    for (size_t i = 0; i < vl; i++)
+    if (vl == 0u)
     {
-        const uint8_t ch = (uint8_t)v[i];
-        if (ch == 0x00u || ch == 0x0Au || ch == 0x0Du)
-        {
-            return EMBED_FALSE;
-        }
+        return EMBED_TRUE;
     }
-    if (vl > 0)
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = 0x00u) != NULL ||
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = 0x0Au) != NULL ||
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = 0x0Du) != NULL)
     {
-        const uint8_t first = (uint8_t)v[0];
-        const uint8_t last = (uint8_t)v[vl - 1];
-        if (first == ' ' || first == '\t' || last == ' ' || last == '\t')
-        {
-            return EMBED_FALSE;
-        }
+        return EMBED_FALSE;
     }
-    return EMBED_TRUE;
+    const char first = v[0];
+    const char last = v[vl - 1u];
+    return first != ' ' && first != '\t' && last != ' ' && last != '\t';
+}
+
+// The first refusal of a request holds. A later field does not change it.
+static void refuse(HttpReq *r, ParseState state)
+{
+    if (r->parse_state == PARSE_METHOD)
+    {
+        r->parse_state = state;
+    }
 }
 
 // RFC 9113 sec 8.2.2: these are connection-specific and make a message malformed. TE is legal but
@@ -201,19 +197,64 @@ static uint8_t pseudo_bit(const char *n, size_t nl)
     return 0;
 }
 
-// Copies @p n bytes into a NUL-terminated field, truncating to fit, and returns the bytes written.
-static size_t set_field(char *dst, size_t cap, const char *src, size_t n)
+// Copies @p n bytes into a NUL-terminated field of @p cap bytes. A text of @p cap bytes or more gives FALSE, and the
+// call writes nothing.
+static embed_bool take_field(char *dst, size_t cap, const char *src, size_t n)
 {
     if (n >= cap)
     {
-        n = cap - 1;
+        return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = n);
     dst[n] = 0;
-    return n;
+    return EMBED_TRUE;
 }
 
-// --- engine callbacks (io / app carry the slot index) ---------------------------------------
+// Copies at most @p cap - 1 bytes of a header name or value into a NUL-terminated field. The HTTP/1.1 parser holds
+// the same capacity limit: a longer key or value keeps its first bytes, and the request goes on.
+static void header_field(char *dst, size_t cap, const char *src, size_t n)
+{
+    size_t kept = n;
+    if (kept >= cap)
+    {
+        kept = cap - 1u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = kept);
+    dst[kept] = 0;
+}
+
+// The first Content-Length of the request. The engine resets the stream on a value that is not 1*DIGIT, or on a
+// second value. It also resets it when the sum of the body does not equal the value (RFC 9113 sec 8.1.1). This call
+// reads a valid value. A run of more than H2_LENGTH_DIGITS digits, or a length past BODY_BUF_SIZE, gives 413, as in
+// the HTTP/1.1 parser.
+static void content_length_take(HttpReq *r, const char *v, size_t vl)
+{
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = vl, .other = "0123456789");
+    if (r->content_length_count > 0u || vl == 0u || digits != vl)
+    {
+        return;
+    }
+    r->content_length_count = 1u;
+    if (vl > H2_LENGTH_DIGITS)
+    {
+        refuse(r, PARSE_ENTITY_TOO_LARGE);
+        return;
+    }
+    // The value has no NUL after it, and to_ulong reads to the first byte that is not a digit. Thus each of the digits
+    // is one step of the value here. H2_LENGTH_DIGITS digits fit in a size_t, and the value does not wrap.
+    size_t cl = 0u;
+    for (size_t i = 0u; i < vl; i++)
+    {
+        cl = cl * 10u + (size_t)(uint8_t)(v[i] - '0');
+    }
+    r->content_length = cl;
+    if (r->content_length > BODY_BUF_SIZE)
+    {
+        refuse(r, PARSE_ENTITY_TOO_LARGE);
+    }
+}
+
+// --- engine callbacks (io / app carry the index of the connection) ---------------------------
 
 static void cb_write(void *io, const uint8_t *data, size_t len)
 {
@@ -240,9 +281,15 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
     uint8_t *header_bits = &H2_SERVER_CTX(work)->slot[slot].hmask;
     HttpReq *r = &http_pool[slot];
 
-    if ((*header_bits & H2_HDR_BAD) != 0)
+    // The connection has one request at a time. A block that starts while it has the request of another stream is
+    // busy. The fields of a busy block do not go into that request.
+    if (*header_bits == 0u && r->parse_state != PARSE_METHOD)
     {
-        return; // condemned already; cb_headers_end resets the stream
+        *header_bits = H2_HDR_BUSY;
+    }
+    if ((*header_bits & (H2_HDR_BAD | H2_HDR_BUSY)) != 0)
+    {
+        return; // cb_headers_end resets the stream
     }
     if (!name_ok(n, nl) || !value_ok(v, vl))
     {
@@ -263,7 +310,11 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         *header_bits |= bit;
         if (bit == H2_PH_METHOD)
         {
-            set_field(r->method, sizeof r->method, v, vl);
+            // The HTTP/1.1 parser gives 400 for a method too long for its field. A cut method can name another one.
+            if (!take_field(r->method, sizeof r->method, v, vl))
+            {
+                refuse(r, PARSE_ERROR);
+            }
         }
         else if (bit == H2_PH_PATH)
         {
@@ -278,19 +329,31 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
             {
                 plen = (size_t)(q - v);
             }
-            r->path_idx = set_field(r->path, sizeof r->path, v, plen);
+            // A path or query too long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name
+            // another resource.
+            if (!take_field(r->path, sizeof r->path, v, plen))
+            {
+                refuse(r, PARSE_URI_TOO_LONG);
+                return;
+            }
+            r->path_idx = plen;
             if (q)
             {
-                r->query_idx = set_field(r->query, sizeof r->query, q + 1, vl - plen - 1);
+                if (!take_field(r->query, sizeof r->query, q + 1, vl - plen - 1u))
+                {
+                    refuse(r, PARSE_URI_TOO_LONG);
+                    return;
+                }
+                r->query_idx = vl - plen - 1u;
             }
         }
         else if (bit == H2_PH_AUTHORITY && r->header_count < MAX_HEADERS)
         {
             Header *h = &r->headers[r->header_count++];
-            set_field(h->key, sizeof h->key, "host", 4);
-            set_field(h->val, sizeof h->val, v, vl);
+            header_field(h->key, sizeof h->key, "host", 4);
+            header_field(h->val, sizeof h->val, v, vl);
         }
-        return; // :scheme and :protocol are recorded in the mask, unused by the dispatcher
+        return; // the mask holds :scheme and :protocol, and the dispatcher does not read them
     }
 
     *header_bits |= H2_HDR_REGULAR;
@@ -309,53 +372,93 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
     if (r->header_count < MAX_HEADERS)
     {
         Header *h = &r->headers[r->header_count++];
-        set_field(h->key, sizeof h->key, n, nl);
-        set_field(h->val, sizeof h->val, v, vl);
+        header_field(h->key, sizeof h->key, n, nl);
+        header_field(h->val, sizeof h->val, v, vl);
     }
     if (nl == 14 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = n, .other = "content-length", .bytes = 14) == 0)
     {
-        size_t cl = 0;
-        for (size_t i = 0; i < vl && v[i] >= '0' && v[i] <= '9'; i++)
-        {
-            cl = cl * 10 + (size_t)(v[i] - '0');
-        }
-        r->content_length = cl;
+        content_length_take(r, v, vl);
     }
 }
 
 static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
 {
-    (void)end_stream;
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
     const uint8_t slot = (uint8_t)(uintptr_t)app;
     const uint8_t header_bits = H2_SERVER_CTX(work)->slot[slot].hmask;
-    H2_SERVER_CTX(work)->slot[slot].hmask = 0; // the block is judged here; the next one starts clean
+    H2_SERVER_CTX(work)->slot[slot].hmask = 0; // this call judges the block; the next one starts clean
+    HttpReq *const r = &http_pool[slot];
 
+    // The connection has the request of another stream. The engine resets this stream, and that request stays.
+    if ((header_bits & H2_HDR_BUSY) != 0 || (header_bits == 0u && r->parse_state != PARSE_METHOD))
+    {
+        return EMBED_FALSE;
+    }
     // sec 8.3.1: ":method", ":scheme" and ":path" are all required. Thus the XOR of what arrived
-    // against the required set is zero exactly when none of the three is missing.
+    // against the required set is zero exactly when all three came.
     if (((header_bits & H2_PH_REQUIRED) ^ H2_PH_REQUIRED) != 0 || (header_bits & H2_HDR_BAD) != 0)
     {
-        HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]); // never dispatch a malformed request
-        return EMBED_FALSE;                                               // the engine resets the stream
+        HttpParser.reset(protocore_http_parser_span(), r); // never dispatch a malformed request
+        return EMBED_FALSE;                                // the engine resets the stream
     }
     http_h2_stream[slot] = sid;
-    http_pool[slot].parse_state = PARSE_COMPLETE; // the worker's handle() loop dispatches it
+    // A refusal stays, and the handle() loop of the worker answers it on this stream.
+    if (r->parse_state != PARSE_METHOD)
+    {
+        return EMBED_TRUE;
+    }
+    if (end_stream)
+    {
+        r->parse_state = PARSE_COMPLETE;
+    }
+    else
+    {
+        r->parse_state = PARSE_BODY; // the DATA frames of this stream fill the body
+    }
     return EMBED_TRUE;
 }
 
+// The DATA of the stream that has a request in PARSE_BODY goes into its body. END_STREAM ends the body, and the
+// handle() loop of the worker then dispatches the request. A body past BODY_BUF_SIZE gives 413. The call drops DATA of
+// each other stream, and DATA after the request has a verdict.
 static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, size_t len, embed_bool end_stream)
 {
-    (void)stream_id;
-    (void)end_stream;
-    HttpReq *r = &http_pool[(uint8_t)(uintptr_t)app];
-    for (size_t i = 0; i < len && r->body_len < BODY_BUF_SIZE; i++)
+    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    HttpReq *const r = &http_pool[slot];
+    if (r->parse_state != PARSE_BODY || stream_id != http_h2_stream[slot])
     {
-        r->body[r->body_len++] = data[i];
+        return;
     }
-    r->body[r->body_len] = 0;
-    r->body_bytes_read += len;
+    if (len > BODY_BUF_SIZE - r->body_len)
+    {
+        r->parse_state = PARSE_ENTITY_TOO_LARGE;
+        return;
+    }
+    // The end of a trailer section comes with no bytes and a NULL data.
+    if (len > 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = r->body + r->body_len, .src = data, .bytes = len);
+        r->body_len += len;
+        r->body[r->body_len] = 0;
+        r->body_bytes_read += len;
+    }
+    if (end_stream)
+    {
+        r->parse_state = PARSE_COMPLETE;
+    }
+}
+
+// The engine reset the stream of the request on this connection. The request gets no response. Thus this call drops
+// it, and the handle() loop of the worker does not dispatch it.
+static void cb_stream_reset(void *app, uint32_t stream_id)
+{
+    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    if (stream_id == http_h2_stream[slot] && http_pool[slot].parse_state != PARSE_METHOD)
+    {
+        HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
+    }
 }
 
 static void open_conn(uint8_t *work)
@@ -368,6 +471,7 @@ static void open_conn(uint8_t *work)
     cb.on_header = cb_header;
     cb.on_headers_end = cb_headers_end;
     cb.on_data = cb_data;
+    cb.on_stream_reset = cb_stream_reset;
     cb.io = (void *)(uintptr_t)slot;
     cb.app = (void *)(uintptr_t)slot;
     H2_SERVER_CTX(work)->slot[slot].hmask = 0;
@@ -381,9 +485,13 @@ static void data(const uint8_t *work)
     (void)work;
     const uint8_t slot = H2Server.slot;
     uint8_t buf[512];
-    int n;
-    while ((n = protocore_tls_read(slot, buf, sizeof buf)) > 0)
+    for (;;)
     {
+        const int n = protocore_tls_read(slot, buf, sizeof buf);
+        if (n <= 0)
+        {
+            return;
+        }
         H2ConnV.recv_args.data = buf;
         H2ConnV.recv_args.len = (size_t)n;
         H2Conn.recv(s_conn[slot]);

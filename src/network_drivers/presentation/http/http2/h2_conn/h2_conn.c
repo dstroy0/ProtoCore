@@ -201,6 +201,15 @@ static void send_control(uint8_t *work, size_t (*build)(uint8_t *, uint8_t *, si
 // One size, fixed at compile time, covers every control frame that a received frame can cause. A PING ACK carries the
 // 8-byte opaque payload. RST_STREAM and WINDOW_UPDATE carry 4, and a SETTINGS ACK none.
 
+// Tells the application that a stream has a reset, sent or received. The application drops the request on it.
+static void stream_reset_tell(uint8_t *work, uint32_t stream_id)
+{
+    if (H2_CONN_CTX(work)->cb.on_stream_reset)
+    {
+        H2_CONN_CTX(work)->cb.on_stream_reset(H2_CONN_CTX(work)->cb.app, stream_id);
+    }
+}
+
 // Reset one stream (RFC 9113 sec 5.4.2: a stream error stops the stream, and not the connection). The code builds the
 // frame in the borrow of the dispatcher, the stage of every outbound control frame.
 static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
@@ -212,6 +221,7 @@ static void send_rst(uint8_t *work, uint32_t stream_id, uint32_t err)
     H2Frame.build_rst_stream(work);
     size_t n = H2FrameV.n;
     wr(work, H2_CONN_CTL(work), n);
+    stream_reset_tell(work, stream_id);
 }
 
 // RFC 9113 sec 8.1.1: a declared content-length must equal the sum of the DATA payloads, and must be a number. A body
@@ -352,9 +362,13 @@ static embed_bool decode_block(H2Block *b, const uint8_t *block, size_t len)
         if (b->end_stream)
         {
             s->state = H2_ST_HALF_CLOSED;
-            // A request that ends with its headers carries no body. Thus a declared content-length
-            // has to be zero (sec 8.1.1).
-            content_length_holds(work, s, EMBED_TRUE);
+            // A request that ends with its headers has no body. Thus a declared content-length must be zero. A trailer
+            // section ends the body, and the sum of the DATA before it must equal the length (sec 8.1.1).
+            const embed_bool holds = content_length_holds(work, s, EMBED_TRUE);
+            if (holds && b->trailers && H2_CONN_CTX(work)->cb.on_data)
+            {
+                H2_CONN_CTX(work)->cb.on_data(H2_CONN_CTX(work)->cb.app, b->stream_id, NULL, 0u, EMBED_TRUE);
+            }
         }
         else
         {
@@ -656,6 +670,7 @@ static embed_bool dispatch_frame(uint8_t *work, H2FrameHeader h, const uint8_t *
         {
             s->id = 0; // free the entry
         }
+        stream_reset_tell(work, h.stream_id);
         return EMBED_TRUE;
     }
     case H2_PRIORITY:

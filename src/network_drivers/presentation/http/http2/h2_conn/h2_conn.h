@@ -5,13 +5,15 @@
  * @file h2_conn.h
  * @brief HTTP/2 connection + stream engine (RFC 9113) over the HPACK + frame layers.
  *
- * One H2Conn drives a single HTTP/2 connection: it consumes the client connection preface, the
- * SETTINGS exchange, and the frame stream; reassembles each request's header block (HEADERS +
- * CONTINUATION) and HPACK-decodes it; tracks per-stream state and connection / stream flow
- * control; and answers control frames (SETTINGS ACK, PING ACK, WINDOW_UPDATE). Decoded requests
- * and body data are handed to the application through callbacks, and protocore_h2_conn_respond() serializes
- * a response as HEADERS + DATA frames. Outbound bytes go through a caller-supplied writer. Thus the
- * engine has no transport dependency and is host-testable by feeding it a byte stream.
+ * One H2Conn drives a single HTTP/2 connection. It reads the client connection preface, the
+ * SETTINGS exchange, and the frame stream. It puts together the header block of each request
+ * (HEADERS + CONTINUATION) and decodes its HPACK. It tracks the state of each stream and the flow
+ * control of the connection and of each stream. It answers control frames (SETTINGS ACK, PING ACK,
+ * WINDOW_UPDATE). Callbacks give the decoded requests and the body data to the application.
+ *
+ * protocore_h2_conn_respond() serializes a response as HEADERS + DATA frames. Outbound bytes go
+ * through a writer that the caller supplies. Thus the engine has no transport dependency, and a host
+ * test can give it a byte stream.
  *
  * Fixed storage, no heap: one frame-reassembly buffer, one header-block buffer, an HPACK decoder
  * table, and a small stream table per connection (sizes from PROTOCORE_H2_*).
@@ -35,9 +37,9 @@ EMBED_BEGIN_DECLS
 /**
  * @brief This module's draw on the plaintext pool, declared here and asserted in h2_conn.c.
  *
- * One borrow per connection from the secure pool's persistent end, split by offset into the engine
- * context, the frame payload buffer, the header-block buffer, the HPACK emit scratch and the
- * 9-octet frame header. HTTP/2 runs over TLS. Thus the bytes are secure and the connection owns them.
+ * One borrow for each connection from the persistent end of the secure pool. Offsets split it into
+ * the engine context, the frame payload buffer, the header-block buffer, the HPACK emit scratch and
+ * the 9-octet frame header. HTTP/2 runs over TLS. Thus the bytes are secure and the connection owns them.
  */
 #define PROTOCORE_H2_CONN_BORROW                                                                                       \
     ((size_t)PROTOCORE_H2_CONN_RECORD + PROTOCORE_H2_MAX_FRAME + PROTOCORE_H2_HDR_BLOCK + PROTOCORE_H2_HDR_BLOCK +     \
@@ -55,8 +57,15 @@ typedef struct
      * @return false if the request is malformed; the engine resets the stream (RFC 9113 sec 8.1.1).
      */
     embed_bool (*on_headers_end)(void *app, uint32_t stream_id, embed_bool end_stream);
-    /** @brief Request body bytes on @p stream_id (@p end_stream marks the last). */
+    /**
+     * @brief Request body bytes on @p stream_id (@p end_stream marks the last).
+     *
+     * A trailer section that ends the stream (RFC 9113 sec 8.1) comes here as @p len 0, a NULL @p data and a TRUE
+     * @p end_stream.
+     */
     void (*on_data)(void *app, uint32_t stream_id, const uint8_t *data, size_t len, embed_bool end_stream);
+    /** @brief The engine sent or received a RST_STREAM for @p stream_id. The request on it gets no response. */
+    void (*on_stream_reset)(void *app, uint32_t stream_id);
     void *io;  ///< opaque, passed to write()
     void *app; ///< opaque, passed to the on_* callbacks
 } H2Callbacks;
@@ -115,8 +124,8 @@ typedef struct
  * @var H2ConnNs::goaway
  *                         send a GOAWAY to begin a graceful shutdown
  *
- * Every entry takes one connection's borrow. How those bytes are carved is h2_conn.c's and is
- * never named here; ::PROTOCORE_H2_CONN_BORROW is how many a caller must hand over.
+ * Every entry takes one connection's borrow. The code in h2_conn.c splits those bytes, and this
+ * header does not name the split. ::PROTOCORE_H2_CONN_BORROW is how many a caller must hand over.
  */
 typedef struct
 {

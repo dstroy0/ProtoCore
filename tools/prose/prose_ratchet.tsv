@@ -243,10 +243,8 @@ src/network_drivers/presentation/codec/msgpack/msgpack.h	7
 src/network_drivers/presentation/codec/multipart/multipart.c	9
 src/network_drivers/presentation/codec/multipart/multipart.h	9
 src/network_drivers/presentation/http/http.h	10
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.h	5
 src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c	1
 src/network_drivers/presentation/http/http2/h2_frame/h2_frame.h	18
-src/network_drivers/presentation/http/http2/h2_server/h2_server.c	24
 src/network_drivers/presentation/http/http2/h2_server/h2_server.h	15
 src/network_drivers/presentation/http/http2/hpack/hpack.c	9
 src/network_drivers/presentation/http/http2/hpack/hpack.h	11

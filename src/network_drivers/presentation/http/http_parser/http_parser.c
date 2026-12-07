@@ -276,14 +276,27 @@ static inline void header_val_store(HttpReq *p, char c)
     p->current_token_idx++;
 }
 
-// Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value or a non-digit.
+// The most digits of a Content-Length that the parser reads. A longer run is past each body that this server takes,
+// a streamed upload to flash included.
+#define HTTP_LENGTH_DIGITS 9u
+static_assert(999999999ull <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
+
+// Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
+// or a run of more than HTTP_LENGTH_DIGITS digits.
 static inline embed_bool content_length_read(const char *text, size_t *value)
 {
     const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
     const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = "0123456789");
+    // to_ulong wraps on a run that does not fit its word. Thus the read refuses a run past HTTP_LENGTH_DIGITS before
+    // it converts, and a length past a 32-bit word never wraps to a short body.
+    if (len == 0u || digits != len || len > HTTP_LENGTH_DIGITS)
+    {
+        *value = 0u;
+        return EMBED_FALSE;
+    }
     // Explicit cast puts the word, which holds a count of bytes, into the size_t of the request
     *value = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
-    return len > 0u && digits == len;
+    return EMBED_TRUE;
 }
 
 // Ends one header line at its CR. It terminates the scratch value, counts Host, checks Content-Length and refuses
