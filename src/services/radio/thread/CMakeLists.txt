@@ -6,5 +6,6 @@ protocore_add_module(services/radio/thread
   SOURCES thread.c
   PRIVATE_DEPS
     mmgr
+    server/core/worker
     shared/crc
 )
