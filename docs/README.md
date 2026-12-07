@@ -1876,12 +1876,13 @@ workflow makes this table again from `docs/footprints.json`.
 | `BUS_CAPTURE+UDP+FORWARD+ETHERNET` | `Peripherals/CanCapture` | 417,708 | 33,124 |
 | `ETHERNET` | `Peripherals/Ethernet` | 447,428 | 51,460 |
 | `ETHERNET+ETH_W5500+ETH_W5500_CS+ETH_W5500_RST+ETH_W5500_INT+ETH_W5500_SCK+ETH_W5500_MISO+ETH_W5500_MOSI` | `Peripherals/EthernetW5500` | 447,444 | 51,460 |
+| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 747,160 | 45,276 |
 | `ESPNOW` | `L7-Application/EspNow` | 759,712 | 44,612 |
-| `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 811,821 | 48,252 |
 | `PROMISC+UDP+FORWARD+ETHERNET` | `Peripherals/WifiCapture` | 837,416 | 50,852 |
 | `IKEV2` | `L5-Session/IKEv2` | 841,480 | 47,436 |
 | `STATSD+UDP` | `L7-Application/StatsdMetrics` | 843,304 | 47,828 |
 | `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 844,564 | 49,012 |
+| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 844,728 | 47,444 |
 | `DNS_SERVER+UDP` | `L7-Application/DnsServer` | 845,856 | 55,412 |
 | `PTP+UDP` | `L7-Application/Ptp` | 848,332 | 54,068 |
 | `COAP+COAP_BLOCK+COAP_MAX_PAYLOAD+UDP` | `L7-Application/CoapBlock` | 851,156 | 60,268 |
@@ -1938,7 +1939,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `CBOR` | `L6-Presentation/Cbor` | 883,112 | 67,324 |
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 883,164 | 68,676 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 883,352 | 67,380 |
-| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,412 | 67,348 |
+| `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 883,396 | 67,348 |
 | `DIAG` | `L7-Application/Diagnostics` | 883,564 | 73,524 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 883,588 | 67,872 |
 | `TOTP` | `L7-Application/Totp` | 883,988 | 73,820 |
@@ -1946,7 +1947,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MSGPACK` | `L6-Presentation/MsgPack` | 884,288 | 67,324 |
 | `OTA` | `L7-Application/OTA` | 886,156 | 118,796 |
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
-| `GRAPHQL` | `L7-Application/GraphQL` | 887,012 | 73,004 |
+| `GRAPHQL` | `L7-Application/GraphQL` | 887,008 | 73,004 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 887,488 | 76,260 |
 | `CSRF` | `L7-Application/Csrf` | 888,512 | 69,524 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 888,948 | 67,556 |
@@ -1977,7 +1978,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `OPCUA+UMATI` | `L7-Application/Umati` | 906,896 | 78,308 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 907,076 | 78,572 |
 | `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 907,120 | 78,324 |
-| `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 909,489 | 50,436 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 919,956 | 107,372 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 920,018 | 73,792 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS` | `L7-Application/Dashboard` | 922,791 | 78,504 |
@@ -2009,6 +2009,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 966,910 | 68,704 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 976,752 | 94,132 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 983,586 | 72,840 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 984,014 | 81,664 |
