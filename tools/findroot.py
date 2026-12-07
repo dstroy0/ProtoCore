@@ -3,15 +3,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Where the repo root is, for every script under src/, examples/, test/core_setup/, tools/ and test/.
 
-Searches upward from this file for `library.json` + `src`. This file sits at the root. Thus the
-answer does not depend on the caller's depth, its working directory, or how it was launched.
+The search starts at the directory of this file, and goes up to the first directory that holds `library.json` and
+`src`. Thus the answer does not change with the depth of the caller, its working directory, or the command that started
+it.
 
+docs-check: quoting
     import findroot
 
     findroot.root()             # absolute path to the repo root
     findroot.at("src", "mmgr")  # absolute path under it, native separators
     findroot.rel(abs_path)      # root-relative POSIX path, for keys and report lines
     findroot.here(__file__)     # the caller's own root-relative POSIX path
+docs-check: end quoting
 
 `rel` and `here` return forward slashes on every platform.
 
@@ -24,18 +27,19 @@ import os
 ROOT_MARKERS = ("library.json", "src")
 
 
-def _find():
-    d = os.path.dirname(os.path.abspath(__file__))
+def find_root(start):
+    """The first directory at or above start that holds each of ROOT_MARKERS. The walk stops at the top of the drive."""
+    d = start
     while True:
         if all(os.path.exists(os.path.join(d, m)) for m in ROOT_MARKERS):
             return d
         parent = os.path.dirname(d)
         if parent == d:
-            raise SystemExit("findroot: no root above %s (want %s)" % (__file__, " + ".join(ROOT_MARKERS)))
+            raise SystemExit("findroot: no root above %s (want %s)" % (start, " + ".join(ROOT_MARKERS)))
         d = parent
 
 
-_ROOT = _find()
+_ROOT = find_root(os.path.dirname(os.path.abspath(__file__)))
 
 
 def root():

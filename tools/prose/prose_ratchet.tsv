@@ -1482,7 +1482,6 @@ tools/dev_env/strip_comments.py	21
 tools/dev_env/uaspace.py	7
 tools/dev_env/uatree.py	7
 tools/dev_env/yank_includes.py	16
-tools/findroot.py	2
 tools/git-hooks/merge_dependabot.sh	12
 tools/include_footprint.py	17
 tools/pid_tune.py	8
