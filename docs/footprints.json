@@ -147,7 +147,7 @@
     "example": "L7-Application/Csrf",
     "flags": "-DPROTOCORE_ENABLE_CSRF=1",
     "board": "esp32dev",
-    "flash_bytes": 888512,
+    "flash_bytes": 888496,
     "flash_capacity": 1310720,
     "ram_bytes": 69524,
     "ram_capacity": 327680
@@ -628,6 +628,15 @@
     "flash_bytes": 322140,
     "flash_capacity": 1310720,
     "ram_bytes": 24684,
+    "ram_capacity": 327680
+  },
+  "LMS+XMSS": {
+    "example": "L7-Application/PostQuantumUpdateCheck",
+    "flags": "-DPROTOCORE_ENABLE_LMS=1 -DPROTOCORE_ENABLE_XMSS=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=4096 -DMAX_CONNS=2",
+    "board": "esp32dev",
+    "flash_bytes": 893276,
+    "flash_capacity": 1310720,
+    "ram_bytes": 90660,
     "ram_capacity": 327680
   },
   "LOGBUF": {
@@ -1169,7 +1178,7 @@
     "example": "L7-Application/PrometheusMetrics",
     "flags": "-DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_METRICS=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1",
     "board": "esp32dev",
-    "flash_bytes": 883396,
+    "flash_bytes": 883412,
     "flash_capacity": 1310720,
     "ram_bytes": 67348,
     "ram_capacity": 327680
@@ -1269,6 +1278,15 @@
     "flash_bytes": 883988,
     "flash_capacity": 1310720,
     "ram_bytes": 73820,
+    "ram_capacity": 327680
+  },
+  "TPM": {
+    "example": "L7-Application/TpmSigner",
+    "flags": "-DPROTOCORE_ENABLE_TPM=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=8192 -DMAX_CONNS=1",
+    "board": "esp32dev",
+    "flash_bytes": 919450,
+    "flash_capacity": 1310720,
+    "ram_bytes": 99272,
     "ram_capacity": 327680
   },
   "UDP_TELEMETRY+UDP": {
