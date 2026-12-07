@@ -5,8 +5,8 @@
 
 Usage: python -m tools.ci_tooling.check.test_check_guards
 
-The guards are check_duplicate_symbols, check_module_graph, check_owned_context, check_test_coverage,
-check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py and
+The guards are check_duplicate_symbols, check_frame_specs, check_module_graph, check_owned_context,
+check_test_coverage, check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py and
 gen_tools_inventory.py. Each test sets the paths of one guard to its tree, and puts the real paths back after.
 """
 
@@ -26,6 +26,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from tools.ci_tooling.check import check_duplicate_symbols as duplicates  # noqa: E402
+from tools.ci_tooling.check import check_frame_specs as frame_specs  # noqa: E402
 from tools.ci_tooling.check import check_module_graph as module_graph  # noqa: E402
 from tools.ci_tooling.check import check_owned_context as owned  # noqa: E402
 from tools.ci_tooling.check import check_test_coverage as test_coverage  # noqa: E402
@@ -355,9 +356,51 @@ class TheVersionSites(unittest.TestCase):
                 sys.argv = kept
 
 
+class TheFrameSpecs(unittest.TestCase):
+    def test_the_length_of_a_literal(self):
+        self.assertEqual(3, frame_specs.literal_length('"abc"'))
+        self.assertEqual(4, frame_specs.literal_length('"ab" "cd"'))
+        self.assertEqual(2, frame_specs.literal_length(r'"\n\q"'))
+        self.assertEqual(2, frame_specs.literal_length(r'"\x41g"'))
+        self.assertEqual(1, frame_specs.literal_length(r'"\xff"'))
+        self.assertEqual(2, frame_specs.literal_length(r'"\1014"'))
+        self.assertEqual(2, frame_specs.literal_length(r'"\09"'))
+        self.assertEqual(1, frame_specs.literal_length(r'"\7"'))
+
+    def tree(self):
+        where = pathlib.Path(fresh("frame_specs"))
+        write(str(where / "src" / "good.c"), 'F f[] = {{PROTOCORE_FK_LIT, 0, 3, "abc"}};\n')
+        write(str(where / "src" / "plain.c"), "int x;\n")
+        write(str(where / "src" / "notes.txt"), 'F f[] = {{PROTOCORE_FK_LIT, 0, 9, "abc"}};\n')
+        write(str(where / "src" / ".pio" / "gen.c"), 'F f[] = {{PROTOCORE_FK_LIT, 0, 9, "abc"}};\n')
+        write(str(where / "test" / "build" / "gen.c"), 'F f[] = {{PROTOCORE_FK_LIT, 0, 9, "abc"}};\n')
+        write(
+            str(where / "test" / "bad.c"),
+            'F f[] = {\n    {PROTOCORE_FK_LIT, 0, 5, "ab" "c"},\n    {PROTOCORE_FK_LIT, 0, 1, "\\r\\n"},\n};\n',
+        )
+        return where
+
+    def test_the_verdicts(self):
+        where = self.tree()
+        with Patched(frame_specs, ROOT=where):
+            status, text = said(frame_specs.main, [])
+            self.assertEqual(1, status)
+            self.assertIn("2 frame literal(s) with a wrong length", text)
+            self.assertIn("test/bad.c:2: declared 5, literal is 3 bytes", text)
+            self.assertIn("test/bad.c:3: declared 1, literal is 2 bytes", text)
+            self.assertNotIn("gen.c", text)
+            status, text = said(frame_specs.main, ["--fix"])
+            self.assertEqual(0, status)
+            self.assertIn("corrected 2 length(s) of 3 checked", text)
+            self.assertIn('{PROTOCORE_FK_LIT, 0, 3, "ab" "c"}', (where / "test" / "bad.c").read_text())
+            status, text = said(frame_specs.main, [])
+            self.assertEqual(0, status)
+            self.assertIn("OK - 3 frame literal(s)", text)
+
+
 class ThePrograms(unittest.TestCase):
     def test_each_guard_runs_as_a_program(self):
-        for name in ("check_module_graph", "check_duplicate_symbols", "check_version_sites"):
+        for name in ("check_module_graph", "check_duplicate_symbols", "check_version_sites", "check_frame_specs"):
             done = subprocess.run(
                 [sys.executable, "-m", "tools.ci_tooling.check." + name], cwd=ROOT, capture_output=True, text=True
             )

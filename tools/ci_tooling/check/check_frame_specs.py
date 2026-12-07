@@ -80,7 +80,8 @@ def main(argv):
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*")):
-            if path.suffix not in EXTS or ".pio" in path.parts or "build" in path.parts:
+            parts = path.relative_to(ROOT).parts
+            if path.suffix not in EXTS or ".pio" in parts or "build" in parts:
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             if "PROTOCORE_FK_LIT" not in text:
