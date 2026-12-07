@@ -189,7 +189,7 @@ The technical reference documentation is on a web page of its own. The local Mar
 
 <!-- prettier-ignore-start -->
 
-**263 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**264 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="docs/diagrams/features_map.svg" width="100%">
@@ -198,7 +198,7 @@ The technical reference documentation is on a web page of its own. The local Mar
 | Layer | Features | For example |
 | --- | --- | --- |
 | **Foundation** | 17 | Config IO, Config Store, Device ID, DMA Peripheral Ingest, … |
-| **Physical & Data Link (L1-L2)** | 31 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
+| **Physical & Data Link (L1-L2)** | 32 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
 | **Network (L3)** | 7 | Dns Resolver, DNS Wire Codec, Happy Eyeballs, IPv6, … |
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
 | **Session (L5)** | 5 | SSH, SSH Compression, SSH SCP, SSH SFTP, … |

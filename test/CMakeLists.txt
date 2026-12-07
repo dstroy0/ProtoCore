@@ -15069,6 +15069,42 @@ protocore_env(native_tls_seam
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm).
+protocore_env(native_tpm
+  SUITE unit/src/server/peripherals/tpm/test_tpm
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/peripherals/tpm/tpm.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mldsa/mldsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_TPM=1"
+    "PROTOCORE_ENABLE_MLDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition.
 protocore_env(native_trace_capture
   SUITE unit/src/server/signaling/test_trace_capture

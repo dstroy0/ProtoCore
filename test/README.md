@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **429 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **430 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -480,6 +480,7 @@ The native test matrix has **429 environments**, one for each feature. [`harness
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
+| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
@@ -749,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6075 test cases**, in **370** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6086 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63203,6 +63204,146 @@ A full directory of all **6075 test cases**, in **370** test suite directories. 
       * `Assert false (totp_ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, totp);`
       * `Assert false (full_verify)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_tpm (11 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spi_signs_a_message_in_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(protocore_tpm_span(), &s_spi))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_DID_VID, Tpm.vendor(protocore_tpm_span()));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spi_wait_states_and_a_short_burst</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(protocore_tpm_span(), &s_spi))`
+      * `Assert true (s_part.waits_served > 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_i2c_signs_a_message_in_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_i2c(&s_part, PROTOCORE_TPM_I2C_ADDR))`
+      * `Assert true (Tpm.begin(protocore_tpm_span(), &s_i2c))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_DID_VID, Tpm.vendor(protocore_tpm_span()));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_same_template_gives_the_same_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk_again, sizeof(s_pk_again), &again))`
+      * `TEST_ASSERT_EQUAL_size_t(len, again);`
+      * `Assert equal memory (s_pk, s_pk_again, len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_startup_and_a_command_before_it</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_i2c(&s_part, PROTOCORE_TPM_I2C_ADDR))`
+      * `Assert true (Tpm.begin(work, &s_i2c))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_INITIALIZE, Tpm.response_code(work));`
+      * `Assert true (Tpm.startup(work))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_SUCCESS, Tpm.response_code(work));`
+      * `Assert true (Tpm.startup(work))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_INITIALIZE, Tpm.response_code(work));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sequence_ends_only_with_its_own_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &first, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &second, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.sign_begin(work, first, NULL, 0u, &sequence))`
+      * `Assert true (Tpm.sign_feed(work, sequence, s_message, 10u))`
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_SIGN_CONTEXT_KEY, Tpm.response_code(work));`
+      * `Assert true (Tpm.flush(work, sequence))`
+      * `Assert false (Tpm.flush(work, sequence))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_HANDLE, Tpm.response_code(work));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refusal_gives_its_code</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_OBJECT_MEMORY, Tpm.response_code(work));`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bus_fault_in_a_command</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_NONE, Tpm.response_code(work));`
+      * `TEST_ASSERT_EQUAL_UINT32(commands, s_part.commands);`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len))`
+      * `TEST_ASSERT_EQUAL_UINT32(commands + 1u, s_part.commands);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_tpm_on_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Tpm.begin(protocore_tpm_span(), &s_spi))`
+      * `Assert false (Tpm.begin(protocore_tpm_span(), &s_i2c))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_bad_arguments_move_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert false (Tpm.sign_begin(work, 0x80000000u, long_context, sizeof(long_context), &sequence))`
+      * `Assert false (Tpm.sign_feed(work, 0x80000100u, NULL, 4u))`
+      * `Assert false (Tpm.mldsa_primary(work, 3u, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.begin(work, &bad))`
+      * `TEST_ASSERT_EQUAL_UINT32(before, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_public_key_too_long_for_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_i2c(&s_part, PROTOCORE_TPM_I2C_ADDR))`
+      * `Assert true (Tpm.begin(work, &s_i2c))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, 100u, &len))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TPM_DEV_IDLE, s_part.state);`
+      * `Assert true (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_65, s_pk, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len))`
   </details>
 
 </details>

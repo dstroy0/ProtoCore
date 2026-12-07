@@ -13,6 +13,7 @@ services, with the TAP device in place of Wi-Fi.
 | [`HTTPSPostQuantum/`](HTTPSPostQuantum/)             | [`L4-Transport/HTTPSPostQuantum`](../L4-Transport/HTTPSPostQuantum/README.md)                 | HTTPS on TCP port 443 with the X25519MLKEM768 hybrid key exchange        |
 | [`PostQuantumSigner/`](PostQuantumSigner/)           | [`L7-Application/PostQuantumSigner`](../L7-Application/PostQuantumSigner/README.md)           | HTTP on TCP port 80, ML-DSA-65 and SLH-DSA-SHA2-128f sign and verify     |
 | [`PostQuantumUpdateCheck/`](PostQuantumUpdateCheck/) | [`L7-Application/PostQuantumUpdateCheck`](../L7-Application/PostQuantumUpdateCheck/README.md) | HTTP on TCP port 80, the check of an update image with HSS and XMSS      |
+| [`TpmSigner/`](TpmSigner/)                           | [`L7-Application/TpmSigner`](../L7-Application/TpmSigner/README.md)                           | HTTP on TCP port 80, ML-DSA-65 signatures from a key in a TPM model      |
 | [`SSHSftp/`](SSHSftp/)                               | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                                       | SFTP and SCP over SSH on TCP port 22, RAM store                          |
 | [`SSHReverseTunnel/`](SSHReverseTunnel/)             | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md)                     | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
 | [`EdgeCache/`](EdgeCache/)                           | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)                       | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
@@ -109,6 +110,17 @@ curl -s --data-binary @message.bin http://10.77.0.2/slhdsa/sign -o message.sig
 `PostQuantumUpdateCheck` checks an update image on port 80 with HSS and XMSS, under fixed keys of published vectors.
 The body is the length of the signature in 4 bytes of network order, the signature, then the image. The
 [README of its twin](../L7-Application/PostQuantumUpdateCheck/README.md) shows how to make one.
+
+`TpmSigner` signs on port 80 with an ML-DSA-65 key in a TPM 2.0. The host has no TPM, and so the program puts the TPM
+model of [`tpm_device.h`](../../test/core_setup/hal/host/devices/tpm_device.h) on the SPI calls of the host. With
+`i2c` as the second argument, the model is on the I2C calls in its place. The driver speaks the FIFO protocol of the
+PTP to the model, as it does to a part:
+
+```sh
+build/host/TpmSigner/TpmSigner pctap0 i2c
+curl -s http://10.77.0.2/tpm/pk -o tpm.pk
+curl -s --data-binary @message.bin http://10.77.0.2/tpm/sign -o message.sig
+```
 
 For the file services, use `SSHSftp` in place of `minimal`. Then:
 
@@ -214,6 +226,10 @@ must get 403, and a body with no room for a signature must get 400.
 For `PostQuantumUpdateCheck` it reads the published vectors from the headers of the unit tests of LMS and XMSS. Test
 Case 1 of RFC 8554 must get 200, and Test Case 2, under another key, must get 403. Of the ten XMSS-SHA2_10_256 cases,
 tc 10 must get 200 and each other case must get 403. An image or a signature with one bit changed must get 403.
+
+For `TpmSigner` it signs a short message, a message of 3000 bytes and an empty message. The long message passes one
+`TPM2_SequenceUpdate`, and so the driver sends it in parts. OpenSSL must verify each signature, and must refuse it
+over another message.
 
 For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
 OpenSSH clients and compares each byte.

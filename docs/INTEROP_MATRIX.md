@@ -35,18 +35,18 @@ supports. [STANDARDS.md](STANDARDS.md) maps each feature to its authoritative sp
 
 | Dimension            | Count | Source of truth                                  |
 | -------------------- | ----: | ------------------------------------------------ |
-| Interop peers        |    39 | `test/servers/peers/*_peer.py`                   |
+| Interop peers        |    40 | `test/servers/peers/*_peer.py`                   |
 | Throughput benches   |   206 | `test/performance_benching/**/platformio.ini`    |
 | Advanced attacks     |    79 | `@attack(...)` in `test/penetration_testing/pc_pentest.py`       |
 | Adversarial fuzz     |    10 | `native_pentest` (`test/unit/src/network_drivers/application/smb/test_pentest/`)          |
 | Service modules      |   118 | `src/services/<group>/<module>/`                 |
 
-Interop peers cover **39 of 118** service modules. Not each module needs a peer from a
+Interop peers cover **40 of 118** service modules. Not each module needs a peer from a
 third party. Many are pure codec modules with spec vectors that do not change, and some need hardware
 that the project does not have. But the ratio is the honest measure of how much of the code something
 other than this code checks.
 
-**Peers:** `amqp`, `coap`, `dns`, `euromap77`, `fanuc_j519`, `focas`, `ftp`, `graphql`, `grpcweb`, `h2`, `h3`, `http`, `jwt`, `modbus`, `mqtt`, `mtconnect`, `nats`, `ntp`, `opcua`, `openadr`, `redis`, `robotics`, `sep2`, `simatic`, `smb`, `smtp`, `snmp`, `sparkplug`, `sse`, `ssh`, `statsd`, `stomp`, `sunspec`, `syslog`, `tls`, `wamp`, `webdav`, `ws`, `xmpp`
+**Peers:** `amqp`, `coap`, `dns`, `euromap77`, `fanuc_j519`, `focas`, `ftp`, `graphql`, `grpcweb`, `h2`, `h3`, `http`, `jwt`, `modbus`, `mqtt`, `mtconnect`, `nats`, `ntp`, `opcua`, `openadr`, `redis`, `robotics`, `sep2`, `sftp`, `simatic`, `smb`, `smtp`, `snmp`, `sparkplug`, `sse`, `ssh`, `statsd`, `stomp`, `sunspec`, `syslog`, `tls`, `wamp`, `webdav`, `ws`, `xmpp`
 
 <!-- prettier-ignore-end -->
 

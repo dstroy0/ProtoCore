@@ -2075,6 +2075,29 @@
 #define PROTOCORE_VL53L0X_I2C_ADDR 0x29
 #endif
 
+/** @brief The longest part of a message in one TPM2_SequenceUpdate. A TPM gives its own limit as the property
+ *         TPM_PT_INPUT_BUFFER (TPM 2.0 Part 2). Keep this at or below that limit. */
+#ifndef PROTOCORE_TPM_BUFFER_MAX
+#define PROTOCORE_TPM_BUFFER_MAX 1024u
+#endif
+
+/** @brief How long the TPM driver waits for a state of the TPM, in milliseconds. TIMEOUT_B of the PTP is 2000 ms,
+ *         and an ML-DSA signature can take more time than that. */
+#ifndef PROTOCORE_TPM_WAIT_MS
+#define PROTOCORE_TPM_WAIT_MS 5000u
+#endif
+
+/** @brief How many wait states the TPM driver accepts in one SPI transfer before it stops (PTP sec 7.4.5). */
+#ifndef PROTOCORE_TPM_WAIT_STATES
+#define PROTOCORE_TPM_WAIT_STATES 1000u
+#endif
+
+/** @brief The time between two I2C transfers to a TPM, in microseconds. This is the GUARD_TIME that the PTP
+ *         sec 8.1.10 gives when the driver does not read the I2C interface capability register. */
+#ifndef PROTOCORE_TPM_I2C_GUARD_US
+#define PROTOCORE_TPM_I2C_GUARD_US 250u
+#endif
+
 /** @brief Number of log lines retained in the ring. */
 #ifndef PROTOCORE_LOG_LINES
 #define PROTOCORE_LOG_LINES 32

@@ -18,7 +18,7 @@ thus they never drift.
 
 <!-- prettier-ignore-start -->
 
-**263 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**264 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="diagrams/features_map.svg" width="100%">
@@ -27,7 +27,7 @@ thus they never drift.
 | Layer | Features | For example |
 | --- | --- | --- |
 | **Foundation** | 17 | Config IO, Config Store, Device ID, DMA Peripheral Ingest, … |
-| **Physical & Data Link (L1-L2)** | 31 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
+| **Physical & Data Link (L1-L2)** | 32 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
 | **Network (L3)** | 7 | Dns Resolver, DNS Wire Codec, Happy Eyeballs, IPv6, … |
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
 | **Session (L5)** | 5 | SSH, SSH Compression, SSH SCP, SSH SFTP, … |
@@ -978,6 +978,10 @@ src/
 │   │   ├── spi/
 │   │   │   ├── CMakeLists.txt
 │   │   │   └── spi.h
+│   │   ├── tpm/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── tpm.c
+│   │   │   └── tpm.h
 │   │   ├── uart/
 │   │   │   ├── CMakeLists.txt
 │   │   │   └── uart.h
@@ -2326,7 +2330,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_SSH` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_CLIENT` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE` | `0` |  |
-| `PROTOCORE_ENABLE_SSH_RSA` | `1` | The RSA host key: DER parsing, the ssh-rsa blob encoding, and signing through Rsa. |
+| `PROTOCORE_ENABLE_SSH_RSA` | `1` | The RSA host key: the parse of DER, the encoder of the ssh-rsa blob, and the signature through Rsa. |
 | `PROTOCORE_ENABLE_SSH_SCP` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_SFTP` | `0` |  |
 | `PROTOCORE_ENABLE_SSH_ZLIB` | `0` |  |
@@ -2348,6 +2352,7 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_TLS_RESUMPTION` | `0` |  |
 | `PROTOCORE_ENABLE_TLS_RPK` | `0` |  |
 | `PROTOCORE_ENABLE_TOTP` | `0` |  |
+| `PROTOCORE_ENABLE_TPM` | `0` | The TPM 2.0 driver on SPI or I2C: ML-DSA keys and signature sequences in the TPM (server/peripherals/tpm). |
 | `PROTOCORE_ENABLE_TRACE_CAPTURE` | `0` |  |
 | `PROTOCORE_ENABLE_UBX` | `0` |  |
 | `PROTOCORE_ENABLE_UDP` | `0` | The UDP surface: the shared socket state the client and the listener reach through. |
@@ -2694,6 +2699,10 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
 | `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |
 | `PROTOCORE_TLS_TICKET_MAX` | `256u` | The largest session ticket that a client keeps, in bytes (RFC 8446 sec 4.6.1). |
+| `PROTOCORE_TPM_BUFFER_MAX` | `1024u` | The longest part of a message in one TPM2_SequenceUpdate. |
+| `PROTOCORE_TPM_I2C_GUARD_US` | `250u` | The time between two I2C transfers to a TPM, in microseconds. |
+| `PROTOCORE_TPM_WAIT_MS` | `5000u` | How long the TPM driver waits for a state of the TPM, in milliseconds. |
+| `PROTOCORE_TPM_WAIT_STATES` | `1000u` | How many wait states the TPM driver accepts in one SPI transfer before it stops (PTP sec 7.4.5). |
 | `PROTOCORE_TRACE_CAPTURE_BORROW` | `256u` | The trace ring one capture fills. |
 | `PROTOCORE_TRUSTED_PROXY_MAX` | `2` | Number of trusted-upstream CIDR rules the forwarded-client resolver holds (BSS table). |
 | `PROTOCORE_UDP_RX_BUF_SIZE` | `1472` | Largest UDP datagram a bound port accepts, in bytes. |

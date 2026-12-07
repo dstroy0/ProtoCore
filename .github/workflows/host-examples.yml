@@ -55,6 +55,7 @@ jobs:
             HTTPSPostQuantum,
             PostQuantumSigner,
             PostQuantumUpdateCheck,
+            TpmSigner,
             SSHSftp,
             SSHReverseTunnel,
             EdgeCache,

@@ -279,7 +279,6 @@ src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c	21
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.h	8
 src/network_drivers/transport/tcp/server/server.h	1
 src/network_drivers/transport/udp/server/server.h	1
-src/protocore_config.h	13
 src/server/clock/clock.c	1
 src/server/clock/clock.h	22
 src/server/clock/time_source/time_source.c	2
@@ -1442,7 +1441,6 @@ tools/ci_tooling/generate/gen_tools_inventory.py	2
 tools/ci_tooling/lib/affected_common.py	9
 tools/ci_tooling/lib/baseline.py	17
 tools/ci_tooling/lib/doc_region.py	25
-tools/ci_tooling/lib/feature_taxonomy.py	11
 tools/ci_tooling/lib/src_symbols.py	8
 tools/ci_tooling/sonar/accept_style_conflicts.py	2
 tools/ci_tooling/sonar/gen_compiledb.sh	3
