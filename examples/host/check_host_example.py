@@ -67,6 +67,7 @@ SSH_KEYS = (
     ("id_rsa", ("-t", "rsa", "-b", "2048")),
 )
 SSH_KEY_REFUSED = "id_refused"
+SSH_RSA_HOST_DER = SSH_KEYS_DIR / "rsa_host.der"
 
 # The origin of EdgeCache: an HTTP server of this check on the host side of the TAP device, and what it serves.
 ORIGIN_PORT = 8080
@@ -229,8 +230,11 @@ def interop_results(peer, *extra):
 def user_keys():
     """Make the client keys of SSH_KEYS and the key that the example refuses, with no passphrase.
 
+    The context also makes an RSA-2048 host key. The DER of its PKCS#8 form goes in SSH_RSA_HOST_DER.
+
     The context gives no more arguments. Its environment holds PROTOCORE_SSH_KEY_PINS: the SHA-256 of the blob of each
-    key of SSH_KEYS, in 64 hex digits, in ascending order.
+    key of SSH_KEYS, in 64 hex digits, in ascending order. It holds PROTOCORE_SSH_RSA_KEY, the path of the DER of the
+    host key.
     """
     shutil.rmtree(SSH_KEYS_DIR, ignore_errors=True)
     SSH_KEYS_DIR.mkdir(parents=True)
@@ -238,7 +242,14 @@ def user_keys():
         subprocess.run(["ssh-keygen", "-q", *kind, "-N", "", "-f", str(SSH_KEYS_DIR / name)], check=True)
     blobs = [base64.b64decode((SSH_KEYS_DIR / f"{name}.pub").read_text().split()[1]) for name, _ in SSH_KEYS]
     pins = "".join(sorted(hashlib.sha256(blob).hexdigest() for blob in blobs))
-    yield [], dict(os.environ, PROTOCORE_SSH_KEY_PINS=pins)
+    pem = SSH_KEYS_DIR / "rsa_host"
+    subprocess.run(["ssh-keygen", "-q", "-t", "rsa", "-b", "2048", "-m", "PKCS8", "-N", "", "-f", str(pem)], check=True)
+    # The PEM of RFC 7468 sec 10: base64 between the BEGIN and END lines of "PRIVATE KEY".
+    lines = pem.read_text().split()
+    begin = lines.index("-----BEGIN") + 3
+    end = lines.index("-----END")
+    SSH_RSA_HOST_DER.write_bytes(base64.b64decode("".join(lines[begin:end])))
+    yield [], dict(os.environ, PROTOCORE_SSH_KEY_PINS=pins, PROTOCORE_SSH_RSA_KEY=str(SSH_RSA_HOST_DER))
 
 
 def check_ssh():

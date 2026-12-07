@@ -13,8 +13,14 @@
  *
  * The program attaches the TAP device that its first argument names (pctap0 when there is none) and gives interface 0
  * the address 10.77.0.2/24. At each start it draws a new ssh-ed25519 host key (RFC 8709) and a new
- * ecdsa-sha2-nistp256 host key (RFC 5656) from the generator of the library. The sketch reads an RSA host key from
- * NVS. A client sees new host keys at each start.
+ * ecdsa-sha2-nistp256 host key (RFC 5656) from the generator of the library. A client sees new host keys at each start.
+ *
+ * The variable PROTOCORE_SSH_RSA_KEY names a file that holds the DER of an RSA-2048 private key, PKCS#1 or PKCS#8. The
+ * program puts the DER in NVS and loads it as the sketch does. Then the server offers rsa-sha2-512 and rsa-sha2-256
+ * (RFC 8332) too. With no variable, the server offers no RSA host key:
+ *
+ *     ssh-keygen -q -t rsa -b 2048 -m PKCS8 -N "" -f rsa_host
+ *     openssl pkey -in rsa_host -outform DER -out rsa_host.der
  *
  * The password check accepts admin / s3cret. Change it before the program serves a network that you do not control.
  * The publickey check accepts admin with a key whose blob has a pinned SHA-256. The variable PROTOCORE_SSH_KEY_PINS
@@ -40,7 +46,8 @@
 #include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
 #endif
 
-#include <stdlib.h> // The pins of the public keys: getenv.
+#include <stdio.h>  // The file of the RSA host key: fopen, fread and fclose.
+#include <stdlib.h> // The pins of the public keys and the file of the RSA host key: getenv.
 
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
@@ -52,11 +59,13 @@
 #include "memoria_operor/memoria_operor.h" // The wipe of a seed and the compare of a pin: memor.
 #include "ports/host/host_os.h"            // The console of the program.
 #include "ports/idemip/idemip_net.h"       // The address and the pass of the stack.
+#include "ports/nvs.h"                     // The RSA host key in NVS: protocore_nvs_put_blob.
 #include "shared/hex/hex.h"                // The pins in: Hex.decode.
 
 #include "network_drivers/application/ssh_forward/ssh_forward.h"            // SshForward: ssh -L and ssh -R.
 #include "network_drivers/presentation/ssh/auth/auth.h"                     // SshAuth: the password and key checks.
 #include "network_drivers/presentation/ssh/connection/connection.h"         // SshConnection: the channel echo.
+#include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"     // SshRsa: the load of the RSA host key.
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // The host keys.
 
 #include "protocore.h" // The server: listen, proto_begin, handle.
@@ -78,6 +87,9 @@ static uint8_t ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in
 static size_t ssh_host_pin_count;                                // The count of pins in ssh_host_pins.
 static uint8_t ssh_host_sha_work[PROTOCORE_SHA256_BORROW];       // The region of the digest of a key blob.
 static uint8_t ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
+
+// The DER of the RSA host key, and one octet more. A file that fills the buffer is too long.
+static uint8_t ssh_host_rsa_der[SSH_RSA_KEY_DER_MAX + 1u];
 
 // Writes @p text to the output of the program.
 static void ssh_host_say(const char *text)
@@ -231,6 +243,36 @@ static void ssh_host_key(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
 }
 
+// Reads the DER of an RSA host key from the file that @p path names, puts it in NVS, and loads it. A null path loads
+// no key. The result is false for a file that does not open, or for an empty file. It is false for a file longer than
+// SSH_RSA_KEY_DER_MAX octets, or for a key that does not load. The function wipes the buffer of the DER on each path.
+static embed_bool ssh_host_rsa_key(const char *path)
+{
+    if (path == NULL)
+    {
+        return EMBED_TRUE;
+    }
+    FILE *const file = fopen(path, "rb");
+    if (file == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t len = fread(ssh_host_rsa_der, 1u, sizeof(ssh_host_rsa_der), file);
+    (void)fclose(file);
+    embed_bool stored = EMBED_FALSE;
+    if (len > 0u && len <= SSH_RSA_KEY_DER_MAX)
+    {
+        stored = protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, ssh_host_rsa_der, len);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_host_rsa_der, .val = 0, .bytes = sizeof(ssh_host_rsa_der));
+    if (!stored)
+    {
+        return EMBED_FALSE;
+    }
+    SshRsa.load_pubkey(protocore_ssh_rsa_span());
+    return SshRsaV.n == 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *const name = argc > 1 ? argv[1] : "pctap0";
@@ -252,6 +294,11 @@ int main(int argc, char **argv)
     if (!protocore_ssh_hostkey_ed25519_available() || !protocore_ssh_hostkey_ecdsa_available())
     {
         ssh_host_say("ssh: a host key did not install\n");
+        return 1;
+    }
+    if (!ssh_host_rsa_key(getenv("PROTOCORE_SSH_RSA_KEY")))
+    {
+        ssh_host_say("ssh: PROTOCORE_SSH_RSA_KEY needs a file with the DER of an RSA-2048 private key\n");
         return 1;
     }
     SshAuthV.cbs.password_cb = ssh_host_password;

@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Doc staleness guard: fail when the prose cites something the tree no longer has.
+"""The check of the citations of the docs: it fails when a doc cites a thing that the tree does not have.
 
-Documentation rots faster than code when the tree moves quickly, and it rots SILENTLY -
-nothing fails, the doc just starts lying. This checks the citations that can be
-mechanically verified:
+A doc can go out of date with no failure. This check reads the citations that a program can verify:
 
-  1. relative links that resolve to nothing
-  2. ``PROTOCORE_ENABLE_*`` / ``PROTOCORE_*`` flags that no longer exist in the config header
-  3. ``protocore_*`` functions cited in prose that no longer exist in src/
-  4. ``src/`` paths cited inline (outside a link) that no longer exist
-  5. ``native_*`` test envs cited that platformio.ini no longer defines
+  1. a relative link to no file
+  2. a ``PROTOCORE_*`` name that no code of the tree holds
+  3. a ``protocore_*`` function that no code of the tree holds
+  4. a ``src/`` path in the text, outside a link, that does not exist
+  5. a ``native_*`` test env that test/test_matrix.json does not hold
 
-Deliberately NOT checked, because they produce false positives and not findings:
-Doxygen ``@ref`` targets (resolved by Doxygen against parsed source, not the filesystem),
-C++ lambdas ``[](args)`` which are syntactically identical to a markdown link, and URLs.
+The check does not read three kinds of text. Doxygen resolves an ``@ref`` target against its source, and not against
+the files. A C++ lambda ``[](args)`` has the shape of a markdown link. A URL points outside the tree.
 
 Run: python -m tools.ci_tooling.check.check_docs [--all] [--strict]
 
-  --all     print every finding per file instead of the first twelve
-  --strict  also check the two citation spellings the default scan cannot see,
-            `protocore_x` without an argument list and protocore_x() without backticks
+The option --all prints each finding of a file, and not the first twelve only.
+
+The option --strict also checks two forms of a function name that the default scan does not read. These are
+`protocore_x` with no argument list, and protocore_x() with no backticks.
 """
 
 import os
@@ -38,20 +36,14 @@ FUNC = re.compile(r"`(protocore_[a-z0-9_]+)\(\)`")
 SRCPATH = re.compile(r"`(src/[A-Za-z0-9_./-]+)`")
 ENV = re.compile(r"`(native_[a-z0-9_]+)`")
 
-# FUNC above wants BOTH backticks and an argument list, and the docstring's promise - "protocore_*
-# functions cited in prose" - is wider than that. Two spellings sit outside it, and the count the
-# check reports is a LOWER BOUND by however many they hold:
+# FUNC reads a function name with backticks and an argument list. The default scan does not read two other forms. Thus
+# its count is the least count of the stale function names:
 #
-#   `protocore_x`     backticked, no argument list
-#   protocore_x()     an argument list, no backticks
+#   `protocore_x`     with backticks, and no argument list
+#   protocore_x()     with an argument list, and no backticks
 #
-# Both were found by hand, not by this file. protocore_senml_cbor_build and protocore_crc were
-# cited in the first form and named nothing in the tree; ThreadGateway's README cites eight
-# pre-rename spinel entries the same way, and its sketch calls them. Thus the checker could not see
-# an example that does not compile.
-#
-# They are NOT in the default scan, because turning them on adds a large number of findings at once
-# and burying a gate's signal is its own defect. --strict opts in.
+# A stale name in these forms can hide an example that does not compile. The default scan keeps them out, because they
+# give many findings, and these findings would hide the signal of the gate. --strict reads them.
 FUNC_NO_PARENS = re.compile(r"`(protocore_[a-z0-9_]+)`")
 FUNC_BARE = re.compile(r"(?<![`\w])(protocore_[a-z0-9_]+)\(\)")
 
@@ -68,24 +60,20 @@ def read(p):
 
 
 def main() -> int:
-    # The per-file listing is capped below. Thus the printed report is a LOWER BOUND on what was
-    # found. --all lifts the cap. The flag was named in the usage line from the start and never
-    # read. Thus the one escape hatch from the cap did nothing and said nothing.
+    # The list of each file shows twelve findings at most. --all shows each finding.
     show_all = "--all" in sys.argv[1:]
 
-    # Widen the function scan to the two spellings FUNC cannot see. Off by default so the gate CI
-    # runs keeps reporting the same set.
+    # --strict also reads the two forms of a function name that FUNC does not read. The gate of CI does not set it.
     strict = "--strict" in sys.argv[1:]
 
     mds = [f for f in sh("git", "ls-files", "*.md").split() if f]
 
-    # Every PROTOCORE_ / protocore_ token that exists anywhere in src/. Deliberately broader than
-    # "#define": PROTOCORE_OK and PROTOCORE_OP_SEND are enum MEMBERS, and PROTOCORE_ names also arrive via
-    # namespacing structs of static constexpr. The question is "does this symbol exist",
-    # not "is it a macro".
-    # test/ and penetration_testing/ define their own PROTOCORE_ symbols (PROTOCORE_SSH_BENCH,
-    # PROTOCORE_SSH_TEST_HOST_KEY_DER); a doc citing those is not stale. include/ and ports/ hold
-    # the entry header and the ports (PROTOCORE_VENDOR_*, the board profiles' PROTOCORE_HW_*).
+    # Each PROTOCORE_ and protocore_ token in the code of the tree, and not only each macro. PROTOCORE_OK is an enum
+    # member, and a struct of static constexpr can hold a PROTOCORE_ name. The question is whether the name exists.
+    #
+    # The library is in src/, and its entry header is in include/. The ports in ports/ hold PROTOCORE_VENDOR_* and the
+    # PROTOCORE_HW_* of the board profiles. The tests in test/ hold names such as PROTOCORE_SSH_BENCH. The programs in
+    # examples/ hold their variables, such as PROTOCORE_SSH_KEY_PINS of the SSH host example.
     src_blob = "".join(
         read(f)
         for f in sh(
@@ -107,40 +95,34 @@ def main() -> int:
             "test/penetration_testing/*.h",
             "test/penetration_testing/*.c",
             "test/penetration_testing/*.cpp",
+            "examples/*.c",
+            "examples/*.h",
+            "examples/*.ino",
         ).split()
     )
     known_flags = set(re.findall(r"\b(PROTOCORE_[A-Z0-9_]+)\b", src_blob))
     known_funcs = set(re.findall(r"\b(protocore_[a-z0-9_]+)\s*\(", src_blob))
 
-    # Symbol and env checks apply to docs written in the PRESENT tense - those describing
-    # the library as it is now. Two other kinds legitimately name things absent from the
-    # current tree, and checking them produces noise and not findings:
+    # The checks of names and envs read only the docs of the library as it is. Three other kinds of doc can name a
+    # thing that the tree does not have, and these names are not findings:
     #
-    #   forward - ROADMAP.md names PROTOCORE_ENABLE_* flags for features not yet built.
-    #   historical - BUGS.md and AUDIT.md record what happened. An entry citing a
-    #                function since removed, or a test env since merged away, is accurate
-    #                history; "fixing" it would falsify the record.
-    #   illustrative - SYMBOLS.md documents the naming rules. Thus its examples are chosen to
-    #                  SHOW a shape, not to name a real symbol. PROTOCORE_HTTP_PARSER_H is introduced
-    #                  as "a plausible name for ANOTHER library's guard"; making it resolve
-    #                  would defeat the point it is making.
+    #   plan      ROADMAP.md names PROTOCORE_ENABLE_* flags of features to come.
+    #   record    BUGS.md, AUDIT.md, CHANGELOG.md and DELIVERED.md keep a record. A change to a name there would
+    #             make the record false.
+    #   example   SYMBOLS.md gives the rules of the names. Its examples show a shape, and do not name a real symbol.
     #
-    # Dead LINKS are still checked everywhere: a broken link is broken regardless of tense.
+    # The check of the links reads each doc. A link to no file is a defect in each kind of doc.
     NOT_PRESENT_TENSE = {
-        "docs/ROADMAP.md",  # forward-looking
-        "docs/BUGS.md",  # historical
-        "docs/AUDIT.md",  # historical
-        "docs/CHANGELOG.md",  # historical, generated
-        "docs/DELIVERED.md",  # historical
-        "docs/SYMBOLS.md",  # illustrative
+        "docs/ROADMAP.md",  # plan
+        "docs/BUGS.md",  # record
+        "docs/AUDIT.md",  # record
+        "docs/CHANGELOG.md",  # record, from a generator
+        "docs/DELIVERED.md",  # record
+        "docs/SYMBOLS.md",  # example
     }
 
-    # Both the envs and the shared base sections they extend: a doc naming the stack a suite is
-    # built on is naming a native_stack_* entry, which is an env key like any other.
-    #
-    # THE MATRIX IS THE SOURCE, NOT platformio.ini. 892088df stopped rendering the native envs into
-    # the ini. Thus reading it here matched nothing and every env a document named became an unknown
-    # env: 411 of the 602 findings this check reported came from that one lookup.
+    # The envs of test/test_matrix.json, and the shared base sections that they extend. A native_stack_* base section
+    # is a key of the matrix as an env is. The matrix holds the native envs, and platformio.ini does not.
     known_envs = set(re.findall(r'"(native\w*)"\s*:\s*\{', read("test/test_matrix.json")))
 
     bad = []
@@ -163,7 +145,7 @@ def main() -> int:
                 if m.group(1) not in known_funcs:
                     bad.append((f, "unknown function", m.group(1)))
             if strict:
-                # Reported apart so a --strict run says which findings the default scan misses.
+                # A finding of --strict has its own kind. Thus the report shows what the default scan does not read.
                 seen = {m.group(1) for m in FUNC.finditer(text)}
                 for pattern in (FUNC_NO_PARENS, FUNC_BARE):
                     for m in pattern.finditer(text):
@@ -176,8 +158,8 @@ def main() -> int:
 
         for m in SRCPATH.finditer(text):
             p = m.group(1)
-            # `src/main.cpp` in a bench/example README is generic prose about a project
-            # skeleton, not a path into THIS repo. Only check paths with real depth.
+            # In a README of a bench or an example, `src/main.cpp` names a file of a general project, and not a path of
+            # this repository. The check reads only a path with two slashes or more.
             if p.count("/") < 2:
                 continue
             if not os.path.exists(os.path.join(ROOT, p)):
@@ -196,8 +178,8 @@ def main() -> int:
                 print(f"      [{kind}] {what}", file=sys.stderr)
             if len(entries) > len(shown):
                 print(f"      ... and {len(entries) - len(shown)} more, --all prints them", file=sys.stderr)
-        # The listing above is deduplicated per file and this count was not. Thus a reader adding up
-        # the entries never reached the headline number. Both are reported, each named.
+        # The list of each file shows each finding one time. The count of occurrences counts each repeat too. The line
+        # gives the two counts, and names each.
         distinct = sum(len(set(v)) for v in by_file.values())
         print(
             f"\n{distinct} distinct stale citation(s) in {len(by_file)} file(s), {len(bad)} occurrence(s).",

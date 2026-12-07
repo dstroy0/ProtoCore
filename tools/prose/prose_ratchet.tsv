@@ -1425,7 +1425,6 @@ tools/ci_tooling/assets/render_diagrams.sh	12
 tools/ci_tooling/assets/svg_tooltips.py	4
 tools/ci_tooling/check/check_comments.py	9
 tools/ci_tooling/check/check_coverage_xml.py	12
-tools/ci_tooling/check/check_docs.py	35
 tools/ci_tooling/check/check_duplicate_symbols.py	12
 tools/ci_tooling/check/check_examples.py	14
 tools/ci_tooling/check/check_frame_specs.py	8
