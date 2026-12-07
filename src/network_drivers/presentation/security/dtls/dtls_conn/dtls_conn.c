@@ -706,8 +706,8 @@ EMBED_ENUM_BYTE(DtlsRecStep,
 );
 
 // Process one ciphertext (epoch-2) record at dgram[*off], and move *off past a correct record.
-static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
-                                             uint8_t *out, size_t out_cap, size_t *out_len)
+static DtlsRecStep process_ciphertext_record(const uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len,
+                                             size_t *off, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     size_t rlen = ciphertext_record_len(dgram + *off, len - *off, c->cid_negotiated ? c->local_cid_len : 0);
     if (!rlen)
@@ -759,8 +759,8 @@ static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const u
 }
 
 // Process one plaintext (epoch-0) record at dgram[*off], and move *off past a correct record.
-static DtlsRecStep process_plaintext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
-                                            uint8_t *out, size_t out_cap, size_t *out_len)
+static DtlsRecStep process_plaintext_record(const uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len,
+                                            size_t *off, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     DtlsPlaintext pt;
     size_t dtls_record_n = DtlsRecord.plaintext_parse(work, dgram + *off, len - *off, &pt);

@@ -94,17 +94,11 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
     {
         return EMBED_FALSE;
     }
-    size_t user_len = (size_t)length - DNP3_LEN_OVERHEAD;
-    if (user_len > DNP3_MAX_USER_DATA)
-    // forced length into [DNP3_LEN_OVERHEAD, 255] (length is a uint8_t. Thus
-    // 255 is a hard ceiling, not just an untested one). Thus this unsigned
-    // subtraction cannot underflow and user_len = length-DNP3_LEN_OVERHEAD is
-    // confined to [0, 250] = [0, DNP3_MAX_USER_DATA]; the true arm has no
-    // reachable value of length to take it with
-    {
-        return EMBED_FALSE;
-        // DNP3_MAX_USER_DATA given length's uint8_t domain plus the line-76 lower-bound guard
-    }
+    // LEN is a uint8_t, and the check above keeps it at DNP3_LEN_OVERHEAD or more. Thus the subtraction cannot wrap,
+    // and user_len is at most UINT8_MAX - DNP3_LEN_OVERHEAD. The assert proves at build time that this fits
+    // DNP3_MAX_USER_DATA.
+    static_assert(UINT8_MAX - DNP3_LEN_OVERHEAD <= DNP3_MAX_USER_DATA, "a LEN of 255 must fit DNP3_MAX_USER_DATA");
+    const size_t user_len = (size_t)length - DNP3_LEN_OVERHEAD;
 
     uint16_t hcrc = protocore_dnp3_crc(buf, DNP3_HEADER_LEN);
     if ((uint16_t)(buf[DNP3_HEADER_LEN] | (buf[DNP3_HEADER_LEN + 1] << 8)) != hcrc)
