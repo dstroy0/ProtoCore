@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-07 03:36:25
+**Generated:** 2026-12-07 04:47:13
 **Command:** `harness.py run` over 413 native envs
-**Result:** ✅ 7204 passed, 0 failed - 5650s
+**Result:** ✅ 7223 passed, 0 failed - 3903s
 
 ---
 
@@ -244,7 +244,7 @@
 | test_observability      | native_observability        |    23 |   ✅   |        - |
 | test_ocit               | native_ocit_msg             |     9 |   ✅   |        - |
 | test_oidc               | native_oidc_rfc7515         |    28 |   ✅   |        - |
-| test_opcua              | native_opcua                |    25 |   ✅   |        - |
+| test_opcua              | native_opcua                |    31 |   ✅   |        - |
 | test_opcua_client       | native_opcua_client         |    31 |   ✅   |        - |
 | test_openadr            | native_openadr              |     7 |   ✅   |        - |
 | test_http_ota           | native_ota                  |     6 |   ✅   |        - |
@@ -403,9 +403,9 @@
 | test_time_source        | native_time_fallback        |     8 |   ✅   |        - |
 | test_http_clock         | native_http_clock           |     4 |   ✅   |        - |
 | test_tls13_kdf          | native_tls13_kdf            |    13 |   ✅   |        - |
-| test_tls13_msg          | native_tls13_msg            |    24 |   ✅   |        - |
+| test_tls13_msg          | native_tls13_msg            |    34 |   ✅   |        - |
 | test_tls13_rpk          | native_tls13_msg            |     4 |   ✅   |        - |
-| test_tls_conn           | native_tls_conn             |    19 |   ✅   |        - |
+| test_tls_conn           | native_tls_conn             |    22 |   ✅   |        - |
 | test_tls_resumption     | native_tls_resumption       |    10 |   ✅   |        - |
 | test_tls_policy         | native_tls_policy           |    14 |   ✅   |        - |
 | test_tls_record         | native_tls_record           |    16 |   ✅   |        - |
@@ -6756,7 +6756,7 @@
 
 ---
 
-## test_opcua - native_opcua - ✅ 25 passed
+## test_opcua - native_opcua - ✅ 31 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6785,9 +6785,15 @@
 |  20 | `test_read_request_and_response`                |   ✅   | the response carries one DataValue per captured node, in request order                                  |
 |  21 | `test_read_request_is_clamped`                  |   ✅   |                                                                                                         |
 |  22 | `test_browse_request_and_response`              |   ✅   | Part 3 sec 8.30 NodeClass and Part 5 the standard ReferenceType / VariableType NodeIds                  |
-|  23 | `test_write_request_and_response`               |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
-|  24 | `test_resolver_registration`                    |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
-|  25 | `test_qualifiedname_and_localizedtext`          |   ✅   |                                                                                                         |
+|  23 | `test_browse_window_keeps_its_range`            |   ✅   |                                                                                                         |
+|  24 | `test_browse_next_continues_a_long_list`        |   ✅   | the last part freed the point: the same ContinuationPoint is now invalid                                |
+|  25 | `test_browse_keeps_the_requested_bound`         |   ✅   |                                                                                                         |
+|  26 | `test_browse_next_releases_and_refuses_points`  |   ✅   | the release freed the point                                                                             |
+|  27 | `test_browse_without_a_free_point_is_refused`   |   ✅   | a response that does not fit takes no point                                                             |
+|  28 | `test_browse_next_request_short_body`           |   ✅   |                                                                                                         |
+|  29 | `test_write_request_and_response`               |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
+|  30 | `test_resolver_registration`                    |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
+|  31 | `test_qualifiedname_and_localizedtext`          |   ✅   |                                                                                                         |
 
 </details>
 
@@ -8296,7 +8302,7 @@
 |   1 | `test_objects_folder_organizes_the_motion_device_system` |   ✅   |                                                                                                                                                                  |
 |   2 | `test_motion_device_system_components`                   |   ✅   | Opc.Ua.Robotics.NodeSet2.xml types all three FolderType (61), not BaseObjectType (58): MotionDeviceSystemType reaches each by HasComponent to a FolderType node. |
 |   3 | `test_folders_organize_their_members`                    |   ✅   |                                                                                                                                                                  |
-|   4 | `test_motion_device_identity`                            |   ✅   | MotionDeviceType reaches every nameplate leaf by HasProperty (46) to a PropertyType (68) node, per Opc.Ua.Robotics.NodeSet2.xml.                                 |
+|   4 | `test_motion_device_identity`                            |   ✅   | MotionDeviceType reaches each nameplate leaf by HasProperty (46) to a PropertyType (68) node, as Opc.Ua.Robotics.NodeSet2.xml gives it.                          |
 |   5 | `test_parameter_set_values`                              |   ✅   |                                                                                                                                                                  |
 |   6 | `test_axes_folder_follows_the_bound_axis_count`          |   ✅   | widen the machine and the folder widens with it, up to the build's axis cap                                                                                      |
 |   7 | `test_axis_variables_read_their_own_axis`                |   ✅   |                                                                                                                                                                  |
@@ -11536,37 +11542,47 @@
 
 ---
 
-## test_tls13_msg - native_tls13_msg - ✅ 24 passed
+## test_tls13_msg - native_tls13_msg - ✅ 34 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                          | Status | Description                                                                                                   |
-| --: | :------------------------------------------------------------ | :----: | :------------------------------------------------------------------------------------------------------------ |
-|   1 | `test_rfc8448_server_hello_bytes`                             |   ✅   |                                                                                                               |
-|   2 | `test_server_hello_echoes_the_session_id`                     |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
-|   3 | `test_rfc8448_client_hello_parse`                             |   ✅   |                                                                                                               |
-|   4 | `test_malformed_client_hello_is_refused`                      |   ✅   | Wrong handshake type.                                                                                         |
-|   5 | `test_rfc8446_4_4_3_signed_content`                           |   ✅   | sec 4.4.3: "The context string for a client signature is 'TLS 1.3, client CertificateVerify'".                |
-|   6 | `test_cert_verify_signature_round_trip`                       |   ✅   | The signature covers only that content: a different transcript hash does not verify under the same signature. |
-|   7 | `test_rfc8446_4_4_2_certificate_layout`                       |   ✅   | 4 header + 1 context + 3 list length + 3 cert length + 5 cert + 2 extensions.                                 |
-|   8 | `test_rfc8446_4_4_4_finished`                                 |   ✅   |                                                                                                               |
-|   9 | `test_rfc8446_4_4_1_message_hash`                             |   ✅   |                                                                                                               |
-|  10 | `test_rfc8446_4_1_3_hello_retry_request`                      |   ✅   | The builder refuses a cookie wider than a 16-bit extension body can name, and does not truncate it.           |
-|  11 | `test_encrypted_extensions_carries_alpn_and_transport_params` |   ✅   | 4 header + 2 extensions length + (4 + 5) ALPN + (4 + 6) transport params.                                     |
-|  12 | `test_quic_client_hello_extensions`                           |   ✅   | An offer of the x25519 group is not the same as a share for it: this message has no key_share extension.      |
-|  13 | `test_builders_refuse_a_short_buffer`                         |   ✅   | Exactly the message's own length is enough.                                                                   |
-|  14 | `test_rfc8448_server_hello_parse`                             |   ✅   |                                                                                                               |
-|  15 | `test_server_hello_parse_refuses_truncation`                  |   ✅   |                                                                                                               |
-|  16 | `test_hello_retry_request_parses_as_a_server_hello`           |   ✅   |                                                                                                               |
-|  17 | `test_client_hello_round_trips_through_the_server_parser`     |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
-|  18 | `test_client_hello_offers_the_alpn_it_was_given`              |   ✅   |                                                                                                               |
-|  19 | `test_client_hello_echoes_a_cookie`                           |   ✅   |                                                                                                               |
-|  20 | `test_client_hello_refuses_a_short_buffer`                    |   ✅   |                                                                                                               |
-|  21 | `test_dtls_client_hello_carries_the_legacy_cookie`            |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
-|  22 | `test_cert_verify_round_trip`                                 |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
-|  23 | `test_finished_round_trip`                                    |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
-|  24 | `test_flight_parsers_refuse_truncation`                       |   ✅   |                                                                                                               |
+|   # | Test                                                                  | Status | Description                                                                                                   |
+| --: | :-------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------ |
+|   1 | `test_rfc8448_server_hello_bytes`                                     |   ✅   |                                                                                                               |
+|   2 | `test_server_hello_echoes_the_session_id`                             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
+|   3 | `test_rfc8448_client_hello_parse`                                     |   ✅   |                                                                                                               |
+|   4 | `test_malformed_client_hello_is_refused`                              |   ✅   | Wrong handshake type.                                                                                         |
+|   5 | `test_rfc8446_4_4_3_signed_content`                                   |   ✅   | sec 4.4.3: "The context string for a client signature is 'TLS 1.3, client CertificateVerify'".                |
+|   6 | `test_cert_verify_signature_round_trip`                               |   ✅   | The signature covers only that content: a different transcript hash does not verify under the same signature. |
+|   7 | `test_rfc8446_4_4_2_certificate_layout`                               |   ✅   | 4 header + 1 context + 3 list length + 3 cert length + 5 cert + 2 extensions.                                 |
+|   8 | `test_rfc8446_4_4_4_finished`                                         |   ✅   |                                                                                                               |
+|   9 | `test_rfc8446_4_4_1_message_hash`                                     |   ✅   |                                                                                                               |
+|  10 | `test_rfc8446_4_1_3_hello_retry_request`                              |   ✅   | The builder refuses a cookie wider than a 16-bit extension body can name, and does not truncate it.           |
+|  11 | `test_encrypted_extensions_carries_alpn_and_transport_params`         |   ✅   | 4 header + 2 extensions length + (4 + 5) ALPN + (4 + 6) transport params.                                     |
+|  12 | `test_quic_client_hello_extensions`                                   |   ✅   | An offer of the x25519 group is not the same as a share for it: this message has no key_share extension.      |
+|  13 | `test_builders_refuse_a_short_buffer`                                 |   ✅   | Exactly the message's own length is enough.                                                                   |
+|  14 | `test_rfc8448_server_hello_parse`                                     |   ✅   |                                                                                                               |
+|  15 | `test_server_hello_parse_refuses_truncation`                          |   ✅   |                                                                                                               |
+|  16 | `test_server_hello_parse_refuses_a_body_that_ends_in_a_field`         |   ✅   |                                                                                                               |
+|  17 | `test_server_hello_parse_refuses_bad_legacy_fields`                   |   ✅   |                                                                                                               |
+|  18 | `test_server_hello_parse_refuses_an_extension_past_its_block`         |   ✅   |                                                                                                               |
+|  19 | `test_server_hello_parse_refuses_a_bad_key_share`                     |   ✅   |                                                                                                               |
+|  20 | `test_server_hello_parse_refuses_a_bad_cookie`                        |   ✅   |                                                                                                               |
+|  21 | `test_server_hello_parse_reads_the_connection_id`                     |   ✅   |                                                                                                               |
+|  22 | `test_client_hello_parse_refuses_a_body_that_ends_in_a_field`         |   ✅   |                                                                                                               |
+|  23 | `test_client_hello_parse_refuses_extensions_that_do_not_end_the_body` |   ✅   | legacy_session_id of 32 octets, in a body that ends 10 octets into it.                                        |
+|  24 | `test_certificate_parse_refuses_a_body_that_ends_in_a_field`          |   ✅   | A certificate_request_context longer than the body, and a first CertificateEntry of length 0.                 |
+|  25 | `test_cert_verify_parse_refuses_a_bad_signature_length`               |   ✅   | SignatureScheme ed25519 (0x0807), and a signature of 3 octets.                                                |
+|  26 | `test_hello_retry_request_parses_as_a_server_hello`                   |   ✅   |                                                                                                               |
+|  27 | `test_client_hello_round_trips_through_the_server_parser`             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
+|  28 | `test_client_hello_offers_the_alpn_it_was_given`                      |   ✅   |                                                                                                               |
+|  29 | `test_client_hello_echoes_a_cookie`                                   |   ✅   |                                                                                                               |
+|  30 | `test_client_hello_refuses_a_short_buffer`                            |   ✅   |                                                                                                               |
+|  31 | `test_dtls_client_hello_carries_the_legacy_cookie`                    |   ✅   | The same bytes read as TLS are one field out of step.                                                         |
+|  32 | `test_cert_verify_round_trip`                                         |   ✅   | What the parser handed back verifies over the sec 4.4.3 content.                                              |
+|  33 | `test_finished_round_trip`                                            |   ✅   | The parser refuses a body that is not exactly Hash.length, and the wrong msg_type too.                        |
+|  34 | `test_flight_parsers_refuse_truncation`                               |   ✅   |                                                                                                               |
 
 </details>
 
@@ -11588,7 +11604,7 @@
 
 ---
 
-## test_tls_conn - native_tls_conn - ✅ 19 passed
+## test_tls_conn - native_tls_conn - ✅ 22 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11614,6 +11630,9 @@
 |  17 | `test_a_chain_to_another_anchor_is_refused`                       |   ✅   |                                                                              |
 |  18 | `test_a_certificate_outside_its_validity_is_refused`              |   ✅   |                                                                              |
 |  19 | `test_a_certificate_signed_by_the_wrong_key_is_refused`           |   ✅   |                                                                              |
+|  20 | `test_the_server_selects_a_protocol_that_the_client_offers`       |   ✅   |                                                                              |
+|  21 | `test_no_shared_protocol_is_no_application_protocol`              |   ✅   | The ClientHello is one record.                                               |
+|  22 | `test_a_server_without_alpn_ignores_the_offer`                    |   ✅   |                                                                              |
 
 </details>
 
@@ -12107,14 +12126,14 @@
 |   1 | `test_objects_folder_organizes_the_machine_tool` |   ✅   | an unnamed machine still browses, under the type's own name                                                                                                                                    |
 |   2 | `test_machine_tool_components`                   |   ✅   | Identification is an add-in (Part 3), and Machinery and MachineTool both attach it as an add-in; the other three are components.                                                               |
 |   3 | `test_identification_variables`                  |   ✅   | and each one reads back the bound value, in the type OPC UA carries it as                                                                                                                      |
-|   4 | `test_monitoring_sub_objects`                    |   ✅   | Monitoring/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)                                                                                                                     |
+|   4 | `test_monitoring_sub_objects`                    |   ✅   | `Monitoring`/MachineTool: OperationMode (Int32) and PowerOnDuration (Double)                                                                                                                   |
 |   5 | `test_axes_expose_one_position_each`             |   ✅   |                                                                                                                                                                                                |
 |   6 | `test_production_and_notification`               |   ✅   | ProductionType has two Objects, and not two values: ActiveProgram is a ProductionActiveProgramType whose Name carries the program, and the part counter is Statistics/PartsProducedInLifetime. |
 |   7 | `test_null_strings_read_as_empty`                |   ✅   |                                                                                                                                                                                                |
 |   8 | `test_reads_outside_the_model_are_refused`       |   ✅   | a leaf Variable has no children, and an unknown node is not in the model                                                                                                                       |
 |   9 | `test_nothing_is_served_before_bind`             |   ✅   |                                                                                                                                                                                                |
 |  10 | `test_browse_respects_the_reference_cap`         |   ✅   |                                                                                                                                                                                                |
-|  11 | `test_every_reference_resolves`                  |   ✅   | 6 Identification + 2 Monitoring/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22                                                                              |
+|  11 | `test_every_reference_resolves`                  |   ✅   | 6 Identification + 2 `Monitoring`/MachineTool + 4 Channel + 3 Spindle + 3 axes + 2 Production + 2 Notification = 22                                                                            |
 
 </details>
 
