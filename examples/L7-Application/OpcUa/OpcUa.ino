@@ -11,9 +11,28 @@
  * ActivateSession), the Read service, the Browse service, and CloseSession /
  * CloseSecureChannel. Thus a client (UaExpert, open62541, Python asyncua, ...)
  * completes the handshake, opens a secure channel, activates a session, browses the
- * Objects folder, and reads node values, all via registered resolvers.
+ * Objects folder, and reads node values, all via registered resolvers. Namespace 1 holds
+ * these variables, the same as the host twin in examples/host/OpcUa:
  *
- *   listen(4840, ProtoConn::PROTO_OPCUA)  -> HEL/ACK, OPN, CreateSession, ActivateSession, Read, Browse, Close
+ *   ns=1;i=1    Uptime        UInt32, read-only
+ *   ns=1;i=2    FreeHeap      UInt32, read-only
+ *   ns=1;i=3    Temperature   Double, read-only
+ *   ns=1;i=10   Setpoint      UInt32, writable
+ *   ns=1;i=20   BoolValue     Boolean, writable
+ *   ns=1;i=21   Int32Value    Int32, writable
+ *   ns=1;i=22   UInt32Value   UInt32, writable
+ *   ns=1;i=23   Int64Value    Int64, writable
+ *   ns=1;i=24   UInt64Value   UInt64, writable
+ *   ns=1;i=25   FloatValue    Float, writable
+ *   ns=1;i=26   DoubleValue   Double, writable
+ *   ns=1;i=27   StringValue   String of 31 octets at most, writable
+ *
+ * A Write of the wrong type gets BadTypeMismatch. A String past 31 octets gets BadOutOfRange,
+ * and the old value stays. A Browse of a list longer than one BrowseResult holds gives a
+ * ContinuationPoint, and BrowseNext gives the rest.
+ *
+ *   listen(4840, ProtoConn::PROTO_OPCUA)  -> HEL/ACK, OPN, CreateSession, ActivateSession,
+ *                                            Read, Write, Browse, BrowseNext, Close
  *
  * The HTTP server on :80 runs alongside, sharing the same connection pool and
  * event loop - OPC UA is just another protocol on its own port.
@@ -27,17 +46,60 @@
 
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
 
 
-static uint32_t setpoint = 100; // a writable variable, exposed at ns=1;i=10
+// The octets of StringValue, without its terminator.
+#define OPCUA_STRING_MAX 31u
+
+// The first id and the count of the typed variables, one of each scalar type of the codec.
+#define OPCUA_TYPED_FIRST 20u
+#define OPCUA_TYPED_COUNT 8u
+
+// One variable of namespace 1: its id and its browse name.
+struct OpcUaSketchVariable
+{
+    uint32_t id;
+    const char *name;
+};
+
+// The variables, in the order of Browse.
+static const OpcUaSketchVariable VARIABLES[] = {
+    {1u, "Uptime"},       {2u, "FreeHeap"},    {3u, "Temperature"},  {10u, "Setpoint"},
+    {20u, "BoolValue"},   {21u, "Int32Value"}, {22u, "UInt32Value"}, {23u, "Int64Value"},
+    {24u, "UInt64Value"}, {25u, "FloatValue"}, {26u, "DoubleValue"}, {27u, "StringValue"},
+};
+static const uint32_t VARIABLE_COUNT = sizeof(VARIABLES) / sizeof(VARIABLES[0]);
+
+// The type of each typed variable, by id - OPCUA_TYPED_FIRST.
+static const OpcUaVariantType TYPED[OPCUA_TYPED_COUNT] = {
+    OPCUA_VAR_BOOL,   OPCUA_VAR_INT32, OPCUA_VAR_UINT32, OPCUA_VAR_INT64,
+    OPCUA_VAR_UINT64, OPCUA_VAR_FLOAT, OPCUA_VAR_DOUBLE, OPCUA_VAR_STRING};
+
+static uint32_t setpoint = 100;              // a writable variable, exposed at ns=1;i=10
+static OpcUaVariant typed[OPCUA_TYPED_COUNT]; // ns=1;i=20 to i=27, one of each scalar type
+static char text[OPCUA_STRING_MAX + 1u];      // the octets of StringValue
+
+// The first values of the typed variables.
+static void values_init()
+{
+    for (uint32_t k = 0; k < OPCUA_TYPED_COUNT; k++)
+    {
+        typed[k].type = TYPED[k];
+    }
+    text[0] = 'x';
+    typed[OPCUA_TYPED_COUNT - 1u].str = text;
+    typed[OPCUA_TYPED_COUNT - 1u].str_len = 1;
+}
 
 // Read resolver: map a tiny address space (namespace 1) onto live values. A client
-// Reads node ns=1;i=1 (uptime), i=2 (free heap), i=3 (a Double) or i=10 (the writable
-// setpoint). Return false for anything else and the server answers BadNodeIdUnknown.
+// Reads node ns=1;i=1 (uptime), i=2 (free heap), i=3 (a Double), i=10 (the writable
+// setpoint) or i=20..27 (one writable variable of each scalar type). Return false for
+// anything else and the server answers BadNodeIdUnknown.
 static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaVariant *out)
 {
     if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
@@ -63,45 +125,90 @@ static bool protocore_opcua_read(uint16_t ns, uint32_t id, uint32_t attribute, O
         out->u32 = setpoint;
         return true;
     default:
-        return false;
+        break;
     }
+    if (id >= OPCUA_TYPED_FIRST && id < OPCUA_TYPED_FIRST + OPCUA_TYPED_COUNT)
+    {
+        *out = typed[id - OPCUA_TYPED_FIRST];
+        return true;
+    }
+    return false;
 }
 
-// Write resolver: only ns=1;i=10 (the setpoint) is writable. Returns a StatusCode -
-// Good (0) on success, or a Bad code the client surfaces as the write result.
+// Write resolver: the setpoint and the typed variables take a value of their own type.
+// Returns a StatusCode - Good (0) on success, or a Bad code the client surfaces as the
+// write result. A String past OPCUA_STRING_MAX octets fails and changes nothing.
 static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const OpcUaVariant *value)
 {
-    if (ns == 1 && id == 10 && attribute == OPCUA_ATTR_VALUE && value->type == OPCUA_VAR_UINT32)
+    if (ns != 1 || attribute != OPCUA_ATTR_VALUE)
     {
-        setpoint = value->u32;
-        return 0; // Good
+        return OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
     }
-    return (ns == 1 && id == 10) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+    if (id == 10)
+    {
+        if (value->type != OPCUA_VAR_UINT32)
+        {
+            return OPCUA_STATUS_BAD_TYPE_MISMATCH;
+        }
+        setpoint = value->u32;
+        return OPCUA_STATUS_GOOD;
+    }
+    if (id < OPCUA_TYPED_FIRST || id >= OPCUA_TYPED_FIRST + OPCUA_TYPED_COUNT)
+    {
+        // Uptime, FreeHeap and Temperature are read-only. Each other id names no variable.
+        return (id >= 1 && id <= 3) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+    }
+    OpcUaVariant *held = &typed[id - OPCUA_TYPED_FIRST];
+    if (value->type != held->type)
+    {
+        return OPCUA_STATUS_BAD_TYPE_MISMATCH;
+    }
+    if (value->type != OPCUA_VAR_STRING)
+    {
+        *held = *value;
+        return OPCUA_STATUS_GOOD;
+    }
+    // The decoded String points into the receive buffer. Thus the sketch keeps a copy of its own.
+    if (value->str_len > (int32_t)OPCUA_STRING_MAX)
+    {
+        return OPCUA_STATUS_BAD_OUT_OF_RANGE;
+    }
+    // A null String (length -1) and an empty one both keep no octets.
+    const size_t len = (value->str_len > 0) ? (size_t)value->str_len : 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = value->str, .bytes = len);
+    text[len] = '\0';
+    held->str = text;
+    held->str_len = value->str_len;
+    return OPCUA_STATUS_GOOD;
 }
 
-// Browse resolver: the standard Objects folder (ns=0;i=85) organizes our three
-// variables (ns=1;i=1..3). Browsing anything else is BadNodeIdUnknown.
-static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+// Browse resolver: the standard Objects folder (ns=0;i=85) organizes each variable of
+// namespace 1. The server asks for one window of the list at a time, and the resolver
+// fills the entries of that window. Browsing anything else is BadNodeIdUnknown.
+static int32_t protocore_opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85) // i=85 == Objects folder
     {
         return -1;
     }
-    static const char *names[3] = {"Uptime", "FreeHeap", "Temperature"};
-    int32_t n = 0;
-    for (uint32_t i = 0; i < 3 && (uint32_t)n < max; i++, n++)
+    for (uint32_t i = 0; i < VARIABLE_COUNT; i++)
     {
-        out[n].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-        out[n].is_forward = true;
-        out[n].target_ns = 1;
-        out[n].target_id = i + 1;
-        out[n].browse_name_ns = 1;
-        out[n].browse_name = names[i];
-        out[n].display_name = names[i];
-        out[n].node_class = OPCUA_NODECLASS_VARIABLE;
-        out[n].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+        OpcUaReference *out = protocore_opcua_browse_entry(window, i);
+        if (!out)
+        {
+            continue;
+        }
+        out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+        out->is_forward = true;
+        out->target_ns = 1;
+        out->target_id = VARIABLES[i].id;
+        out->browse_name_ns = 1;
+        out->browse_name = VARIABLES[i].name;
+        out->display_name = VARIABLES[i].name;
+        out->node_class = OPCUA_NODECLASS_VARIABLE;
+        out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return n;
+    return (int32_t)VARIABLE_COUNT;
 }
 
 void setup()
@@ -119,8 +226,9 @@ void setup()
 
     on_http("/", HTTP_GET,
               [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "OPC UA on :4840"); });
-    protocore_opcua_set_read_handler(protocore_opcua_read);     // serve Reads for ns=1;i=1..3,10
-    protocore_opcua_set_write_handler(protocore_opcua_write);   // accept Writes to ns=1;i=10 (the setpoint)
+    values_init();
+    protocore_opcua_set_read_handler(protocore_opcua_read);     // serve Reads for ns=1;i=1..3,10,20..27
+    protocore_opcua_set_write_handler(protocore_opcua_write);   // accept Writes to ns=1;i=10,20..27
     protocore_opcua_set_browse_handler(protocore_opcua_browse); // list those under the Objects folder
     listen(4840, PROTO_OPCUA);  // OPC UA Binary endpoint - before begin() (it activates listeners)
     begin_http(80, NULL);

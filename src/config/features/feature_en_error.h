@@ -1833,15 +1833,19 @@ static_assert((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS, "PROTO_MAX_HANDLERS must
 #ifndef PROTOCORE_OPCUA_REF_MAX
 #define PROTOCORE_OPCUA_REF_MAX 8 ///< max references returned per browsed node.
 #endif
+#ifndef PROTOCORE_OPCUA_BROWSE_POINTS
+#define PROTOCORE_OPCUA_BROWSE_POINTS 4 ///< ContinuationPoints of a Session (OPC UA Part 4 sec 5.8.2).
+#endif
+#if PROTOCORE_OPCUA_BROWSE_POINTS < 1
+#error "ProtoCore: PROTOCORE_OPCUA_BROWSE_POINTS must be >= 1 (OPC UA Part 4 sec 5.8.2: one per Session at least)"
+#endif
+#if PROTOCORE_OPCUA_REF_MAX < 1
+#error "ProtoCore: PROTOCORE_OPCUA_REF_MAX must be >= 1 (each BrowseResult of a long list holds a reference)"
+#endif
 #ifndef PROTOCORE_OPCUA_WRITE_MAX
 #define PROTOCORE_OPCUA_WRITE_MAX 8 ///< max NodesToWrite handled per WriteRequest.
 #endif
 
-// An Axes Browse returns one reference per axis. Thus the axis count must fit a single Browse response.
-#if PROTOCORE_ENABLE_ROBOTICS && (PROTOCORE_ROBOTICS_AXES > PROTOCORE_OPCUA_REF_MAX)
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ROBOTICS_AXES must be <= PROTOCORE_OPCUA_REF_MAX (an Axes Browse returns one reference per axis)"
-#endif
 // Advertised server identity (endpoint descriptions), overridable per deployment; the app may
 // also set these at runtime via protocore_opcua_set_endpoint_url() / the OpcUaServerInfo it passes.
 #ifndef PROTOCORE_OPCUA_DEFAULT_ENDPOINT

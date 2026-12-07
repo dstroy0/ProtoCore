@@ -955,7 +955,7 @@ void test_read_request_is_clamped(void)
 
 // Part 4 sec 5.8.2: a BrowseRequest carries a View, a RequestedMaxReferencesPerNode and the
 // NodesToBrowse array of BrowseDescription. The response holds one BrowseResult per browsed node.
-static size_t build_browse_request(int32_t count)
+static size_t build_browse_request(uint16_t first_id, int32_t count, uint32_t requested_max)
 {
     start("MSG");
     put_u32(1);
@@ -966,15 +966,15 @@ static size_t build_browse_request(int32_t count)
     put_request_header(88);
     put_u8(0x00); // ViewDescription.ViewId: Two Byte NodeId i=0
     put_u8(0x00);
-    put_u64(0);  // View.Timestamp
-    put_u32(0);  // View.ViewVersion
-    put_u32(10); // RequestedMaxReferencesPerNode
+    put_u64(0);             // View.Timestamp
+    put_u32(0);             // View.ViewVersion
+    put_u32(requested_max); // RequestedMaxReferencesPerNode
     put_u32((uint32_t)count);
     for (int32_t i = 0; i < count; i++)
     {
-        put_nodeid(0, (uint16_t)(85 + i)); // BrowseDescription.NodeId
-        put_u32(0);                        // BrowseDirection
-        put_u8(0x00);                      // ReferenceTypeId: Two Byte NodeId i=0
+        put_nodeid(0, (uint16_t)(first_id + i)); // BrowseDescription.NodeId
+        put_u32(0);                              // BrowseDirection
+        put_u8(0x00);                            // ReferenceTypeId: Two Byte NodeId i=0
         put_u8(0x00);
         put_u8(0x01); // IncludeSubtypes
         put_u32(0);   // NodeClassMask
@@ -983,23 +983,167 @@ static size_t build_browse_request(int32_t count)
     return finish();
 }
 
-static int32_t browse_handler(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+// Part 4 sec 5.8.3: a BrowseNextRequest carries ReleaseContinuationPoints and the ContinuationPoints array of
+// ByteString. A token of 0 here puts a ContinuationPoint of @p odd_length octets in that place.
+static size_t build_browse_next_request(embed_bool release, const uint32_t *tokens, int32_t count, int32_t odd_length)
+{
+    start("MSG");
+    put_u32(1);
+    put_u32(2);
+    put_u32(3);
+    put_u32(5);
+    put_nodeid(0, OPCUA_ID_BROWSE_NEXT_REQ);
+    put_request_header(89);
+    put_u8((uint8_t)release); // ReleaseContinuationPoints
+    put_u32((uint32_t)count);
+    for (int32_t i = 0; i < count; i++)
+    {
+        if (tokens[i] != 0u)
+        {
+            put_u32(4u);
+            put_u32(tokens[i]);
+            continue;
+        }
+        put_u32((uint32_t)odd_length);
+        for (int32_t k = 0; k < odd_length; k++)
+        {
+            put_u8(0x5A);
+        }
+    }
+    return finish();
+}
+
+// The node ids of the test address space: node 85 has one reference, and node BIG_NODE has BIG_COUNT of them. The
+// BIG_COUNT is past PROTOCORE_OPCUA_REF_MAX, and thus one BrowseResult cannot hold the list.
+#define BIG_NODE 90u
+#define BIG_COUNT (PROTOCORE_OPCUA_REF_MAX + 4u)
+#define BIG_TARGET 1000u
+
+static void fill_reference(OpcUaReference *entry, uint32_t target_id)
+{
+    entry->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+    entry->is_forward = EMBED_TRUE;
+    entry->target_ns = 1;
+    entry->target_id = target_id;
+    entry->browse_name_ns = 1;
+    entry->browse_name = "Temperature";
+    entry->display_name = "Temperature";
+    entry->node_class = OPCUA_NODECLASS_VARIABLE;
+    entry->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+}
+
+// The calls that the server makes to browse_handler: the first index and the capacity of each window.
+static uint32_t g_window_first[16];
+static uint32_t g_window_capacity[16];
+static uint32_t g_window_calls;
+
+static int32_t browse_handler(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     (void)ns;
-    if (id != 85 || max < 1)
+    if (g_window_calls < 16u)
+    {
+        g_window_first[g_window_calls] = window->first;
+        g_window_capacity[g_window_calls] = window->capacity;
+    }
+    g_window_calls++;
+    uint32_t count = 0;
+    if (id == 85u)
+    {
+        count = 1u;
+    }
+    else if (id >= BIG_NODE && id < BIG_NODE + PROTOCORE_OPCUA_BROWSE_MAX)
+    {
+        count = BIG_COUNT;
+    }
+    else
     {
         return -1; // an unknown node
     }
-    out[0].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-    out[0].is_forward = EMBED_TRUE;
-    out[0].target_ns = 1;
-    out[0].target_id = 1000;
-    out[0].browse_name_ns = 1;
-    out[0].browse_name = "Temperature";
-    out[0].display_name = "Temperature";
-    out[0].node_class = OPCUA_NODECLASS_VARIABLE;
-    out[0].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
-    return 1;
+    for (uint32_t index = 0; index < count; index++)
+    {
+        OpcUaReference *const entry = protocore_opcua_browse_entry(window, index);
+        if (entry)
+        {
+            fill_reference(entry, BIG_TARGET + index);
+        }
+    }
+    return (int32_t)count;
+}
+
+// One decoded BrowseResult: its status, its ContinuationPoint, and the target ids of its references.
+typedef struct
+{
+    uint32_t status;
+    int32_t point_length; // -1 for a null ContinuationPoint
+    uint32_t token;
+    int32_t count;
+    uint32_t target[PROTOCORE_OPCUA_REF_MAX];
+} SeenResult;
+
+// Decodes the Results of a BrowseResponse or a BrowseNextResponse into @p seen, and gives their count.
+static int32_t read_browse_results(const uint8_t *out, size_t n, SeenResult *seen, int32_t room)
+{
+    UaReader r = {out + 24, n - 24, 0, EMBED_FALSE};
+    UaNodeId type_id;
+    TEST_ASSERT_TRUE(protocore_ua_r_nodeid(&r, &type_id));
+    (void)protocore_ua_r_u64(&r); // ResponseHeader.Timestamp
+    (void)protocore_ua_r_u32(&r); // RequestHandle
+    (void)protocore_ua_r_u32(&r); // ServiceResult
+    (void)protocore_ua_r_u8(&r);  // ServiceDiagnostics
+    (void)protocore_ua_r_i32(&r); // StringTable
+    UaNodeId additional;
+    TEST_ASSERT_TRUE(protocore_ua_r_nodeid(&r, &additional));
+    (void)protocore_ua_r_u8(&r); // AdditionalHeader encoding byte
+    const int32_t results = protocore_ua_r_i32(&r);
+    TEST_ASSERT_TRUE(results <= room);
+    for (int32_t i = 0; i < results; i++)
+    {
+        SeenResult *const s = &seen[i];
+        s->status = protocore_ua_r_u32(&r);
+        s->point_length = protocore_ua_r_i32(&r);
+        s->token = 0u;
+        if (s->point_length == 4)
+        {
+            s->token = protocore_ua_r_u32(&r);
+        }
+        else
+        {
+            TEST_ASSERT_EQUAL_INT32(-1, s->point_length);
+        }
+        s->count = protocore_ua_r_i32(&r);
+        TEST_ASSERT_TRUE(s->count <= (int32_t)PROTOCORE_OPCUA_REF_MAX);
+        for (int32_t k = 0; k < s->count; k++)
+        {
+            UaNodeId ref_type;
+            UaNodeId target;
+            UaNodeId type_def;
+            char text[32];
+            int32_t text_length = 0;
+            TEST_ASSERT_TRUE(protocore_ua_r_nodeid(&r, &ref_type));
+            (void)protocore_ua_r_bool(&r); // IsForward
+            TEST_ASSERT_TRUE(protocore_ua_r_nodeid(&r, &target));
+            s->target[k] = target.id;
+            (void)protocore_ua_r_u16(&r); // BrowseName namespace
+            TEST_ASSERT_TRUE(protocore_ua_r_string(&r, text, sizeof(text), &text_length));
+            TEST_ASSERT_EQUAL_HEX8(0x02, protocore_ua_r_u8(&r)); // DisplayName: the text only
+            TEST_ASSERT_TRUE(protocore_ua_r_string(&r, text, sizeof(text), &text_length));
+            (void)protocore_ua_r_u32(&r); // NodeClass
+            TEST_ASSERT_TRUE(protocore_ua_r_nodeid(&r, &type_def));
+        }
+    }
+    TEST_ASSERT_EQUAL_INT32(0, protocore_ua_r_i32(&r)); // DiagnosticInfos
+    TEST_ASSERT_FALSE(r.err);
+    TEST_ASSERT_EQUAL_UINT((unsigned)(n - 24), (unsigned)r.off);
+    return results;
+}
+
+static void check_targets(const SeenResult *seen, uint32_t first, int32_t count)
+{
+    TEST_ASSERT_EQUAL_INT32(count, seen->count);
+    for (int32_t k = 0; k < count; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT32(BIG_TARGET + first + (uint32_t)k, seen->target[k]);
+    }
 }
 
 void test_browse_request_and_response(void)
@@ -1012,23 +1156,226 @@ void test_browse_request_and_response(void)
     TEST_ASSERT_EQUAL_INT(58, OPCUA_TYPEDEF_BASE_OBJECT);
     TEST_ASSERT_EQUAL_INT(63, OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
 
-    size_t n = build_browse_request(2);
+    size_t n = build_browse_request(85, 2, 10);
     OpcUaBrowseRequest req;
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
     TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_REQ, req.msg.type_id);
     TEST_ASSERT_EQUAL_UINT32(2u, req.total);
+    TEST_ASSERT_EQUAL_UINT32(10u, req.requested_max);
     TEST_ASSERT_EQUAL_UINT32(85u, req.items[0].id);
     TEST_ASSERT_EQUAL_UINT32(86u, req.items[1].id);
 
+    OpcUaBrowsePoints points = {0};
     uint8_t out[1024];
-    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, 11, 0, out, sizeof(out));
+    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 11, 0, out, sizeof(out));
     check_msg_response(out, rn, &req.msg, 11, OPCUA_ID_BROWSE_RESP, OPCUA_STATUS_GOOD);
+    SeenResult seen[PROTOCORE_OPCUA_BROWSE_MAX];
+    TEST_ASSERT_EQUAL_INT32(2, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
+    check_targets(&seen[0], 0, 1);
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NODE_ID_UNKNOWN, seen[1].status);
+    TEST_ASSERT_EQUAL_INT32(0, seen[1].count);
 
     // a null handler still produces a well-formed response
-    rn = protocore_opcua_build_browse_response(&req, NULL, 12, 0, out, sizeof(out));
+    rn = protocore_opcua_build_browse_response(&req, NULL, &points, 12, 0, out, sizeof(out));
     check_msg_response(out, rn, &req.msg, 12, OPCUA_ID_BROWSE_RESP, OPCUA_STATUS_GOOD);
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_opcua_build_browse_response(&req, browse_handler, 1, 0, out, 24));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_opcua_build_browse_response(&req, browse_handler, &points, 1, 0, out, 24));
+}
+
+// The window of a Browse handler keeps the references from its first index, and at most its capacity of them.
+void test_browse_window_keeps_its_range(void)
+{
+    OpcUaReference entries[3];
+    const OpcUaBrowseWindow window = {entries, 2u, 3u};
+    TEST_ASSERT_NULL(protocore_opcua_browse_entry(&window, 0u));
+    TEST_ASSERT_NULL(protocore_opcua_browse_entry(&window, 1u));
+    TEST_ASSERT_EQUAL_PTR(&entries[0], protocore_opcua_browse_entry(&window, 2u));
+    TEST_ASSERT_EQUAL_PTR(&entries[2], protocore_opcua_browse_entry(&window, 4u));
+    TEST_ASSERT_NULL(protocore_opcua_browse_entry(&window, 5u));
+    const OpcUaBrowseWindow empty = {entries, 0u, 0u};
+    TEST_ASSERT_NULL(protocore_opcua_browse_entry(&empty, 0u));
+}
+
+// Part 4 sec 5.8.2 and 5.8.3: a node with more references than one BrowseResult holds gets a ContinuationPoint, and
+// BrowseNext gives the next references from it. The last part carries a null ContinuationPoint, and the server frees
+// the point.
+void test_browse_next_continues_a_long_list(void)
+{
+    OpcUaBrowsePoints points = {0};
+    g_window_calls = 0;
+    size_t n = build_browse_request(BIG_NODE, 1, 0); // 0: the client sets no bound
+    OpcUaBrowseRequest req;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+    uint8_t out[2048];
+    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 20, 0, out, sizeof(out));
+    check_msg_response(out, rn, &req.msg, 20, OPCUA_ID_BROWSE_RESP, OPCUA_STATUS_GOOD);
+    SeenResult seen[PROTOCORE_OPCUA_BROWSE_MAX];
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);
+    TEST_ASSERT_NOT_EQUAL(0u, seen[0].token);
+    check_targets(&seen[0], 0, (int32_t)PROTOCORE_OPCUA_REF_MAX);
+    TEST_ASSERT_EQUAL_UINT32(0u, g_window_first[0]);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_capacity[0]);
+
+    const uint32_t token = seen[0].token;
+    n = build_browse_next_request(EMBED_FALSE, &token, 1, 0);
+    OpcUaBrowseNextRequest next;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_NEXT_REQ, next.msg.type_id);
+    TEST_ASSERT_FALSE(next.release);
+    TEST_ASSERT_EQUAL_UINT32(1u, next.count);
+    TEST_ASSERT_EQUAL_UINT32(token, next.token[0]);
+    rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 21, 0, out, sizeof(out));
+    check_msg_response(out, rn, &next.msg, 21, OPCUA_ID_BROWSE_NEXT_RESP, OPCUA_STATUS_GOOD);
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
+    check_targets(&seen[0], PROTOCORE_OPCUA_REF_MAX, (int32_t)(BIG_COUNT - PROTOCORE_OPCUA_REF_MAX));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_REF_MAX, g_window_first[1]);
+
+    // the last part freed the point: the same ContinuationPoint is now invalid
+    rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 22, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
+}
+
+// Part 4 sec 5.8.2: RequestedMaxReferencesPerNode bounds each BrowseResult. Each part of the list then holds that many
+// references at most, and each part but the last carries a new ContinuationPoint.
+void test_browse_keeps_the_requested_bound(void)
+{
+    OpcUaBrowsePoints points = {0};
+    size_t n = build_browse_request(BIG_NODE, 1, 5);
+    OpcUaBrowseRequest req;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+    uint8_t out[2048];
+    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 30, 0, out, sizeof(out));
+    SeenResult seen[PROTOCORE_OPCUA_BROWSE_MAX];
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    check_targets(&seen[0], 0, 5);
+    uint32_t sent = 5u;
+    uint32_t token = seen[0].token;
+    while (sent < BIG_COUNT)
+    {
+        TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);
+        TEST_ASSERT_NOT_EQUAL(0u, token);
+        n = build_browse_next_request(EMBED_FALSE, &token, 1, 0);
+        OpcUaBrowseNextRequest next;
+        TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
+        rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 31, 0, out, sizeof(out));
+        TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+        TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+        int32_t part = 5;
+        if (BIG_COUNT - sent < 5u)
+        {
+            part = (int32_t)(BIG_COUNT - sent);
+        }
+        check_targets(&seen[0], sent, part);
+        TEST_ASSERT_TRUE(seen[0].token != token);
+        token = seen[0].token;
+        sent += (uint32_t)part;
+    }
+    TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
+}
+
+// Part 4 sec 5.8.3: BrowseNext with ReleaseContinuationPoints frees each point and sends no references. A point that
+// the server does not hold, or a ContinuationPoint of another length than the server sends, gets
+// Bad_ContinuationPointInvalid.
+void test_browse_next_releases_and_refuses_points(void)
+{
+    OpcUaBrowsePoints points = {0};
+    size_t n = build_browse_request(BIG_NODE, 1, 0);
+    OpcUaBrowseRequest req;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+    uint8_t out[2048];
+    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 40, 0, out, sizeof(out));
+    SeenResult seen[PROTOCORE_OPCUA_BROWSE_MAX];
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    const uint32_t tokens[3] = {seen[0].token, seen[0].token + 1u, 0u};
+
+    n = build_browse_next_request(EMBED_TRUE, tokens, 3, 3);
+    OpcUaBrowseNextRequest next;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
+    TEST_ASSERT_TRUE(next.release);
+    TEST_ASSERT_EQUAL_UINT32(0u, next.token[2]);
+    rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 41, 0, out, sizeof(out));
+    check_msg_response(out, rn, &next.msg, 41, OPCUA_ID_BROWSE_NEXT_RESP, OPCUA_STATUS_GOOD);
+    TEST_ASSERT_EQUAL_INT32(3, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
+    TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[1].status);
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[2].status);
+
+    // the release freed the point
+    n = build_browse_next_request(EMBED_FALSE, tokens, 1, 0);
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
+    rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 42, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);
+}
+
+// Part 4 sec 5.8.2: a long list with no free point gets Bad_NoContinuationPoints. A ContinuationPoint that the server
+// cannot send keeps no point in use.
+void test_browse_without_a_free_point_is_refused(void)
+{
+    OpcUaBrowsePoints points = {0};
+    SeenResult seen[PROTOCORE_OPCUA_BROWSE_MAX];
+    uint8_t out[2048];
+    OpcUaBrowseRequest req;
+    for (uint32_t k = 0; k < PROTOCORE_OPCUA_BROWSE_POINTS; k++)
+    {
+        size_t n = build_browse_request(BIG_NODE, 1, 0);
+        TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+        size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 50, 0, out, sizeof(out));
+        TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+        TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+        TEST_ASSERT_EQUAL_INT32(4, seen[0].point_length);
+    }
+    size_t n = build_browse_request(BIG_NODE, 1, 0);
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+    size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 51, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);
+    TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
+    TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
+
+    // a response that does not fit takes no point
+    OpcUaBrowsePoints fresh = {0};
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_opcua_build_browse_response(&req, browse_handler, &fresh, 52, 0, out, 64));
+    for (uint32_t k = 0; k < PROTOCORE_OPCUA_BROWSE_POINTS; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT32(0u, fresh.point[k].token);
+    }
+
+    // a server with no table of points refuses the long list, and still answers the short one
+    rn = protocore_opcua_build_browse_response(&req, browse_handler, NULL, 53, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);
+    n = build_browse_request(85, 1, 0);
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
+    rn = protocore_opcua_build_browse_response(&req, browse_handler, NULL, 54, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
+    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
+    check_targets(&seen[0], 0, 1);
+}
+
+// A BrowseNextRequest whose body ends inside a field does not parse.
+void test_browse_next_request_short_body(void)
+{
+    const uint32_t token = 7u;
+    const size_t n = build_browse_next_request(EMBED_FALSE, &token, 1, 0);
+    OpcUaBrowseNextRequest next;
+    TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
+    for (size_t cut = n - 1u; cut > n - 9u; cut--)
+    {
+        g_msg[4] = (uint8_t)cut;
+        g_msg[5] = (uint8_t)(cut >> 8);
+        TEST_ASSERT_FALSE(protocore_opcua_parse_browse_next(g_msg, cut, &next));
+    }
 }
 
 // Part 4 sec 5.10.4: a WriteRequest carries NodesToWrite of WriteValue (NodeId, AttributeId,

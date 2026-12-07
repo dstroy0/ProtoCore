@@ -2165,7 +2165,7 @@
 #define PROTOCORE_ROBOTICS_NS 1
 #endif
 
-/** @brief Number of Axes the robotics MotionDevice exposes (default 6; must fit PROTOCORE_OPCUA_REF_MAX). */
+/** @brief Number of Axes the robotics MotionDevice exposes (default 6). */
 #ifndef PROTOCORE_ROBOTICS_AXES
 #define PROTOCORE_ROBOTICS_AXES 6
 #endif

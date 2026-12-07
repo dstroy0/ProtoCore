@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// On-device CCOUNT microbenchmark for the OPC UA Robotics companion model (services/machine_tool/robotics): the
-// Read resolver (node id -> value over a bound RoboticsMotionDeviceSystem) and the Browse of the
-// address space. Pure model-walk over an in-RAM device system; the OPC UA transport is elsewhere.
+// On-device CCOUNT microbenchmark for the OPC UA Robotics companion model (services/opcua/models/robotics). It times
+// the Read resolver (node id to value over a bound RoboticsMotionDeviceSystem) and the Browse of the address space.
+// It is a pure walk of the model over a device system in RAM, and the OPC UA transport is elsewhere.
 //
 // Build/flash:  idf.py -C test/performance_benching/robotics -t upload --upload-port COM7
 #include "device_bench.h"
@@ -39,22 +39,24 @@ void dbench_run(void)
     g_mds.controller.sw_revision = "4.2.0";
     g_mds.safety.operational_mode = ROBOTICS_MODE_AUTOMATIC;
     g_mds.safety.protective_stop = true;
-    Robotics.bind(protocore_robotics_span(), &g_mds);
+    // Install and not bind: the resolvers answer the handler contract of the server. Thus the bench reaches them the
+    // way the server reaches them.
+    Robotics.install(protocore_robotics_span(), &g_mds);
+    const OpcUaReadHandler robotics_read = protocore_opcua_read_handler();
+    const OpcUaBrowseHandler robotics_browse = protocore_opcua_browse_handler();
+    static OpcUaReference refs[8];
+    const OpcUaBrowseWindow window = {refs, 0u, 8u};
 
     for (;;)
     {
         DBENCH_BANNER("robotics");
         volatile int sink = 0;
         OpcUaVariant v;
-        DBENCH_OP("protocore_robotics_read manufacturer", 200000,
-                  sink +=
-                  protocore_robotics_read(PROTOCORE_ROBOTICS_NS, 6201 /*N_MD_MANUFACTURER*/, OPCUA_ATTR_VALUE, &v));
-        DBENCH_OP("protocore_robotics_read axis1 pos", 200000,
-                  sink +=
-                  protocore_robotics_read(PROTOCORE_ROBOTICS_NS, 6411 /*N_AXIS1_POSITION*/, OPCUA_ATTR_VALUE, &v));
-        OpcUaReference refs[8];
-        DBENCH_OP("protocore_robotics_browse (ObjectsFolder)", 200000,
-                  sink += protocore_robotics_browse(0, 85, refs, 8));
+        DBENCH_OP("robotics_read manufacturer", 200000,
+                  sink += robotics_read(PROTOCORE_ROBOTICS_NS, 6201 /*N_MD_MANUFACTURER*/, OPCUA_ATTR_VALUE, &v));
+        DBENCH_OP("robotics_read axis1 pos", 200000,
+                  sink += robotics_read(PROTOCORE_ROBOTICS_NS, 6411 /*N_AXIS1_POSITION*/, OPCUA_ATTR_VALUE, &v));
+        DBENCH_OP("robotics_browse (ObjectsFolder)", 200000, sink += robotics_browse(0, 85, &window));
         (void)sink;
         DBENCH_DONE();
     }

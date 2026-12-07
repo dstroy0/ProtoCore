@@ -12,6 +12,7 @@ services, with the TAP device in place of Wi-Fi.
 | [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                   | SFTP and SCP over SSH on TCP port 22, RAM store                          |
 | [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md) | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
 | [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)   | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
+| [`OpcUa/`](OpcUa/)                       | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)               | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds

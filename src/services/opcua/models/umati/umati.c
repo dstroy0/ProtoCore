@@ -5,10 +5,10 @@
  * @file umati.c
  * @brief umati (OPC UA for Machine Tools, OPC 40501-1) MachineTool model - resolver implementation.
  *
- * A fixed node table (no heap): each container node (MachineTool, Identification, Monitoring, its
- * sub-objects, Production, Notification) answers a Browse with its child ReferenceDescriptions, and
- * each leaf Variable answers a Read out of the bound UmatiMachineTool struct. The Objects folder
- * (ns0 i=85) organizes the MachineTool so a client discovers it from the root.
+ * A fixed node table, with no heap. Each container node answers a Browse with the ReferenceDescriptions of its
+ * children: MachineTool, Identification, `Monitoring` and its objects, Production and Notification. Each leaf
+ * Variable answers a Read from the bound UmatiMachineTool struct. The Objects folder (ns0 i=85) organizes the
+ * MachineTool. Thus a client finds it from the root.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -21,10 +21,12 @@
 #include "services/opcua/opcua.h"
 
 // ---------------------------------------------------------------------------
-// Node identifiers (namespace PROTOCORE_UMATI_NS). Objects end in 0; their variables count up from it.
+// Node identifiers
 // ---------------------------------------------------------------------------
-enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA node ids used as bare uint32_t (arithmetic +
-                // wire compares); enum class would force a cast at every use
+// The nodes are in namespace PROTOCORE_UMATI_NS. The id of an Object ends in 0, and the ids of its variables count
+// up from it.
+enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
+                // An enum class would force a cast at each use.
 {
     MACHINETOOL = 5000,
 
@@ -67,9 +69,9 @@ enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA node ids used a
     NOTIF_SEVERITY = 5402,
 };
 
-// The ObjectTypes Opc.Ua.MachineTool.NodeSet2.xml publishes for the containers above, at their ids
-// in the MachineTool namespace. ElementMonitoringType is what MonitoringType's <MonitoredElement>
-// placeholder is typed, which is the nearest published base for an axis.
+// The ObjectTypes that Opc.Ua.MachineTool.NodeSet2.xml publishes for the containers above, at their ids in the
+// MachineTool namespace. The <MonitoredElement> placeholder of MonitoringType has the type ElementMonitoringType.
+// It is the nearest published base for an axis.
 enum : uint32_t // NOSONAR(cpp:S3642): as above, node ids used as bare uint32_t
 {
     MT_NOTIFICATION_TYPE = 7,
@@ -144,16 +146,18 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 }
 
 // --- Browse helpers --------------------------------------------------------
-// Append one ReferenceDescription (bounded by @p max). BrowseName + DisplayName share @p name; every
-// reference is a forward HasComponent (containment) unless @p organizes (the Objects->MachineTool link).
-static int32_t add_ref(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t target_id,
+// Lists the ReferenceDescription at index @p n in @p window when the index is inside it, and gives the next index.
+// BrowseName + DisplayName share @p name; every reference is a forward HasComponent (containment) unless @p organizes
+// (the Objects->MachineTool link).
+static int32_t add_ref(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
                        const char *name, uint32_t node_class, uint32_t ref_type, uint16_t type_ns, uint32_t type_def)
 {
-    if ((uint32_t)n >= max)
+    // Explicit cast: the index of a reference is not negative
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    if (!r)
     {
-        return n;
+        return n + 1;
     }
-    OpcUaReference *r = &out[n];
     r->ref_type_id = ref_type;
     r->is_forward = EMBED_TRUE;
     r->target_ns = c->ns;
@@ -167,32 +171,32 @@ static int32_t add_ref(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32
     return n + 1;
 }
 // A container MachineTool gives a type of its own, at that type's id in this model's namespace.
-static int32_t add_typed_obj(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
+static int32_t add_typed_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
                              const char *name, uint32_t type_id)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns, type_id);
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns, type_id);
 }
-// Identification is an add-in, not a component: Machinery and MachineTool both hang it off the
-// machine by HasAddIn (Part 3), and a client walking HasComponent never reaches it.
-static int32_t add_addin(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id, const char *name,
+// Identification is an add-in, and not a component. Machinery and MachineTool both put it on the machine by
+// HasAddIn (Part 3). Thus a client that follows HasComponent never reaches it.
+static int32_t add_addin(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name,
                          uint32_t type_id)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_ADDIN, c->ns, type_id);
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_ADDIN, c->ns, type_id);
 }
 // A nameplate leaf: MachineryItemIdentificationType reaches every one of its by HasProperty.
-static int32_t add_prop(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id, const char *name)
+static int32_t add_prop(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
                    OPCUA_TYPEDEF_PROPERTY);
 }
-static int32_t add_obj(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id, const char *name)
+static int32_t add_obj(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
-static int32_t add_var(const UmatiCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id, const char *name)
+static int32_t add_var(const UmatiCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
 }
 
@@ -229,8 +233,8 @@ void protocore_umati_bind(uint8_t *work, const UmatiMachineTool *mt)
 {
 
     UMATI_CTX(work)->mt = mt;
-    // The NamespaceArray is the server's (Part 3 sec 8.2.2). Thus these nodes are served at whatever
-    // index it gave this model's URI and not at a number the model picked.
+    // The server owns the NamespaceArray (Part 3 sec 8.2.2). Thus the nodes use the index that the server gave to
+    // the URI of the model, and not a number of the model.
     UMATI_CTX(work)->ns = protocore_opcua_namespace_index(UMATI_NS_URI);
 }
 
@@ -267,14 +271,14 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
     case ID_PRODURI:
         set_str(out, mt->ident.product_instance_uri);
         return EMBED_TRUE;
-    // Monitoring / MachineTool
+    // `Monitoring` / MachineTool
     case MON_OPMODE:
         set_i32(out, (int32_t)mt->operation_mode);
         return EMBED_TRUE;
     case MON_POWERON:
         set_f64(out, mt->power_on_duration_s);
         return EMBED_TRUE;
-    // Monitoring / Channel
+    // `Monitoring` / Channel
     case CH_STATE:
         set_i32(out, (int32_t)mt->channel.state);
         return EMBED_TRUE;
@@ -287,7 +291,7 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
     case CH_ACTIVEPROG:
         set_str(out, mt->channel.active_program);
         return EMBED_TRUE;
-    // Monitoring / Spindle
+    // `Monitoring` / Spindle
     case SP_SPEED:
         set_f64(out, mt->spindle.rotation_speed);
         return EMBED_TRUE;
@@ -297,7 +301,7 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
     case SP_ROTATING:
         set_bool(out, mt->spindle.is_rotating);
         return EMBED_TRUE;
-    // Monitoring / Axes
+    // `Monitoring` / Axes
     case AX_X_POS:
         set_f64(out, mt->axis_x.actual_position);
         return EMBED_TRUE;
@@ -329,7 +333,7 @@ static embed_bool umati_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUa
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t umati_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t umati_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
@@ -341,10 +345,10 @@ static int32_t umati_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint3
         return -1;
     }
 
-    // The Objects folder (ns0 i=85) organizes the MachineTool so a client finds it from the root.
+    // The Objects folder (ns0 i=85) organizes the MachineTool. Thus a client finds it from the root.
     if (ns == 0 && id == 85)
     {
-        return add_ref(c, out, 0, max, MACHINETOOL, mt->name ? mt->name : "MachineTool", OPCUA_NODECLASS_OBJECT,
+        return add_ref(c, window, 0, MACHINETOOL, mt->name ? mt->name : "MachineTool", OPCUA_NODECLASS_OBJECT,
                        OPCUA_REFTYPE_ORGANIZES, 0, OPCUA_TYPEDEF_BASE_OBJECT);
     }
 
@@ -357,62 +361,62 @@ static int32_t umati_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint3
     switch (id)
     {
     case MACHINETOOL:
-        n = add_addin(c, out, n, max, IDENTIFICATION, "Identification", MT_IDENTIFICATION_TYPE);
-        n = add_typed_obj(c, out, n, max, MONITORING, "Monitoring", MT_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, PRODUCTION, "Production", MT_PRODUCTION_TYPE);
-        n = add_typed_obj(c, out, n, max, NOTIFICATION, "Notification", MT_NOTIFICATION_TYPE);
+        n = add_addin(c, window, n, IDENTIFICATION, "Identification", MT_IDENTIFICATION_TYPE);
+        n = add_typed_obj(c, window, n, MONITORING, "Monitoring", MT_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, PRODUCTION, "Production", MT_PRODUCTION_TYPE);
+        n = add_typed_obj(c, window, n, NOTIFICATION, "Notification", MT_NOTIFICATION_TYPE);
         return n;
     case IDENTIFICATION:
-        n = add_prop(c, out, n, max, ID_MANUFACTURER, "Manufacturer");
-        n = add_prop(c, out, n, max, ID_MODEL, "Model");
-        n = add_prop(c, out, n, max, ID_SERIAL, "SerialNumber");
-        n = add_prop(c, out, n, max, ID_YEAR, "YearOfConstruction");
-        n = add_prop(c, out, n, max, ID_SWREV, "SoftwareRevision");
-        n = add_prop(c, out, n, max, ID_PRODURI, "ProductInstanceUri");
+        n = add_prop(c, window, n, ID_MANUFACTURER, "Manufacturer");
+        n = add_prop(c, window, n, ID_MODEL, "Model");
+        n = add_prop(c, window, n, ID_SERIAL, "SerialNumber");
+        n = add_prop(c, window, n, ID_YEAR, "YearOfConstruction");
+        n = add_prop(c, window, n, ID_SWREV, "SoftwareRevision");
+        n = add_prop(c, window, n, ID_PRODURI, "ProductInstanceUri");
         return n;
     case MONITORING:
-        n = add_typed_obj(c, out, n, max, MON_MACHINE, "MachineTool", MT_MACHINE_OPERATION_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, MON_CHANNEL, "Channel", MT_CHANNEL_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, MON_SPINDLE, "Spindle", MT_SPINDLE_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, MON_AXIS_X, "Axis_X", MT_ELEMENT_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, MON_AXIS_Y, "Axis_Y", MT_ELEMENT_MONITORING_TYPE);
-        n = add_typed_obj(c, out, n, max, MON_AXIS_Z, "Axis_Z", MT_ELEMENT_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_MACHINE, "MachineTool", MT_MACHINE_OPERATION_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_CHANNEL, "Channel", MT_CHANNEL_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_SPINDLE, "Spindle", MT_SPINDLE_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_AXIS_X, "Axis_X", MT_ELEMENT_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_AXIS_Y, "Axis_Y", MT_ELEMENT_MONITORING_TYPE);
+        n = add_typed_obj(c, window, n, MON_AXIS_Z, "Axis_Z", MT_ELEMENT_MONITORING_TYPE);
         return n;
     case MON_MACHINE:
-        n = add_var(c, out, n, max, MON_OPMODE, "OperationMode");
-        n = add_var(c, out, n, max, MON_POWERON, "PowerOnDuration");
+        n = add_var(c, window, n, MON_OPMODE, "OperationMode");
+        n = add_var(c, window, n, MON_POWERON, "PowerOnDuration");
         return n;
     case MON_CHANNEL:
-        n = add_var(c, out, n, max, CH_STATE, "ChannelState");
-        n = add_var(c, out, n, max, CH_FEEDOVR, "FeedOverride");
-        n = add_var(c, out, n, max, CH_RAPIDOVR, "RapidOverride");
-        n = add_var(c, out, n, max, CH_ACTIVEPROG, "ActiveProgram");
+        n = add_var(c, window, n, CH_STATE, "ChannelState");
+        n = add_var(c, window, n, CH_FEEDOVR, "FeedOverride");
+        n = add_var(c, window, n, CH_RAPIDOVR, "RapidOverride");
+        n = add_var(c, window, n, CH_ACTIVEPROG, "ActiveProgram");
         return n;
     case MON_SPINDLE:
-        n = add_var(c, out, n, max, SP_SPEED, "RotationSpeed");
-        n = add_var(c, out, n, max, SP_OVERRIDE, "Override");
-        n = add_var(c, out, n, max, SP_ROTATING, "IsRotating");
+        n = add_var(c, window, n, SP_SPEED, "RotationSpeed");
+        n = add_var(c, window, n, SP_OVERRIDE, "Override");
+        n = add_var(c, window, n, SP_ROTATING, "IsRotating");
         return n;
     case MON_AXIS_X:
-        return add_var(c, out, 0, max, AX_X_POS, "ActualPosition");
+        return add_var(c, window, 0, AX_X_POS, "ActualPosition");
     case MON_AXIS_Y:
-        return add_var(c, out, 0, max, AX_Y_POS, "ActualPosition");
+        return add_var(c, window, 0, AX_Y_POS, "ActualPosition");
     case MON_AXIS_Z:
-        return add_var(c, out, 0, max, AX_Z_POS, "ActualPosition");
+        return add_var(c, window, 0, AX_Z_POS, "ActualPosition");
     case PRODUCTION:
-        // ProductionType reaches an ActiveProgram OBJECT and a Statistics object; the program's
-        // name and the part counter hang off those, not off Production itself.
-        n = add_typed_obj(c, out, n, max, PROD_ACTIVEPROG, "ActiveProgram", MT_PRODUCTION_ACTIVE_PROGRAM_TYPE);
-        n = add_typed_obj(c, out, n, max, PROD_STATISTICS, "Statistics", MT_PRODUCTION_STATISTICS_TYPE);
+        // ProductionType reaches an ActiveProgram object and a Statistics object. The name of the program and the
+        // part counter are on those two objects, and not on Production.
+        n = add_typed_obj(c, window, n, PROD_ACTIVEPROG, "ActiveProgram", MT_PRODUCTION_ACTIVE_PROGRAM_TYPE);
+        n = add_typed_obj(c, window, n, PROD_STATISTICS, "Statistics", MT_PRODUCTION_STATISTICS_TYPE);
         return n;
     case PROD_ACTIVEPROG:
-        return add_prop(c, out, 0, max, PROD_ACTIVEPROG_NAME, "Name");
+        return add_prop(c, window, 0, PROD_ACTIVEPROG_NAME, "Name");
     case PROD_STATISTICS:
-        n = add_var(c, out, n, max, PROD_PARTCOUNT, "PartsProducedInLifetime");
+        n = add_var(c, window, n, PROD_PARTCOUNT, "PartsProducedInLifetime");
         return n;
     case NOTIFICATION:
-        n = add_var(c, out, n, max, NOTIF_MESSAGE, "ActiveMessage");
-        n = add_var(c, out, n, max, NOTIF_SEVERITY, "Severity");
+        n = add_var(c, window, n, NOTIF_MESSAGE, "ActiveMessage");
+        n = add_var(c, window, n, NOTIF_SEVERITY, "Severity");
         return n;
     default:
         return -1; // a leaf Variable (no children) or an unknown node

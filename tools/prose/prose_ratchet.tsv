@@ -10,7 +10,7 @@ docs/ARCHITECTURE.md	31
 docs/AUDIT.md	1
 docs/HARDWARE_HOOKUP.md	10
 docs/INTEROP_MATRIX.md	30
-docs/README.md	8
+docs/README.md	4
 docs/RFC.md	2
 docs/SECURITY.md	2
 docs/SONARQUBE.md	1
@@ -571,14 +571,9 @@ src/services/net/webhook/webhook.c	8
 src/services/net/webhook/webhook.h	13
 src/services/net/ws_client/ws_client.c	25
 src/services/net/ws_client/ws_client.h	13
-src/services/opcua/models/euromap77/euromap77.c	7
 src/services/opcua/models/euromap77/euromap77.h	12
-src/services/opcua/models/robotics/robotics.c	8
 src/services/opcua/models/robotics/robotics.h	8
-src/services/opcua/models/umati/umati.c	16
 src/services/opcua/models/umati/umati.h	19
-src/services/opcua/opcua.c	27
-src/services/opcua/opcua.h	23
 src/services/opcua/opcua_client/opcua_client.c	3
 src/services/opcua/opcua_client/opcua_client.h	6
 src/services/radio/ble_gatt/ble_gatt.h	5
@@ -901,7 +896,6 @@ test/performance_benching/services/enocean/main/main.c	4
 test/performance_benching/services/espnow/CMakeLists.txt	1
 test/performance_benching/services/espnow/main/main.c	5
 test/performance_benching/services/euromap77/CMakeLists.txt	1
-test/performance_benching/services/euromap77/main/main.c	8
 test/performance_benching/services/fanuc_j519/CMakeLists.txt	1
 test/performance_benching/services/fanuc_j519/main/main.c	1
 test/performance_benching/services/fdc2214/CMakeLists.txt	1
@@ -1038,7 +1032,6 @@ test/performance_benching/services/oidc/main/main.c	10
 test/performance_benching/services/opcua/CMakeLists.txt	1
 test/performance_benching/services/opcua/main/main.c	6
 test/performance_benching/services/opcua_client/CMakeLists.txt	1
-test/performance_benching/services/opcua_client/main/main.c	6
 test/performance_benching/services/openadr/CMakeLists.txt	1
 test/performance_benching/services/openadr/main/main.c	4
 test/performance_benching/services/packml/CMakeLists.txt	1
@@ -1076,7 +1069,6 @@ test/performance_benching/services/redis_resp/main/main.c	1
 test/performance_benching/services/relay/CMakeLists.txt	5
 test/performance_benching/services/relay/main/main.c	9
 test/performance_benching/services/robotics/CMakeLists.txt	1
-test/performance_benching/services/robotics/main/main.c	1
 test/performance_benching/services/rtc/CMakeLists.txt	1
 test/performance_benching/services/rtc/main/main.c	1
 test/performance_benching/services/s7comm/CMakeLists.txt	1
@@ -1132,7 +1124,6 @@ test/performance_benching/services/totp/CMakeLists.txt	1
 test/performance_benching/services/udp_telemetry/CMakeLists.txt	1
 test/performance_benching/services/udp_telemetry/main/main.c	1
 test/performance_benching/services/umati/CMakeLists.txt	1
-test/performance_benching/services/umati/main/main.c	1
 test/performance_benching/services/utmc/CMakeLists.txt	1
 test/performance_benching/services/vl53l0x/CMakeLists.txt	1
 test/performance_benching/services/vxi11/CMakeLists.txt	1
@@ -1396,9 +1387,6 @@ test/unit/src/services/net/snmp/test_snmp_ber/test_snmp_ber.c	19
 test/unit/src/services/net/snmp/test_snmp_trap/test_snmp_trap.c	20
 test/unit/src/services/net/webhook/test_webhook/test_webhook.c	18
 test/unit/src/services/net/ws_client/test_ws_client/test_ws_client.c	20
-test/unit/src/services/opcua/models/euromap77/test_euromap77/test_euromap77.c	21
-test/unit/src/services/opcua/models/robotics/test_robotics/test_robotics.c	15
-test/unit/src/services/opcua/models/umati/test_umati/test_umati.c	24
 test/unit/src/services/radio/ble_gatt/test_ble_gatt/test_ble_gatt.c	17
 test/unit/src/services/radio/enocean/test_enocean/test_enocean.c	20
 test/unit/src/services/radio/espnow/test_espnow/test_espnow.c	19

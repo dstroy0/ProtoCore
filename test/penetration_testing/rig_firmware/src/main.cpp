@@ -1024,27 +1024,31 @@ static uint32_t opcua_write(uint16_t ns, uint32_t id, uint32_t attribute, const 
     }
     return (ns == 1 && id == 10) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
 }
-static int32_t opcua_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t opcua_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85) // Objects folder
     {
         return -1;
     }
     static const char *names[3] = {"Uptime", "FreeHeap", "Temperature"};
-    int32_t n = 0;
-    for (uint32_t i = 0; i < 3 && (uint32_t)n < max; i++, n++)
+    for (uint32_t i = 0; i < 3; i++)
     {
-        out[n].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-        out[n].is_forward = true;
-        out[n].target_ns = 1;
-        out[n].target_id = i + 1;
-        out[n].browse_name_ns = 1;
-        out[n].browse_name = names[i];
-        out[n].display_name = names[i];
-        out[n].node_class = OPCUA_NODECLASS_VARIABLE;
-        out[n].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+        OpcUaReference *out = protocore_opcua_browse_entry(window, i);
+        if (!out)
+        {
+            continue;
+        }
+        out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+        out->is_forward = true;
+        out->target_ns = 1;
+        out->target_id = i + 1;
+        out->browse_name_ns = 1;
+        out->browse_name = names[i];
+        out->display_name = names[i];
+        out->node_class = OPCUA_NODECLASS_VARIABLE;
+        out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return n;
+    return 3;
 }
 
 // MQTT device-as-client probe: connect OUT to the broker named in the query (?host=&port=), subscribe +
