@@ -14,6 +14,7 @@
 // must fail the ICV.
 
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AES-GCM context
 #include "services/system/esp/esp/esp.h"
 
 #include <unity.h>
@@ -413,4 +414,64 @@ void test_replay_first_packet_may_be_any_sequence(void)
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, r.highest);
     esp_ok = Esp.replay_check(esp_work, &r, 0xFFFFFFFFu);
     TEST_ASSERT_FALSE(esp_ok);
+}
+
+// The size of the largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The AES-GCM context comes from the secure pool. With no room for it, the encapsulate gives 0 and leaves no
+// plaintext in the buffer. The decapsulate refuses a good packet, and gives no payload.
+void test_a_full_secure_pool_fails_each_transform_closed(void)
+{
+    static const uint8_t PAYLOAD[8] = {0xde, 0xad, 0xbe, 0xef, 0xfe, 0xed, 0xfa, 0xce};
+    uint8_t good[128];
+    const size_t n =
+        Esp.gcm_encapsulate(esp_work, 0x0a0b0c0du, 7u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD), good, sizeof(good));
+    TEST_ASSERT_EQUAL_size_t(packet_len_for(sizeof(PAYLOAD)), n);
+
+    uint8_t sealed[128];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sealed, .val = 0xA5, .bytes = sizeof(sealed));
+    uint8_t packet[128];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet, .src = good, .bytes = n);
+    uint32_t spi = 0u;
+    uint32_t seq = 0u;
+    uint8_t nh = 0u;
+    const uint8_t *out = NULL;
+    size_t out_len = 0u;
+
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const size_t full_n = Esp.gcm_encapsulate(esp_work, 0x0a0b0c0du, 7u, KEY, SALT, IV, 4, PAYLOAD, sizeof(PAYLOAD),
+                                              sealed, sizeof(sealed));
+    const embed_bool opened = Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &nh, &out, &out_len);
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+
+    TEST_ASSERT_EQUAL_size_t(0u, full_n);
+    TEST_ASSERT_EQUAL_size_t(n, EMBED_CALL(memor.run, MemoriaCfg, .src = sealed, .bytes = n, .val = 0));
+    TEST_ASSERT_FALSE(opened);
+    TEST_ASSERT_NULL(out);
+
+    // With room again, the same packet opens.
+    const embed_bool reopened = Esp.gcm_decapsulate(esp_work, KEY, SALT, packet, n, &spi, &seq, &nh, &out, &out_len);
+    TEST_ASSERT_TRUE(reopened);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out, sizeof(PAYLOAD));
 }

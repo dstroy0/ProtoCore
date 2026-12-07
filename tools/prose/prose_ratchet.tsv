@@ -259,7 +259,6 @@ src/network_drivers/presentation/http/http3/h3_server/h3_server.h	15
 src/network_drivers/presentation/http/http3/qpack/qpack.c	3
 src/network_drivers/presentation/http/http3/qpack/qpack.h	5
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.h	17
-src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c	10
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h	5
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c	6
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.h	13
@@ -597,8 +596,6 @@ src/services/security/jwt/jwt.h	30
 src/services/security/oauth2/oauth2.c	11
 src/services/security/oauth2/oauth2.h	10
 src/services/security/oidc/oidc.h	17
-src/services/security/totp/totp.c	7
-src/services/security/totp/totp.h	12
 src/services/southbound/sb_modbus/sb_modbus.c	2
 src/services/southbound/sb_modbus/sb_modbus.h	6
 src/services/southbound/southbound/southbound.c	3
@@ -1255,7 +1252,6 @@ test/unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn/t
 test/unit/src/network_drivers/presentation/http/http3/test_dtls_tls13/test_dtls_tls13.c	2
 test/unit/src/network_drivers/presentation/http/http3/test_h3_frame/test_h3_frame.c	15
 test/unit/src/network_drivers/presentation/http/http3/test_qpack/test_qpack.c	16
-test/unit/src/network_drivers/presentation/http/http3/test_quic_crypto/test_quic_crypto.c	27
 test/unit/src/network_drivers/presentation/http/http3/test_quic_frame/test_quic_frame.c	25
 test/unit/src/network_drivers/presentation/http/http3/test_quic_packet/test_quic_packet.c	9
 test/unit/src/network_drivers/presentation/http/http3/test_quic_tp/test_quic_tp.c	7
@@ -1392,7 +1388,6 @@ test/unit/src/services/security/jwt/test_jwt/test_jwt.c	17
 test/unit/src/services/security/oauth2/test_oauth2/test_oauth2.c	15
 test/unit/src/services/security/oauth2/test_oauth2_exchange/test_oauth2_exchange.c	15
 test/unit/src/services/security/oauth2/test_oauth2_transport/test_oauth2_transport.c	8
-test/unit/src/services/security/totp/test_totp/test_totp.c	14
 test/unit/src/services/storage/sqlite/test_sqlite/db_overflow.h	1
 test/unit/src/services/system/control/test_control/test_control.c	26
 test/unit/src/services/timing_position/gnss/test_rtcm3/test_rtcm3.c	18

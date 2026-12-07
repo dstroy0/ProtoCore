@@ -49,9 +49,9 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
 {
     (void)work;
 
-    // RFC 9001 sec 5.1: every encryption level's packet keys are these three Expand-Labels of the
-    // level's traffic secret (the Initial secrets below, or the TLS handshake / application secrets).
-    // The key becomes a context here and the raw bytes are wiped: nothing downstream needs them.
+    // RFC 9001 sec 5.1: the packet keys of each encryption level are these three Expand-Labels of its traffic
+    // secret. That secret is an Initial secret below, or a TLS handshake or application secret. The key becomes a
+    // context here, and this call wipes the raw bytes, because no later step reads them.
     uint8_t *k = keys_work + PROTOCORE_HKDF_BORROW;
     uint8_t *hpk = k + PROTOCORE_AES128GCM_KEY_LEN;
     Hkdf.expand_label(keys_work, secret, "quic key", k, PROTOCORE_AES128GCM_KEY_LEN, PROTOCORE_HKDF_LABEL_PREFIX);
@@ -111,11 +111,11 @@ size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, s
     Aes128GcmV.seal_args.tag_out = pkt + hdr_len + payload_len;
     Aes128Gcm.seal(keys->gcm);
 
-    // Header protection (RFC 9001 sec 5.4): sample 16 bytes at pn_offset + 4 (always inside the
-    // ciphertext because pn_len <= 4), AES-ECB it under hp, mask the low first-byte bits and the PN.
-    // The header-protection context is already keyed and lives in the key material; rebuilding it here
-    // costs ~556 cycles per packet plus a pool borrow and wipe. (The ECB block itself is ~7,842 - a
-    // single HW-AES operation is expensive on this die, and that is the bigger target.)
+    // Header protection (RFC 9001 sec 5.4): take a sample of 16 bytes at pn_offset + 4. Because pn_len <= 4, the
+    // sample is always inside the ciphertext. Encrypt it with AES-ECB under hp, and mask the low bits of the first
+    // byte and the PN. The key material holds the keyed context of the header protection. A new context here costs
+    // about 556 cycles for each packet, and a pool borrow and wipe. The ECB block itself costs about 7,842 cycles,
+    // because one HW-AES operation is slow on this die.
     uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = pkt + pn_offset + 4;
     Aes128GcmV.block_args.out = protection_mask;
@@ -134,15 +134,15 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
                                               uint64_t largest_pn, QuicPacketKeys *keys, embed_bool is_long,
                                               uint8_t *out, uint64_t *out_pn)
 {
-    // Header protection needs a full 16-byte sample starting at pn_offset + 4, and the AEAD region
-    // must carry at least the 16-byte tag once the (<=4-byte) packet number is removed.
+    // Header protection needs a full sample of 16 bytes from pn_offset + 4. Without the packet number of up to 4
+    // bytes, the AEAD region must hold at least the 16-byte tag.
     if (length < 4 + PROTOCORE_AES128GCM_TAG_LEN)
     {
         return (size_t)-1;
     }
 
-    // The header-protection context is already keyed and lives in the key material; building one here
-    // would cost ~8,400 cycles to encrypt sixteen bytes.
+    // The key material holds the keyed context of the header protection. A new context here costs about 8,400
+    // cycles to encrypt sixteen bytes.
     uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = pkt + pn_offset + 4;
     Aes128GcmV.block_args.out = protection_mask;
@@ -166,10 +166,9 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
 
     size_t hdr_len = pn_offset + pn_len;
     size_t ct_len = length - pn_len; // ciphertext + tag
-    // A record too short to hold a tag is rejected HERE. The detached-tag api takes the ciphertext
-    // length and the tag pointer separately. Thus it no longer has a combined length to range-check on
-    // the caller's behalf - and ct_len comes off the wire. Thus the subtraction below would wrap to a
-    // huge size_t and not fail. This guard used to live inside the AEAD open itself.
+    // This check refuses a record too short to hold a tag. The detached-tag api takes the ciphertext length and the
+    // tag pointer separately. Thus it has no combined length to check for the caller, and ct_len comes off the wire.
+    // Without this check, the subtraction below would wrap to a huge size_t and not fail.
     if (ct_len < PROTOCORE_AES128GCM_TAG_LEN)
     {
         return (size_t)-1;
@@ -190,9 +189,9 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
         return (size_t)-1;
     }
 
-    // On success pkt[0] holds the unprotected first byte, which is where the caller reads the
-    // RFC 9000 sec 17.2 / 17.3.1 Reserved Bits: this is the only point at which both protections
-    // are off, and only the connection can answer a violation with a CONNECTION_CLOSE.
+    // On success pkt[0] holds the unprotected first byte. The caller reads the Reserved Bits of RFC 9000 sec 17.2 and
+    // 17.3.1 there. Only at this point are both protections off. Only the connection can answer a violation with a
+    // CONNECTION_CLOSE.
     return ct_len - PROTOCORE_AES128GCM_TAG_LEN;
 }
 
@@ -216,12 +215,21 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = aad + p, .src = retry, .bytes = retry_len);
     p += retry_len;
 
-    // Empty plaintext: seal writes only the 16-byte tag.
-    { // fixed RFC 9001 key, once per Retry packet - not worth a resident context
-        uint8_t *rk =
-            protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_BORROW, protocore_secure_owner());
-        Aes128GcmV.key_args.key = RETRY_KEY;
-        Aes128Gcm.key_init(rk);
+    // The seal has no plaintext, and writes only the 16-byte tag. The fixed key of RFC 9001 sec 5.8 gets a context
+    // from the secure pool once for each Retry packet. A full pool or a seal that fails gives a zero tag, as a bad
+    // input does, and the peer drops the Retry.
+    uint8_t *const rk =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_BORROW, protocore_secure_owner());
+    if (rk == NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = 16);
+        return;
+    }
+    Aes128GcmV.key_args.key = RETRY_KEY;
+    Aes128Gcm.key_init(rk);
+    embed_bool ok = Aes128GcmV.ok;
+    if (ok)
+    {
         Aes128GcmV.seal_args.nonce = RETRY_NONCE;
         Aes128GcmV.seal_args.aad = aad;
         Aes128GcmV.seal_args.aad_len = p;
@@ -230,8 +238,13 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
         Aes128GcmV.seal_args.ct_out = tag;
         Aes128GcmV.seal_args.tag_out = tag;
         Aes128Gcm.seal(rk);
-        Aes128Gcm.key_wipe(rk);
-        protocore_secure_guard()->buf_release(rk, protocore_secure_owner());
+        ok = Aes128GcmV.ok;
+    }
+    Aes128Gcm.key_wipe(rk);
+    protocore_secure_guard()->buf_release(rk, protocore_secure_owner());
+    if (!ok)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = 16);
     }
 }
 
