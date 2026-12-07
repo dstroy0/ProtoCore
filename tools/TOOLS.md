@@ -170,15 +170,16 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## coverage/
 
-| Script                | W | Flags                                                         | Shells out to            |
-| --------------------- | - | ------------------------------------------------------------- | ------------------------ |
-| `cmake_coverage.py`   |   | `--cc --envs --jobs --report-only`                            | cmake, gcovr, python     |
-| `covbase.py`          |   | `--build-dir --only --out --reports-dir --resume`             |                          |
-| `covmap.py`           |   | `--cov --limit --summary`                                     |                          |
-| `covplan.py`          | W | `--cov --json`                                                |                          |
-| `covrun.py`           |   | `--build-dir --env --jobs --keep-reports --reports-dir --src` | pio, python, python3     |
-| `dedupe_sonar_cov.py` | W |                                                               |                          |
-| `gen_coverage.sh`     | W |                                                               | gcovr, pio, python3, sed |
+| Script                  | W | Flags                                                         | Shells out to            |
+| ----------------------- | - | ------------------------------------------------------------- | ------------------------ |
+| `cmake_coverage.py`     |   | `--cc --envs --jobs --report-only`                            | cmake, gcovr, python     |
+| `covbase.py`            |   | `--build-dir --only --out --reports-dir --resume`             |                          |
+| `covmap.py`             |   | `--cov --limit --summary`                                     |                          |
+| `covplan.py`            | W | `--cov --json`                                                |                          |
+| `covrun.py`             |   | `--build-dir --env --jobs --keep-reports --reports-dir --src` | pio, python, python3     |
+| `dedupe_sonar_cov.py`   | W |                                                               |                          |
+| `gen_coverage.sh`       | W |                                                               | gcovr, pio, python3, sed |
+| `test_kept_coverage.py` | W |                                                               |                          |
 
 `covrun.py` is the inner loop over a few envs; `covbase.py` is the full-matrix rebuild. Reachable as `harness.py ci cov <name>`.
 
