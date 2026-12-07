@@ -896,6 +896,112 @@ void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
     TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "a session ID past the body was accepted");
 }
 
+// The field of Tls13ClientHello that one extension sets.
+typedef enum
+{
+    CH_FIELD_TLS13,
+    CH_FIELD_X25519,
+    CH_FIELD_ED25519,
+    CH_FIELD_KEY_SHARE,
+    CH_FIELD_ALPN,
+    CH_FIELD_SNI,
+    CH_FIELD_CERT_TYPE,
+    CH_FIELD_COOKIE,
+    CH_FIELD_CONN_ID,
+} ChField;
+
+static embed_bool ch_field_set(const Tls13ClientHello *ch, ChField field)
+{
+    switch (field)
+    {
+    case CH_FIELD_TLS13:
+        return ch->offers_tls13;
+    case CH_FIELD_X25519:
+        return ch->offers_x25519;
+    case CH_FIELD_ED25519:
+        return ch->offers_ed25519;
+    case CH_FIELD_KEY_SHARE:
+        return ch->has_key_share;
+    case CH_FIELD_ALPN:
+        return ch->alpn_list != NULL || ch->offers_h3_alpn;
+    case CH_FIELD_SNI:
+        return ch->sni != NULL;
+    case CH_FIELD_CERT_TYPE:
+        return ch->has_server_cert_type;
+    case CH_FIELD_COOKIE:
+        return ch->cookie != NULL;
+    default:
+        return ch->has_conn_id;
+    }
+}
+
+// One extension with a body that does not hold together, and the field that it must not set.
+typedef struct
+{
+    uint16_t type;
+    uint8_t body[12];
+    uint8_t len;
+    ChField field;
+    const char *what;
+} BadExtension;
+
+// IANA TLS ExtensionType values: server_name 0, supported_groups 10, signature_algorithms 13, ALPN 16,
+// server_certificate_type 20, supported_versions 43, cookie 44, key_share 51, connection_id 54.
+static const BadExtension BAD_EXTENSIONS[] = {
+    {43u, {0}, 0u, CH_FIELD_TLS13, "supported_versions with no list length"},
+    {10u, {0}, 1u, CH_FIELD_X25519, "supported_groups with a cut list length"},
+    {13u, {0}, 1u, CH_FIELD_ED25519, "signature_algorithms with a cut list length"},
+    {51u, {0}, 1u, CH_FIELD_KEY_SHARE, "key_share with a cut list length"},
+    {51u, {0x00, 0x10, 0x00, 0x1d}, 4u, CH_FIELD_KEY_SHARE, "key_share with a list past the body"},
+    {51u, {0x00, 0x06, 0x00, 0x1d, 0x00, 0x20, 0xAA, 0xBB}, 8u, CH_FIELD_KEY_SHARE, "key_share entry past the list"},
+    {51u, {0x00, 0x05, 0x00, 0x1d, 0x00, 0x01, 0xAA}, 7u, CH_FIELD_KEY_SHARE, "x25519 key_share of one octet"},
+    {16u, {0}, 1u, CH_FIELD_ALPN, "ALPN with a cut list length"},
+    {16u, {0x00, 0x09, 0x02, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN with a list past the body"},
+    {16u, {0x00, 0x03, 0x05, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN name past the list"},
+    {0u, {0}, 1u, CH_FIELD_SNI, "server_name with a cut list length"},
+    {0u, {0x00, 0x09, 0x00, 0x00, 0x01}, 5u, CH_FIELD_SNI, "server_name with a list past the body"},
+    {0u, {0x00, 0x02, 0x00, 0x00}, 4u, CH_FIELD_SNI, "server_name entry cut in its length"},
+    {0u, {0x00, 0x05, 0x00, 0x00, 0x09, 'a', 'b'}, 7u, CH_FIELD_SNI, "server_name host past the list"},
+    {20u, {0}, 0u, CH_FIELD_CERT_TYPE, "server_certificate_type with no list length"},
+    {20u, {0x05, 0x02}, 2u, CH_FIELD_CERT_TYPE, "server_certificate_type list past the body"},
+    {44u, {0}, 1u, CH_FIELD_COOKIE, "cookie with a cut length"},
+    {44u, {0x00, 0x09, 0xAA}, 3u, CH_FIELD_COOKIE, "cookie past the body"},
+    {54u, {0}, 0u, CH_FIELD_CONN_ID, "connection_id with no length"},
+    {54u, {0x05, 0xAA}, 2u, CH_FIELD_CONN_ID, "connection_id past the body"},
+};
+
+// RFC 8446 sec 4.2: each extension carries its own length. Thus a body that does not hold together stays inside its
+// extension. The ClientHello parses, and the field of that extension stays unset. The server then acts as if the
+// client did not send it: RFC 8446 sec 4.2.8, RFC 7301 sec 3.1, RFC 6066 sec 3, RFC 7250 sec 4.2 and RFC 9146 sec 3.
+void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
+{
+    static uint8_t buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
+    Tls13ClientHello ch;
+    for (size_t k = 0u; k < sizeof(BAD_EXTENSIONS) / sizeof(BAD_EXTENSIONS[0]); k++)
+    {
+        const BadExtension *const bad = &BAD_EXTENSIONS[k];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = CH_EXTS_LEN_AT);
+        const size_t exts = 4u + bad->len;
+        buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
+        buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
+        uint8_t *const ext = buf + CH_EXTS_LEN_AT + 2u;
+        ext[0] = (uint8_t)(bad->type >> 8);
+        ext[1] = (uint8_t)bad->type;
+        ext[2] = 0u;
+        ext[3] = bad->len;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ext + 4, .src = bad->body, .bytes = bad->len);
+        const size_t n = CH_EXTS_LEN_AT + 2u + exts;
+        put_u24(buf + 1, n - 4u);
+        Tls13MsgV.parse_client_hello_args.msg = buf;
+        Tls13MsgV.parse_client_hello_args.len = n;
+        Tls13MsgV.parse_client_hello_args.out = &ch;
+        Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+        Tls13Msg.parse_client_hello(tls13_msg_work);
+        TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, bad->what);
+        TEST_ASSERT_FALSE_MESSAGE(ch_field_set(&ch, bad->field), bad->what);
+    }
+}
+
 // RFC 8446 sec 4.4.2: the parser refuses a Certificate body that ends inside a field. The header and the
 // certificate_list length give the cut length. Thus the check of each field sees the end.
 void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
