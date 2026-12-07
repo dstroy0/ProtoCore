@@ -1412,7 +1412,7 @@ tools/ci_tooling/check/compile_examples.sh	3
 tools/ci_tooling/check/stamp_version.py	9
 tools/ci_tooling/ci.py	18
 tools/ci_tooling/coverage/covbase.py	3
-tools/ci_tooling/coverage/covmap.py	15
+tools/ci_tooling/coverage/covmap.py	12
 tools/ci_tooling/coverage/covplan.py	5
 tools/ci_tooling/coverage/covrun.py	15
 tools/ci_tooling/coverage/dedupe_sonar_cov.py	5

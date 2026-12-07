@@ -173,13 +173,14 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## coverage/
 
-| Script                  | W | Flags                              | Shells out to        |
-| ----------------------- | - | ---------------------------------- | -------------------- |
-| `cmake_coverage.py`     |   | `--cc --envs --jobs --report-only` | cmake, gcovr, python |
-| `covmap.py`             |   | `--cov --limit --summary`          |                      |
-| `covplan.py`            | W | `--cov --json`                     |                      |
-| `dedupe_sonar_cov.py`   | W |                                    |                      |
-| `test_kept_coverage.py` | W |                                    |                      |
+| Script                     | W | Flags                              | Shells out to        |
+| -------------------------- | - | ---------------------------------- | -------------------- |
+| `cmake_coverage.py`        |   | `--cc --envs --jobs --report-only` | cmake, gcovr, python |
+| `covmap.py`                |   | `--cov --limit --summary`          |                      |
+| `covplan.py`               | W | `--cov --json`                     |                      |
+| `dedupe_sonar_cov.py`      | W |                                    |                      |
+| `test_coverage_scripts.py` | W | `--json`                           |                      |
+| `test_kept_coverage.py`    | W |                                    |                      |
 
 `test/harness.py run --coverage` writes the coverage report, for named envs or for the whole matrix. covmap, covplan and dedupe_sonar_cov read a report. Reachable as `harness.py ci cov <name>`.
 

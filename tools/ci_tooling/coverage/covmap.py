@@ -8,8 +8,7 @@ Local coverage-raising helper. Three sub-commands:
   gaps   [--env E] [paths]  uncovered branches (from a SonarQube coverage xml),
                             annotated with the source line and the owning envs
 
-The env table is read from test/test_matrix.json, which defines the suite. It used to be parsed
-out of platformio.ini; the native envs are not rendered there any more, since CMake builds them.
+The script reads the env table from test/test_matrix.json, which defines the suite.
 """
 
 from __future__ import annotations

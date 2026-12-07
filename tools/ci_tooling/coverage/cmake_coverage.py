@@ -26,7 +26,6 @@ docs-check: end quoting
 
 import argparse
 import glob
-import json
 import os
 import shutil
 import subprocess
