@@ -4,10 +4,13 @@
 // auth/auth.c (RFC 4252, RFC 4256): the authentication protocol - its request and reply shapes,
 // the "publickey" method, and the "keyboard-interactive" exchange.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "server/clock/clock.h" // Clock.millis(): refresh the stamp auth.c judges the cooldown against
+#include "server/clock/clock.h"        // Clock.millis(): refresh the stamp auth.c judges the cooldown against
+#include "server/core/worker/worker.h" // protocore_plain_guard(): the cellblock of the signed data
 #include "spatium/spatium.h"
+#include "ssh_auth_vectors.h"
 #include <Arduino.h> // set_millis(): time travel past the change cooldown
 #include <stdint.h>
 #include <unity.h>
@@ -22,8 +25,8 @@ static int auth_parse_request(const uint8_t *payload, size_t len, SshAuthReq *re
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-// RFC 4256 sec 3.4. The member exists only when the method is compiled in. Thus the helper is gated
-// the same way the calls to it are.
+// RFC 4256 sec 3.4. The member exists only in a build with the method. Thus the same gate holds the helper and
+// the calls to it.
 static int auth_handle_info_response(uint8_t slot, const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len,
                                      size_t cap)
 {
@@ -214,7 +217,7 @@ static uint32_t rd_u32(const uint8_t *p)
 static size_t blob_of(uint8_t *p, const char *type, uint32_t type_len)
 {
     size_t n = put_str(p, 0, type, type_len);
-    return put_str(p, n, "\x01\x02\x03\x04", 4); // stand-in for the type's remaining fields
+    return put_str(p, n, "\x01\x02\x03\x04", 4); // stand-in for the other fields of the type
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
@@ -684,8 +687,8 @@ static void test_sec8_change_outcome_round_trip(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_TRUE(s_change_seen);
 
-    // Now that a change is in flight the outcome is accepted, and taking it consumes it so one
-    // change produces one reply and not a reply on every poll.
+    // A change is in flight. Thus the module accepts the outcome. The take removes the outcome. Thus one change
+    // gives one reply, and not a reply on each poll.
     auth_pw_change_report(0, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
@@ -730,7 +733,7 @@ static void test_sec8_second_change_inside_the_cooldown_is_refused(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_TRUE(s_change_seen);
 
-    // Answer the first one so the slot is idle again, then retry without advancing the clock.
+    // Answer the first change. The connection is then idle again. Then try again at the same clock.
     auth_pw_change_report(0, EMBED_TRUE);
     (void)protocore_ssh_auth_pw_change_take(0);
 
@@ -848,7 +851,7 @@ static void test_sec7_wrong_type_length_is_rejected(void)
 {
     uint8_t b[64];
     (void)blob_of(b, "ssh-ed25519", 11);
-    b[3] = 10; // claim a ten-byte type where an eleven-byte name was offered
+    b[3] = 10; // claim a ten-byte type where the request offers an eleven-byte name
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", b, 32u));
 }
 
@@ -973,7 +976,7 @@ static void test_sec3_2_request_field_order(void)
     const uint32_t prompt_len = rd_u32(out + o);
     TEST_ASSERT_GREATER_THAN_UINT32(0u, prompt_len);
     o += 4 + prompt_len;
-    // "boolean echo[n]" - a password prompt is not echoed.
+    // "boolean echo[n]" - the client does not echo a password prompt.
     TEST_ASSERT_EQUAL_UINT8(0u, out[o]);
     o += 1;
     TEST_ASSERT_EQUAL_size_t(o, n);
@@ -991,7 +994,7 @@ static void test_sec3_4_the_one_response_reaches_the_verifier(void)
     size_t olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(1, s_calls);
-    TEST_ASSERT_EQUAL_STRING("alice", s_seen_user); // the user is remembered across the round trip
+    TEST_ASSERT_EQUAL_STRING("alice", s_seen_user); // the module keeps the user across the round trip
     TEST_ASSERT_EQUAL_STRING("hunter2", s_seen_pass);
     TEST_ASSERT_EQUAL(SSH_MSG_USERAUTH_SUCCESS, out[0]);
 }
@@ -1022,7 +1025,7 @@ static void test_sec3_4_zero_responses_against_one_prompt_fails(void)
     size_t olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL(SSH_MSG_USERAUTH_FAILURE, out[0]);
-    TEST_ASSERT_EQUAL_INT(0, s_calls); // nothing was verified
+    TEST_ASSERT_EQUAL_INT(0, s_calls); // the verifier did not run
 }
 
 static void test_sec3_4_two_responses_against_one_prompt_fails(void)
@@ -1110,6 +1113,151 @@ static void test_slot_past_the_pool_is_refused(void)
 
 #endif
 
+// The session id of the publickey cases. The exchange hash of a first key exchange is this long (RFC 4253 sec 7.2).
+static uint8_t s_sid[sizeof(AUTH_SESSION_ID)];
+static uint32_t s_key_calls;
+static embed_bool s_key_answer;
+
+static embed_bool key_cb(const char *user, const uint8_t *blob, size_t blob_len)
+{
+    (void)user;
+    (void)blob;
+    (void)blob_len;
+    s_key_calls++;
+    return s_key_answer;
+}
+
+// Install the key callback @p cb, which answers @p answer. Give connection 0 the session id of the vectors, or no
+// session id where @p with_sid is false.
+static void pubkey_arm(SshPubkeyCb cb, embed_bool answer, embed_bool with_sid)
+{
+    SshAuthV.cbs.pubkey_cb = cb;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+    s_key_calls = 0;
+    s_key_answer = answer;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sid, .src = AUTH_SESSION_ID, .bytes = sizeof(AUTH_SESSION_ID));
+    ssh_sess[0].session_id = s_sid;
+    ssh_sess[0].session_id_len = (uint8_t)sizeof(AUTH_SESSION_ID);
+    ssh_sess[0].have_session_id = with_sid;
+}
+
+static void pubkey_disarm(void)
+{
+    SshAuthV.cbs.pubkey_cb = NULL;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+    ssh_sess[0].have_session_id = EMBED_FALSE;
+}
+
+// RFC 4252 sec 7: a request with FALSE and no signature asks if the key is good. The server answers PK_OK with the
+// algorithm name and the blob of the request.
+static void test_sec7_a_probe_for_an_accepted_key_draws_pk_ok(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
+    TEST_ASSERT_EQUAL_size_t(1u + 4u + 11u + 4u + sizeof(AUTH_PUBKEY_BLOB), olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_PK_OK, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));
+    TEST_ASSERT_EQUAL_MEMORY("ssh-ed25519", out + 5, 11u);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)sizeof(AUTH_PUBKEY_BLOB), rd_u32(out + 16));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(AUTH_PUBKEY_BLOB, out + 20, sizeof(AUTH_PUBKEY_BLOB));
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, 20u));
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: a key that the owner refuses, or a server with no key check, draws a FAILURE to the probe.
+static void test_sec7_a_probe_for_a_refused_key_draws_failure(void)
+{
+    uint8_t out[128];
+    size_t olen = 0;
+    pubkey_arm(key_cb, EMBED_FALSE, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
+    pubkey_arm(NULL, EMBED_TRUE, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: the signature covers string(session identifier) and the request. A good signature under an accepted
+// key is a SUCCESS (sec 5.1).
+static void test_sec7_a_good_signature_draws_success(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(1u, olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_SUCCESS, out[0]);
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: a signature with one changed bit, a signature under another session id and a signature with no
+// session id each draw a FAILURE.
+static void test_sec7_a_signature_that_does_not_verify_draws_failure(void)
+{
+    static uint8_t changed[sizeof(AUTH_SIGNED)];
+    uint8_t out[128];
+    size_t olen = 0;
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = changed, .src = AUTH_SIGNED, .bytes = sizeof(AUTH_SIGNED));
+    changed[sizeof(AUTH_SIGNED) - 1u] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, changed, sizeof(changed), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+
+    s_sid[0] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
+// The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
+// bisection goes back at once.
+static size_t plain_room(void)
+{
+    size_t lo = 0;
+    size_t hi = protocore_plain_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The plaintext cellblock has room for one packet. The signed data is the session id and one packet, and it does
+// not fit. The signature fails closed, with a FAILURE.
+static void test_sec7_a_full_pool_fails_the_signature_closed(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    void *const hog =
+        protocore_plain_guard()->temporary_buf_alloc(plain_room() - SSH_PKT_BUF_SIZE, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const int rc = auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out));
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_EQUAL_INT(0, rc);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1159,6 +1307,11 @@ int main(void)
     RUN_TEST(test_sec7_request_is_the_signed_data_without_the_session_id);
     RUN_TEST(test_sec7_long_session_identifier_is_carried_whole);
     RUN_TEST(test_sec7_undersized_span_is_reported);
+    RUN_TEST(test_sec7_a_probe_for_an_accepted_key_draws_pk_ok);
+    RUN_TEST(test_sec7_a_probe_for_a_refused_key_draws_failure);
+    RUN_TEST(test_sec7_a_good_signature_draws_success);
+    RUN_TEST(test_sec7_a_signature_that_does_not_verify_draws_failure);
+    RUN_TEST(test_sec7_a_full_pool_fails_the_signature_closed);
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     RUN_TEST(test_sec5_message_numbers);
     RUN_TEST(test_sec3_2_request_field_order);
