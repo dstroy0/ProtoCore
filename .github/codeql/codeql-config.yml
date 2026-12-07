@@ -11,3 +11,11 @@ paths-ignore:
   - ".pio/**"
   - "**/.pio/**"
   - "include/MMgr/**"
+
+# A caller puts its arguments in the global operand struct of a module, then calls. The struct can hold the address of
+# a local of the caller. The callee reads the operands during the call only, and the next caller writes them again.
+# cpp/stack-address-escape reports each such call site. This is the form of each call of the platform, and thus the
+# config does not run that query.
+query-filters:
+  - exclude:
+      id: cpp/stack-address-escape
