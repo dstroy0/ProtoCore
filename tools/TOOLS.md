@@ -263,7 +263,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `nsconv.py`           |   |                                                                                                                          |                 |
 | `nsconv_test.py`      |   |                                                                                                                          |                 |
 | `nsmap.py`            | W | `--dry`                                                                                                                  |                 |
-| `nsmap_test.py`       | W |                                                                                                                          |                 |
+| `nsmap_test.py`       | W |                                                                                                                          | python          |
 | `opcua_conform.py`    |   |                                                                                                                          |                 |
 | `pimpl.py`            | W |                                                                                                                          |                 |
 | `pimpl_test.py`       |   |                                                                                                                          |                 |

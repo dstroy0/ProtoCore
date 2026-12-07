@@ -1452,8 +1452,8 @@ tools/dev_env/build_envs.sh	1
 tools/dev_env/capsweep.py	30
 tools/dev_env/codemask.py	2
 tools/dev_env/commit.py	30
-tools/dev_env/funnel.py	22
-tools/dev_env/funnel_test.py	7
+tools/dev_env/funnel.py	15
+tools/dev_env/funnel_test.py	2
 tools/dev_env/gen_x509_fixture.py	4
 tools/dev_env/gen_x509_fixture.sh	8
 tools/dev_env/listener_queue/run.sh	1
@@ -1461,7 +1461,6 @@ tools/dev_env/move_code.py	8
 tools/dev_env/nodeset.py	5
 tools/dev_env/nsconv_test.py	17
 tools/dev_env/nsmap.py	12
-tools/dev_env/nsmap_test.py	3
 tools/dev_env/opcua_conform.py	24
 tools/dev_env/pimpl.py	19
 tools/dev_env/pimpl_bench/README.md	4
