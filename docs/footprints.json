@@ -501,7 +501,7 @@
     "example": "L7-Application/GraphQL",
     "flags": "-DPROTOCORE_ENABLE_GRAPHQL=1",
     "board": "esp32dev",
-    "flash_bytes": 887012,
+    "flash_bytes": 887008,
     "flash_capacity": 1310720,
     "ram_bytes": 73004,
     "ram_capacity": 327680
@@ -1138,6 +1138,15 @@
     "ram_bytes": 93844,
     "ram_capacity": 327680
   },
+  "SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY": {
+    "example": "L5-Session/SSHPostQuantum",
+    "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DPROTOCORE_SSH_KEX_HYBRID_ONLY=1",
+    "board": "esp32dev",
+    "flash_bytes": 976752,
+    "flash_capacity": 1310720,
+    "ram_bytes": 94132,
+    "ram_capacity": 327680
+  },
   "SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP": {
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
@@ -1160,7 +1169,7 @@
     "example": "L7-Application/PrometheusMetrics",
     "flags": "-DPROTOCORE_ENABLE_STATS=1 -DPROTOCORE_ENABLE_METRICS=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1",
     "board": "esp32dev",
-    "flash_bytes": 883412,
+    "flash_bytes": 883396,
     "flash_capacity": 1310720,
     "ram_bytes": 67348,
     "ram_capacity": 327680
@@ -1266,9 +1275,9 @@
     "example": "L7-Application/UdpTelemetry",
     "flags": "-DPROTOCORE_ENABLE_UDP_TELEMETRY=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 909489,
+    "flash_bytes": 844728,
     "flash_capacity": 1310720,
-    "ram_bytes": 50436,
+    "ram_bytes": 47444,
     "ram_capacity": 327680
   },
   "WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE": {
@@ -1320,9 +1329,9 @@
     "example": "Peripherals/WifiSniffer",
     "flags": "-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1",
     "board": "esp32dev",
-    "flash_bytes": 811821,
+    "flash_bytes": 747160,
     "flash_capacity": 1310720,
-    "ram_bytes": 48252,
+    "ram_bytes": 45276,
     "ram_capacity": 327680
   },
   "WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP": {
