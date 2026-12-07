@@ -38,6 +38,9 @@
 static_assert(PROTOCORE_HBS_HASH_STATE % 8u == 0u,
               "PROTOCORE_HBS_HASH_STATE is not a multiple of 8 - the digest slot is misaligned");
 
+// The helpers exist only where LMS or XMSS calls them. Thus a build with neither one needs no SHA-256 for them.
+#if PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS
+
 /** @brief Start a hash of @p family in @p region. */
 static inline void hbs_hash_begin(uint8_t *region, uint8_t family)
 {
@@ -88,5 +91,7 @@ static inline void hbs_hash_once(uint8_t *region, uint8_t family, const uint8_t 
     hbs_hash_feed(region, family, in, len);
     hbs_hash_end(region, family, out, n);
 }
+
+#endif // PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS
 
 #endif // PROTOCORE_HBS_HASH_H

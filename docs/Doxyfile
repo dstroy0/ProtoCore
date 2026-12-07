@@ -142,6 +142,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_EDGE_MESH:=1 \
                          PROTOCORE_ENABLE_ENIP:=1 \
                          PROTOCORE_ENABLE_ENOCEAN:=1 \
+                         PROTOCORE_ENABLE_ENTROPY_SOURCE:=1 \
                          PROTOCORE_ENABLE_ESPNOW:=1 \
                          PROTOCORE_ENABLE_ETAG:=1 \
                          PROTOCORE_ENABLE_ETHERNET:=1 \
@@ -173,6 +174,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_HISLIP:=1 \
                          PROTOCORE_ENABLE_HKDF:=1 \
                          PROTOCORE_ENABLE_HKDF_SHA384:=1 \
+                         PROTOCORE_ENABLE_HMAC_DRBG:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA256:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA384:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA512:=1 \
@@ -220,6 +222,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_MDNS_ADAPTIVE:=1 \
                          PROTOCORE_ENABLE_MELSEC:=1 \
                          PROTOCORE_ENABLE_METRICS:=1 \
+                         PROTOCORE_ENABLE_MLDSA:=1 \
                          PROTOCORE_ENABLE_MLKEM:=1 \
                          PROTOCORE_ENABLE_MMS:=1 \
                          PROTOCORE_ENABLE_MNT:=1 \
@@ -262,6 +265,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_POWERLINK:=1 \
                          PROTOCORE_ENABLE_POWER_MGMT:=1 \
                          PROTOCORE_ENABLE_PQC_KEX:=1 \
+                         PROTOCORE_ENABLE_PQC_PREHASH:=1 \
                          PROTOCORE_ENABLE_PQC_SIG:=1 \
                          PROTOCORE_ENABLE_PREEMPT_QUEUE:=1 \
                          PROTOCORE_ENABLE_PROFIBUS:=1 \
@@ -302,6 +306,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_SIGFOX:=1 \
                          PROTOCORE_ENABLE_SIMATIC:=1 \
                          PROTOCORE_ENABLE_SLEEP_SCHED:=1 \
+                         PROTOCORE_ENABLE_SLHDSA:=1 \
                          PROTOCORE_ENABLE_SMB:=1 \
                          PROTOCORE_ENABLE_SMBUS:=1 \
                          PROTOCORE_ENABLE_SMTP:=1 \
@@ -342,6 +347,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_TLS_RESUMPTION:=1 \
                          PROTOCORE_ENABLE_TLS_RPK:=1 \
                          PROTOCORE_ENABLE_TOTP:=1 \
+                         PROTOCORE_ENABLE_TPM:=1 \
                          PROTOCORE_ENABLE_TRACE_CAPTURE:=1 \
                          PROTOCORE_ENABLE_UBX:=1 \
                          PROTOCORE_ENABLE_UDP:=1 \
