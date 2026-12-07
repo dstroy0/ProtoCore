@@ -5,13 +5,16 @@ functional category, plus the FEATURES.md parser.
 
 Both the README feature tables (tools/ci_tooling/generate/gen_feature_tables.py) and the build
 configurator (tools/ci_tooling/generate/gen_configurator.py) group the same ~240 features. Thus the
-grouping lives here once. A feature's home is decided by its FEATURES.md `## Heading`:
-non-application headings are pinned to an OSI layer by LAYER_MEMBERS, application-layer
-headings to a functional category by CATEGORY_MEMBERS. `group_order()` flattens that into
-one ordered list of group labels (the six non-application layers, then the application
-categories, then a trailing "Other" catch-all), which is the render order everywhere.
+grouping lives here once.
 
-Editing one set here moves an entry in every generated artifact at once.
+The FEATURES.md `## Heading` of a feature decides its group.
+LAYER_MEMBERS puts each heading outside the application layer in an OSI layer.
+CATEGORY_MEMBERS puts each application-layer heading in a functional category.
+`group_order()` makes one ordered list of group labels from them, and every render uses that
+order. The list has the six layers outside the application layer, then the application
+categories, then a last "Other" group for the rest.
+
+A change to one set here moves an entry in every generated artifact at once.
 """
 
 import os
@@ -21,8 +24,8 @@ from tools.ci_tooling.lib import doc_region as dr
 ROOT = dr.repo_root(__file__)
 FEATURES_MD = os.path.join(ROOT, "docs", "FEATURES.md")
 
-# Render order of the OSI layers. Application (L7) is last and, being huge, is subdivided
-# into the functional categories below and not shown as one table/section.
+# Render order of the OSI layers. Application (L7) is last. It is too large for one table or
+# section, and so the functional categories below divide it.
 LAYER_ORDER = [
     "Foundation",
     "Physical & Data Link (L1-L2)",
@@ -82,6 +85,7 @@ LAYER_MEMBERS = {
         "SHT3x",
         "Sigfox",
         "Thread",
+        "TPM",
         "VL53L0X",
         "Wi-Fi Capture",
         "Wi-Fi Sniffer",
@@ -141,7 +145,7 @@ LAYER_MEMBERS = {
 
 # The application layer holds ~125 features - too many for one group. Subdivide it into these
 # functional categories (render order = CATEGORY_ORDER). Every application-layer heading should
-# appear in exactly one set; one left out of all of them falls into a trailing "Other" group.
+# appear in exactly one set. The last group, "Other", holds each heading that no set names.
 CATEGORY_ORDER = [
     "Web & HTTP",
     "Auth, Identity & Security",
@@ -312,7 +316,7 @@ CATEGORY_MEMBERS = {
     },
 }
 
-# Label of the trailing catch-all for an application-layer heading in no category.
+# Label of the last group, which holds each application-layer heading in no category.
 OTHER_GROUP = APPLICATION_LAYER + " - Other"
 
 

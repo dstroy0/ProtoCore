@@ -224,6 +224,11 @@ static inline uint32_t protocore_platform_uart_available(uint8_t unit)
 
 PROTOCORE_HOST_SHARED int protocore_spi_host_up;
 
+/* Defined with the device models further down; a transfer on SPI asks them first. */
+static inline int protocore_bus_host_spi_dev_at(uint8_t host);
+static inline void protocore_bus_host_answer(uint8_t kind, uint16_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r,
+                                             uint32_t rlen);
+
 static inline int protocore_platform_spi_begin(uint8_t host, int mosi, int miso, int sclk, int quadwp, int quadhd)
 {
     (void)host;
@@ -249,6 +254,13 @@ static inline int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t 
     if (!protocore_bus_host_record(PROTOCORE_BUS_HOST_SPI, host, tx, tx ? len : 0u, rx ? len : 0u))
     {
         return 0;
+    }
+    // A model on this controller answers the transfer. SPI is full duplex: the model gets the bytes that went out and
+    // gives the bytes that came back in the same clocks. With no model, a read takes the preloaded queue.
+    if (protocore_bus_host_spi_dev_at(host))
+    {
+        protocore_bus_host_answer(PROTOCORE_BUS_HOST_SPI, host, tx, tx ? len : 0u, rx, rx ? len : 0u);
+        return 1;
     }
     if (rx)
     {
@@ -336,6 +348,12 @@ static inline int protocore_bus_host_attach(uint8_t kind, uint16_t addr, void *c
     d->ctx = ctx;
     d->txn = txn;
     return 1;
+}
+
+/** @brief 1 when a model answers the transfers of SPI controller @p host. */
+static inline int protocore_bus_host_spi_dev_at(uint8_t host)
+{
+    return protocore_bus_host_dev_at(PROTOCORE_BUS_HOST_SPI, host) != 0;
 }
 
 /** @brief Take every model off every bus. */

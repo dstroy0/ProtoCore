@@ -8408,6 +8408,32 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+    "native_tpm": {
+      "desc": "TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). The suite drives the TPM model in test/core_setup/hal/host/devices/tpm_device.h: TPM2_Startup, an ML-DSA primary key, TPM2_ReadPublic, and a signature sequence of three parts. The signature of the model, which takes mu one part at a time, must equal the pure-form signature of the library byte for byte. The model counts bytes past burstCount, dropped bytes, SPI transfers with the chip select high, SPI frames of the wrong length and short I2C guard times, and each flow asserts zero. SPI wait states, a burst of 7, all three parameter sets, a refusal, a bus fault, the wrong key at the end of a sequence, and a public key too long for the buffer are covered.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_TPM=1",
+        "-DPROTOCORE_ENABLE_MLDSA=1",
+        "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+      ],
+      "src": [
+        "+<server/peripherals/tpm/tpm.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
+        "+<crypto/pqc/mldsa/mldsa.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/hmac_drbg/hmac_drbg.c>",
+        "+<crypto/entropy_source/entropy_source.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<test/core_setup/hal/host/host_noise_source.c>"
+      ],
+      "tests": [
+        "unit/src/server/peripherals/tpm/test_tpm"
+      ]
+    },
     "native_transport": {
       "desc": "test_transport against the native_stack_l46 stack.",
       "base": "env:native_stack_l46",

@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 155 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 156 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -151,7 +151,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L7 · Application · 91 examples</summary>
+<summary>L7 · Application · 92 examples</summary>
 
 <p class="pc-desc">Routes, protocols, services and clients:</p>
 
@@ -240,6 +240,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2Templating_2README "Templates"
 - @subpage md_examples_2L7-Application_2TimeSourceFallback_2README "TimeSourceFallback"
 - @subpage md_examples_2L7-Application_2Totp_2README "TOTP"
+- @subpage md_examples_2L7-Application_2TpmSigner_2README "TpmSigner"
 - @subpage md_examples_2L7-Application_2UdpTelemetry_2README "UdpTelemetry"
 - @subpage md_examples_2L7-Application_2Umati_2README "UMATI"
 - @subpage md_examples_2L7-Application_2Vxi11_2README "Vxi11"

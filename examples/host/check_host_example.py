@@ -18,6 +18,8 @@
     python3 examples/host/check_host_example.py PostQuantumUpdateCheck \
         build/host/PostQuantumUpdateCheck/PostQuantumUpdateCheck
 
+    python3 examples/host/check_host_example.py TpmSigner build/host/TpmSigner/TpmSigner
+
     python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
     python3 examples/host/check_host_example.py SSHReverseTunnel build/host/SSHReverseTunnel/SSHReverseTunnel
@@ -469,6 +471,54 @@ def check_post_quantum_signer():
         results.append((f"the example refuses that {algorithm} signature with one bit changed (403)", status == 403))
         status, _ = signer_request(f"/{route}/verify", spki[-key_len:])
         results.append((f"the example refuses a {algorithm} body with no signature (400)", status == 400))
+    return results
+
+
+# The messages of TpmSigner. The long one passes the 1,024 octets of one TPM2_SequenceUpdate, and so the driver sends it
+# in parts. The empty one sends no part.
+TPM_SIGNER_DIR = Path(__file__).resolve().parents[2] / "build" / "host_tpm_signer"
+TPM_SIGNER_MESSAGES = (
+    ("a short message", SIGNER_MESSAGE),
+    ("a message of 3000 octets", bytes((index * 7 + 3) & 0xFF for index in range(3000))),
+    ("an empty message", b""),
+)
+
+
+def check_tpm_signer():
+    """OpenSSL verifies each ML-DSA-65 signature that the key in the TPM makes, and refuses it over another message.
+
+    The form is pure, and the context is empty (FIPS 204 sec 5.2). The check puts the prefix of the
+    SubjectPublicKeyInfo of an OpenSSL key before the raw key of the example (RFC 9881).
+    """
+    results = []
+    shutil.rmtree(TPM_SIGNER_DIR, ignore_errors=True)
+    TPM_SIGNER_DIR.mkdir(parents=True)
+    status, device_key = signer_request("/tpm/pk")
+    results.append(("GET /tpm/pk gives an ML-DSA-65 key of 1952 octets", (status, len(device_key)) == (200, 1952)))
+    openssl_key = TPM_SIGNER_DIR / "mldsa.pem"
+    subprocess.run(["openssl", "genpkey", "-algorithm", "ML-DSA-65", "-out", str(openssl_key)], check=True)
+    public = ["openssl", "pkey", "-in", str(openssl_key), "-pubout", "-outform", "DER"]
+    spki = subprocess.run(public, check=True, capture_output=True).stdout
+    device_der = TPM_SIGNER_DIR / "tpm.der"
+    device_der.write_bytes(spki[: -len(device_key)] + device_key)
+    for number, (what, body) in enumerate(TPM_SIGNER_MESSAGES):
+        message = TPM_SIGNER_DIR / f"message{number}.bin"
+        message.write_bytes(body)
+        other = TPM_SIGNER_DIR / f"other{number}.bin"
+        other.write_bytes(body + b"!")
+        status, signature = signer_request("/tpm/sign", body)
+        signed = TPM_SIGNER_DIR / f"message{number}.sig"
+        signed.write_bytes(signature)
+        made = (status, len(signature)) == (200, 3309)
+        results.append(
+            (
+                f"OpenSSL verifies the signature of the TPM over {what}",
+                made and openssl_verifies(device_der, message, signed),
+            )
+        )
+        results.append(
+            ("OpenSSL refuses that signature over another message", not openssl_verifies(device_der, other, signed))
+        )
     return results
 
 
@@ -1157,6 +1207,7 @@ CHECKS = {
     "HTTPSPostQuantum": check_https_post_quantum,
     "PostQuantumSigner": check_post_quantum_signer,
     "PostQuantumUpdateCheck": check_post_quantum_update_check,
+    "TpmSigner": check_tpm_signer,
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,

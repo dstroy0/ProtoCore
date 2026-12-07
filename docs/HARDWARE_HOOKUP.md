@@ -966,7 +966,7 @@ description and the specification reference of each codec, see [FEATURES.md](FEA
 
 <!-- prettier-ignore-start -->
 
-**74 modules** attach to something physical. Each one takes its connections **through the
+**75 modules** attach to something physical. Each one takes its connections **through the
 API**: an I2C address, explicit pins, or a bus structure that the caller gives. Thus the library never
 sets a pin map, and this document gives none. A pure codec has no start call at all, and you own the
 link.
@@ -991,6 +991,7 @@ link.
 | `pca9685` | caller-supplied link | `protocore_pca9685_begin(uint8_t *work)` | `PROTOCORE_ENABLE_PCA9685` |
 | `pn532` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_PN532` |
 | `sht3x` | caller-supplied link | `protocore_sht3x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_SHT3X` |
+| `tpm` | caller-supplied link | `protocore_tpm_begin(uint8_t *work, const TpmLink *link)` | `PROTOCORE_ENABLE_TPM` |
 | `vl53l0x` | caller-supplied link | `protocore_vl53l0x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_VL53L0X` |
 | `ble_gatt` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_BLE_GATT` |
 | `cc1101` | SPI (caller-supplied bus) | `protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus *bus, const protocore_cc1101_config *cfg)` | `PROTOCORE_ENABLE_CC1101` |

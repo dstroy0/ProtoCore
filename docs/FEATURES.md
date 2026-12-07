@@ -5125,6 +5125,24 @@ An optional codec for the common database of UTMC (Urban Traffic Management and 
 
 UTMC is the modular framework of the UK, to share traffic data across the systems of a city. It goes over the HTTP server of this library. It is a pure text format. Default off.
 
+## TPM
+
+`PROTOCORE_ENABLE_TPM`
+
+An optional driver for a TPM 2.0 on SPI or I2C. `server/peripherals/tpm` speaks the FIFO interface of the TCG PC
+Client Platform TPM Profile 1.06. It moves each command and response through the FIFO in the bursts that the TPM
+gives. On SPI it waits through the wait states of the part. On I2C it waits for the guard time between transfers.
+
+- `Tpm.startup` sends `TPM2_Startup`.
+- `Tpm.mldsa_primary` makes an ML-DSA key with `TPM2_CreatePrimary`, and `Tpm.mldsa_public` reads it back with
+  `TPM2_ReadPublic`.
+- `Tpm.sign_begin`, `Tpm.sign_feed` and `Tpm.mldsa_sign_end` sign a message in parts with the sign sequence of
+  TPM 2.0 Library v185.
+- `Tpm.flush` removes a key or a sequence with `TPM2_FlushContext`.
+
+The private key stays in the TPM. A host test drives a model of a TPM on SPI and on I2C, and compares each signature
+with the ML-DSA of this library. Default off.
+
 ## VL53L0X
 
 `PROTOCORE_ENABLE_VL53L0X`

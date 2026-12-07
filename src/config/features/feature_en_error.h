@@ -1151,6 +1151,13 @@
 #define PROTOCORE_I2C_DEVICE_BORROW 32
 #endif
 
+// The TPM driver: the link, the response code, and the counts of the command and the response. It also holds one
+// block of 64 bytes and the frame of one bus transfer. The driver takes it from the persistent end, and thus the
+// link outlives the commands. A static_assert in tpm.c proves it against sizeof(TpmCtx).
+#ifndef PROTOCORE_TPM_BORROW
+#define PROTOCORE_TPM_BORROW 192u
+#endif
+
 // The bus capture's binding: the frame sink a capture delivers to, and whether one is running.
 // Taken from the persistent end so the binding outlives the poll ticks it spans. Proved against
 // sizeof(BusCaptureCtx) by a static_assert in bus_capture.c.

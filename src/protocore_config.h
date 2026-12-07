@@ -4,9 +4,9 @@
 #ifndef PROTOCORE_CONFIG_H
 #define PROTOCORE_CONFIG_H
 
-// The platform: the vendor axis, the board profile, the widths, the primitive types built from
-// them, and the capability questions the target had to answer. Reached first because every knob
-// below is stated in those types and gated on those capabilities.
+// The platform: the vendor axis, the board profile, the widths, the primitive types of those
+// widths, and the capability questions that the target answers. It comes first, because each knob
+// below uses those types and those capabilities as its gate.
 #include "config/platform/platform.h"
 
 #ifndef PROTOCORE_ENABLE_DIFFSERV
@@ -143,10 +143,10 @@
 // The TCP client, the dial side. `http_client`, `mqtt`, `ws_client`, `relay`, `smtp`, `smb`, `dnc`, the FTP session
 // and the reverse-SSH client connect through it.
 //
-// The flag is stated, and not derived from those features. gen_modules.py reads the gate of a module off its own
-// source, and it matches only PROTOCORE_ENABLE_\w+. A derived OR is not such a gate, and CMake then compiles client.c
-// into every target. With the flag, CMake compiles client.c only where the flag is on. A translation unit that reaches
-// into the client without the flag fails to link.
+// This file states the flag, and does not derive it from those features. gen_modules.py reads the gate of a module
+// from its own source. It matches only PROTOCORE_ENABLE_\w+. A derived OR is not such a gate, and CMake then compiles
+// client.c into every target. With the flag, CMake compiles client.c only where the flag is on. A translation unit
+// that reaches into the client without the flag fails to link.
 #ifndef PROTOCORE_ENABLE_TCP_CLIENT
 #define PROTOCORE_ENABLE_TCP_CLIENT 0
 #endif
@@ -792,6 +792,11 @@
 #define PROTOCORE_ENABLE_VL53L0X 0
 #endif
 
+// The TPM 2.0 driver on SPI or I2C: ML-DSA keys and signature sequences in the TPM (server/peripherals/tpm).
+#ifndef PROTOCORE_ENABLE_TPM
+#define PROTOCORE_ENABLE_TPM 0
+#endif
+
 #ifndef PROTOCORE_ENABLE_RADIO_SNIFF
 #define PROTOCORE_ENABLE_RADIO_SNIFF 0
 #endif
@@ -1035,32 +1040,33 @@
 #ifndef PROTOCORE_ENABLE_GHASH
 #define PROTOCORE_ENABLE_GHASH 1
 #endif
-// The constant-time compare. Every tag check in the library ends at it and memoria_operor/memoria_operor.h and
+// The constant-time compare. Every tag check in the library ends at it. memoria_operor/memoria_operor.h and
 // cellularum_laboro/cellularum_laboro.h both reach for it. Thus a build that turns this off has no AEAD open and no
-// authenticated anything: it is stated for the shape every other primitive has, not as a knob.
+// authenticated anything. The flag gives it the shape of each other primitive, and no build turns it off.
 #ifndef PROTOCORE_ENABLE_CT_EQ
 #define PROTOCORE_ENABLE_CT_EQ 1
 #endif
-// The raw byte mover, under every span copy and every unaligned fill in the tree. Stated for the
-// shape every other module has and not as a knob: mmgr is the substrate a borrow is carved out
-// of. Thus a build that turns this off has no memory manager and links nothing.
+// The raw byte mover, under every span copy and every unaligned fill in the tree. The flag gives
+// it the shape of each other module, and no build turns it off. Each borrow comes from mmgr. Thus
+// a build that turns this off has no memory manager and links nothing.
 #ifndef PROTOCORE_ENABLE_RAWMEMCPY
 #define PROTOCORE_ENABLE_RAWMEMCPY 1
 #endif
 // The request parser. Every HTTP path in the library feeds it, and 53 envs build it with no flag in
-// common. Thus a build that turns this off serves nothing over HTTP: stated for the shape every other
-// module has, not as a knob.
+// common. Thus a build that turns this off serves nothing over HTTP. The flag gives it the shape of
+// each other module, and no build turns it off.
 #ifndef PROTOCORE_ENABLE_HTTP_PARSER
 #define PROTOCORE_ENABLE_HTTP_PARSER 1
 #endif
-// The RSA host key: DER parsing, the ssh-rsa blob encoding, and signing through Rsa. Named for SSH
-// but reached by IKEv2 and OIDC too, and 17 envs build it with no flag in common. Thus it is stated
-// for the shape every other module has and not gated on any one caller.
+// The RSA host key: the parse of DER, the encoder of the ssh-rsa blob, and the signature through
+// Rsa. Its name is that of SSH, but IKEv2 and OIDC reach it too. 17 envs build it with no flag in
+// common. Thus the flag gives it the shape of each other module, and no one caller is its gate.
 #ifndef PROTOCORE_ENABLE_SSH_RSA
 #define PROTOCORE_ENABLE_SSH_RSA 1
 #endif
-// The base64 codec. The WebSocket accept digest, Basic auth, JWS and every PEM path reach it, and 52
-// envs build it with no flag in common: stated for the shape every other module has, not as a knob.
+// The base64 codec. The WebSocket accept digest, Basic auth, JWS and every PEM path reach it. 52
+// envs build it with no flag in common. The flag gives it the shape of each other module, and no
+// build turns it off.
 #ifndef PROTOCORE_ENABLE_BASE64
 #define PROTOCORE_ENABLE_BASE64 1
 #endif
@@ -1110,14 +1116,14 @@
 // The flags these decide: a value read off another flag, or one an enabled feature forces on.
 #include "config/features/feature_dependency_en.h"
 
-// Everything the flags above are spent on: capacities, buffer extents and pool borrows.
+// The capacities, the buffer extents and the pool borrows that the flags above set.
 #include "config/memory_sizing/buffer_sizing.h"
 
 // What those flags require of each other and of the sizing.
 #include "config/features/feature_en_error.h"
 
-// Final sizing pass: raise buffers to the floors the enabled features require (every PROTOCORE_ENABLE_*
-// flag is resolved by this point).
+// Final sizing pass: raise buffers to the floors the enabled features require. Each PROTOCORE_ENABLE_*
+// flag has its value at this point.
 #include "derived_sizing.h" // PROTOCORE_ALLOW_LATE_INCLUDE: ordered - reads the flags resolved above
 
 #endif
