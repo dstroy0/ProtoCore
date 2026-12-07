@@ -833,7 +833,7 @@
     "example": "L7-Application/OidcAuth",
     "flags": "-DPROTOCORE_ENABLE_OIDC=1",
     "board": "esp32dev",
-    "flash_bytes": 903204,
+    "flash_bytes": 903772,
     "flash_capacity": 1310720,
     "ram_bytes": 81228,
     "ram_capacity": 327680
