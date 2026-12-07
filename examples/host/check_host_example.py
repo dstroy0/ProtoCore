@@ -30,6 +30,7 @@ import asyncio
 import base64
 import contextlib
 import getpass
+import gzip
 import hashlib
 import http.server
 import os
@@ -74,6 +75,10 @@ ORIGIN_PORT = 8080
 ORIGIN_FRESH = b"a fresh object of the origin, kept for 300 s\n"
 ORIGIN_ETAG = '"v1"'
 ORIGIN_ETAG_BODY = b"an object of the origin with an entity tag\n"
+ORIGIN_ENCODED = gzip.compress(b"an object of the origin in gzip\n", mtime=0)
+ORIGIN_LAST_MODIFIED = "Sun, 06 Nov 1994 08:49:37 GMT"
+ORIGIN_AGE = 5
+ORIGIN_NO_STORE = b"an object that no cache may keep\n"
 ORIGIN_SERVER = None
 
 
@@ -653,6 +658,9 @@ class OriginHandler(http.server.BaseHTTPRequestHandler):
     /cdn/fresh.txt stays fresh for 300 s. /cdn/etag.txt is stale after 1 s and carries an ETag. Thus the cache asks
     again with If-None-Match, and the origin answers 304 to the tag. The origin drops the third request for
     /cdn/etag.txt with no response, as an origin that fails does.
+
+    /cdn/encoded.txt is gzip, with a Last-Modified and
+    an Age. /cdn/no-store.txt forbids each cache to keep it.
     """
 
     protocol_version = "HTTP/1.1"
@@ -670,6 +678,16 @@ class OriginHandler(http.server.BaseHTTPRequestHandler):
                 self.answer(304, b"", {"Cache-Control": "max-age=1", "ETag": ORIGIN_ETAG})
             else:
                 self.answer(200, ORIGIN_ETAG_BODY, {"Cache-Control": "max-age=1", "ETag": ORIGIN_ETAG})
+        elif self.path == "/cdn/encoded.txt":
+            headers = {
+                "Cache-Control": "max-age=300",
+                "Content-Encoding": "gzip",
+                "Last-Modified": ORIGIN_LAST_MODIFIED,
+                "Age": str(ORIGIN_AGE),
+            }
+            self.answer(200, ORIGIN_ENCODED, headers)
+        elif self.path == "/cdn/no-store.txt":
+            self.answer(200, ORIGIN_NO_STORE, {"Cache-Control": "no-store"})
         else:
             self.answer(404, b"not here\n", {})
 
@@ -746,6 +764,14 @@ def check_edge_cache():
             status == 206 and body == ORIGIN_FRESH[:5] and headers.get("Content-Range", "").startswith("bytes 0-4/"),
         )
     )
+    past_end = f"bytes={len(ORIGIN_FRESH) + 10}-{len(ORIGIN_FRESH) + 20}"
+    status, headers, body = edge_request("/cdn/fresh.txt", headers={"Range": past_end})
+    results.append(
+        (
+            "a Range past the end gets 416 and the length of the object (RFC 9110 sec 15.5.17)",
+            status == 416 and headers.get("Content-Range") == f"bytes */{len(ORIGIN_FRESH)}",
+        )
+    )
     status, headers, body = edge_request("/cdn/fresh.txt", method="HEAD")
     results.append(
         (
@@ -789,6 +815,36 @@ def check_edge_cache():
 
     status, _, body = edge_request("/cdn/missing.txt")
     results.append(("a 404 of the origin goes to the client", status == 404))
+
+    edge_request("/cdn/encoded.txt")
+    status, headers, body = edge_request("/cdn/encoded.txt")
+    results.append(
+        (
+            "a HIT keeps the Content-Encoding, the Last-Modified and the octets of the origin (RFC 9111 sec 3.1)",
+            status == 200
+            and headers.get("X-Cache") == "HIT"
+            and headers.get("Content-Encoding") == "gzip"
+            and headers.get("Last-Modified") == ORIGIN_LAST_MODIFIED
+            and body == ORIGIN_ENCODED,
+        )
+    )
+    results.append(
+        (
+            "the Age of a HIT counts the Age of the origin (RFC 9111 sec 4.2.3)",
+            int(headers.get("Age", "-1")) >= ORIGIN_AGE,
+        )
+    )
+    for _ in range(2):
+        status, headers, body = edge_request("/cdn/no-store.txt")
+    results.append(
+        (
+            "a no-store object goes to the client and the cache does not keep it (RFC 9111 sec 5.2.2.5)",
+            status == 200
+            and headers.get("X-Cache") == "MISS"
+            and body == ORIGIN_NO_STORE
+            and len(origin_asks("/cdn/no-store.txt")) == 2,
+        )
+    )
 
     status, _, body = edge_request("/cache/stats")
     stats = dict(line.split() for line in body.decode().splitlines() if line)

@@ -165,8 +165,10 @@ the page twice through the tunnel. Then it starts the server again with each oth
 every 3 s. It also starts it with no forward, and with no key for the program. The program must answer each rekey
 (RFC 4253 sec 9), and dial again when the server says no.
 
-For `EdgeCache` it serves the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
-copy when the origin fails, and the purge:
+For `EdgeCache` it serves the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, and a range past the
+end. It checks the revalidation with If-None-Match, the stale copy when the origin fails, and the purge. A gzip
+object has its headers and its Age on a hit. An object that the origin marks `no-store` goes to the client and not to
+the cache:
 
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
