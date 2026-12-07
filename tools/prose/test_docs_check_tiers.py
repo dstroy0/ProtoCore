@@ -537,7 +537,7 @@ class TheReportSaysWhatItMeasured(unittest.TestCase):
                 self.assertIn(docs_check.CORPUS, what)
 
     def test_the_corpus_is_named_by_its_gated_english_size(self):
-        # 759,815 is the papers after english_gate takes them down to English. 1,108,054 is the raw
+        # 759,815 is the English of the papers. 1,108,054 is the raw
         # token count including Salishan orthography, glosses and IPA.
         self.assertIn("759,815", docs_check.CORPUS)
         self.assertNotIn("1,108,054", docs_check.CORPUS)

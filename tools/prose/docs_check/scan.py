@@ -112,11 +112,9 @@ def banned_hits(lines, quotations=False, comments=False, path=None, ledger=None)
 
 # The only human corpus this file has a rate against, named wherever a rate is printed.
 #
-# It is the 154 research papers under build/papers, cut down to English by english_gate, which is
-# 759,815 words. They are Salishan linguistics: Canadian and British convention throughout, carrying
-# orthography, interlinear glosses, IPA and tables of forms. english_gate's own header names
-# ban_evidence.py, which generates HUMAN_RATE, as one of three measurements this corpus corrupted,
-# and the header above HUMAN_RATE records that correction.
+# It is the English of the 154 research papers under build/papers, which is 759,815 words. They are
+# Salishan linguistics: Canadian and British convention throughout, carrying orthography, interlinear
+# glosses, IPA and tables of forms. The header above HUMAN_RATE gives the denominator of each rate.
 #
 # WHAT THIS REPLACES, AND IT WAS WRONG TWICE OVER. The unmeasured branch printed "unused in 1.1M
 # human words". 1,108,054 is the UNGATED token count, which the HUMAN_RATE header states is the

@@ -2,8 +2,7 @@
 
 THE QUESTION, AND WHY A FILE-LEVEL DISTANCE CANNOT ANSWER IT
 
-`machine_distance` places a file between a human pole and a machine pole, and prints its own limit at the foot. Every
-file-level distance is a bag of words, and it therefore reads COMPOSITION and never ARRANGEMENT. A bag of words does not
+A file-level distance places a file between a human pole and a machine pole. Every file-level distance is a bag of words, and it therefore reads COMPOSITION and never ARRANGEMENT. A bag of words does not
 change under permutation: shuffle the corpus, and every count stays identical. It therefore cannot separate a text from
 its own shuffle, and it cannot say WHICH sentences carry the register. That is not a flaw in the tool. It is what a bag
 of words is.

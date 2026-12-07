@@ -35,8 +35,8 @@
 # WHAT THE RATES COUNT OVER, WHICH DECIDES WHETHER THEY MEAN ANYTHING
 #
 # A rate is per hundred thousand words. The denominator here is a count of character runs in the prose of the
-# submission, after docs_check.prose_only removes code, math and markup. The human rates count over the output of
-# english_gate instead, which is stricter. It drops the interlinear glosses, the orthography and the tables that fill a
+# submission, after docs_check.prose_only removes code, math and markup. The human rates count over the English of the
+# papers only, which is stricter. That count drops the interlinear glosses, the orthography and the tables that fill a
 # Salishan paper.
 #
 # For a submission that is English prose, the two denominators are close, and the ratio is worth a read. For a
