@@ -1285,7 +1285,6 @@ test/unit/src/network_drivers/presentation/ssh/app/test_client/test_client.c	5
 test/unit/src/network_drivers/presentation/ssh/app/test_server/test_server.c	10
 test/unit/src/network_drivers/presentation/ssh/auth/test_auth/test_auth.c	12
 test/unit/src/network_drivers/presentation/ssh/client/test_client/test_client.c	13
-test/unit/src/network_drivers/presentation/ssh/connection/test_connection/test_connection.c	1
 test/unit/src/network_drivers/presentation/ssh/network/test_network/test_network.c	28
 test/unit/src/network_drivers/presentation/ssh/server/test_server/test_server.c	9
 test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14
