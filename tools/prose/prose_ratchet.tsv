@@ -395,8 +395,6 @@ src/server/storage/hotswap/hotswap.c	15
 src/server/storage/hotswap/hotswap.h	22
 src/server/storage/mnt/mnt.c	12
 src/server/storage/mnt/mnt.h	30
-src/server/storage/mnt_ram/mnt_ram.c	6
-src/server/storage/mnt_ram/mnt_ram.h	9
 src/server/storage/partition_monitor/partition_monitor.c	6
 src/server/storage/partition_monitor/partition_monitor.h	5
 src/server/storage/partition_monitor/partition_monitor_routes/partition_monitor_routes.c	2

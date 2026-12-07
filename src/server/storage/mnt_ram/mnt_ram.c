@@ -44,6 +44,8 @@ typedef struct
     uint32_t used;
     RamFile rf[PROTOCORE_MNT_RAM_FILES];
     RamHandle rh[PROTOCORE_MNT_MAX_OPEN];
+    // The new name of an entry that a directory rename moves. The rename builds it here, and then copies it.
+    char moved[PROTOCORE_MNT_NAME_MAX];
 } RamCtx;
 static RamCtx s_mnt;
 
@@ -69,10 +71,47 @@ static int ram_find(const char *name)
     return -1;
 }
 
+// The length of the directory part of @p name: the octets before its last separator. A name in the root gives 0.
+static size_t ram_parent_len(const char *name)
+{
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_MNT_NAME_MAX, .byte = (uint8_t)'/');
+    return (slash == NULL) ? 0u : (size_t)(slash - name);
+}
+
+// True when the directory of @p name exists. The root always exists. Any other directory is an entry with the flag.
+// A filesystem makes a file or a directory only in a directory that exists, as LittleFS and POSIX do.
+static embed_bool ram_parent_exists(const char *name)
+{
+    const size_t plen = ram_parent_len(name);
+    if (plen == 0)
+    {
+        return EMBED_TRUE;
+    }
+    for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
+    {
+        if (ram_used(i) && s_mnt.rf[i].is_dir &&
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_mnt.rf[i].name, .cap = PROTOCORE_MNT_NAME_MAX) == plen &&
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_mnt.rf[i].name, .other = name, .bytes = plen) == 0)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// True when the entry @p name lies below the directory @p dir of length @p dlen, at any depth.
+static embed_bool ram_below(const char *name, const char *dir, size_t dlen)
+{
+    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = dir, .cap = dlen, .ci = EMBED_FALSE) &&
+           name[dlen] == '/';
+}
+
 static int ram_create(const char *name, embed_bool is_dir)
 {
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_MNT_NAME_MAX + 1) >=
-        PROTOCORE_MNT_NAME_MAX)
+            PROTOCORE_MNT_NAME_MAX ||
+        !ram_parent_exists(name))
     {
         return -1;
     }
@@ -107,8 +146,8 @@ static embed_bool ram_handle_ok(int h)
     return h >= 0 && h < PROTOCORE_MNT_MAX_OPEN && s_mnt.rh[h].open;
 }
 
-// The directory a cursor is walking, as a name prefix. The root is not a table entry - it always
-// exists and owns every path - so it answers "/" without one.
+// The directory of a cursor, as a name prefix. The root is not a table entry. It always exists and holds each
+// path. Thus it answers "/" without an entry.
 static const char *ram_dirpath(const RamHandle *h)
 {
     return (h->file < 0) ? "/" : s_mnt.rf[h->file].name;
@@ -152,13 +191,13 @@ static int ram_open(const char *path, int mode)
     int f = ram_find(path);
     if (f >= 0 && s_mnt.rf[f].is_dir)
     {
-        return -1; // a directory is opened with opendir
+        return -1; // opendir opens a directory
     }
     if (m == PROTOCORE_MNT_READ || m == PROTOCORE_MNT_RDWR)
     {
         if (f < 0)
         {
-            return -1; // both open an existing file; neither creates one
+            return -1; // both open a file that exists, and neither makes one
         }
     }
     else
@@ -250,9 +289,8 @@ static embed_bool ram_exists(const char *path)
     return ram_find(path) >= 0;
 }
 
-// Delete one file. mnt is blind: it does not know what a subtree is, because it does not know what a
-// path means. Removing a directory and its members is the accessor's operation (protocore_fs_remove), built
-// out of these per-node calls.
+// Delete one file. The accessor removes a directory and its members (protocore_fs_remove). It calls this for each
+// file, and rmdir for each directory.
 static embed_bool ram_remove(const char *path)
 {
     int f = ram_find(path);
@@ -271,15 +309,67 @@ static embed_bool ram_rename(const char *from, const char *to)
     {
         return EMBED_FALSE;
     }
-    int f = ram_find(from);
-    if (f < 0)
+    const int f = ram_find(from);
+    if (f < 0 || !ram_parent_exists(to))
     {
         return EMBED_FALSE;
     }
-    int dst = ram_find(to);
+    const int dst = ram_find(to);
+    if (dst == f)
+    {
+        return EMBED_TRUE; // the same entry: nothing moves
+    }
+    const embed_bool is_dir = s_mnt.rf[f].is_dir;
+    const size_t flen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = PROTOCORE_MNT_NAME_MAX);
+    const size_t tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = to, .cap = PROTOCORE_MNT_NAME_MAX);
+    if (is_dir && ram_below(to, from, flen))
+    {
+        return EMBED_FALSE; // a directory cannot move inside itself
+    }
     if (dst >= 0)
     {
-        s_mnt.used &= ~(1u << dst); // overwrite an existing destination
+        // Only an entry of the same kind replaces a destination that exists, and a directory only while it is
+        // empty. Otherwise the entries below it lose their directory.
+        if (s_mnt.rf[dst].is_dir != is_dir)
+        {
+            return EMBED_FALSE;
+        }
+        for (int i = 0; is_dir && i < PROTOCORE_MNT_RAM_FILES; i++)
+        {
+            if (ram_used(i) && ram_below(s_mnt.rf[i].name, to, tlen))
+            {
+                return EMBED_FALSE;
+            }
+        }
+    }
+    // The entries below a directory move with it. Each new name must fit before any name changes. Thus a refusal
+    // leaves the store as it was.
+    for (int i = 0; is_dir && i < PROTOCORE_MNT_RAM_FILES; i++)
+    {
+        if (ram_used(i) && ram_below(s_mnt.rf[i].name, from, flen) &&
+            tlen + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_mnt.rf[i].name, .cap = PROTOCORE_MNT_NAME_MAX) -
+                    flen >=
+                PROTOCORE_MNT_NAME_MAX)
+        {
+            return EMBED_FALSE;
+        }
+    }
+    if (dst >= 0)
+    {
+        s_mnt.used &= ~(1u << dst); // replace the destination
+    }
+    for (int i = 0; is_dir && i < PROTOCORE_MNT_RAM_FILES; i++)
+    {
+        if (ram_used(i) && ram_below(s_mnt.rf[i].name, from, flen))
+        {
+            const size_t rest =
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_mnt.rf[i].name + flen, .cap = PROTOCORE_MNT_NAME_MAX);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_mnt.moved, .src = to, .bytes = tlen);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_mnt.moved + tlen, .src = s_mnt.rf[i].name + flen, .bytes = rest);
+            s_mnt.moved[tlen + rest] = '\0';
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[i].name, .src = s_mnt.moved,
+                       .cap = sizeof(s_mnt.rf[i].name));
+        }
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[f].name, .src = to, .cap = sizeof(s_mnt.rf[f].name));
     s_mnt.rf[f].name[PROTOCORE_MNT_NAME_MAX - 1] = '\0';

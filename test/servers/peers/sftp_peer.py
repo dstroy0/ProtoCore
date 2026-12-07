@@ -234,6 +234,8 @@ def _raw_checks(pr, route, args) -> None:
 
     pr.check("OPEN of a directory as a file fails (sec 6.3)",
              c.status(_OPEN, _open_body(b"/", _FXF_READ)) == _FX_FAILURE, "")  # fmt: skip
+    pr.check("OPEN for write under a directory that is not there fails (sec 6.3)",
+             c.status(_OPEN, _open_body(b"/nodir/x.txt", _FXF_WRITE | _FXF_CREAT)) == _FX_FAILURE, "")  # fmt: skip
     # The name is inside the path bound of the server, and longer than the RAM store of the example holds.
     pr.check("OPEN for write of a name that the store cannot hold fails (sec 6.3)",
              c.status(_OPEN, _open_body(b"/" + b"n" * 60, _FXF_WRITE | _FXF_CREAT)) == _FX_FAILURE, "")  # fmt: skip
@@ -265,10 +267,10 @@ def _raw_checks(pr, route, args) -> None:
              f"{len(handles)} handles before the refusal")  # fmt: skip
 
     # A directory whose list fills more than one NAME answer (sec 6.7). An entry of a 30-octet name takes about 124
-    # octets of an answer, and an answer holds about 2032. Thus 22 entries need two answers. The store of the example
+    # octets of an answer, and an answer holds about 2032. Thus 20 entries need two answers. The store of the example
     # holds a path of fewer than 48 octets, with the root of the server in front of it.
     c.status(_MKDIR, _string(b"/p") + struct.pack(">I", 0))
-    made = [b"/p/" + (b"entry%02d_" % k) + b"x" * 22 for k in range(22)]
+    made = [b"/p/" + (b"entry%02d_" % k) + b"x" * 22 for k in range(20)]
     for path in made:
         fh = c.handle(_OPEN, _open_body(path, _FXF_WRITE | _FXF_CREAT | _FXF_TRUNC))
         if fh is not None:
@@ -287,9 +289,9 @@ def _raw_checks(pr, route, args) -> None:
     if dh is not None:
         c.status(_CLOSE, _string(dh))
     want = {p.rsplit(b"/", 1)[1] for p in made}
-    pr.check("READDIR lists each of 22 files across more than one NAME answer, and then gives EOF (sec 6.7)",
+    pr.check("READDIR lists each of 20 files across more than one NAME answer, and then gives EOF (sec 6.7)",
              want <= set(listed) and answers > 1 and end == _FX_EOF,
-             f"{len(want & set(listed))} of 22 in {answers} answers, end {end}")  # fmt: skip
+             f"{len(want & set(listed))} of 20 in {answers} answers, end {end}")  # fmt: skip
     for path in made:
         c.status(_REMOVE, _string(path))
     c.status(_RMDIR, _string(b"/p"))

@@ -1288,6 +1288,11 @@ void test_null_store_is_intentional_and_says_so()
     Fs.clear(protocore_filesystem_span());
     Fs.status(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_FS_OK, Fs.bits);
+    // The bind came before the store, and so the store has no directory of the root. A second bind of the same name
+    // gives the same root, and makes its directory in the store.
+    Fs.mount = "/local";
+    Fs.begin(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(r, Fs.i32);
     Fs.path.root = r;
     Fs.path.dir = "/a";
     Fs.path.name = "";
@@ -1337,4 +1342,90 @@ void test_status_separates_the_reasons()
     TEST_ASSERT_FALSE(Fs.ok);
     Fs.status(protocore_filesystem_span());
     TEST_ASSERT_TRUE((Fs.bits & PROTOCORE_FS_STORAGE_EXHAUSTED) != 0);
+}
+
+// Make the file @p path in the RAM store, with no content, and give whether the store made it.
+static embed_bool make_file(const protocore_mnt_backend *b, const char *path)
+{
+    const int h = b->open(path, (int)PROTOCORE_MNT_WRITE);
+    if (h < 0)
+    {
+        return EMBED_FALSE;
+    }
+    b->close(h);
+    return EMBED_TRUE;
+}
+
+// A filesystem makes a file or a directory only inside a directory that exists, as LittleFS and POSIX do. The root
+// always exists.
+void test_a_file_or_a_directory_needs_its_parent()
+{
+    const protocore_mnt_backend *b = MntRam.backend(mnt_work);
+    TEST_ASSERT_FALSE(make_file(b, "/no/x"));
+    TEST_ASSERT_FALSE(b->mkdir("/no/sub"));
+    TEST_ASSERT_FALSE(b->exists("/no/x"));
+    TEST_ASSERT_TRUE(b->mkdir("/no"));
+    TEST_ASSERT_TRUE(b->mkdir("/no/sub"));
+    TEST_ASSERT_TRUE(make_file(b, "/no/x"));
+    TEST_ASSERT_TRUE(make_file(b, "/top"));
+}
+
+// A rename needs the directory of its destination. A refused rename leaves the source where it was.
+void test_a_rename_needs_the_parent_of_its_destination()
+{
+    const protocore_mnt_backend *b = MntRam.backend(mnt_work);
+    TEST_ASSERT_TRUE(make_file(b, "/f"));
+    TEST_ASSERT_FALSE(b->rename("/f", "/none/f"));
+    TEST_ASSERT_TRUE(b->exists("/f"));
+    TEST_ASSERT_TRUE(b->rename("/f", "/f"));
+    TEST_ASSERT_TRUE(b->exists("/f"));
+}
+
+// The entries below a directory move with it, at each depth. A directory cannot move inside itself.
+void test_a_directory_rename_moves_each_entry_below_it()
+{
+    const protocore_mnt_backend *b = MntRam.backend(mnt_work);
+    TEST_ASSERT_TRUE(b->mkdir("/a"));
+    TEST_ASSERT_TRUE(b->mkdir("/a/b"));
+    TEST_ASSERT_TRUE(make_file(b, "/a/b/c"));
+    TEST_ASSERT_TRUE(make_file(b, "/ab"));
+    TEST_ASSERT_FALSE(b->rename("/a", "/a/b/a"));
+    TEST_ASSERT_TRUE(b->rename("/a", "/z"));
+    TEST_ASSERT_TRUE(b->exists("/z"));
+    TEST_ASSERT_TRUE(b->exists("/z/b"));
+    TEST_ASSERT_TRUE(b->exists("/z/b/c"));
+    TEST_ASSERT_FALSE(b->exists("/a"));
+    TEST_ASSERT_FALSE(b->exists("/a/b/c"));
+    TEST_ASSERT_TRUE(b->exists("/ab")); // a name that starts with the same octets is not below the directory
+}
+
+// A rename replaces an entry only with an entry of its own kind, and a directory only while it is empty.
+void test_a_rename_replaces_only_an_entry_of_its_kind()
+{
+    const protocore_mnt_backend *b = MntRam.backend(mnt_work);
+    TEST_ASSERT_TRUE(b->mkdir("/full"));
+    TEST_ASSERT_TRUE(make_file(b, "/full/x"));
+    TEST_ASSERT_TRUE(b->mkdir("/empty"));
+    TEST_ASSERT_TRUE(make_file(b, "/f"));
+    TEST_ASSERT_FALSE(b->rename("/f", "/empty"));
+    TEST_ASSERT_FALSE(b->rename("/empty", "/f"));
+    TEST_ASSERT_FALSE(b->rename("/empty", "/full"));
+    TEST_ASSERT_TRUE(b->exists("/full/x"));
+    TEST_ASSERT_TRUE(b->rename("/full", "/empty"));
+    TEST_ASSERT_TRUE(b->exists("/empty/x"));
+    TEST_ASSERT_FALSE(b->exists("/full"));
+}
+
+// A directory rename that gives an entry below it a name past the bound of the store changes no name.
+void test_a_directory_rename_past_the_name_bound_changes_nothing()
+{
+    const protocore_mnt_backend *b = MntRam.backend(mnt_work);
+    // 43 octets. Under "/abcdefghij" the name takes 52, and the store holds fewer than 48.
+    static const char LONG[] = "/a/0123456789012345678901234567890123456789";
+    TEST_ASSERT_TRUE(b->mkdir("/a"));
+    TEST_ASSERT_TRUE(make_file(b, LONG));
+    TEST_ASSERT_FALSE(b->rename("/a", "/abcdefghij"));
+    TEST_ASSERT_TRUE(b->exists("/a"));
+    TEST_ASSERT_TRUE(b->exists(LONG));
+    TEST_ASSERT_FALSE(b->exists("/abcdefghij"));
 }
