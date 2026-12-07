@@ -746,7 +746,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5975 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5979 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -29366,7 +29366,7 @@ A full directory of all **5975 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_keys (14 tests)</b></summary>
+<summary><b>test_keys (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_x25519_shared_secret_is_the_rfc_7748_k</b></summary>
@@ -29521,6 +29521,49 @@ A full directory of all **5975 test cases**, in **367** test suite directories. 
       * `Assert false (valid)`
       * `Assert false (verified)`
       * `Assert false (host)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_a_re_key_is_due_at_the_volume_or_the_time_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert false (rekey_due(99u, 99u, 999u, 1000u))`
+      * `Assert true (rekey_due(100u, 0u, 0u, 1000u))`
+      * `Assert true (rekey_due(0u, 100u, 0u, 1000u))`
+      * `Assert true (rekey_due(0u, 0u, 1000u, 1000u))`
+      * `Assert false (rekey_due(0u, 0u, 0xFFFFFFFFu, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral</b></summary>
+
+    * **Assertions**:
+      * `Assert true (phase_is(SSH_PHASE_OPEN))`
+      * `Assert equal int (0, SshTransportV.i32)`
+      * `Assert true (SshTransportV.out_args.out_len > 17u)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, out[0]);`
+      * `Assert true (ssh_sess[0].kex_active)`
+      * `Assert true (phase_is(SSH_PHASE_KEXINIT))`
+      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = before, .other = ssh_sess[0].ecdh_pk, .bytes = 32u) != 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_a_re_key_that_cannot_build_its_kexinit_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, SshTransportV.i32)`
+      * `Assert equal int (-1, SshTransportV.i32)`
+      * `Assert false (ssh_sess[0].kex_active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s9_the_poll_starts_a_re_key_only_when_it_is_due</b></summary>
+
+    * **Assertions**:
+      * `Assert false (phase_is(SSH_PHASE_KEXINIT))`
+      * `Assert false (ssh_sess[0].kex_active)`
+      * `Assert true (ssh_sess[0].kex_active)`
+      * `Assert true (phase_is(SSH_PHASE_KEXINIT))`
   </details>
 
 </details>
