@@ -1436,7 +1436,6 @@ tools/ci_tooling/generate/gen_tools_inventory.py	2
 tools/ci_tooling/lib/affected_common.py	9
 tools/ci_tooling/lib/baseline.py	17
 tools/ci_tooling/lib/doc_region.py	25
-tools/ci_tooling/lib/src_symbols.py	8
 tools/ci_tooling/sonar/accept_style_conflicts.py	2
 tools/ci_tooling/sonar/gen_compiledb.sh	3
 tools/ci_tooling/sonar/merge_compiledb.py	5
