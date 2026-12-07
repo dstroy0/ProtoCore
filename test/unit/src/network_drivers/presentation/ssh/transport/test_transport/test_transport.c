@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The cases of transport/transport.c (RFC 4253 sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4). They check
-// the binary packet protocol and the keys of a key exchange. They also check the messages that each
-// implementation must send.
+// The cases of transport/transport.c (RFC 4253 sec 4.2, sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4). They
+// check the identification string, the binary packet protocol and the keys of a key exchange. They also check the
+// messages that each implementation must send.
 
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include <stdint.h>
@@ -560,4 +560,75 @@ void test_s11_1_disconnect_that_does_not_fit_still_resets_the_state(void)
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, NULL, &wlen, sizeof(s_wire), &dir));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(0, 11u, s_wire, &wlen, SSH_WIRE_PAYLOAD_OFF, &dir));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_disconnect(MAX_SSH_CONNS, 11u, s_wire, &wlen, sizeof(s_wire), &dir));
+}
+
+// Give @p len octets of @p text to the identification step of connection 0, and give the result. The count of octets
+// that the step took goes in *taken.
+static int ident_reads(const char *text, size_t len, size_t *taken)
+{
+    SshTransportV.slot = 0;
+    SshTransportV.pkt.data = (const uint8_t *)text;
+    SshTransportV.pkt.len = len;
+    SshTransportV.pkt.consumed = 0u;
+    SshTransport.recv_ident(protocore_ssh_transport_span());
+    *taken = SshTransportV.pkt.consumed;
+    return SshTransportV.i32;
+}
+
+// Sec 4.2: the identification string ends with CR LF. The step keeps it without the CR LF for the exchange hash, and
+// leaves the octets after it for the binary packets.
+void test_sec4_2_the_identification_string_ends_at_cr_lf(void)
+{
+    static const char LINE[] = "SSH-2.0-OpenSSH_9.6\r\nXY";
+    size_t taken = 0u;
+    TEST_ASSERT_EQUAL_INT(1, ident_reads(LINE, sizeof(LINE) - 1u, &taken));
+    TEST_ASSERT_EQUAL_size_t(sizeof(LINE) - 3u, taken);
+    TEST_ASSERT_EQUAL_UINT16(19u, ssh_sess[0].v_c_len);
+    TEST_ASSERT_EQUAL_STRING("SSH-2.0-OpenSSH_9.6", ssh_sess[0].v_c);
+}
+
+// A string that arrives in two parts waits for its second part. The first read takes each octet, and gives no string.
+void test_sec4_2_an_identification_string_in_two_parts_waits(void)
+{
+    static const char LINE[] = "SSH-2.0-OpenSSH_9.6\r\n";
+    size_t taken = 0u;
+    TEST_ASSERT_EQUAL_INT(0, ident_reads(LINE, 10u, &taken));
+    TEST_ASSERT_EQUAL_size_t(10u, taken);
+    TEST_ASSERT_EQUAL_INT(1, ident_reads(LINE + 10, sizeof(LINE) - 11u, &taken));
+    TEST_ASSERT_EQUAL_STRING("SSH-2.0-OpenSSH_9.6", ssh_sess[0].v_c);
+}
+
+// Sec 4.2: "The server MAY send other lines of data before sending the version string", and the client must take
+// them. A server takes no such lines from a client. A protocol version of 1.99 is a version of 2.0 (sec 5.1).
+void test_sec4_2_only_a_client_takes_lines_before_the_string(void)
+{
+    static const char LINES[] = "a banner of the server\r\nSSH-1.99-OpenSSH_9.6\r\n";
+    size_t taken = 0u;
+    TEST_ASSERT_EQUAL_INT(-1, ident_reads(LINES, sizeof(LINES) - 1u, &taken));
+    setUp();
+    ssh_pkt_set_client(0);
+    TEST_ASSERT_EQUAL_INT(1, ident_reads(LINES, sizeof(LINES) - 1u, &taken));
+    TEST_ASSERT_EQUAL_STRING("SSH-1.99-OpenSSH_9.6", ssh_sess[0].v_s);
+}
+
+// Sec 4.2 and sec 5: a null character, a line past SSH_VERSION_MAX octets, a version that is not 2.0 or 1.99, and a
+// connection past the pool each fail.
+void test_sec4_2_a_bad_identification_string_fails(void)
+{
+    static const char WITH_NULL[] = "SSH-2.0-Open\0SSH\r\n";
+    static const char OLD[] = "SSH-1.5-OpenSSH\r\n";
+    static char s_long[SSH_VERSION_MAX + 8u];
+    size_t taken = 0u;
+    TEST_ASSERT_EQUAL_INT(-1, ident_reads(WITH_NULL, sizeof(WITH_NULL) - 1u, &taken));
+    setUp();
+    TEST_ASSERT_EQUAL_INT(-1, ident_reads(OLD, sizeof(OLD) - 1u, &taken));
+    setUp();
+    for (size_t k = 0u; k < sizeof(s_long); k++)
+    {
+        s_long[k] = 'a';
+    }
+    TEST_ASSERT_EQUAL_INT(-1, ident_reads(s_long, sizeof(s_long), &taken));
+    SshTransportV.slot = MAX_SSH_CONNS;
+    SshTransport.recv_ident(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
 }
