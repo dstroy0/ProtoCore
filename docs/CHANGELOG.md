@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ca54d59`](https://github.com/dstroy0/ProtoCore/commit/ca54d59c0b9fc53f473c2435ac1713e811335342))
 - update CHANGELOG.md [skip ci] ([`278d6d5`](https://github.com/dstroy0/ProtoCore/commit/278d6d5d1836c4b865c028c34b2b393caf5698bd))
 - update CHANGELOG.md [skip ci] ([`42f3f42`](https://github.com/dstroy0/ProtoCore/commit/42f3f42640db2ef5109b2d313515ca58760e1399))
 - update CHANGELOG.md [skip ci] ([`ca40754`](https://github.com/dstroy0/ProtoCore/commit/ca407545f667421970ad8833684497c06d86d8c6))
@@ -550,6 +551,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- After a failure the SSH client stays FAILED, and the reverse tunnel connects again when the server stops and starts. ([`364447a`](https://github.com/dstroy0/ProtoCore/commit/364447aeab87ac68e7d64f1c423807cfa62fa495))
 - The RAM store follows the rules of a filesystem: each entry needs its directory, and a directory rename moves each entry below it. ([`df5af9d`](https://github.com/dstroy0/ProtoCore/commit/df5af9d0784746b51951b8f09f51bb5af445d8d2))
 - The SFTP peer sends its own packets through the OpenSSH subsystem channel, and checks each status that the OpenSSH sftp client never asks for. ([`82c93c4`](https://github.com/dstroy0/ProtoCore/commit/82c93c4413e5988cf0548170d41e51de868b96ba))
 - The SSH key suite checks when a re-key falls due and the KEXINIT and new ephemeral that it sends, against RFC 4253 sec 9. ([`2f31556`](https://github.com/dstroy0/ProtoCore/commit/2f315569a04c9e5ee1f87a29e577c5c40a073cf4))
@@ -1077,6 +1079,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8d1e9dc`](https://github.com/dstroy0/ProtoCore/commit/8d1e9dc944d906e9341ea82f152c347ec1028fa9))
 - update the ESP32 build footprint table [skip ci] ([`212339b`](https://github.com/dstroy0/ProtoCore/commit/212339b20949c53b93385855d061d94ea40e3168))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`65449c8`](https://github.com/dstroy0/ProtoCore/commit/65449c8da5bb2c3ef0e317ae8c94acda9149688e))
 - update the ESP32 build footprint table [skip ci] ([`e5d6148`](https://github.com/dstroy0/ProtoCore/commit/e5d61480d550160c1a1e8122fb7d08f8eddba081))
