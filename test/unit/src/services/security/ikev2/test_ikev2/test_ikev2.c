@@ -13,6 +13,7 @@
 
 #include "crypto/mac/hmac_sha256/hmac_sha256.h" // the PRF of the key schedule, recomputed here apart from the module
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AEAD context
 #include "services/security/ikev2/ikev2/ikev2.h"
 
 #include <unity.h>
@@ -2135,4 +2136,116 @@ void test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0u, ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 4u, IKE_PL_NONE, NULL, 0u,
                                              NULL, req, sizeof(req)));
     TEST_ASSERT_FALSE(ex_sk_open(NULL, req, rn));
+}
+
+// NIST CAVP gcmEncryptExtIV256.rsp, [Keylen=256][IVlen=96][PTlen=128][AADlen=160], Count = 0. RFC 5282 sec 4: the
+// nonce is the 4-octet salt, then the 8-octet IV. Thus the 96-bit IV of the vector splits in two.
+static const uint8_t GCM_KEY[32] = {0x83, 0x68, 0x8d, 0xeb, 0x4a, 0xf8, 0x00, 0x7f, 0x9b, 0x71, 0x3b,
+                                    0x47, 0xcf, 0xa6, 0xc7, 0x3e, 0x35, 0xea, 0x7a, 0x3a, 0xa4, 0xec,
+                                    0xdb, 0x41, 0x4d, 0xde, 0xd0, 0x3b, 0xf7, 0xa0, 0xfd, 0x3a};
+static const uint8_t GCM_SALT[4] = {0x0b, 0x45, 0x97, 0x24};
+static const uint8_t GCM_IV[8] = {0x90, 0x4e, 0x01, 0x0a, 0x46, 0x90, 0x1c, 0xf3};
+static const uint8_t GCM_PT[16] = {0x33, 0xd8, 0x93, 0xa2, 0x11, 0x4c, 0xe0, 0x6f,
+                                   0xc1, 0x5d, 0x55, 0xe4, 0x54, 0xcf, 0x90, 0xc3};
+static const uint8_t GCM_AAD[20] = {0x79, 0x4a, 0x14, 0xcc, 0xd1, 0x78, 0xc8, 0xeb, 0xfd, 0x13,
+                                    0x79, 0xdc, 0x70, 0x4c, 0x5e, 0x20, 0x8f, 0x9d, 0x84, 0x24};
+// The Ciphertext field of RFC 5282 sec 3.2: the ciphertext, then the 16-octet tag.
+static const uint8_t GCM_CT_TAG[32] = {0xcc, 0x66, 0xbe, 0xe4, 0x23, 0xe3, 0xfc, 0xd4, 0xc0, 0x86, 0x57,
+                                       0x15, 0xe9, 0x58, 0x66, 0x96, 0x0f, 0xb2, 0x91, 0xbd, 0x3d, 0xba,
+                                       0x94, 0xa1, 0xdf, 0xd8, 0xb2, 0x86, 0xcf, 0xb9, 0x7a, 0xc5};
+
+// Seal the plaintext of the vector into @p out under @p key. The result is the outcome of the seal.
+static embed_bool gcm_seal(const uint8_t *key, uint8_t *out)
+{
+    IkeV.sk.key = key;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.sk.aad = GCM_AAD;
+    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.pt = GCM_PT;
+    IkeV.sk.pt_len = sizeof(GCM_PT);
+    IkeV.out.buf = out;
+    Ike.sk_aead_seal(ikev2_work);
+    return IkeV.ok;
+}
+
+// Open the 16 octets of ciphertext in @p ct_tag, with the tag after them, into @p out. The result is the outcome.
+static embed_bool gcm_open(const uint8_t *ct_tag, uint8_t *out)
+{
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.sk.aad = GCM_AAD;
+    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.ct = ct_tag;
+    IkeV.sk.ct_len = sizeof(GCM_PT);
+    IkeV.sk.icv = ct_tag + sizeof(GCM_PT);
+    IkeV.out.buf = out;
+    Ike.sk_aead_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 5282 sec 3.2 and sec 4: the seal writes the ciphertext and the tag of the NIST vector, and the open gives back
+// the plaintext. A changed octet of the tag fails the open. A seal with no key fails.
+void test_rfc5282_seal_and_open_give_the_nist_vector(void)
+{
+    uint8_t out[sizeof(GCM_CT_TAG)];
+    TEST_ASSERT_TRUE(gcm_seal(GCM_KEY, out));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_CT_TAG, out, sizeof(GCM_CT_TAG));
+    uint8_t pt[sizeof(GCM_PT)];
+    TEST_ASSERT_TRUE(gcm_open(GCM_CT_TAG, pt));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_PT, pt, sizeof(GCM_PT));
+    uint8_t bad[sizeof(GCM_CT_TAG)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = GCM_CT_TAG, .bytes = sizeof(bad));
+    bad[sizeof(bad) - 1u] ^= 0x80u;
+    TEST_ASSERT_FALSE(gcm_open(bad, pt));
+    TEST_ASSERT_FALSE(gcm_seal(NULL, out));
+}
+
+// The largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The AEAD context is a borrow of the secure pool. With no room for it, the seal and the open fail closed. A message
+// build gives no message, and the inner payloads do not stay in the clear in its buffer.
+void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
+{
+    ex_establish();
+    uint8_t out[sizeof(GCM_CT_TAG)];
+    uint8_t pt[sizeof(GCM_PT)];
+    static uint8_t msg[PROTOCORE_IKE_MSG_MAX];
+    static const uint8_t NONCE_PL[8] = {0, 0, 0, 8, 0x5A, 0x5A, 0x5A, 0x5A};
+    const size_t room = secure_room();
+    TEST_ASSERT_TRUE(room >= PROTOCORE_AESGCM_BORROW);
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(room, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const embed_bool sealed = gcm_seal(GCM_KEY, out);
+    const embed_bool opened = gcm_open(GCM_CT_TAG, pt);
+    const size_t built = ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONCE, NONCE_PL,
+                                     sizeof(NONCE_PL), EX_IV_I, msg, sizeof(msg));
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+    TEST_ASSERT_FALSE(sealed);
+    TEST_ASSERT_FALSE(opened);
+    TEST_ASSERT_EQUAL_size_t(0u, built);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(msg),
+                                     EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = sizeof(msg), .val = 0),
+                                     "the inner payloads stayed in the buffer of a failed build");
 }
