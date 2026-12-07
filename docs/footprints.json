@@ -368,9 +368,9 @@
     "example": "L7-Application/OpcUaClient",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1",
     "board": "esp32dev",
-    "flash_bytes": 919004,
+    "flash_bytes": 919952,
     "flash_capacity": 1310720,
-    "ram_bytes": 107292,
+    "ram_bytes": 107372,
     "ram_capacity": 327680
   },
   "DNS_RESOLVER+UDP+TCP_CLIENT+SCPI": {
@@ -501,7 +501,7 @@
     "example": "L7-Application/GraphQL",
     "flags": "-DPROTOCORE_ENABLE_GRAPHQL=1",
     "board": "esp32dev",
-    "flash_bytes": 887008,
+    "flash_bytes": 887004,
     "flash_capacity": 1310720,
     "ram_bytes": 73004,
     "ram_capacity": 327680
@@ -598,7 +598,7 @@
     "example": "L6-Presentation/Json",
     "flags": "-DPROTOCORE_ENABLE_JSON=1",
     "board": "esp32dev",
-    "flash_bytes": 884052,
+    "flash_bytes": 884068,
     "flash_capacity": 1310720,
     "ram_bytes": 67460,
     "ram_capacity": 327680
@@ -842,36 +842,36 @@
     "example": "L7-Application/OpcUa",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1",
     "board": "esp32dev",
-    "flash_bytes": 897488,
+    "flash_bytes": 898852,
     "flash_capacity": 1310720,
-    "ram_bytes": 77572,
+    "ram_bytes": 78132,
     "ram_capacity": 327680
   },
   "OPCUA+EUROMAP77": {
     "example": "L7-Application/Euromap77",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_EUROMAP77=1",
     "board": "esp32dev",
-    "flash_bytes": 906272,
+    "flash_bytes": 907116,
     "flash_capacity": 1310720,
-    "ram_bytes": 78228,
+    "ram_bytes": 78324,
     "ram_capacity": 327680
   },
   "OPCUA+ROBOTICS": {
     "example": "L7-Application/Robotics",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_ROBOTICS=1",
     "board": "esp32dev",
-    "flash_bytes": 906236,
+    "flash_bytes": 907072,
     "flash_capacity": 1310720,
-    "ram_bytes": 78476,
+    "ram_bytes": 78572,
     "ram_capacity": 327680
   },
   "OPCUA+UMATI": {
     "example": "L7-Application/Umati",
     "flags": "-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_UMATI=1",
     "board": "esp32dev",
-    "flash_bytes": 906184,
+    "flash_bytes": 906896,
     "flash_capacity": 1310720,
-    "ram_bytes": 78212,
+    "ram_bytes": 78308,
     "ram_capacity": 327680
   },
   "OTA": {
@@ -1142,7 +1142,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 992472,
+    "flash_bytes": 992476,
     "flash_capacity": 1310720,
     "ram_bytes": 122668,
     "ram_capacity": 327680
