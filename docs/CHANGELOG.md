@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`016a977`](https://github.com/dstroy0/ProtoCore/commit/016a977762faeda8c2d1249d320f6b6dcde2d844))
 - update CHANGELOG.md [skip ci] ([`2ea514d`](https://github.com/dstroy0/ProtoCore/commit/2ea514d89d49e348f57123f22ad239b9a7932f4c))
 - update CHANGELOG.md [skip ci] ([`ca54d59`](https://github.com/dstroy0/ProtoCore/commit/ca54d59c0b9fc53f473c2435ac1713e811335342))
 - update CHANGELOG.md [skip ci] ([`278d6d5`](https://github.com/dstroy0/ProtoCore/commit/278d6d5d1836c4b865c028c34b2b393caf5698bd))
@@ -552,6 +553,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each start of the reverse tunnel server offers one key exchange, and so the check does not depend on the OpenSSH version. ([`efed7fc`](https://github.com/dstroy0/ProtoCore/commit/efed7fcd65bac88d4b78e70597e3da6e6d1e2a8f))
 - The reverse tunnel check gives each key exchange that the log of the server records for the first connection. ([`acd144f`](https://github.com/dstroy0/ProtoCore/commit/acd144f7fea345bed3d4a3745c35a8d3bd6bda58))
 - After a failure the SSH client stays FAILED, and the reverse tunnel connects again when the server stops and starts. ([`364447a`](https://github.com/dstroy0/ProtoCore/commit/364447aeab87ac68e7d64f1c423807cfa62fa495))
 - The RAM store follows the rules of a filesystem: each entry needs its directory, and a directory rename moves each entry below it. ([`df5af9d`](https://github.com/dstroy0/ProtoCore/commit/df5af9d0784746b51951b8f09f51bb5af445d8d2))
@@ -1081,6 +1083,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`98329a7`](https://github.com/dstroy0/ProtoCore/commit/98329a7551031bab83d1de6463a3f2e4af001944))
 - update the ESP32 build footprint table [skip ci] ([`dbfdec2`](https://github.com/dstroy0/ProtoCore/commit/dbfdec237a5ae7988328f6b3e88a832844cdb168))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8d1e9dc`](https://github.com/dstroy0/ProtoCore/commit/8d1e9dc944d906e9341ea82f152c347ec1028fa9))
 - update the ESP32 build footprint table [skip ci] ([`212339b`](https://github.com/dstroy0/ProtoCore/commit/212339b20949c53b93385855d061d94ea40e3168))
