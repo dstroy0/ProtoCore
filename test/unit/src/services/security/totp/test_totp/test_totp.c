@@ -3,13 +3,15 @@
 //
 // Host tests for one-time passwords (services/security/totp/totp.h).
 //
-// Two RFCs publish complete vector tables for this algorithm and both are reproduced here.
-// RFC 4226 Appendix D Table 2 lists HOTP(K,C) for counts 0 through 9 over the ASCII secret
-// "12345678901234567890", and RFC 6238 Appendix B Table 1 lists the 8-digit SHA1 TOTP for six
-// timestamps under X = 30, T0 = 0. test_rfc4226_hotp_test_values is the load-bearing case: it pins
-// HMAC-SHA-1, the high-order-byte-first counter, the dynamic truncation offset and the mod 10^Digit
-// reduction at once, and none of its expectations comes from running this code.
+// Two RFCs publish complete vector tables for this algorithm, and this suite holds both. RFC 4226 Appendix D
+// Table 2 lists HOTP(K,C) for counts 0 through 9 over the ASCII secret "12345678901234567890". RFC 6238 Appendix B
+// Table 1 lists the 8-digit SHA1 TOTP for six timestamps under X = 30, T0 = 0.
+//
+// The main case is test_rfc4226_hotp_test_values. It checks HMAC-SHA-1, the counter with its high-order byte first,
+// the offset of the dynamic truncation and the mod 10^Digit reduction at once. No expectation in it comes from a run
+// of this code.
 
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the HMAC
 #include "services/security/totp/totp.h"
 
 #include <unity.h>
@@ -50,7 +52,7 @@ static uint32_t totp_of(uint64_t unix_time, uint64_t t0, uint32_t x, uint8_t dig
     return TotpV.u32;
 }
 
-// The load-bearing case: RFC 4226 Appendix D Table 2, the HOTP column for counts 0 through 9.
+// The main case: RFC 4226 Appendix D Table 2, the HOTP column for counts 0 through 9.
 void test_rfc4226_hotp_test_values(void)
 {
     static const uint32_t HOTP[10] = {755224, 287082, 359152, 969429, 338314, 254676, 287922, 162583, 399871, 520489};
@@ -62,7 +64,7 @@ void test_rfc4226_hotp_test_values(void)
 
 // RFC 4226 Appendix D Table 2 also lists the truncated value in decimal, before the mod 10^Digit
 // reduction. Every one is below 2^31 and above 10^8. Thus its low eight digits are the value mod
-// 10^8, which is what an 8-digit HOTP is by sec 5.3:
+// 10^8. By sec 5.3, an 8-digit HOTP is that value:
 //
 // ```
 //   1284755224 mod 10^8 = 84755224      868254676 mod 10^8 = 68254676
@@ -118,9 +120,8 @@ void test_rfc6238_totp_test_vectors(void)
 }
 
 // RFC 6238 Appendix B also prints the value of T for each timestamp, and sec 4.2 defines
-// TOTP = HOTP(K, T). Computing HOTP directly at the published T must give the same OTP, which is
-// what fixes the floor division, the default X and the T0 subtraction and not a coincidence in
-// the OTP column.
+// TOTP = HOTP(K, T). A HOTP at the published T must give the same OTP. That match checks the floor
+// division, the default X and the T0 subtraction. A match in the OTP column alone can be chance.
 void test_rfc6238_time_step_matches_the_published_t(void)
 {
     static const struct
@@ -199,8 +200,8 @@ void test_rfc6238_drift_window(void)
     TEST_ASSERT_TRUE(verify_at(1111111140ull, 7081804u, 2));
 }
 
-// A negative drift matches nothing, and an OTP that was never generated is refused however wide the
-// window.
+// A negative drift matches nothing. The verify refuses an OTP that no step in the window gives, at
+// each width of the window.
 void test_verify_refuses_what_it_should(void)
 {
     TEST_ASSERT_FALSE(verify_at(1111111109ull, 7081804u, -1));
@@ -208,7 +209,7 @@ void test_verify_refuses_what_it_should(void)
     TEST_ASSERT_FALSE(verify_at(1111111109ull, 99999999u, 5));
 }
 
-// Near the epoch the window would reach below step 0; those steps are skipped and not wrapping
+// Near the epoch the window reaches below step 0. The verify skips those steps, and does not wrap
 // a uint64 counter.
 void test_verify_window_clamps_at_the_epoch(void)
 {
@@ -254,8 +255,8 @@ void test_rfc4648_base32_test_vectors(void)
     }
 }
 
-// The alphabet of RFC 4648 sec 6 is case-insensitive here, and the padding, spaces and dashes a
-// provisioning URI carries are skipped and not rejected.
+// The alphabet of RFC 4648 sec 6 is case-insensitive here. The decode skips the padding, spaces and
+// dashes of a provisioning URI, and accepts the text.
 void test_base32_accepts_the_provisioning_spellings(void)
 {
     uint8_t upper[8] = {0};
@@ -274,14 +275,14 @@ void test_base32_refuses_bad_input(void)
 {
     uint8_t out[8] = {0};
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT!", out, sizeof(out)));  // '!' is not in the alphabet
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, sizeof(out)));  // '1' is excluded from base32
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, sizeof(out)));  // '1' is not in base32
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTB0", out, sizeof(out))); // '0' likewise
     TEST_ASSERT_EQUAL_INT32(-1, b32(NULL, out, sizeof(out)));
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", NULL, sizeof(out)));
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", out, 3)); // 6 bytes into 3
 }
 
-// RFC 2104 sec 2: a key longer than the 64-octet block is replaced by its own hash. Thus a 65-byte
+// RFC 2104 sec 2: the hash of a key replaces a key longer than the 64-octet block. Thus a 65-byte
 // key and the 20-byte SHA-1 of that key must key the same OTP.
 void test_long_key_is_hashed_to_the_block(void)
 {
@@ -325,4 +326,51 @@ void test_counter_is_a_full_64_bit_moving_factor(void)
     TEST_ASSERT_NOT_EQUAL_UINT32(hotp_of(1, 8), hotp_of(0x100000001ull, 8));
     // 20000000000 seconds at X = 30 is step 0x27BC86AA, past 2^31 in seconds but not in steps.
     TEST_ASSERT_EQUAL_UINT32(65353130u, hotp_of(0x27BC86AAull, 8));
+}
+
+// The size of the largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The HMAC runs in a borrow of the secure pool. With no room for it, a generate gives ok FALSE and a code of 0. A
+// verify accepts no code, the true code included.
+void test_a_full_secure_pool_fails_each_otp_closed(void)
+{
+    const uint32_t code = hotp_of(0, 8);
+    TEST_ASSERT_TRUE(TotpV.ok);
+    const embed_bool accepted = verify_at(0ull, code, 0);
+    TEST_ASSERT_TRUE(accepted);
+
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const uint32_t hotp = hotp_of(0, 8);
+    const embed_bool hotp_ok = TotpV.ok;
+    const uint32_t totp = totp_of(59ull, 0ull, 30u, 8);
+    const embed_bool totp_ok = TotpV.ok;
+    const embed_bool full_verify = verify_at(0ull, code, 0);
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+
+    TEST_ASSERT_FALSE(hotp_ok);
+    TEST_ASSERT_EQUAL_UINT32(0u, hotp);
+    TEST_ASSERT_FALSE(totp_ok);
+    TEST_ASSERT_EQUAL_UINT32(0u, totp);
+    TEST_ASSERT_FALSE(full_verify);
 }
