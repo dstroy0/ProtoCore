@@ -158,9 +158,14 @@ Then the peer serves a page on 10.77.0.1, and reads it through a local and a rem
 remote forward must close when the session ends.
 
 For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
-OpenSSH clients and compares each byte. For `SSHReverseTunnel` it starts an OpenSSH server, with keys
-and a configuration under `build/host_relay`, and reads the page twice through the tunnel. For `EdgeCache` it serves
-the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
+OpenSSH clients and compares each byte.
+
+For `SSHReverseTunnel` it starts an OpenSSH server, with keys and a configuration under `build/host_relay`, and reads
+the page twice through the tunnel. Then it starts the server again with each other key exchange, and with a rekey
+every 3 s. It also starts it with no forward, and with no key for the program. The program must answer each rekey
+(RFC 4253 sec 9), and dial again when the server says no.
+
+For `EdgeCache` it serves the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, the revalidation with If-None-Match, the stale
 copy when the origin fails, and the purge:
 
 ```sh
