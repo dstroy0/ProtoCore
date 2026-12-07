@@ -12,7 +12,8 @@
 #if PROTOCORE_ENABLE_EDGE_CACHE
 #include "shared/http_date/http_date.h"
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.has: the chunked token in a folded Transfer-Encoding
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // ascii.lower: the value of a hex digit of a chunk size
+#include "cellularum_laboro/cellularum_laboro.h"         // cellul.has, span and to_ulong: the tokens and the lengths
 #include "memoria_operor/memoria_operor.h"
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
 
@@ -20,33 +21,48 @@
 #include "server/web/edge_cache/edge_cache/edge_cache.h" // edge_header_value
 #include "services/net/http_client/http_client.h"        // HttpClient.parse_response
 
+// The longest run of decimal digits in a Content-Length that this file reads. Nine digits stay below 10^9. Thus the
+// value fits a word of 32 bits, and a longer run names a body that no fetch buffer holds.
+#define EDGE_FETCH_LENGTH_DIGITS 9u
+_Static_assert(PROTOCORE_EDGE_FETCH_BUF < 1000000000u, "a fetch buffer must hold less than 10^9 octets");
+
+// The longest run of hex digits in a chunk size: one digit less than a size_t holds. Thus the size, and the sum of
+// the offset and the size, do not wrap.
+#define EDGE_FETCH_CHUNK_DIGITS (sizeof(size_t) * 2u - 1u)
+
+// The offset of the first LF at or after @p at in @p b[0..n), or @p n when no LF is there.
+static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
+{
+    if (at >= n)
+    {
+        return n;
+    }
+    const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    if (!lf)
+    {
+        return n;
+    }
+    return (size_t)(lf - b);
+}
+
 // Offset just past the CRLFCRLF header terminator, or 0 if the header block is not complete.
 static size_t head_end(const uint8_t *b, size_t n)
 {
-    for (size_t i = 0; i + 3 < n; i++)
+    size_t at = 0;
+    for (;;)
     {
-        if (b[i] == '\r' && b[i + 1] == '\n' && b[i + 2] == '\r' && b[i + 3] == '\n')
+        const size_t lf = line_feed_at(b, n, at);
+        if (lf + 2u >= n)
         {
-            return i + 4;
+            return 0;
         }
+        // Each LF that ends a line steps the search. Thus the search reads each byte at most once.
+        if (lf > 0u && b[lf - 1u] == '\r' && b[lf + 1u] == '\r' && b[lf + 2u] == '\n')
+        {
+            return lf + 3u;
+        }
+        at = lf + 1u;
     }
-    return 0;
-}
-
-static embed_bool hex_val(uint8_t c, int *v)
-{
-    if (c >= '0' && c <= '9')
-    {
-        *v = c - '0';
-        return EMBED_TRUE;
-    }
-    c |= 0x20;
-    if (c >= 'a' && c <= 'f')
-    {
-        *v = c - 'a' + 10;
-        return EMBED_TRUE;
-    }
-    return EMBED_FALSE;
 }
 
 // After the final zero-length chunk's size line (offset j), true once the trailer section reaches the
@@ -59,77 +75,69 @@ static embed_bool chunked_trailer_complete(const uint8_t *b, size_t n, size_t j)
         {
             return EMBED_TRUE;
         }
-        size_t k = j;
-        while (k < n && b[k] != '\n')
-        {
-            k++;
-        }
-        if (k >= n)
+        const size_t lf = line_feed_at(b, n, j);
+        if (lf >= n)
         {
             return EMBED_FALSE;
         }
-        j = k + 1;
+        j = lf + 1u;
     }
 }
 
-// True if the chunked body @p b[0..n) reaches its terminating zero-length chunk + trailer CRLF.
+// The value of the chunk size of @p digits hex digits at @p text. The caller counts the run with cellul.span.
+static size_t chunk_size_value(const uint8_t *text, size_t digits)
+{
+    size_t value = 0u;
+    for (size_t i = 0u; i < digits; i++)
+    {
+        // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
+        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
+        size_t nibble = (size_t)lower - (size_t)'a' + 10u;
+        if (lower <= (uint8_t)'9')
+        {
+            nibble = (size_t)lower - (size_t)'0';
+        }
+        value = (value << 4) | nibble;
+    }
+    return value;
+}
+
+// True if the chunked body @p b[0..n) reaches its last chunk, of zero length, and the CRLF after the trailer.
 static embed_bool chunked_complete(const uint8_t *b, size_t n)
 {
     size_t i = 0;
     for (;;)
     {
-        size_t sz = 0;
-        size_t j = i;
-        embed_bool any = EMBED_FALSE;
-        int v = 0;
-        while (j < n && hex_val(b[j], &v))
-        {
-            sz = sz * 16 + (size_t)v;
-            j++;
-            any = EMBED_TRUE;
-        }
-        if (!any)
+        if (i >= n)
         {
             return EMBED_FALSE;
         }
-        while (j < n && b[j] != '\n') // skip chunk extensions to the size-line LF
-        {
-            j++;
-        }
-        if (j >= n)
+        // Explicit cast reads the octets of the body as the text of the chunk-size line
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(b + i), .cap = n - i,
+                                         .other = "0123456789abcdefABCDEF");
+        // RFC 9112 sec 7.1: a chunk-size is 1*HEXDIG. A run past the bound names a chunk that no buffer holds.
+        if (digits == 0u || digits > EDGE_FETCH_CHUNK_DIGITS)
         {
             return EMBED_FALSE;
         }
-        j++; // past LF
+        const size_t sz = chunk_size_value(b + i, digits);
+        const size_t lf = line_feed_at(b, n, i + digits); // past the chunk extensions, to the LF of the size line
+        if (lf >= n)
+        {
+            return EMBED_FALSE;
+        }
+        const size_t j = lf + 1u;
         if (sz == 0)
         {
             return chunked_trailer_complete(b, n, j);
         }
-        size_t next = j + sz + 2; // chunk data + trailing CRLF
-        if (next > n)
+        // the chunk data and its CRLF, in a compare that cannot wrap
+        if (sz > n - j || n - j - sz < 2u)
         {
             return EMBED_FALSE;
         }
-        i = next;
+        i = j + sz + 2u;
     }
-}
-
-// Case-insensitive "does @p s contain 'chunked'".
-static embed_bool has_chunked(const char *s)
-{
-    char low[40];
-    size_t i = 0;
-    // The `i + 1 < sizeof(low)` bound has no false arm to reach: has_chunked has internal linkage
-    // and its one caller passes `char te[40]`, which edge_header_value NUL-terminates inside its
-    // own capacity - so s is at most 39 characters and s[i] always short-circuits first. The bound
-    // stays as the guard that keeps that true if the caller's buffer ever grows.
-    for (; s[i] && i + 1 < sizeof(low); i++)
-    {
-        low[i] = (s[i] >= 'A' && s[i] <= 'Z') ? (char)(s[i] + 32) : s[i];
-    }
-    low[i] = '\0';
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = low, .cap = sizeof(low), .other = "chunked",
-                      .other_cap = sizeof("chunked"), .ci = EMBED_FALSE);
 }
 
 // The entries that this file calls before their definitions. --- the entries
@@ -156,16 +164,17 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
-        size_t cl = 0;
-        embed_bool any = EMBED_FALSE;
-        for (const char *p = v; *p >= '0' && *p <= '9'; p++)
+        const size_t digits =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = sizeof(v), .other = "0123456789");
+        if (digits > EDGE_FETCH_LENGTH_DIGITS)
         {
-            cl = cl * 10 + (size_t)(*p - '0');
-            any = EMBED_TRUE;
+            return EMBED_FALSE; // a body that no fetch buffer holds is never whole
         }
-        if (any)
+        if (digits > 0u)
         {
-            return len >= h + cl;
+            // Explicit cast puts the word, which holds at most nine digits, into the size_t of the body
+            const size_t cl = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = NULL);
+            return len - h >= cl;
         }
     }
     char te[40];
@@ -175,7 +184,9 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
     EdgeCacheV.header_value_args.out = te;
     EdgeCacheV.header_value_args.out_cap = sizeof(te);
     EdgeCache.header_value(work);
-    if (EdgeCacheV.ok && has_chunked(te))
+    // RFC 9112 sec 7: the names of the transfer codings are case-insensitive
+    if (EdgeCacheV.ok && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = te, .cap = sizeof(te), .other = "chunked",
+                                    .other_cap = sizeof("chunked"), .ci = EMBED_TRUE))
     {
         return chunked_complete(buf + h, len - h);
     }
@@ -264,7 +275,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
             return f->st;
         }
         f->sent = EMBED_TRUE;
-        f->got = 0; // the buffer goes back to taking the response
+        f->got = 0; // the buffer now takes the response
     }
 
     while (f->got < sizeof(f->buf))

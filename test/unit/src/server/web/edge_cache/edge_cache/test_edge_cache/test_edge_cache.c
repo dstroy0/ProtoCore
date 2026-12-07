@@ -117,12 +117,16 @@ void test_http_date_anchor_instants(void)
 void test_http_date_refuses_text_that_names_no_instant(void)
 {
     static const char *const BAD[] = {
-        "",                              // no date at all
-        "not a date",                    // no month token
-        "Sun, 06 Xxx 1994 08:49:37 GMT", // month outside the twelve-token choice
-        "Sun, 06 Nov 1994 08:49 GMT",    // time-of-day without its second
-        "Sun, 32 Nov 1994 08:49:37 GMT", // November has 30 days
-        "Sun, 06 Nov 1994 24:49:37 GMT", // hour past the stated 23 maximum
+        "",                              // No date at all.
+        "not a date",                    // No month token.
+        "Sun, 06 Xxx 1994 08:49:37 GMT", // A month outside the twelve-token choice.
+        "Sun, 06 Nov 1994 08:49 GMT",    // A time-of-day without its second.
+        "Sun, 32 Nov 1994 08:49:37 GMT", // November has 30 days.
+        "Sun, 06 Nov 1994 24:49:37 GMT", // An hour past the stated 23 maximum.
+
+        "Sun, 0000000006 Nov 1994 08:49:37 GMT", // A field of ten digits, past what an int holds.
+        "Sun Nov  6 08:49:37 19940000001",       // An asctime year of eleven digits.
+        "Sun, 06 No",                            // A month cut at the end of the text.
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
@@ -1507,4 +1511,60 @@ void test_an_expires_in_the_past_stores_as_stale(void)
     EdgeCacheV.entry_fresh_args.now_ms = 100000u;
     EdgeCache.entry_fresh(edge_cache_work);
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
+}
+
+// The delta-seconds of @p text, or -1 when the text opens with no digit.
+static long age_of(const char *text)
+{
+    char v[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = v, .val = 0u, .bytes = sizeof(v));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = v, .src = text, .cap = sizeof(v));
+    EdgeCacheV.age_seconds_args.s = v;
+    EdgeCacheV.age_seconds_args.cap = sizeof(v);
+    EdgeCache.age_seconds(edge_cache_work);
+    if (!EdgeCacheV.ok)
+    {
+        return -1L;
+    }
+    return EdgeCacheV.secs;
+}
+
+// RFC 9111 sec 5.1: the Age field is delta-seconds. Sec 1.2.2: a value past the greatest integer that the cache
+// holds counts as that integer, here INT32_MAX. A text that opens with no digit has no age.
+void test_rfc9111_age_is_delta_seconds_with_a_clamp(void)
+{
+    TEST_ASSERT_EQUAL_INT32(0, (int32_t)age_of("0"));
+    TEST_ASSERT_EQUAL_INT32(100, (int32_t)age_of("100"));
+    TEST_ASSERT_EQUAL_INT32(42, (int32_t)age_of("42, 7"));
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("2147483647"));
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("2147483648"));
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("9999999999"));
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX, (int32_t)age_of("18446744073709551617"));
+    TEST_ASSERT_EQUAL_INT32(1999999999, (int32_t)age_of("1999999999"));
+    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of(""));
+    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of("-5"));
+    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)age_of(" 5"));
+}
+
+// RFC 9111 sec 4.1: the Vary names are case-insensitive, and a cut name could equal the cut of another name. Thus a
+// name past the bound of the key gives no key, and the cache does not keep the response.
+void test_rfc9111_vary_name_past_the_bound_gives_no_key(void)
+{
+    char out[PROTOCORE_EDGE_VARY_MAX];
+    EdgeCacheV.vary_serialize_args.vary_header = "X-A-Field-Name-Of-Forty-Eight-Octets-Exactly-Abc";
+    EdgeCacheV.vary_serialize_args.lookup = lookup_nothing;
+    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.out = out;
+    EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
+    EdgeCache.vary_serialize(edge_cache_work);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+
+    EdgeCacheV.vary_serialize_args.vary_header = " ,ACCEPT-Encoding ,\t";
+    EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
+    EdgeCacheV.vary_serialize_args.ctx = NULL;
+    EdgeCacheV.vary_serialize_args.out = out;
+    EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
+    EdgeCache.vary_serialize(edge_cache_work);
+    TEST_ASSERT_TRUE(EdgeCacheV.ok);
+    TEST_ASSERT_EQUAL_STRING("accept-encoding\x1egzip\x1f", out);
 }

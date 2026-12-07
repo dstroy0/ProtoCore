@@ -363,6 +363,33 @@ void test_chunked_hex_sizes()
     TEST_ASSERT_FALSE(edge_fetcher_ok5);
 }
 
+// Whether the response in @p text is whole, with the connection still open.
+static embed_bool resp_whole(const char *text)
+{
+    size_t hl = 0;
+    return EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)text,
+                                          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX),
+                                          EMBED_FALSE, &hl);
+}
+
+// RFC 9112 sec 6.3 and sec 7.1: a length that no buffer holds cannot complete. A run of digits that overflows the
+// counter must not wrap to a small length, and so end the body early.
+void test_a_length_past_the_counter_does_not_complete(void)
+{
+    // 2^64 + 1 wraps to 1 in a 64-bit counter
+    TEST_ASSERT_FALSE(resp_whole("HTTP/1.1 200 OK\r\nContent-Length: 18446744073709551617\r\n\r\nx"));
+    // 2^64 - 1, which wraps the sum of the head and the body
+    TEST_ASSERT_FALSE(resp_whole("HTTP/1.1 200 OK\r\nContent-Length: 18446744073709551615\r\n\r\nx"));
+    // 16^16 wraps to 0 in a 64-bit counter, and a chunk of 0 is the last chunk
+    TEST_ASSERT_FALSE(resp_whole("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n10000000000000000\r\n\r\n"));
+    // 16^16 - 1 wraps the sum of the offset and the chunk
+    TEST_ASSERT_FALSE(resp_whole("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n\r\n"));
+    // a chunk size with an extension after it still completes
+    TEST_ASSERT_TRUE(resp_whole("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;name=v\r\nabc\r\n0\r\n\r\n"));
+    // the token of Transfer-Encoding is case-insensitive (RFC 9112 sec 7)
+    TEST_ASSERT_TRUE(resp_whole("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, CHUNKED\r\n\r\n0\r\n\r\n"));
+}
+
 void test_chunked_trailers()
 {
     size_t hl = 0;
