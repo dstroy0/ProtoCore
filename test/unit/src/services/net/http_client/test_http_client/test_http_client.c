@@ -7,15 +7,16 @@
 // request target: "a client MUST send only the absolute path and query components of the target URI
 // as the request-target", and "If the target URI's path component is empty, the client MUST send
 // '/'". RFC 9110 sec 4.2.1 / 4.2.2 fix the scheme defaults (http on TCP port 80, https on 443) and
-// sec 7.2 the Host field. RFC 9112 sec 6.3 fixes message-body framing in precedence order: item 3
-// "the Transfer-Encoding overrides the Content-Length", item 4 chunked when it is the final coding,
-// item 6 a valid Content-Length, item 8 "the number of octets received prior to the server closing
-// the connection".
+// sec 7.2 the Host field.
 //
-// test_body_framing_follows_the_rfc9112_precedence is the load-bearing case: it drives all four of
-// those items over the same field section. Getting the precedence wrong is the request-smuggling /
-// response-splitting failure sec 6.3 item 3 exists to name. So it is the one rule here whose
-// violation is a security bug and not a formatting one.
+// RFC 9112 sec 6.3 fixes message-body framing in precedence order. Item 3
+// is "the Transfer-Encoding overrides the Content-Length". Item 4 is chunked when it is the final
+// coding, and item 6 is a valid Content-Length. Item 8 is the octets that arrive before the server
+// closes the connection.
+//
+// test_body_framing_follows_the_rfc9112_precedence drives all four of those items over the same
+// field section. A wrong precedence gives the request smuggling and response splitting that sec 6.3
+// item 3 names. Thus a break of this rule is a security bug.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -29,8 +30,8 @@ static char g_path[160];
 static char g_req[768];
 static uint8_t g_msg[512];
 
-// The borrow the entries take. Without the state this module keeps behind PROTOCORE_HAS_NET_STACK it has no
-// span, and NULL is what a short pool hands over too, which every entry already refuses on.
+// The borrow the entries take. The module keeps its state behind PROTOCORE_HAS_NET_STACK. Without that state it has
+// no span. A short pool also gives NULL, and every entry refuses it.
 static uint8_t *http_client_work(void)
 {
 #if PROTOCORE_HAS_NET_STACK
@@ -117,7 +118,7 @@ void test_target_uri_split(void)
     TEST_ASSERT_EQUAL_UINT16(65535u, HttpClientV.target.port);
 }
 
-// A URI the user agent cannot dial is refused and not half-parsed.
+// The split refuses a URI that the user agent cannot dial, and does not parse half of it.
 void test_target_uri_refusals(void)
 {
     static const char *const BAD[] = {
@@ -136,7 +137,7 @@ void test_target_uri_refusals(void)
         TEST_ASSERT_FALSE_MESSAGE(split(BAD[i]), BAD[i]);
     }
 
-    // a host or path longer than the caller's buffer is refused, not truncated
+    // the split refuses a host or path longer than the caller's buffer, and does not cut it
     HttpClientV.target.host_cap = 5;
     TEST_ASSERT_FALSE(split("http://example.com/x"));
     HttpClientV.target.host_cap = sizeof(g_host);
@@ -208,7 +209,7 @@ void test_host_field_carries_only_a_non_default_port(void)
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
                                     .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
-    // 443 is not the default for http. Thus it is carried
+    // 443 is not the default for http. Thus the Host field carries it
     TEST_ASSERT_TRUE(split("http://example.com:443/x"));
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_NOT_NULL(
@@ -326,7 +327,7 @@ void test_status_line(void)
     parse("HTTP/1.0 204 No Content\r\n\r\n");
     TEST_ASSERT_EQUAL_INT32(204, HttpClientV.status);
 
-    // an empty reason-phrase is allowed by the grammar
+    // the grammar allows an empty reason-phrase
     parse("HTTP/1.1 301 \r\nLocation: /x\r\n\r\n");
     TEST_ASSERT_EQUAL_INT32(301, HttpClientV.status);
 }
@@ -384,7 +385,7 @@ void test_body_framing_follows_the_rfc9112_precedence(void)
 }
 
 // sec 6.3 item 4 again: chunked that is NOT the final coding does not frame the body. Thus the
-// message falls through to the close-delimited rule and not being decoded as chunks.
+// message falls through to the close-delimited rule, and the parse does not decode chunks.
 void test_chunked_must_be_the_final_coding(void)
 {
     parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, gzip\r\n\r\nrawbytes");
@@ -395,7 +396,7 @@ void test_chunked_must_be_the_final_coding(void)
     parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n");
     assert_body("abc");
 
-    // trailing whitespace after the coding name does not hide it
+    // whitespace after the coding name does not hide it
     parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked  \r\n\r\n3\r\nabc\r\n0\r\n\r\n");
     assert_body("abc");
 
@@ -404,8 +405,8 @@ void test_chunked_must_be_the_final_coding(void)
     assert_body("rawbytes");
 }
 
-// A response cut short of its declared Content-Length reports only the octets that arrived, never
-// the declared count: reading past them would hand the caller memory nobody received.
+// A response cut short of its declared Content-Length reports only the octets that arrived. A read
+// past them gives the caller memory that no peer sent.
 void test_a_short_body_is_clamped_to_what_arrived(void)
 {
     parse("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello");
@@ -415,6 +416,73 @@ void test_a_short_body_is_clamped_to_what_arrived(void)
     // a Content-Length of zero frames an empty body even with octets in the buffer
     parse("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
     TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+}
+
+// RFC 9112 sec 7.1: a chunk-size is 1*HEXDIG, and a chunk-ext or BWS can follow it. CRLF follows each chunk-data. A
+// line that breaks these rules makes the framing fail (sec 6.3 item 4), and the parse discards the response.
+void test_chunked_framing_follows_rfc9112_sec_7_1(void)
+{
+#define CHUNKED_HEAD "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+    static const char *const BAD[] = {
+        CHUNKED_HEAD "zz\r\nabc\r\n0\r\n\r\n",                // The chunk-size is not hex.
+        CHUNKED_HEAD "\r\nabc\r\n0\r\n\r\n",                  // The chunk-size has no digit.
+        CHUNKED_HEAD "3x\r\nabc\r\n0\r\n\r\n",                // A byte that no rule allows follows it.
+        CHUNKED_HEAD "3\r\nabcX\r\n0\r\n\r\n",                // No CRLF follows the chunk-data.
+        CHUNKED_HEAD "ffffffffffffffff3\r\nabc\r\n0\r\n\r\n", // A chunk-size that wraps a size_t.
+    };
+#undef CHUNKED_HEAD
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        parse(BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+    }
+
+    // a chunk-ext and BWS after the chunk-size (sec 7.1.1)
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;name=v\r\nabc\r\n2 \r\nde\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("abcde");
+}
+
+// A chunked message that ends early keeps the octets that arrived, as a short Content-Length body does.
+void test_a_short_chunked_body_keeps_what_arrived(void)
+{
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r");
+    assert_body("abc");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n4");
+    assert_body("abc");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n4;x");
+    assert_body("abc");
+}
+
+// RFC 9110 sec 8.6: Content-Length = 1*DIGIT. A value that is not 1*DIGIT makes the framing fail (RFC 9112 sec 6.3
+// item 5). A long run of digits does not wrap to a short length.
+void test_content_length_must_be_digits(void)
+{
+    static const char *const BAD[] = {
+        "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nhello",  "HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\nhello",
+        "HTTP/1.1 200 OK\r\nContent-Length: 5x\r\n\r\nhello",   "HTTP/1.1 200 OK\r\nContent-Length: \r\n\r\nhello",
+        "HTTP/1.1 200 OK\r\nContent-Length: 5, 5\r\n\r\nhello",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        parse(BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+        TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+    }
+
+    // OWS after the value (RFC 9112 sec 5.1)
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 3 \t\r\n\r\nhello");
+    assert_body("hel");
+    // 2^64 + 1 and 2^32 + 1 do not wrap to 1
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 18446744073709551617\r\n\r\nhello");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("hello");
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 4294967297\r\n\r\nhello");
+    assert_body("hello");
 }
 
 // Field names are case-insensitive (RFC 9112 sec 5), and the value starts past the colon and its
@@ -429,7 +497,7 @@ void test_field_names_are_case_insensitive(void)
     assert_body("abc");
 }
 
-// The body offset points at the first octet after the empty line, whatever the field section held.
+// The body offset points at the first octet after the empty line, for each field section.
 void test_body_offset_is_past_the_field_section(void)
 {
     static const char MSG[] = "HTTP/1.1 200 OK\r\nServer: x\r\nContent-Length: 3\r\n\r\nabc";
