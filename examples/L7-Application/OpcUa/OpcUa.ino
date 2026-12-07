@@ -148,7 +148,7 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
     {
         if (value->type != OPCUA_VAR_UINT32)
         {
-            return OPCUA_STATUS_BAD_TYPE_MISMATCH;
+            return PROTOCORE_UA_BAD_TYPE_MISMATCH;
         }
         setpoint = value->u32;
         return OPCUA_STATUS_GOOD;
@@ -161,7 +161,7 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
     OpcUaVariant *held = &typed[id - OPCUA_TYPED_FIRST];
     if (value->type != held->type)
     {
-        return OPCUA_STATUS_BAD_TYPE_MISMATCH;
+        return PROTOCORE_UA_BAD_TYPE_MISMATCH;
     }
     if (value->type != OPCUA_VAR_STRING)
     {
@@ -171,7 +171,7 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
     // The decoded String points into the receive buffer. Thus the sketch keeps a copy of its own.
     if (value->str_len > (int32_t)OPCUA_STRING_MAX)
     {
-        return OPCUA_STATUS_BAD_OUT_OF_RANGE;
+        return PROTOCORE_UA_BAD_OUT_OF_RANGE;
     }
     // A null String (length -1) and an empty one both keep no octets.
     const size_t len = (value->str_len > 0) ? (size_t)value->str_len : 0u;

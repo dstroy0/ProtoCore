@@ -381,12 +381,12 @@ OpcUaReadHandler protocore_opcua_read_handler(void);
 // ---------------------------------------------------------------------------
 
 /** @brief Numeric NodeIds (namespace 0) for Browse / Close services (binary encoding ids). */
-#define OPCUA_ID_BROWSE_REQ 527         ///< BrowseRequest_Encoding_DefaultBinary.
-#define OPCUA_ID_BROWSE_RESP 530        ///< BrowseResponse_Encoding_DefaultBinary.
-#define OPCUA_ID_BROWSE_NEXT_REQ 533    ///< BrowseNextRequest_Encoding_DefaultBinary.
-#define OPCUA_ID_BROWSE_NEXT_RESP 536   ///< BrowseNextResponse_Encoding_DefaultBinary.
-#define OPCUA_ID_CLOSE_SESSION_REQ 473  ///< CloseSessionRequest_Encoding_DefaultBinary.
-#define OPCUA_ID_CLOSE_SESSION_RESP 476 ///< CloseSessionResponse_Encoding_DefaultBinary.
+#define OPCUA_ID_BROWSE_REQ 527            ///< BrowseRequest_Encoding_DefaultBinary.
+#define OPCUA_ID_BROWSE_RESP 530           ///< BrowseResponse_Encoding_DefaultBinary.
+#define PROTOCORE_UA_ID_BRWS_NEXT_REQ 533  ///< BrowseNextRequest_Encoding_DefaultBinary.
+#define PROTOCORE_UA_ID_BRWS_NEXT_RESP 536 ///< BrowseNextResponse_Encoding_DefaultBinary.
+#define OPCUA_ID_CLOSE_SESSION_REQ 473     ///< CloseSessionRequest_Encoding_DefaultBinary.
+#define OPCUA_ID_CLOSE_SESSION_RESP 476    ///< CloseSessionResponse_Encoding_DefaultBinary.
 
 /** @brief Common NodeClass / ReferenceType / TypeDefinition ids (namespace 0) for Browse results. */
 #define OPCUA_NODECLASS_OBJECT 1
@@ -521,9 +521,9 @@ void protocore_opcua_set_browse_handler(OpcUaBrowseHandler fn);
 OpcUaBrowseHandler protocore_opcua_browse_handler(void);
 
 /** @brief StatusCode for a ContinuationPoint that the server does not hold (OPC UA Part 6 StatusCodes). */
-#define OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID 0x804A0000u
+#define PROTOCORE_UA_BAD_CNTN_PNT_INVLD 0x804A0000u
 /** @brief StatusCode for a long reference list when each ContinuationPoint is in use (OPC UA Part 6 StatusCodes). */
-#define OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS 0x804B0000u
+#define PROTOCORE_UA_BAD_NO_CNTN_PNTS 0x804B0000u
 
 /**
  * @brief One ContinuationPoint (OPC UA Part 4 sec 7.9): the place in the reference list of a node where the next
@@ -626,9 +626,9 @@ void protocore_opcua_set_endpoint_url(const char *url);
 /** @brief StatusCode for a node or an attribute that a client cannot write. */
 #define OPCUA_STATUS_BAD_NOT_WRITABLE 0x803B0000u
 /** @brief StatusCode for a written value whose type is not the type of the variable (OPC UA Part 6 StatusCodes). */
-#define OPCUA_STATUS_BAD_TYPE_MISMATCH 0x80740000u
+#define PROTOCORE_UA_BAD_TYPE_MISMATCH 0x80740000u
 /** @brief StatusCode for a written value outside the range of the variable (OPC UA Part 6 StatusCodes). */
-#define OPCUA_STATUS_BAD_OUT_OF_RANGE 0x803C0000u
+#define PROTOCORE_UA_BAD_OUT_OF_RANGE 0x803C0000u
 
 /** @brief One value the client wants to write (a WriteValue). */
 typedef struct

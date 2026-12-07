@@ -992,7 +992,7 @@ static size_t build_browse_next_request(embed_bool release, const uint32_t *toke
     put_u32(2);
     put_u32(3);
     put_u32(5);
-    put_nodeid(0, OPCUA_ID_BROWSE_NEXT_REQ);
+    put_nodeid(0, PROTOCORE_UA_ID_BRWS_NEXT_REQ);
     put_request_header(89);
     put_u8((uint8_t)release); // ReleaseContinuationPoints
     put_u32((uint32_t)count);
@@ -1224,12 +1224,12 @@ void test_browse_next_continues_a_long_list(void)
     n = build_browse_next_request(EMBED_FALSE, &token, 1, 0);
     OpcUaBrowseNextRequest next;
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)OPCUA_ID_BROWSE_NEXT_REQ, next.msg.type_id);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_UA_ID_BRWS_NEXT_REQ, next.msg.type_id);
     TEST_ASSERT_FALSE(next.release);
     TEST_ASSERT_EQUAL_UINT32(1u, next.count);
     TEST_ASSERT_EQUAL_UINT32(token, next.token[0]);
     rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 21, 0, out, sizeof(out));
-    check_msg_response(out, rn, &next.msg, 21, OPCUA_ID_BROWSE_NEXT_RESP, OPCUA_STATUS_GOOD);
+    check_msg_response(out, rn, &next.msg, 21, PROTOCORE_UA_ID_BRWS_NEXT_RESP, OPCUA_STATUS_GOOD);
     TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
     TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
@@ -1239,7 +1239,7 @@ void test_browse_next_continues_a_long_list(void)
     // the last part freed the point: the same ContinuationPoint is now invalid
     rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 22, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[0].status);
     TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
 }
 
@@ -1302,20 +1302,20 @@ void test_browse_next_releases_and_refuses_points(void)
     TEST_ASSERT_TRUE(next.release);
     TEST_ASSERT_EQUAL_UINT32(0u, next.token[2]);
     rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 41, 0, out, sizeof(out));
-    check_msg_response(out, rn, &next.msg, 41, OPCUA_ID_BROWSE_NEXT_RESP, OPCUA_STATUS_GOOD);
+    check_msg_response(out, rn, &next.msg, 41, PROTOCORE_UA_ID_BRWS_NEXT_RESP, OPCUA_STATUS_GOOD);
     TEST_ASSERT_EQUAL_INT32(3, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, seen[0].status);
     TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
     TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[1].status);
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[2].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[1].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[2].status);
 
     // the release freed the point
     n = build_browse_next_request(EMBED_FALSE, tokens, 1, 0);
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse_next(g_msg, n, &next));
     rn = protocore_opcua_build_browse_next_response(&next, browse_handler, &points, 42, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID, seen[0].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[0].status);
 }
 
 // Part 4 sec 5.8.2: a long list with no free point gets Bad_NoContinuationPoints. A ContinuationPoint that the server
@@ -1339,7 +1339,7 @@ void test_browse_without_a_free_point_is_refused(void)
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
     size_t rn = protocore_opcua_build_browse_response(&req, browse_handler, &points, 51, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_NO_CNTN_PNTS, seen[0].status);
     TEST_ASSERT_EQUAL_INT32(0, seen[0].count);
     TEST_ASSERT_EQUAL_INT32(-1, seen[0].point_length);
 
@@ -1354,7 +1354,7 @@ void test_browse_without_a_free_point_is_refused(void)
     // a server with no table of points refuses the long list, and still answers the short one
     rn = protocore_opcua_build_browse_response(&req, browse_handler, NULL, 53, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));
-    TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS, seen[0].status);
+    TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_NO_CNTN_PNTS, seen[0].status);
     n = build_browse_request(85, 1, 0);
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse(g_msg, n, &req));
     rn = protocore_opcua_build_browse_response(&req, browse_handler, NULL, 54, 0, out, sizeof(out));

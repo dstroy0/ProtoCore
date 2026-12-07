@@ -1375,7 +1375,7 @@ static void w_browse_result(UaWriter *w, OpcUaBrowseHandler handler, OpcUaBrowse
         point = browse_point_take(points);
         if (!point)
         {
-            w_browse_status(w, OPCUA_STATUS_BAD_NO_CONTINUATION_POINTS);
+            w_browse_status(w, PROTOCORE_UA_BAD_NO_CNTN_PNTS);
             return;
         }
         point->ns = ns;
@@ -1498,7 +1498,7 @@ size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *
     }
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     w_msg_prefix(&w, req->msg.secure_channel_id, req->msg.token_id, seq, req->msg.request_id);
-    protocore_ua_w_nodeid_numeric(&w, 0, OPCUA_ID_BROWSE_NEXT_RESP);
+    protocore_ua_w_nodeid_numeric(&w, 0, PROTOCORE_UA_ID_BRWS_NEXT_RESP);
     w_response_header(&w, now_ft, req->msg.request_handle, 0);
 
     protocore_ua_w_i32(&w, (int32_t)req->count); // Results[] (one BrowseResult per ContinuationPoint)
@@ -1507,7 +1507,7 @@ size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *
         OpcUaBrowsePoint *const point = browse_point_find(points, req->token[i]);
         if (!point)
         {
-            w_browse_status(&w, OPCUA_STATUS_BAD_CONTINUATION_POINT_INVALID);
+            w_browse_status(&w, PROTOCORE_UA_BAD_CNTN_PNT_INVLD);
             continue;
         }
         // Part 4 sec 5.8.3: each BrowseNext uses its point up. Thus the server frees it, and a rest takes a new one.
@@ -1656,7 +1656,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
         n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, &s_opcua.points, seq, now, s_opcua.resp,
                                                   sizeof(s_opcua.resp));
     }
-    else if (msg->type_id == OPCUA_ID_BROWSE_NEXT_REQ)
+    else if (msg->type_id == PROTOCORE_UA_ID_BRWS_NEXT_REQ)
     {
         OpcUaBrowseNextRequest bn;
         if (!protocore_opcua_parse_browse_next(s_opcua.msg, msg_size, &bn))
