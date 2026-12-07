@@ -179,6 +179,39 @@
     "KQ1LqUuNgBCfwsJPnwjIe2wxX71qr-JnMPVlKOKIVxHv61CjnbVtLVV2PE5Np130N2cPZvVvVkbcWSEpT7yug7qKWN4TLTRf"                 \
     "VHriUig"
 
+#define PAYLOAD_AUD_ESCAPED "{\"aud\":\"client\\u002d1\",\"exp\":2000000000}"
+#define TOKEN_AUD_ESCAPED                                                                                              \
+    "eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJjbGllbnRcdTAwMmQxIiwiZXhwIjoyMDAwMDAwMDAwfQ.dKkg6p81z_lShX3-9zZK"                 \
+    "758h845Axgt8xM3_JYr2lVW9_qTcAbgzqf5fTM4ep0LWdBpNvKMMkpVfc1rwUt0r7OBWYZHVTHFJnAhCBPejHbX-K4OrVYQb"                 \
+    "WYy7tz5XbxJbIGAl25zxvNb4vBZZ0B7SGR1FiTK42uOZXEohAwg0EwItIRF5vsAw1cnftsRi_RrSuqydDT54pP_IWR9gfyxH"                 \
+    "WqBlGH8AaGvAkehhDrugZPFr5OpTbUK1fzMuUTka5i0UCX6jBMtM4D_lqbom9lrg4Z_xvg-WYsXFRHW3RyNsLwqEEBECQ4EK"                 \
+    "UIvHP0_ohr8BrX6KrKOu6xvO6gAO1GTafw"
+
+#define PAYLOAD_AUD_ARRAY_ESCAPED "{\"aud\":[\"a]\\\"b\",\"client\\u002D1\"],\"exp\":2000000000}"
+#define TOKEN_AUD_ARRAY_ESCAPED                                                                                        \
+    "eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOlsiYV1cImIiLCJjbGllbnRcdTAwMkQxIl0sImV4cCI6MjAwMDAwMDAwMH0.WItwdVg"                 \
+    "0XL5a6Nvu9xFv3Zkl6RKAgYnY9-742wkCXRqVWraeGgtUNV79mUDe0mmSXaO1XUfZU5iSs5aCL--E6wIQwD6HeT6yRZGFPR2"                 \
+    "1HfNgUqPfXAYcMM95PvSiRn5NBWbgAHIcaYRJ8F0SRGKY7df4t3GlgyHSnVO7kuko6_L5q74SD0rm8ZROshXOtU2zEqA02Cu"                 \
+    "aP4rGtybli8YotNnec5QZC3X-uWqb6I6mqrnB9yi84zulUO7kgKXRBdPv3wZwjXKc_U5wJQuyn1ReaCSp37M7m5tUB59Rh0S"                 \
+    "GTDsCqaQI6N5Rta5HRsswQv-VasBV_Q5rE6vhxEUFNAfTEA"
+
+#define PAYLOAD_AUD_BAD_ESCAPE "{\"aud\":\"client\\x2d1\",\"exp\":2000000000}"
+#define TOKEN_AUD_BAD_ESCAPE                                                                                           \
+    "eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJjbGllbnRceDJkMSIsImV4cCI6MjAwMDAwMDAwMH0.N9FO43Nd45sUgnc0e9K3ZD3"                 \
+    "Y9Cl2x40sf1lv-okENtvis6NkRNHi8AlcW53BWKSLoWK9V75FhhDfSMR6N3AZ2UxvyyYPx6jfrPWa1-yo-Cm3McJ1JAds3xt"                 \
+    "RUqC3FtWc8xFNe6nOt8J7XrCr5v3e7jtDL7zdYZqsrICdasNo_3D1TNV6FCUrWMPWP5NSm0QEM86ovURnpRQceEHk09RALHl"                 \
+    "JkscNcACWKBjnzHk0vChPppp7X4F5iITYbVmiIvqHaXyWe7cDXEPxhrw1U_iEs--80aQZxjekNOFdojsWDP-jaYVqQPIsxvd"                 \
+    "Ii2qmm4hIllOvajnOYN7iDN2yeEdhSg"
+
+#define HEADER_ALG_ESCAPED "{\"alg\":\"RS\\u0032\\u00356\"}"
+#define PAYLOAD_ALG_ESCAPED "{\"iss\":\"joe\",\"exp\":2000000000}"
+#define TOKEN_ALG_ESCAPED                                                                                              \
+    "eyJhbGciOiJSU1x1MDAzMlx1MDAzNTYifQ.eyJpc3MiOiJqb2UiLCJleHAiOjIwMDAwMDAwMDB9.Cd_xNJBZmBfFqqM1wQMw"                 \
+    "8580_xokbLRJ-abu8rXOeSJVimswe2E3CxvFvGGMMcFFko7Sutf1H5boK_jNa0-o_NXGdBMZb1PC_mGpLrbA6diN-0WvcigQ"                 \
+    "kRTixl2roF84_46leu80en7YyBCp_msFFxgfudzux-4LHiPVyBXY91i0SNUcwWifVFQfkQ7BkL3_ca6Rm2-szsyee54_r803"                 \
+    "PKnS5FDw1AOCQtxa4ph930N2uHeHAF7HC4R7cFNJY-D3vMZS-Gal0skxxggbcec5xNqKOcs8w33mwt1w47UFHn05lu3O_qiD"                 \
+    "qE8D4CXwT8CXwUxTRif_9sr1maJGM-dpNw"
+
 #define HEADER_KID "{\"alg\":\"RS256\",\"kid\":\"rfc7515-a2\"}"
 #define PAYLOAD_KID "{\"iss\":\"joe\",\"exp\":2000000000}"
 #define TOKEN_KID                                                                                                      \

@@ -56,8 +56,25 @@ static const char kJsonGap[] = " \t\n\r:";
 // ends the set.
 static const char kJsonStringStop[] = "\"\\";
 
-// The reverse solidus alone. The NUL ends the set.
-static const char kJsonEscape[] = "\\";
+// The octets at which a run of decoded string text stops: the reverse solidus and the control octets 0x01 to 0x1F.
+// RFC 8259 sec 7 lets a string hold a control octet only as an escape. The scan of string_end() stops at a NUL. The NUL
+// ends the set.
+static const char kJsonStringRaw[] = "\\\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13"
+                                     "\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+
+// The octets at which the walk of an array stops: the quotation mark and the end of the array. The NUL ends the set.
+static const char kJsonArrayStop[] = "\"]";
+
+// The octets after a reverse solidus that RFC 8259 sec 7 defines, other than 'u', and the octet that each one gives.
+// The two tables have the same order.
+static const char kJsonEscapeName[] = "\"\\/bfnrt";
+static const char kJsonEscapeOctet[] = "\"\\/\b\f\n\r\t";
+
+// The hex digits of a \u escape (RFC 8259 sec 7): the 16 digits in lowercase, then the six letters in uppercase.
+static const char kHexDigits[] = "0123456789abcdefABCDEF";
+
+// The lead octet of a UTF-8 sequence of 1 to 4 octets (RFC 3629 sec 3), at the index of its length.
+static const uint8_t kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
 
 // The digits of a JSON number (RFC 8259 sec 6). The NUL ends the set.
 static const char kDigits[] = "0123456789";
@@ -149,16 +166,31 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
     }
     if (*p == '[')
     {
-        const char *const close =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(e - p), .val = ']');
-        if (!close)
+        // Each step goes to the next quotation mark or ']'. A string can hold a ']'. Thus the walk steps over each
+        // string with string_end(). Each step moves forward, and the walk stops at the end of the range.
+        const char *q = p + 1;
+        for (;;)
         {
-            return EMBED_FALSE;
+            q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonArrayStop,
+                            .other_cap = sizeof(kJsonArrayStop));
+            if (q >= e || *q == '\0')
+            {
+                return EMBED_FALSE;
+            }
+            if (*q == ']')
+            {
+                *vstart = p;
+                *vlen = (size_t)(q - p + 1);
+                *type = 'a';
+                return EMBED_TRUE;
+            }
+            const char *const close = string_end(q + 1, e);
+            if (!close)
+            {
+                return EMBED_FALSE;
+            }
+            q = close + 1;
         }
-        *vstart = p;
-        *vlen = (size_t)(close - p + 1);
-        *type = 'a';
-        return EMBED_TRUE;
     }
     if (*p == '-' || (*p >= '0' && *p <= '9'))
     {
@@ -177,8 +209,138 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
     return EMBED_FALSE;
 }
 
-// Copy a string member into @p out, and take the octet after a backslash literally. Give false if the member is
-// absent, is not a string, or does not fit in @p cap. On false, @p out holds the empty string.
+// The value of the four hex digits at @p p (RFC 8259 sec 7). Give false when one of them is not a hex digit. Each digit
+// is a step of the value.
+static embed_bool hex4(const char *p, uint32_t *out)
+{
+    uint32_t value = 0u;
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
+                                                        .bytes = sizeof(kHexDigits) - 1u, .val = (uint8_t)p[k]);
+        if (!at)
+        {
+            return EMBED_FALSE;
+        }
+        size_t digit = (size_t)(at - kHexDigits);
+        if (digit >= 16u)
+        {
+            digit -= 6u;
+        }
+        value = (value << 4) | (uint32_t)digit;
+    }
+    *out = value;
+    return EMBED_TRUE;
+}
+
+// Decode the escape at @p p, with @p left octets from p to the end of the string text (RFC 8259 sec 7). Set *cp to the
+// code point. A \u escape of a high surrogate and a \u escape of a low surrogate give one code point (RFC 8259 sec 7,
+// RFC 2781 sec 2.2). Give the count of octets of the escape, or 0 for an escape that RFC 8259 does not define, a
+// surrogate without its pair, or \u0000. A C string cannot hold a NUL. Thus \u0000 is a refusal.
+static size_t json_escape(const char *p, size_t left, uint32_t *cp)
+{
+    if (p[1] != 'u')
+    {
+        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
+                                                        .bytes = sizeof(kJsonEscapeName) - 1u, .val = (uint8_t)p[1]);
+        if (!at)
+        {
+            return 0u;
+        }
+        *cp = (uint8_t)kJsonEscapeOctet[at - kJsonEscapeName];
+        return 2u;
+    }
+    uint32_t high = 0u;
+    if (left < 6u || !hex4(p + 2, &high) || high == 0u || (high >= 0xDC00u && high <= 0xDFFFu))
+    {
+        return 0u;
+    }
+    if (high < 0xD800u || high > 0xDBFFu)
+    {
+        *cp = high;
+        return 6u;
+    }
+    uint32_t low = 0u;
+    if (left < 12u || p[6] != '\\' || p[7] != 'u' || !hex4(p + 8, &low) || low < 0xDC00u || low > 0xDFFFu)
+    {
+        return 0u;
+    }
+    *cp = 0x10000u + ((high - 0xD800u) << 10) + (low - 0xDC00u);
+    return 12u;
+}
+
+// Write the code point @p cp in UTF-8 (RFC 3629 sec 3) at out[*o], and keep one octet for the terminator. Give false
+// when the octets do not fit in @p cap. Each continuation octet is a step of the encode, from the last to the first.
+static embed_bool utf8_put(char *out, size_t cap, size_t *o, uint32_t cp)
+{
+    size_t n = 1u;
+    if (cp >= 0x80u)
+    {
+        n = 2u;
+    }
+    if (cp >= 0x800u)
+    {
+        n = 3u;
+    }
+    if (cp >= 0x10000u)
+    {
+        n = 4u;
+    }
+    if (*o + n >= cap)
+    {
+        return EMBED_FALSE;
+    }
+    for (size_t k = n - 1u; k > 0u; k--)
+    {
+        out[*o + k] = (char)(0x80u | (cp & 0x3Fu));
+        cp >>= 6;
+    }
+    out[*o] = (char)(kUtf8Lead[n] | cp);
+    *o += n;
+    return EMBED_TRUE;
+}
+
+// Decode the JSON string text [v, v + vl) (RFC 8259 sec 7) into @p out with its terminator, and set *out_len. The text
+// comes from string_end(). Thus an octet follows each reverse solidus, and the text holds no NUL. Give false for an
+// escape that json_escape() refuses, a raw control octet, or a text that does not fit in @p cap. Each step of the loop
+// copies the run up to the next stop octet, and then decodes one escape. A decode never makes a text longer.
+static embed_bool json_unescape(const char *v, size_t vl, char *out, size_t cap, size_t *out_len)
+{
+    size_t o = 0u;
+    size_t i = 0u;
+    for (;;)
+    {
+        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
+                                      .other = kJsonStringRaw, .other_cap = sizeof(kJsonStringRaw));
+        if (o + run >= cap)
+        {
+            return EMBED_FALSE;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = v + i, .bytes = run);
+        o += run;
+        i += run;
+        if (i >= vl)
+        {
+            out[o] = '\0';
+            *out_len = o;
+            return EMBED_TRUE;
+        }
+        if (v[i] != '\\')
+        {
+            return EMBED_FALSE; // a raw control octet
+        }
+        uint32_t cp = 0u;
+        const size_t used = json_escape(v + i, vl - i, &cp);
+        if (used == 0u || !utf8_put(out, cap, &o, cp))
+        {
+            return EMBED_FALSE;
+        }
+        i += used;
+    }
+}
+
+// Decode a string member into @p out (RFC 8259 sec 7). Give false if the member is absent, is not a string, does not
+// decode, or does not fit in @p cap. On false, @p out holds the empty string.
 static embed_bool get_str(const char *s, const char *e, const char *name, char *out, size_t cap)
 {
     out[0] = '\0';
@@ -189,36 +351,12 @@ static embed_bool get_str(const char *s, const char *e, const char *name, char *
     {
         return EMBED_FALSE;
     }
-    size_t o = 0;
-    size_t i = 0;
-    while (i < vl)
+    size_t n = 0u;
+    if (!json_unescape(v, vl, out, cap, &n))
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
-                                      .other = kJsonEscape, .other_cap = sizeof(kJsonEscape));
-        if (o + run >= cap)
-        {
-            out[0] = '\0';
-            return EMBED_FALSE;
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = v + i, .bytes = run);
-        o += run;
-        i += run;
-        if (i < vl)
-        {
-            // A backslash. The scan of string_end() steps over the octet after each backslash. Thus that octet is in
-            // the value.
-            i++;
-            if (o + 1u >= cap)
-            {
-                out[0] = '\0';
-                return EMBED_FALSE;
-            }
-            out[o] = v[i];
-            o++;
-            i++;
-        }
+        out[0] = '\0';
+        return EMBED_FALSE;
     }
-    out[o] = '\0';
     return EMBED_TRUE;
 }
 
@@ -268,6 +406,22 @@ static embed_bool text_is(const char *v, size_t vl, const char *want, size_t wl)
     return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
 }
 
+// True when the JSON string text [v, v + vl) decodes to the @p wl octets of @p want (RFC 8259 sec 7). A decode never
+// makes a text longer. Thus a temporary cell of vl + 1 octets holds the decode, and the call gives the cell back before
+// it returns. A pool with no room gives false, and the token fails closed.
+static embed_bool json_text_is(const char *v, size_t vl, const char *want, size_t wl)
+{
+    char *const cell = (char *)protocore_plain_guard()->temporary_buf_alloc(vl + 1u, protocore_plain_owner());
+    if (!cell)
+    {
+        return EMBED_FALSE;
+    }
+    size_t n = 0u;
+    const embed_bool same = json_unescape(v, vl, cell, vl + 1u, &n) && text_is(cell, n, want, wl);
+    protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
+    return same;
+}
+
 // OIDC Core sec 3.1.3.7 step 3: true when the `aud` Claim equals @p want or, in the array form RFC
 // 7519 sec 4.1.3 allows, contains it.
 static embed_bool aud_contains(const char *s, const char *e, const char *want)
@@ -282,47 +436,41 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
     const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = vl + 1u);
     if (t == 's')
     {
-        return text_is(v, vl, want, wl);
+        return json_text_is(v, vl, want, wl);
     }
     if (t != 'a')
     {
         return EMBED_FALSE;
     }
-    // Each step of the walk goes to the next pair of quotation marks between the brackets. A closing quotation mark is
-    // before the ']'. Thus each step starts before the end, and the walk stops only at a return.
+    // find_field() found each string of the array and its ']'. Each step of the walk goes to the next string, and the
+    // walk stops at the ']'.
     const char *p = v;
     const char *const end = v + vl;
     for (;;)
     {
-        const char *q =
+        const char *const q =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '"');
         if (!q)
         {
             return EMBED_FALSE;
         }
-        q++;
-        const char *const r =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = q, .bytes = (size_t)(end - q), .val = '"');
-        if (!r)
-        {
-            return EMBED_FALSE;
-        }
-        if (text_is(q, (size_t)(r - q), want, wl))
+        const char *const close = string_end(q + 1, end);
+        if (json_text_is(q + 1, (size_t)(close - (q + 1)), want, wl))
         {
             return EMBED_TRUE;
         }
-        p = r + 1;
+        p = close + 1;
     }
 }
 
-// True when the string member @p name in [s, e) is the text @p want, with no escape.
+// True when the string member @p name in [s, e) decodes to the text @p want.
 static embed_bool str_member_is(const char *s, const char *e, const char *name, const char *want)
 {
     const char *v = NULL;
     size_t vl = 0;
     char t = '\0';
     const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = OIDC_NAME_MAX);
-    return find_field(s, e, name, &v, &vl, &t) && t == 's' && text_is(v, vl, want, wl);
+    return find_field(s, e, name, &v, &vl, &t) && t == 's' && json_text_is(v, vl, want, wl);
 }
 
 // Split a JWS Compact Serialization (RFC 7515 sec 7.1) into its three parts. False unless there are

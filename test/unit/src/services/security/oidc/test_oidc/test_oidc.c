@@ -690,3 +690,117 @@ void test_a_full_pool_fails_closed(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_SIGNATURE, result);
     TEST_ASSERT_EQUAL_INT64(0LL, OidcV.claims.exp);
 }
+
+// RFC 8259 sec 7: a string holds the eight short escapes and the \u escape of a code point. A code point past the Basic
+// Multilingual Plane is a pair of surrogates. The decode gives each code point in UTF-8 (RFC 3629 sec 3).
+void test_token_kid_decodes_each_escape(void)
+{
+    TEST_ASSERT_TRUE(kid_of("{\"kid\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}"));
+    TEST_ASSERT_EQUAL_STRING("\"\\/\b\f\n\r\t", OidcV.text);
+    TEST_ASSERT_TRUE(kid_of("{\"kid\":\"\\u0041\\u00e9\\u00E9\\u20AC\"}"));
+    TEST_ASSERT_EQUAL_STRING("A\xC3\xA9\xC3\xA9\xE2\x82\xAC", OidcV.text);
+    TEST_ASSERT_TRUE(kid_of("{\"kid\":\"\\uD83D\\uDE00\"}"));
+    TEST_ASSERT_EQUAL_STRING("\xF0\x9F\x98\x80", OidcV.text);
+}
+
+// An escape that RFC 8259 sec 7 does not define, a raw control octet, a surrogate without its pair, a short \u escape
+// and \u0000 give no `kid`.
+void test_token_kid_refuses_each_bad_escape(void)
+{
+    static const char *const BAD[] = {
+        "{\"kid\":\"\\x41\"}",
+        "{\"kid\":\"a\x01"
+        "b\"}",
+        "{\"kid\":\"\\u0000\"}",
+        "{\"kid\":\"\\uDE00\"}",
+        "{\"kid\":\"\\uD83D\"}",
+        "{\"kid\":\"\\uD83Dxxxxxx\"}",
+        "{\"kid\":\"\\uD83D\\u0041\"}",
+        "{\"kid\":\"\\uD83D\\uE000\"}",
+        "{\"kid\":\"\\uD83D\\uDBFF\"}",
+        "{\"kid\":\"\\uD83D\\uDE0\"}",
+        "{\"kid\":\"\\u12G4\"}",
+        "{\"kid\":\"\\u12\"}",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_STRING("", OidcV.text);
+    }
+}
+
+// The three octets of a UTF-8 sequence and the terminator fit in the `kid` buffer, or the `kid` is empty.
+void test_a_kid_escape_past_its_buffer(void)
+{
+    static char header[PROTOCORE_OIDC_KID_LEN + 32u];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header, .src = "{\"kid\":\"", .cap = sizeof(header));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (uint8_t)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 4u);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header + 8 + PROTOCORE_OIDC_KID_LEN - 4u, .src = "\\u20AC\"}",
+               .cap = 16u);
+    TEST_ASSERT_TRUE(kid_of(header));
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_OIDC_KID_LEN - 1u,
+                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = OidcV.text, .cap = PROTOCORE_OIDC_KID_LEN));
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = header + 8, .val = (uint8_t)'x', .bytes = PROTOCORE_OIDC_KID_LEN - 3u);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = header + 8 + PROTOCORE_OIDC_KID_LEN - 3u, .src = "\\u20AC\"}",
+               .cap = 16u);
+    TEST_ASSERT_FALSE(kid_of(header));
+    TEST_ASSERT_EQUAL_STRING("", OidcV.text);
+}
+
+// The `alg` and the `aud` compare as decoded strings. "RS\u0032\u00356" is RS256, and "client\u002d1" is client-1. A
+// string in an `aud` array can hold a ']' and an escaped quotation mark. An escape that RFC 8259 does not define is a
+// refusal.
+void test_alg_and_aud_compare_decoded_strings(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_ALG_ESCAPED, "joe", NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ESCAPED, NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\"b", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_ARRAY_ESCAPED, NULL, "a]\\\"b", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_AUD_BAD_ESCAPE, NULL, "client-1", NOW));
+}
+
+// The largest cell that leaves room in the plaintext cellblock for one more cell of @p keep octets, found by a
+// bisection. Each cell of the bisection goes back at once.
+static size_t plain_room_less(size_t keep)
+{
+    const MinimumSecurityGuard *const plain = protocore_plain_guard();
+    size_t lo = 0;
+    size_t hi = plain->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const hog = plain->temporary_buf_alloc(mid, protocore_plain_owner());
+        void *kept = NULL;
+        if (hog)
+        {
+            kept = plain->temporary_buf_alloc(keep, protocore_plain_owner());
+            plain->buf_release(kept, protocore_plain_owner());
+        }
+        plain->buf_release(hog, protocore_plain_owner());
+        if (kept)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// A plaintext cellblock with room for the decode cell of a validation and no room after it fails the `alg` compare.
+// The token fails closed with PROTOCORE_OIDC_ERR_ALG.
+void test_an_alg_compare_with_no_room_fails_closed(void)
+{
+    const MinimumSecurityGuard *const plain = protocore_plain_guard();
+    void *const hog =
+        plain->temporary_buf_alloc(plain_room_less(PROTOCORE_PLAINTEXT_WORK_OIDC), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const protocore_oidc_result result = verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP);
+    plain->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ALG, result);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
+}
