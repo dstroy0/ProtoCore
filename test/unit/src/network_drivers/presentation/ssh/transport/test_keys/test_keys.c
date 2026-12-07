@@ -7,7 +7,9 @@
 // transport against numbers that this library did not make.
 
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "server/clock/clock.h" // Clock.ms: the time of the last key exchange
 #include "server/core/worker/worker.h"
 
 #include "ssh_key_vectors.h"
@@ -308,4 +310,112 @@ void test_a_full_pool_fails_each_check_closed(void)
     TEST_ASSERT_FALSE(valid);
     TEST_ASSERT_FALSE(verified);
     TEST_ASSERT_FALSE(host);
+}
+
+// Ask if a re-key is due with these counts and times (RFC 4253 sec 9).
+static embed_bool rekey_due(uint32_t seq_send, uint32_t seq_recv, uint32_t elapsed_ms, uint32_t time_threshold_ms)
+{
+    SshTransportV.rekey.seq_send = seq_send;
+    SshTransportV.rekey.seq_recv = seq_recv;
+    SshTransportV.rekey.elapsed_ms = elapsed_ms;
+    SshTransportV.rekey.pkt_threshold = 100u;
+    SshTransportV.rekey.time_threshold_ms = time_threshold_ms;
+    SshTransport.rekey_due(protocore_ssh_transport_span());
+    return SshTransportV.ok;
+}
+
+// RFC 4253 sec 9: a re-key is due after a volume of data or a time. Either count of packets at the bound, or the time
+// at its bound, makes it due. A time bound of zero turns the time budget off.
+void test_s9_a_re_key_is_due_at_the_volume_or_the_time_bound(void)
+{
+    TEST_ASSERT_FALSE(rekey_due(99u, 99u, 999u, 1000u));
+    TEST_ASSERT_TRUE(rekey_due(100u, 0u, 0u, 1000u));
+    TEST_ASSERT_TRUE(rekey_due(0u, 100u, 0u, 1000u));
+    TEST_ASSERT_TRUE(rekey_due(0u, 0u, 1000u, 1000u));
+    TEST_ASSERT_FALSE(rekey_due(0u, 0u, 0xFFFFFFFFu, 0u));
+}
+
+// Move connection 0 to the open phase of a finished key exchange (RFC 4253 sec 7 and sec 10).
+static void run_to_open(void)
+{
+    PhaseMachineV.ident_done_args.i = 0;
+    PhaseMachine.ident_done(protocore_ssh_transport_span());
+    PhaseMachineV.kexinit_done_args.i = 0;
+    PhaseMachine.kexinit_done(protocore_ssh_transport_span());
+    PhaseMachineV.kex_done_args.i = 0;
+    PhaseMachine.kex_done(protocore_ssh_transport_span());
+    ssh_sess[0].kex_active = EMBED_FALSE; // both NEWKEYS crossed (RFC 4253 sec 7.3)
+    PhaseMachineV.newkeys_done_args.i = 0;
+    PhaseMachine.newkeys_done(protocore_ssh_transport_span());
+    PhaseMachineV.service_done_args.i = 0;
+    PhaseMachine.service_done(protocore_ssh_transport_span());
+    PhaseMachineV.auth_done_args.i = 0;
+    PhaseMachine.auth_done(protocore_ssh_transport_span());
+}
+
+static embed_bool phase_is(SshPhase p)
+{
+    PhaseMachineV.is_args.i = 0;
+    PhaseMachineV.is_args.p = p;
+    PhaseMachine.is(protocore_ssh_transport_span());
+    return PhaseMachineV.ok;
+}
+
+// RFC 4253 sec 9: an open connection starts a re-exchange when it sends a KEXINIT. The re-key makes a new X25519
+// ephemeral (RFC 8731 sec 3), and an exchange runs from that KEXINIT to NEWKEYS.
+void test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral(void)
+{
+    static uint8_t out[SSH_PKT_BUF_SIZE];
+    static uint8_t before[32];
+    run_to_open();
+    TEST_ASSERT_TRUE(phase_is(SSH_PHASE_OPEN));
+    ssh_sess[0].kex_alg = SSH_KEX_CURVE25519;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = ssh_sess[0].ecdh_pk, .bytes = 32u);
+    SshTransportV.slot = 0;
+    SshTransportV.out_args.out = out;
+    SshTransportV.out_args.cap = sizeof(out);
+    SshTransport.begin_rekey(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+    TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > 17u);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, out[0]);
+    TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
+    TEST_ASSERT_TRUE(phase_is(SSH_PHASE_KEXINIT));
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = before, .other = ssh_sess[0].ecdh_pk, .bytes = 32u) != 0);
+}
+
+// A re-key for a connection past the pool, or into a buffer too small for the KEXINIT, fails.
+void test_s9_a_re_key_that_cannot_build_its_kexinit_fails(void)
+{
+    static uint8_t out[16];
+    run_to_open();
+    SshTransportV.slot = MAX_SSH_CONNS;
+    SshTransportV.out_args.out = out;
+    SshTransportV.out_args.cap = sizeof(out);
+    SshTransport.begin_rekey(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
+    SshTransportV.slot = 0;
+    SshTransportV.out_args.out = out;
+    SshTransportV.out_args.cap = sizeof(out);
+    SshTransport.begin_rekey(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
+    TEST_ASSERT_FALSE(ssh_sess[0].kex_active);
+}
+
+// RFC 4253 sec 9: the poll starts a re-exchange on an open connection once its volume budget runs out. It does not
+// start one before the budget runs out, nor on a connection that is not open. A connection with no live stream drops
+// the KEXINIT, and the exchange still starts.
+void test_s9_the_poll_starts_a_re_key_only_when_it_is_due(void)
+{
+    ssh_transport_key_re_exchange(0);
+    TEST_ASSERT_FALSE(phase_is(SSH_PHASE_KEXINIT));
+    run_to_open();
+    ssh_sess[0].kex_alg = SSH_KEX_CURVE25519;
+    ssh_sess[0].last_kex_ms = Clock.ms;
+    ssh_transport_key_re_exchange(0);
+    TEST_ASSERT_FALSE(ssh_sess[0].kex_active);
+    ssh_pkt[0].seq_no_send = SSH_REKEY_PACKET_THRESHOLD;
+    ssh_transport_key_re_exchange(0);
+    TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
+    TEST_ASSERT_TRUE(phase_is(SSH_PHASE_KEXINIT));
+    ssh_transport_key_re_exchange(MAX_SSH_CONNS);
 }
