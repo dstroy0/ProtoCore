@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-07 04:47:13
-**Command:** `harness.py run` over 413 native envs
-**Result:** ✅ 7223 passed, 0 failed - 3903s
+**Generated:** 2026-12-07 07:12:15
+**Command:** `harness.py run` over 414 native envs
+**Result:** ✅ 7264 passed, 0 failed - 8038s
 
 ---
 
@@ -355,19 +355,20 @@
 | test_zlib               | native_ssh                  |     1 |   ✅   |        - |
 | test_inflate            | native_ssh                  |     1 |   ✅   |        - |
 | test_phase_machine      | native_ssh                  |    22 |   ✅   |        - |
-| test_transport          | native_ssh                  |    43 |   ✅   |        - |
+| test_transport          | native_ssh                  |    47 |   ✅   |        - |
 | test_ssh                | native_ssh                  |    13 |   ✅   |        - |
 | test_client             | native_ssh                  |     2 |   ✅   |        - |
 | test_server             | native_ssh                  |    16 |   ✅   |        - |
 | test_network            | native_ssh                  |    20 |   ✅   |        - |
-| test_auth               | native_ssh                  |    51 |   ✅   |        - |
-| test_connection         | native_ssh                  |    73 |   ✅   |        - |
-| test_keys               | native_ssh_keys             |    18 |   ✅   |        - |
+| test_auth               | native_ssh                  |    57 |   ✅   |        - |
+| test_connection         | native_ssh                  |    76 |   ✅   |        - |
+| test_keys               | native_ssh_keys             |    22 |   ✅   |        - |
+| test_recv               | native_ssh_recv             |     8 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat           |    11 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat_hw        |    11 |   ✅   |        - |
 | test_ssh_chachapoly     | native_chachapoly_kat       |     8 |   ✅   |        - |
 | test_client             | native_ssh_client           |     9 |   ✅   |        - |
-| test_connection         | native_ssh_conn             |    73 |   ✅   |        - |
+| test_connection         | native_ssh_conn             |    76 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa            |    14 |   ✅   |        - |
 | test_ssh_rsa            | native_ssh_rsa              |    12 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa_hw         |    14 |   ✅   |        - |
@@ -378,10 +379,10 @@
 | test_rsa_kat            | native_rsa_kat_hw           |    12 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14       |    10 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14_hw    |    10 |   ✅   |        - |
-| test_connection         | native_ssh_flow             |    73 |   ✅   |        - |
-| test_connection         | native_ssh_flow_sw          |    73 |   ✅   |        - |
-| test_connection         | native_ssh_forward          |    73 |   ✅   |        - |
-| test_auth               | native_ssh_kbdint           |    62 |   ✅   |        - |
+| test_connection         | native_ssh_flow             |    76 |   ✅   |        - |
+| test_connection         | native_ssh_flow_sw          |    76 |   ✅   |        - |
+| test_connection         | native_ssh_forward          |    76 |   ✅   |        - |
+| test_auth               | native_ssh_kbdint           |    70 |   ✅   |        - |
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
 | test_statsd             | native_statsd               |    15 |   ✅   |        - |
@@ -9804,7 +9805,7 @@
 
 ---
 
-## test_transport - native_ssh - ✅ 43 passed
+## test_transport - native_ssh - ✅ 47 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9854,6 +9855,10 @@
 |  41 | `test_sec11_4_slot_past_the_pool_is_refused`                     |   ✅   |                                        |
 |  42 | `test_s11_1_disconnect_carries_the_reason_and_resets_the_state`  |   ✅   |                                        |
 |  43 | `test_s11_1_disconnect_that_does_not_fit_still_resets_the_state` |   ✅   |                                        |
+|  44 | `test_sec4_2_the_identification_string_ends_at_cr_lf`            |   ✅   |                                        |
+|  45 | `test_sec4_2_an_identification_string_in_two_parts_waits`        |   ✅   |                                        |
+|  46 | `test_sec4_2_only_a_client_takes_lines_before_the_string`        |   ✅   |                                        |
+|  47 | `test_sec4_2_a_bad_identification_string_fails`                  |   ✅   |                                        |
 
 </details>
 
@@ -9958,7 +9963,7 @@
 
 ---
 
-## test_auth - native_ssh - ✅ 51 passed
+## test_auth - native_ssh - ✅ 57 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10016,97 +10021,106 @@
 |  49 | `test_sec7_a_good_signature_draws_success`                     |   ✅   |             |
 |  50 | `test_sec7_a_signature_that_does_not_verify_draws_failure`     |   ✅   |             |
 |  51 | `test_sec7_a_full_pool_fails_the_signature_closed`             |   ✅   |             |
+|  52 | `test_sec8_the_deferred_reply_carries_the_outcome`             |   ✅   |             |
+|  53 | `test_sec5_1_a_change_after_success_gets_no_reply`             |   ✅   |             |
+|  54 | `test_dispatch_sec4_too_many_failures_end_the_connection`      |   ✅   |             |
+|  55 | `test_dispatch_sec5_1_a_request_after_success_is_ignored`      |   ✅   |             |
+|  56 | `test_dispatch_sec5_a_request_out_of_place_or_cut_fails`       |   ✅   |             |
+|  57 | `test_dispatch_sec6_and_sec11_4_route_other_numbers`           |   ✅   |             |
 
 </details>
 
 ---
 
-## test_connection - native_ssh - ✅ 73 passed
+## test_connection - native_ssh - ✅ 76 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                     | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                  |
-|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
-|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
-|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
-|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
-|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
-|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
-|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                  |
-|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                  |
-|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                  |
-|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                  |
-|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                  |
-|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                  |
-|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                              |
-|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                  |
-|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                  |
-|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                  |
-|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                  |
-|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                  |
-|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                  |
-|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                  |
-|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                  |
-|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one. |
-|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                  |
-|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                  |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                  |
-|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                  |
-|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                  |
-|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                  |
-|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                  |
-|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                  |
-|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                  |
-|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                  |
-|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                  |
-|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                  |
-|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                  |
-|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                  |
-|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                  |
-|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                  |
-|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                  |
-|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                  |
-|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                  |
-|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                  |
-|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                  |
-|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                  |
-|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                  |
-|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                  |
-|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                  |
-|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                  |
-|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                  |
-|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
-|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
-|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
-|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
-|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
-|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
-|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
-|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
-|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
-|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
-|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
-|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
-|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
-|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
-|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
-|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
-|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
-|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+|   # | Test                                                                     | Status | Description                                                                                                                                                              |
+| --: | :----------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                                                          |
+|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                                                          |
+|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                                                             |
+|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                                                          |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                                                                |
+|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                                                          |
+|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                                                          |
+|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                                                              |
+|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                                                          |
+|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                                                          |
+|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                                                          |
+|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                                                          |
+|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                                                          |
+|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                                                          |
+|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                                                                      |
+|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                                                          |
+|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                                                          |
+|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                                                          |
+|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                                                          |
+|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                                                          |
+|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                                                          |
+|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                                                          |
+|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
+|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                                                          |
+|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                                                          |
+|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                                                          |
+|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                                                          |
+|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                                                          |
+|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                                                          |
+|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                                                          |
+|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                                                          |
+|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                                                          |
+|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                                                          |
+|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                                                          |
+|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                                                          |
+|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                                                          |
+|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                                                          |
+|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                                                          |
+|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                                                          |
+|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                                                          |
+|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                                                          |
+|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                                                          |
+|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                                                          |
+|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                                                          |
+|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                                                          |
+|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                                                          |
+|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                                                          |
+|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                                                          |
+|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                                                          |
+|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                                                          |
+|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                                                          |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                                                          |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                                                          |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                                                          |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                                                          |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                                                          |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                                                          |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                                                          |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
+|  63 | `test_s6_10_exit_signal_reaches_the_client`                              |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
+|  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                                                          |
+|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  75 | `test_dispatch_each_message_before_authentication_fails`                 |   ✅   |                                                                                                                                                                          |
+|  76 | `test_dispatch_routes_each_channel_message_after_authentication`         |   ✅   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_keys - native_ssh_keys - ✅ 18 passed
+## test_keys - native_ssh_keys - ✅ 22 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10131,6 +10145,30 @@
 |  16 | `test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral`       |   ✅   |                                                                                                             |
 |  17 | `test_s9_a_re_key_that_cannot_build_its_kexinit_fails`       |   ✅   |                                                                                                             |
 |  18 | `test_s9_the_poll_starts_a_re_key_only_when_it_is_due`       |   ✅   |                                                                                                             |
+|  19 | `test_s7_1_a_kexinit_negotiates_each_algorithm`              |   ✅   |                                                                                                             |
+|  20 | `test_s7_1_a_kexinit_cut_inside_a_field_fails`               |   ✅   |                                                                                                             |
+|  21 | `test_s7_1_a_list_with_no_common_name_fails`                 |   ✅   |                                                                                                             |
+|  22 | `test_s7_1_a_kexinit_out_of_place_or_too_long_fails`         |   ✅   |                                                                                                             |
+
+</details>
+
+---
+
+## test_recv - native_ssh_recv - ✅ 8 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                                 | Status | Description                                                                                      |
+| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------- |
+|   1 | `test_s6_each_mode_carries_the_payload`                              |   ✅   | The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6). |
+|   2 | `test_s6_a_packet_in_two_parts_waits_for_the_second`                 |   ✅   |                                                                                                  |
+|   3 | `test_s6_4_a_changed_tag_ends_the_connection`                        |   ✅   |                                                                                                  |
+|   4 | `test_s6_1_a_length_past_the_region_ends_the_connection`             |   ✅   |                                                                                                  |
+|   5 | `test_rfc5647_s7_2_a_length_off_the_block_ends_the_connection`       |   ✅   |                                                                                                  |
+|   6 | `test_s6_4_a_sequence_number_at_the_close_limit_ends_the_connection` |   ✅   |                                                                                                  |
+|   7 | `test_s6_4_the_server_frames_no_packet_at_the_close_limit`           |   ✅   |                                                                                                  |
+|   8 | `test_s6_4_a_wrong_sequence_number_fails_the_mac`                    |   ✅   |                                                                                                  |
 
 </details>
 
@@ -10223,86 +10261,89 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 73 passed
+## test_connection - native_ssh_conn - ✅ 76 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                     | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                  |
-|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
-|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
-|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
-|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
-|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
-|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
-|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                  |
-|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                  |
-|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                  |
-|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                  |
-|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                  |
-|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                  |
-|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                              |
-|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                  |
-|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                  |
-|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                  |
-|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                  |
-|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                  |
-|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                  |
-|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                  |
-|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                  |
-|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one. |
-|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                  |
-|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                  |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                  |
-|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                  |
-|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                  |
-|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                  |
-|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                  |
-|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                  |
-|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                  |
-|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                  |
-|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                  |
-|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                  |
-|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                  |
-|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                  |
-|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                  |
-|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                  |
-|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                  |
-|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                  |
-|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                  |
-|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                  |
-|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                  |
-|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                  |
-|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                  |
-|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                  |
-|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                  |
-|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                  |
-|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                  |
-|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
-|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
-|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
-|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
-|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
-|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
-|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
-|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
-|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
-|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
-|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
-|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
-|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
-|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
-|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
-|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
-|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
-|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+|   # | Test                                                                     | Status | Description                                                                                                                                                              |
+| --: | :----------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                                                          |
+|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                                                          |
+|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                                                             |
+|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                                                          |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                                                                |
+|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                                                          |
+|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                                                          |
+|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                                                              |
+|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                                                          |
+|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                                                          |
+|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                                                          |
+|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                                                          |
+|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                                                          |
+|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                                                          |
+|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                                                                      |
+|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                                                          |
+|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                                                          |
+|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                                                          |
+|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                                                          |
+|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                                                          |
+|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                                                          |
+|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                                                          |
+|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
+|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                                                          |
+|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                                                          |
+|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                                                          |
+|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                                                          |
+|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                                                          |
+|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                                                          |
+|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                                                          |
+|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                                                          |
+|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                                                          |
+|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                                                          |
+|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                                                          |
+|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                                                          |
+|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                                                          |
+|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                                                          |
+|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                                                          |
+|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                                                          |
+|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                                                          |
+|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                                                          |
+|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                                                          |
+|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                                                          |
+|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                                                          |
+|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                                                          |
+|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                                                          |
+|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                                                          |
+|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                                                          |
+|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                                                          |
+|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                                                          |
+|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                                                          |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                                                          |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                                                          |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                                                          |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                                                          |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                                                          |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                                                          |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                                                          |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
+|  63 | `test_s6_10_exit_signal_reaches_the_client`                              |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
+|  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                                                          |
+|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  75 | `test_dispatch_each_message_before_authentication_fails`                 |   ✅   |                                                                                                                                                                          |
+|  76 | `test_dispatch_routes_each_channel_message_after_authentication`         |   ✅   |                                                                                                                                                                          |
 
 </details>
 
@@ -10549,330 +10590,347 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 73 passed
+## test_connection - native_ssh_flow - ✅ 76 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                     | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                  |
-|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
-|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
-|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
-|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
-|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
-|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
-|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                  |
-|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                  |
-|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                  |
-|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                  |
-|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                  |
-|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                  |
-|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                              |
-|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                  |
-|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                  |
-|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                  |
-|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                  |
-|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                  |
-|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                  |
-|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                  |
-|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                  |
-|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one. |
-|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                  |
-|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                  |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                  |
-|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                  |
-|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                  |
-|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                  |
-|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                  |
-|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                  |
-|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                  |
-|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                  |
-|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                  |
-|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                  |
-|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                  |
-|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                  |
-|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                  |
-|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                  |
-|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                  |
-|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                  |
-|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                  |
-|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                  |
-|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                  |
-|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                  |
-|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                  |
-|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                  |
-|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                  |
-|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                  |
-|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                  |
-|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
-|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
-|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
-|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
-|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
-|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
-|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
-|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
-|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
-|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
-|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
-|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
-|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
-|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
-|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
-|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
-|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
-|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+|   # | Test                                                                     | Status | Description                                                                                                                                                              |
+| --: | :----------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                                                          |
+|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                                                          |
+|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                                                             |
+|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                                                          |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                                                                |
+|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                                                          |
+|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                                                          |
+|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                                                              |
+|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                                                          |
+|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                                                          |
+|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                                                          |
+|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                                                          |
+|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                                                          |
+|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                                                          |
+|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                                                                      |
+|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                                                          |
+|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                                                          |
+|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                                                          |
+|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                                                          |
+|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                                                          |
+|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                                                          |
+|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                                                          |
+|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
+|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                                                          |
+|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                                                          |
+|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                                                          |
+|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                                                          |
+|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                                                          |
+|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                                                          |
+|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                                                          |
+|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                                                          |
+|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                                                          |
+|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                                                          |
+|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                                                          |
+|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                                                          |
+|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                                                          |
+|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                                                          |
+|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                                                          |
+|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                                                          |
+|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                                                          |
+|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                                                          |
+|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                                                          |
+|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                                                          |
+|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                                                          |
+|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                                                          |
+|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                                                          |
+|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                                                          |
+|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                                                          |
+|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                                                          |
+|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                                                          |
+|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                                                          |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                                                          |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                                                          |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                                                          |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                                                          |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                                                          |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                                                          |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                                                          |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
+|  63 | `test_s6_10_exit_signal_reaches_the_client`                              |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
+|  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                                                          |
+|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  75 | `test_dispatch_each_message_before_authentication_fails`                 |   ✅   |                                                                                                                                                                          |
+|  76 | `test_dispatch_routes_each_channel_message_after_authentication`         |   ✅   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 73 passed
+## test_connection - native_ssh_flow_sw - ✅ 76 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                     | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                  |
-|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
-|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
-|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
-|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
-|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
-|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
-|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                  |
-|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                  |
-|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                  |
-|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                  |
-|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                  |
-|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                  |
-|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                              |
-|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                  |
-|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                  |
-|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                  |
-|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                  |
-|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                  |
-|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                  |
-|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                  |
-|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                  |
-|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one. |
-|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                  |
-|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                  |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                  |
-|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                  |
-|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                  |
-|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                  |
-|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                  |
-|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                  |
-|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                  |
-|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                  |
-|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                  |
-|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                  |
-|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                  |
-|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                  |
-|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                  |
-|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                  |
-|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                  |
-|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                  |
-|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                  |
-|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                  |
-|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                  |
-|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                  |
-|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                  |
-|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                  |
-|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                  |
-|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                  |
-|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                  |
-|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
-|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                  |
-|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                  |
-|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                  |
-|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                  |
-|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                  |
-|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                  |
-|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                  |
-|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
-|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
-|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
-|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
-|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
-|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
-|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
-|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
-|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
-|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
-|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
-|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+|   # | Test                                                                     | Status | Description                                                                                                                                                              |
+| --: | :----------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                                                          |
+|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                                                          |
+|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                                                             |
+|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                                                          |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                                                                |
+|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                                                          |
+|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                                                          |
+|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                                                              |
+|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                                                          |
+|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                                                          |
+|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                                                          |
+|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                                                          |
+|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                                                          |
+|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                                                          |
+|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                                                                      |
+|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                                                          |
+|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                                                          |
+|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                                                          |
+|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                                                          |
+|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                                                          |
+|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                                                          |
+|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                                                          |
+|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
+|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                                                          |
+|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                                                          |
+|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                                                          |
+|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                                                          |
+|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                                                          |
+|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                                                          |
+|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                                                          |
+|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                                                          |
+|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                                                          |
+|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                                                          |
+|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                                                          |
+|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                                                          |
+|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                                                          |
+|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                                                          |
+|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                                                          |
+|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                                                          |
+|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                                                          |
+|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                                                          |
+|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                                                          |
+|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                                                          |
+|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                                                          |
+|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                                                          |
+|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                                                          |
+|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                                                          |
+|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                                                          |
+|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                                                          |
+|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ⚠️   |                                                                                                                                                                          |
+|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ⚠️   |                                                                                                                                                                          |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ⚠️   |                                                                                                                                                                          |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ⚠️   |                                                                                                                                                                          |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ⚠️   |                                                                                                                                                                          |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ⚠️   |                                                                                                                                                                          |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                                                          |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                                                          |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ⚠️   |                                                                                                                                                                          |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
+|  63 | `test_s6_10_exit_signal_reaches_the_client`                              |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
+|  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                                                          |
+|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  75 | `test_dispatch_each_message_before_authentication_fails`                 |   ✅   |                                                                                                                                                                          |
+|  76 | `test_dispatch_routes_each_channel_message_after_authentication`         |   ✅   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 73 passed
+## test_connection - native_ssh_forward - ✅ 76 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                     | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                  |
-|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                  |
-|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                     |
-|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                  |
-|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                        |
-|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                  |
-|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                  |
-|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                      |
-|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                  |
-|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                  |
-|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                  |
-|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                  |
-|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                  |
-|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                  |
-|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                              |
-|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                  |
-|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                  |
-|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                  |
-|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                  |
-|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                  |
-|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                  |
-|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                  |
-|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                  |
-|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one. |
-|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                  |
-|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                  |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                  |
-|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                  |
-|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                  |
-|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                  |
-|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                  |
-|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                  |
-|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                  |
-|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                  |
-|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                  |
-|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                  |
-|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                  |
-|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                  |
-|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                  |
-|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                  |
-|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                  |
-|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                  |
-|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                  |
-|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                  |
-|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                  |
-|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                  |
-|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                  |
-|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                  |
-|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                  |
-|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                  |
-|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                  |
-|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                  |
-|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ✅   |                                                                                                                                  |
-|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ✅   |                                                                                                                                  |
-|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ✅   |                                                                                                                                  |
-|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ✅   |                                                                                                                                  |
-|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ✅   |                                                                                                                                  |
-|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ✅   |                                                                                                                                  |
-|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                  |
-|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                  |
-|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ✅   |                                                                                                                                  |
-|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                            |
-|  63 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                  |
-|  64 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                  |
-|  65 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                  |
-|  66 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                        |
-|  67 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                  |
-|  68 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                  |
-|  69 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                  |
-|  70 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                  |
-|  71 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                  |
-|  72 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                  |
-|  73 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                          |
+|   # | Test                                                                     | Status | Description                                                                                                                                                              |
+| --: | :----------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_sec5_2_send_is_bounded_by_the_peer_window`                         |   ✅   |                                                                                                                                                                          |
+|   2 | `test_sec5_2_sending_decrements_the_window`                              |   ✅   |                                                                                                                                                                          |
+|   3 | `test_sec5_2_send_cap_is_the_smaller_of_window_and_max_packet`           |   ✅   | Window is the binding limit.                                                                                                                                             |
+|   4 | `test_sec5_2_window_adjust_increments_the_peer_window`                   |   ✅   |                                                                                                                                                                          |
+|   5 | `test_sec5_2_window_of_2_pow_32_minus_1_is_handled`                      |   ✅   | A send against it decrements the window exactly, with no borrow off the top of the field.                                                                                |
+|   6 | `test_sec5_2_max_packet_binds_even_with_a_wide_window`                   |   ✅   |                                                                                                                                                                          |
+|   7 | `test_sec5_2_window_must_not_be_increased_above_2_pow_32_minus_1`        |   ✅   |                                                                                                                                                                          |
+|   8 | `test_sec5_2_recv_take_past_an_empty_window_does_not_wrap`               |   ✅   | One byte past the advertised window: refused, and the window stays at zero.                                                                                              |
+|   9 | `test_sec5_2_replenish_restores_the_advertised_window`                   |   ✅   |                                                                                                                                                                          |
+|  10 | `test_sec5_2_replenish_not_due_on_a_full_window`                         |   ✅   |                                                                                                                                                                          |
+|  11 | `test_sec6_5_one_string_present`                                         |   ✅   |                                                                                                                                                                          |
+|  12 | `test_sec6_4_two_strings_present`                                        |   ✅   |                                                                                                                                                                          |
+|  13 | `test_zero_strings_is_satisfied`                                         |   ✅   |                                                                                                                                                                          |
+|  14 | `test_second_string_missing_is_refused`                                  |   ✅   |                                                                                                                                                                          |
+|  15 | `test_string_body_truncated_is_refused`                                  |   ✅   | Claim 8 bytes of body but hand over only 4 of them.                                                                                                                      |
+|  16 | `test_string_header_truncated_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  17 | `test_empty_string_is_whole`                                             |   ✅   |                                                                                                                                                                          |
+|  18 | `test_offset_is_honoured`                                                |   ✅   |                                                                                                                                                                          |
+|  19 | `test_s5_3_eof_is_byte_plus_recipient_channel`                           |   ✅   |                                                                                                                                                                          |
+|  20 | `test_s5_3_close_is_byte_plus_recipient_channel`                         |   ✅   |                                                                                                                                                                          |
+|  21 | `test_s5_3_builders_refuse_a_short_buffer`                               |   ✅   |                                                                                                                                                                          |
+|  22 | `test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent`        |   ✅   |                                                                                                                                                                          |
+|  23 | `test_s5_3_sending_close_alone_does_not_free_the_channel_number`         |   ✅   |                                                                                                                                                                          |
+|  24 | `test_s5_3_both_closes_free_the_channel_number`                          |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
+|  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`            |   ✅   |                                                                                                                                                                          |
+|  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`   |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                      |   ✅   |                                                                                                                                                                          |
+|  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                    |   ✅   |                                                                                                                                                                          |
+|  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                |   ✅   |                                                                                                                                                                          |
+|  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                |   ✅   |                                                                                                                                                                          |
+|  31 | `test_s5_3_inbound_close_is_answered_with_close`                         |   ✅   |                                                                                                                                                                          |
+|  32 | `test_s5_3_close_after_our_eof_is_still_answered_with_close`             |   ✅   |                                                                                                                                                                          |
+|  33 | `test_sec8_empty_stream_is_valid`                                        |   ✅   |                                                                                                                                                                          |
+|  34 | `test_sec8_tty_op_end_terminates`                                        |   ✅   |                                                                                                                                                                          |
+|  35 | `test_sec8_one_pair_then_terminator`                                     |   ✅   |                                                                                                                                                                          |
+|  36 | `test_sec8_opcode_159_takes_an_argument`                                 |   ✅   |                                                                                                                                                                          |
+|  37 | `test_sec8_opcode_160_stops_parsing`                                     |   ✅   |                                                                                                                                                                          |
+|  38 | `test_sec8_truncated_argument_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  39 | `test_sec8_opcode_with_no_argument_is_refused`                           |   ✅   |                                                                                                                                                                          |
+|  40 | `test_sec8_consecutive_pairs`                                            |   ✅   |                                                                                                                                                                          |
+|  41 | `test_sec8_missing_terminator_keeps_the_whole_pairs`                     |   ✅   |                                                                                                                                                                          |
+|  42 | `test_sec6_2_every_field_is_read`                                        |   ✅   |                                                                                                                                                                          |
+|  43 | `test_sec6_2_zero_dimensions_are_still_well_formed`                      |   ✅   |                                                                                                                                                                          |
+|  44 | `test_sec6_2_both_dimension_pairs_are_carried`                           |   ✅   |                                                                                                                                                                          |
+|  45 | `test_sec6_2_long_term_is_truncated_not_refused`                         |   ✅   |                                                                                                                                                                          |
+|  46 | `test_sec6_2_missing_term_is_refused`                                    |   ✅   |                                                                                                                                                                          |
+|  47 | `test_sec6_2_truncated_dimensions_are_refused`                           |   ✅   |                                                                                                                                                                          |
+|  48 | `test_sec6_2_missing_modes_string_is_refused`                            |   ✅   |                                                                                                                                                                          |
+|  49 | `test_sec6_2_modes_stream_is_validated`                                  |   ✅   |                                                                                                                                                                          |
+|  50 | `test_sec6_2_offset_is_honoured`                                         |   ✅   |                                                                                                                                                                          |
+|  51 | `test_sec6_7_four_dimensions_are_read`                                   |   ✅   |                                                                                                                                                                          |
+|  52 | `test_sec6_7_truncated_is_refused`                                       |   ✅   |                                                                                                                                                                          |
+|  53 | `test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed`             |   ✅   |                                                                                                                                                                          |
+|  54 | `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`           |   ✅   |                                                                                                                                                                          |
+|  55 | `test_sec7_2_a_forwarded_tcpip_open_with_no_hook_is_prohibited`          |   ✅   |                                                                                                                                                                          |
+|  56 | `test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed`   |   ✅   |                                                                                                                                                                          |
+|  57 | `test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails`         |   ✅   |                                                                                                                                                                          |
+|  58 | `test_sec7_2_a_server_refuses_a_forwarded_tcpip_open`                    |   ✅   |                                                                                                                                                                          |
+|  59 | `test_sec6_7_carries_no_term_or_modes`                                   |   ✅   |                                                                                                                                                                          |
+|  60 | `test_sec5_2_data_through_a_reentrant_callback_draws_no_reply`           |   ✅   |                                                                                                                                                                          |
+|  61 | `test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket` |   ✅   |                                                                                                                                                                          |
+|  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                    |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
+|  63 | `test_s6_10_exit_signal_reaches_the_client`                              |   ✅   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
+|  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                         |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                   |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`              |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                |   ✅   |                                                                                                                                                                          |
+|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`            |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`          |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`      |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`               |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                 |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`          |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  75 | `test_dispatch_each_message_before_authentication_fails`                 |   ✅   |                                                                                                                                                                          |
+|  76 | `test_dispatch_routes_each_channel_message_after_authentication`         |   ✅   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_auth - native_ssh_kbdint - ✅ 62 passed
+## test_auth - native_ssh_kbdint - ✅ 70 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                           | Status | Description |
-| --: | :------------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_sec5_common_fields_are_parsed`                           |   ✅   |             |
-|   2 | `test_sec5_wrong_message_number_is_refused`                    |   ✅   |             |
-|   3 | `test_sec5_truncation_at_each_field_is_refused`                |   ✅   |             |
-|   4 | `test_sec5_empty_payload_is_refused`                           |   ✅   |             |
-|   5 | `test_sec5_overlong_user_name_is_refused`                      |   ✅   |             |
-|   6 | `test_sec5_length_header_beyond_payload_is_refused`            |   ✅   |             |
-|   7 | `test_sec5_2_none_carries_no_method_fields`                    |   ✅   |             |
-|   8 | `test_sec8_password_request_is_parsed`                         |   ✅   |             |
-|   9 | `test_sec8_password_change_carries_both_passwords`             |   ✅   |             |
-|  10 | `test_sec8_change_without_new_password_is_refused`             |   ✅   |             |
-|  11 | `test_sec8_password_method_without_fields_is_refused`          |   ✅   |             |
-|  12 | `test_sec8_empty_password_parses`                              |   ✅   |             |
-|  13 | `test_sec7_query_form_has_no_signature`                        |   ✅   |             |
-|  14 | `test_sec7_signed_form_reports_signature_and_covered_prefix`   |   ✅   |             |
-|  15 | `test_sec6_6_signature_without_a_format_identifier_is_refused` |   ✅   |             |
-|  16 | `test_sec7_signature_promised_but_absent_is_refused`           |   ✅   |             |
-|  17 | `test_sec7_missing_key_blob_is_refused`                        |   ✅   |             |
-|  18 | `test_sec7_overlong_algorithm_name_is_refused`                 |   ✅   |             |
-|  19 | `test_sec5_1_failure_has_type_namelist_and_partial_flag`       |   ✅   |             |
-|  20 | `test_sec5_1_partial_success_flag_is_carried`                  |   ✅   |             |
-|  21 | `test_sec5_2_none_is_not_offered_in_the_continue_list`         |   ✅   |             |
-|  22 | `test_sec5_1_continue_list_is_a_well_formed_name_list`         |   ✅   |             |
-|  23 | `test_sec5_1_failure_into_an_undersized_buffer_is_refused`     |   ✅   |             |
-|  24 | `test_sec5_1_success_is_a_single_byte`                         |   ✅   |             |
-|  25 | `test_sec5_1_success_needs_one_byte_of_room`                   |   ✅   |             |
-|  26 | `test_reset_clears_any_pending_password_change`                |   ✅   |             |
-|  27 | `test_outcome_for_a_slot_with_no_change_in_flight_is_ignored`  |   ✅   |             |
-|  28 | `test_sec8_change_outcome_round_trip`                          |   ✅   |             |
-|  29 | `test_sec8_change_refusal_round_trip`                          |   ✅   |             |
-|  30 | `test_sec8_second_change_inside_the_cooldown_is_refused`       |   ✅   |             |
-|  31 | `test_sec8_change_while_one_is_in_flight_is_refused`           |   ✅   |             |
-|  32 | `test_sec8_change_without_a_callback_is_refused`               |   ✅   |             |
-|  33 | `test_out_of_range_slot_is_ignored`                            |   ✅   |             |
-|  34 | `test_sec7_ed25519_name_with_its_own_blob`                     |   ✅   |             |
-|  35 | `test_sec7_ecdsa_name_with_its_own_blob`                       |   ✅   |             |
-|  36 | `test_sec7_both_rsa_names_take_an_ssh_rsa_blob`                |   ✅   |             |
-|  37 | `test_sec7_unsupported_algorithm_is_rejected`                  |   ✅   |             |
-|  38 | `test_sec7_bare_ssh_rsa_signature_name_is_rejected`            |   ✅   |             |
-|  39 | `test_sec7_name_and_blob_must_agree`                           |   ✅   |             |
-|  40 | `test_sec7_truncated_blob_is_rejected`                         |   ✅   |             |
-|  41 | `test_sec7_wrong_type_length_is_rejected`                      |   ✅   |             |
-|  42 | `test_sec7_null_arguments_are_rejected`                        |   ✅   |             |
-|  43 | `test_sec7_signed_data_field_order`                            |   ✅   |             |
-|  44 | `test_sec7_request_is_the_signed_data_without_the_session_id`  |   ✅   |             |
-|  45 | `test_sec7_long_session_identifier_is_carried_whole`           |   ✅   |             |
-|  46 | `test_sec7_undersized_span_is_reported`                        |   ✅   |             |
-|  47 | `test_sec7_a_probe_for_an_accepted_key_draws_pk_ok`            |   ✅   |             |
-|  48 | `test_sec7_a_probe_for_a_refused_key_draws_failure`            |   ✅   |             |
-|  49 | `test_sec7_a_good_signature_draws_success`                     |   ✅   |             |
-|  50 | `test_sec7_a_signature_that_does_not_verify_draws_failure`     |   ✅   |             |
-|  51 | `test_sec7_a_full_pool_fails_the_signature_closed`             |   ✅   |             |
-|  52 | `test_sec5_message_numbers`                                    |   ✅   |             |
-|  53 | `test_sec3_2_request_field_order`                              |   ✅   |             |
-|  54 | `test_sec3_4_the_one_response_reaches_the_verifier`            |   ✅   |             |
-|  55 | `test_sec3_4_rejected_response_fails`                          |   ✅   |             |
-|  56 | `test_sec3_4_zero_responses_against_one_prompt_fails`          |   ✅   |             |
-|  57 | `test_sec3_4_two_responses_against_one_prompt_fails`           |   ✅   |             |
-|  58 | `test_sec3_4_count_past_the_packet_fails`                      |   ✅   |             |
-|  59 | `test_sec3_4_response_without_a_prompt_is_refused`             |   ✅   |             |
-|  60 | `test_sec3_4_the_exchange_is_single_use`                       |   ✅   |             |
-|  61 | `test_sec3_4_wrong_message_number_is_refused`                  |   ✅   |             |
-|  62 | `test_slot_past_the_pool_is_refused`                           |   ✅   |             |
+|   # | Test                                                                 | Status | Description |
+| --: | :------------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_sec5_common_fields_are_parsed`                                 |   ✅   |             |
+|   2 | `test_sec5_wrong_message_number_is_refused`                          |   ✅   |             |
+|   3 | `test_sec5_truncation_at_each_field_is_refused`                      |   ✅   |             |
+|   4 | `test_sec5_empty_payload_is_refused`                                 |   ✅   |             |
+|   5 | `test_sec5_overlong_user_name_is_refused`                            |   ✅   |             |
+|   6 | `test_sec5_length_header_beyond_payload_is_refused`                  |   ✅   |             |
+|   7 | `test_sec5_2_none_carries_no_method_fields`                          |   ✅   |             |
+|   8 | `test_sec8_password_request_is_parsed`                               |   ✅   |             |
+|   9 | `test_sec8_password_change_carries_both_passwords`                   |   ✅   |             |
+|  10 | `test_sec8_change_without_new_password_is_refused`                   |   ✅   |             |
+|  11 | `test_sec8_password_method_without_fields_is_refused`                |   ✅   |             |
+|  12 | `test_sec8_empty_password_parses`                                    |   ✅   |             |
+|  13 | `test_sec7_query_form_has_no_signature`                              |   ✅   |             |
+|  14 | `test_sec7_signed_form_reports_signature_and_covered_prefix`         |   ✅   |             |
+|  15 | `test_sec6_6_signature_without_a_format_identifier_is_refused`       |   ✅   |             |
+|  16 | `test_sec7_signature_promised_but_absent_is_refused`                 |   ✅   |             |
+|  17 | `test_sec7_missing_key_blob_is_refused`                              |   ✅   |             |
+|  18 | `test_sec7_overlong_algorithm_name_is_refused`                       |   ✅   |             |
+|  19 | `test_sec5_1_failure_has_type_namelist_and_partial_flag`             |   ✅   |             |
+|  20 | `test_sec5_1_partial_success_flag_is_carried`                        |   ✅   |             |
+|  21 | `test_sec5_2_none_is_not_offered_in_the_continue_list`               |   ✅   |             |
+|  22 | `test_sec5_1_continue_list_is_a_well_formed_name_list`               |   ✅   |             |
+|  23 | `test_sec5_1_failure_into_an_undersized_buffer_is_refused`           |   ✅   |             |
+|  24 | `test_sec5_1_success_is_a_single_byte`                               |   ✅   |             |
+|  25 | `test_sec5_1_success_needs_one_byte_of_room`                         |   ✅   |             |
+|  26 | `test_reset_clears_any_pending_password_change`                      |   ✅   |             |
+|  27 | `test_outcome_for_a_slot_with_no_change_in_flight_is_ignored`        |   ✅   |             |
+|  28 | `test_sec8_change_outcome_round_trip`                                |   ✅   |             |
+|  29 | `test_sec8_change_refusal_round_trip`                                |   ✅   |             |
+|  30 | `test_sec8_second_change_inside_the_cooldown_is_refused`             |   ✅   |             |
+|  31 | `test_sec8_change_while_one_is_in_flight_is_refused`                 |   ✅   |             |
+|  32 | `test_sec8_change_without_a_callback_is_refused`                     |   ✅   |             |
+|  33 | `test_out_of_range_slot_is_ignored`                                  |   ✅   |             |
+|  34 | `test_sec7_ed25519_name_with_its_own_blob`                           |   ✅   |             |
+|  35 | `test_sec7_ecdsa_name_with_its_own_blob`                             |   ✅   |             |
+|  36 | `test_sec7_both_rsa_names_take_an_ssh_rsa_blob`                      |   ✅   |             |
+|  37 | `test_sec7_unsupported_algorithm_is_rejected`                        |   ✅   |             |
+|  38 | `test_sec7_bare_ssh_rsa_signature_name_is_rejected`                  |   ✅   |             |
+|  39 | `test_sec7_name_and_blob_must_agree`                                 |   ✅   |             |
+|  40 | `test_sec7_truncated_blob_is_rejected`                               |   ✅   |             |
+|  41 | `test_sec7_wrong_type_length_is_rejected`                            |   ✅   |             |
+|  42 | `test_sec7_null_arguments_are_rejected`                              |   ✅   |             |
+|  43 | `test_sec7_signed_data_field_order`                                  |   ✅   |             |
+|  44 | `test_sec7_request_is_the_signed_data_without_the_session_id`        |   ✅   |             |
+|  45 | `test_sec7_long_session_identifier_is_carried_whole`                 |   ✅   |             |
+|  46 | `test_sec7_undersized_span_is_reported`                              |   ✅   |             |
+|  47 | `test_sec7_a_probe_for_an_accepted_key_draws_pk_ok`                  |   ✅   |             |
+|  48 | `test_sec7_a_probe_for_a_refused_key_draws_failure`                  |   ✅   |             |
+|  49 | `test_sec7_a_good_signature_draws_success`                           |   ✅   |             |
+|  50 | `test_sec7_a_signature_that_does_not_verify_draws_failure`           |   ✅   |             |
+|  51 | `test_sec7_a_full_pool_fails_the_signature_closed`                   |   ✅   |             |
+|  52 | `test_sec8_the_deferred_reply_carries_the_outcome`                   |   ✅   |             |
+|  53 | `test_sec5_1_a_change_after_success_gets_no_reply`                   |   ✅   |             |
+|  54 | `test_dispatch_sec4_too_many_failures_end_the_connection`            |   ✅   |             |
+|  55 | `test_dispatch_sec5_1_a_request_after_success_is_ignored`            |   ✅   |             |
+|  56 | `test_dispatch_sec5_a_request_out_of_place_or_cut_fails`             |   ✅   |             |
+|  57 | `test_dispatch_sec6_and_sec11_4_route_other_numbers`                 |   ✅   |             |
+|  58 | `test_dispatch_rfc4256_s3_4_a_response_ends_authentication`          |   ✅   |             |
+|  59 | `test_dispatch_rfc4256_s3_4_failed_or_out_of_place_responses_end_it` |   ✅   |             |
+|  60 | `test_sec5_message_numbers`                                          |   ✅   |             |
+|  61 | `test_sec3_2_request_field_order`                                    |   ✅   |             |
+|  62 | `test_sec3_4_the_one_response_reaches_the_verifier`                  |   ✅   |             |
+|  63 | `test_sec3_4_rejected_response_fails`                                |   ✅   |             |
+|  64 | `test_sec3_4_zero_responses_against_one_prompt_fails`                |   ✅   |             |
+|  65 | `test_sec3_4_two_responses_against_one_prompt_fails`                 |   ✅   |             |
+|  66 | `test_sec3_4_count_past_the_packet_fails`                            |   ✅   |             |
+|  67 | `test_sec3_4_response_without_a_prompt_is_refused`                   |   ✅   |             |
+|  68 | `test_sec3_4_the_exchange_is_single_use`                             |   ✅   |             |
+|  69 | `test_sec3_4_wrong_message_number_is_refused`                        |   ✅   |             |
+|  70 | `test_slot_past_the_pool_is_refused`                                 |   ✅   |             |
 
 </details>
 
