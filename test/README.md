@@ -746,7 +746,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **5979 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **5984 test cases**, in **367** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -32586,7 +32586,7 @@ A full directory of all **5979 test cases**, in **367** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mnt (32 tests)</b></summary>
+<summary><b>test_mnt (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_bound_root_is_a_directory_of_the_store</b></summary>
@@ -32916,8 +32916,9 @@ A full directory of all **5979 test cases**, in **367** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_null_store_is_intentional_and_says_so</b></summary>
+    <summary><b>test_null_store_is_intentional_and_says_so</b> &mdash; <i>The bind came before the store, and so the store has no directory of the root.</i></summary>
 
+    * **Objective**: The bind came before the store, and so the store has no directory of the root.
     * **Assertions**:
       * `Assert true (r >= 0)`
       * `Assert false (Fs.ok)`
@@ -32929,6 +32930,7 @@ A full directory of all **5979 test cases**, in **367** test suite directories. 
       * `Assert true (Fs.ok)`
       * `Assert true ((Fs.bits & PROTOCORE_FS_STORAGE_EXHAUSTED) != 0)`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_FS_OK, Fs.bits);`
+      * `Assert equal int (r, Fs.i32)`
       * `Assert true (Fs.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_FS_OK, Fs.bits);`
   </details>
@@ -32945,6 +32947,78 @@ A full directory of all **5979 test cases**, in **367** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(0u, Fs.bits & PROTOCORE_FS_BAD_ROOT);`
       * `Assert false (Fs.ok)`
       * `Assert true ((Fs.bits & PROTOCORE_FS_STORAGE_EXHAUSTED) != 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_or_a_directory_needs_its_parent</b></summary>
+
+    * **Assertions**:
+      * `Assert false (make_file(b, "/no/x"))`
+      * `Assert false (b->mkdir("/no/sub"))`
+      * `Assert false (b->exists("/no/x"))`
+      * `Assert true (b->mkdir("/no"))`
+      * `Assert true (b->mkdir("/no/sub"))`
+      * `Assert true (make_file(b, "/no/x"))`
+      * `Assert true (make_file(b, "/top"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_rename_needs_the_parent_of_its_destination</b></summary>
+
+    * **Assertions**:
+      * `Assert true (make_file(b, "/f"))`
+      * `Assert false (b->rename("/f", "/none/f"))`
+      * `Assert true (b->exists("/f"))`
+      * `Assert true (b->rename("/f", "/f"))`
+      * `Assert true (b->exists("/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_directory_rename_moves_each_entry_below_it</b></summary>
+
+    * **Assertions**:
+      * `Assert true (b->mkdir("/a"))`
+      * `Assert true (b->mkdir("/a/b"))`
+      * `Assert true (make_file(b, "/a/b/c"))`
+      * `Assert true (make_file(b, "/ab"))`
+      * `Assert false (b->rename("/a", "/a/b/a"))`
+      * `Assert true (b->rename("/a", "/z"))`
+      * `Assert true (b->exists("/z"))`
+      * `Assert true (b->exists("/z/b"))`
+      * `Assert true (b->exists("/z/b/c"))`
+      * `Assert false (b->exists("/a"))`
+      * `Assert false (b->exists("/a/b/c"))`
+      * `Assert true (b->exists("/ab"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_rename_replaces_only_an_entry_of_its_kind</b></summary>
+
+    * **Assertions**:
+      * `Assert true (b->mkdir("/full"))`
+      * `Assert true (make_file(b, "/full/x"))`
+      * `Assert true (b->mkdir("/empty"))`
+      * `Assert true (make_file(b, "/f"))`
+      * `Assert false (b->rename("/f", "/empty"))`
+      * `Assert false (b->rename("/empty", "/f"))`
+      * `Assert false (b->rename("/empty", "/full"))`
+      * `Assert true (b->exists("/full/x"))`
+      * `Assert true (b->rename("/full", "/empty"))`
+      * `Assert true (b->exists("/empty/x"))`
+      * `Assert false (b->exists("/full"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_directory_rename_past_the_name_bound_changes_nothing</b> &mdash; <i>43 octets.</i></summary>
+
+    * **Objective**: 43 octets.
+    * **Assertions**:
+      * `Assert true (b->mkdir("/a"))`
+      * `Assert true (make_file(b, LONG))`
+      * `Assert false (b->rename("/a", "/abcdefghij"))`
+      * `Assert true (b->exists("/a"))`
+      * `Assert true (b->exists(LONG))`
+      * `Assert false (b->exists("/abcdefghij"))`
   </details>
 
 </details>
