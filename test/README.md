@@ -747,7 +747,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6011 test cases**, in **368** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6018 test cases**, in **368** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7522,7 +7522,7 @@ A full directory of all **6011 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (73 tests)</b></summary>
+<summary><b>test_connection (76 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8086,6 +8086,19 @@ A full directory of all **6011 test cases**, in **368** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_s6_10_exit_signal_reaches_the_client</b> &mdash; <i>byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag.</i></summary>
+
+    * **Objective**: byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag.
+    * **Assertions**:
+      * `Assert not equal int (-1, host_peer_connect(2222u))`
+      * `Assert equal int (0, SshNetworkV.i32)`
+      * `Assert equal int (0, SshConnectionV.i32)`
+      * `Assert true message (find_bytes(sent, sent_len, (const char *)want, wn)`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_sec6_each_session_request_with_its_fields_succeeds</b></summary>
 
     * **Assertions**:
@@ -8234,6 +8247,27 @@ A full directory of all **6011 test cases**, in **368** test suite directories. 
       * `Assert true (next >= 0)`
       * `Assert equal int (0, open_confirm(pkt, sizeof(pkt)))`
       * `TEST_ASSERT_EQUAL_UINT32(1u, s_confirm_calls);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dispatch_each_message_before_authentication_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, dispatch(NUMBERS[k], BODY, sizeof(BODY)), "a message before authentication")`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dispatch_routes_each_channel_message_after_authentication</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_EXTENDED_DATA, pkt, 17u))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_EXTENDED_DATA, pkt, 15u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_WINDOW_ADJUST, pkt, 9u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_EOF, pkt, 5u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u))`
+      * `Assert false (ssh_chan[0][0].open)`
+      * `Assert equal int (0, dispatch(127u, UNKNOWN, sizeof(UNKNOWN)))`
   </details>
 
 </details>
@@ -29370,7 +29404,7 @@ A full directory of all **6011 test cases**, in **368** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_keys (18 tests)</b></summary>
+<summary><b>test_keys (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_x25519_shared_secret_is_the_rfc_7748_k</b></summary>
@@ -29568,6 +29602,48 @@ A full directory of all **6011 test cases**, in **368** test suite directories. 
       * `Assert false (ssh_sess[0].kex_active)`
       * `Assert true (ssh_sess[0].kex_active)`
       * `Assert true (phase_is(SSH_PHASE_KEXINIT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_kexinit_negotiates_each_algorithm</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses(len))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, ssh_sess[0].kex_alg);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_HOSTKEY_ED25519, ssh_sess[0].hostkey_alg);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_AES256CTR, ssh_sess[0].cipher_alg_c2s);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_AES256CTR, ssh_sess[0].cipher_alg_s2c);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MAC_HMAC_SHA256, ssh_sess[0].mac_alg_c2s);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MAC_HMAC_SHA256, ssh_sess[0].mac_alg_s2c);`
+      * `Assert true (ssh_sess[0].kex_active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_kexinit_cut_inside_a_field_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, server_parses(s_list_at[k] + 2u), CLIENT_LISTS[k])`
+      * `Assert equal int (-1, server_parses(len - 1u))`
+      * `Assert equal int (-1, server_parses(16u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_list_with_no_common_name_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, server_parses(kexinit_of(lists)), NOTHING_IN_COMMON[k])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_kexinit_out_of_place_or_too_long_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses(len))`
+      * `Assert equal int (-1, SshTransportV.i32)`
+      * `Assert equal int (-1, server_parses(len))`
+      * `Assert true (len > SSH_KEXINIT_MAX)`
+      * `Assert equal int (-1, server_parses(len))`
+      * `Assert equal int (-1, SshTransportV.i32)`
   </details>
 
 </details>
