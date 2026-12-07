@@ -31,11 +31,15 @@ It is not the trust of the host.
 
 from __future__ import annotations
 
+import http.server
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
+import time
+import urllib.request
 from pathlib import Path
 
 from ._common import Probe
@@ -63,6 +67,19 @@ def add_args(p) -> None:
         "--ssh",
         default="ssh",
         help="path to the ssh client (e.g. a locally built OpenSSH >= 9.9 for mlkem)",
+    )
+    p.add_argument(
+        "--forward-at",
+        default=None,
+        help="an address of this host that the device can reach: the peer serves a page there, and reads it through "
+        "a local forward (ssh -L) and a remote forward (ssh -R) of the device. The forward policy of the device must "
+        "allow this address and deny 127.0.0.1",
+    )
+    p.add_argument(
+        "--rforward-port",
+        type=int,
+        default=8023,
+        help="the port that the remote forward (ssh -R) asks the device to listen on (default 8023)",
     )
     p.add_argument(
         "--keys",
@@ -236,8 +253,116 @@ def run(args) -> bool:
 
     if args.keys:
         _publickey_checks(pr, ssh, route, args, Path(args.keys))
+    if args.forward_at:
+        _forward_checks(pr, ssh, route, args)
 
     return pr.summary()
+
+
+# The page of the forward checks, and the log of the OpenSSH session that holds the forwards. The log sits in the build
+# directory of the repository, which git ignores.
+_FORWARD_PAGE = b"a page of the peer, through a forward of the device\n"
+_FORWARD_LOG = Path(__file__).resolve().parents[3] / "build" / "interop" / "ssh_forward.txt"
+
+
+class _PageHandler(http.server.BaseHTTPRequestHandler):
+    """Gives _FORWARD_PAGE for each GET."""
+
+    def do_GET(self):  # noqa: N802 (the name is the API of http.server)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(_FORWARD_PAGE)))
+        self.end_headers()
+        self.wfile.write(_FORWARD_PAGE)
+
+    def log_message(self, *_):
+        pass
+
+
+def _free_port() -> int:
+    """A TCP port of 127.0.0.1 that no socket holds."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def _get(url: str, seconds: float):
+    """The body of GET @p url, or None when no body comes in @p seconds."""
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            with direct.open(url, timeout=5) as reply:
+                return reply.read()
+        except OSError:
+            time.sleep(0.5)
+    return None
+
+
+def _end(process) -> None:
+    """End @p process, and wait for it."""
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def _forward_checks(pr, ssh, route, args) -> None:
+    """The port forward of RFC 4254 sec 7, through one OpenSSH session that holds three forwards.
+
+    The peer serves _FORWARD_PAGE on --forward-at. The session asks for a local forward (ssh -L) from a port of this
+    host to the page. It asks for a local forward to 127.0.0.1:9 of the device, which the device refuses. It also asks
+    for a remote forward (ssh -R) from --rforward-port of the device to the page.
+
+    The peer reads the page through each forward, tries the refused forward, and reads the page again. Then it ends the
+    session. The listener of the remote forward must close with the session.
+    """
+    server = http.server.ThreadingHTTPServer((args.forward_at, 0), _PageHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    target = f"{args.forward_at}:{server.server_address[1]}"
+    local, refused = _free_port(), _free_port()
+    _FORWARD_LOG.parent.mkdir(parents=True, exist_ok=True)
+    prefix, env = route
+    cmd = prefix + [ssh, "-v", "-N", "-p", str(args.port),
+           "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+           "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password", "-o", "ExitOnForwardFailure=yes",
+           "-L", f"127.0.0.1:{local}:{target}", "-L", f"127.0.0.1:{refused}:127.0.0.1:9",
+           "-R", f"{args.rforward_port}:{target}", f"{args.user}@{args.host}"]  # fmt: skip
+    # The log of the session goes to a file, as the trace of a session does. A pipe that nobody reads can fill.
+    with open(_FORWARD_LOG, "wb") as log:
+        session = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
+                                   env=env)  # fmt: skip
+    remote = f"http://{args.host}:{args.rforward_port}/"
+    try:
+        pr.check(
+            "GET through a local forward (ssh -L) gives the page (RFC 4254 sec 7.2 direct-tcpip)",
+            _get(f"http://127.0.0.1:{local}/", args.timeout) == _FORWARD_PAGE,
+        )
+        pr.check(
+            "GET on the listener of a remote forward (ssh -R) gives the page (RFC 4254 sec 7.1 tcpip-forward)",
+            _get(remote, args.timeout) == _FORWARD_PAGE,
+        )
+        none = _get(f"http://127.0.0.1:{refused}/", 3.0) is None
+        prohibited = "open failed: administratively prohibited" in _FORWARD_LOG.read_text(errors="replace")
+        pr.check(
+            "a local forward to a target that the policy denies fails as administratively prohibited "
+            "(RFC 4254 sec 5.1, sec 7.2)",
+            none and prohibited,
+        )
+        pr.check(
+            "after the refused open, the session holds and the local forward gives the page again",
+            session.poll() is None and _get(f"http://127.0.0.1:{local}/", args.timeout) == _FORWARD_PAGE,
+        )
+    finally:
+        _end(session)
+        server.shutdown()
+        server.server_close()
+    pr.check(
+        "when the session ends, the listener of its remote forward closes (RFC 4254 sec 7.1)",
+        _get(remote, 3.0) is None,
+    )
 
 
 # Each key that the device accepts, with the signature algorithm that the client uses for it and its standard. One RSA

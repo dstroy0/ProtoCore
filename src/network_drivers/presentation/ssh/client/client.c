@@ -687,7 +687,11 @@ static void cli_drain(void)
 
 // RFC 4254 sec 7.2: the remote server opens a forwarded-tcpip channel for each connection on the forwarded port. The
 // client refuses a port that it did not ask for. Else it dials its local service and binds that connection to the
-// channel. The port forward then bridges the bytes both ways. The return is 0 to confirm, and below zero to refuse.
+// channel. The port forward then bridges the bytes both ways. The return is 0 to confirm.
+//
+// To refuse, the return is the negative of the sec 5.1 reason code. A port that the client did not ask for gets
+// SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, as the answer of OpenSSH does. A local service that does not dial gets
+// SSH_OPEN_CONNECT_FAILED. A connection with no channel gets SSH_OPEN_RESOURCE_SHORTAGE.
 static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
 {
     (void)addr;
@@ -695,7 +699,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
     const SshClientStorage *const client = SSH_CLIENT_CTX(protocore_ssh_client_span());
     if (slot != SSH_CLI_SLOT || port != client->cfg.bind_port)
     {
-        return -1;
+        return -(int)SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
     }
     TcpClientV.dial.ipv4 = SSH_CLI_LOCAL_HOST;
     TcpClientV.dial.port = client->cfg.local_port;
@@ -706,7 +710,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
                    ((const mmgr_fval[]){MMGR_VU32((uint32_t)client->cfg.local_port), MMGR_VI64((int64_t)cid)}), 2);
     if (cid < 0)
     {
-        return -1;
+        return -(int)SSH_OPEN_CONNECT_FAILED;
     }
     SshNetworkV.ssh_slot = slot;
     SshNetworkV.stream.channel = channel;
@@ -716,7 +720,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
     {
         TcpClientV.cid = cid;
         TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
-        return -1;
+        return -(int)SSH_OPEN_RESOURCE_SHORTAGE;
     }
     return 0;
 }

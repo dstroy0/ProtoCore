@@ -999,13 +999,25 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
     SshConnectionV.flow.peer_max_pkt = max_pkt;
     protocore_ssh_connection_flow_init(work);
 
-    if (is_bridge && open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport) < 0)
+    // The owner does the actual TCP connect, and this codec does no I/O. A refusal is the negative of the sec 5.1
+    // reason code. The codec frees the channel and fails closed. A negative value that is not a reason code is a
+    // connect failure.
+    int opened = 0;
+    if (is_bridge)
     {
-        // The owner does the actual TCP connect (no I/O in this codec); on refusal
-        // free the channel and fail closed.
+        opened = open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport);
+    }
+    if (opened < 0)
+    {
         c->open = EMBED_FALSE;
-        SshConnectionV.i32 = build_open_failure(out, cap, sender, 2u, out_len);
-        return; // connect failed
+        uint32_t reason = SSH_OPEN_CONNECT_FAILED;
+        if (opened >= -(int)SSH_OPEN_RESOURCE_SHORTAGE)
+        {
+            // Explicit cast takes the magnitude of a value in -4..-1, which is a reason code of sec 5.1
+            reason = (uint32_t)(-opened);
+        }
+        SshConnectionV.i32 = build_open_failure(out, cap, sender, reason, out_len);
+        return;
     }
     SshConnectionV.i32 = build_open_confirm(c, out, cap, out_len);
     return;

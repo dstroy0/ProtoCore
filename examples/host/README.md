@@ -60,6 +60,14 @@ of `minimal`. The server refuses a terminal, and sends each byte of the shell ch
 ssh -T -o StrictHostKeyChecking=no admin@10.77.0.2
 ```
 
+`SSH` also gives the port forward of RFC 4254 sec 7. Its policy allows a target on the host address 10.77.0.1 and
+refuses each other target. A local forward reaches a service of the host through the device, and a remote forward
+opens a port of the device to it:
+
+```sh
+ssh -N -o StrictHostKeyChecking=no -L 127.0.0.1:8081:10.77.0.1:8080 -R 8023:10.77.0.1:8080 admin@10.77.0.2
+```
+
 For the file services, use `SSHSftp` in place of `minimal`. Then:
 
 ```sh
@@ -141,6 +149,10 @@ the reply with what the example gives. For `SSH` it runs the ssh interop peer wi
 for each key exchange, host key, cipher and MAC that the server offers, and reads the echo back. The check makes an
 ed25519, an ECDSA and an RSA key under `build/host_ssh_keys`, and pins them. The client signs in with each key, with
 both RSA hashes, and with a fourth key that the server must refuse.
+
+Then the peer serves a page on 10.77.0.1, and reads it through a local and a remote forward. A local forward to
+127.0.0.1 must fail with the reason code of a target that the policy denies (RFC 4254 sec 5.1). The listener of the
+remote forward must close when the session ends.
 
 For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
 OpenSSH clients and compares each byte. For `SSHReverseTunnel` it starts an OpenSSH server, with keys

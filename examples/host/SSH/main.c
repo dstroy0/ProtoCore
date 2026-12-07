@@ -24,6 +24,10 @@
  *
  * With no variable, the program has no pins and refuses each public key. The sketch accepts each public key for admin.
  *
+ * The program turns on the port forward of RFC 4254 sec 7, which the sketch keeps off. A local forward (ssh -L) can
+ * reach only a target on 10.77.0.1, the host side of the TAP device. A remote forward (ssh -R) opens a listener on the
+ * program.
+ *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
@@ -50,6 +54,7 @@
 #include "ports/idemip/idemip_net.h"       // The address and the pass of the stack.
 #include "shared/hex/hex.h"                // The pins in: Hex.decode.
 
+#include "network_drivers/application/ssh_forward/ssh_forward.h"            // SshForward: ssh -L and ssh -R.
 #include "network_drivers/presentation/ssh/auth/auth.h"                     // SshAuth: the password and key checks.
 #include "network_drivers/presentation/ssh/connection/connection.h"         // SshConnection: the channel echo.
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // The host keys.
@@ -190,6 +195,15 @@ static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, size
     return EMBED_FALSE;
 }
 
+// The policy of a local forward (ssh -L, RFC 4254 sec 7.2): only a target on the host side of the TAP device. Thus an
+// authenticated client cannot use the program as an open proxy to another network.
+static embed_bool ssh_host_forward_policy(const char *host, uint16_t port)
+{
+    (void)port;
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = host, .cap = MMGR_CARCER_MAX, .other = "10.77.0.1",
+                      .ci = EMBED_FALSE);
+}
+
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
 static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
@@ -250,6 +264,15 @@ int main(int argc, char **argv)
     if (proto_begin(NULL) < 0)
     {
         ssh_host_say("ssh: the server did not start\n");
+        return 1;
+    }
+    // The forward starts after the server: ssh -L to a target on 10.77.0.1, and ssh -R to a listener of the program.
+    SshConnectionV.forward_policy_cb = ssh_host_forward_policy;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+    SshForward.begin(NULL);
+    if (!SshForwardV.ok)
+    {
+        ssh_host_say("ssh: the port forward did not start\n");
         return 1;
     }
     ssh_host_say("ssh: SSH echo ready on 10.77.0.2:22 (admin / s3cret)\n");
