@@ -52,7 +52,8 @@ A Modbus TCP client reads the input register 0 (the uptime in seconds) and write
 setpoint). The dashboard shows the setpoint.
 
 The two SSH examples draw a new ssh-ed25519 host key at each start, and the password is `s3cret` for the user
-`admin`. `SSH` draws a new ecdsa-sha2-nistp256 host key too. It accepts a public key for `admin` when the SHA-256
+`admin`. `SSH` draws a new ecdsa-sha2-nistp256 host key too. When `PROTOCORE_SSH_RSA_KEY` names a file with the DER
+of an RSA-2048 private key, `SSH` also offers that RSA host key. It accepts a public key for `admin` when the SHA-256
 of the key blob is in `PROTOCORE_SSH_KEY_PINS`, as [`main.c`](SSH/main.c) shows. For the echo, use `SSH` in place
 of `minimal`. The server refuses a terminal, and sends each byte of the shell channel back:
 
@@ -146,9 +147,11 @@ The **Host Examples** CI job builds each example, makes the TAP device, and runs
 [`check_host_example.py`](check_host_example.py). The check sends one request to each service and compares
 the reply with what the example gives. For `SSH` it runs the ssh interop peer with `--matrix`
 ([`test/servers/peers/ssh_peer.py`](../../test/servers/peers/ssh_peer.py)). The OpenSSH client then opens one session
-for each key exchange, host key, cipher and MAC that the server offers, and reads the echo back. The check makes an
-ed25519, an ECDSA and an RSA key under `build/host_ssh_keys`, and pins them. The client signs in with each key, with
-both RSA hashes, and with a fourth key that the server must refuse.
+for each key exchange, host key, cipher and MAC that the server offers, and reads the echo back.
+
+The check makes an RSA host key under `build/host_ssh_keys`. Thus the host keys include rsa-sha2-512 and
+rsa-sha2-256. It makes an ed25519, an ECDSA and an RSA user key there too, and pins them. The client signs in with
+each key, with both RSA hashes, and with a fourth key that the server must refuse.
 
 Then the peer serves a page on 10.77.0.1, and reads it through a local and a remote forward. A local forward to
 127.0.0.1 must fail with the reason code of a target that the policy denies (RFC 4254 sec 5.1). The listener of the
