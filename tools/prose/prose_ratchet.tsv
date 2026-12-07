@@ -545,7 +545,6 @@ src/services/machine_tool/packml/packml.c	10
 src/services/machine_tool/safety_scl/safety_scl.c	13
 src/services/net/flow_export/flow_export.c	5
 src/services/net/flow_export/flow_export.h	7
-src/services/net/http_client/http_client.c	13
 src/services/net/http_client/http_client.h	11
 src/services/net/smtp/smtp.h	19
 src/services/net/snmp/snmp_agent/snmp_agent.c	30
@@ -1367,7 +1366,6 @@ test/unit/src/services/machine_tool/atc/test_atc/test_atc.c	22
 test/unit/src/services/machine_tool/focas/test_focas/test_focas.c	12
 test/unit/src/services/machine_tool/lsv2/test_lsv2/test_lsv2.c	8
 test/unit/src/services/net/flow_export/test_flow_export/test_flow_export.c	16
-test/unit/src/services/net/http_client/test_http_client/test_http_client.c	17
 test/unit/src/services/net/smtp/test_smtp/test_smtp.c	2
 test/unit/src/services/net/snmp/test_snmp_ber/test_snmp_ber.c	19
 test/unit/src/services/net/snmp/test_snmp_trap/test_snmp_trap.c	20
