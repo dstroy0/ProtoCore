@@ -961,7 +961,7 @@ static int protocore_quic_highest_sealed_level(QuicConnCtx *qc)
     return QUIC_ENC_INITIAL;
 }
 
-static size_t quic_conn_build(uint8_t *work, QuicConnCtx *qc, uint8_t *out, size_t cap)
+static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out, size_t cap)
 {
     if (qc->closed && !qc->draining)
     {

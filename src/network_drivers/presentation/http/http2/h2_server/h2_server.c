@@ -112,7 +112,7 @@ static const char H2_NAME_BYTES[] = "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqr
 // The most digits of a Content-Length that this server reads. A longer run is past each body that it takes, and its
 // value can wrap a size_t.
 #define H2_LENGTH_DIGITS 9u
-static_assert(999999999ull <= (unsigned long long)SIZE_MAX, "H2_LENGTH_DIGITS must fit in a size_t");
+static_assert(999999999ULL <= (unsigned long long)SIZE_MAX, "H2_LENGTH_DIGITS must fit in a size_t");
 
 // RFC 9113 sec 8.2.1 and 8.3: a name of one or more bytes of H2_NAME_BYTES, after one ':' at index 0 at most.
 static embed_bool name_ok(const char *n, size_t nl)
@@ -253,6 +253,39 @@ static void content_length_take(HttpReq *r, const char *v, size_t vl)
     }
 }
 
+// The ":path" pseudo-header of the request. RFC 9113 sec 8.3.1 forbids an empty ":path" for an http or https URI. A
+// path or a query too long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name another resource.
+static void path_take(HttpReq *r, uint8_t *header_bits, const char *v, size_t vl)
+{
+    if (vl == 0u)
+    {
+        *header_bits |= H2_HDR_BAD;
+        return;
+    }
+    const char *q = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = (uint8_t)'?');
+    size_t plen = vl;
+    if (q)
+    {
+        plen = (size_t)(q - v);
+    }
+    if (!take_field(r->path, sizeof r->path, v, plen))
+    {
+        refuse(r, PARSE_URI_TOO_LONG);
+        return;
+    }
+    r->path_idx = plen;
+    if (!q)
+    {
+        return;
+    }
+    if (!take_field(r->query, sizeof r->query, q + 1, vl - plen - 1u))
+    {
+        refuse(r, PARSE_URI_TOO_LONG);
+        return;
+    }
+    r->query_idx = vl - plen - 1u;
+}
+
 // --- engine callbacks (io / app carry the index of the connection) ---------------------------
 
 static void cb_write(void *io, const uint8_t *data, size_t len)
@@ -320,34 +353,7 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         }
         else if (bit == H2_PH_PATH)
         {
-            if (vl == 0)
-            {
-                *header_bits |= H2_HDR_BAD; // sec 8.3.1: ":path" is never empty for an http/https URI
-                return;
-            }
-            const char *q = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = v, .bytes = vl, .val = (uint8_t)'?');
-            size_t plen = vl;
-            if (q)
-            {
-                plen = (size_t)(q - v);
-            }
-            // A path or query too long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name
-            // another resource.
-            if (!take_field(r->path, sizeof r->path, v, plen))
-            {
-                refuse(r, PARSE_URI_TOO_LONG);
-                return;
-            }
-            r->path_idx = plen;
-            if (q)
-            {
-                if (!take_field(r->query, sizeof r->query, q + 1, vl - plen - 1u))
-                {
-                    refuse(r, PARSE_URI_TOO_LONG);
-                    return;
-                }
-                r->query_idx = vl - plen - 1u;
-            }
+            path_take(r, header_bits, v, vl);
         }
         else if (bit == H2_PH_AUTHORITY && r->header_count < MAX_HEADERS)
         {

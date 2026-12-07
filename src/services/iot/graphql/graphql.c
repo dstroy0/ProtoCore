@@ -539,9 +539,12 @@ static embed_bool parse_value(uint8_t *work, GqlLexer *lx, protocore_gql_value *
             const size_t exponent = digit_run(lx);
             int ex = 0;
             // The clamp stops at 400. The double overflows to inf at 10^400, and the clamp bounds the loop below.
-            for (size_t k = 0u; (k < exponent) && (ex < 400); k++)
+            for (size_t k = 0u; k < exponent; k++)
             {
-                ex = ex * 10 + (lx->p[k] - '0');
+                if (ex < 400)
+                {
+                    ex = ex * 10 + (lx->p[k] - '0');
+                }
             }
             lx->p += exponent;
             double m = 1.0;

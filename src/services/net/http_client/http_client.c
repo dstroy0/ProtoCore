@@ -316,7 +316,7 @@ void protocore_http_client_build_request(const uint8_t *work)
 // The most digits of a Content-Length that the parse converts. A longer run is past each buffer. Thus the parse takes
 // it as the largest length, and to_ulong does not wrap it to a short one.
 #define HTTP_CLIENT_LENGTH_DIGITS 9u
-static_assert(999999999ull <= (unsigned long long)(embed_word)-1, "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
+static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
 
 // The offset of the first LF in @p b[at..n), or @p n when there is none.
 static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
@@ -420,57 +420,76 @@ static size_t chunk_size_value(const uint8_t *text, size_t digits)
     return value;
 }
 
-// RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk-data after chunk-data, until the
-// last-chunk. It writes the decoded octet count to @p decoded. A chunk-size is 1*HEXDIG, and a chunk-ext, BWS or the
-// CR of the line follows it (sec 7.1.1). CRLF follows each chunk-data. A line that breaks these rules gives FALSE. A
-// message that ends early keeps the octets that arrived, as a short Content-Length body does.
+// The result of the decode of one chunk.
+typedef enum
+{
+    HTTP_CHUNK_NEXT, ///< the chunk and its CRLF are whole, and another chunk can follow
+    HTTP_CHUNK_END,  ///< the last-chunk, or the message ends inside the chunk
+    HTTP_CHUNK_BAD,  ///< the chunk breaks the grammar of RFC 9112 sec 7.1
+} HttpChunkStep;
+
+// RFC 9112 sec 7.1: decode the chunk at @p *in, and move its chunk-data down to @p *out. A chunk-size is 1*HEXDIG, and
+// a chunk-ext, BWS or the CR of the line follows it (sec 7.1.1). CRLF follows the chunk-data. On HTTP_CHUNK_NEXT the
+// call sets @p *in to the next chunk. A message that ends early keeps the octets that arrived, as a short
+// Content-Length body does.
+static HttpChunkStep decode_chunk(uint8_t *buf, size_t len, size_t *in, size_t *out)
+{
+    const size_t at = *in;
+    // Explicit cast reads the octets of the message as the text of the chunk-size line
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(buf + at), .cap = len - at,
+                                     .other = "0123456789abcdefABCDEF");
+    if (at + digits == len)
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-size
+    }
+    const uint8_t after = buf[at + digits];
+    if (digits == 0u || digits > HTTP_CLIENT_CHUNK_DIGITS ||
+        !(after == '\r' || after == ';' || after == ' ' || after == '\t'))
+    {
+        return HTTP_CHUNK_BAD;
+    }
+    size_t chunk_size = chunk_size_value(buf + at, digits);
+    const size_t lf = line_feed_at(buf, len, at + digits);
+    if (lf == len || chunk_size == 0u)
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-size line, or the line is the last-chunk
+    }
+    const size_t data = lf + 1u;
+    if (chunk_size > len - data)
+    {
+        chunk_size = len - data;
+    }
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = buf + *out, .src = buf + data, .bytes = chunk_size);
+    *out += chunk_size;
+    const size_t crlf = data + chunk_size;
+    const size_t rest = len - crlf;
+    if (rest == 0u || (rest == 1u && buf[crlf] == '\r'))
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-data or its CRLF
+    }
+    if (buf[crlf] != '\r' || buf[crlf + 1u] != '\n')
+    {
+        return HTTP_CHUNK_BAD;
+    }
+    *in = crlf + 2u;
+    return HTTP_CHUNK_NEXT;
+}
+
+// RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk after chunk, until the last-chunk. It writes
+// the decoded octet count to @p decoded. A chunk that breaks the grammar gives FALSE, and the call writes nothing to
+// @p decoded.
 static embed_bool decode_chunked(uint8_t *buf, size_t len, size_t off, size_t *decoded)
 {
     size_t in = off;
     size_t out = off;
-    while (in < len)
+    HttpChunkStep step = HTTP_CHUNK_NEXT;
+    while (step == HTTP_CHUNK_NEXT && in < len)
     {
-        // Explicit cast reads the octets of the message as the text of the chunk-size line
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(buf + in), .cap = len - in,
-                                         .other = "0123456789abcdefABCDEF");
-        if (in + digits == len)
-        {
-            break; // the message ends in the chunk-size
-        }
-        const uint8_t after = buf[in + digits];
-        if (digits == 0u || digits > HTTP_CLIENT_CHUNK_DIGITS ||
-            !(after == '\r' || after == ';' || after == ' ' || after == '\t'))
-        {
-            return EMBED_FALSE;
-        }
-        size_t chunk_size = chunk_size_value(buf + in, digits);
-        const size_t lf = line_feed_at(buf, len, in + digits);
-        if (lf == len)
-        {
-            break; // the message ends in the chunk-size line
-        }
-        in = lf + 1u;
-        if (chunk_size == 0u)
-        {
-            break; // the last-chunk
-        }
-        if (chunk_size > len - in)
-        {
-            chunk_size = len - in;
-        }
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = buf + out, .src = buf + in, .bytes = chunk_size);
-        out += chunk_size;
-        in += chunk_size;
-        const size_t rest = len - in;
-        if (rest == 0u || (rest == 1u && buf[in] == '\r'))
-        {
-            break; // the message ends in the chunk-data or its CRLF
-        }
-        if (buf[in] != '\r' || buf[in + 1u] != '\n')
-        {
-            return EMBED_FALSE;
-        }
-        in += 2u;
+        step = decode_chunk(buf, len, &in, &out);
+    }
+    if (step == HTTP_CHUNK_BAD)
+    {
+        return EMBED_FALSE;
     }
     *decoded = out - off;
     return EMBED_TRUE;

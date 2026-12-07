@@ -1011,7 +1011,7 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
     {
         c->open = EMBED_FALSE;
         uint32_t reason = SSH_OPEN_CONNECT_FAILED;
-        if (opened >= -(int)SSH_OPEN_RESOURCE_SHORTAGE)
+        if (opened >= -SSH_OPEN_RESOURCE_SHORTAGE)
         {
             // Explicit cast takes the magnitude of a value in -4..-1, which is a reason code of sec 5.1
             reason = (uint32_t)(-opened);

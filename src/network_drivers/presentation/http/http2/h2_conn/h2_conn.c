@@ -239,7 +239,7 @@ static void window_give(uint8_t *work, uint32_t stream_id, uint32_t increment)
 // RFC 9113 sec 8.1.1: a declared content-length must equal the sum of the DATA payloads, and must be a number. A body
 // past the declared length settles at the moment that it goes over. A short one settles when the stream ends. In both
 // cases the request is malformed, and that is a stream error. @return false after a reset of the stream.
-static embed_bool content_length_holds(uint8_t *work, H2Stream *s, embed_bool end_stream)
+static embed_bool content_length_holds(uint8_t *work, const H2Stream *s, embed_bool end_stream)
 {
     if (!s->has_content_length)
     {
@@ -436,7 +436,7 @@ static embed_bool handle_headers(uint8_t *work, const H2FrameHeader *h, const ui
     if (h->stream_id <= H2_CONN_CTX(work)->last_peer_stream)
     {
         // sec 5.1.1 governs a new stream; sec 8.1 lets a second HEADERS trail an open one.
-        H2Stream *open = find_stream(work, h->stream_id);
+        const H2Stream *const open = find_stream(work, h->stream_id);
         if (!open || open->state != H2_ST_OPEN)
         {
             return EMBED_FALSE; // a new stream id must exceed every one already seen
