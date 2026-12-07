@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`c641b32`](https://github.com/dstroy0/ProtoCore/commit/c641b322fcbe4144d083be80acf09a28ae6a218e))
+- update CHANGELOG.md [skip ci] ([`ba530e4`](https://github.com/dstroy0/ProtoCore/commit/ba530e42d641ba0fb31b0779a7bbfaee33d3afdb))
 - update test report + coverage [skip ci] ([`9d37c5a`](https://github.com/dstroy0/ProtoCore/commit/9d37c5afd9f9772dc7c6961aba125373603ded27))
 - update CHANGELOG.md [skip ci] ([`0be1b16`](https://github.com/dstroy0/ProtoCore/commit/0be1b16e593c997aadda24dfde6cdb8076b061e8))
 - update test report + coverage [skip ci] ([`5bf30ad`](https://github.com/dstroy0/ProtoCore/commit/5bf30ad20423f22ec57dec39be24ab3f55452609))
@@ -569,6 +571,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The signer sketch turns the generator on, and the host check verifies an empty message with OpenSSL. ([`9246026`](https://github.com/dstroy0/ProtoCore/commit/9246026feea7dbb3c19bc8eaac0a2b8d04a92648))
+- The hardware, interop and README pages use approved words, and the source tree of the README is out of the word scan. ([`8ab9762`](https://github.com/dstroy0/ProtoCore/commit/8ab97621573f25d9fc5f0c9facef5e4f79d662ed))
 - The ESP32 build and the READMEs give PlatformIO the sources beside a sketch, as the Arduino IDE builds them. ([`bfae2c8`](https://github.com/dstroy0/ProtoCore/commit/bfae2c858fd2109cdf37ff2afafc66696cc15633))
 - A TPM 2.0 driver on SPI and I2C signs with an ML-DSA key in the TPM, and a model of the part tests it. ([`98db3f2`](https://github.com/dstroy0/ProtoCore/commit/98db3f24ba72f60343152a6c66bff91b768899fa))
 - The ESP32 profile gives LMS, XMSS, SLH-DSA and HMAC-DRBG their hashes, and the hook and the Feature Tables job keep it current. ([`c3a6440`](https://github.com/dstroy0/ProtoCore/commit/c3a6440450a9174049bef9f489348cce464da568))
@@ -1146,6 +1150,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`8d219a9`](https://github.com/dstroy0/ProtoCore/commit/8d219a9b1c62dce8aaad9146f3e0d271ce1398f0))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`300efee`](https://github.com/dstroy0/ProtoCore/commit/300efeec49b47bb23d145c806621bdf9dacb24a8))
 - update the ESP32 build footprint table [skip ci] ([`6d0c0e6`](https://github.com/dstroy0/ProtoCore/commit/6d0c0e6ea9277b53e6367c034dbd1758eb0b80f5))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`71f69a6`](https://github.com/dstroy0/ProtoCore/commit/71f69a6b725cb9dc8025c3b1d7e87fce4c4d57b8))
 - update the ESP32 build footprint table [skip ci] ([`29bfde6`](https://github.com/dstroy0/ProtoCore/commit/29bfde65fedf817b9c2729ba208685491d231b6c))
