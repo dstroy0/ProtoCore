@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ca40754`](https://github.com/dstroy0/ProtoCore/commit/ca407545f667421970ad8833684497c06d86d8c6))
 - update CHANGELOG.md [skip ci] ([`61dd68f`](https://github.com/dstroy0/ProtoCore/commit/61dd68f0354ca6bb91af8d48aaadce3e97d68421))
 - update CHANGELOG.md [skip ci] ([`ceb15a4`](https://github.com/dstroy0/ProtoCore/commit/ceb15a45040c038801ab3d14ee9786d57d73db88))
 - update test report + coverage [skip ci] ([`e24f6c0`](https://github.com/dstroy0/ProtoCore/commit/e24f6c017c66f0861bc7073dc14bc66df2d366c5))
@@ -547,6 +548,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The connection suite checks each channel request, the window adjust, extended data and each answer to an open against RFC 4254. ([`71ecb48`](https://github.com/dstroy0/ProtoCore/commit/71ecb48c91efe9dab2a1102ab45aa2f29b49726f))
 - The SSH transport writes the shared secret straight into K, and a new suite checks each key blob and signature against RFC vectors. ([`40ffb58`](https://github.com/dstroy0/ProtoCore/commit/40ffb58815139eb7e8ecce53ab6211ff23967c0e))
 - The OIDC module reads each string escape of RFC 8259, and compares the alg and the audience after it reads their escapes. ([`ef6395d`](https://github.com/dstroy0/ProtoCore/commit/ef6395dd087275db6cec79a7f0aa368d9f255a02))
 - The Thread codec scans through MMgr with its frame in a temporary cell, and the suite covers each bound of each reader and writer. ([`a378871`](https://github.com/dstroy0/ProtoCore/commit/a3788711e990a1d89c4c63d2229d7dac3140d677))
@@ -1068,6 +1070,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`8fcfa3f`](https://github.com/dstroy0/ProtoCore/commit/8fcfa3f22d8faea6d2174faafb205383f9225119))
 - update the ESP32 build footprint table [skip ci] ([`f036879`](https://github.com/dstroy0/ProtoCore/commit/f0368799e76a4484a9a7daa25577a5f609015048))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`16ad4d7`](https://github.com/dstroy0/ProtoCore/commit/16ad4d726de8ec8f58af7ce5fd47bb3eeba2ece0))
 - update the ESP32 build footprint table [skip ci] ([`cd5d10e`](https://github.com/dstroy0/ProtoCore/commit/cd5d10e3bee734cd6d91068d6e1e6c177186f38e))
