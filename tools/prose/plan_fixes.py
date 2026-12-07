@@ -1,38 +1,35 @@
 """Proposes a phrase swap for each finding, for build_fixes.py to turn into table rows.
 
-The gate names a token instead of a phrase: it reports the bare contrast word where the text carries its two-word form. A swap
-has to act on the phrase. Each site is widened to the construction actually present and then a
-rule is applied to that construction.
+The gate names a token, and not a phrase. It reports the bare contrast word where the text carries
+its form of two words. A swap must act on the phrase. Thus the script makes each site as wide as the
+construction in the text, and then applies a rule to that construction.
 
+docs-check: quoting
     python tools/prose/plan_fixes.py src hooks > plan.tsv
     python tools/prose/build_fixes.py plan.tsv --write
     python tools/prose/fix_prose.py --write
+docs-check: end quoting
 
-Sites with no rule are printed to stderr and left for a person. That is the intended split: the
-mechanical majority is one substitution with the sentence otherwise untouched, and everything else
-needs the sentence read.
+The script prints each site with no rule to stderr, for a person. Most sites take one substitution,
+and the rest of the sentence stays as it is. Each other site needs a person to read the sentence.
 
 WHAT A RULE MAY DO
 
-Swap a connective for one that carries the same relation. The two forms in the table below mark a
-contrast between two parallel things, and where the two sides are parallel the swap says the same
-thing. Where they are not, the result reads wrong, and for that reason every proposal goes through the
-gate before it is written and every applied line is length-checked against the original afterward.
+A rule may swap a connective for one with the same relation. The two forms in the table below mark a
+contrast between two parallel things. Where the two sides are parallel, the swap says the same
+thing. Where they are not, the result reads wrong. Thus fix_prose.py puts each proposal past the gate
+before it writes it.
 """
 
-import io
 import os
-import re
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SHOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "show_findings.py")
 
-# Widen a reported token to the construction it belongs to, longest first.
-# The comma-carrying form is tried first. Replacing a bare explainer with its comma-led form where the
-# source already ends the previous clause with a comma produces `, , the`. The comma the source
-# owns has to be inside the construction being swapped, never added by the replacement.
+# The widths of a reported token, longest first. The form with the comma comes first. A source that
+# already ends the clause before with a comma gives `, , the` under the form without it. Thus the
+# comma of the source must be inside the swapped construction, and the replacement adds no comma.
 ALONE = ", alone"
 RATHER_THAN = "rather than"
 
@@ -53,7 +50,7 @@ WIDER = {
     "and nothing more": [" and nothing more"],
 }
 
-# construction -> replacement. Only relations that survive the swap.
+# Each construction and its replacement. The table holds only the relations that the swap keeps.
 
 RULE = {
     RATHER_THAN: "and not",
@@ -120,13 +117,11 @@ def main():
                 phrase = candidate
                 break
 
-        # The contrast phrase takes two shapes. Before a noun or a participle it survives as
-        # the paired form, where a null described one way becomes one described the other. Before a gerund
-        # it does not, because the verb needs a preposition to hang from. A deferral located before
-        # a gerund takes the preposition form, and the paired form reads wrong in that position.
+        # The contrast phrase takes two shapes. Before a noun or a participle, the paired form keeps
+        # its sense. Before a gerund it does not, because the verb needs a preposition. Thus a site
+        # before a gerund takes the form with the preposition.
         if phrase == RATHER_THAN:
-            after = text.split(RATHER_THAN, 1)[1].strip().split(" ")
-            following = after[0] if after else ""
+            following = (text.split(RATHER_THAN, 1)[1].split() or [""])[0]
             if following.endswith("ing") and following not in ("nothing", "everything", "string"):
                 print("%s\t%d\t%s\t%s" % (name, number, phrase, "instead of"))
                 planned += 1

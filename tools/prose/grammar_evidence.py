@@ -2,20 +2,19 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Count every grammar pattern per 100k words of the reference papers, and of any text named beside them.
+# Count each grammar pattern per 100k words of the reference papers, and of each text named after them.
 #
 #   Usage:  python tools/prose/grammar_evidence.py [TEXT ...]
 #
-# The papers column, for ISMS, is GRAMMAR_RATE in docs_check/grammar.py, printed as it is written.
-# Each TEXT named gets a column of its own: the machine's prose from session_prose.py, or the plain
-# text of a tree from docs_check --plain. A pattern earns a place in ISMS when its rate in the
-# machine's prose is well above its rate in the papers.
+# The column of the papers, for ISMS, is GRAMMAR_RATE in docs_check/grammar.py, in the form that the
+# file uses. Each TEXT gets a column of its own, for example the plain text of a tree from
+# docs_check --plain.
 #
-# Every text is read the way the checker reads a file: lines joined into runs at blank lines, each
-# pattern compiled with IGNORECASE. A rate counted another way is a rate for a different pattern.
+# The script reads each text as the checker reads a file. It joins lines into runs at blank lines,
+# and it compiles each pattern with IGNORECASE. A count by another method counts a different pattern.
 #
-# The papers are read whole and ungated, glosses and orthography included, and GRAMMAR_CORPUS says
-# so wherever a rate is printed.
+# The script reads the papers whole, with their glosses and orthography, and with no gate.
+# GRAMMAR_CORPUS states this at each place that prints a rate.
 
 import os
 import re
@@ -26,7 +25,7 @@ sys.path.insert(0, HERE)
 
 from docs_check import CONFIRM, GRAMMAR, ISMS, runs  # noqa: E402
 
-PAPERS = os.path.join(HERE, "..", "..", "..", "build", "papers")
+PAPERS = os.path.join(HERE, "..", "..", "build", "papers")
 
 
 def lines_of(path):
