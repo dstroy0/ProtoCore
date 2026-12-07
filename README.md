@@ -249,7 +249,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
 | `PROTOCORE_ENABLE_TLS` | MAX_TLS_CONNS gt 1 |
 </details>
 
-_40 hard dependencies, 2 PSRAM gates, 3 derived flags._
+_39 hard dependencies, 2 PSRAM gates, 3 derived flags._
 
 <!-- prettier-ignore-end -->
 
