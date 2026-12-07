@@ -5,24 +5,22 @@
  * @file quic_tls.h
  * @brief TLS 1.3 server handshake state machine for QUIC (RFC 9001 / RFC 8446).
  *
- * Drives the server side of the TLS 1.3 handshake that QUIC carries in CRYPTO frames. It ties the
- * key schedule (protocore_tls13_kdf), the handshake messages (protocore_tls13_msg), and the transport parameters
- * (quic_tp) together: it runs the transcript hash, consumes the client's ClientHello, produces the
- * server flight (ServerHello at the Initial level; EncryptedExtensions + Certificate +
- * CertificateVerify + Finished at the Handshake level), derives the Handshake and 1-RTT packet keys
- * for both directions, and verifies the client's Finished.
+ * The module drives the server side of the TLS 1.3 handshake that QUIC carries in CRYPTO frames. It joins the key
+ * schedule (protocore_tls13_kdf), the handshake messages (protocore_tls13_msg) and the transport parameters (quic_tp).
+ * It runs the transcript hash and reads the ClientHello of the client. It makes the server flight: the ServerHello at
+ * the Initial level, and EncryptedExtensions, Certificate, CertificateVerify and Finished at the Handshake level. It
+ * derives the Handshake and 1-RTT packet keys for both directions, and verifies the Finished of the client.
  *
- * The transport engine (protocore_quic_conn) owns CRYPTO stream reassembly and packet protection; this module
- * is transport-free. It consumes an in-order byte run (protocore_quic_tls_recv_crypto returns how many bytes it
- * used) and exposes the outbound flight per encryption level (protocore_quic_tls_flight). Thus it is fully
- * host-testable by feeding it a captured ClientHello and inspecting the flight and derived keys.
+ * The transport engine (protocore_quic_conn) owns the reassembly of the CRYPTO stream and the packet protection. This
+ * module has no transport. It takes an in-order byte run, and protocore_quic_tls_recv_crypto returns the count of bytes
+ * that it used. It gives the outbound flight for each encryption level (protocore_quic_tls_flight). Thus a host test
+ * can give it a captured ClientHello, and then read the flight and the derived keys.
  *
  * Profile: TLS_AES_128_GCM_SHA256, X25519 (or the X25519MLKEM768 PQ/T hybrid when PROTOCORE_ENABLE_PQC_KEX),
- * Ed25519 certificate, no PSK / 0-RTT / client authentication. A client that offers X25519MLKEM768 but
- * sends only a classical key_share is answered with a HelloRetryRequest (RFC 8446 sec 4.1.4) so it
- * retries with the hybrid share instead of being downgraded to X25519. The ephemeral X25519 private key
- * and the ServerHello random are supplied in the config (the caller draws them from its RNG, or fixes
- * them in a test).
+ * Ed25519 certificate, no PSK / 0-RTT / client authentication. A client can offer X25519MLKEM768 and send only a
+ * classical key_share. The server then sends a HelloRetryRequest (RFC 8446 sec 4.1.4). The client then retries with the
+ * hybrid share, and the server does not fall back to X25519. The config holds the ephemeral X25519 private key and the
+ * ServerHello random. The caller draws them from its RNG, or a test fixes them.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -35,16 +33,19 @@
 
 #if PROTOCORE_ENABLE_HTTP3
 
-#include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h" // the complete type a public struct below holds by value
-#include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h" // the complete type a public struct below holds by value
-#include "network_drivers/tls/key_schedule/key_schedule.h" // the complete type a public struct below holds by value
+// QuicTls holds a QuicPacketKeys by value, and needs its complete type.
+#include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
+// QuicTlsConfig and QuicTls hold a QuicTransportParams by value, and need its complete type.
+#include "network_drivers/presentation/http/http3/quic_tp/quic_tp.h"
+// QuicTls holds a Tls13KeySchedule by value, and needs its complete type.
+#include "network_drivers/tls/key_schedule/key_schedule.h"
 
 EMBED_BEGIN_DECLS
 
 // This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
 // and never reads it. Thus a caller calls each namespace in the tree in the same way.
 
-/** @brief QUIC encryption levels (RFC 9001 sec 4). 0-RTT is not supported. */
+/** @brief QUIC encryption levels (RFC 9001 sec 4). The module has no 0-RTT level. */
 #define QUIC_ENC_INITIAL 0
 #define QUIC_ENC_HANDSHAKE 1
 #define QUIC_ENC_APP 2 ///< 1-RTT (application) keys
@@ -63,10 +64,10 @@ typedef struct QuicTlsConfig
 #endif
 } QuicTlsConfig;
 
-/** @brief Handshake state (a mutually-exclusive internal state, not a wire value). */
+/** @brief Handshake state. It is an internal state and never goes on the wire. */
 EMBED_ENUM_BYTE(QtlsState,
-                QTLS_START = 0,     ///< awaiting ClientHello
-                QTLS_WAIT_FINISHED, ///< server flight sent; awaiting client Finished
+                QTLS_START = 0,     ///< the server waits for the ClientHello
+                QTLS_WAIT_FINISHED, ///< the server sent its flight and waits for the Finished of the client
                 QTLS_DONE,          ///< client Finished verified
                 QTLS_FAILED,        ///< a fatal handshake error (see alert)
 );
@@ -88,7 +89,7 @@ typedef struct
     QtlsState state;
     uint8_t alert; ///< TLS alert code (RFC 8446 sec 6) when state == QTLS_FAILED
 #if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool hrr_sent; ///< a HelloRetryRequest was sent (X25519MLKEM768); the next ClientHello is the retry
+    embed_bool hrr_sent; ///< the server sent a HelloRetryRequest (X25519MLKEM768), and a retry ClientHello follows
 #endif
     embed_bool hs_keys_ready; ///< Handshake-level keys derived (after ServerHello)
     embed_bool ap_keys_ready; ///< 1-RTT keys derived (after the server Finished)
@@ -155,8 +156,8 @@ typedef struct
 /**
  * @brief TLS 1.3 server handshake state machine for QUIC (RFC 9001 / RFC 8446).
  *
- * A caller sets the members a call takes, invokes it through ::QuicTlsServer with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes. It then makes the call through ::QuicTlsServer with the bytes that the
+ * call uses. It reads the outcome from the same handle.
  *
  * @code{.c}
  *   QuicTlsServer.server_init_args.qt = ...;
@@ -219,7 +220,7 @@ extern QuicTlsServerVars QuicTlsServerV;
 typedef struct
 {
     void (*const server_init)(const uint8_t *work);
-    void (*const recv_crypto)(uint8_t *work);
+    void (*const recv_crypto)(const uint8_t *work);
     void (*const flight)(const uint8_t *work);
     void (*const keys)(const uint8_t *work);
     void (*const peer_params)(const uint8_t *work);
@@ -228,7 +229,7 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in QuicTlsServerV, or a region of the borrow at a fixed offset.
 void protocore_quic_tls_server_server_init(const uint8_t *work);
-void protocore_quic_tls_server_recv_crypto(uint8_t *work);
+void protocore_quic_tls_server_recv_crypto(const uint8_t *work);
 void protocore_quic_tls_server_flight(const uint8_t *work);
 void protocore_quic_tls_server_keys(const uint8_t *work);
 void protocore_quic_tls_server_peer_params(const uint8_t *work);

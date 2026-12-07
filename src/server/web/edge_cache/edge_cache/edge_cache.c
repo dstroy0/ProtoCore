@@ -84,10 +84,14 @@ static embed_bool rd_month(DateCursor *c, int *out)
     return EMBED_FALSE;
 }
 
-// Read "hh:mm:ss", and step past it.
+// Read "hh:mm:ss", and step past it. Each call steps the cursor. Thus the second ':' is a second step.
 static embed_bool rd_time(DateCursor *c, int *hh, int *mm, int *ss)
 {
-    return rd_uint(c, hh) && date_take(c, ':') && rd_uint(c, mm) && date_take(c, ':') && rd_uint(c, ss);
+    if (!rd_uint(c, hh) || !date_take(c, ':') || !rd_uint(c, mm))
+    {
+        return EMBED_FALSE;
+    }
+    return date_take(c, ':') && rd_uint(c, ss);
 }
 
 // Days since 1970-01-01 for a proleptic-Gregorian y-m-d (Howard Hinnant's civil algorithm).

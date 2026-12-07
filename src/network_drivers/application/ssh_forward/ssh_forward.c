@@ -37,14 +37,14 @@ static int forward_open_with_host(char *hbuf, uint8_t ssh_slot, uint32_t channel
 {
     if (host_len == 0 || host_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
-        return -(int)SSH_OPEN_CONNECT_FAILED;
+        return -SSH_OPEN_CONNECT_FAILED;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbuf, .src = host, .bytes = host_len);
     hbuf[host_len] = 0;
     const SshForwardPolicyCb policy = protocore_ssh_channel_forward_policy_cb();
     if (policy != NULL && !policy(hbuf, port))
     {
-        return -(int)SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
+        return -SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
     }
 
     // The host resolves a step at a time, inside the connect budget. hbuf lives through the steps.
@@ -63,14 +63,14 @@ static int forward_open_with_host(char *hbuf, uint8_t ssh_slot, uint32_t channel
         Clock.millis(Clock.internal);
         if (Clock.ms - start >= PROTOCORE_SSH_FWD_CONNECT_MS)
         {
-            return -(int)SSH_OPEN_CONNECT_FAILED; // the name did not resolve in time
+            return -SSH_OPEN_CONNECT_FAILED; // the name did not resolve in time
         }
         pcdelay(5);
     }
     const int cid = DialV.i32;
     if (cid < 0)
     {
-        return -(int)SSH_OPEN_CONNECT_FAILED; // no name, or no free client entry
+        return -SSH_OPEN_CONNECT_FAILED; // no name, or no free client entry
     }
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetworkV.stream.channel = channel;
@@ -80,7 +80,7 @@ static int forward_open_with_host(char *hbuf, uint8_t ssh_slot, uint32_t channel
     {
         TcpClientV.cid = cid;
         TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
-        return -(int)SSH_OPEN_RESOURCE_SHORTAGE;
+        return -SSH_OPEN_RESOURCE_SHORTAGE;
     }
     return 0;
 }
@@ -93,7 +93,7 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
         (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_SSH_FWD_HOST_MAX, protocore_plain_owner());
     if (hbuf == NULL)
     {
-        return -(int)SSH_OPEN_RESOURCE_SHORTAGE;
+        return -SSH_OPEN_RESOURCE_SHORTAGE;
     }
     const int result = forward_open_with_host(hbuf, ssh_slot, channel, host, host_len, port);
     protocore_plain_guard()->buf_release(hbuf, protocore_plain_owner());

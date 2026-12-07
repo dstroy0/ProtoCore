@@ -465,7 +465,7 @@ void protocore_quic_tls_server_server_init(const uint8_t *work)
     qt->state = QTLS_START;
 }
 
-void protocore_quic_tls_server_recv_crypto(uint8_t *work)
+void protocore_quic_tls_server_recv_crypto(const uint8_t *work)
 {
     (void)work;
     QuicTls *qt = QuicTlsServerV.recv_crypto_args.qt;

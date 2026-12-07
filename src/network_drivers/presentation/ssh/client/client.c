@@ -699,7 +699,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
     const SshClientStorage *const client = SSH_CLIENT_CTX(protocore_ssh_client_span());
     if (slot != SSH_CLI_SLOT || port != client->cfg.bind_port)
     {
-        return -(int)SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
+        return -SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
     }
     TcpClientV.dial.ipv4 = SSH_CLI_LOCAL_HOST;
     TcpClientV.dial.port = client->cfg.local_port;
@@ -710,7 +710,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
                    ((const mmgr_fval[]){MMGR_VU32((uint32_t)client->cfg.local_port), MMGR_VI64((int64_t)cid)}), 2);
     if (cid < 0)
     {
-        return -(int)SSH_OPEN_CONNECT_FAILED;
+        return -SSH_OPEN_CONNECT_FAILED;
     }
     SshNetworkV.ssh_slot = slot;
     SshNetworkV.stream.channel = channel;
@@ -720,7 +720,7 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
     {
         TcpClientV.cid = cid;
         TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
-        return -(int)SSH_OPEN_RESOURCE_SHORTAGE;
+        return -SSH_OPEN_RESOURCE_SHORTAGE;
     }
     return 0;
 }

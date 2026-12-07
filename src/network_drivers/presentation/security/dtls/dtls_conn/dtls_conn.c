@@ -628,7 +628,7 @@ static int dispatch_message(const uint8_t *work, DtlsConn *c, const uint8_t *tls
 
 // Parse and reassemble the DTLS handshake fragments in the payload of one record, and dispatch each complete TLS
 // message.
-static int drive_handshake(uint8_t *work, DtlsConn *c, const uint8_t *payload, size_t plen, uint8_t *out,
+static int drive_handshake(const uint8_t *work, DtlsConn *c, const uint8_t *payload, size_t plen, uint8_t *out,
                            size_t out_cap, size_t *out_len)
 {
     size_t p = 0;

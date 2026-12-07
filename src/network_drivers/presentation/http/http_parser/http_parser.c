@@ -279,7 +279,7 @@ static inline void header_val_store(HttpReq *p, char c)
 // The most digits of a Content-Length that the parser reads. A longer run is past each body that this server takes,
 // a streamed upload to flash included.
 #define HTTP_LENGTH_DIGITS 9u
-static_assert(999999999ull <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
+static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
 
 // Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
 // or a run of more than HTTP_LENGTH_DIGITS digits.
