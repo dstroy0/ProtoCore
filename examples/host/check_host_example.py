@@ -243,8 +243,9 @@ def user_keys():
 
 def check_ssh():
     """The ssh interop peer: the OpenSSH client opens a session, and then a session for each algorithm on offer. Then
-    it signs in with each key of SSH_KEYS, and with the key that the example refuses."""
-    return interop_results("ssh", "--matrix", "--keys", str(SSH_KEYS_DIR))
+    it signs in with each key of SSH_KEYS, and with the key that the example refuses. Then it reads a page that it
+    serves on the host side of the TAP device, through a local and a remote forward of the example."""
+    return interop_results("ssh", "--matrix", "--keys", str(SSH_KEYS_DIR), "--forward-at", "10.77.0.1")
 
 
 def check_sshsftp():

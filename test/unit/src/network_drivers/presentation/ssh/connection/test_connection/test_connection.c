@@ -886,8 +886,11 @@ void test_sec6_7_truncated_is_refused(void)
     TEST_ASSERT_FALSE(window_change_parse(p, n, 0, &dim));
 }
 
+// The reason code of the last CHANNEL_OPEN_FAILURE that open_direct_tcpip read (sec 5.1).
+static uint32_t direct_reason;
+
 // RFC 4254 sec 7.2: a direct-tcpip open carries the host to connect to, its port, and the origin of the request.
-// The reply to it is the first octet of out.
+// The reply to it is the first octet of out. A failure also leaves its reason code in direct_reason.
 static uint8_t open_direct_tcpip(const char *host, uint16_t port)
 {
     uint8_t pkt[128];
@@ -908,6 +911,7 @@ static uint8_t open_direct_tcpip(const char *host, uint16_t port)
     uint8_t out[64];
     size_t olen = 0;
     (void)channel_handle_open(0, pkt, n, out, &olen, sizeof(out));
+    direct_reason = rd_u32(out + 5);
     return out[0];
 }
 
@@ -932,7 +936,8 @@ void test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed(void)
 #endif
 }
 
-// The policy decides before the dial. A denied target fails the open, and no connection goes out.
+// The policy decides before the dial. A denied target fails the open as administratively prohibited (sec 5.1, reason
+// 1), and no connection goes out.
 void test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -940,6 +945,7 @@ void test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails(void)
     SshConnectionV.forward_policy_cb = deny_all;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, direct_reason);
     SshConnectionV.forward_policy_cb = NULL;
     SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
 #else
@@ -1039,20 +1045,35 @@ void test_sec7_2_a_forwarded_tcpip_open_reaches_the_hook_and_is_confirmed(void)
 #endif
 }
 
-// A hook that cannot bind the channel refuses it as a connect failure (sec 5.1, reason 2). An example is a port that
-// this end did not ask for.
+// A hook refuses the channel with the negative of a sec 5.1 reason code, and the CHANNEL_OPEN_FAILURE carries that
+// code. A negative value that is not a reason code is a connect failure (reason 2).
 void test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
-    ssh_pkt_init(0);
-    ssh_pkt_set_client(0);
-    forwarded_answer = -1;
-    forwarded_hook_install(forwarded_open_hook);
-    uint8_t out[64] = {0};
-    open_forwarded_tcpip("localhost", 9999u, out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
-    TEST_ASSERT_EQUAL_UINT32(2u, rd_u32(out + 5));
-    TEST_ASSERT_EQUAL_UINT16(9999u, forwarded_port);
+    static const struct
+    {
+        int answer;
+        uint32_t reason;
+    } REFUSALS[] = {
+        {-(int)SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED},
+        {-(int)SSH_OPEN_CONNECT_FAILED, SSH_OPEN_CONNECT_FAILED},
+        {-(int)SSH_OPEN_UNKNOWN_CHANNEL_TYPE, SSH_OPEN_UNKNOWN_CHANNEL_TYPE},
+        {-(int)SSH_OPEN_RESOURCE_SHORTAGE, SSH_OPEN_RESOURCE_SHORTAGE},
+        {-5, SSH_OPEN_CONNECT_FAILED},
+        {-1000, SSH_OPEN_CONNECT_FAILED},
+    };
+    for (size_t k = 0u; k < sizeof(REFUSALS) / sizeof(REFUSALS[0]); k++)
+    {
+        ssh_pkt_init(0);
+        ssh_pkt_set_client(0);
+        forwarded_answer = REFUSALS[k].answer;
+        forwarded_hook_install(forwarded_open_hook);
+        uint8_t out[64] = {0};
+        open_forwarded_tcpip("localhost", 9999u, out, sizeof(out));
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
+        TEST_ASSERT_EQUAL_UINT32(REFUSALS[k].reason, rd_u32(out + 5));
+        TEST_ASSERT_EQUAL_UINT16(9999u, forwarded_port);
+    }
     forwarded_hook_install(NULL);
     ssh_pkt_init(0);
 #else

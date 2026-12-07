@@ -131,8 +131,9 @@ typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  * @brief "direct-tcpip" forward request: a client asks the server to open a TCP connection to @p host : @p port (ssh
  *        -L). The forward owner decides if it allows it. That owner does the real TCP I/O, and this codec does not. @p
  *        host has no NUL at its end (@p host_len bytes).
- * @return 0 to accept, and the channel opens with a confirmation. < 0 to refuse (CHANNEL_OPEN_FAILURE, administratively
- *         prohibited / connect failed).
+ * @return 0 to accept, and the channel opens with a confirmation. To refuse, the negative of the reason code of RFC
+ * 4254 sec 5.1 (SshOpenFailureReason), which the CHANNEL_OPEN_FAILURE carries. The codec sends SSH_OPEN_CONNECT_FAILED
+ * for a negative value that is not a reason code.
  *
  * With no installed callback, the codec refuses all forward requests. Thus the forward is opt-in, and by default the
  * device is not an open forward.
