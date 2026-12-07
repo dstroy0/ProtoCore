@@ -97,6 +97,8 @@ name. The tree gives the count of the generated web asset blobs, and does not li
 
 <!-- prettier-ignore-start -->
 
+<!-- docs-check: quoting -->
+
 ```text
 src/
 ├── config/
@@ -1824,6 +1826,8 @@ src/
 ├── derived_sizing.h
 └── protocore_config.h
 ```
+
+<!-- docs-check: end quoting -->
 
 <!-- prettier-ignore-end -->
 

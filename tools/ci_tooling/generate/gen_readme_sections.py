@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Generate the source-derived reference sections of docs/README.md from truth.
+"""Generate the reference sections of docs/README.md from their sources.
 
-Several docs/README.md sections used to be hand-maintained and silently drifted
-from the code (wrong defaults, missing flags, a stale file layout). This script
-regenerates them from their real sources so they cannot drift again, writing each
-into a marked region:
+Each section comes from the code, and thus it cannot drift from the code. The script writes each
+section into a marked region:
 
-  FEATURE-FLAGS    every PROTOCORE_ENABLE_* flag + default + one line   (protocore_config.h)
-  CONFIG-OVERRIDES every tunable #define constant + default + desc  (protocore_config.h, buffer_sizing.h)
-  SOURCE-TREE      an ASCII tree of every library file              (src/)
-  BUILD-FOOTPRINT  measured flash/RAM per feature                   (docs/footprints.json)
+  FEATURE-FLAGS: each PROTOCORE_ENABLE_* flag, its default and one line, from protocore_config.h.
+  CONFIG-OVERRIDES: each tunable #define, its default and its line, from protocore_config.h and
+  buffer_sizing.h.
+  SOURCE-TREE: an ASCII tree of each library file under src/.
+  BUILD-FOOTPRINT: the measured flash and RAM of each feature, from docs/footprints.json.
 
 Run from the repo root:
     python -m tools.ci_tooling.generate.gen_readme_sections            # rewrite the regions
@@ -123,12 +122,12 @@ def render_consts(consts):
     return "\n".join(out)
 
 
-# Directories of generated web-asset blobs (favicon SVGs, theme CSS): not library code,
-# so show the node with a file count instead of listing hundreds of generated names.
+# The directories of generated web-asset blobs, such as favicon SVGs and theme CSS. They are not
+# library code. Thus the tree shows each one with a count of its files, and not the names of the files.
 COLLAPSE_DIRS = {"favicons", "generated", "themes"}
 
-# Build artifacts of the generators that live beside the sources they read. Gitignored. Thus
-# listing them makes the committed tree depend on whether anyone has run the tools.
+# The build artifacts of the generators, beside the sources that they read. Git ignores them. A
+# tree that lists them changes with each run of the tools.
 SKIP_DIRS = {"__pycache__"}
 
 
@@ -138,8 +137,10 @@ def _visible(d):
 
 
 def _child_pair(d):
-    """If dir `d` holds exactly one .h + one .c/.cpp and nothing else, return (h, src);
-    else None. These one-file-pair service folders collapse to the service name."""
+    """(h, src) when dir `d` holds one .h file, one .c or .cpp file, and no other entry. Else None.
+
+    The tree shows a service folder of one such pair as the name of the service.
+    """
     entries = _visible(d)
     if any(os.path.isdir(os.path.join(d, e)) for e in entries):
         return None
@@ -200,7 +201,11 @@ def render_footprint():
 REGIONS = {
     "FEATURE-FLAGS": lambda f, c: render_flags(f),
     "CONFIG-OVERRIDES": lambda f, c: render_consts(c),
-    "SOURCE-TREE": lambda f, c: "```text\n" + render_tree() + "\n```",
+    # The tree holds the names of files and directories, and a name is not prose. Thus the two markers of the
+    # docs check put the tree out of the scan of words.
+    "SOURCE-TREE": lambda f, c: "<!-- docs-check: quoting -->\n\n```text\n"
+    + render_tree()
+    + "\n```\n\n<!-- docs-check: end quoting -->",
     "BUILD-FOOTPRINT": lambda f, c: render_footprint(),
 }
 
