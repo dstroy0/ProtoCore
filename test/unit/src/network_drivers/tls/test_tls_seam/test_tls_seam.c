@@ -19,6 +19,7 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "rx_feed.h"
 #include "server/core/worker/worker.h" // the secure pool that the connection borrows come from
+#include "x509_fixture.h"              // the Ed25519 leaf of OpenSSL, and its seed
 
 #include <unity.h>
 
@@ -109,6 +110,39 @@ void test_a_credential_of_the_wrong_shape_is_refused(void)
     TEST_ASSERT_FALSE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 16));
 }
 
+// A credential longer than 32 bytes is the DER of an X.509 certificate (RFC 5280). The fixture is an Ed25519 leaf that
+// OpenSSL made, with its seed. The install takes it, and each connection then presents that DER.
+void test_an_x509_certificate_of_the_seed_is_installed(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_TRUE(protocore_tls_ready());
+    arm_slot(0);
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    const TlsConn *const connection = protocore_tls_conn_at(0);
+    TEST_ASSERT_EQUAL_PTR(X509_ED25519_DER, connection->cfg->cert_der);
+    TEST_ASSERT_EQUAL_UINT(sizeof(X509_ED25519_DER), connection->cfg->cert_len);
+}
+
+// The CertificateVerify proves the key of the certificate (RFC 8446 sec 4.4.3). Thus the install refuses a certificate
+// for another key. It also refuses a key that is not Ed25519, and a DER that does not parse.
+void test_a_certificate_that_the_seed_cannot_sign_for_is_refused(void)
+{
+    TEST_ASSERT_FALSE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), SERVER_ED_SEED, 32));
+    TEST_ASSERT_FALSE(protocore_tls_global_init(X509_P256_DER, sizeof(X509_P256_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_FALSE(
+        protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER) - 1u, X509_ED25519_LEAF_SEED, 32));
+}
+
+// The install of a raw public key after a certificate presents no certificate.
+void test_a_raw_key_after_a_certificate_presents_no_certificate(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    arm_slot(0);
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    TEST_ASSERT_NULL(protocore_tls_conn_at(0)->cfg->cert_der);
+}
+
 // ---------------------------------------------------------------------------
 // Start of a connection
 // ---------------------------------------------------------------------------
@@ -155,6 +189,100 @@ void test_the_first_pump_begins_the_connection(void)
     TEST_ASSERT_EQUAL_HEX8(0x16u, sent[0]);
     const TlsConn *const connection = protocore_tls_conn_at(0);
     TEST_ASSERT_EQUAL_UINT8(0u, connection->alert);
+}
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+// The client of a case: the handshake driver in its client role. It pins the RFC 7250 raw key of the server.
+static TlsConn g_client;
+static TlsConnConfig g_client_cfg;
+static uint8_t g_client_out[2048];
+static uint8_t g_client_ephemeral[32];
+static uint8_t g_client_random[32];
+
+// Each whole record of a flight goes to the client, in order. The result is the count of octets that the client wrote
+// to g_client_out at @p at.
+static size_t client_takes(const uint8_t *flight, size_t flight_len, size_t at)
+{
+    size_t written = 0u;
+    size_t off = 0u;
+    while (off + PROTOCORE_TLS_PLAINTEXT_HDR_LEN <= flight_len)
+    {
+        const size_t whole = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((size_t)flight[off + 3u] << 8) | flight[off + 4u]);
+        TEST_ASSERT_TRUE(off + whole <= flight_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_client.rx, .src = flight + off, .bytes = whole);
+        TlsConnectionV.conn = &g_client;
+        TlsConnectionV.io.rx_len = whole;
+        TlsConnectionV.out_args.out = g_client_out + at + written;
+        TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - at - written;
+        TlsConnection.process(NULL);
+        TEST_ASSERT_TRUE_MESSAGE(TlsConnectionV.i32 >= 0, "the client refused a record of the server");
+        written += (size_t)TlsConnectionV.i32;
+        off += whole;
+    }
+    return written;
+}
+#endif
+
+// RFC 8446 sec 2: a client can send application data right after its Finished. OpenSSL sends both in one flight. The
+// pump ends the handshake at the Finished, and leaves the next record in the ring. The read then opens it under the
+// application keys.
+void test_the_finished_and_the_first_request_arrive_together(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_ephemeral, .val = 0x33u, .bytes = sizeof(g_client_ephemeral));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_random, .val = 0x5Au, .bytes = sizeof(g_client_random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_cfg, .val = 0u, .bytes = sizeof(g_client_cfg));
+    g_client_cfg.ephemeral_priv = g_client_ephemeral;
+    g_client_cfg.random = g_client_random;
+    g_client_cfg.peer_pub = SERVER_ED_PUB;
+    g_client_cfg.hostname = "example.com";
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_client_cfg;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.out_args.out = g_client_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnection.start(NULL);
+    const size_t hello_len = TlsConnectionV.n;
+    TEST_ASSERT_TRUE(hello_len > 0u);
+
+    push(0, g_client_out, hello_len);
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+    size_t flight_len = 0u;
+    const uint8_t *const flight = protocore_net_host_sent(&flight_len);
+    const size_t finished_len = client_takes(flight, flight_len, 0u);
+    TEST_ASSERT_TRUE(finished_len > 0u);
+
+    static const uint8_t REQUEST[] = "GET / HTTP/1.1\r\n\r\n";
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.io.data = REQUEST;
+    TlsConnectionV.io.len = sizeof(REQUEST) - 1u;
+    TlsConnectionV.out_args.out = g_client_out + finished_len;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - finished_len;
+    TlsConnection.seal_app(NULL);
+    const size_t request_len = TlsConnectionV.n;
+    TEST_ASSERT_TRUE(request_len > 0u);
+
+    push(0, g_client_out, finished_len + request_len);
+    TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
+    uint8_t got[64];
+    TEST_ASSERT_EQUAL_INT((int)(sizeof(REQUEST) - 1u), protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(REQUEST, got, sizeof(REQUEST) - 1u);
+
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
 }
 
 // RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its write side. After the flight of the

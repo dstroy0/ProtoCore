@@ -51,6 +51,8 @@ jobs:
             minimal,
             Industrial,
             SSH,
+            SSHPostQuantum,
+            HTTPSPostQuantum,
             SSHSftp,
             SSHReverseTunnel,
             EdgeCache,

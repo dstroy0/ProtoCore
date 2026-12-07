@@ -36,6 +36,18 @@
 #endif
 
 /**
+ * @brief The SSH key exchange offers and accepts only the PQ/T hybrids (default 0).
+ *
+ * At 1, the kex_algorithms list of each KEXINIT holds mlkem768x25519-sha256, and sntrup761x25519-sha512@openssh.com
+ * when ::PROTOCORE_ENABLE_SSH_SNTRUP761 is on. The negotiation refuses curve25519-sha256, ecdh-sha2-nistp256 and
+ * diffie-hellman-group14-sha256. Thus a peer with no hybrid gets no session (RFC 4253 sec 7.1). Requires
+ * ::PROTOCORE_ENABLE_PQC_KEX.
+ */
+#ifndef PROTOCORE_SSH_KEX_HYBRID_ONLY
+#define PROTOCORE_SSH_KEX_HYBRID_ONLY 0
+#endif
+
+/**
  * @brief Modbus RTU framing (serial / RS-485) over the same data model + PDU dispatch.
  *
  * Default off; implies PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec `Modbus.rtu_process_adu`. That is a `[slave

@@ -21,8 +21,14 @@ does not offer.
 
 The peer uses OpenSSH and not a pip client, because OpenSSH is the reference implementation. It works with each cipher
 and MAC that the device offers. mlkem768x25519-sha256 (the PQC hybrid) needs OpenSSH >= 9.9. An older client does not
-list it as an offered KEX, and the matrix skips it. The peer needs ssh on PATH. It gives the password through
-sshpass where that is on PATH, and else through SSH_ASKPASS (OpenSSH >= 8.4).
+list it as an offered KEX, and the matrix skips it.
+
+With --kex, the core session and the matrix use that KEX in place of curve25519-sha256. A server of PQ/T hybrids only
+needs that. With --refused-kex, the offer of the server must not hold a method of the list. A client that offers only
+that method must get no session.
+
+The peer needs ssh on PATH. It gives the password through sshpass where that is on PATH, and else through SSH_ASKPASS
+(OpenSSH >= 8.4).
 
 The host key of the rig is a demo key that has no value, and a host example draws a new key at each start. Thus the
 peer does not check the key against known_hosts. The check is the SSH-2 protocol, the authentication and the channel.
@@ -67,6 +73,17 @@ def add_args(p) -> None:
         "--ssh",
         default="ssh",
         help="path to the ssh client (e.g. a locally built OpenSSH >= 9.9 for mlkem)",
+    )
+    p.add_argument(
+        "--kex",
+        default=_KEX,
+        help=f"the KEX of the core session and of each matrix session that forces another algorithm (default {_KEX})",
+    )
+    p.add_argument(
+        "--refused-kex",
+        default=None,
+        help="comma-separated KEX methods that the device must not offer and must refuse: a session that offers only "
+        "one of them must end with no matching key exchange method (RFC 4253 sec 7.1)",
     )
     p.add_argument(
         "--forward-at",
@@ -192,7 +209,7 @@ def run(args) -> bool:
     route = _password_route(args)
 
     # --- core check: the default modern tuple completes a full session ------------------------------
-    trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv")
+    trace, out, timed_out = _session(ssh, route, args, kex=args.kex, hostkey=_HOSTKEY, cipher=_CIPHER, verbose="-vv")
     if timed_out:
         pr.check(
             "SSH session completes within the timeout",
@@ -205,8 +222,8 @@ def run(args) -> bool:
         return needle in trace
 
     pr.check(
-        f"KEX negotiated {_KEX}",
-        traced(f"kex: algorithm: {_KEX}"),
+        f"KEX negotiated {args.kex}",
+        traced(f"kex: algorithm: {args.kex}"),
         _grep1(trace, "kex: algorithm:"),
     )
     pr.check(f"host key is {_HOSTKEY}", traced(f"kex: host key algorithm: {_HOSTKEY}"),
@@ -239,18 +256,20 @@ def run(args) -> bool:
         for hk in offer["hostkey"].split(","):
             if hk:
                 _matrix_check(pr, ssh, route, args, f"host key {hk}", "kex: host key algorithm: " + hk,
-                              kex=_KEX, hostkey=hk, cipher="aes256-ctr")  # fmt: skip
+                              kex=args.kex, hostkey=hk, cipher="aes256-ctr")  # fmt: skip
         for c in offer["cipher"].split(","):
             if c:
                 _matrix_check(pr, ssh, route, args, f"cipher {c}", "server->client cipher: " + c,
-                              kex=_KEX, hostkey=_HOSTKEY, cipher=c)  # fmt: skip
+                              kex=args.kex, hostkey=_HOSTKEY, cipher=c)  # fmt: skip
         for m in offer["mac"].split(","):
             if m:  # MACs only apply to the non-AEAD cipher
                 # Read the MAC back as the loops above do. If not, the entry passes on echo+auth alone. "compression:"
                 # is in the needle, because hmac-sha2-256 is the start of hmac-sha2-256-etm@openssh.com.
-                _matrix_check(pr, ssh, route, args, f"mac {m}", f"MAC: {m} compression:", kex=_KEX,
+                _matrix_check(pr, ssh, route, args, f"mac {m}", f"MAC: {m} compression:", kex=args.kex,
                               hostkey=_HOSTKEY, cipher="aes256-ctr", mac=m)  # fmt: skip
 
+    if args.refused_kex:
+        _refused_kex_checks(pr, ssh, route, args, _server_offer(trace))
     if args.keys:
         _publickey_checks(pr, ssh, route, args, Path(args.keys))
     if args.forward_at:
@@ -379,16 +398,32 @@ def _publickey_checks(pr, ssh, route, args, keys) -> None:
     """Sign in with each key of _KEYS by the publickey method (RFC 4252 sec 7), and then with a key that the device
     does not accept. The device must accept each key of _KEYS, and must refuse the last key."""
     for name, algorithm, standard in _KEYS:
-        trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER,
+        trace, out, timed_out = _session(ssh, route, args, kex=args.kex, hostkey=_HOSTKEY, cipher=_CIPHER,
                                          identity=(keys / name, algorithm))  # fmt: skip
         ok = (not timed_out) and 'using "publickey"' in trace and "Authenticated to " in trace and _MARKER in out
         detail = _grep1(trace, "Authenticated to") or _grep1(trace, "Permission denied") or "no echo"
         pr.check(f"publickey sign-in with an {algorithm} key ({standard}, RFC 4252 sec 7)", ok, detail)
-    trace, out, timed_out = _session(ssh, route, args, kex=_KEX, hostkey=_HOSTKEY, cipher=_CIPHER,
+    trace, out, timed_out = _session(ssh, route, args, kex=args.kex, hostkey=_HOSTKEY, cipher=_CIPHER,
                                      identity=(keys / "id_refused", "ssh-ed25519"))  # fmt: skip
     refused = (not timed_out) and "Authenticated to " not in trace and _MARKER not in out
     pr.check("the device refuses a key that it does not accept (RFC 4252 sec 7)", refused,
              _grep1(trace, "Permission denied") or _grep1(trace, "Authenticated to"))  # fmt: skip
+
+
+def _refused_kex_checks(pr, ssh, route, args, offer) -> None:
+    """Each method of --refused-kex is absent from the KEX list of the server. A client that offers only that method
+    gets no session (RFC 4253 sec 7.1). OpenSSH reports no matching key exchange method when the KEXINIT of the server
+    arrives first. Else the server sends SSH_MSG_DISCONNECT with SSH_DISCONNECT_KEY_EXCHANGE_FAILED, reason 3 of RFC
+    4250 sec 4.2.2, and OpenSSH reports the code after the port."""
+    offered = set(offer["kex"].split(","))
+    for kex in args.refused_kex.split(","):
+        pr.check(f"the device does not offer KEX {kex}", kex not in offered, offer["kex"])
+        trace, out, timed_out = _session(ssh, route, args, kex=kex, hostkey=_HOSTKEY, cipher=_CIPHER)
+        failed = "no matching key exchange method" in trace or f"port {args.port}:3: " in trace
+        refused = (not timed_out) and failed and "Authenticated to " not in trace and _MARKER not in out
+        pr.check(f"the device refuses a client that offers only KEX {kex} (RFC 4253 sec 7.1)", refused,
+                 _grep1(trace, "Unable to negotiate") or _grep1(trace, "Received disconnect")
+                 or _grep1(trace, "Connection closed"))  # fmt: skip
 
 
 def _matrix_check(pr, ssh, route, args, label, neg_needle, **algos) -> None:

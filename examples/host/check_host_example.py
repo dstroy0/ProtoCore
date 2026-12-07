@@ -9,6 +9,10 @@
 
     python3 examples/host/check_host_example.py SSH build/host/SSH/SSH
 
+    python3 examples/host/check_host_example.py SSHPostQuantum build/host/SSHPostQuantum/SSHPostQuantum
+
+    python3 examples/host/check_host_example.py HTTPSPostQuantum build/host/HTTPSPostQuantum/HTTPSPostQuantum
+
     python3 examples/host/check_host_example.py SSHSftp build/host/SSHSftp/SSHSftp
 
     python3 examples/host/check_host_example.py SSHReverseTunnel build/host/SSHReverseTunnel/SSHReverseTunnel
@@ -262,6 +266,111 @@ def check_ssh():
     it signs in with each key of SSH_KEYS, and with the key that the example refuses. Then it reads a page that it
     serves on the host side of the TAP device, through a local and a remote forward of the example."""
     return interop_results("ssh", "--matrix", "--keys", str(SSH_KEYS_DIR), "--forward-at", "10.77.0.1")
+
+
+# The PQ/T hybrids of SSHPostQuantum, and the classical methods that it must refuse.
+SSH_PQ_KEX = "mlkem768x25519-sha256"
+SSH_CLASSICAL_KEX = "curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256"
+
+
+def check_ssh_post_quantum():
+    """The ssh interop peer on mlkem768x25519-sha256: a session, then a session for each algorithm on offer. Thus the
+    matrix forces sntrup761x25519-sha512@openssh.com too. Then the peer offers each classical KEX alone, and the
+    example must refuse each one."""
+    return interop_results("ssh", "--matrix", "--kex", SSH_PQ_KEX, "--refused-kex", SSH_CLASSICAL_KEX)
+
+
+TLS_DIR = Path(__file__).resolve().parents[2] / "build" / "host_tls"
+TLS_PAGE = "hello over TLS 1.3, with the X25519MLKEM768 key exchange\n"
+TLS_HYBRID = "X25519MLKEM768"
+
+
+@contextlib.contextmanager
+def tls_credential():
+    """Make an Ed25519 key and a certificate of it for 10.77.0.2 with OpenSSL, in TLS_DIR.
+
+    The context gives no more arguments. Its environment holds PROTOCORE_TLS_CERT, the path of the DER of the
+    certificate, and PROTOCORE_TLS_SEED, the path of the 32-octet seed of the key. The PKCS#8 DER of an Ed25519 key ends
+    with the seed (RFC 8410 sec 7).
+    """
+    shutil.rmtree(TLS_DIR, ignore_errors=True)
+    TLS_DIR.mkdir(parents=True)
+    key = TLS_DIR / "key.der"
+    subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-outform", "DER", "-out", str(key)], check=True)
+    (TLS_DIR / "seed.bin").write_bytes(key.read_bytes()[-32:])
+    subject = ["-subj", f"/CN={ADDRESS}", "-addext", f"subjectAltName=IP:{ADDRESS}", "-days", "1"]
+    request = ["openssl", "req", "-x509", "-new", "-key", str(key), "-keyform", "DER", *subject]
+    subprocess.run([*request, "-outform", "DER", "-out", str(TLS_DIR / "cert.der")], check=True)
+    der = ["openssl", "x509", "-inform", "DER", "-in", str(TLS_DIR / "cert.der"), "-out", str(TLS_DIR / "cert.pem")]
+    subprocess.run(der, check=True)
+    environment = dict(os.environ, PROTOCORE_TLS_CERT=str(TLS_DIR / "cert.der"))
+    environment["PROTOCORE_TLS_SEED"] = str(TLS_DIR / "seed.bin")
+    yield [], environment
+
+
+def s_client(groups):
+    """One GET / through openssl s_client with the groups list @p groups. The certificate must verify for ADDRESS.
+
+    The result is the output of s_client, with each handshake message that it reads (-msg).
+    """
+    command = ["openssl", "s_client", "-connect", f"{ADDRESS}:443", "-groups", groups]
+    command += ["-CAfile", str(TLS_DIR / "cert.pem"), "-verify_ip", ADDRESS, "-verify_return_error", "-msg", "-ign_eof"]
+    request = f"GET / HTTP/1.1\r\nHost: {ADDRESS}\r\nConnection: close\r\n\r\n"
+    run = subprocess.run(command, input=request, capture_output=True, text=True, timeout=60)
+    output = run.stdout + run.stderr
+    if TLS_PAGE not in output:
+        print(f"--- s_client -groups {groups}, with no page ---\n{output[-3000:]}", file=sys.stderr)
+    return output
+
+
+def negotiated_group(output):
+    """The group of the session that s_client names, or None.
+
+    s_client names a KEM group on the line "Negotiated TLS1.3 group: <name>", and an ECDHE group on the line
+    "Peer Temp Key: <name>, <bits> bits".
+    """
+    match = re.search(r"Negotiated TLS1\.3 group: (\w+)|Peer Temp Key: (\w+),", output)
+    if match is None:
+        return None
+    return match.group(1) or match.group(2)
+
+
+def check_https_post_quantum():
+    """curl and openssl s_client fetch the page over TLS 1.3. The check reads the group of each session.
+
+    draft-ietf-tls-ecdhe-mlkem gives X25519MLKEM768. A client that offers it with no share for it gets one
+    HelloRetryRequest (RFC 8446 sec 4.1.4). Thus s_client then reads two ServerHello messages. A client with only X25519
+    still gets X25519.
+    """
+    results = []
+    url = f"https://{ADDRESS}/"
+    curl = ["curl", "-sS", "-v", "--cacert", str(TLS_DIR / "cert.pem"), "--curves", TLS_HYBRID, url]
+    run = subprocess.run(curl, capture_output=True, text=True, timeout=60)
+    fetched = run.returncode == 0 and run.stdout == TLS_PAGE
+    results.append(("curl verifies the certificate and fetches the page", fetched))
+    results.append((f"curl names {TLS_HYBRID} as the group of the session", f"/ {TLS_HYBRID} /" in run.stderr))
+
+    hybrid = s_client(TLS_HYBRID)
+    results.append(("s_client verifies the certificate", "Verify return code: 0 (ok)" in hybrid))
+    results.append(("s_client fetches the page", TLS_PAGE in hybrid))
+    results.append((f"s_client negotiates {TLS_HYBRID}", negotiated_group(hybrid) == TLS_HYBRID))
+
+    retry = s_client(f"x25519:{TLS_HYBRID}")
+    results.append(
+        (
+            f"a share of x25519 only gets a HelloRetryRequest for {TLS_HYBRID} (RFC 8446 sec 4.1.4)",
+            negotiated_group(retry) == TLS_HYBRID and retry.count(", ServerHello") == 2 and TLS_PAGE in retry,
+        )
+    )
+
+    classical = s_client("x25519")
+    results.append(
+        (
+            "a client with only x25519 gets x25519",
+            negotiated_group(classical) == "X25519" and TLS_PAGE in classical,
+        )
+    )
+    return results
 
 
 def check_sshsftp():
@@ -623,7 +732,8 @@ def check_opcua():
                 back = await node.read_value()
                 results.append(
                     (
-                        f"Write of the {variant_type} value and a Read give it back (Part 4 sec 5.10.4, Part 6 sec 5.2.2)",
+                        f"Write of the {variant_type} value and a Read give it back "
+                        "(Part 4 sec 5.10.4, Part 6 sec 5.2.2)",
                         status == ua.StatusCodes.Good and back == value,
                     )
                 )
@@ -875,12 +985,14 @@ CHECKS = {
     "minimal": check_minimal,
     "Industrial": check_industrial,
     "SSH": check_ssh,
+    "SSHPostQuantum": check_ssh_post_quantum,
+    "HTTPSPostQuantum": check_https_post_quantum,
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,
     "OpcUa": check_opcua,
 }
-SETUPS = {"SSH": user_keys, "SSHReverseTunnel": relay, "EdgeCache": origin}
+SETUPS = {"SSH": user_keys, "HTTPSPostQuantum": tls_credential, "SSHReverseTunnel": relay, "EdgeCache": origin}
 
 
 def main():

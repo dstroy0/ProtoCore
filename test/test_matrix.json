@@ -7455,9 +7455,76 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>"
       ],
-      "tests": [],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid"
+      ],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
+      ]
+    },
+    
+    "native_ssh_kex_hybrid_only": {
+      "desc": "mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). The KEXINIT of the server and of the client names the two hybrids and the RFC 8308 indicator, and nothing more. A client with only classical methods gets no method (RFC 4253 sec 7.1), and a client that names either hybrid gets it.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_SSH=1",
+        "-DPROTOCORE_SSH_MAX_CHANNELS=3",
+        "-DPROTOCORE_ENABLE_PQC_KEX=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_SSH_KEX_HYBRID_ONLY=1"
+      ],
+      "src": [
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
+        "+<crypto/cipher/chacha20/chacha20.c>",
+        "+<crypto/rng/rng.c>",
+        "+<crypto/mac/poly1305/poly1305.c>",
+        "+<crypto/aead/chachapoly/chachapoly.c>",
+        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
+        "+<crypto/aead/aesgcm/aesgcm.c>",
+        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
+        "+<crypto/asymmetric/bignum/bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<crypto/asymmetric/rsa/rsa.c>",
+        "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/asymmetric/curve25519/curve25519.c>",
+        "+<crypto/asymmetric/ed25519/ed25519.c>",
+        "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
+        "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
+        "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
+        "+<network_drivers/presentation/ssh/ssh.c>",
+        "+<network_drivers/presentation/ssh/auth/auth.c>",
+        "+<network_drivers/presentation/ssh/connection/connection.c>",
+        "+<network_drivers/presentation/ssh/server/server.c>",
+        "+<network_drivers/presentation/ssh/app/server/server.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/pqc/mlkem/mlkem.c>",
+        "+<crypto/pqc/sntrup761/sntrup761.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/clock/clock.c>",
+        "+<ports/host/host_nvs.c>",
+        "+<shared/ip/ip.c>",
+        "+<network_drivers/transport/tcp/server/server.c>",
+        "+<network_drivers/transport/tcp/tcp.c>",
+        "+<network_drivers/application/dns/dial/dial.c>",
+        "+<network_drivers/transport/tcp/client/client.c>",
+        "+<network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<network_drivers/presentation/ssh/network/network.c>",
+        "+<shared/hex/hex.c>",
+        "+<shared/log/log.c>",
+        "+<crypto/mac/ghash/ghash.c>",
+        "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
+        "+<network_drivers/transport/net_addr/net_addr.c>",
+        "+<ports/idemip/idemip_net.c>",
+        "+<network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid"
       ]
     },
     "native_ssh_sftp": {
@@ -8116,6 +8183,55 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+    
+    "native_tls_pqc": {
+      "desc": "The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). The test client holds an ML-KEM-768 pair from fixed seeds, decapsulates the ciphertext of the server, and opens the whole server flight under its own key schedule. It sends an x25519 share with another key beside the hybrid share, as OpenSSL 3.5 does. Around that: a hybrid offer with no hybrid share gets one HelloRetryRequest for the group, a second hello with no share ends on unexpected_message, an encapsulation key that fails the FIPS 203 modulus check ends on illegal_parameter, and a classical client still gets x25519.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_TLS=1",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DMAX_TLS_CONNS=2",
+        "-Itest/unit/src/crypto/x509/test_x509",
+        "-DPROTOCORE_ENABLE_X509=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1",
+        "-DPROTOCORE_ENABLE_PQC_KEX=1"
+      ],
+      "src": [
+        "+<network_drivers/tls/handshake/handshake.c>",
+        "+<network_drivers/tls/record/record.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<crypto/kdf/hkdf/hkdf.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/asymmetric/curve25519/curve25519.c>",
+        "+<crypto/asymmetric/ed25519/ed25519.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/clock/clock.c>",
+        "+<crypto/mac/ghash/ghash.c>",
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<crypto/x509/x509/x509.c>",
+        "+<crypto/x509/x509_verify/x509_verify.c>",
+        "+<src/shared/der/der.c>",
+        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
+        "+<crypto/asymmetric/rsa/rsa.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/asymmetric/bignum/bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
+        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
+        "+<crypto/aead/aesgcm/aesgcm.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<src/network_drivers/tls/handshake/handshake.c>",
+        "+<src/crypto/hash/sha3/sha3.c>",
+        "+<src/crypto/pqc/mlkem/mlkem.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/tls/handshake/test_tls_hybrid"
+      ]
+    },
     "native_tls_resumption": {
       "desc": "TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver\n(network_drivers/tls/handshake): the test drives a client and a server against each other. The\nfull handshake issues a NewSessionTicket and the client keeps it. The next handshake offers it with\na binder, the server opens it and checks the binder, and the flight leaves out the Certificate and\nthe CertificateVerify. Around that: a binder that does not verify ends on decrypt_error, a ticket\nunder an unknown key or past its lifetime gives a full handshake, a ticket under the previous key\nresumes, and a client that keeps no ticket reads the NewSessionTicket and goes on.",
       "flags": [
@@ -8202,13 +8318,16 @@
     },
     
     "native_tls_seam": {
-      "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, the start of a connection at a connection index, the first pump that begins a connection and answers its ClientHello, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, the RFC 8446 sec 6.1 close_notify that the end of a connection sends, sealed under its write keys or plain before it has any, a free that gives the connection borrow back to the secure pool after the flight of the server, and a free that wipes every key generation.",
+      "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, and the X.509 credential: an Ed25519 leaf of OpenSSL with its seed installs and each connection presents its DER, and a certificate whose key is not the key of the seed, a P-256 key, or a DER cut short is refused. It covers the start of a connection at a connection index, the first pump that begins a connection and answers its ClientHello, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, the RFC 8446 sec 6.1 close_notify that the end of a connection sends, sealed under its write keys or plain before it has any, a free that gives the connection borrow back to the secure pool after the flight of the server, and a free that wipes every key generation.",
       "flags": [
         "-DPROTOCORE_ENABLE_TLS=1",
         "-DPROTOCORE_ENABLE_TLS_RPK=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_X509=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-Itest/unit/src/crypto/x509/test_x509",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1",
+        "-DMAX_TLS_CONNS=2"
       ],
       "src": [
         "-<*>",

@@ -856,11 +856,33 @@
 // Finished).
 //
 // Every offset is a multiple of 32. Thus the borrow stays aligned end to end.
+//
+// The X25519MLKEM768 hybrid (PROTOCORE_ENABLE_PQC_KEX) makes the two hellos larger. The key share of the client holds
+// the 1184-octet ML-KEM-768 key, and the key share of the server holds the 1088-octet ciphertext. TX then holds a
+// ServerHello near 1210 octets. RX holds the whole record of a ClientHello, near 1550 octets from OpenSSL 3.5.
 #ifndef PROTOCORE_TLS_CONN_MSG_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_MSG_CAP 1536
+#else
 #define PROTOCORE_TLS_CONN_MSG_CAP 1024
 #endif
+#endif
 #ifndef PROTOCORE_TLS_CONN_REC_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_REC_CAP 2048
+#else
 #define PROTOCORE_TLS_CONN_REC_CAP 1024
+#endif
+#endif
+// The share and the secret of the X25519MLKEM768 hybrid (draft-ietf-tls-ecdhe-mlkem sec 4). The share of the server is
+// the ML-KEM-768 ciphertext, then its X25519 key: 1120 octets. The secret is the ML-KEM secret, then the X25519 secret:
+// 64 octets. Neither fits a term. Thus the borrow has a region of 1184 octets for them, with no hybrid 0.
+#ifndef PROTOCORE_TLS_CONN_KEM_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_KEM_CAP 1184u
+#else
+#define PROTOCORE_TLS_CONN_KEM_CAP 0u
+#endif
 #endif
 // RFC 8446 sec 7.1 keys the schedule off the negotiated cipher suite's hash. Thus a term is 32 octets under a SHA-256
 // suite and 48 under a SHA-384 one. The layout has the width of the wider of the two. A connection reads back the
@@ -937,9 +959,9 @@
 #endif
 #ifndef PROTOCORE_WORK_TLS_CONN
 #define PROTOCORE_WORK_TLS_CONN                                                                                        \
-    ((size_t)MAX_TLS_CONNS *                                                                                           \
-     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + (size_t)PROTOCORE_TLS_CONN_REC_CAP + (size_t)PROTOCORE_TLS_CONN_TERMS_CAP + \
-      (size_t)PROTOCORE_TLS_CONN_STATE_CAP + (size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP))
+    ((size_t)MAX_TLS_CONNS * ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + (size_t)PROTOCORE_TLS_CONN_REC_CAP +                \
+                              (size_t)PROTOCORE_TLS_CONN_TERMS_CAP + (size_t)PROTOCORE_TLS_CONN_STATE_CAP +            \
+                              (size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP + (size_t)PROTOCORE_TLS_CONN_KEM_CAP))
 #endif
 
 /**
@@ -1339,9 +1361,14 @@
 #endif
 
 // What one pump of a handshake owes the wire. The whole flight of the server fits in one build, and the seam sends it
-// in one raw write. Sized by the largest flight this engine produces.
+// in one raw write. Sized by the largest flight this engine produces. The X25519MLKEM768 hybrid adds 1088 octets of
+// ciphertext to the ServerHello.
 #ifndef PROTOCORE_TLS_SEAM_OUT_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_SEAM_OUT_CAP 3072
+#else
 #define PROTOCORE_TLS_SEAM_OUT_CAP 2048
+#endif
 #endif
 
 // The connection-indexed TLS surface. It has one TlsConn for each connection, and the per-connection configuration with
@@ -1488,8 +1515,11 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #ifndef PROTOCORE_WORKER_STACK_PQC_MIN
 #define PROTOCORE_WORKER_STACK_PQC_MIN 16384
 #endif
-#if PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761 &&                                                     \
-    (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT || PROTOCORE_ENABLE_HTTP3) &&                                 \
+// TLS 1.3 over TCP and HTTP/3 run the ML-KEM hybrid with no sntrup761. SSH runs it here only with no sntrup761, because
+// the heavier floor below covers SSH with sntrup761.
+#if PROTOCORE_ENABLE_PQC_KEX &&                                                                                        \
+    (PROTOCORE_ENABLE_TLS || PROTOCORE_ENABLE_HTTP3 ||                                                                 \
+     ((PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT) && !PROTOCORE_ENABLE_SSH_SNTRUP761)) &&                    \
     (PROTOCORE_WORKER_TASK_STACK < PROTOCORE_WORKER_STACK_PQC_MIN)
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_WORKER_TASK_STACK is below PROTOCORE_WORKER_STACK_PQC_MIN; the ML-KEM-768 hybrid KEX (PROTOCORE_ENABLE_PQC_KEX) needs ~7 KB more worker stack - raise PROTOCORE_WORKER_TASK_STACK (>= 16384) or marshal the handshake onto a dedicated larger-stack task"
@@ -1512,6 +1542,11 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
     (PROTOCORE_WORKER_TASK_STACK < PROTOCORE_WORKER_STACK_SNTRUP_MIN)
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_WORKER_TASK_STACK is below PROTOCORE_WORKER_STACK_SNTRUP_MIN; sntrup761x25519-sha512 needs ~32 KB worker stack for the server Encaps and ~40 KB for the reverse-SSH client KeyGen+Decaps - raise PROTOCORE_WORKER_TASK_STACK (>= 32768 server / 40960 client), set PROTOCORE_ENABLE_SSH_SNTRUP761 0 to keep ML-KEM only, or marshal the handshake onto a dedicated larger-stack task"
+#endif
+
+// A key exchange of hybrids only needs a hybrid. With no PQC KEX, the list holds no method, and no peer can connect.
+#if PROTOCORE_SSH_KEX_HYBRID_ONLY && !PROTOCORE_ENABLE_PQC_KEX
+#error "ProtoCore: PROTOCORE_SSH_KEX_HYBRID_ONLY requires PROTOCORE_ENABLE_PQC_KEX"
 #endif
 
 #if PROTOCORE_ENABLE_TLS

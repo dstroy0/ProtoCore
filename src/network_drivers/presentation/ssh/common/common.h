@@ -17,6 +17,7 @@
 #include "crypto/cipher/aes256ctr/aes256ctr.h"  // The aes keys and IVs (PROTOCORE_AES256CTR_KEY_LEN / _CTR_LEN).
 #include "crypto/mac/hmac_sha256/hmac_sha256.h" // The packet MAC scratch (PROTOCORE_HMAC_SHA256_BORROW).
 
+#include "crypto/pqc/mlkem/mlkem.h"         // The ML-KEM key in the memory map (MLKEM768_EK_BYTES).
 #include "crypto/pqc/sntrup761/sntrup761.h" // The PQC public key in the memory map (PROTOCORE_SNTRUP761_PK_BYTES).
 #include "memoria_operor/memoria_operor.h"  // The copy out of a read string (memor.cpy).
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // The session id span (SSH_KEXHASH_MAX_LEN).
@@ -92,9 +93,10 @@ EMBED_ENUM_BYTE(SshMsgId,
                 SSH_MSG_CHANNEL_SUCCESS = 99, SSH_MSG_CHANNEL_FAILURE = 100, );
 
 /** @brief Disconnect reason codes (RFC 4253 sec 11.1, numbered by RFC 4250 sec 4.2.2). */
-EMBED_ENUM_BYTE(SshDisconnectReason, SSH_DISCONNECT_PROTOCOL_ERROR = 2, SSH_DISCONNECT_MAC_ERROR = 5,
-                SSH_DISCONNECT_SERVICE_NOT_AVAILABLE = 7, SSH_DISCONNECT_BY_APPLICATION = 11,
-                SSH_DISCONNECT_TOO_MANY_CONNECTIONS = 12, SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE = 14, );
+EMBED_ENUM_BYTE(SshDisconnectReason, SSH_DISCONNECT_PROTOCOL_ERROR = 2, SSH_DISCONNECT_KEY_EXCHANGE_FAILED = 3,
+                SSH_DISCONNECT_MAC_ERROR = 5, SSH_DISCONNECT_SERVICE_NOT_AVAILABLE = 7,
+                SSH_DISCONNECT_BY_APPLICATION = 11, SSH_DISCONNECT_TOO_MANY_CONNECTIONS = 12,
+                SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE = 14, );
 
 /** @brief Channel open failure reason codes (RFC 4254 sec 5.1). */
 EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, SSH_OPEN_CONNECT_FAILED = 2,

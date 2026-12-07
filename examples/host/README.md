@@ -4,15 +4,17 @@ Each example here is a program of the host in plain C. It runs the library and i
 device of Linux or of Windows. Each one is the twin of an example in [`examples/esp-idf/`](../esp-idf/README.md): the same
 services, with the TAP device in place of Wi-Fi.
 
-| Example                                  | Twin of                                                                   | Services                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`minimal/`](minimal/)                   | [`esp-idf/minimal`](../esp-idf/minimal/)                                  | HTTP on TCP port 80, one route                                           |
-| [`Industrial/`](Industrial/)             | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)     | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161                       |
-| [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                           | SSH on TCP port 22, an echo of each session channel                      |
-| [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                   | SFTP and SCP over SSH on TCP port 22, RAM store                          |
-| [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md) | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
-| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)   | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
-| [`OpcUa/`](OpcUa/)                       | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)               | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
+| Example                                  | Twin of                                                                       | Services                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`minimal/`](minimal/)                   | [`esp-idf/minimal`](../esp-idf/minimal/)                                      | HTTP on TCP port 80, one route                                           |
+| [`Industrial/`](Industrial/)             | [`esp-idf/Industrial_ESPIDF`](../esp-idf/Industrial_ESPIDF/README.md)         | HTTP dashboard, Modbus TCP on 502, SNMP on UDP 161                       |
+| [`SSH/`](SSH/)                           | [`L5-Session/SSH`](../L5-Session/SSH/README.md)                               | SSH on TCP port 22, an echo of each session channel                      |
+| [`SSHPostQuantum/`](SSHPostQuantum/)     | [`L5-Session/SSHPostQuantum`](../L5-Session/SSHPostQuantum/README.md)         | SSH on TCP port 22 with the ML-KEM and sntrup761 hybrid key exchanges    |
+| [`HTTPSPostQuantum/`](HTTPSPostQuantum/) | [`L4-Transport/HTTPSPostQuantum`](../L4-Transport/HTTPSPostQuantum/README.md) | HTTPS on TCP port 443 with the X25519MLKEM768 hybrid key exchange        |
+| [`SSHSftp/`](SSHSftp/)                   | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                       | SFTP and SCP over SSH on TCP port 22, RAM store                          |
+| [`SSHReverseTunnel/`](SSHReverseTunnel/) | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md)     | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
+| [`EdgeCache/`](EdgeCache/)               | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)       | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
+| [`OpcUa/`](OpcUa/)                       | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)                   | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
 The stack claims its address with the probes of RFC 5227 first, and so the first reply comes some seconds
@@ -67,6 +69,30 @@ opens a port of the device to it:
 
 ```sh
 ssh -N -o StrictHostKeyChecking=no -L 127.0.0.1:8081:10.77.0.1:8080 -R 8023:10.77.0.1:8080 admin@10.77.0.2
+```
+
+`SSHPostQuantum` offers two key exchanges only: `mlkem768x25519-sha256` (ML-KEM-768 with X25519) and
+`sntrup761x25519-sha512@openssh.com`. A client that offers only a classical method gets `SSH_MSG_DISCONNECT` with
+reason 3, "key exchange failed". The host key, the password and the echo are those of `SSH`:
+
+```sh
+ssh -T -o StrictHostKeyChecking=no -o KexAlgorithms=mlkem768x25519-sha256 admin@10.77.0.2
+```
+
+`HTTPSPostQuantum` serves HTTPS on port 443. Its TLS 1.3 key exchange is X25519MLKEM768 (ML-KEM-768 with X25519), or
+X25519 for a client with no hybrid. Give it an X.509 certificate with an Ed25519 key, in DER, in
+`PROTOCORE_TLS_CERT`, and the 32-byte seed of that key in `PROTOCORE_TLS_SEED`. With neither, it draws a seed and
+presents a raw public key (RFC 7250). The clients need OpenSSL 3.5 or later:
+
+```sh
+openssl genpkey -algorithm ed25519 -outform DER -out key.der
+tail -c 32 key.der > seed.bin
+openssl req -x509 -new -key key.der -keyform DER -subj /CN=10.77.0.2 -addext subjectAltName=IP:10.77.0.2 \
+  -outform DER -out cert.der
+openssl x509 -inform DER -in cert.der -out cert.pem
+PROTOCORE_TLS_CERT=cert.der PROTOCORE_TLS_SEED=seed.bin build/host/HTTPSPostQuantum/HTTPSPostQuantum pctap0
+curl -v --cacert cert.pem --curves X25519MLKEM768 https://10.77.0.2/
+openssl s_client -connect 10.77.0.2:443 -CAfile cert.pem -groups X25519MLKEM768
 ```
 
 For the file services, use `SSHSftp` in place of `minimal`. Then:
@@ -156,6 +182,15 @@ each key, with both RSA hashes, and with a fourth key that the server must refus
 Then the peer serves a page on 10.77.0.1, and reads it through a local and a remote forward. A local forward to
 127.0.0.1 must fail with the reason code of a target that the policy denies (RFC 4254 sec 5.1). The listener of the
 remote forward must close when the session ends.
+
+For `SSHPostQuantum` it runs the ssh interop peer with `--matrix` on `mlkem768x25519-sha256`. Thus the matrix forces
+`sntrup761x25519-sha512@openssh.com` too, with each cipher and MAC. Then the client offers each classical key exchange
+alone. The example must leave each one out of its offer, and must refuse each one.
+
+For `HTTPSPostQuantum` it makes an Ed25519 key and a certificate for 10.77.0.2 under `build/host_tls`, and gives them
+to the example. Then curl and `openssl s_client` fetch the page on X25519MLKEM768, and verify the certificate. A client
+that offers the hybrid with a share for X25519 only must get one HelloRetryRequest for X25519MLKEM768 (RFC 8446
+sec 4.1.4). A client with X25519 only must get X25519.
 
 For `SSHSftp` it runs the sftp interop peer ([`test/servers/peers/sftp_peer.py`](../../test/servers/peers/sftp_peer.py)), which moves files with the
 OpenSSH clients and compares each byte.

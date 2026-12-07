@@ -24,7 +24,11 @@
 
 #include "network_drivers/tls/tls.h"
 
-#include "crypto/rng/rng.h"                                  // Rng.fill: the ephemeral and the random of a handshake.
+#include "crypto/rng/rng.h" // Rng.fill: the ephemeral and the random of a handshake.
+#if PROTOCORE_ENABLE_X509
+#include "crypto/asymmetric/ed25519/ed25519.h" // Ed25519.pubkey: the key of the seed, against the certificate
+#include "crypto/x509/x509/x509.h"             // X509.parse: the certificate that this end presents
+#endif
 #include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads.
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the ring and the raw write.
 #include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
@@ -45,14 +49,19 @@ EMBED_BEGIN_DECLS
 struct TlsStorage
 {
     TlsConn conn[MAX_CONNS];
-    TlsConnConfig cfg[MAX_CONNS];            ///< per connection: the shared credential plus its own randomness
-    protocore_pcb *pcb[MAX_CONNS];           ///< captured at begin; a response sender nulls TcpConn::pcb
-    embed_bool begun[MAX_CONNS];             ///< the connection has its handshake state, from begin until free
-    uint8_t eph[MAX_CONNS][32];              ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
-    uint8_t rnd[MAX_CONNS][32];              ///< Hello random, fresh per handshake (sec 4.1.2)
+    TlsConnConfig cfg[MAX_CONNS];  ///< per connection: the shared credential plus its own randomness
+    protocore_pcb *pcb[MAX_CONNS]; ///< captured at begin; a response sender nulls TcpConn::pcb
+    embed_bool begun[MAX_CONNS];   ///< the connection has its handshake state, from begin until free
+    uint8_t eph[MAX_CONNS][32];    ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
+    uint8_t rnd[MAX_CONNS][32];    ///< Hello random, fresh per handshake (sec 4.1.2)
+#if PROTOCORE_ENABLE_PQC_KEX
+    uint8_t mlkem_m[MAX_CONNS][32]; ///< the message m of ML-KEM-768 Encaps, fresh per handshake (FIPS 203 sec 7.2)
+#endif
     uint8_t out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
     uint8_t ed_seed[32];                     ///< the Ed25519 signing seed this end presents (RFC 7250)
     uint8_t ed_pub[32];                      ///< the raw public key that matches it
+    const uint8_t *cert_der;                 ///< the caller's DER certificate of that key, or NULL for the raw key
+    size_t cert_len;                         ///< its length
     embed_bool ready;                        ///< true when this end has a credential
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     uint8_t ticket_key[2][PROTOCORE_AESGCM_BORROW];    ///< the AES-256-GCM contexts of the two ticket keys
@@ -190,18 +199,61 @@ static const TcpSecureLayer s_tcp_secure_layer = {
     .conn_free = protocore_tls_conn_free,
 };
 
-embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len)
+#if PROTOCORE_ENABLE_X509
+// The flight buffer holds no flight before the install. Thus the derive of the public key of the seed works in it.
+static_assert(PROTOCORE_TLS_SEAM_OUT_CAP >= PROTOCORE_ED25519_BORROW,
+              "PROTOCORE_TLS_SEAM_OUT_CAP must hold the work of the Ed25519 key derive");
+
+// The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
+// is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.
+static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, size_t cert_len, const uint8_t *key)
 {
-    uint8_t *work = protocore_tls_span();
-    // RFC 7250 raw public keys: this engine presents an Ed25519 key, and no X.509 chain. Thus the
-    // credential is the 32-byte public key, and the 32-byte signing seed that matches it.
-    if (cert == NULL || key == NULL || cert_len != 32u || key_len != 32u)
+    struct TlsStorage *const storage = TLS_CTX(work);
+    X509V.parse_args.der = cert;
+    X509V.parse_args.len = cert_len;
+    X509.parse(work);
+    if (!X509V.ok || X509V.cert.key_alg != PROTOCORE_X509_KEY_ED25519 || X509V.cert.key.len != 32u)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = TLS_CTX(work)->ed_pub, .at = cert, .size = 32u);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = TLS_CTX(work)->ed_seed, .at = key, .size = 32u);
-    TLS_CTX(work)->ready = EMBED_TRUE;
+    // The work of the derive holds the hash of the seed. Thus the wipe follows the derive.
+    Ed25519.pubkey(storage->out, key, storage->ed_pub);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->out, .val = 0u, .bytes = sizeof(storage->out));
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = storage->ed_pub, .other = X509V.cert.key.p, .bytes = 32u) == 0;
+}
+#endif
+
+embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len)
+{
+    uint8_t *work = protocore_tls_span();
+    // The key of this engine is Ed25519: the 32-byte signing seed. A 32-byte cert is its public key, which this end
+    // presents as an RFC 7250 raw public key. A longer cert is the DER of an X.509 certificate of that key.
+    if (cert == NULL || key == NULL || cert_len < 32u || key_len != 32u)
+    {
+        return EMBED_FALSE;
+    }
+    struct TlsStorage *const storage = TLS_CTX(work);
+    storage->cert_der = NULL;
+    storage->cert_len = 0u;
+    if (cert_len == 32u)
+    {
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = storage->ed_pub, .at = cert, .size = 32u);
+    }
+    else
+    {
+#if PROTOCORE_ENABLE_X509
+        if (!tls_cert_of_seed(work, cert, cert_len, key))
+        {
+            return EMBED_FALSE;
+        }
+        storage->cert_der = cert;
+        storage->cert_len = cert_len;
+#else
+        return EMBED_FALSE;
+#endif
+    }
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = storage->ed_seed, .at = key, .size = 32u);
+    storage->ready = EMBED_TRUE;
     // The transport starts no handshake before this install. Thus it calls TLS only after the key is in.
     ConnPoolV.secure = &s_tcp_secure_layer;
     ConnPool.secure_install(protocore_conn_pool_span());
@@ -267,13 +319,24 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     RngV.fill_args.out = TLS_CTX(work)->rnd[slot];
     RngV.fill_args.len = 32u;
     Rng.fill(protocore_rng_span());
+#if PROTOCORE_ENABLE_PQC_KEX
+    // FIPS 203 sec 7.2: Encaps draws m fresh from an approved generator. A repeat of m repeats the shared secret.
+    RngV.fill_args.out = TLS_CTX(work)->mlkem_m[slot];
+    RngV.fill_args.len = 32u;
+    Rng.fill(protocore_rng_span());
+#endif
 
     TlsConnConfig *cfg = &TLS_CTX(work)->cfg[slot];
     cfg->ed25519_seed = TLS_CTX(work)->ed_seed;
     cfg->ed25519_pub = TLS_CTX(work)->ed_pub;
     cfg->peer_pub = NULL; // a server verifies a client only under mTLS, which sets it
+    cfg->cert_der = TLS_CTX(work)->cert_der;
+    cfg->cert_len = TLS_CTX(work)->cert_len;
     cfg->ephemeral_priv = TLS_CTX(work)->eph[slot];
     cfg->random = TLS_CTX(work)->rnd[slot];
+#if PROTOCORE_ENABLE_PQC_KEX
+    cfg->mlkem_m = TLS_CTX(work)->mlkem_m[slot];
+#endif
     cfg->hostname = NULL; // server: the SNI is the client's to offer
 
     ConnPoolV.slot = slot;
@@ -342,6 +405,15 @@ int protocore_tls_handshake(uint8_t slot)
         if (!emit(work, slot, (size_t)wrote))
         {
             return -1;
+        }
+        // RFC 8446 sec 2: the client can send application data right after its Finished, in the same flight. That data
+        // is under the application keys, and protocore_tls_read opens it. Thus the loop stops at the end of the
+        // handshake, and the next records stay in the ring.
+        TlsConnectionV.conn = c;
+        TlsConnection.established(protocore_tls_span());
+        if (TlsConnectionV.ok)
+        {
+            return 1;
         }
     }
 
@@ -488,6 +560,9 @@ void protocore_tls_conn_free(uint8_t slot)
                .bytes = sizeof(TLS_CTX(work)->cfg[slot]));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->eph[slot], .val = 0, .bytes = 32u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->rnd[slot], .val = 0, .bytes = 32u);
+#if PROTOCORE_ENABLE_PQC_KEX
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->mlkem_m[slot], .val = 0, .bytes = 32u);
+#endif
     TLS_CTX(work)->pcb[slot] = NULL;
     TLS_CTX(work)->begun[slot] = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION

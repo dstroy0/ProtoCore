@@ -200,6 +200,9 @@
 #endif
 #elif PROTOCORE_SSH_ANY
 #define PROTOCORE_WORKER_TASK_STACK 12288
+// TLS 1.3 over TCP runs the X25519MLKEM768 hybrid on the worker. ML-KEM-768 needs the floor of 16 KB.
+#elif PROTOCORE_ENABLE_PQC_KEX && defined(PROTOCORE_ENABLE_TLS) && PROTOCORE_ENABLE_TLS
+#define PROTOCORE_WORKER_TASK_STACK 16384
 #else
 #define PROTOCORE_WORKER_TASK_STACK 8192
 #endif
@@ -2896,10 +2899,15 @@
  *
  * This file states it as a number. The offsets that give the sum are in network_drivers/presentation/ssh/common.h, and
  * this file cannot see them. common.h includes both. Thus common.h proves this against the real SSH_SLOT_BORROW.
- * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes.
+ * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes. The PQC span holds the ML-KEM-768 C_INIT of
+ * the client in place of the 256 octets of a dh-group14 'e'.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_SSH_SLOT_BYTES 21056u
+#else
 #define PROTOCORE_SSH_SLOT_BYTES 20096u
+#endif
 #endif
 
 /**

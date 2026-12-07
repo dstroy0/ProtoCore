@@ -256,7 +256,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
         uint8_t x_ss[32];
         uint8_t server_pub[32];
         Curve25519V.x25519_args.scalar = qt->cfg.ephemeral_priv;
-        Curve25519V.x25519_args.point = ch.client_x25519;
+        Curve25519V.x25519_args.point = ch.client_hybrid_x25519;
         Curve25519V.x25519_args.out = x_ss;
         Curve25519.x25519(qt->sign_work);
         if (!Curve25519V.ok)

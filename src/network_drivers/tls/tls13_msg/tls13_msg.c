@@ -216,9 +216,10 @@ static void parse_key_share(const uint8_t *body, size_t blen, Tls13ClientHello *
 #if PROTOCORE_ENABLE_PQC_KEX
         else if (group == TLS_GROUP_X25519MLKEM768 && klen == MLKEM768_EK_BYTES + 32)
         {
-            out->client_mlkem_ek = body + i; // ML-KEM-768 ek (first)
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->client_x25519, .src = body + i + MLKEM768_EK_BYTES,
-                       .bytes = 32); // X25519 (second)
+            // draft-ietf-tls-ecdhe-mlkem sec 4.1: the ML-KEM-768 key, then the X25519 key. A client can send an X25519
+            // share of its own beside it, with a different key. Thus the X25519 half has a field of its own.
+            out->client_mlkem_ek = body + i;
+            out->client_hybrid_x25519 = body + i + MLKEM768_EK_BYTES;
             out->has_hybrid_share = EMBED_TRUE;
         }
 #endif
