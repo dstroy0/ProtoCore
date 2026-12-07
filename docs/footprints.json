@@ -501,7 +501,7 @@
     "example": "L7-Application/GraphQL",
     "flags": "-DPROTOCORE_ENABLE_GRAPHQL=1",
     "board": "esp32dev",
-    "flash_bytes": 886876,
+    "flash_bytes": 887008,
     "flash_capacity": 1310720,
     "ram_bytes": 73004,
     "ram_capacity": 327680
@@ -833,7 +833,7 @@
     "example": "L7-Application/OidcAuth",
     "flags": "-DPROTOCORE_ENABLE_OIDC=1",
     "board": "esp32dev",
-    "flash_bytes": 902432,
+    "flash_bytes": 903204,
     "flash_capacity": 1310720,
     "ram_bytes": 81228,
     "ram_capacity": 327680
@@ -1214,9 +1214,9 @@
     "example": "Drivers/ThreadGateway",
     "flags": "-DPROTOCORE_ENABLE_THREAD=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 320032,
+    "flash_bytes": 322244,
     "flash_capacity": 1310720,
-    "ram_bytes": 25492,
+    "ram_bytes": 31764,
     "ram_capacity": 327680
   },
   "TLS+TLS_RESUMPTION+TLS_RPK+TLS_ARENA_SIZE": {
@@ -1284,7 +1284,7 @@
     "example": "L7-Application/Dashboard",
     "flags": "-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1",
     "board": "esp32dev",
-    "flash_bytes": 921935,
+    "flash_bytes": 922787,
     "flash_capacity": 1310720,
     "ram_bytes": 78504,
     "ram_capacity": 327680
