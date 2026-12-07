@@ -269,7 +269,8 @@ def descendants(pid):
                 stat = (entry / "stat").read_text()
             except OSError:
                 continue
-            # The name of the command is in parentheses and can hold a space. The parent ID is the second field after it.
+            # The name of the command is in parentheses and can hold a space. The parent ID is the second field after
+            # it.
             parents[int(entry.name)] = int(stat.rsplit(")", 1)[1].split()[1])
     found = []
     todo = [pid]
@@ -342,9 +343,11 @@ class Relay:
 
 RELAY = Relay()
 
-# The key exchanges of a restart of the server, each with its standard. The client puts diffie-hellman-group14-sha256
-# first in its list, and so the first connection agrees that method.
+# The key exchange of each start of the server, with its standard. Each start offers only one method. Thus the check
+# does not depend on the default list of the OpenSSH version. OpenSSH 10.0 takes the diffie-hellman-group* methods
+# out of that list.
 RELAY_KEX = (
+    ("diffie-hellman-group14-sha256", "RFC 8268 sec 3"),
     ("curve25519-sha256", "RFC 8731 sec 3"),
     ("ecdh-sha2-nistp256", "RFC 5656 sec 4"),
 )
@@ -352,8 +355,10 @@ RELAY_KEX = (
 
 @contextlib.contextmanager
 def relay():
-    """Make the keys and start the OpenSSH server. The context gives the arguments of the program after the TAP device, and its
-    environment, which holds the seed."""
+    """Make the keys, and start the OpenSSH server with the first method of RELAY_KEX.
+
+    The context gives the arguments of the program after the TAP device, and its environment, which holds the seed.
+    """
     shutil.rmtree(RELAY_DIR, ignore_errors=True)
     RELAY_DIR.mkdir(parents=True)
     for key in ("host_key", "device_key"):
@@ -367,7 +372,7 @@ def relay():
     RELAY.sshd = shutil.which("sshd", path=search)
     if RELAY.sshd is None:
         raise OSError("no sshd: install the OpenSSH server")
-    RELAY.start()
+    RELAY.start(RELAY_KEX[0][0])
     try:
         seed = ed25519_seed(RELAY_DIR / "device_key").hex()
         yield [getpass.getuser(), hashlib.sha256(host_blob).hexdigest()], dict(os.environ, PROTOCORE_TUNNEL_SEED=seed)
@@ -391,8 +396,8 @@ def tunnel_get():
 def check_ssh_reverse_tunnel():
     """The page of the program, read on the host through the forward that the program asks the server for.
 
-    Then for each method of RELAY_KEX, the server starts again with only that method. The program dials again, and the
-    page comes back through the new forward.
+    Then for each other method of RELAY_KEX, the server starts again with only that method. The program dials again,
+    and the page comes back through the new forward.
     """
     first = tunnel_get()
     second = tunnel_get()
@@ -400,15 +405,13 @@ def check_ssh_reverse_tunnel():
     results = [
         ("the relay accepts the ssh-ed25519 key of the program (RFC 4252 sec 7)", "Accepted publickey" in log),
         (
-            "the first connection agrees diffie-hellman-group14-sha256 (RFC 8268 sec 3) (the log of the server gives: "
-            + (", ".join(re.findall(r"kex: algorithm: (\S+)", log)) or "no key exchange")
-            + ")",
-            "kex: algorithm: diffie-hellman-group14-sha256" in log,
+            f"with a server that offers only {RELAY_KEX[0][0]}, the first connection agrees it ({RELAY_KEX[0][1]})",
+            f"kex: algorithm: {RELAY_KEX[0][0]}" in log,
         ),
         ("GET / on 127.0.0.1:8022 gives the page of the program (RFC 4254 sec 7.1)", first == TUNNEL_PAGE),
         ("a second GET / opens a second forwarded channel and gives the page", second == TUNNEL_PAGE),
     ]
-    for kex, standard in RELAY_KEX:
+    for kex, standard in RELAY_KEX[1:]:
         mark = len(log)
         RELAY.restart(kex)
         page = tunnel_get()
@@ -416,7 +419,7 @@ def check_ssh_reverse_tunnel():
         agreed = f"kex: algorithm: {kex}" in log[mark:]
         results.append(
             (
-                f"with a relay that offers only {kex}, the program dials again and GET / gives the page ({standard})",
+                f"with a server that offers only {kex}, the program dials again and GET / gives the page ({standard})",
                 agreed and page == TUNNEL_PAGE,
             )
         )
