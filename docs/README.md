@@ -1967,7 +1967,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 898,408 | 72,476 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 898,856 | 79,164 |
 | `HTTP_CLIENT+WEBHOOK+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/Webhook` | 900,544 | 98,588 |
-| `OIDC` | `L7-Application/OidcAuth` | 903,204 | 81,228 |
+| `OIDC` | `L7-Application/OidcAuth` | 903,772 | 81,228 |
 | `OAUTH2+HTTP_CLIENT+JSON+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/OAuth2` | 904,136 | 102,332 |
 | `OPCUA+UMATI` | `L7-Application/Umati` | 906,184 | 78,212 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 906,236 | 78,476 |
