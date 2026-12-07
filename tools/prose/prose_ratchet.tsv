@@ -594,7 +594,6 @@ src/services/radio/wisun/wisun.h	8
 src/services/radio/zigbee/zigbee.c	5
 src/services/radio/zigbee/zigbee.h	8
 src/services/radio/zwave/zwave.h	7
-src/services/security/ikev2/ikev2/ikev2.c	16
 src/services/security/ikev2/ikev2_natt/ikev2_natt.c	4
 src/services/security/ikev2/ikev2_natt/ikev2_natt.h	14
 src/services/security/jwt/jwt.c	22

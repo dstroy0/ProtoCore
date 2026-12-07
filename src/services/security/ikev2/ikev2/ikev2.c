@@ -6,8 +6,8 @@
  * @brief IKEv2 (RFC 7296): the wire codec, the key schedule, and the handshake driver - see ikev2.h.
  *
  * Each call reads its arguments off ::Ike and leaves its outcome there. The framing helpers keep
- * natural arguments where one call composes another: sa_init_build lays four payloads down, the
- * handshake driver lays whole messages down, and a shared cursor would collide.
+ * natural arguments where one call composes another. sa_init_build lays four payloads down, and the
+ * handshake driver lays whole messages down. A shared cursor would collide.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,13 +18,14 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
 
-#include "crypto/aead/aesgcm/aesgcm.h"               // the Encrypted payload's AEAD (RFC 5282)
-#include "crypto/asymmetric/curve25519/curve25519.h" // Diffie-Hellman Group Num 31 (RFC 8031)
-#include "crypto/asymmetric/ecdsa/ecdsa.h"           // ECDSA-P256 AUTH (RFC 7427 sec 3)
-#include "crypto/asymmetric/rsa/rsa.h"               // RSA AUTH verify (RFC 7296 sec 3.8)
-#include "crypto/hash/sha256/sha256.h"               // the COOKIE hash (RFC 7296 sec 2.6)
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"      // the PRF: PRF_HMAC_SHA2_256 (RFC 4868 sec 4)
-#include "server/core/worker/worker.h"               // the per-call AEAD context borrow
+#include "crypto/aead/aesgcm/aesgcm.h"               // The AEAD of the Encrypted payload (RFC 5282).
+#include "crypto/asymmetric/curve25519/curve25519.h" // Diffie-Hellman Group Num 31 (RFC 8031).
+#include "crypto/asymmetric/ecdsa/ecdsa.h"           // ECDSA-P256 AUTH (RFC 7427 sec 3).
+#include "crypto/asymmetric/rsa/rsa.h"               // The RSA AUTH verify (RFC 7296 sec 3.8).
+
+#include "crypto/hash/sha256/sha256.h"          // The COOKIE hash (RFC 7296 sec 2.6).
+#include "crypto/mac/hmac_sha256/hmac_sha256.h" // The PRF: PRF_HMAC_SHA2_256 (RFC 4868 sec 4).
+#include "server/core/worker/worker.h"          // The borrow of the AEAD context of each call.
 
 // ---------------------------------------------------------------------------
 // Literals
@@ -241,8 +242,8 @@ void protocore_ike_payload_build(const uint8_t *work)
 // Typed payload builders (RFC 7296 sec 3.3 through sec 3.15)
 // ---------------------------------------------------------------------------
 
-// SA payload holding one Proposal Substructure: Last Substruc 0, its transforms with Last Substruc 3
-// on all but the last, and a Key Length attribute in TV form where one is asked for (sec 3.3.5).
+// SA payload with one Proposal Substructure, with Last Substruc 0. Each transform but the last has Last Substruc 3.
+// A transform that asks for a key length carries a Key Length attribute in TV form (sec 3.3.5).
 static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, uint8_t proposal_num,
                            IkeProtocol protocol_id, const uint8_t *spi, uint8_t spi_size,
                            const IkeTransform *transforms, uint8_t num_transforms)
@@ -771,8 +772,8 @@ void protocore_ike_frag_reasm_init(const uint8_t *work)
     r->pool_used = 0;
 }
 
-// RFC 7383 sec 2.6: reject a zero counter, a Fragment Number past Total, a Total that disagrees with
-// the fragments already queued, and a replay of a stored Fragment Number.
+// RFC 7383 sec 2.6: reject a zero counter and a Fragment Number past Total. Reject a Total that disagrees with the
+// fragments in the queue, and a replay of a stored Fragment Number.
 void protocore_ike_frag_reasm_add(const uint8_t *work)
 {
     (void)work;
@@ -1114,8 +1115,8 @@ void protocore_ike_transform_iter_init(const uint8_t *work)
     it->off = 0;
 }
 
-// Transform Length bounds the substructure; its attributes are TV when the AF bit is set and TLV
-// otherwise, and only Key Length is decoded (sec 3.3.5).
+// Transform Length bounds the substructure. Its attributes are TV when the AF bit is 1, and TLV otherwise. The walk
+// decodes only Key Length (sec 3.3.5).
 void protocore_ike_transform_next(const uint8_t *work)
 {
     (void)work;
@@ -1278,7 +1279,7 @@ void protocore_ike_cp_attr_next(const uint8_t *work)
     {
         return;
     }
-    out->type = get16(p) & 0x7FFF; // the reserved high bit is masked off
+    out->type = get16(p) & 0x7FFF; // the mask clears the reserved high bit
     out->value_len = vlen;
     out->value = vlen ? (p + 4) : NULL;
     it->off += 4 + vlen;
@@ -1297,7 +1298,7 @@ static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, size_t key_len
     {
         return EMBED_FALSE;
     }
-    // The counter is a single octet. Thus prf+ is not defined beyond 255 blocks (sec 2.13).
+    // The counter is a single octet. Thus prf+ has no definition past 255 blocks (sec 2.13).
     if (out_len > (size_t)255 * PROTOCORE_HMAC_SHA256_LEN)
     {
         return EMBED_FALSE;
@@ -1356,7 +1357,7 @@ static size_t build_ni_nr_spi(uint8_t *s, const uint8_t *ni, size_t ni_len, cons
 }
 
 // {SK_d | SK_ai | SK_ar | SK_ei | SK_er | SK_pi | SK_pr} = prf+(SKEYSEED, S), taken in that order.
-// The initial and the rekey schedules differ only in how SKEYSEED was computed.
+// The initial and the rekey schedules differ only in how they compute SKEYSEED.
 static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[PROTOCORE_IKE_PRF_LEN], const uint8_t *s,
                                          size_t s_len, const IkeKeyLengths *lens, IkeKeyMaterial *out)
 {
@@ -1574,12 +1575,19 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
     }
     uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
     ike_gcm_nonce(nonce, salt, iv);
-    // A fresh IV per message makes the context single use: init, seal once, wipe.
+    // A fresh IV per message makes the context single use: init, seal once, wipe. A full secure pool or a key that
+    // does not load gives FALSE.
+    uint8_t *gcm =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+    if (gcm == NULL)
     {
-        uint8_t *gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
+        return EMBED_FALSE;
+    }
+    AesGcmV.key_args.key = key;
+    AesGcm.key_init(gcm);
+    embed_bool ok = AesGcmV.ok;
+    if (ok)
+    {
         AesGcmV.seal_args.nonce = nonce;
         AesGcmV.seal_args.aad = aad;
         AesGcmV.seal_args.aad_len = aad_len;
@@ -1588,10 +1596,11 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
         AesGcmV.seal_args.ct_out = out;
         AesGcmV.seal_args.tag_out = out + pt_len;
         AesGcm.seal(gcm);
-        AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
+        ok = AesGcmV.ok;
     }
-    return EMBED_TRUE;
+    AesGcm.key_wipe(gcm);
+    protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
+    return ok;
 }
 
 static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, const uint8_t *iv, const uint8_t *aad,
@@ -1603,12 +1612,18 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
     }
     uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
     ike_gcm_nonce(nonce, salt, iv);
-    embed_bool ok = EMBED_FALSE;
+    // A full secure pool or a key that does not load gives FALSE, as a tag that does not match does.
+    uint8_t *gcm =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+    if (gcm == NULL)
     {
-        uint8_t *gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
+        return EMBED_FALSE;
+    }
+    AesGcmV.key_args.key = key;
+    AesGcm.key_init(gcm);
+    embed_bool ok = AesGcmV.ok;
+    if (ok)
+    {
         AesGcmV.open_args.nonce = nonce;
         AesGcmV.open_args.aad = aad;
         AesGcmV.open_args.aad_len = aad_len;
@@ -1618,9 +1633,9 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
         AesGcmV.open_args.out = out;
         AesGcm.open(gcm);
         ok = AesGcmV.ok;
-        AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
+    AesGcm.key_wipe(gcm);
+    protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
 }
 
@@ -1748,7 +1763,7 @@ static embed_bool ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len
     HmacSha256.mac(work, sk_p, sk_p_len, id_body, id_body_len, macid);
 
     uint8_t keypad[PROTOCORE_IKE_AUTH_LEN];
-    static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters, the NUL is not sent
+    static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters: the MAC does not take the NUL
     HmacSha256.mac(work, psk, psk_len, (const uint8_t *)pad, sizeof(pad) - 1, keypad);
 
     // Streamed. Thus RealMessage is never copied again.
@@ -2038,7 +2053,12 @@ static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init
     }
     buf[IKE_SK_CT_OFF + inner_len] = 0x00; // Pad Length: no padding octets
 
-    ike_sk_aead_seal(key, salt, iv, buf, IKE_SK_IV_OFF, buf + IKE_SK_CT_OFF, pt_len, buf + IKE_SK_CT_OFF);
+    // The inner payloads are in the clear in buf until the seal. A seal that fails wipes them, and gives no message.
+    if (!ike_sk_aead_seal(key, salt, iv, buf, IKE_SK_IV_OFF, buf + IKE_SK_CT_OFF, pt_len, buf + IKE_SK_CT_OFF))
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = 0, .bytes = total);
+        return 0;
+    }
     return total;
 }
 
@@ -2236,7 +2256,7 @@ void protocore_ike_initiator_on_sa_init(const uint8_t *work)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->sa.resp_spi, .src = m.resp_spi, .bytes = PROTOCORE_IKE_SPI_LEN);
 
-    // Nr is kept: the responder's AUTH is verified over it later (sec 2.15).
+    // The handshake keeps Nr. The initiator verifies the AUTH of the responder over it later (sec 2.15).
     if (m.nonce_len == 0 || m.nonce_len > PROTOCORE_IKE_NONCE_MAX)
     {
         hs->state = IKE_ST_FAILED;
@@ -2276,8 +2296,8 @@ static embed_bool ike_ct_eq32(const uint8_t *a, const uint8_t *b)
     return diff == 0;
 }
 
-// Find the ID payload the caller names and the AUTH payload in a decrypted chain, and require the
-// Auth Method to be Shared Key Message Integrity Code with a full-length MAC (sec 2.15, sec 3.8).
+// Find the ID payload that the caller names and the AUTH payload in a decrypted chain. The Auth Method must equal
+// Shared Key Message Integrity Code, with a MAC of full length (sec 2.15, sec 3.8).
 static embed_bool ike_find_id_auth(IkePayloadType first, const uint8_t *inner, size_t inner_len, IkePayloadType id_type,
                                    const uint8_t **id_body, size_t *id_body_len, const uint8_t **authdata,
                                    size_t *authdata_len)
@@ -2384,8 +2404,8 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
         return;
     }
 
-    // An open decrypts in place. Thus the received message is copied first. SK_er carries
-    // responder to initiator traffic (sec 2.14).
+    // An open decrypts in place. Thus the call copies the received message first. SK_er carries the traffic from the
+    // responder to the initiator (sec 2.14).
     uint8_t buf[PROTOCORE_IKE_MSG_MAX];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = resp, .bytes = resp_len);
     IkeInnerRef opened;
@@ -2418,8 +2438,8 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
 // The responder's driver (RFC 7296 sec 1.2)
 // ---------------------------------------------------------------------------
 
-// The handshake's fields keep their role-neutral meaning: init_msg is RealMessage1, the request;
-// resp_msg is RealMessage2, our response; our_nonce is Nr and peer_nonce is Ni.
+// The fields of the handshake keep the same sense in each role. The request is init_msg, as RealMessage1. Our response
+// is resp_msg, as RealMessage2. Nr is our_nonce, and Ni is peer_nonce.
 void protocore_ike_responder_on_sa_init(const uint8_t *work)
 {
     (void)work;
