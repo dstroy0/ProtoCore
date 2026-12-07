@@ -2202,6 +2202,91 @@ void test_rfc5282_seal_and_open_give_the_nist_vector(void)
     TEST_ASSERT_FALSE(gcm_seal(NULL, out));
 }
 
+// The places of an Encrypted payload in a message that holds only it (RFC 7296 sec 3.14). Its header comes after the
+// IKE header, then the IV, then the ciphertext.
+#define SK_HDR_AT PROTOCORE_IKE_HDR_LEN
+#define SK_IV_AT (SK_HDR_AT + PROTOCORE_IKE_PAYLOAD_HDR_LEN)
+#define SK_CT_AT (SK_IV_AT + PROTOCORE_IKE_GCM_IV_LEN)
+
+static uint8_t g_sk_copy[PROTOCORE_IKE_MSG_MAX];
+
+// Open a copy of the @p len octets of @p msg under the key of the vector. The result is the outcome of the open.
+static embed_bool sk_open_copy(const uint8_t *msg, size_t len)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sk_copy, .src = msg, .bytes = len);
+    IkeV.sk.msg = g_sk_copy;
+    IkeV.sk.msg_len = len;
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    Ike.auth_msg_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 7296 sec 3.14: the open takes a message whose body is one Encrypted payload. It refuses a cut header, a body of
+// another type, and a Length past the octets. It refuses an Encrypted payload too short for its IV, a Pad Length and
+// its ICV, or one that ends past the message. A Pad Length past the plaintext fails too.
+void test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload(void)
+{
+    static uint8_t msg[PROTOCORE_IKE_MSG_MAX];
+    ex_common();
+    IkeV.msg.init_spi = SPI_I;
+    IkeV.msg.resp_spi = EX_SPI_R;
+    IkeV.msg.message_id = 1u;
+    IkeV.msg.is_response = EMBED_FALSE;
+    IkeV.msg.first_inner_type = IKE_PL_NONE;
+    IkeV.msg.inner = NULL;
+    IkeV.msg.inner_len = 0u;
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.out.buf = msg;
+    IkeV.out.cap = sizeof(msg);
+    Ike.auth_msg_build(ikev2_work);
+    const size_t n = IkeV.n;
+    TEST_ASSERT_EQUAL_size_t(SK_CT_AT + 1u + PROTOCORE_IKE_AEAD_ICV_LEN, n);
+    TEST_ASSERT_TRUE(sk_open_copy(msg, n));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+
+    IkeV.sk.msg = NULL;
+    Ike.auth_msg_open(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    TEST_ASSERT_FALSE(sk_open_copy(msg, PROTOCORE_IKE_HDR_LEN - 1u));
+    TEST_ASSERT_FALSE(sk_open_copy(msg, n - 1u));
+
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[16] = IKE_PL_NONCE;
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[27] = (uint8_t)(SK_CT_AT - 4u); // a Length that ends inside the IV
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[SK_HDR_AT + 3] =
+        (uint8_t)(PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN + PROTOCORE_IKE_AEAD_ICV_LEN);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[SK_HDR_AT + 3] = (uint8_t)(n - SK_HDR_AT + 1u);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    // Seal a plaintext of one octet, a Pad Length of 5, under a good tag. Five octets of Padding do not fit before it.
+    static const uint8_t PAD_FIVE[1] = {5u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = bad + SK_IV_AT;
+    IkeV.sk.aad = bad;
+    IkeV.sk.aad_len = SK_IV_AT;
+    IkeV.sk.pt = PAD_FIVE;
+    IkeV.sk.pt_len = sizeof(PAD_FIVE);
+    IkeV.out.buf = bad + SK_CT_AT;
+    Ike.sk_aead_seal(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+}
+
 // The largest borrow that the secure pool can give now.
 static size_t secure_room(void)
 {
