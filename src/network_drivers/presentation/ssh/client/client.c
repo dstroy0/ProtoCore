@@ -896,18 +896,20 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
         PhaseMachine.is(protocore_ssh_client_span());
         kexinit_unexpected = !PhaseMachineV.ok;
     }
+    // The reply goes out first. The parse of the server KEXINIT sends the first message of the exchange, and sec 7.1
+    // puts the KEXINIT of each side before that message.
     if (kexinit_unexpected)
     {
-        if (!handle_server_kexinit(payload, len))
-        {
-            cli_fail("KEXINIT negotiation failed");
-            return;
-        }
         PhaseMachineV.kexinit_needs_reply_args.i = SSH_CLI_SLOT;
         PhaseMachine.kexinit_needs_reply(protocore_ssh_client_span());
         if (PhaseMachineV.ok && !build_kexinit())
         {
             cli_fail("KEXINIT reply send failed");
+            return;
+        }
+        if (!handle_server_kexinit(payload, len))
+        {
+            cli_fail("KEXINIT negotiation failed");
         }
         return;
     }
