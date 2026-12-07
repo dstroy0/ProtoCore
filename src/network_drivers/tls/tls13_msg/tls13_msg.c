@@ -593,8 +593,10 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
+    // RFC 8446 sec 4.1.2: the extensions are the last field. Thus the block ends at the end of the body, and each
+    // extension stays inside the block.
     size_t ext_end = r.pos + ext_total;
-    if (ext_end > r.len)
+    if (ext_end != r.len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
