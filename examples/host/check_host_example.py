@@ -334,29 +334,34 @@ class Relay:
         self.server = None
         self.sshd = None
 
-    def start(self, kex=None):
-        """Write the configuration, and start sshd. When @p kex is given, sshd offers only that key exchange."""
-        lines = [
-            f"Port {RELAY_PORT}",
-            "ListenAddress 10.77.0.1",
-            f"HostKey {RELAY_DIR / 'host_key'}",
-            f"PidFile {RELAY_DIR / 'sshd.pid'}",
-            f"AuthorizedKeysFile {RELAY_DIR / 'authorized_keys'}",
-            "AuthenticationMethods publickey",
-            "PasswordAuthentication no",
-            "KbdInteractiveAuthentication no",
-            "UsePAM no",
-            "StrictModes no",
-            "PermitRootLogin prohibit-password",
-            "AllowTcpForwarding remote",
-            "GatewayPorts no",
+    def start(self, kex=None, change=None):
+        """Write the configuration, and start sshd. When @p kex is given, sshd offers only that key exchange.
+
+        Each keyword of @p change replaces the value of that keyword, or adds the keyword. sshd takes the first value
+        of a keyword. Thus a change replaces the line, and does not follow it.
+        """
+        settings = {
+            "Port": str(RELAY_PORT),
+            "ListenAddress": "10.77.0.1",
+            "HostKey": str(RELAY_DIR / "host_key"),
+            "PidFile": str(RELAY_DIR / "sshd.pid"),
+            "AuthorizedKeysFile": str(RELAY_DIR / "authorized_keys"),
+            "AuthenticationMethods": "publickey",
+            "PasswordAuthentication": "no",
+            "KbdInteractiveAuthentication": "no",
+            "UsePAM": "no",
+            "StrictModes": "no",
+            "PermitRootLogin": "prohibit-password",
+            "AllowTcpForwarding": "remote",
+            "GatewayPorts": "no",
             # DEBUG1 writes the key exchange that sshd agrees, as "kex: algorithm: <name>".
-            "LogLevel DEBUG1",
-        ]
+            "LogLevel": "DEBUG1",
+        }
         if kex is not None:
-            lines.append(f"KexAlgorithms {kex}")
+            settings["KexAlgorithms"] = kex
+        settings.update(change or {})
         config = RELAY_DIR / "sshd_config"
-        config.write_text("\n".join(lines) + "\n")
+        config.write_text("".join(f"{key} {value}\n" for key, value in settings.items()))
         with open(RELAY_DIR / "sshd.log", "ab") as log:
             self.server = subprocess.Popen(
                 [self.sshd, "-D", "-e", "-f", str(config)], stdout=log, stderr=subprocess.STDOUT
@@ -371,10 +376,10 @@ class Relay:
         self.server.terminate()
         self.server.wait(timeout=5)
 
-    def restart(self, kex):
-        """Stop sshd, and start it again with @p kex as its one key exchange."""
+    def restart(self, kex, change=None):
+        """Stop sshd, and start it again with @p kex as its one key exchange, and with @p change."""
         self.stop()
-        self.start(kex)
+        self.start(kex, change)
 
     def log(self):
         """The log of each sshd of the run, in order."""
@@ -463,6 +468,75 @@ def check_ssh_reverse_tunnel():
                 agreed and page == TUNNEL_PAGE,
             )
         )
+    return results + relay_refusals(RELAY_KEX[-1][0])
+
+
+# The server waits RELAY_REKEY before each key exchange that it starts. The check gives the program
+# RELAY_REDIAL_SECONDS to dial the server again, and the program waits 5 s after each failure.
+RELAY_REKEY = "default 3s"
+RELAY_REDIAL_SECONDS = 45
+
+
+def relay_log_holds(mark, text, count):
+    """Wait until the log of the server after @p mark holds @p text @p count times. The result is whether it does."""
+    deadline = time.monotonic() + RELAY_REDIAL_SECONDS
+    while time.monotonic() < deadline:
+        if RELAY.log()[mark:].count(text) >= count:
+            return True
+        time.sleep(1)
+    return False
+
+
+def relay_refusals(kex):
+    """The server starts a key exchange in a live session, refuses the forward, and refuses the key of the program.
+
+    Each case starts the server again with one change to its configuration. The program must answer the key exchange
+    and keep the tunnel. It must take each refusal as a failure, and dial again. After each refusal the server starts
+    with no change, and the page comes back.
+    """
+    results = []
+    mark = len(RELAY.log())
+    RELAY.restart(kex, {"RekeyLimit": RELAY_REKEY})
+    before = tunnel_get()
+    rekeyed = relay_log_holds(mark, f"kex: algorithm: {kex}", 3)
+    after = tunnel_get()
+    results.append(
+        (
+            "the server starts two more key exchanges in the session, the program answers each, and GET / gives the "
+            "page before and after them (RFC 4253 sec 9)",
+            rekeyed and before == TUNNEL_PAGE and after == TUNNEL_PAGE,
+        )
+    )
+
+    mark = len(RELAY.log())
+    RELAY.restart(kex, {"AllowTcpForwarding": "no"})
+    redialed = relay_log_holds(mark, "Accepted publickey", 2)
+    mark = len(RELAY.log())
+    RELAY.restart(kex)
+    page = tunnel_get()
+    results.append(
+        (
+            "a server that refuses the tcpip-forward request ends the tunnel, the program dials again, and GET / gives "
+            "the page when the server allows the forward (RFC 4254 sec 7.1)",
+            redialed and page == TUNNEL_PAGE,
+        )
+    )
+
+    no_keys = RELAY_DIR / "no_keys"
+    no_keys.write_text("")
+    mark = len(RELAY.log())
+    RELAY.restart(kex, {"AuthorizedKeysFile": str(no_keys)})
+    dialed = relay_log_holds(mark, f"Connection from {ADDRESS}", 2)
+    accepted = "Accepted publickey" in RELAY.log()[mark:]
+    RELAY.restart(kex)
+    page = tunnel_get()
+    results.append(
+        (
+            "a server that refuses the key of the program ends the attempt, the program dials again, and GET / gives "
+            "the page when the server takes the key (RFC 4252 sec 7)",
+            dialed and not accepted and page == TUNNEL_PAGE,
+        )
+    )
     return results
 
 
