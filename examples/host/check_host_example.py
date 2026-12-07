@@ -405,10 +405,14 @@ def signer_request(path, body=None):
 
 
 def openssl_verifies(key_der, message, signature):
-    """Whether openssl pkeyutl verifies the signature file over the message file under the SubjectPublicKeyInfo DER."""
-    command = ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(key_der), "-keyform", "DER", "-rawin"]
-    run = subprocess.run([*command, "-in", str(message), "-sigfile", str(signature)], capture_output=True, text=True)
-    return run.returncode == 0 and "Signature Verified Successfully" in run.stdout
+    """Whether openssl dgst verifies the signature file over the message file under the SubjectPublicKeyInfo DER.
+
+    For ML-DSA and SLH-DSA, openssl dgst with no digest checks the pure form. The pkeyutl -rawin command checks the
+    same form, but it cannot read a message of 0 octets.
+    """
+    command = ["openssl", "dgst", "-verify", str(key_der), "-keyform", "DER", "-signature", str(signature)]
+    run = subprocess.run([*command, str(message)], capture_output=True, text=True)
+    return run.returncode == 0 and "Verified OK" in run.stdout
 
 
 def check_post_quantum_signer():
