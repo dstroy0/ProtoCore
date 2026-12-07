@@ -58,7 +58,7 @@ curl -s --data-binary @firmware.bin http://<ip>/tpm/sign -o firmware.sig
 openssl genpkey -algorithm ML-DSA-65 -out any.pem
 openssl pkey -in any.pem -pubout -outform DER | head -c 22 > tpm.der
 cat tpm.pk >> tpm.der
-openssl pkeyutl -verify -pubin -inkey tpm.der -keyform DER -rawin -in firmware.bin -sigfile firmware.sig
+openssl dgst -verify tpm.der -keyform DER -signature firmware.sig firmware.bin
 ```
 
 The host twin of this sketch is [`examples/host/TpmSigner`](../../host/TpmSigner/main.c). It builds the same

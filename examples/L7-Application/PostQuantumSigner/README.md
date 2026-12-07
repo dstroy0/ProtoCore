@@ -1,7 +1,7 @@
 # PostQuantumSigner - a signature service with ML-DSA and SLH-DSA
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_PQC_SIG`, `BODY_BUF_SIZE`, `RX_BUF_SIZE`,
-`MAX_CONNS`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_PQC_SIG`, `PROTOCORE_ENABLE_RNG`,
+`BODY_BUF_SIZE`, `RX_BUF_SIZE`, `MAX_CONNS`
 
 ## What this example teaches
 
@@ -29,7 +29,8 @@ Each signature has the pure form and an empty context. Each one also mixes fresh
 private key (FIPS 204 sec 3.4, FIPS 205 sec 10.2). A verify body too short for a key and a signature
 gets 400.
 
-**Keys that stay.** At the first boot the sketch draws 80 bytes of seed and puts them in NVS. Each later
+**Keys that stay.** At the first boot the sketch draws 80 bytes of seed from the generator of the library,
+and puts them in NVS. No module of PQC_SIG uses the generator, and so the sketch sets `PROTOCORE_ENABLE_RNG`. Each later
 boot reads the same seeds, and makes the same two key pairs. The seeds sit in a cell of the secure
 pool, and the release of that cell sets each byte to zero.
 
@@ -48,7 +49,7 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PQC_SIG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PQC_SIG=1 -DPROTOCORE_ENABLE_RNG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1" \
   --lib="." examples/L7-Application/PostQuantumSigner/PostQuantumSigner.ino \
   examples/L7-Application/PostQuantumSigner/pq_signer.c examples/L7-Application/PostQuantumSigner/pq_signer.h
 ```
@@ -63,7 +64,7 @@ curl -s --data-binary @firmware.bin http://<ip>/mldsa/sign -o firmware.sig
 openssl genpkey -algorithm ML-DSA-65 -out any.pem
 openssl pkey -in any.pem -pubout -outform DER | head -c 22 > mldsa.der
 cat mldsa.pk >> mldsa.der
-openssl pkeyutl -verify -pubin -inkey mldsa.der -keyform DER -rawin -in firmware.bin -sigfile firmware.sig
+openssl dgst -verify mldsa.der -keyform DER -signature firmware.sig firmware.bin
 ```
 
 The other direction: sign with OpenSSL, then ask the board to verify.
