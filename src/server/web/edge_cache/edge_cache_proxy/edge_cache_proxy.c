@@ -579,18 +579,11 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
-        // Clamp every digit so the accumulator stays at or below INT32_MAX and the next multiply-add
-        // stays inside int64_t however many digits the origin sent.
-        int64_t a = 0;
-        for (const char *p = v; *p >= '0' && *p <= '9'; p++)
-        {
-            a = a * 10 + (*p - '0');
-            if (a > INT32_MAX)
-            {
-                a = INT32_MAX;
-            }
-        }
-        age = (int32_t)a;
+        EdgeCacheV.age_seconds_args.s = v;
+        EdgeCacheV.age_seconds_args.cap = sizeof(v);
+        EdgeCache.age_seconds(work);
+        // Explicit cast keeps the value, which age_seconds clamps at INT32_MAX, in the int32_t of the age
+        age = (int32_t)EdgeCacheV.secs;
     }
     EdgeCacheV.entry_set_freshness_args.e = e;
     EdgeCacheV.entry_set_freshness_args.cc = cc;
@@ -1177,29 +1170,6 @@ static embed_bool edge_cache_poll(uint8_t slot)
 // --- PROTO_MESH server side: answer the query of a sibling from the LOCAL cache only (one hop, never recurses to
 //     this node's own origin or peers. Thus the fleet cannot loop) -------------------------------------------
 
-// Case-insensitive compare of the first @p n bytes (header names).
-static embed_bool mesh_name_eq(const char *a, const char *b, size_t n)
-{
-    for (size_t i = 0; i < n; i++)
-    {
-        char ca = a[i];
-        char cb = b[i];
-        if (ca >= 'A' && ca <= 'Z')
-        {
-            ca = (char)(ca - 'A' + 'a');
-        }
-        if (cb >= 'A' && cb <= 'Z')
-        {
-            cb = (char)(cb - 'A' + 'a');
-        }
-        if (ca != cb)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return EMBED_TRUE;
-}
-
 // EdgeHdrLookup over a request-header snapshot blob (`name RS value US ...`); ctx is a MeshLookupCtx. The returned
 // pointer is valid until the next call. edge_vary_serialize copies each value before the next lookup.
 typedef struct
@@ -1232,7 +1202,9 @@ static const char *mesh_hdr_lookup(void *ctx, const char *name)
         {
             break;
         }
-        if ((size_t)(rs - p) == nl && mesh_name_eq(p, name, nl))
+        // The name ends at the RS, and the RS is readable. Thus each side holds nl + 1 readable bytes.
+        if ((size_t)(rs - p) == nl && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .cap = nl + 1u,
+                                                 .other = name, .other_cap = nl + 1u, .ci = EMBED_TRUE))
         {
             size_t vl = (size_t)(us - (rs + 1));
             if (vl >= sizeof(lc->valbuf))

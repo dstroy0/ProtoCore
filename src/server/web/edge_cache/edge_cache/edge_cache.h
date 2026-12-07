@@ -6,8 +6,9 @@
  * @brief CDN edge-cache tier - pure engine (PROTOCORE_ENABLE_EDGE_CACHE).
  *
  * The caching reverse-proxy edge that network_drivers/presentation/http/httpcache is the origin-side groundwork for.
- * This header is the pure, host-testable core: the response header-field access and HTTP-date math that httpcache
- * lacks, RFC 9111 freshness (lifetime + age), and the deterministic cache key + SHA-256 digest + `Vary` secondary key.
+ * This header is the pure core, and a host test can run it. It gives the response header-field access and the
+ * HTTP-date math that httpcache does not have. It gives RFC 9111 freshness (lifetime + age), the deterministic cache
+ * key, its SHA-256 digest, and the `Vary` secondary key.
  * No sockets, no PC, no heap - the socket glue (edge_cache_proxy) and the L2 SD tier (edge_cache_sd) layer on top.
  *
  * @author  Douglas Quigg (dstroy0)
@@ -77,11 +78,11 @@ typedef struct EdgeCacheStats
 } EdgeCacheStats;
 
 /**
- * @brief Write-back hook fired with the LRU victim just before ::edge_store_alloc recycles its slot.
+ * @brief Write-back hook that gets the LRU victim just before ::edge_store_alloc uses its entry again.
  *
- * Lets the L2 SD tier (edge_cache_sd) spill an evicted entry to persistent storage without the pure
- * engine ever depending on dbm: the glue installs the callback, the engine only calls it. @p victim is
- * still fully populated (not yet unlinked). Transient passthrough entries (empty key) are not offered.
+ * The L2 SD tier (edge_cache_sd) writes an evicted entry to persistent storage through it. The pure engine has no
+ * link to dbm. The glue installs the callback, and the engine only calls it. @p victim still holds all its content,
+ * and the store has not unlinked it. The hook does not get a transient passthrough entry, which has an empty key.
  */
 typedef void (*EdgeEvictFn)(void *ctx, const EdgeEntry *victim);
 
@@ -181,7 +182,7 @@ typedef struct
 /** @brief What vary_serialize takes: vary_header, lookup, ctx, out, ... */
 typedef struct
 {
-    const char *vary_header;
+    const char *vary_header; ///< the Vary field names, with a terminator in the first PROTOCORE_EDGE_VARY_MAX bytes
     EdgeHdrLookup lookup;
     void *ctx;
     char *out;
@@ -282,7 +283,7 @@ typedef struct
     int status;
     const char *method;
     const struct protocore_cache_control *cc;
-    const char *vary_header;
+    const char *vary_header; ///< the Vary field names, with a terminator in the first PROTOCORE_EDGE_VARY_MAX bytes
     size_t body_len;
 } EdgeCacheIsStoreableArgs;
 
@@ -304,11 +305,18 @@ typedef struct
     uint32_t now_ms;
 } EdgeCacheApply304Args;
 
+/** @brief What age_seconds takes: s, cap. */
+typedef struct
+{
+    const char *s; ///< the value of an Age field, with a terminator inside cap
+    size_t cap;    ///< the bytes readable at s
+} EdgeCacheAgeSecondsArgs;
+
 /**
  * @brief CDN edge-cache tier - pure engine (PROTOCORE_ENABLE_EDGE_CACHE). The caching reverse-proxy edge that ...
  *
- * A caller sets the members a call takes, invokes it through ::EdgeCache with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::EdgeCache with the bytes it runs out of. Then
+ * it reads the outcome off the same handle.
  *
  * @code{.c}
  *   EdgeCache.header_value_args.hdrs = ...;
@@ -368,6 +376,8 @@ typedef struct
  *                                             what build_conditional takes: e, out, cap
  * @var EdgeCacheVars::apply_304_args
  *                                     what apply_304 takes: e, new_hdrs, hdr_len,
+ * @var EdgeCacheVars::age_seconds_args
+ *                                       what age_seconds takes: s, cap
  * @var EdgeCacheVars::ok
  *                         a call's true/false outcome
  * @var EdgeCacheVars::epoch
@@ -375,7 +385,7 @@ typedef struct
  * @var EdgeCacheVars::secs
  *                           what a call reports
  * @var EdgeCacheVars::n
- *                        the key length (excluding NUL), or 0 if it would overflow out_cap ...
+ *                        the key length, with no NUL, or 0 if it would overflow out_cap ...
  * @var EdgeCacheVars::entry
  *                            the entry, or nullptr on a miss. Freshness is the caller's decision ...
  * @var EdgeCacheVars::count
@@ -391,9 +401,9 @@ typedef struct
  * @var EdgeCacheNs::initial_age
  *                                corrected initial age at store time (RFC 9111 sec 4.2.3)
  * @var EdgeCacheNs::current_age
- *                                current age = initial_age + resident time, taken from the monotonic ...
+ *                                current age = initial_age + resident time, from the monotonic ...
  * @var EdgeCacheNs::is_fresh_at
- *                                fresh iff a lifetime is known (>= 0) and the current age has not ...
+ *                                fresh iff the lifetime is 0 or more and the current age has not ...
  * @var EdgeCacheNs::key_canon
  *                              build the canonical cache key `METHOD "\n" host "\n" path [ "\n" query ]` (host
  *                              lowercased)
@@ -404,7 +414,7 @@ typedef struct
  * @var EdgeCacheNs::store_init
  *                               reset a store to empty
  * @var EdgeCacheNs::store_alloc
- *                                reserve a slot for canon / vary_key, evicting the LRU entry if the ...
+ *                                reserve an entry for canon / vary_key, and evict the LRU entry if the ...
  * @var EdgeCacheNs::store_lookup
  *                                 find the entry for canon whose stored Vary values equal vary_key; ...
  * @var EdgeCacheNs::store_find
@@ -423,13 +433,16 @@ typedef struct
  * @var EdgeCacheNs::store_purge_prefix
  *                                       purge every entry whose request path begins with prefix. count ...
  * @var EdgeCacheNs::store_free_entry
- *                                     unlink e and free its slot (no stat bump). Used to release a ...
+ *                                     unlink e and free its entry (no stat bump). A caller releases a ...
  * @var EdgeCacheNs::is_storeable
- *                                 may a response be stored? GET + 200 + not no-store/private + not ...
+ *                                 may the cache store a response? GET + 200 + not no-store/private + not ...
  * @var EdgeCacheNs::build_conditional
- *                                      build the conditional-request header lines for revalidating e ...
+ *                                      build the conditional-request header lines that revalidate e ...
  * @var EdgeCacheNs::apply_304
  *                              apply an origin `304 Not Modified` to a stored entry: recompute its ...
+ * @var EdgeCacheNs::age_seconds
+ *                                the delta-seconds of an Age field in EdgeCacheV.secs, and EdgeCacheV.ok false when no
+ *                                digit opens it. A value past INT32_MAX gives INT32_MAX (RFC 9111 sec 1.2.2).
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -460,6 +473,7 @@ typedef struct
     EdgeCacheIsStoreableArgs is_storeable_args;
     EdgeCacheBuildConditionalArgs build_conditional_args;
     EdgeCacheApply304Args apply_304_args;
+    EdgeCacheAgeSecondsArgs age_seconds_args;
     embed_bool ok;
     int64_t epoch;
     long secs;
@@ -498,6 +512,7 @@ typedef struct
     void (*const is_storeable)(const uint8_t *work);
     void (*const build_conditional)(const uint8_t *work);
     void (*const apply_304)(const uint8_t *work);
+    void (*const age_seconds)(const uint8_t *work);
 } EdgeCacheNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -526,6 +541,7 @@ void protocore_edge_cache_store_free_entry(const uint8_t *work);
 void protocore_edge_cache_is_storeable(const uint8_t *work);
 void protocore_edge_cache_build_conditional(const uint8_t *work);
 void protocore_edge_cache_apply_304(const uint8_t *work);
+void protocore_edge_cache_age_seconds(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `EdgeCache.header_value(work)` resolves to a named
@@ -556,6 +572,7 @@ static const EdgeCacheNs EdgeCache __attribute__((unused)) = {
     .is_storeable = protocore_edge_cache_is_storeable,
     .build_conditional = protocore_edge_cache_build_conditional,
     .apply_304 = protocore_edge_cache_apply_304,
+    .age_seconds = protocore_edge_cache_age_seconds,
 };
 
 EMBED_END_DECLS
