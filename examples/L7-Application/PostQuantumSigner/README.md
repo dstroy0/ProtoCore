@@ -49,7 +49,8 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
   --project-option="build_flags=-DPROTOCORE_ENABLE_PQC_SIG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1" \
-  --lib="." examples/L7-Application/PostQuantumSigner/PostQuantumSigner.ino
+  --lib="." examples/L7-Application/PostQuantumSigner/PostQuantumSigner.ino \
+  examples/L7-Application/PostQuantumSigner/pq_signer.c examples/L7-Application/PostQuantumSigner/pq_signer.h
 ```
 
 Then sign a file with the board, and verify the signature with OpenSSL 3.5 or later. OpenSSL reads a
