@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-07 18:53:03
-**Command:** `harness.py run` over 417 native envs
-**Result:** ✅ 7334 passed, 0 failed - 5543s
+**Generated:** 2026-12-07 21:00:29
+**Command:** `harness.py run` over 418 native envs
+**Result:** ✅ 7345 passed, 0 failed - 2969s
 
 ---
 
@@ -416,6 +416,7 @@
 | test_tls_seam           | native_tls_seam             |    21 |   ✅   |        - |
 | test_totp               | native_security_totp        |    18 |   ✅   |        - |
 | test_trace_capture      | native_trace_capture        |    11 |   ✅   |        - |
+| test_tpm                | native_tpm                  |    11 |   ✅   |        - |
 | test_transport          | native_transport            |    85 |   ✅   |        - |
 | test_concurrency        | native_tsan                 |     2 |   ✅   |        - |
 | test_ubx                | native_ubx_codec            |    18 |   ✅   |        - |
@@ -11961,6 +11962,29 @@
 |   9 | `test_a_capture_with_no_post_trigger_never_completes`       |   ✅   |                                     |
 |  10 | `test_the_sink_gets_the_context_it_was_armed_with`          |   ✅   |                                     |
 |  11 | `test_a_stats_read_with_no_destination_is_refused`          |   ✅   |                                     |
+
+</details>
+
+---
+
+## test_tpm - native_tpm - ✅ 11 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                         | Status | Description |
+| --: | :------------------------------------------- | :----: | :---------- |
+|   1 | `test_spi_signs_a_message_in_parts`          |   ✅   |             |
+|   2 | `test_spi_wait_states_and_a_short_burst`     |   ✅   |             |
+|   3 | `test_i2c_signs_a_message_in_parts`          |   ✅   |             |
+|   4 | `test_the_same_template_gives_the_same_key`  |   ✅   |             |
+|   5 | `test_startup_and_a_command_before_it`       |   ✅   |             |
+|   6 | `test_a_sequence_ends_only_with_its_own_key` |   ✅   |             |
+|   7 | `test_a_refusal_gives_its_code`              |   ✅   |             |
+|   8 | `test_a_bus_fault_in_a_command`              |   ✅   |             |
+|   9 | `test_no_tpm_on_the_bus`                     |   ✅   |             |
+|  10 | `test_bad_arguments_move_nothing`            |   ✅   |             |
+|  11 | `test_a_public_key_too_long_for_the_buffer`  |   ✅   |             |
 
 </details>
 
