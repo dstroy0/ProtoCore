@@ -205,7 +205,6 @@ src/network_drivers/application/smb/ntlm/ntlm.c	11
 src/network_drivers/application/smb/ntlm/ntlm.h	3
 src/network_drivers/application/smb/ntlmssp/ntlmssp.c	3
 src/network_drivers/application/smb/ntlmssp/ntlmssp.h	7
-src/network_drivers/application/smb/smb2/smb2.c	21
 src/network_drivers/application/smb/smb2/smb2.h	16
 src/network_drivers/application/smb/smb_client/smb_client.h	16
 src/network_drivers/application/smb/spnego/spnego.c	1
@@ -1235,7 +1234,6 @@ test/unit/src/network_drivers/application/scp/test_scp/test_scp.c	28
 test/unit/src/network_drivers/application/scp/test_ssh_scp/test_ssh_scp.c	15
 test/unit/src/network_drivers/application/smb/test_ntlmssp/test_ntlmssp.c	18
 test/unit/src/network_drivers/application/smb/test_pentest/test_pentest.c	20
-test/unit/src/network_drivers/application/smb/test_smb2/test_smb2.c	23
 test/unit/src/network_drivers/application/smb/test_spnego/test_spnego.c	18
 test/unit/src/network_drivers/datalink/promisc/test_promisc/test_promisc.c	23
 test/unit/src/network_drivers/datalink/roaming/test_roaming/test_roaming.c	27
