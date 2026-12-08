@@ -1,10 +1,9 @@
 ##
 # @file decorate_changelog.py
 # @brief Parses docs/CHANGELOG.md and wraps release version sections in collapsible detail cards.
-# @details This script is run as part of the changelog generation pipeline to make release history collapsible,
-#          maintaining a compact and navigable file.
+# @details The changelog pipeline runs this script. It makes the release history collapsible. Thus the file
+#          stays compact and easy to navigate.
 # @author Douglas Quigg (dstroy0, dquigg123@gmail.com)
-# @date June 2026
 #
 
 import os
@@ -12,7 +11,6 @@ import re
 import sys
 from tools.ci_tooling.lib import doc_region as dr
 
-# Calculate project root dynamically (two levels up from docs/utilities)
 PROJECT_ROOT = dr.repo_root(__file__)
 changelog_path = os.path.join(PROJECT_ROOT, "docs", "CHANGELOG.md")
 
@@ -21,7 +19,7 @@ changelog_path = os.path.join(PROJECT_ROOT, "docs", "CHANGELOG.md")
 # @brief Find all sections matching a heading and wrap their body text in a collapsible details element.
 # @param content The raw text content of the markdown file.
 # @param heading_regex The regular expression used to locate section headers.
-# @param next_heading_regex The regular expression indicating the start of the next section.
+# @param next_heading_regex The regular expression that finds the start of the next section.
 # @param summary_text_builder A lambda/callback to construct the text of the details <summary> element.
 # @return The updated markdown content with wrapped sections.
 #
@@ -43,7 +41,7 @@ def wrap_all_between(content, heading_regex, next_heading_regex, summary_text_bu
 
         body = content[start_idx:end_idx].strip()
 
-        # Avoid double-wrapping the section
+        # A section that already has a details element stays as it is.
         if "<details>" in body:
             continue
 
@@ -66,13 +64,11 @@ SPACE_RUN = re.compile(r"\s*")
 def headings_to_html(text):
     """Each Markdown heading line of text as an HTML heading.
 
-    The space after the heading text goes too, and so do the blank lines after it, up to the newline that ends the
-    last of them. At the end of the text, all of the space goes.
+    The space after the heading text goes too. The blank lines after it go, up to the newline that ends the last
+    of them. At the end of the text, all of the space goes.
     """
     out, at = [], 0
-    for h in HEADING.finditer(text, at):
-        if h.start() < at:
-            continue
+    for h in HEADING.finditer(text):
         out.append(text[at : h.start()])
         out.append("<h%d>%s</h%d>" % (len(h.group(1)), h.group(2), len(h.group(1))))
         end = SPACE_RUN.match(text, h.end()).end()
@@ -85,10 +81,11 @@ def html_headings_in_details(content):
     return re.sub(r"<details>.*?</details>", lambda m: headings_to_html(m.group(0)), content, flags=re.S)
 
 
-if __name__ == "__main__":
+def main(argv):
+    """Decorate docs/CHANGELOG.md, or with --check report when it is not decorated. Returns the exit code."""
     if not os.path.exists(changelog_path):
         print(f"Error: {changelog_path} not found")
-        sys.exit(1)
+        return 1
 
     with open(changelog_path, "r", encoding="utf-8") as f:
         content = f.read()
@@ -103,13 +100,18 @@ if __name__ == "__main__":
     updated = html_headings_in_details(updated)
 
     # `--check` is the single convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
-    if "--check" in sys.argv[1:]:
+    if "--check" in argv:
         if updated != content:
             print(f"STALE: {changelog_path} is not decorated; rerun decorate_changelog.py", file=sys.stderr)
-            sys.exit(1)
+            return 1
         print(f"{changelog_path}: decoration up to date")
-        sys.exit(0)
+        return 0
 
     with open(changelog_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(updated)
     print(f"Successfully decorated {changelog_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
