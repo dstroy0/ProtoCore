@@ -23,6 +23,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from tools.ci_tooling.generate import gen_examples as examples_mod  # noqa: E402
 from tools.ci_tooling.generate import gen_interop_matrix as interop  # noqa: E402
 from tools.ci_tooling.generate import gen_nav_groups as nav  # noqa: E402
 
@@ -133,9 +134,41 @@ class TheNavGroups(unittest.TestCase):
             self.assertIn("(2-reference.md, 3-how-it-works.md)", text)
 
 
+class TheExamples(unittest.TestCase):
+    def test_the_index(self):
+        where = fresh("examples")
+        examples = os.path.join(where, "examples")
+        for group in examples_mod.GROUPS:
+            os.makedirs(os.path.join(examples, group[0]))
+        write(os.path.join(examples, "Foundation", "Basic", "README.md"), "# Basic\n")
+        write(os.path.join(examples, "Foundation", "notes", "plan.txt"), "x\n")
+        write(os.path.join(examples, "Foundation", "loose.md"), "x\n")
+        write(os.path.join(examples, "L4-Transport", "Cbor", "README.md"), "# Cbor\n")
+        write(os.path.join(examples, "L4-Transport", "alpha", "README.md"), "# alpha\n")
+        doc = os.path.join(where, "EXAMPLES.md")
+        region = examples_mod.REGION
+        write(doc, "ProtoCore ships 1 runnable examples.\n\n%s\n\nold\n\n%s\n" % (region.begin, region.end))
+        with Patched(examples_mod, EXAMPLES_DIR=examples, EXAMPLES_MD=doc):
+            with Patched(sys, argv=["gen", "--check"]):
+                self.assertEqual(1, said(examples_mod.main)[0])
+            with Patched(sys, argv=["gen"]):
+                self.assertEqual(0, said(examples_mod.main)[0])
+            with Patched(sys, argv=["gen", "--check"]):
+                self.assertEqual(0, said(examples_mod.main)[0])
+        with open(doc, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("ProtoCore ships 3 runnable examples.", text)
+        self.assertIn("<details open>\n<summary>CORE · Foundation · 1 examples</summary>", text)
+        self.assertIn("<details>\n<summary>L4 · Transport · 2 examples</summary>", text)
+        self.assertIn('- @subpage md_examples_2L4-Transport_2alpha_2README "alpha"', text)
+        self.assertIn('- @subpage md_examples_2L4-Transport_2Cbor_2README "CBOR"', text)
+        self.assertLess(text.index("_2alpha_2"), text.index("_2Cbor_2"))
+        self.assertNotIn("notes", text)
+
+
 class ThePrograms(unittest.TestCase):
     def test_each_generator_runs_as_a_program(self):
-        for module in (interop, nav):
+        for module in (interop, nav, examples_mod):
             with Patched(sys, argv=[module.__file__, "--check"]):
                 with self.assertRaises(SystemExit) as stop:
                     said(runpy.run_path, module.__file__, None, "__main__")

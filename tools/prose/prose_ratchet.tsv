@@ -1423,7 +1423,7 @@ tools/ci_tooling/generate/gen_api_flow.py	1
 tools/ci_tooling/generate/gen_build_opt.py	9
 tools/ci_tooling/generate/gen_configurator.py	18
 tools/ci_tooling/generate/gen_dep_graph.py	20
-tools/ci_tooling/generate/gen_examples.py	17
+tools/ci_tooling/generate/gen_examples.py	6
 tools/ci_tooling/generate/gen_feature_tables.py	23
 tools/ci_tooling/generate/gen_features_page.py	4
 tools/ci_tooling/generate/gen_features_tree.py	10
