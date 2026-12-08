@@ -6,8 +6,8 @@
 Usage: python -m tools.ci_tooling.check.test_check_guards
 
 The guards are check_duplicate_symbols, check_frame_specs, check_module_graph, check_owned_context,
-check_src_banned, check_test_coverage, check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py and
-gen_tools_inventory.py. Each test sets the paths of one guard to its tree, and puts the real paths back after.
+check_src_banned, check_test_coverage, check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py,
+stamp_version.py and gen_tools_inventory.py. Each test sets the paths of one guard to its tree, and puts the real paths back after.
 """
 
 import contextlib
@@ -30,6 +30,7 @@ from tools.ci_tooling.check import check_frame_specs as frame_specs  # noqa: E40
 from tools.ci_tooling.check import check_module_graph as module_graph  # noqa: E402
 from tools.ci_tooling.check import check_owned_context as owned  # noqa: E402
 from tools.ci_tooling.check import check_src_banned as src_banned  # noqa: E402
+from tools.ci_tooling.check import stamp_version as stamp  # noqa: E402
 from tools.ci_tooling.check import check_test_coverage as test_coverage  # noqa: E402
 from tools.ci_tooling.check import check_test_matrix as test_matrix  # noqa: E402
 from tools.ci_tooling.check import check_version_sites as version_sites  # noqa: E402
@@ -560,6 +561,85 @@ class TheSrcBanned(unittest.TestCase):
         write(clean, "char g[4];\nvoid f(void)\n{\n    char a[2];\n}\n")
         status, text = said(src_banned.main, [clean])
         self.assertIn("(1 known ratcheted site(s) remain, 1 fixed)", text)
+
+
+OWNER_LINE = "Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>"
+
+
+class TheStampVersion(unittest.TestCase):
+    def setUp(self):
+        self.where = fresh("stamp_version")
+        self.at = lambda *parts: os.path.join(self.where, *parts)
+        write(self.at(".bumpversion.cfg"), "[bumpversion]\ncurrent_version = 9.9.9\n")
+        write(self.at(".gitmodules"), '[submodule "include/sub"]\n\tpath = include/sub\n')
+        write(self.at("src", "a.c"), "// %s\nint a;\n" % OWNER_LINE)
+        write(self.at("src", "b.py"), "#!/usr/bin/env python3\n# ProtoCore v1.0.0 - %s\n" % OWNER_LINE)
+        write(self.at("src", "c.md"), "<!-- ProtoCore v9.9.9 - %s -->\n" % OWNER_LINE)
+        write(self.at("src", "gen.c"), "// DO NOT EDIT\n// %s\n" % OWNER_LINE)
+        write(self.at("src", "plain.c"), "int plain;\n")
+        write(self.at("src", "late.c"), "\n" * 12 + 'char *s = "%s";\n' % OWNER_LINE)
+        write(self.at("src", "obj.o"), "// %s\n" % OWNER_LINE)
+        write(self.at("src", "build", "out.c"), "// %s\n" % OWNER_LINE)
+        write(self.at("include", "sub", "s.c"), "// %s\n" % OWNER_LINE)
+        write(self.at("tools", "prose", "ste_check.py"), "# %s\n" % OWNER_LINE)
+        self.patch = Patched(stamp, ROOT=self.where, CFG=self.at(".bumpversion.cfg"))
+        self.patch.__enter__()
+
+    def tearDown(self):
+        self.patch.__exit__()
+
+    def run_main(self, *argv):
+        with Patched(sys, argv=["stamp_version", *argv]):
+            return said(stamp.main)
+
+    def test_the_pieces(self):
+        self.assertEqual("9.9.9", stamp.current_version())
+        self.assertEqual("// ProtoCore v9.9.9 - " + OWNER_LINE, stamp.copyright_line())
+        self.assertEqual("# ProtoCore v1.2.3 - " + OWNER_LINE, stamp.copyright_line("# ", "1.2.3"))
+        self.assertEqual(("unowned", -1, ""), stamp.classify(self.at("src")))
+        self.assertEqual("owned", stamp.classify(self.at("src", "b.py"))[:2][0])
+        self.assertEqual(1, stamp.classify(self.at("src", "b.py"))[1])
+        self.assertEqual("generated", stamp.classify(self.at("src", "gen.c"))[0])
+        self.assertEqual("unowned", stamp.classify(self.at("src", "plain.c"))[0])
+        self.assertEqual("unowned", stamp.classify(self.at("src", "late.c"))[0])
+        self.assertIsNone(stamp.stamp_text("no owner here", 0, "9.9.9"))
+        self.assertEqual(
+            ["src/a.c", "src/b.py", "src/c.md", "src/gen.c", "src/late.c", "src/plain.c"],
+            sorted(stamp.rel(path) for path in stamp.walk()),
+        )
+        os.remove(self.at(".gitmodules"))
+        self.assertEqual(set(), stamp.submodule_dirs())
+
+    def test_the_modes(self):
+        status, text = self.run_main("--list")
+        self.assertEqual(0, status)
+        self.assertIn("version 9.9.9\nin scope (owned source): 3\n", text)
+        self.assertIn("generated, stamped by their generator: 1\n  src/gen.c\n", text)
+        status, text = self.run_main("--check")
+        self.assertEqual(1, status)
+        self.assertIn("files missing a version stamp (1):\n  src/a.c\n", text)
+        self.assertNotIn("more", text)
+        status, text = self.run_main("--write")
+        self.assertEqual(0, status)
+        self.assertIn("stamped 2 file(s) at v9.9.9 (1 already current, 1 generated skipped)", text)
+        with open(self.at("src", "b.py"), encoding="utf-8") as handle:
+            self.assertEqual("# ProtoCore v9.9.9 - " + OWNER_LINE, handle.read().split("\n")[1])
+        self.assertEqual((0, "all 3 in-scope files carry a version stamp.\n"), self.run_main("--check"))
+        self.assertEqual((0, ""), self.run_main("--check", "-q"))
+        self.assertEqual((0, ""), self.run_main("--write", "-q", self.at("src", "a.c")))
+
+    def test_many_files_without_a_stamp(self):
+        for number in range(42):
+            write(self.at("src", "many", "f%02d.c" % number), "// %s\n" % OWNER_LINE)
+        status, text = self.run_main("--check")
+        self.assertEqual(1, status)
+        self.assertIn("files missing a version stamp (43):", text)
+        self.assertIn("  ... and 3 more", text)
+
+    def test_the_script(self):
+        script = os.path.join(ROOT, "tools", "ci_tooling", "check", "stamp_version.py")
+        done = subprocess.run([sys.executable, script, "--check", "-q"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
 
 
 class ThePrograms(unittest.TestCase):
