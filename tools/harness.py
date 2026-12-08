@@ -539,7 +539,7 @@ CRYPTO = {
     ),
     "ed25519": tool_entry(
         "tools/crypto/gen_ed25519_comb.py",
-        "ed25519",
+        "ed25519 [--check]",
         "Generates AND verifies the fixed-base comb table for the Ed25519 fe layer against an "
         "affine reference. Python is the oracle before any C is written.",
     ),

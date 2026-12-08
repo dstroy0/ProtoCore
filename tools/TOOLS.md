@@ -233,7 +233,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `acvp_vectors.py`            | W | `--offline`                                 | curl          |
 | `curate_crypto_vectors.py`   | W |                                             | git, openssl  |
 | `gen_crypto_vectors.py`      | W |                                             |               |
-| `gen_ed25519_comb.py`        | W |                                             |               |
+| `gen_ed25519_comb.py`        | W | `--check`                                   |               |
 | `gen_hkdf_sha384_vectors.py` | W | `--check`                                   | openssl       |
 | `gen_mlkem_kat.py`           | W | `--check`                                   |               |
 | `gen_rsa_pss_vectors.py`     | W |                                             | openssl       |

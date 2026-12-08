@@ -2,7 +2,8 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Tests for gen_tls_record_kat and gen_mlkem_kat, the generators of the TLS record and ML-KEM known-answer vectors.
+# Tests for gen_tls_record_kat, gen_mlkem_kat and gen_ed25519_comb: the generators of the TLS record and ML-KEM
+# known-answer vectors, and of the Ed25519 comb table.
 #
 #   Usage:  python tools/crypto/test_kat_generators.py
 #
@@ -22,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 
-from tools.crypto import gen_mlkem_kat, gen_tls_record_kat
+from tools.crypto import gen_ed25519_comb, gen_mlkem_kat, gen_tls_record_kat
 
 WORK = os.path.join(ROOT, "build", "test_kat_generators")
 HAVE_KYBER = importlib.util.find_spec("kyber_py") is not None
@@ -240,6 +241,66 @@ class TheMlKemVector(unittest.TestCase):
     @unittest.skipUnless(HAVE_KYBER, "kyber-py is not installed")
     def test_the_script_checks_the_tree(self):
         status, text = run_as_main(gen_mlkem_kat.__file__, "--check")
+        self.assertEqual(0, status, text)
+
+
+class TheEd25519Comb(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.table = gen_ed25519_comb.build_table()
+
+    def test_the_base_point_is_that_of_rfc8032(self):
+        x, y = gen_ed25519_comb.BASE
+        self.assertEqual(0x8F25D51A, x & 0xFFFFFFFF)
+        self.assertEqual(0x66666658, y & 0xFFFFFFFF)
+        self.assertTrue(gen_ed25519_comb.on_curve(gen_ed25519_comb.BASE))
+        self.assertFalse(gen_ed25519_comb.on_curve((1, 2)))
+
+    def test_recover_x_gives_the_even_root(self):
+        for k in range(1, 12):
+            x, y = gen_ed25519_comb.aff_mul(k, gen_ed25519_comb.BASE)
+            even = x if x % 2 == 0 else gen_ed25519_comb.P - x
+            self.assertEqual(even, gen_ed25519_comb.recover_x(y))
+
+    def test_the_neutral_element_adds_nothing(self):
+        base = gen_ed25519_comb.BASE
+        self.assertEqual(base, gen_ed25519_comb.aff_add(None, base))
+        self.assertEqual(base, gen_ed25519_comb.aff_add(base, None))
+        self.assertIsNone(gen_ed25519_comb.aff_mul(0, base))
+
+    def test_the_digits_give_back_the_scalar(self):
+        for scalar in gen_ed25519_comb.scalars(20, 1):
+            digits = gen_ed25519_comb.recode(scalar.to_bytes(32, "little"))
+            self.assertTrue(all(-8 <= digit <= 8 for digit in digits))
+            self.assertEqual(scalar, sum(digit * 16**i for i, digit in enumerate(digits)))
+
+    def test_a_negative_digit_takes_the_negated_point(self):
+        x, y = self.table[0][2]
+        self.assertIsNone(gen_ed25519_comb.comb_lookup(self.table, 0, 0))
+        self.assertEqual((x, y), gen_ed25519_comb.comb_lookup(self.table, 3, 0))
+        self.assertEqual(((-x) % gen_ed25519_comb.P, y), gen_ed25519_comb.comb_lookup(self.table, -3, 0))
+
+    def test_the_comb_agrees_and_a_wrong_entry_fails(self):
+        gen_ed25519_comb.verify(self.table, 12, 7)
+        wrong = [list(row) for row in self.table]
+        wrong[0][0] = wrong[0][1]
+        with self.assertRaisesRegex(AssertionError, "comb mismatch"):
+            gen_ed25519_comb.verify(wrong, 12, 7)
+
+    def test_the_header_has_its_gate(self):
+        text = gen_ed25519_comb.render(self.table)
+        self.assertIn("#if PROTOCORE_ENABLE_ED25519\n", text)
+        self.assertIn("static const fe ED_COMB[32][8][3] = {\n", text)
+        self.assertTrue(text.endswith("#endif // PROTOCORE_ED25519_COMB_TABLE_H\n"))
+
+    def test_the_file_and_its_check(self):
+        out = os.path.join(WORK, "ed25519_comb_table.h")
+        main = gen_ed25519_comb.main
+        with patched(gen_ed25519_comb, build_table=lambda: self.table, main=lambda argv: main(argv, 4)):
+            the_file_and_its_check(self, gen_ed25519_comb, out)
+
+    def test_the_script_checks_the_tree(self):
+        status, text = run_as_main(gen_ed25519_comb.__file__, "--check")
         self.assertEqual(0, status, text)
 
 
