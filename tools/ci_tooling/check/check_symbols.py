@@ -135,7 +135,8 @@ def check():
 
     for path in sources():
         rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
-        raw = open(path, encoding="utf-8", errors="replace").read()
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            raw = fh.read()
         text = decomment(raw)
         is_header = rel.endswith(".h")
 
@@ -147,8 +148,8 @@ def check():
             if part and not re.fullmatch(r"[a-z0-9_]+", part):
                 add("dir-name", rel, 1, f"directory is not snake_case: {part}")
 
-        # 3. #pragma once  (no capture group here. Thus offset from the whole match;
-        # m.start(1) would raise IndexError the first time this ever fired)
+        # 3. #pragma once. The pattern has no capture group. Thus the line comes from the
+        # start of the whole match.
         for m in re.finditer(r"^[ \t]*#[ \t]*pragma[ \t]+once", text, re.M):
             add(
                 "pragma-once",
@@ -197,12 +198,7 @@ def check():
             for m in re.finditer(r"^\s*#\s*define\s+([A-Za-z_]\w*)", text, re.M):
                 name = m.group(1)
                 ln = text[: m.start(1)].count("\n") + 1
-                if (
-                    FOREIGN.match(name)
-                    or name.upper() in FOREIGN_NAMES
-                    or name == own_guard
-                    or name.startswith("PROTOCORE_")
-                ):
+                if FOREIGN.match(name) or name.upper() in FOREIGN_NAMES or name == own_guard:
                     continue
                 if not name.startswith("PROTOCORE_"):
                     add("macro-prefix", rel, ln, f"macro {name} lacks the PROTOCORE_ prefix")
