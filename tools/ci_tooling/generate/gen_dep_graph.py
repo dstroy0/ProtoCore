@@ -4,16 +4,16 @@
 """gen_dep_graph.py - build test/dep_graph.json from the CMake build's own dependency records.
 
 Every env target in build/native records, per translation unit, the exact set of headers the
-compiler read. Ninja keeps it in .ninja_deps and prints it with `ninja -t deps`. Thus the graph is
-already there once the tree has been built:
+compiler read. Ninja keeps it in .ninja_deps and prints it with `ninja -t deps`. Thus a built tree
+already holds the graph:
 
     CMakeFiles/native_tcp.dir/.../tcp.c.obj: #deps 74, deps mtime ... (VALID)
         C:/.../src/network_drivers/transport/tcp/tcp.c
         C:/.../src/protocore_config.h
         ...
 
-The object path names the env, the indented lines are its dependencies, and inverting the whole dump
-gives:
+The object path names the env, and the indented lines are its dependencies. The inverse of the
+whole dump is:
 
     { "src/services/iot/coap/coap.h": ["native_coap", "native_coap_observe"], ... }
 
@@ -21,19 +21,20 @@ gives:
 closure contains it, instead of the conservative "any header -> FULL". A file absent from the map -
 a brand-new one, or one no env compiles - still falls back to FULL.
 
-WHY NOT PlatformIO. This used to run `pio run -t compiledb -e <env>` once per env - about 420
-processes - and then `g++ -MM` once per translation unit inside each, to recover dependencies the
-build had already worked out and written down. One `ninja -t deps` reads the same data, needs no
-second toolchain, and cannot disagree with what was actually compiled.
+WHY NOT PlatformIO. The build already holds the dependencies. One `ninja -t deps` reads them. It
+needs no second toolchain, and it always agrees with what the build compiled. A PlatformIO path
+runs a process for each env, and a `g++ -MM` for each translation unit.
 
-WHAT IT NEEDS. A current build/native. Dependencies exist for objects that have been built. Thus an
-env that has never been compiled is absent and not empty, and the tool says which those are
-instead of writing a graph with holes in it.
+WHAT IT NEEDS. A current build/native. Only a built object has dependencies. Thus an env that the
+build did not compile is absent, and not empty. The tool names each such env. It does not write a
+graph with holes in it and say nothing.
 
 Usage:
-    tools/ci_tooling/generate/gen_dep_graph.py                     # every built env -> test/dep_graph.json
-    tools/ci_tooling/generate/gen_dep_graph.py --envs native_coap  # a subset (for validation)
+    tools/ci_tooling/generate/gen_dep_graph.py
+    tools/ci_tooling/generate/gen_dep_graph.py --envs native_coap
     tools/ci_tooling/generate/gen_dep_graph.py --build-dir build/native --out test/dep_graph.json
+
+The first form writes each built env to test/dep_graph.json. The second form takes a subset.
 """
 
 import argparse
@@ -57,20 +58,20 @@ OBJ = re.compile(r"^CMakeFiles[\\/](?P<env>[^\\/]+)\.dir[\\/].*?:\s+#deps\s+\d+"
 def base_env(target):
     """The env a CMake target belongs to.
 
-    An env with more than one test suite becomes one target per suite - native_ssh builds as
-    native_ssh__transport_test_transport and a dozen siblings - but the graph is consumed by
-    `harness.py env select`, which hands what it finds to `harness.py run`, and that takes the env.
-    Emitting the target names would name things no one can run.
+    An env with more than one test suite becomes one target per suite. native_ssh builds as
+    native_ssh__transport_test_transport and more targets of that shape. `harness.py env select`
+    reads the graph, and gives what it finds to `harness.py run`, which takes an env. A target
+    name in the graph names a thing that no command can run.
     """
     return target.split("__", 1)[0]
 
 
 def declared_envs():
-    """Every native env the matrix defines. Thus a missing one can be named.
+    """Every native env the matrix defines. Thus the tool can name an env that has no record.
 
-    From test_matrix.json, not platformio.ini: the ini no longer renders the native envs - CMake
-    builds them - so counting `[env:native_*]` headers there would find none and report that
-    nothing is missing.
+    The list comes from test_matrix.json, and not from platformio.ini. CMake builds the native
+    envs, and the ini does not hold them. A count of `[env:native_*]` headers in the ini finds
+    none, and then reports that each env has a record.
     """
     with open(MATRIX, encoding="utf-8") as fh:
         table = json.load(fh)
@@ -139,8 +140,8 @@ def main():
     else:
         for e in SKIP_ENVS:
             per_env.pop(e, None)
-        # An env that has never been built records nothing. Saying so beats writing a graph that is
-        # silently short of it, because a missing env reads as "nothing depends on that file".
+        # An env that the build did not compile records nothing. The tool names each such env. An
+        # env that is not in the graph reads as "nothing depends on that file".
         missing = [e for e in declared_envs() if e not in per_env]
         if missing:
             print(
