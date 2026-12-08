@@ -3,28 +3,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Primitives for writing generated regions into tracked documents.
 
-Eleven generators had each reimplemented the same four steps: find the repo root,
-locate a marked region, replace it, and support --check. The reimplementations did
-not agree, and the disagreements were the bugs:
+Each generator does the same four steps here: find the repo root, find a marked
+region, replace it, and support --check. A generator must not do these steps itself.
 
-* Two incompatible answers to the prettier collision. prettier reformats markdown
-  AFTER a generator runs. Thus a byte comparison in --check reports STALE forever.
-  Three generators solved it by wrapping output in prettier-ignore fences (exact
-  compare, still detects real drift). Three others collapsed whitespace before
-  comparing, which makes --check blind to the drift it exists to catch. Fences win,
-  so that is what `Region` emits.
+* prettier formats markdown after a generator runs. Thus a byte compare in --check
+  can report STALE on each run. `Region` puts its body between prettier-ignore
+  markers. Thus the compare stays exact, and it finds each real change. A compare
+  that collapses whitespace first does not find the changes that --check is for.
 
-* Repo root by counting dirname levels. Nesting a script one directory deeper
-  silently retargets it, which is how an asset generator once aimed above the repo
-  root, and it broke six scripts again during the ci_tooling move. `repo_root()`
-  searches for a marker instead. Thus depth stops mattering.
+* `repo_root()` searches for a marker. It does not count dirname levels. Thus the
+  depth of a script does not change the root that it finds.
 
-* CRLF handling present in nine files and absent in five.
+* `apply` keeps the line endings of the file that it reads, CRLF or LF.
 
-`sub_once` is here for a different lesson: a `str.replace` that matches nothing
-returns the original string. Thus a generator "succeeds" while shipping the stale
-text it meant to fix. That happened to a README tagline. Thus the assertion is the
-primitive, not the convention.
+* A `str.replace` that matches nothing gives back the original string. Then a
+  generator reports success and writes the stale text. `sub_once` and `re_sub_once`
+  stop the run in that case.
 """
 
 import os
@@ -35,17 +29,17 @@ from tools import findroot
 
 
 def repo_root(start=None):
-    """The repo root. Delegates to tools.findroot so there is one implementation; `start` is
-    accepted for the old signature and ignored, since every repo file resolves to the same root."""
+    """The repo root, from tools.findroot. The function ignores `start`, because each file of the
+    repo has the same root. Callers that give a path still work."""
     del start
     return findroot.root()
 
 
 def tool_id(script_path):
-    """Repo-relative path of a generator, for embedding in its own markers.
+    """Repo-relative path of a generator, for its own markers.
 
-    Derived and not hardcoded so a marker cannot outlive a move: the
-    ci_tooling reorg had to rewrite these strings in six documents by hand.
+    The path comes from the file, and not from a fixed string. Thus a marker
+    names the new path after the generator moves.
     """
     return os.path.relpath(os.path.abspath(script_path), repo_root(script_path)).replace(os.sep, "/")
 
@@ -53,8 +47,8 @@ def tool_id(script_path):
 def sub_once(text, old, new, what):
     """Replace exactly once, or fail loudly.
 
-    A no-op replace is indistinguishable from success at the call site, and ships
-    whatever stale content it was meant to replace.
+    At the call site, a replace that does nothing looks the same as a success. It
+    then writes the stale text that it had to replace.
     """
     if old not in text:
         raise SystemExit(f"doc_region: {what}: pattern not found verbatim; refusing to write")
@@ -65,9 +59,9 @@ def re_sub_once(text, pattern, repl, what, flags=0):
     """Regex counterpart of `sub_once`: substitute exactly once, or fail.
 
     Generators often patch a sentence outside their region ("ships N runnable
-    examples"). `re.sub(..., count=1)` returns the text unchanged when the
-    surrounding wording drifts. Thus the number quietly stops being maintained while
-    the generator still reports success.
+    examples"). `re.sub(..., count=1)` returns the text unchanged when the words
+    around the number change. Then the generator does not change the number, and it
+    still reports success.
     """
     new, n = re.subn(pattern, repl, text, count=1, flags=flags)
     if n != 1:
@@ -78,9 +72,9 @@ def re_sub_once(text, pattern, repl, what, flags=0):
 def fenced_code(md, lang=None):
     """Yield (language, code, start_line) for each fenced block in `md`.
 
-    Needed by the checkers that read example READMEs: their annotated-source
-    blocks are hand-rolled on purpose. Thus the code inside them has to be
-    validated where it sits and not regenerated.
+    The checkers that read example READMEs use it. A person writes the
+    annotated-source blocks of those READMEs, and no generator writes them. Thus
+    a checker validates the code where it is, and does not generate it again.
     """
     for m in re.finditer(r"^([ \t]*)```([^\n`]*)\n(.*?)^\1```[ \t]*$", md, re.S | re.M):
         info = m.group(2).strip()
@@ -91,8 +85,8 @@ def fenced_code(md, lang=None):
 class Region:
     """One generated region inside one document.
 
-    The marker text embeds `tool`. Thus the document always names the file that
-    owns the region, and `prettier` is asked to leave the body alone so --check
+    The marker text holds `tool`. Thus the document always names the file that
+    owns the region. The body tells `prettier` not to change it. Thus --check
     can compare bytes.
     """
 
@@ -128,13 +122,14 @@ class Region:
 def apply(doc, bodies, check=False, label=None, transform=None):
     """Write every region of one document, or report staleness.
 
-    `bodies` maps Region -> rendered body. Byte comparison, because the regions
-    are prettier-ignored; CRLF is preserved from the file as read.
+    `bodies` maps Region -> rendered body. The compare is byte for byte, because
+    prettier does not change the regions. The written file keeps the line endings
+    of the file as read.
 
-    `transform` is an optional callable applied to the whole document after the
-    regions are replaced, for the counts and dates that generators maintain in
-    prose OUTSIDE their region. Use `sub_once` / `re_sub_once` inside it so a
-    reworded sentence fails loudly instead of silently going stale.
+    `transform` is an optional callable. It takes the whole document after the
+    regions change. It updates the counts and dates that generators keep in prose
+    OUTSIDE their region. Use `sub_once` / `re_sub_once` inside it. Then a sentence
+    with new words stops the run, and the run does not write a stale number.
     """
     path = doc if os.path.isabs(doc) else os.path.join(repo_root(), doc)
     with open(path, "r", encoding="utf-8", newline="") as fh:
