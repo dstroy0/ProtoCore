@@ -1396,12 +1396,9 @@ test/unit/src/shared/utf8/test_utf8/test_utf8.c	13
 tools/ci_tooling/assets/pack_favicons.sh	1
 tools/ci_tooling/assets/render_diagrams.sh	12
 tools/ci_tooling/assets/svg_tooltips.py	4
-tools/ci_tooling/check/check_comments.py	9
 tools/ci_tooling/check/check_duplicate_symbols.py	12
-tools/ci_tooling/check/check_examples.py	14
 tools/ci_tooling/check/check_frame_specs.py	8
 tools/ci_tooling/check/check_module_graph.py	6
-tools/ci_tooling/check/check_null_ctx.py	6
 tools/ci_tooling/check/check_test_coverage.py	14
 tools/ci_tooling/check/check_test_matrix.py	7
 tools/ci_tooling/check/check_version_sites.py	9

@@ -54,7 +54,8 @@ def sh(*a):
 
 def read(p):
     try:
-        return open(os.path.join(ROOT, p), encoding="utf-8", errors="replace").read()
+        with open(os.path.join(ROOT, p), encoding="utf-8", errors="replace") as fh:
+            return fh.read()
     except OSError:
         return ""
 
