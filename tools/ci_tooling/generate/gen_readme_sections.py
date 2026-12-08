@@ -80,13 +80,15 @@ def config_guards(cfg):
 
 def parse_config():
     """Return (flags, consts): each a list of (name, default, description)."""
-    cfg = "\n".join(open(path, encoding="utf-8").read() for path in (CONFIG_H, SIZING_H))
-    guards = config_guards(cfg)
+    texts = []
+    for path in (CONFIG_H, SIZING_H):
+        with open(path, encoding="utf-8") as fh:
+            texts.append(fh.read())
+    cfg = "\n".join(texts)
     flags, consts = [], []
-    for name, val in guards:
+    for name, val in config_guards(cfg):
         if name in SKIP_CONSTS:
             continue
-        val = (val or "").strip()
         desc = _doc_brief(cfg, name)
         if name.startswith("PROTOCORE_ENABLE_"):
             flags.append((name, val, desc))
@@ -181,7 +183,8 @@ def render_tree():
 
 
 def render_footprint():
-    data = json.load(open(FOOTPRINTS, encoding="utf-8"))
+    with open(FOOTPRINTS, encoding="utf-8") as fh:
+        data = json.load(fh)
     rows = sorted(data.items(), key=lambda kv: kv[1].get("flash_bytes", 0))
     out = [
         "Measured on `esp32dev`, from the example of each feature alone (one feature on, over the base",

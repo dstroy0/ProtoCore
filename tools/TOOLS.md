@@ -172,6 +172,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_budget_and_hardware_generators.py`   | W |                                    |               |
 | `test_example_and_changelog_generators.py` | W |                                    |               |
 | `test_feature_generators.py`               | W |                                    |               |
+| `test_gen_readme_sections.py`              | W |                                    |               |
 | `test_generators.py`                       | W |                                    |               |
 | `test_readme_and_graph_generators.py`      | W |                                    |               |
 
