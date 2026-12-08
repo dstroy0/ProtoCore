@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One entry point for every CI operation. Thus the whole surface is visible in one place.
+"""One entry point for each CI operation. Thus the whole surface is in one place.
 
-  ci.py help [command]        every command's help in one call, or one command's
-  ci.py list                  every operation this runs, grouped
-  ci.py gen [name...]         run generators (default: the workflow's set, in order)
-  ci.py gen --check [name...] assert the tracked files already match (what CI gates on)
-  ci.py check [name...]       run guards (default: the workflow's set)
-  ci.py baseline [name...]    record a ratcheted guard's violations as its new floor
-  ci.py cov <sub>             coverage tooling: run / base / map / plan / dedupe
-  ci.py fmt [--check]         clang-format, Prettier, black and shfmt over the whole tree
-  ci.py sonar <sub>           compile database: merge / accept-style
+```
+    ci.py help [command]        the help of each command in one call, or of one command.
+    ci.py list                  each operation that this runs, in groups.
+    ci.py gen [name...]         run generators (default: the set of the workflow, in order).
+    ci.py gen --check [name...] assert that the tracked files already match (the CI gate).
+    ci.py check [name...]       run guards (default: the set of the workflow).
+    ci.py baseline [name...]    record the violations of a ratcheted guard as its new floor.
+    ci.py cov <sub>             coverage tools: map / plan / dedupe.
+    ci.py fmt [--check]         clang-format, Prettier, black and shfmt over the whole tree.
+    ci.py sonar <sub>           compile database: merge / accept-style.
+```
 
-Each name is dispatched to the module that already implements it, with argv set the way the
-workflow sets it. Thus behavior is identical to invoking the module directly. Adding a module here is
-what makes it discoverable; a tool nobody can find gets written a second time.
+Each name goes to the module that implements it, with argv as the workflow sets it. Thus the
+behavior is the same as a direct run of the module. A module in these tables is easy to find. A
+tool that nobody can find gets a second copy.
 
-Exit code is the first non-zero any step returned, and every step runs even after one fails. Thus a
-single invocation reports the whole picture and not the first thing to break.
+The exit code is the first non-zero code of a step, and each step runs after a failure too. Thus
+one run reports the whole picture, and not only the first failure.
 """
 
 import argparse
@@ -53,9 +55,9 @@ GEN_DEFAULT = [
     "interop_matrix",
 ]
 
-# dep_graph stays out. It is the compiler dependency graph, it takes --build-dir and not
-# --check, and it needs a populated build tree, which the Feature Tables workflow does not have.
-# Checking it belongs to a job that builds.
+# dep_graph stays out. It is the compiler dependency graph, and it takes --build-dir and not
+# --check. It needs a full build tree, and the Feature Tables workflow does not have one. A job
+# that builds checks it.
 
 GEN = {
     "feature_tables": "generate.gen_feature_tables",
@@ -118,9 +120,9 @@ CHECK = {
 # Flags a guard needs to match how the workflow invokes it.
 CHECK_ARGS = {"src_banned": ["--all"], "version_stamps": ["--check"]}
 
-# The ratcheted guards: each records its current violations as a floor and then fails only on new
-# ones. Raising a floor is a deliberate act - it is how a mid-flight conversion keeps its gate
-# useful instead of red on every run - so it is its own command and not a flag on `check`.
+# The ratcheted guards. Each records its current violations as a floor, and then fails only on
+# new ones. A new floor is a deliberate act. It keeps the gate of a conversion in progress useful,
+# and not red on each run. Thus it is a command of its own, and not a flag on `check`.
 BASELINE_ARGS = {
     "owned_context": ["--baseline"],
     "src_banned": ["--all", "--baseline"],
@@ -143,8 +145,8 @@ SONAR = {
     "accept-style": "sonar.accept_style_conflicts",
 }
 
-# Everything Prettier owns. The exclusions live in .prettierignore, which Prettier applies itself,
-# so this glob states the file types and nothing else.
+# Each file type that Prettier owns. Prettier applies the exclusions of .prettierignore itself.
+# Thus this glob states only the file types.
 PRETTIER_GLOB = "**/*.{md,json,yml,yaml,css,html,js,cjs,mjs}"
 
 # The git hooks are shell scripts with no extension. Thus no glob finds them.
@@ -218,19 +220,16 @@ def cmd_list(a):
 
 
 def _subcommands(parser):
-    """{name: subparser} for a parser's one subparser group."""
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            return action.choices
-    return {}
+    """{name: subparser} for the one subparser group of a parser."""
+    return next(a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction))
 
 
 def cmd_help(a):
-    """Every command's own help in one call, or one command's.
+    """The help of each command in one call, or of one command.
 
-    `-h` prints usage one level at a time. Thus reading the whole surface means invoking it once per
-    subcommand. This prints all of it, then the module tables `list` prints. Thus a single call is
-    the whole tool.
+    `-h` prints usage one level at a time. Thus a read of the whole surface needs one run for each
+    subcommand. This prints all of it, and then the module tables of `list`. Thus one call is the
+    whole tool.
     """
     parser = build_parser()
     subs = _subcommands(parser)
@@ -280,14 +279,15 @@ def cmd_sonar(a):
 def submodule_dirs():
     """Absolute paths of every submodule, from .gitmodules.
 
-    A submodule is a separate repository with its own formatting config and its own CI. Formatting
-    one from here cannot become a commit there - it only shows up as a dirty submodule in this
-    repo - so the tree's formatters have no business inside it.
+    A submodule is a separate repository with its own format config and its own CI. A format from
+    here cannot become a commit there. It only shows as a dirty submodule in this repo. Thus the
+    formatters of the tree stay out of it.
     """
     gm = os.path.join(ROOT, ".gitmodules")
     if not os.path.exists(gm):
         return set()
-    text = open(gm, encoding="utf-8").read()
+    with open(gm, encoding="utf-8") as fh:
+        text = fh.read()
     return {os.path.normpath(os.path.join(ROOT, p)) for p in re.findall(r"^[ \t]*path[ \t]*=[ \t]*(\S.*)$", text, re.M)}
 
 
@@ -311,24 +311,16 @@ def source_files():
 
 
 def tracked(*globs):
-    """Files git tracks matching any glob, repo-relative."""
-    out = subprocess.run(["git", "ls-files"] + list(globs), cwd=ROOT, capture_output=True, text=True).stdout
-    return [os.path.relpath(f, ROOT) if os.path.isabs(f) else f for f in out.split()]
+    """The files that git tracks and that match a glob, relative to the repo. git prints each on a line."""
+    return subprocess.run(
+        ["git", "ls-files"] + list(globs), cwd=ROOT, capture_output=True, text=True
+    ).stdout.splitlines()
 
 
 def cmd_fmt(a):
-    """Every formatter the tree has, over every file type it owns, in check or write mode.
+    """Each formatter of the tree, over each file type that it owns, in check or write mode.
 
-    Four languages, four tools, one call:
-
-      clang-format  .c .cpp .h .ino
-      Prettier      .md .json .yml .yaml .css .html .js .cjs .mjs, minus .prettierignore
-      black         .py
-      shfmt         .sh and the git hooks, which are shell with no extension
-
-    .prettierignore carries the exclusions and states why each one is there: the two matrices are
-    spliced and not re-rendered, the ratchet baselines are written by json.dump, and the web
-    assets are embedded into a C blob byte for byte.
+    FMT_HELP gives each tool and its file types.
     """
     rc_all = 0
     cf = shutil.which("clang-format")
@@ -379,8 +371,8 @@ def cmd_fmt(a):
     if not fmt:
         print("skip shfmt (not on PATH: winget install mvdan.shfmt, or go install mvdan.cc/sh/v3/cmd/shfmt@latest)")
     elif sh:
-        # -i 4 is what 17 of the 24 scripts already use; -ci indents case arms, which every case
-        # block in the tree already does. shfmt has no line limit. Thus nothing rewraps.
+        # -i 4 indents by four spaces, and -ci indents the arms of a case. shfmt has no line limit.
+        # Thus nothing wraps again.
         args = ["-i", "4", "-ci"] + (["-d"] if a.check else ["-w"])
         p = subprocess.run([fmt] + args + sh, cwd=ROOT, capture_output=True, text=True)
         # -d prints the diff and exits 1 on any difference. Thus the code is the verdict.
@@ -437,12 +429,12 @@ def build_parser():
     return ap
 
 
-def main():
-    a = build_parser().parse_args()
+def main(argv):
+    a = build_parser().parse_args(argv)
     return a.fn(a)
 
 
 if __name__ == "__main__":
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
