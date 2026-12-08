@@ -1,32 +1,27 @@
 """Take a module that is already a namespace, but reaches its state through an Internal handle, to
 the golden.
 
-The tree has two shapes. The golden (sha256) hands every entry one pointer and computes every
-region as that pointer plus a compile-time offset. The older pimpl hands every entry a
-`struct <X>Internal *ctx` that holds a pointer to the module's storage and a pointer back to the
-namespace. Thus the state is a file-static the entry reaches through two indirections and nothing
-proves any span covers it.
+The tree has two shapes. The golden (sha256) gives each entry one pointer. Each region is that
+pointer plus a compile-time offset. The pimpl gives each entry a `struct <X>Internal *ctx`. That
+handle holds a pointer to the storage of the module and a pointer back to the namespace. Thus the
+state is a file-static that the entry reaches through two indirections, and nothing proves that a
+span covers it.
 
-The transformation, per module:
+The change, for each module:
+  - `struct XStorage { A a; B b; };` and `struct XInternal { XStorage *store; XNs *ns; C c; };`
+    become `typedef struct { A a; B b; C c; } XCtx;`. `X_OFF_CTX`, a static_assert against
+    `X_BORROW` and `X_CTX(w)` come with it.
+  - `static XStorage s_store;` and `static XInternal s_x = {...};` go.
+  - `void (*name)(struct XInternal *ctx);` becomes `void (*const name)(uint8_t *restrict work);`.
+  - `ctx->store->a` becomes `X_CTX(work)->a`, and `ctx->c` becomes `X_CTX(work)->c`.
+  - `ctx->ns->member` becomes `X.member`.
+  - `X.name(X.internal)` becomes `X.name(protocore_x_span())`.
 
-  struct XStorage { A a; B b; };          ->   typedef struct { A a; B b; C c; } XCtx;
-  struct XInternal { XStorage *store;          #define X_OFF_CTX 0u
-                     XNs *ns; C c; };          static_assert(X_OFF_CTX + sizeof(XCtx) <= X_BORROW, ...)
-  static XStorage s_store;                     #define X_CTX(w) ((XCtx *)(void *)((w) + X_OFF_CTX))
-  static XInternal s_x = {...};
-
-  void (*name)(struct XInternal *ctx);    ->   void (*const name)(uint8_t *restrict work);
-  ctx->store->a                           ->   X_CTX(work)->a
-  ctx->c                                  ->   X_CTX(work)->c
-  ctx->ns->member                         ->   X.member
-  X.name(X.internal)                      ->   X.name(protocore_x_span())
-
-The Internal handle's own members are folded into the context: `store` and `ns` are the two
-indirections being removed, and anything else it carried was per-module state living in the wrong
-record.
+The context takes the other members of the Internal handle. The tool removes `store` and `ns`,
+which are the two indirections. Each other member is state of the module, and the context is its
+right record.
 """
 
-import io
 import os
 import re
 
@@ -61,28 +56,27 @@ def _struct_fields(src, name):
 
 def scan(hpath):
     """Read the namespace's shape out of the header."""
-    h = io.open(hpath, encoding="utf-8").read()
+    with open(hpath, encoding="utf-8") as fh:
+        h = fh.read()
     m = re.search(r"^extern\s+(?P<ns>\w+Ns)\s+(?P<obj>\w+)\s*;", h, re.M)
     if not m:
         raise SystemExit("no `extern <X>Ns <X>;` in " + hpath)
     ns, obj = m.group("ns"), m.group("obj")
-    internal = None
     mi = re.search(r"\(\*(?:const\s+)?\w+\)\s*\(\s*struct\s+(\w+Internal)\s*\*", h)
-    if mi:
-        internal = mi.group(1)
-    if internal is None:
+    if not mi:
         raise SystemExit("entries do not take a struct <X>Internal * in " + hpath)
+    internal = mi.group(1)
 
     entries = re.findall(r"\(\*(?:const\s+)?(\w+)\)\s*\(\s*struct\s+%s\s*\*[^)]*\)" % internal, h)
 
-    # The gate is the enable still open where the namespace is declared. Thus the conditionals are
-    # walked with their nesting and not taking the last one seen.
+    # The gate is the enable that is still open at the extern of the namespace. Thus the walk keeps
+    # the depth of each conditional, and it does not take the last one that it sees.
     gate, open_gates = None, []
     for d in re.finditer(r"^#\s*(ifndef|ifdef|if|endif)\b[ \t]*(\w*)", h[: m.start()], re.M):
         kind, name = d.group(1), d.group(2) or None
         if kind in ("if", "ifdef", "ifndef"):
             open_gates.append(name if kind == "if" else None)
-        elif kind == "endif" and open_gates:
+        elif open_gates:
             open_gates.pop()
     for name in open_gates:
         if name and name.startswith("PROTOCORE_ENABLE_"):
@@ -114,9 +108,9 @@ def convert_header(h, spec):
     # the handle member and its forward declaration go with it
     h = re.sub(r"[ \t]*struct\s+%s\s*\*\s*internal\s*;[^\n]*\n" % internal, "", h)
     h = re.sub(r"[^\n]*@var\s+%s::internal[^\n]*\n" % ns, "", h)
-    # The doc block that goes with it is the one DIRECTLY above: `(?!\*/)` stops the optional
-    # prefix crossing a `*/`. Thus it cannot start at the file's own @file block and swallow the
-    # include guard, the gate and every args struct between there and this declaration.
+    # Only the doc block directly above goes with it. `(?!\*/)` stops the optional prefix at a `*/`.
+    # Thus the match cannot start at the @file block of the file. If it did, it would also remove
+    # the include guard, the gate and each args struct before this declaration.
     h = re.sub(r"(?:/\*\*(?:(?!\*/)[\s\S])*?\*/[ \t]*\n)?[ \t]*struct\s+%s\s*;[^\n]*\n" % internal, "", h, count=1)
 
     # the borrow comes from beside the namespace, as it does for rng
@@ -139,12 +133,11 @@ def convert_source(s, spec):
     if sfields is None or ifields is None:
         raise SystemExit("could not read struct %s / struct %s" % (storage, internal))
 
-    # This pass folds a file-static instance into the borrow. A module that already carves its
-    # storage FROM a pool has no instance to fold: auth.c's bind_auth() takes
-    # protocore_secure_persist_span(sizeof(struct AuthStorage)) and the handle only caches the
-    # pointer. Collapsing that emitted a context with the fields merged in AND a bind_auth still
-    # returning `struct AuthStorage *` from a `->store` member that no longer existed - it did not
-    # compile, and the diff read as if it worked.
+    # This pass moves a file-static instance into the borrow. A module that takes its storage from
+    # a pool has no instance to move. For example, bind_auth() in auth.c takes
+    # protocore_secure_persist_span(sizeof(struct AuthStorage)), and the handle only holds the
+    # pointer. A merge there gives a bind_auth that returns a `->store` member that does not exist.
+    # That source does not compile. Thus the tool refuses the module.
     if not re.search(r"^static\s+(?:PROTOCORE_\w+\s+)?struct\s+%s\s+\w+\s*[;=]" % re.escape(storage), s, re.M):
         raise SystemExit(
             "REFUSED: struct %s has no file-static instance to fold into the borrow.\n"
@@ -153,8 +146,8 @@ def convert_source(s, spec):
             "  through it directly, with no cached pointer. Convert that by hand." % storage
         )
 
-    # The handle carried two indirections and, sometimes, real state. The indirections go; the
-    # state joins the record it should always have been in.
+    # The handle holds two indirections and, at times, real state. The indirections go, and the
+    # state goes into the context, which is its right record.
     carried = []
     for line in ifields.splitlines():
         t = line.strip()
@@ -225,19 +218,13 @@ def convert_source(s, spec):
     return s
 
 
-def convert_calls(spec, roots, emit=None):
-    """`X.entry(X.internal)` -> `X.entry(protocore_x_span())`, tree-wide.
+def convert_calls(spec, roots, emit):
+    """`X.entry(X.internal)` becomes `X.entry(protocore_x_span())` in each file under `roots`.
 
-    @p emit is the caller's write primitive. Writing with io.open here bypassed it. Thus `--dry`
-    printed the header and source diffs it would apply and then rewrote every CALL SITE for real:
-    a refused conversion left protocore.c and http.c calling an accessor no header declared.
+    @p emit is the write function of the caller, and each write goes through it. Thus a dry run of
+    the caller writes no call site.
     """
     obj = spec["object"]
-    if emit is None:
-
-        def emit(p, text):
-            io.open(p, "w", encoding="utf-8", newline="").write(text)
-
     pat = re.compile(r"(?<![\w.>])%s\s*\.\s*internal(?![\w])" % re.escape(obj))
     repl = "protocore_%s_span()" % spec["module"]
     total, files = 0, []
@@ -247,7 +234,8 @@ def convert_calls(spec, roots, emit=None):
                 if not n.endswith((".c", ".h")):
                     continue
                 p = os.path.join(dirpath, n)
-                src = io.open(p, encoding="utf-8").read()
+                with open(p, encoding="utf-8") as fh:
+                    src = fh.read()
                 if obj + "." not in src:
                     continue
                 mask = code_mask(src)
