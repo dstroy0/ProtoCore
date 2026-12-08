@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// transport/zlib.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2): the compressor half of the
-// zlib@openssh.com stream - the header that opens it, the history it keeps, and the bound a
-// caller sizes its destination by.
+// transport/zlib.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) is the compressor half of the
+// zlib@openssh.com stream. These tests check the header that opens it and the history it keeps.
+// They also check the bound that a caller sizes its destination by.
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/inflate/inflate.h"
@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <unity.h>
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static uint8_t inflate_work[16]; // the borrow an entry takes; SshInflater never reads it
 
 static uint8_t zlib_work[16]; // the borrow an entry takes; Zlib never reads it
 
@@ -41,14 +41,14 @@ static size_t compress_one(const uint8_t *src, size_t len, uint8_t *dst, size_t 
 static size_t expand_one(const uint8_t *src, size_t len, uint8_t *dst, size_t cap)
 {
     size_t out = 0;
-    InflateV.packet_args.z = &s_inf;
-    InflateV.packet_args.src = src;
-    InflateV.packet_args.src_len = len;
-    InflateV.packet_args.dst = dst;
-    InflateV.packet_args.dst_cap = cap;
-    InflateV.packet_args.out_len = &out;
-    Inflate.packet(inflate_work);
-    TEST_ASSERT_EQUAL_INT(0, InflateV.n);
+    SshInflaterV.packet_args.z = &s_inf;
+    SshInflaterV.packet_args.src = src;
+    SshInflaterV.packet_args.src_len = len;
+    SshInflaterV.packet_args.dst = dst;
+    SshInflaterV.packet_args.dst_cap = cap;
+    SshInflaterV.packet_args.out_len = &out;
+    SshInflater.packet(inflate_work);
+    TEST_ASSERT_EQUAL_INT(0, SshInflaterV.n);
     return out;
 }
 
@@ -56,9 +56,9 @@ void setUp(void)
 {
 
     Zlib.init(zlib_work, &s_def, s_work, s_head, s_prev, s_ll_code, s_ll_len, s_d_code, s_d_len);
-    InflateV.init_args.z = &s_inf;
-    InflateV.init_args.window = s_window;
-    Inflate.init(inflate_work);
+    SshInflaterV.init_args.z = &s_inf;
+    SshInflaterV.init_args.window = s_window;
+    SshInflater.init(inflate_work);
 }
 void tearDown(void)
 {
@@ -84,11 +84,11 @@ static void test_rfc1950_header_is_emitted_once_at_stream_start(void)
     const uint16_t hdr = (uint16_t)(((uint16_t)out[0] << 8) | out[1]);
     TEST_ASSERT_EQUAL_UINT16(0u, (uint16_t)(hdr % 31u));
 
-    // FDICT is FLG bit 5; no preset dictionary is used. Thus no DICTID follows the two bytes.
+    // FDICT is FLG bit 5. The stream uses no preset dictionary. Thus no DICTID follows the two bytes.
     TEST_ASSERT_EQUAL_UINT8(0u, (uint8_t)((out[1] >> 5) & 1u));
 }
 
-// The header opens the stream, not each packet: a second packet continues it.
+// The header opens the stream. It does not open each packet. A second packet continues the stream.
 static void test_rfc1950_header_is_not_repeated_per_packet(void)
 {
     const uint8_t msg[] = "abcabcabcabc";
@@ -103,8 +103,8 @@ static void test_rfc1950_header_is_not_repeated_per_packet(void)
                       second[1] == first[1]);
 }
 
-// "passed from one packet to the next" - the history is what makes a repeat of an earlier packet
-// cheaper than the first time it was seen. That is the whole reason the context carries.
+// "passed from one packet to the next." The history makes a repeat of an earlier packet cost less
+// than the first copy. The context carries across packets for this reason.
 static void test_sec6_2_history_carries_across_packets(void)
 {
     static const uint8_t msg[] = "a string long enough to be worth a back reference, twice over now";
@@ -114,7 +114,7 @@ static void test_sec6_2_history_carries_across_packets(void)
     const size_t n1 = compress_one(msg, len, c1, sizeof(c1));
     const size_t n2 = compress_one(msg, len, c2, sizeof(c2));
 
-    // The second copy is matched against the first out of the window. Thus it costs less.
+    // The compressor matches the second copy against the first out of the window. Thus it costs less.
     TEST_ASSERT_LESS_THAN_size_t(n1, n2);
 }
 
@@ -147,7 +147,7 @@ static void test_deflate_bound_covers_incompressible_input(void)
     TEST_ASSERT_LESS_OR_EQUAL_size_t(ssh_deflate_bound(sizeof(src)), cn);
 }
 
-// A destination too small is refused and not half-written.
+// The compressor refuses a destination that is too small, and does not write half of it.
 static void test_undersized_destination_is_refused(void)
 {
     const uint8_t msg[] = "something that will not fit in four bytes";

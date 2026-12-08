@@ -13,7 +13,7 @@
 
 #include "ssh_inflate_vectors.inc"
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static uint8_t inflate_work[16]; // the borrow an entry takes; SshInflater never reads it
 
 static uint8_t s_window[SSH_INFLATE_WINDOW];
 static SshInflate s_inflate;
@@ -21,9 +21,9 @@ static uint8_t s_plain[512];
 
 void setUp(void)
 {
-    InflateV.init_args.z = &s_inflate;
-    InflateV.init_args.window = s_window;
-    Inflate.init(inflate_work);
+    SshInflaterV.init_args.z = &s_inflate;
+    SshInflaterV.init_args.window = s_window;
+    SshInflater.init(inflate_work);
 }
 
 void tearDown(void)
@@ -33,14 +33,14 @@ void tearDown(void)
 // One packet through the decompressor. The return value is the status of the entry.
 static int inflate_packet(size_t packet, size_t *out_len)
 {
-    InflateV.packet_args.z = &s_inflate;
-    InflateV.packet_args.src = vec_comp[packet];
-    InflateV.packet_args.src_len = vec_comp_len[packet];
-    InflateV.packet_args.dst = s_plain;
-    InflateV.packet_args.dst_cap = sizeof(s_plain);
-    InflateV.packet_args.out_len = out_len;
-    Inflate.packet(inflate_work);
-    return InflateV.n;
+    SshInflaterV.packet_args.z = &s_inflate;
+    SshInflaterV.packet_args.src = vec_comp[packet];
+    SshInflaterV.packet_args.src_len = vec_comp_len[packet];
+    SshInflaterV.packet_args.dst = s_plain;
+    SshInflaterV.packet_args.dst_cap = sizeof(s_plain);
+    SshInflaterV.packet_args.out_len = out_len;
+    SshInflater.packet(inflate_work);
+    return SshInflaterV.n;
 }
 
 // Each packet in order, against the window that the packets before it filled. A packet that repeats an earlier

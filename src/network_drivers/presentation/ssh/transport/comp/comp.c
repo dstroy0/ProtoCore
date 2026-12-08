@@ -97,9 +97,9 @@ static void start_s2c(SshCompState *c)
 
 static void start_c2s(SshCompState *c)
 {
-    InflateV.init_args.z = &c->inf;
-    InflateV.init_args.window = c->inf_window;
-    Inflate.init(protocore_ssh_comp_span());
+    SshInflaterV.init_args.z = &c->inf;
+    SshInflaterV.init_args.window = c->inf_window;
+    SshInflater.init(protocore_ssh_comp_span());
     c->c2s_active = EMBED_TRUE;
 }
 
@@ -214,14 +214,14 @@ int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_
     {
         return -1;
     }
-    InflateV.packet_args.z = &COMP_CTX(work)->comp[i].inf;
-    InflateV.packet_args.src = src;
-    InflateV.packet_args.src_len = src_len;
-    InflateV.packet_args.dst = dst;
-    InflateV.packet_args.dst_cap = dst_cap;
-    InflateV.packet_args.out_len = out_len;
-    Inflate.packet(work);
-    return InflateV.n;
+    SshInflaterV.packet_args.z = &COMP_CTX(work)->comp[i].inf;
+    SshInflaterV.packet_args.src = src;
+    SshInflaterV.packet_args.src_len = src_len;
+    SshInflaterV.packet_args.dst = dst;
+    SshInflaterV.packet_args.dst_cap = dst_cap;
+    SshInflaterV.packet_args.out_len = out_len;
+    SshInflater.packet(work);
+    return SshInflaterV.n;
 }
 
 #endif // PROTOCORE_ENABLE_SSH_ZLIB

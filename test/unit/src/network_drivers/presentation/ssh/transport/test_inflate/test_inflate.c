@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// transport/inflate.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2): the decompressor half of the
-// zlib@openssh.com stream - what it gives back, the window it resolves back references out
-// of, and what it refuses.
+// transport/inflate.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) is the decompressor half of the
+// zlib@openssh.com stream. These tests check what it gives back and what it refuses. They also
+// check the window that it resolves back references out of.
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/inflate/inflate.h"
@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <unity.h>
 
-static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
+static uint8_t inflate_work[16]; // the borrow an entry takes; SshInflater never reads it
 
 static uint8_t zlib_work[16]; // the borrow an entry takes; Zlib never reads it
 
@@ -41,14 +41,14 @@ static size_t compress_one(const uint8_t *src, size_t len, uint8_t *dst, size_t 
 static size_t expand_one(const uint8_t *src, size_t len, uint8_t *dst, size_t cap)
 {
     size_t out = 0;
-    InflateV.packet_args.z = &s_inf;
-    InflateV.packet_args.src = src;
-    InflateV.packet_args.src_len = len;
-    InflateV.packet_args.dst = dst;
-    InflateV.packet_args.dst_cap = cap;
-    InflateV.packet_args.out_len = &out;
-    Inflate.packet(inflate_work);
-    TEST_ASSERT_EQUAL_INT(0, InflateV.n);
+    SshInflaterV.packet_args.z = &s_inf;
+    SshInflaterV.packet_args.src = src;
+    SshInflaterV.packet_args.src_len = len;
+    SshInflaterV.packet_args.dst = dst;
+    SshInflaterV.packet_args.dst_cap = cap;
+    SshInflaterV.packet_args.out_len = &out;
+    SshInflater.packet(inflate_work);
+    TEST_ASSERT_EQUAL_INT(0, SshInflaterV.n);
     return out;
 }
 
@@ -56,9 +56,9 @@ void setUp(void)
 {
 
     Zlib.init(zlib_work, &s_def, s_work, s_head, s_prev, s_ll_code, s_ll_len, s_d_code, s_d_len);
-    InflateV.init_args.z = &s_inf;
-    InflateV.init_args.window = s_window;
-    Inflate.init(inflate_work);
+    SshInflaterV.init_args.z = &s_inf;
+    SshInflaterV.init_args.window = s_window;
+    SshInflater.init(inflate_work);
 }
 void tearDown(void)
 {
@@ -75,7 +75,7 @@ static void test_sec6_2_one_packet_round_trips(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, sizeof(msg) - 1);
 }
 
-// Each packet is decompressed on its own, in order, against the running stream.
+// The decompressor takes each packet on its own, in order, against the running stream.
 static void test_sec6_2_successive_packets_round_trip_in_order(void)
 {
     static const char *msgs[] = {"first packet", "second packet, a bit longer", "third",
@@ -115,8 +115,8 @@ static void test_sec6_2_decompressor_history_resolves_back_references(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, b2, len); // the repeat came out of the window
 }
 
-// "The compression context is initialized after each key exchange" - a re-initialized pair starts a
-// fresh stream, header and all, and the old history is gone.
+// "The compression context is initialized after each key exchange." A re-initialized pair starts a
+// fresh stream with its header, and keeps none of the old history.
 static void test_sec6_2_re_initialization_starts_a_fresh_stream(void)
 {
     const uint8_t msg[] = "payload that will be sent either side of a key exchange";
@@ -127,9 +127,9 @@ static void test_sec6_2_re_initialization_starts_a_fresh_stream(void)
 
     // Both ends re-initialize, as a key exchange makes them.
     Zlib.init(zlib_work, &s_def, s_work, s_head, s_prev, s_ll_code, s_ll_len, s_d_code, s_d_len);
-    InflateV.init_args.z = &s_inf;
-    InflateV.init_args.window = s_window;
-    Inflate.init(inflate_work);
+    SshInflaterV.init_args.z = &s_inf;
+    SshInflaterV.init_args.window = s_window;
+    SshInflater.init(inflate_work);
 
     const size_t cn = compress_one(msg, len, comp, sizeof(comp));
     TEST_ASSERT_EQUAL_UINT8(8u, comp[0] & 0x0Fu); // the RFC 1950 header opens the new stream
@@ -165,7 +165,7 @@ static void test_incompressible_payload_round_trips(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
 }
 
-// Every byte value has to survive, including the NUL that a string-shaped test would stop at.
+// Every byte value has to survive. The NUL that a string-shaped test would stop at is one of them.
 static void test_all_byte_values_round_trip(void)
 {
     uint8_t src[256];
@@ -180,7 +180,8 @@ static void test_all_byte_values_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
 }
 
-// Bytes that are not a zlib stream are refused and not decoded into the caller's buffer.
+// The decompressor refuses bytes that are not a zlib stream, and decodes none of them into the
+// buffer of the caller.
 static void test_garbage_input_is_refused(void)
 {
     uint8_t junk[32];
@@ -190,14 +191,14 @@ static void test_garbage_input_is_refused(void)
     }
     uint8_t back[256];
     size_t out = 0;
-    InflateV.packet_args.z = &s_inf;
-    InflateV.packet_args.src = junk;
-    InflateV.packet_args.src_len = sizeof(junk);
-    InflateV.packet_args.dst = back;
-    InflateV.packet_args.dst_cap = sizeof(back);
-    InflateV.packet_args.out_len = &out;
-    Inflate.packet(inflate_work);
-    TEST_ASSERT_NOT_EQUAL(0, InflateV.n);
+    SshInflaterV.packet_args.z = &s_inf;
+    SshInflaterV.packet_args.src = junk;
+    SshInflaterV.packet_args.src_len = sizeof(junk);
+    SshInflaterV.packet_args.dst = back;
+    SshInflaterV.packet_args.dst_cap = sizeof(back);
+    SshInflaterV.packet_args.out_len = &out;
+    SshInflater.packet(inflate_work);
+    TEST_ASSERT_NOT_EQUAL(0, SshInflaterV.n);
 }
 
 int main(void)
