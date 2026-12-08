@@ -169,6 +169,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `gen_readme_intro.py`                      |   | `--check`                          |               |
 | `gen_readme_sections.py`                   |   | `--check`                          |               |
 | `gen_tools_inventory.py`                   |   | `--check`                          |               |
+| `test_budget_and_hardware_generators.py`   | W |                                    |               |
 | `test_example_and_changelog_generators.py` | W |                                    |               |
 | `test_feature_generators.py`               | W |                                    |               |
 | `test_generators.py`                       | W |                                    |               |
