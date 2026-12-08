@@ -3,23 +3,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The comment law, mechanically.
 
-docs/SRCBANNED.md: "Code is math. The comment is the plain-language description of it.
-What it does and how it does it. Not why it exists, not why it works, not what it is
-not, not what it used to be, not a justification, not a tradeoff, not a measurement.
-Nothing else ever goes in there."
+docs/SRCBANNED.md states the comment law. A comment tells in plain language what the
+code does, and how it does it. It does not tell why the code exists or why it works.
+It holds no history, no justification, no comparison with another way, and no
+measurement.
 
-check_src_banned.py exempts comments by design. Thus until now nothing enforced this and
-72 sites accumulated. Two families dominate and both are regex-shaped: a benchmark
-number quoted in a comment, and a sentence about code that is no longer there. A number
-goes stale the moment the code or the compiler moves; a history clause describes
-something a reader cannot see. Neither describes the code below it.
+check_src_banned.py does not read comments. This checker reads them. It finds the
+families of story comment that a regex can find.
 
-What is deliberately NOT flagged, because a checker cannot decide it: whether a
-description is accurate, whether it is too long, or whether prose without one of these
-markers is really a justification. Those stay review items.
+One is a benchmark number in a comment. The other is a sentence about code that is not there. A number is stale when
+the code or the compiler changes. A history clause tells of something that a reader
+cannot see. Neither tells what the code below it does.
 
-Exempt: everything outside src/, which is the only tree walked - docs/, test/ (penetration_testing
-and performance_benching with it), examples/, ports/; file-header Doxygen blocks;
+A checker cannot decide three things, and this checker does not try. These are whether
+a description is accurate, whether it is too long, and whether prose with none of these
+markers is a justification. A review decides them.
+
+Exempt: everything outside src/, because the walk reads only src/. Thus docs/, test/,
+examples/ and ports/ are exempt. Also exempt: file-header Doxygen blocks;
 @param / @return / @brief lines; SPDX and license headers; the PROTOCORE_ALLOW_* and NOSONAR
 justification markers the other checkers require.
 
@@ -40,10 +41,9 @@ SRC = os.path.join(ROOT, "src")
 # A measurement: a figure that was true of one build on one die on one day.
 #
 # A bare time unit is NOT enough. "a ~40-200 ms delayed-ACK stall" is a fact about TCP that
-# holds on every target, and "waits 2 ms" is what the code does; neither goes stale when the
-# compiler moves. What goes stale is a figure taken off a particular chip. Thus the pattern wants
-# either an explicit measurement word or a unit only a profiler produces (cycles), or a
-# comparison against another implementation.
+# is true on each target. "waits 2 ms" is what the code does. Neither is stale when the
+# compiler changes. A figure from one chip is stale. Thus the pattern wants a measurement
+# word, a unit that only a profiler gives (cycles), or a comparison with another implementation.
 MEASURED = re.compile(
     r"\b(?:measured|benchmark(?:ed)?|bisected on-device)\b"
     r"|\b\d[\d,._]*\s*(?:cycles?|cyc)\b"
@@ -71,7 +71,7 @@ TRADEOFF = re.compile(
     re.I,
 )
 
-# Meta-commentary aimed at a reader and not describing the code.
+# Meta-commentary that speaks to a reader, and does not tell what the code does.
 META = re.compile(
     r"\b(?:see the handover|for now|read before applying|note to|beware|"
     r"the whole reason|which is why we|the real question)\b",
@@ -90,8 +90,8 @@ EXEMPT_LINE = re.compile(
 def comment_spans(text):
     """(line number, comment text) for every comment, with strings masked out.
 
-    A `//` inside a string literal is not a comment; masking first is what keeps a URL
-    or a format string from being read as one.
+    A `//` inside a string literal is not a comment. The scan skips each string first.
+    Thus it does not read a URL or a format string as a comment.
     """
     out = []
     i, n = 0, len(text)
@@ -128,7 +128,7 @@ def comment_spans(text):
 
 
 def is_file_header(text, start_line):
-    """A leading /** ... */ block is the file's documentation, not a code comment."""
+    """True for a leading /** ... */ block with @file. It documents the file, and it is not a code comment."""
     return start_line <= 40 and "@file" in text
 
 
@@ -141,7 +141,8 @@ def findings():
                 continue
             p = os.path.join(d, f)
             rel = os.path.relpath(p, ROOT).replace(os.sep, "/")
-            text = open(p, encoding="utf-8", errors="replace").read()
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
             for line, body in comment_spans(text):
                 if is_file_header(body, line):
                     continue
@@ -153,7 +154,6 @@ def findings():
                         if m:
                             out.append((kind, rel, line, raw.strip()[:110], m.group(0)))
                             break
-                    line += 0
     return out
 
 

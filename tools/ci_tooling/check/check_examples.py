@@ -3,24 +3,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fail if example code - in a sketch OR in a README - drifts from the library API.
 
-This exists because the drift already happened and nothing noticed. The sketches
-were migrated to the library transport and to `enum class`, but the READMEs were
-not, and the annotated-source blocks are hand-rolled on purpose (the annotation is
-the teaching content. Thus they cannot be generated). The result:
+A person writes the annotated-source blocks of the READMEs, because the annotation
+is what the example teaches. Thus no generator writes them, and they can disagree with
+the sketches. A block can show a vendor call, such as `#include <WiFi.h>` or
+`WiFi.localIP()`, that the sketch does not make. A block can show `WiFiClient`,
+which docs/SRCBANNED.md rule 6 bans.
 
-  * 446 vendor calls across 83 READMEs - `#include <WiFi.h>`, `WiFi.localIP()`,
-    `WiFi.setSleep()` - in blocks that claimed to reproduce sketches containing
-    none of them.
-  * 68 bare enum-class members across 22 READMEs, which do not compile at all.
-  * 7 uses of `WiFiClient`, which docs/SRCBANNED.md rule 6 bans outright.
-
-docs/SRCBANNED.md rule 6 already said "Applies to `examples/` too" and even printed
-the command to run, but check_src_banned.py scans only `src/` and never reads
-markdown. A rule that names its own scope is not enforced until a checker reads
-that scope - so this reads it.
+docs/SRCBANNED.md rule 6 applies to `examples/` too. check_src_banned.py scans only
+`src/`, and it does not read markdown. This checker reads `examples/`, and the
+fenced code of each README there.
 
 Checked (in `.ino`/`.cpp` and in README fenced code alike):
-  1. vendor networking calls           - the library owns the transport
+  1. vendor network calls              - the library owns the transport
   2. banned socket classes (rule 6)    - WiFiClient / WiFiUDP / AsyncUDP
 
 Usage:  python -m tools.ci_tooling.check.check_examples [--verbose]
@@ -35,7 +29,7 @@ from tools.ci_tooling.lib import doc_region as dr
 ROOT = dr.repo_root(__file__)
 EXAMPLES = os.path.join(ROOT, "examples")
 
-# Vendor networking. The library maps every one of these onto its own call. Thus a
+# Vendor network calls. The library maps every one of these onto its own call. Thus a
 # vendor call in an example teaches the unmapped form.
 VENDOR = [
     (re.compile(r"#include\s*<WiFi\.h>"), "#include <WiFi.h>", "the library's own physical.h"),
@@ -84,6 +78,12 @@ def blank_block_comments(text):
     return re.sub(r"/\*.*?\*/", _blank, text, flags=re.S)
 
 
+def read(path):
+    """The text of path, with each byte that is not UTF-8 replaced."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
 # Untracked trees a local build drops inside examples/: a fetched dependency and its objects.
 PRUNE = {"managed_components", "build", ".pio", "node_modules"}
 
@@ -98,12 +98,11 @@ def iter_example_code():
         for f in sorted(files):
             p = os.path.join(base, f)
             if f.endswith((".ino", ".cpp", ".h")):
-                text = blank_block_comments(open(p, encoding="utf-8", errors="replace").read())
+                text = blank_block_comments(read(p))
                 for n, ln in enumerate(text.split("\n"), 1):
                     yield p, n, ln
             elif f == "README.md":
-                text = open(p, encoding="utf-8", errors="replace").read()
-                for info, block, start in dr.fenced_code(text):
+                for info, block, start in dr.fenced_code(read(p)):
                     lang = info.split()[0].lower() if info else ""
                     if lang not in ("cpp", "c", "c++", "ino", "arduino"):
                         continue
@@ -122,10 +121,9 @@ def check_sketch_include_order():
     library's src/ to the include path. Any src/-relative include placed above protocore.h is
     therefore unresolvable and the sketch does not compile.
 
-    This is gated because it is silently easy to break in bulk: an alphabetical include sort - which
-    is what clang-format does by default - moves "network_drivers/..." above "protocore.h" and takes
-    out every sketch at once. It happened to 131 of 152 here, and nothing but an actual ESP32 build
-    would have noticed.
+    A gate checks it, because one change can break each sketch at once. An alphabetical include
+    sort, the default of clang-format, moves "network_drivers/..." above "protocore.h". Only a
+    real ESP32 build shows that failure.
     """
     out = []
     for base, dirs, files in os.walk(EXAMPLES):
@@ -135,11 +133,7 @@ def check_sketch_include_order():
                 continue
             p = os.path.join(base, f)
             rel = os.path.relpath(p, ROOT).replace(os.sep, "/")
-            incs = [
-                (n, ln)
-                for n, ln in enumerate(open(p, encoding="utf-8", errors="replace").read().split("\n"), 1)
-                if _ANY_INCLUDE.match(ln)
-            ]
+            incs = [(n, ln) for n, ln in enumerate(read(p).split("\n"), 1) if _ANY_INCLUDE.match(ln)]
             if not incs:
                 continue
             if not any(_CORE_INCLUDE.match(ln) for _n, ln in incs):
