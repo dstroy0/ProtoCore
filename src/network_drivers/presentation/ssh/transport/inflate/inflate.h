@@ -47,7 +47,7 @@ typedef struct
 {
     SshInflate *z;   ///< the decompressor to initialize
     uint8_t *window; ///< back-reference window, >= SSH_INFLATE_WINDOW bytes
-} InflateInitArgs;
+} SshInflaterInitArgs;
 
 /** @brief What packet takes: z, src, src_len, dst, dst_cap, out_len. */
 typedef struct
@@ -58,66 +58,66 @@ typedef struct
     uint8_t *dst;
     size_t dst_cap;
     size_t *out_len; ///< set to the decompressed length on success (may be 0 if a packet carried only flush bits)
-} InflatePacketArgs;
+} SshInflaterPacketArgs;
 
 /**
  * @brief RFC 1951 inflate, as SSH negotiates it.
  *
- * A caller sets the members that a call takes, and calls it through ::Inflate with the bytes that
- * it runs out of. The caller then reads the outcome off the same handle.
+ * A caller sets the members that a call takes on ::SshInflaterV, and calls it through ::SshInflater with the bytes
+ * that it runs out of. The caller then reads the outcome off ::SshInflaterV.
  *
  * @code{.c}
- *   Inflate.init_args.z = ...;
- *   Inflate.init_args.window = ...;
- *   Inflate.init(work);
+ *   SshInflaterV.init_args.z = ...;
+ *   SshInflaterV.init_args.window = ...;
+ *   SshInflater.init(work);
  * @endcode
  *
- * @var InflateVars::init_args
- *                              what init takes: z, window
- * @var InflateVars::packet_args
- *                                what packet takes: z, src, src_len, dst, dst_cap, out_len
- * @var InflateVars::ok
- *                       a call's true/false outcome
- * @var InflateVars::n
- *                      0 on success, -1 on a malformed stream, an output overflow, or a ...
- * @var InflateNs::init
- *                       bind a 32 KB window of the caller to a decompressor, and reset the stream
- * @var InflateNs::packet
- *                         decompress one inbound packet payload from the zlib stream of the session
+ * @var SshInflaterVars::init_args
+ *                                  what init takes: z, window
+ * @var SshInflaterVars::packet_args
+ *                                    what packet takes: z, src, src_len, dst, dst_cap, out_len
+ * @var SshInflaterVars::ok
+ *                           a call's true/false outcome
+ * @var SshInflaterVars::n
+ *                          0 on success, -1 on a malformed stream, an output overflow, or a ...
+ * @var SshInflaterNs::init
+ *                           bind a 32 KB window of the caller to a decompressor, and reset the stream
+ * @var SshInflaterNs::packet
+ *                             decompress one inbound packet payload from the zlib stream of the session
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 typedef struct
 {
-    InflateInitArgs init_args;
-    InflatePacketArgs packet_args;
+    SshInflaterInitArgs init_args;
+    SshInflaterPacketArgs packet_args;
     embed_bool ok;
     int n;
-} InflateVars;
+} SshInflaterVars;
 
 /** @brief The operands and the outcome. */
-extern InflateVars InflateV;
+extern SshInflaterVars SshInflaterV;
 
 /** @brief The entries. */
 typedef struct
 {
     void (*const init)(uint8_t *work);
     void (*const packet)(uint8_t *work);
-} InflateNs;
+} SshInflaterNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
-// is an operand in InflateV, or a region of the borrow at a fixed offset.
-void protocore_inflate_init(uint8_t *work);
-void protocore_inflate_packet(uint8_t *work);
+// is an operand in SshInflaterV, or a region of the borrow at a fixed offset.
+void protocore_ssh_inflate_init(uint8_t *work);
+void protocore_ssh_inflate_packet(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
-// sees the initializer, and thus the compiler knows the table. Thus `Inflate.init(work)` resolves to a named function
-// and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level, -O2 -flto
-// included.
-static const InflateNs Inflate __attribute__((unused)) = {
-    .init = protocore_inflate_init,
-    .packet = protocore_inflate_packet,
+// sees the initializer, and thus the compiler knows the table. Thus `SshInflater.init(work)` resolves to a named
+// function and becomes a DIRECT call. An extern table leaves the call indirect and the symbol live at every level,
+// -O2 -flto included.
+static const SshInflaterNs SshInflater __attribute__((unused)) = {
+    .init = protocore_ssh_inflate_init,
+    .packet = protocore_ssh_inflate_packet,
 };
 
 EMBED_END_DECLS

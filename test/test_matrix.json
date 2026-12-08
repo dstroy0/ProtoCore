@@ -6720,8 +6720,9 @@
       ]
     },
     "native_ssh_comp": {
-      "desc": "SSH s2c compression WIRING with the full SSH stack built with PROTOCORE_ENABLE_SSH_ZLIB=1:\nthe compression owner (ssh_comp) + its NEWKEYS / USERAUTH_SUCCESS activation + the packet-layer\ncompress path in ssh_pkt_send. Drives the packet layer directly and reconstructs the continuous\nzlib stream from the framed packets, decoding via inflate_raw. Compile-verifies every #if\nPROTOCORE_ENABLE_SSH_ZLIB block across transport / server / packet.",
+      "desc": "SSH compression with the full SSH stack built with PROTOCORE_ENABLE_SSH_ZLIB=1. The suite checks\nwhen each direction of compression starts and starts again: at NEWKEYS for zlib, at\nUSERAUTH_SUCCESS for zlib@openssh.com, and on each key exchange. Two connections keep the state\nof each connection apart. The build compiles each PROTOCORE_ENABLE_SSH_ZLIB block in transport,\nserver and packet.",
       "flags": [
+        "-DMAX_SSH_CONNS=2",
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_ENABLE_SSH_ZLIB=1",
         "-DPROTOCORE_ENABLE_WS_DEFLATE=1",
@@ -6782,7 +6783,7 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>"
       ],
-      "tests": [],
+      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_comp"],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
       ]
