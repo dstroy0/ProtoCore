@@ -58,11 +58,18 @@ RAM_CAP = 327680
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
 
 
-def find_flags(readme):
-    if not os.path.exists(readme):
+def read(path):
+    """The text of `path`, or "" when the file is not there."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
         return ""
-    txt = open(readme, encoding="utf-8", errors="replace").read()
-    m = re.search(r'build_flags=([^"]*)"', txt)  # first documented pio ci command
+
+
+def find_flags(readme):
+    """The build_flags of the first `pio ci` command that the README shows, or ""."""
+    m = re.search(r'build_flags=([^"]*)"', read(readme))
     return m.group(1).strip() if m else ""
 
 
@@ -80,7 +87,8 @@ def all_items():
     items = []
     for ino in sorted(glob.glob(f"{EX_ROOT}/**/*.ino", recursive=True)):
         if "managed_components" in ino.replace(os.sep, "/").split("/"):
-            continue  # vendored IDF component sketches, not this project's examples
+            # A vendor IDF component sketch is not an example of this project.
+            continue
         d = os.path.dirname(ino)
         name = os.path.relpath(d, EX_ROOT).replace(os.sep, "/")
         flags = find_flags(os.path.join(d, "README.md"))
@@ -104,8 +112,10 @@ def affected_items(items, changed, base=None, head=None):
     not turn on the new PROTOCORE_ENABLE_* flag. Thus the change gives no full rebuild. A change of
     protocore_config.h that is not additive still gives FULL.
     """
-    features = set()  # src/services/<sub>/... -> feature subdir
-    example_hits = []  # changed paths under examples/
+    # The feature groups of the changed src/services/<group>/<module>/ paths.
+    features = set()
+    # The changed paths under examples/.
+    example_hits = []
     for f in changed:
         f = f.strip().replace(os.sep, "/")
         if not f:
@@ -117,17 +127,20 @@ def affected_items(items, changed, base=None, head=None):
             and base is not None
             and ac.config_header_additive(ac.file_at(base, f), ac.file_at(head, f))
         ):
-            continue  # additive gate -> inert for every example that does not enable it
+            # An additive gate has no effect on an example that does not turn it on.
+            continue
         elif f.startswith("src/services/") and f.count("/") >= 3:
-            features.add(f.split("/")[2])  # src/services/<group>/<module>/f.c -> "<group>"
+            features.add(f.split("/")[2])
         elif f.startswith(("src/", "ports/", "include/")):
-            return items  # shared/core library source (CMakeLists.txt globs src/ + ports/) -> FULL
+            # Shared library source gives FULL. CMakeLists.txt takes each file of src/ and ports/.
+            return items
         elif f == "tools/ci_tooling/generate/example_footprints.py" or (
             f.startswith(".github/workflows/") and f.endswith("build.yml")
         ):
-            return items  # matrix generator / the build workflow -> FULL (platformio.ini does not
-            # affect example builds: they use `pio ci` / arduino-cli with per-example flags)
-        # else: docs, memory, platformio.ini, other tools. None of these changes a build.
+            # The matrix generator and the build workflow give FULL. A change of platformio.ini does
+            # not change an example build. Each example builds with `pio ci` or arduino-cli and its own flags.
+            return items
+        # Docs, memory, platformio.ini and the other tools change no build.
 
     sel = []
     for it in items:
@@ -135,13 +148,9 @@ def affected_items(items, changed, base=None, head=None):
         if any(h.startswith(pfx) for h in example_hits):
             sel.append(it)
             continue
-        if features:
-            try:
-                txt = open(it["ino"], encoding="utf-8", errors="replace").read()
-            except OSError:
-                txt = ""
-            if any(f"services/{sub}/" in txt for sub in features):
-                sel.append(it)
+        txt = read(it["ino"]) if features else ""
+        if any(f"services/{sub}/" in txt for sub in features):
+            sel.append(it)
     return sel
 
 
@@ -160,7 +169,7 @@ def _opt(argv, name):
 
 
 def cmd_fragment(logpath, outpath):
-    log = open(logpath, encoding="utf-8", errors="replace").read()
+    log = read(logpath)
 
     def size_report(label, group):
         m = re.search(label + r":.*?used\s+(\d+)\s+bytes\s+from\s+(\d+)\s+bytes", log)
@@ -176,27 +185,29 @@ def cmd_fragment(logpath, outpath):
         "ram_bytes": size_report("RAM", 1),
         "ram_capacity": size_report("RAM", 2),
     }
-    json.dump(frag, open(outpath, "w", encoding="utf-8", newline="\n"), indent=2)
+    with open(outpath, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(frag, fh, indent=2)
     print(frag)
 
 
+def load_json(path):
+    """The JSON value in `path`, or None when the file is not there or is not JSON."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
 def cmd_merge(frag_dir, out_path):
-    data = {}
-    if os.path.exists(out_path):
-        try:
-            data = json.load(open(out_path, encoding="utf-8"))
-        except json.JSONDecodeError:
-            data = {}
+    data = load_json(out_path) or {}
     # An entry whose example directory no longer exists describes no build of this tree. Thus it leaves the record.
     data = {
         feat: entry for feat, entry in data.items() if os.path.isdir(os.path.join(EX_ROOT, entry.get("example", "")))
     }
     n = 0
     for frag in sorted(glob.glob(os.path.join(frag_dir, "**", "*.json"), recursive=True)):
-        try:
-            e = json.load(open(frag, encoding="utf-8"))
-        except json.JSONDecodeError:
-            continue
+        e = load_json(frag) or {}
         feat = e.get("feature")
         if not feat:
             continue
@@ -213,7 +224,7 @@ def cmd_merge(frag_dir, out_path):
 
 
 def cmd_table(in_path, out_path):
-    data = json.load(open(in_path, encoding="utf-8")) if os.path.exists(in_path) else {}
+    data = load_json(in_path) or {}
 
     def fmt(b, cap):
         return f"{b / 1024:.1f} KB ({b / cap * 100:.1f}%)" if b else "-"
@@ -237,7 +248,8 @@ def cmd_table(in_path, out_path):
             f"{fmt(e.get('flash_bytes', 0), e.get('flash_capacity') or FLASH_CAP)} | "
             f"{fmt(e.get('ram_bytes', 0), e.get('ram_capacity') or RAM_CAP)} |"
         )
-    open(out_path, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
     print(f"wrote {out_path}: {len(data)} rows")
 
 
