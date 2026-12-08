@@ -1,105 +1,155 @@
 #!/usr/bin/env python3
-"""Generate a deterministic ML-KEM-768 Encaps known-answer vector as a C header for test_pqc_mlkem.
-
-Our server implements only ML-KEM Encaps (responder). To pin a byte-exact known-answer test we need a
-trusted, independent FIPS 203 implementation to produce (ek, m) -> (ct, ss) deterministically. This
-uses kyber-py (a FIPS 203 reference that tracks the NIST ACVP vectors) with fixed keygen seeds (d, z)
-and a fixed encapsulation message m, then cross-checks the shared secret by decapsulating the
-ciphertext (round-trip) and, when liboqs is installed, against it too, before emitting the header.
-
-    python3 tools/crypto/gen_mlkem_kat.py > test/unit/pqc/test_pqc_mlkem/mlkem_kat.h
-
-Run once and commit the result; the C Encaps must reproduce it byte for byte.
-"""
+# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Write the kyber-py known-answer vector of the ML-KEM-768 suite:
+# test/unit/src/crypto/hash/test_pqc_mlkem/mlkem_kat.h.
+#
+# kyber-py is a FIPS 203 implementation that shares no code with ProtoCore. It makes a key pair from fixed seeds
+# (d, z), and encapsulates a fixed message m into (ct, ss). The script decapsulates ct with dk, and the result must be
+# ss. When liboqs is present, liboqs decapsulates ct too, and its result must also be ss. The suite then checks that
+# the C KeyGen, Encaps and Decaps give the same octets.
+#
+#     python -m tools.crypto.gen_mlkem_kat [--check]
+#
+# --check writes nothing. It exits 1 when the tracked file differs from the output.
 
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from tools.ci_tooling.check.stamp_version import copyright_line  # noqa: E402
+from tools.ci_tooling.check.stamp_version import copyright_line
+from tools.ci_tooling.lib import doc_region as dr
+
+ROOT = dr.repo_root(__file__)
+OUT = os.path.join(ROOT, "test", "unit", "src", "crypto", "hash", "test_pqc_mlkem", "mlkem_kat.h")
+
+SEED_D = bytes(range(0, 32))
+SEED_Z = bytes(range(32, 64))
+MESSAGE = bytes((i * 7 + 1) & 0xFF for i in range(32))
+
+EK_BYTES = 1184
+DK_BYTES = 2400
+CT_BYTES = 1088
+SS_BYTES = 32
 
 
 def emit_array(name, data):
-    out = [f"static const uint8_t {name}[{len(data)}] = {{"]
+    """A static const uint8_t array of data, twelve octets on each line."""
+    out = ["static const uint8_t %s[%d] = {" % (name, len(data))]
     for i in range(0, len(data), 12):
-        row = data[i : i + 12]
-        out.append("    " + " ".join(f"0x{b:02x}," for b in row))
+        out.append("    " + " ".join("0x%02x," % b for b in data[i : i + 12]))
     out.append("};")
     return "\n".join(out)
 
 
-def _encaps(mlkem, ek, m):
-    # kyber-py's internal encaps arg order has differed across versions; detect it by output sizes.
+def encaps(mlkem, ek, m):
+    """(ss, ct) from the internal Encaps of kyber-py.
+
+    The order of the two arguments of _encaps_internal differs between versions of kyber-py. The function tries each
+    order, and the sizes of the two outputs tell it which one the version takes.
+    """
     last = None
     for args in ((ek, m), (m, ek)):
         try:
-            a, b = mlkem._encaps_internal(*args)
-        except Exception as e:  # noqa: BLE001 - probing the right signature
-            last = e
+            first, second = mlkem._encaps_internal(*args)
+        except Exception as error:  # noqa: BLE001 - an argument order that this version does not take
+            last = error
             continue
-        if len(a) == 32 and len(b) == 1088:
-            return a, b
-        if len(a) == 1088 and len(b) == 32:
-            return b, a
-        last = ValueError(f"unexpected encaps output sizes {len(a)}, {len(b)}")
-    raise RuntimeError(f"encaps probing failed: {last}")
+        if len(first) == SS_BYTES and len(second) == CT_BYTES:
+            return first, second
+        if len(first) == CT_BYTES and len(second) == SS_BYTES:
+            return second, first
+        last = ValueError("unexpected encaps output sizes %d, %d" % (len(first), len(second)))
+    raise RuntimeError("encaps probing failed: %s" % last)
 
 
-def main():
-    from kyber_py.ml_kem import ML_KEM_768
-
-    d = bytes(range(0, 32))  # fixed keygen seed d
-    z = bytes(range(32, 64))  # fixed keygen seed z
-    m = bytes((i * 7 + 1) & 0xFF for i in range(32))  # fixed encapsulation message
-
-    ek, dk = ML_KEM_768._keygen_internal(d, z)
-    assert len(ek) == 1184 and len(dk) == 2400, f"unexpected key sizes {len(ek)}, {len(dk)}"
-    K, ct = _encaps(ML_KEM_768, ek, m)
-
-    # Round-trip: our own decaps must recover K.
-    assert ML_KEM_768.decaps(dk, ct) == K, "kyber-py round-trip mismatch"
-
-    # Independent agreement (optional): liboqs uses the same FIPS 203 encodings.
-    checked = "kyber-py round-trip"
-    # Only the import and the call are optional; a disagreement is a failure. Thus it is checked
-    # outside the try that tolerates liboqs being absent.
-    oqs_k = None
+def liboqs_decaps(dk, ct):
+    """The shared secret that liboqs decapsulates, or None and the reason when liboqs is absent."""
     try:
         import oqs
 
         with oqs.KeyEncapsulation("ML-KEM-768", secret_key=bytearray(dk)) as kem:
-            oqs_k = kem.decap_secret(ct)
-    except Exception as e:  # noqa: BLE001 - liboqs is a nice-to-have cross-check
-        checked += f" (liboqs skipped: {e})"
-    if oqs_k is not None:
-        assert oqs_k == K, "liboqs disagreement"
+            return kem.decap_secret(ct), None
+    except Exception as error:  # noqa: BLE001 - liboqs is an optional second oracle
+        return None, error
+
+
+def vector():
+    """(d, z, ek, dk, m, ct, ss) from kyber-py, and a note of each check that agrees.
+
+    A disagreement of kyber-py with itself, or of liboqs with kyber-py, raises AssertionError.
+    """
+    from kyber_py.ml_kem import ML_KEM_768
+
+    ek, dk = ML_KEM_768._keygen_internal(SEED_D, SEED_Z)
+    if len(ek) != EK_BYTES or len(dk) != DK_BYTES:
+        raise AssertionError("unexpected key sizes %d, %d" % (len(ek), len(dk)))
+    ss, ct = encaps(ML_KEM_768, ek, MESSAGE)
+    if ML_KEM_768.decaps(dk, ct) != ss:
+        raise AssertionError("kyber-py round-trip mismatch")
+    checked = "kyber-py round-trip"
+    oqs_ss, reason = liboqs_decaps(dk, ct)
+    if oqs_ss is None:
+        checked += " (liboqs skipped: %s)" % reason
+    elif oqs_ss != ss:
+        raise AssertionError("liboqs disagreement")
+    else:
         checked += " + liboqs decaps"
+    return (SEED_D, SEED_Z, ek, dk, MESSAGE, ct, ss), checked
 
-    assert len(ek) == 1184 and len(ct) == 1088 and len(K) == 32
 
-    print(copyright_line())
-    print("// SPDX-License-Identifier: AGPL-3.0-or-later")
-    print("//")
-    print("// Generated by tools/crypto/gen_mlkem_kat.py - deterministic ML-KEM-768 Encaps known-answer vector.")
-    print(f"// Oracle: kyber-py (FIPS 203). Cross-checked: {checked}. Do not edit by hand.")
-    print("")
-    print("#ifndef PROTOCORE_TEST_MLKEM_KAT_H")
-    print("#define PROTOCORE_TEST_MLKEM_KAT_H")
-    print("")
-    print("#include <stdint.h>")
-    print("")
-    print(emit_array("kat_ek", ek))
-    print("")
-    print(emit_array("kat_dk", dk))
-    print("")
-    print(emit_array("kat_m", m))
-    print("")
-    print(emit_array("kat_ct", ct))
-    print("")
-    print(emit_array("kat_ss", K))
-    print("")
-    print("#endif")
+def render(octets):
+    """The text of the header."""
+    seed_d, seed_z, ek, dk, m, ct, ss = octets
+    lines = [
+        copyright_line(),
+        "// SPDX-License-Identifier: AGPL-3.0-or-later",
+        "//",
+        "// Generated by tools/crypto/gen_mlkem_kat.py - do not edit.",
+        "// A deterministic ML-KEM-768 known-answer vector from kyber-py (FIPS 203).",
+        "",
+        "#ifndef PROTOCORE_TEST_MLKEM_KAT_H",
+        "#define PROTOCORE_TEST_MLKEM_KAT_H",
+        "",
+        "#include <stdint.h>",
+        "",
+        "// clang-format off",
+    ]
+    for name, data in (
+        ("kat_d", seed_d),
+        ("kat_z", seed_z),
+        ("kat_ek", ek),
+        ("kat_dk", dk),
+        ("kat_m", m),
+        ("kat_ct", ct),
+        ("kat_ss", ss),
+    ):
+        lines += [emit_array(name, data), ""]
+    lines += ["// clang-format on", "", "#endif", ""]
+    return "\n".join(lines)
+
+
+def main(argv):
+    octets, checked = vector()
+    text = render(octets)
+    name = os.path.relpath(OUT, ROOT).replace("\\", "/")
+    print("checked: %s" % checked)
+    if "--check" in argv:
+        try:
+            with open(OUT, encoding="utf-8", newline="") as fh:
+                tracked = fh.read()
+        except OSError:
+            tracked = None
+        if tracked != text:
+            print("STALE: %s differs from the output of gen_mlkem_kat" % name, file=sys.stderr)
+            return 1
+        print("%s: up to date" % name)
+        return 0
+    with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    print("wrote %s" % name)
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6096 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6098 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -42417,7 +42417,7 @@ A full directory of all **6096 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_pqc_mlkem (9 tests)</b></summary>
+<summary><b>test_pqc_mlkem (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fips203_encoding_sizes</b></summary>
@@ -42467,6 +42467,18 @@ A full directory of all **6096 test cases**, in **371** test suite directories. 
       * `Assert equal uint ((size_t)MLKEM768_DK_BYTES, unhex(ACVP_DECAPS_DK, g_dk))`
       * `Assert equal uint ((size_t)MLKEM768_CT_BYTES, unhex(ACVP_DECAPS_C, g_ct))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ss, g_ss, MLKEM768_SS_BYTES);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_kyber_py_vector</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ek, g_ek, MLKEM768_EK_BYTES);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_dk, g_dk, MLKEM768_DK_BYTES);`
+      * `Assert true (mlkem_encaps(kat_ek, kat_m, g_ct, g_ss))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ct, g_ct, MLKEM768_CT_BYTES);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -62473,7 +62485,7 @@ A full directory of all **6096 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_record (16 tests)</b></summary>
+<summary><b>test_tls_record (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8448_protected_records</b> &mdash; <i>Record 0 under the client handshake key: the Finished message.</i></summary>
@@ -62517,6 +62529,21 @@ A full directory of all **6096 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq);`
       * `Assert false (unprotect(ALERT_RECORD, sizeof(ALERT_RECORD), pt, sizeof(pt), &info))`
       * `TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq); // a failed open does not advance the count`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_openssl_record_at_sequence_five</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_keys.ready)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_IV, g_keys.iv, sizeof(KAT_IV));`
+      * `Assert equal uint (sizeof(KAT_WIRE), n)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_WIRE, g_out, sizeof(KAT_WIRE));`
+      * `Assert true (unprotect(KAT_WIRE, sizeof(KAT_WIRE), pt, sizeof(pt), &info))`
+      * `TEST_ASSERT_EQUAL_UINT8(KAT_CT, info.content_type);`
+      * `Assert equal uint (sizeof(KAT_PLAINTEXT), info.pt_len)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_PLAINTEXT, pt, sizeof(KAT_PLAINTEXT));`
+      * `TEST_ASSERT_EQUAL_UINT64(KAT_SEQ + 1u, g_keys.seq);`
   </details>
 
   <details style="margin-left: 20px;">
