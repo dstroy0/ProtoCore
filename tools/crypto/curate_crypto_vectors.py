@@ -5,20 +5,21 @@
 # JSON subsets under test/vectors/. These ground the library's crypto primitives
 # against vectors produced OUTSIDE the codebase:
 #   - Project Wycheproof (C2SP/wycheproof) for HMAC-SHA256/512, AES-128-GCM,
-#     X25519, and Ed25519 - including its adversarial edge cases (wrong tags,
+#     X25519, and Ed25519, with its adversarial edge cases (wrong tags,
 #     modified IVs, low-order points, signature malleability), and
 #   - the RFC appendix vectors for HKDF-SHA256 (RFC 5869), the ChaCha20 block
 #     (RFC 8439 2.4.2), and Poly1305 (RFC 8439 2.5.2).
 #
-# Run this only to (re)fetch/refresh the vendored subsets; it needs the network
-# and a git checkout of Wycheproof. The committed test/vectors/*.json are then
-# consumed offline by tools/crypto/gen_crypto_vectors.py. Selection is deterministic:
-# every vector whose result is "invalid" or that carries a Wycheproof flag (the
-# security-relevant edge cases) is kept up to CAP_FLAGGED, plus the first
-# CAP_PLAIN plain-"valid" vectors. Thus both outcomes are always represented.
+# Run this only to fetch the vendored subsets again. It needs the network and git. Then
+# tools/crypto/gen_crypto_vectors.py reads the committed test/vectors/*.json offline.
+#
+# The selection is deterministic. The tool keeps each vector whose result is "invalid", or that
+# carries a Wycheproof flag, up to CAP_FLAGGED. These are the edge cases that matter for security.
+# It then adds the first CAP_PLAIN plain "valid" vectors. Thus each set holds both outcomes.
 #
 # Usage:  python3 tools/crypto/curate_crypto_vectors.py [path-to-wycheproof-checkout]
-# If no path is given it shallow-clones a pinned commit into a temp dir.
+# With no path, the tool fetches the commit of each file in WYCHEPROOF_PINS into
+# build/curate_crypto_vectors/wycheproof/. A path gives one checkout for every file.
 
 import base64
 import glob
@@ -26,26 +27,40 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 
 from tools.ci_tooling.lib import doc_region as dr
 
-# Pinned Wycheproof revision for reproducible provenance. Refreshing the vectors
-# is a deliberate act: bump this, re-run, and review the JSON diff.
+# The Wycheproof commit of each file. Each JSON file under test/vectors/ names the same commit. A refresh of one file
+# changes its row, runs the tool again, and reviews the JSON diff.
 WYCHEPROOF_REPO = "https://github.com/C2SP/wycheproof"
-WYCHEPROOF_REF = "main"
+WYCHEPROOF_PINS = {
+    "aes_gcm_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    "hmac_sha256_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    "hmac_sha512_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    "x25519_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    "ed25519_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    "rsa_signature_2048_sha256_test.json": "5722833ca004983abd1a91bcb6c24596d50ac0f9",
+    "rsa_signature_2048_sha512_test.json": "5722833ca004983abd1a91bcb6c24596d50ac0f9",
+}
 
 CAP_FLAGGED = 40  # adversarial / edge-case vectors kept per primitive
 CAP_PLAIN = 12  # plain happy-path vectors kept per primitive
 
 ROOT = dr.repo_root(__file__)
 OUT_DIR = os.path.join(ROOT, "test", "vectors")
+WORK = os.path.join(ROOT, "build", "curate_crypto_vectors")
 
 
-def _clone_pinned():
-    d = tempfile.mkdtemp(prefix="wycheproof_")
-    subprocess.run(["git", "clone", "--depth", "1", "--branch", WYCHEPROOF_REF, WYCHEPROOF_REPO, d], check=True)
-    return d
+def _checkout_at(commit):
+    """A checkout of Wycheproof at commit, under WORK. A checkout that is already at commit stays as it is."""
+    path = os.path.join(WORK, "wycheproof", commit)
+    if os.path.isdir(os.path.join(path, ".git")) and _rev(path) == commit:
+        return path
+    os.makedirs(path, exist_ok=True)
+    subprocess.run(["git", "init", "-q", path], check=True)
+    subprocess.run(["git", "-C", path, "fetch", "-q", "--depth", "1", WYCHEPROOF_REPO, commit], check=True)
+    subprocess.run(["git", "-C", path, "checkout", "-q", "--detach", "FETCH_HEAD"], check=True)
+    return path
 
 
 def _rev(checkout):
@@ -100,7 +115,7 @@ def curate_wycheproof(checkout, filename, group_filter, field_map):
     return {
         "source": WYCHEPROOF_REPO,
         "commit": _rev(checkout),
-        "file": os.path.relpath(path, checkout),
+        "file": os.path.relpath(path, checkout).replace("\\", "/"),
         "vectors": out,
     }
 
@@ -116,11 +131,12 @@ def write(name, doc):
 
 # --- openssl-signed RSA vectors -------------------------------------------
 #
-# Wycheproof publishes public keys only. Thus its RSA files ground verify and nothing else. PKCS#1 v1.5
-# signing is deterministic in (n, d, message, digest). Thus the signature openssl produces over a
-# throwaway 2048-bit key is a byte-exact expected answer for the sign entry. The key's two primes are
-# published with the vectors. Thus re-running this rebuilds the same key and re-asks openssl for the
-# same signatures and not trusting the committed file.
+# Wycheproof publishes public keys only. Thus its RSA files check verify, and they do not check sign.
+# PKCS#1 v1.5 signing is deterministic in (n, d, message, digest). Thus the signature that openssl
+# makes over a throwaway 2048-bit key is a byte-exact expected answer for the sign entry.
+#
+# The vectors hold the two primes of the key. Thus a second run builds the same key again, and asks openssl for
+# the same signatures again. It does not trust the committed file.
 
 RSA_SIGN_MSGS = [
     ("", "empty message"),
@@ -163,7 +179,8 @@ def curate_openssl_rsa_sign(p_hex, q_hex, e=65537):
         raise SystemExit("the primes do not make a 2048-bit modulus")
 
     ver = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout.strip()
-    tmp = tempfile.mkdtemp(prefix="rsa_sign_")
+    tmp = os.path.join(WORK, "rsa_sign")
+    os.makedirs(tmp, exist_ok=True)
     key = os.path.join(tmp, "key.pem")
     with open(key, "w", encoding="ascii", newline="\n") as f:
         f.write(_rsa_private_pem(n, e, d, p, q))
@@ -200,11 +217,15 @@ def curate_openssl_rsa_sign(p_hex, q_hex, e=65537):
 
 # --- RFC 3526 group-14 modular exponentiation ------------------------------
 #
-# The prime and the generator are transcribed from RFC 3526 section 3. The RFC publishes no residues,
-# so the expected answers come from CPython's pow(), an implementation outside this tree; re-running
-# recomputes them and not copying the committed file. The cases are the identities a modexp must
-# satisfy - a small power, Fermat's little theorem over a prime modulus, an exponent at the group's
-# full width, and the two halves of a Diffie-Hellman exchange whose shared secrets must agree.
+# The prime and the generator are copies from RFC 3526 section 3. The RFC publishes no residues.
+# Thus the expected answers come from CPython's pow(), an implementation outside this tree. A second
+# run computes them again, and does not copy the committed file.
+#
+# The cases are the identities that a modexp must satisfy:
+#   - a small power,
+#   - Fermat's little theorem over a prime modulus,
+#   - an exponent at the full width of the group,
+#   - the two halves of a Diffie-Hellman exchange, whose shared secrets must agree.
 
 GROUP14_P_HEX = (
     "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74"
@@ -226,7 +247,7 @@ def group14_vectors():
         return v.to_bytes(256, "big").hex()
 
     # Two deterministic full-width private scalars. Thus the pair below is a real exchange and not
-    # two small numbers, and re-running this produces the same file.
+    # two small numbers, and a second run gives the same file.
     a = int.from_bytes(bytes((i * 7 + 3) & 0xFF for i in range(256)), "big") % (p - 2) + 1
     b = int.from_bytes(bytes((i * 251 + 17) & 0xFF for i in range(256)), "big") % (p - 2) + 1
 
@@ -353,8 +374,8 @@ def rfc_vectors():
         ],
     }
     # RFC 8032 sec 7.1 - Ed25519 signing: the deterministic signature (and derived
-    # public key) for a given 32-byte secret seed + message. Covers the SSH host-key
-    # signing path (verify is covered by the Wycheproof vectors).
+    # public key) for a given 32-byte secret seed + message. These check the SSH host-key
+    # signing path. The Wycheproof vectors check verify.
     ed_sign = {
         "source": "RFC 8032 Section 7.1",
         "commit": "",
@@ -391,6 +412,38 @@ def rfc_vectors():
                 "sig": "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a",
             },
             {
+                "tcId": 5,
+                "comment": "RFC 8032 7.1 TEST 1024 (1023-byte message, multi-block SHA-512)",
+                "result": "valid",
+                "flags": [],
+                "seed": "f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5",
+                "pub": "278117fc144c72340f67d0f2316e8386ceffbf2b2428c9c51fef7c597f1d426e",
+                "msg": "08b8b2b733424243760fe426a4b54908632110a66c2f6591eabd3345e3e4eb98fa6e264bf09efe12ee50f8f54e9f77b1"
+                "e355f6c50544e23fb1433ddf73be84d879de7c0046dc4996d9e773f4bc9efe5738829adb26c81b37c93a1b270b20329d"
+                "658675fc6ea534e0810a4432826bf58c941efb65d57a338bbd2e26640f89ffbc1a858efcb8550ee3a5e1998bd177e93a"
+                "7363c344fe6b199ee5d02e82d522c4feba15452f80288a821a579116ec6dad2b3b310da903401aa62100ab5d1a36553e"
+                "06203b33890cc9b832f79ef80560ccb9a39ce767967ed628c6ad573cb116dbefefd75499da96bd68a8a97b928a8bbc10"
+                "3b6621fcde2beca1231d206be6cd9ec7aff6f6c94fcd7204ed3455c68c83f4a41da4af2b74ef5c53f1d8ac70bdcb7ed1"
+                "85ce81bd84359d44254d95629e9855a94a7c1958d1f8ada5d0532ed8a5aa3fb2d17ba70eb6248e594e1a2297acbbb39d"
+                "502f1a8c6eb6f1ce22b3de1a1f40cc24554119a831a9aad6079cad88425de6bde1a9187ebb6092cf67bf2b13fd65f270"
+                "88d78b7e883c8759d2c4f5c65adb7553878ad575f9fad878e80a0c9ba63bcbcc2732e69485bbc9c90bfbd62481d9089b"
+                "eccf80cfe2df16a2cf65bd92dd597b0707e0917af48bbb75fed413d238f5555a7a569d80c3414a8d0859dc65a46128ba"
+                "b27af87a71314f318c782b23ebfe808b82b0ce26401d2e22f04d83d1255dc51addd3b75a2b1ae0784504df543af8969b"
+                "e3ea7082ff7fc9888c144da2af58429ec96031dbcad3dad9af0dcbaaaf268cb8fcffead94f3c7ca495e056a9b47acdb7"
+                "51fb73e666c6c655ade8297297d07ad1ba5e43f1bca32301651339e22904cc8c42f58c30c04aafdb038dda0847dd988d"
+                "cda6f3bfd15c4b4c4525004aa06eeff8ca61783aacec57fb3d1f92b0fe2fd1a85f6724517b65e614ad6808d6f6ee34df"
+                "f7310fdc82aebfd904b01e1dc54b2927094b2db68d6f903b68401adebf5a7e08d78ff4ef5d63653a65040cf9bfd4aca7"
+                "984a74d37145986780fc0b16ac451649de6188a7dbdf191f64b5fc5e2ab47b57f7f7276cd419c17a3ca8e1b939ae49e4"
+                "88acba6b965610b5480109c8b17b80e1b7b750dfc7598d5d5011fd2dcc5600a32ef5b52a1ecc820e308aa342721aac09"
+                "43bf6686b64b2579376504ccc493d97e6aed3fb0f9cd71a43dd497f01f17c0e2cb3797aa2a2f256656168e6c496afc5f"
+                "b93246f6b1116398a346f1a641f3b041e989f7914f90cc2c7fff357876e506b50d334ba77c225bc307ba537152f3f161"
+                "0e4eafe595f6d9d90d11faa933a15ef1369546868a7f3a45a96768d40fd9d03412c091c6315cf4fde7cb68606937380d"
+                "b2eaaa707b4c4185c32eddcdd306705e4dc1ffc872eeee475a64dfac86aba41c0618983f8741c5ef68d3a101e8a3b8ca"
+                "c60c905c15fc910840b94c00a0b9d0",
+                "sig": "0aab4c900501b3e24d7cdf4663326a3a87df5e4843b2cbdb67cbf6e460fec350aa5371b1508f9f4528ecea23c436d94b"
+                "5e8fcd4f681e30a6ac00a9704a188a03",
+            },
+            {
                 "tcId": 4,
                 "comment": "RFC 8032 7.1 TEST SHA(abc) (64-byte message, full SHA-512 block)",
                 "result": "valid",
@@ -405,16 +458,21 @@ def rfc_vectors():
     return hkdf, chacha, poly, ed_sign
 
 
-def main():
-    checkout = sys.argv[1] if len(sys.argv) > 1 else _clone_pinned()
-    rev = _rev(checkout)
-    print("wycheproof @ %s" % rev)
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    given = argv[0] if argv else None
+    if given:
+        print("wycheproof @ %s for every file" % _rev(given))
+
+    def checkout_of(name):
+        """The checkout given on the command line, or the checkout at the pin of name."""
+        return given or _checkout_at(WYCHEPROOF_PINS[name])
 
     aes_gcm_128 = lambda g: g.get("keySize") == 128 and g.get("ivSize") == 96 and g.get("tagSize") == 128
     write(
         "wycheproof_aes_128_gcm.json",
         curate_wycheproof(
-            checkout,
+            checkout_of("aes_gcm_test.json"),
             "aes_gcm_test.json",
             aes_gcm_128,
             {"key": "key", "iv": "iv", "aad": "aad", "msg": "msg", "ct": "ct", "tag": "tag"},
@@ -423,7 +481,7 @@ def main():
     write(
         "wycheproof_hmac_sha256.json",
         curate_wycheproof(
-            checkout,
+            checkout_of("hmac_sha256_test.json"),
             "hmac_sha256_test.json",
             None,
             {"key": "key", "msg": "msg", "tag": "tag", "tagSize": "group:tagSize"},
@@ -432,7 +490,7 @@ def main():
     write(
         "wycheproof_hmac_sha512.json",
         curate_wycheproof(
-            checkout,
+            checkout_of("hmac_sha512_test.json"),
             "hmac_sha512_test.json",
             None,
             {"key": "key", "msg": "msg", "tag": "tag", "tagSize": "group:tagSize"},
@@ -441,22 +499,24 @@ def main():
     write(
         "wycheproof_x25519.json",
         curate_wycheproof(
-            checkout,
+            checkout_of("x25519_test.json"),
             "x25519_test.json",
             None,
             {"public": "public", "private": "private", "shared": "shared"},
         ),
     )
-    # Ed25519 lives under an "eddsa"-style file; pull the group public key.
+    # The pin gives ed25519_test.json. An older checkout on the command line can hold eddsa_test.json in its place.
+    # Each test takes the public key of its group.
     ed_name = "ed25519_test.json"
+    ed_checkout = checkout_of(ed_name)
     try:
-        _find(checkout, ed_name)
+        _find(ed_checkout, ed_name)
     except FileNotFoundError:
         ed_name = "eddsa_test.json"
     write(
         "wycheproof_ed25519.json",
         curate_wycheproof(
-            checkout,
+            ed_checkout,
             ed_name,
             None,
             {"public": "group:publicKey.pk", "msg": "msg", "sig": "sig"},
@@ -464,9 +524,9 @@ def main():
     )
 
     # RSASSA-PKCS1-v1.5 over RSA-2048: the modulus and public exponent come off the group, the
-    # message and signature off the test. Wycheproof's invalid cases here are the encoding attacks -
-    # BER-encoded padding, altered ASN.1 in the DigestInfo, a missing NULL, short padding - which a
-    # verifier that compares against a byte-exact canonical block must all refuse.
+    # message and signature off the test. The invalid cases of Wycheproof here are the encoding
+    # attacks: BER-encoded padding, altered ASN.1 in the DigestInfo, a DigestInfo with no NULL, and
+    # short padding. A verifier that compares against a byte-exact canonical block must refuse each.
     rsa_fields = {
         "n": "group:publicKey.modulus",
         "e": "group:publicKey.publicExponent",
@@ -475,14 +535,18 @@ def main():
     }
     write(
         "wycheproof_rsa_2048_sha256.json",
-        curate_wycheproof(checkout, "rsa_signature_2048_sha256_test.json", None, rsa_fields),
+        curate_wycheproof(
+            checkout_of("rsa_signature_2048_sha256_test.json"), "rsa_signature_2048_sha256_test.json", None, rsa_fields
+        ),
     )
     write(
         "wycheproof_rsa_2048_sha512.json",
-        curate_wycheproof(checkout, "rsa_signature_2048_sha512_test.json", None, rsa_fields),
+        curate_wycheproof(
+            checkout_of("rsa_signature_2048_sha512_test.json"), "rsa_signature_2048_sha512_test.json", None, rsa_fields
+        ),
     )
-    # The sign key's primes come off the committed file. Thus this re-derives the same signatures
-    # instead of minting a new key and a new expected answer every run.
+    # The primes of the sign key come off the committed file. Thus each run derives the same
+    # signatures again. It does not make a new key and a new expected answer on each run.
     with open(os.path.join(OUT_DIR, "openssl_rsa_2048_sign.json")) as f:
         prev = json.load(f)["vectors"][0]
     write("openssl_rsa_2048_sign.json", curate_openssl_rsa_sign(prev["p"], prev["q"]))

@@ -534,8 +534,8 @@ CRYPTO = {
     "curate": tool_entry(
         "tools/crypto/curate_crypto_vectors.py",
         "curate [checkout]",
-        "Pulls vectors out of a pinned upstream checkout into test/vectors/. With no argument it "
-        "clones the pin itself, so the set is reproducible rather than whatever was on disk.",
+        "Pulls vectors out of pinned Wycheproof checkouts into test/vectors/. With no argument it "
+        "fetches the commit of each file into build/. A checkout path takes the place of every pin.",
     ),
     "ed25519": tool_entry(
         "tools/crypto/gen_ed25519_comb.py",

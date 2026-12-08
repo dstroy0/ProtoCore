@@ -228,24 +228,25 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## crypto/ - generates test vectors and keys
 
-| Script                       | W | Flags                                       | Shells out to |
-| ---------------------------- | - | ------------------------------------------- | ------------- |
-| `acvp_vectors.py`            | W | `--offline`                                 | curl          |
-| `curate_crypto_vectors.py`   | W |                                             | git, openssl  |
-| `gen_crypto_vectors.py`      | W |                                             |               |
-| `gen_ed25519_comb.py`        | W | `--check`                                   |               |
-| `gen_hkdf_sha384_vectors.py` | W | `--check`                                   | openssl       |
-| `gen_mlkem_kat.py`           | W | `--check`                                   |               |
-| `gen_rsa_pss_vectors.py`     | W |                                             | openssl       |
-| `gen_ssh_host_key.py`        | W | `--header --name --out-dir --symbol --type` |               |
-| `gen_ssh_inflate_vectors.py` | W | `--check`                                   |               |
-| `gen_ssh_rsa_vectors.py`     | W |                                             |               |
-| `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
-| `gen_tls_record_kat.py`      | W | `--check`                                   |               |
-| `test_acvp_vectors.py`       | W |                                             | python        |
-| `test_gen_crypto_vectors.py` | W |                                             | python        |
-| `test_kat_generators.py`     |   |                                             |               |
-| `test_openssl_generators.py` | W |                                             |               |
+| Script                          | W | Flags                                       | Shells out to |
+| ------------------------------- | - | ------------------------------------------- | ------------- |
+| `acvp_vectors.py`               | W | `--offline`                                 | curl          |
+| `curate_crypto_vectors.py`      | W |                                             | git, openssl  |
+| `gen_crypto_vectors.py`         | W |                                             |               |
+| `gen_ed25519_comb.py`           | W | `--check`                                   |               |
+| `gen_hkdf_sha384_vectors.py`    | W | `--check`                                   | openssl       |
+| `gen_mlkem_kat.py`              | W | `--check`                                   |               |
+| `gen_rsa_pss_vectors.py`        | W |                                             | openssl       |
+| `gen_ssh_host_key.py`           | W | `--header --name --out-dir --symbol --type` |               |
+| `gen_ssh_inflate_vectors.py`    | W | `--check`                                   |               |
+| `gen_ssh_rsa_vectors.py`        | W |                                             |               |
+| `gen_ssh_test_keys.py`          | W | `--if-absent`                               |               |
+| `gen_tls_record_kat.py`         | W | `--check`                                   |               |
+| `test_acvp_vectors.py`          | W |                                             | python        |
+| `test_curate_crypto_vectors.py` | W |                                             | git           |
+| `test_gen_crypto_vectors.py`    | W |                                             | python        |
+| `test_kat_generators.py`        |   |                                             |               |
+| `test_openssl_generators.py`    | W |                                             |               |
 
 ## dev_env/ - the conversion tools and the readers
 
