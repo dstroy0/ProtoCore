@@ -46,6 +46,7 @@ Run from the repo root:
 import os
 import re
 import sys
+from collections import defaultdict
 
 from tools.ci_tooling.lib import doc_region as dr
 
@@ -145,7 +146,8 @@ def parse_guards(text):
                             if parent != child:
                                 hard.add((parent, child))
             elif "PSRAM" in msg:
-                m = NUM.search(stack[-1] if stack else "")
+                # A child comes from an active condition. Thus the stack is not empty here.
+                m = NUM.search(stack[-1])
                 # A raw < / > breaks a Mermaid edge label. Thus write the operator as a word.
                 label = m.group(1).replace(" ", "").replace(">", " gt ").replace("<", " lt ") if m else ""
                 for prereq in prereqs:
@@ -174,8 +176,6 @@ def primary_tree(hard):
 
     Returns (sorted tree edges, extra dict).
     """
-    from collections import defaultdict
-
     parents_of = defaultdict(list)
     child_count = defaultdict(int)
     for p, c in hard:
@@ -298,15 +298,17 @@ def dot(hard, theme):
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"]+)"', re.M)
 
 
-def config_text(path=CONFIG_H, seen=None):
+def config_text(path=None, seen=None):
     """The text of the config header, with each quoted include from src/ put in at its line.
 
     The guards and the _NEEDS_ symbols are in the headers that protocore_config.h includes. Thus
     the parse must read them in the order of the preprocessor. Each header goes in once.
     """
+    path = path or CONFIG_H
     seen = set() if seen is None else seen
     seen.add(os.path.normpath(path))
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
     parts = []
     last = 0
     for m in INCLUDE.finditer(text):
@@ -398,5 +400,9 @@ def build_block():
     return "\n".join(lines)
 
 
+def main(argv):
+    return dr.apply(README, {REGION: build_block()}, check="--check" in argv)
+
+
 if __name__ == "__main__":
-    raise SystemExit(dr.apply(README, {REGION: build_block()}, check="--check" in sys.argv[1:]))
+    sys.exit(main(sys.argv[1:]))
