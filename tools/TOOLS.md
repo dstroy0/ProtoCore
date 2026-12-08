@@ -242,6 +242,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_ssh_rsa_vectors.py`     | W |                                             |               |
 | `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
 | `gen_tls_record_kat.py`      | W | `--check`                                   |               |
+| `test_acvp_vectors.py`       | W |                                             | python        |
 | `test_gen_crypto_vectors.py` | W |                                             | python        |
 | `test_kat_generators.py`     |   |                                             |               |
 | `test_openssl_generators.py` | W |                                             |               |
