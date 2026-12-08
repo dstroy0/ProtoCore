@@ -4,17 +4,17 @@
 """Generate a build_opt.h next to every example that needs feature flags.
 
 Arduino IDE has no build_flags field, and a `#define` in the .ino does not reach the
-separately-compiled library .cpp files. The one Arduino-native mechanism that does is a
-file named `build_opt.h` in the sketch folder: the IDE feeds its contents to every
-compilation unit, library sources included. So each example that a `pio ci` build enables
-via `-D` flags gets a matching build_opt.h, letting it build unmodified in Arduino IDE.
+library .cpp files, which compile apart from it. A file named `build_opt.h` in the sketch
+folder does reach them: the IDE gives its contents to each compilation unit, the library
+sources too. Thus each example that a `pio ci` build enables with `-D` flags gets a matching
+build_opt.h, and it builds in Arduino IDE with no change.
 
-Single source of truth: the first `build_flags=...` line documented in each example's
-README.md (the same one tools/ci_tooling/generate/example_footprints.py reads). Regenerate whenever an
-example's flags change; the CI check fails if a committed build_opt.h drifts.
+The source of truth is the first `build_flags=...` line in the README.md of each example.
+tools/ci_tooling/generate/example_footprints.py reads the same line. Run this again after the
+flags of an example change. The CI check fails when a committed build_opt.h does not match.
 
-    python -m tools.ci_tooling.generate.gen_build_opt          # write / prune build_opt.h files
-    python -m tools.ci_tooling.generate.gen_build_opt check     # CI gate: fail if any is stale/missing
+    python -m tools.ci_tooling.generate.gen_build_opt            # write and prune the files
+    python -m tools.ci_tooling.generate.gen_build_opt --check    # CI gate: fail on a stale file
 """
 
 import glob
@@ -34,7 +34,8 @@ def flags_for(example_dir):
     readme = os.path.join(example_dir, "README.md")
     if not os.path.exists(readme):
         return []
-    m = FLAGS_RE.search(open(readme, encoding="utf-8", errors="replace").read())
+    with open(readme, encoding="utf-8", errors="replace") as fh:
+        m = FLAGS_RE.search(fh.read())
     return DEF_RE.findall(m.group(1)) if m else []
 
 
@@ -51,14 +52,16 @@ def wanted():
 
 
 def main():
-    # `--check` is the one convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
-    # This took a positional `check`. Thus the documented spelling silently exited 0.
+    # Each tool of tools/ci_tooling/ takes `--check` (see tools/ci_tooling/README.md).
     check = "--check" in sys.argv[1:]
     stale, wrote, pruned = [], 0, 0
     for d, text in sorted(wanted().items()):
         path = os.path.join(d, "build_opt.h")
-        cur = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-        # Compare newline-insensitively so a CRLF checkout never false-flags.
+        cur = ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                cur = fh.read()
+        # The compare ignores CRLF. Thus a CRLF checkout does not report a false difference.
         if cur.replace("\r\n", "\n") == text:
             continue
         rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
@@ -69,8 +72,9 @@ def main():
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             wrote += 1
-        elif os.path.exists(path):
-            os.remove(path)  # example no longer enables anything
+        else:
+            # The file is there, because an empty want with no file matches cur above.
+            os.remove(path)
             pruned += 1
     if check:
         if stale:
