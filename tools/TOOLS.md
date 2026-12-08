@@ -244,6 +244,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_tls_record_kat.py`      | W | `--check`                                   |               |
 | `test_gen_crypto_vectors.py` | W |                                             | python        |
 | `test_kat_generators.py`     |   |                                             |               |
+| `test_openssl_generators.py` | W |                                             |               |
 
 ## dev_env/ - the conversion tools and the readers
 

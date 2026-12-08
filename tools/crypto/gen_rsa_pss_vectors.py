@@ -1,24 +1,23 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# RSASSA-PSS signatures over the same key and messages openssl_rsa_2048_sign.json already carries,
-# signed by openssl and not by anything in this tree. PSS draws a random salt. Thus a signature
-# cannot be recomputed and compared - a verifier is the only thing that can check one, which is
-# exactly why the signer has to be an implementation we did not write.
+# RSASSA-PSS signatures over the key and the messages of openssl_rsa_2048_sign.json. openssl signs them, and no
+# code of this tree does. PSS draws a random salt. Thus no test can compute a signature again and compare it. Only a
+# verifier can check a signature. For this reason, the signer must be an implementation outside this tree.
 #
-# The key is read out of the committed PKCS#1 v1.5 vectors. Thus this needs no network and no
-# checkout: same modulus, same messages, different padding.
+# The script reads the key out of the committed PKCS#1 v1.5 vectors. Thus it needs no network and no checkout. The
+# modulus and the messages are the same, and the padding is different.
 #
 #   python tools/harness.py crypto pss
 import base64
 import json
 import os
 import subprocess
-import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "test", "vectors", "openssl_rsa_2048_sign.json")
 OUT = os.path.join(ROOT, "test", "vectors", "openssl_rsa_2048_pss.json")
+WORK = os.path.join(ROOT, "build", "rsa_pss")
 
 
 def _der_len(n):
@@ -54,15 +53,15 @@ def main():
     p, q = int(k["p"], 16), int(k["q"], 16)
 
     ver = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout.strip()
-    tmp = tempfile.mkdtemp(prefix="rsa_pss_")
-    key = os.path.join(tmp, "key.pem")
+    os.makedirs(WORK, exist_ok=True)
+    key = os.path.join(WORK, "key.pem")
     with open(key, "w", encoding="ascii", newline="\n") as f:
         f.write(_rsa_private_pem(n, e, d, p, q))
 
     out, tc = [], 1
     for row in rows:
-        mf = os.path.join(tmp, "msg.bin")
-        sf = os.path.join(tmp, "sig.bin")
+        mf = os.path.join(WORK, "msg.bin")
+        sf = os.path.join(WORK, "sig.bin")
         with open(mf, "wb") as f:
             f.write(bytes.fromhex(row["msg"]))
         # rsa_pss_saltlen:32 is the salt length rsa_pss_rsae_sha256 fixes (RFC 8446 sec 4.2.3
@@ -101,7 +100,8 @@ def main():
         tc += 1
 
     # One row the verifier must REFUSE: a good signature with one flipped octet. PSS rejects it in
-    # the data block, not by a compare. Thus it exercises the recovery path and not an equality.
+    # the data block. It does not reject it by a compare. Thus the row tests the recovery path, and
+    # not an equality.
     bad = bytearray(bytes.fromhex(out[0]["sig"]))
     bad[0] ^= 0x01
     out.append(

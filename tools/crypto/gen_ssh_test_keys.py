@@ -2,21 +2,25 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Emit the two RSA host keys the SSH and OIDC suites provision NVS with. The RSA half of the pairing
-# test/support/baseline_keys.h and test/support/throwaway_key.h already make for Ed25519 - a fixed
-# committed key for deterministic regression, and a fresh one per run so nothing passes by matching
-# one key. RSA-2048 keygen is not something a test can do in C. Thus this runs at build time instead:
+# Emit the two RSA host keys that the SSH and OIDC suites put in NVS. For Ed25519, the files
+# test/support/baseline_keys.h and test/support/throwaway_key.h give the same two keys. These are the RSA keys of
+# that pair.
+#
+# One key does not change, and the tree holds it. It gives a deterministic regression test. The other key is new on each run.
+# Thus no test passes because it matches one key. A test in C cannot generate an RSA-2048 key. Thus this script
+# runs at build time:
 #
 #   baseline   the committed fixture key (test/fixtures/ssh_test_host_key/ssh_test_host_key.h)
 #   throwaway  a new RSA-2048 key on every run of test/harness.py run
 #
-# A failing run's throwaway key stays on disk in the output below, and --if-absent leaves it alone,
-# so re-running that one env reproduces the failure against the same key.
+# After a run fails, its throwaway key stays on disk in the output below, and --if-absent leaves it there. Thus a
+# second run of that one env shows the failure again with the same key.
 #
-# Each is emitted as its PKCS#8 DER (what a test writes to ssh_host_key/priv_der), the bare PKCS#1
-# RSAPrivateKey inside it (the other shape the loader accepts), and n, e and d as fixed-width
-# big-endian arrays - the independent copy a test builds its expected "ssh-rsa" blob from, rather
-# than reading the library's own parsed key back.
+# The script writes each key in four forms:
+#   - its PKCS#8 DER, which a test writes to ssh_host_key/priv_der,
+#   - the bare PKCS#1 RSAPrivateKey inside it, the other form that the loader accepts,
+#   - n, e and d as fixed-width big-endian arrays.
+# A test builds its expected "ssh-rsa" blob from the arrays. It does not read back the key that the library parses.
 #
 # Output: test/fixtures/ssh_test_host_key/ssh_test_keys.h, gitignored, rewritten atomically.
 #
@@ -24,9 +28,9 @@
 #   python3 -m tools.crypto.gen_ssh_test_keys           # rewrite the header
 #   python3 -m tools.crypto.gen_ssh_test_keys --if-absent  # only when it is not already there
 
+import contextlib
 import os
 import re
-import subprocess
 import sys
 import tempfile
 
@@ -37,6 +41,7 @@ ROOT = dr.repo_root(__file__)
 FIXTURE_DIR = os.path.join(ROOT, "test", "fixtures", "ssh_test_host_key")
 BASELINE_H = os.path.join(FIXTURE_DIR, "ssh_test_host_key.h")
 OUT = os.path.join(FIXTURE_DIR, "ssh_test_keys.h")
+KEY_DIR = os.path.join(ROOT, "build", "ssh_test_keys")
 
 
 def baseline_der():
@@ -50,8 +55,13 @@ def baseline_der():
 def fresh_der():
     """Generate an RSA-2048 key and return its PKCS#8 DER. The PEM never outlives this call."""
     ghk._need("openssl")
-    with tempfile.TemporaryDirectory() as d:
-        return ghk.gen_rsa(os.path.join(d, "fresh.pem"))
+    os.makedirs(KEY_DIR, exist_ok=True)
+    pem = os.path.join(KEY_DIR, "fresh.pem")
+    try:
+        return ghk.gen_rsa(pem)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(pem)
 
 
 def emit(name, blob, per=16):
