@@ -705,8 +705,8 @@ HOOKS = {
         'commit "subject" "para" ["para" ...] [--amend] [--no-signoff] [--dry] [-- <git args>]',
         "QUOTE EACH PARAGRAPH WITH SINGLE QUOTES. A message is prose about code, so it carries "
         "backticks and $ signs, and inside a double-quoted shell argument the shell runs them before "
-        "this tool sees anything: a paragraph naming `work` and `scratch` was committed with both "
-        "words replaced by nothing and 'command not found' on stderr. Single quotes pass the bytes "
+        "this tool sees anything: `work` in a paragraph becomes nothing, and stderr shows "
+        "'command not found'. Single quotes pass the bytes "
         "through. "
         "Commits a multi-paragraph message with no file to hold it: each argument after the subject "
         "is one paragraph, and the assembled message goes to `git commit -F -` down a PIPE. That is "
@@ -1256,7 +1256,7 @@ def cmd_ci(a):
 
 
 def cmd_selftest(a):
-    """Run the tools' own self-tests. Each is a defect the tool shipped once."""
+    """Run the self-tests of the tools. Each case holds a defect that the tool must not have."""
     names = a.names or list(SELFTESTS)
     unknown = [n for n in names if n not in SELFTESTS]
     if unknown:
@@ -1372,9 +1372,9 @@ def build_parser():
     p = sub.add_parser(
         "selftest",
         help="run the tools' own self-tests",
-        description="Each case in these is a defect the tool shipped once - a module brief cut "
-        "mid-clause, a hoist that crossed a #if, a dotted key that met its own output on the next "
-        "pass. Run them after touching a converter, before running it over the tree.",
+        description="Each case holds a defect that the tool must not have: a module brief cut "
+        "in the middle of a clause, a hoist across a #if, a dotted key that meets its own output on "
+        "the next pass. Run them after a change to a converter, and before a run over the tree.",
     )
     p.add_argument("names", nargs="*", metavar="NAME", help=" ".join(SELFTESTS))
     p.set_defaults(fn=cmd_selftest)
@@ -1392,10 +1392,10 @@ def build_parser():
     return ap
 
 
-def main():
-    a = build_parser().parse_args()
+def main(argv):
+    a = build_parser().parse_args(argv)
     return a.fn(a)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

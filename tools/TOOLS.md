@@ -105,6 +105,7 @@ The entry point, the root finder, and the two measurements that belong to no fam
 | `include_footprint.py`      |   | `--check --issues --json --per-file --src`                              |               |
 | `pid_tune.py`               |   | `--autotune --kd --ki --kp --na --nb --out-max --out-min --png --sweep` |               |
 | `test_findroot.py`          |   |                                                                         | python        |
+| `test_harness.py`           | W |                                                                         |               |
 | `test_include_footprint.py` | W |                                                                         |               |
 | `test_pid_tune.py`          | W |                                                                         | python        |
 
