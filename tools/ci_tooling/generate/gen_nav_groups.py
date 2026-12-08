@@ -1,19 +1,11 @@
 #!/usr/bin/env python3
-"""Group the sidebar into sections instead of 45 pages in encounter order.
+"""Group the sidebar of the Doxygen site into sections.
 
-Two problems in the tree as generated:
+Five hub pages claim the pages with @subpage. Without them, the pages come in the order that
+Doxygen reads them. The @subpage lines give the tree its sections, and their order is the order of
+the pages.
 
-1. Seven roots were duplicates - docs/sphinx/{architecture,languages,osi-model,tcp-ip,
-   src-law,symbols,index} are Sphinx sources for a DIFFERENT site, and Doxygen was reading
-   them as pages. They shadow the real docs/ pages under lowercase names ("architecture",
-   "symbols", a second "ProtoCore"). Excluded and not grouped: they should never have
-   been input.
-
-2. The rest sat in whatever order Doxygen met them. Thus "Bug log" came third and "Examples"
-   ninth. Now five hub pages claim them with @subpage, which is what gives the tree its
-   sections and its order - @subpage order is the order they appear.
-
-The grouping answers the question a reader actually arrives with: I am new / I need a fact /
+The grouping answers the question that a reader arrives with: I am new / I need a fact /
 I want to know how it works / is it correct and safe / where does it go next.
 """
 
@@ -96,8 +88,8 @@ GROUPS = [
 ]
 
 
-# Filenames carry a numeric prefix because Doxygen orders root pages by the order it
-# reads them, which is filename order - without it "Start here" sorted fifth.
+# Each filename starts with a number. Doxygen orders the root pages by filename, and the number
+# puts "Start here" first.
 def render(group):
     _, title, blurb, pages = group
     body = [f"# {title}", "", blurb, ""]

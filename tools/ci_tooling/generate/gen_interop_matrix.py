@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Regenerate the counts block in docs/INTEROP_MATRIX.md from the tree.
 
-Every number in "Status at a glance" is derivable, and hand-maintaining them failed:
-the table claimed 34 interop peers / ~39 benches while the tree had 39 / 207, and the
-prose contradicted its own table ("11 of ~50"). A matrix that understates coverage is
-worse than none - it sends you to build a bench that already exists.
+The tree gives each number in "Status at a glance". Thus this script counts them, and nobody
+keeps them by hand. A matrix that shows less coverage than the tree has sends a reader to build a
+bench that already exists.
 
+docs-check: quoting
 Counted from:
   interop peers  test/servers/peers/*_peer.py
   benches        test/performance_benching/**/platformio.ini  (one per benchable unit)
@@ -16,6 +16,7 @@ Counted from:
   services       src/services/<group>/<module>/
 
 Usage:  python -m tools.ci_tooling.generate.gen_interop_matrix [--check]
+docs-check: end quoting
 """
 
 import os

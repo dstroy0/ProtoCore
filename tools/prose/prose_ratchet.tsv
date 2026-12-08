@@ -1428,8 +1428,8 @@ tools/ci_tooling/generate/gen_feature_tables.py	23
 tools/ci_tooling/generate/gen_features_page.py	4
 tools/ci_tooling/generate/gen_features_tree.py	10
 tools/ci_tooling/generate/gen_hardware_ref.py	15
-tools/ci_tooling/generate/gen_interop_matrix.py	5
-tools/ci_tooling/generate/gen_nav_groups.py	6
+tools/ci_tooling/generate/gen_interop_matrix.py	2
+tools/ci_tooling/generate/gen_nav_groups.py	1
 tools/ci_tooling/generate/gen_readme_intro.py	19
 tools/ci_tooling/generate/gen_tools_inventory.py	2
 tools/ci_tooling/lib/affected_common.py	9
