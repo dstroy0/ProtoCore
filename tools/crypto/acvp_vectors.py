@@ -64,7 +64,7 @@ CAVP_DRBG_SHA256 = "5f7e5658ebd5b4e6785a7b12fa32333511d2acc2f2d9c5ae1ffa16b69937
 RFC9881_URL = "https://www.rfc-editor.org/rfc/rfc9881.txt"
 RFC9881_SHA256 = "20ae3b519bc69e32989fa6e625ab8746453eddf457e20ddbfd79d841a44237a2"
 BASE64 = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
-# The DER of 2.16.840.1.101.3.4.3 with the tag and the length of the whole OID. id-ml-dsa-44 adds 0x11 (RFC 9881).
+# The content octets of the OID 2.16.840.1.101.3.4.3, with no tag and no length. id-ml-dsa-44 adds 0x11 (RFC 9881).
 MLDSA_OID_HEAD = bytes((0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03))
 
 MAGIC = b"PCACVP01"
