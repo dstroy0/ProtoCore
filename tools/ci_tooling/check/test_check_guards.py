@@ -6,7 +6,7 @@
 Usage: python -m tools.ci_tooling.check.test_check_guards
 
 The guards are check_duplicate_symbols, check_frame_specs, check_module_graph, check_owned_context,
-check_test_coverage, check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py and
+check_src_banned, check_test_coverage, check_test_matrix and check_version_sites. The tests also reach baseline.py, src_symbols.py and
 gen_tools_inventory.py. Each test sets the paths of one guard to its tree, and puts the real paths back after.
 """
 
@@ -29,6 +29,7 @@ from tools.ci_tooling.check import check_duplicate_symbols as duplicates  # noqa
 from tools.ci_tooling.check import check_frame_specs as frame_specs  # noqa: E402
 from tools.ci_tooling.check import check_module_graph as module_graph  # noqa: E402
 from tools.ci_tooling.check import check_owned_context as owned  # noqa: E402
+from tools.ci_tooling.check import check_src_banned as src_banned  # noqa: E402
 from tools.ci_tooling.check import check_test_coverage as test_coverage  # noqa: E402
 from tools.ci_tooling.check import check_test_matrix as test_matrix  # noqa: E402
 from tools.ci_tooling.check import check_version_sites as version_sites  # noqa: E402
@@ -398,9 +399,173 @@ class TheFrameSpecs(unittest.TestCase):
             self.assertIn("OK - 3 frame literal(s)", text)
 
 
+BANNED_C = """\
+#include <stdlib.h>
+#include "a.h"
+#define LONG_MACRO(x) \\
+    (x)
+typedef int count_t;
+int g_table[4];
+constexpr int LIMIT = 4;
+constexpr int SEEN = 2; // PROTOCORE_ALLOW_CONSTEXPR: the standard states it
+constexpr Params TABLE = {1};
+struct Reg
+{
+    constexpr int A = 1;
+    char name[8];
+};
+namespace space
+{
+constexpr int INNER = 3;
+}
+int proto(int x);
+int split(int x,
+          int y);
+int attr(void) noexcept
+{
+    return 0;
+}
+static int helper(void)
+{
+    char buf[16];
+    static char kept[16];
+    constexpr int LOCAL = 1;
+    snprintf(buf, 4, "x");
+    snprintf(buf, 4, "y"); // PROTOCORE_ALLOW_SNPRINTF: the test states it
+    memcpy(buf, kept, 1);
+    free(buf);
+    Ws.free(buf);
+    return (int)strlen("strlen( in a string");
+}
+#include "late.h"
+#include "late_ok.h" // PROTOCORE_ALLOW_LATE_INCLUDE: the test states it
+"""
+
+ALLMAN_C = """\
+#if X \\
+    && Y
+#include "guarded.h"
+#endif
+int run(void)
+{
+    return 0;
+}
+#include "after.h"
+"""
+
+
+class TheSrcBanned(unittest.TestCase):
+    def setUp(self):
+        self.where = pathlib.Path(fresh("src_banned"))
+        self.src = self.where / "src"
+        write(str(self.src / "mod" / "mod.c"), BANNED_C)
+        write(str(self.src / "mod" / "allman.c"), ALLMAN_C)
+        write(str(self.src / "mod" / "notes.txt"), "strlen(x)\n")
+        self.patch = Patched(
+            src_banned,
+            _ROOT=str(self.where),
+            SRC=self.src,
+            BASELINE=str(self.where / "sweep_baseline.json"),
+        )
+        self.patch.__enter__()
+
+    def tearDown(self):
+        self.patch.__exit__()
+
+    def hits(self, name):
+        return [(line, ban) for _, line, ban, _ in src_banned.scan_file(self.src / "mod" / name)]
+
+    def test_each_ban_in_one_file(self):
+        self.assertEqual(
+            [
+                (1, 2),
+                (7, 18),
+                (17, 18),
+                (28, 19),
+                (31, 20),
+                (33, 24),
+                (34, 2),
+                (36, 1),
+                (38, 17),
+            ],
+            self.hits("mod.c"),
+        )
+
+    def test_a_late_include_after_an_allman_function(self):
+        self.assertEqual([(9, 17)], self.hits("allman.c"))
+        write(str(self.src / "mod" / "same.c"), 'int f(void) {\n    return 0;\n}\n#include "x.h"\n')
+        self.assertEqual([(4, 17)], self.hits("same.c"))
+
+    def test_a_file_that_is_not_there(self):
+        self.assertEqual([], src_banned.scan_file(self.src / "gone.c"))
+
+    def test_a_function_head(self):
+        self.assertTrue(src_banned._func_sig("int f(void) const"))
+        self.assertFalse(src_banned._func_sig("int f(int a,"))
+        self.assertFalse(src_banned._func_sig("int f(void) noexcept"))
+        self.assertFalse(src_banned._func_sig("#define F(x)"))
+
+    def test_the_paths(self):
+        inside = str(self.src / "mod" / "mod.c")
+        self.assertEqual("src/mod/mod.c", src_banned._norm(inside))
+        self.assertEqual("other/x.c", src_banned._norm("other/x.c"))
+        self.assertEqual(["allman.c", "mod.c"], sorted(path.name for path in src_banned.collect(["--all"])))
+        self.assertEqual([inside], src_banned.collect([inside, str(self.src / "mod" / "notes.txt"), "test/x.c"]))
+
+    def test_the_names_and_the_keys(self):
+        self.assertEqual("LIMIT", src_banned._constexpr_name("constexpr int LIMIT = 4;"))
+        self.assertEqual("ok", src_banned._constexpr_name("constexpr int ok(void) { return 1; }"))
+        self.assertIsNone(src_banned._constexpr_name("constexpr int LIMIT"))
+        self.assertIsNone(src_banned._constexpr_name("constexpr = 1"))
+        path = str(self.src / "mod" / "mod.c")
+        self.assertEqual("src/mod/mod.c|18|LIMIT", src_banned._key((path, 7, 18, "m")))
+        self.assertEqual("src/mod/mod.c|18|line4", src_banned._key((path, 4, 18, "m")))
+        self.assertEqual("src/mod/mod.c|19|buf", src_banned._key((path, 28, 19, "m")))
+        self.assertEqual("src/mod/mod.c|19|line1", src_banned._key((path, 1, 19, "m")))
+        self.assertEqual("src/mod/mod.c|19|line400", src_banned._key((path, 400, 19, "m")))
+        self.assertEqual("src/gone.c|19|line1", src_banned._key((str(self.src / "gone.c"), 1, 19, "m")))
+        self.assertEqual("src/mod/mod.c|20|snprintf", src_banned._key((path, 31, 20, "m")))
+        self.assertEqual("src/mod/mod.c|1|m", src_banned._key((path, 36, 1, "m")))
+        twice = [(path, 28, 19, "m"), (path, 29, 19, "m")]
+        self.assertEqual(
+            ["src/mod/mod.c|19|buf#1", "src/mod/mod.c|19|line29#1"],
+            [src_banned._ordinal_keys(twice)[v] for v in twice],
+        )
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("    char buf[2];\n")
+        self.assertEqual(
+            {(path, 28, 19, "m"): "src/mod/mod.c|19|buf#1", (path, 40, 19, "m"): "src/mod/mod.c|19|buf#2"},
+            src_banned._ordinal_keys([(path, 28, 19, "m"), (path, 40, 19, "m")]),
+        )
+
+    def test_the_program(self):
+        allman = str(self.src / "mod" / "allman.c")
+        status, text = said(src_banned.main, [allman])
+        self.assertEqual(1, status)
+        self.assertIn("[ban #17] #include after the first function", text)
+        self.assertIn("1 violation(s)", text)
+        clean = str(self.src / "mod" / "clean.c")
+        write(clean, "void f(void)\n{\n}\n")
+        self.assertEqual((0, ""), said(src_banned.main, [clean]))
+        write(clean, "char g[4];\nvoid f(void)\n{\n    char a[2];\n    memcpy(a, g, 1);\n}\n")
+        status, text = said(src_banned.main, [clean])
+        self.assertEqual(1, status)
+        self.assertIn("2 violation(s)", text)
+        status, text = said(src_banned.main, ["--baseline", clean])
+        self.assertEqual(0, status)
+        self.assertIn("recorded 2 known site(s)", text)
+        status, text = said(src_banned.main, [clean])
+        self.assertEqual(0, status)
+        self.assertIn("OK - no new violations (2 known ratcheted site(s) remain)", text)
+        write(clean, "char g[4];\nvoid f(void)\n{\n    char a[2];\n}\n")
+        status, text = said(src_banned.main, [clean])
+        self.assertIn("(1 known ratcheted site(s) remain, 1 fixed)", text)
+
+
 class ThePrograms(unittest.TestCase):
     def test_each_guard_runs_as_a_program(self):
-        for name in ("check_module_graph", "check_duplicate_symbols", "check_version_sites", "check_frame_specs"):
+        guards = ("check_module_graph", "check_duplicate_symbols", "check_version_sites", "check_frame_specs")
+        for name in guards + ("check_src_banned",):
             done = subprocess.run(
                 [sys.executable, "-m", "tools.ci_tooling.check." + name], cwd=ROOT, capture_output=True, text=True
             )
