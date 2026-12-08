@@ -424,7 +424,7 @@ EDIT = {
     "comments": tool_entry(
         "tools/dev_env/strip_comments.py",
         "comments PATH [PATH ...] [--ext .c,.h] [--exclude PAT] [--no-header] [--go]",
-        "Dry run by default; --go rewrites in place. The licence header and every string literal "
+        "Dry run by default; --go rewrites in place. The license header and every string literal "
         "survive, and a block comment leaves its newlines so a compiler error still points at the "
         "right line. This is what makes a line-anchored conversion mechanical: prose is what a "
         "pattern over source lines trips over.",

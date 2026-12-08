@@ -269,37 +269,38 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## dev_env/ - the conversion tools and the readers
 
-| Script                | W | Flags                                                                                                                    | Shells out to   |
-| --------------------- | - | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| `build_envs.sh`       |   |                                                                                                                          | pio             |
-| `capsweep.py`         |   | `--quiet`                                                                                                                |                 |
-| `codemask.py`         |   |                                                                                                                          |                 |
-| `codemask_test.py`    |   |                                                                                                                          |                 |
-| `commit.py`           |   | `--amend --dry --no-signoff`                                                                                             | git             |
-| `funnel.py`           |   |                                                                                                                          |                 |
-| `funnel_test.py`      |   |                                                                                                                          |                 |
-| `gen_x509_fixture.py` | W |                                                                                                                          | openssl         |
-| `gen_x509_fixture.sh` | W |                                                                                                                          | openssl, python |
-| `goldenize.py`        | W | `--dry --force`                                                                                                          | python          |
-| `goldenize_test.py`   |   |                                                                                                                          |                 |
-| `move_code.py`        | W | `--anchor-after --anchor-before --append --back-over-comments --dry-run --dst --expect-end --expect-start --range --src` |                 |
-| `nodeset.py`          |   |                                                                                                                          |                 |
-| `nsconv.py`           |   |                                                                                                                          |                 |
-| `nsconv_test.py`      |   |                                                                                                                          |                 |
-| `nsmap.py`            | W | `--dry`                                                                                                                  |                 |
-| `nsmap_test.py`       | W |                                                                                                                          | python          |
-| `opcua_conform.py`    |   |                                                                                                                          |                 |
-| `pimpl.py`            | W |                                                                                                                          |                 |
-| `pimpl_test.py`       |   |                                                                                                                          |                 |
-| `readclean.py`        | W | `--keep --legend`                                                                                                        |                 |
-| `readclean_test.py`   |   |                                                                                                                          |                 |
-| `shapeaudit.py`       |   | `--quiet`                                                                                                                |                 |
-| `shapeaudit_test.py`  | W |                                                                                                                          |                 |
-| `src2png.py`          |   |                                                                                                                          |                 |
-| `strip_comments.py`   | W | `--exclude --ext --go --no-header`                                                                                       |                 |
-| `uaspace.py`          |   |                                                                                                                          |                 |
-| `uatree.py`           |   |                                                                                                                          |                 |
-| `yank_includes.py`    | W | `--conditional --go --orphan`                                                                                            |                 |
+| Script                   | W | Flags                                                                                                                    | Shells out to   |
+| ------------------------ | - | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| `build_envs.sh`          |   |                                                                                                                          | pio             |
+| `capsweep.py`            |   | `--quiet`                                                                                                                |                 |
+| `codemask.py`            |   |                                                                                                                          |                 |
+| `codemask_test.py`       |   |                                                                                                                          |                 |
+| `commit.py`              |   | `--amend --dry --no-signoff`                                                                                             | git             |
+| `funnel.py`              |   |                                                                                                                          |                 |
+| `funnel_test.py`         |   |                                                                                                                          |                 |
+| `gen_x509_fixture.py`    | W |                                                                                                                          | openssl         |
+| `gen_x509_fixture.sh`    | W |                                                                                                                          | openssl, python |
+| `goldenize.py`           | W | `--dry --force`                                                                                                          | python          |
+| `goldenize_test.py`      |   |                                                                                                                          |                 |
+| `move_code.py`           | W | `--anchor-after --anchor-before --append --back-over-comments --dry-run --dst --expect-end --expect-start --range --src` |                 |
+| `nodeset.py`             |   |                                                                                                                          |                 |
+| `nsconv.py`              |   |                                                                                                                          |                 |
+| `nsconv_test.py`         |   |                                                                                                                          |                 |
+| `nsmap.py`               | W | `--dry`                                                                                                                  |                 |
+| `nsmap_test.py`          | W |                                                                                                                          | python          |
+| `opcua_conform.py`       |   |                                                                                                                          |                 |
+| `pimpl.py`               | W |                                                                                                                          |                 |
+| `pimpl_test.py`          |   |                                                                                                                          |                 |
+| `readclean.py`           | W | `--keep --legend`                                                                                                        |                 |
+| `readclean_test.py`      |   |                                                                                                                          |                 |
+| `shapeaudit.py`          |   | `--quiet`                                                                                                                |                 |
+| `shapeaudit_test.py`     | W |                                                                                                                          |                 |
+| `src2png.py`             |   |                                                                                                                          |                 |
+| `strip_comments.py`      | W | `--exclude --ext --go --no-header`                                                                                       |                 |
+| `strip_comments_test.py` | W |                                                                                                                          |                 |
+| `uaspace.py`             |   |                                                                                                                          |                 |
+| `uatree.py`              |   |                                                                                                                          |                 |
+| `yank_includes.py`       | W | `--conditional --go --orphan`                                                                                            |                 |
 
 `nsconv.py`, `codemask.py`, `uaspace.py`, `pimpl.py` and `funnel.py` are libraries: `goldenize.py` is the entry point for the last two. `gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.
 

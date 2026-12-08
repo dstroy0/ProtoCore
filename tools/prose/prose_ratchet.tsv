@@ -1449,7 +1449,6 @@ tools/dev_env/pimpl_bench/use_opq.c	4
 tools/dev_env/pimpl_test.py	1
 tools/dev_env/readclean_test.py	12
 tools/dev_env/src2png.py	6
-tools/dev_env/strip_comments.py	21
 tools/dev_env/uaspace.py	7
 tools/dev_env/uatree.py	7
 tools/dev_env/yank_includes.py	16

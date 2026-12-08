@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Strip C comments from a file or tree, leaving the code and the licence header.
+"""Strip C comments from a file or tree, and keep the code and the license header.
 
-An API conversion is driven by patterns over source lines, and prose is what those patterns trip
-over: a line-anchored rewrite cannot tell a call from a sentence naming the same call, and a match
-that crosses a comment boundary splices the sentence into the code. Removing the comments first
-makes the rewrite mechanical.
+Patterns over source lines drive an API conversion, and prose breaks those patterns. A rewrite at
+the start of a line cannot tell a call from a sentence that names the same call. A match across
+the edge of a comment puts the sentence into the code. When the comments go first, the rewrite
+is mechanical.
 
-What is preserved:
-  - the leading copyright / SPDX block, which states a licence and not describing code
-  - string and character literals, including escapes. Thus "http://x" is not read as a comment
-  - the line count of block comments. Thus a compiler error still points at the right line
+What stays:
+  - the copyright and SPDX block at the top, which states a license and does not describe code.
+  - string and character literals, with their escapes. Thus the tool does not read "http://x" as a comment.
+  - the line count of block comments. Thus a compiler error still points at the right line.
 
 Usage:
-    python tools/dev_env/strip_comments.py PATH [PATH ...]      # dry run: report only
-    python tools/dev_env/strip_comments.py PATH --go            # rewrite in place
+    python tools/dev_env/strip_comments.py PATH [PATH ...]
+    python tools/dev_env/strip_comments.py PATH --go
 
-    --ext .c,.h     which suffixes to visit (default .c,.h)
-    --no-header     strip the leading copyright / SPDX block too. It is kept by default
-    --exclude PAT   skip any path containing PAT (repeatable)
+The first form is a dry run, and it only reports. The second form rewrites each file in place.
+The option --ext .c,.h gives the suffixes to visit, and .c,.h is the default. The option
+--no-header also strips the copyright and SPDX block at the top. The option --exclude PAT skips
+each path that holds PAT, and it can repeat.
 
-A file is only rewritten when the result differs. Thus a second run is a no-op.
+The tool rewrites a file only when the result differs. Thus a second run changes nothing.
 """
 
 import argparse
-import io
 import os
 import sys
 
 
 def strip(text):
-    """Remove // and /* */ comments. Literals survive; block comments leave their newlines."""
+    """Remove // and /* */ comments. Literals stay, and block comments leave their newlines."""
     out = []
     i, n = 0, len(text)
     while i < n:
@@ -57,7 +57,7 @@ def strip(text):
             continue
         if c == "/" and i + 1 < n and text[i + 1] == "*":
             i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
                 if text[i] == "\n":
                     out.append("\n")
                 i += 1
@@ -69,29 +69,25 @@ def strip(text):
 
 
 def header_of(text):
-    """The leading copyright / SPDX lines, if the file opens with them.
+    """The copyright and SPDX lines at the top of the file, when the file opens with them.
 
-    Both comment forms. This matched `//` only, and every tree that writes its licence as a `/* */`
-    block lost the block on every file the tool touched with --go. A tool whose stated contract is
-    preserving the licence, deleting the licence, is the defect worth the extra branch. ProtoCore's
-    own src/ is `//` throughout - 786 of 786 files carrying a copyright line - so this changes
-    nothing here and covers the tree that is one `/*` away from losing its notice.
+    The header can be `//` lines, `#` lines or one `/* */` block. The contract of the tool is to keep
+    the license. Thus a block header stays whole, as a line header does.
     """
     lines = text.split("\n")
     head = []
 
-    # The block form, which has to be taken whole: the copyright and the SPDX identifier sit on
-    # continuation lines inside one comment. Thus matching line by line would keep the opener and drop
-    # the identifier.
-    first = lines[0].strip() if lines else ""
+    # Take the block form whole. The copyright and the SPDX identifier sit on continuation lines
+    # inside one comment. A match line by line keeps the opener and drops the identifier.
+    first = lines[0].strip()
     if first.startswith("/*"):
         for line in lines:
             head.append(line)
             if "*/" in line:
                 break
         else:
-            # An opener with no close is not a header, it is a file this tool does not understand.
-            # Keeping nothing here would delete the whole file.
+            # An opener with no close is not a header, and this tool does not know the file. An
+            # empty header here keeps the whole file.
             return []
         joined = "\n".join(head)
         return head if ("Copyright" in joined or "SPDX" in joined) else []
@@ -116,7 +112,7 @@ def rewrite(text, keep_header):
     for line in body.split("\n"):
         if line.strip() == "":
             blank += 1
-            if blank > 1:  # collapse the runs the removal leaves
+            if blank > 1:  # collapse the runs that the removal leaves
                 continue
         else:
             blank = 0
@@ -140,37 +136,37 @@ def walk(paths, exts, excludes):
                         yield q
 
 
-def main():
+def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--go", action="store_true", help="rewrite in place")
     ap.add_argument("--ext", default=".c,.h")
     ap.add_argument("--no-header", dest="keep_header", action="store_false")
     ap.add_argument("--exclude", action="append", default=["__pycache__", ".pio", "unity_runner.c"])
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     exts = set(a.ext.split(","))
     files = changed = removed = 0
     for p in walk(a.paths, exts, a.exclude):
         files += 1
-        t = io.open(p, encoding="utf-8", errors="replace", newline="").read()
+        with open(p, encoding="utf-8", errors="replace", newline="") as fh:
+            t = fh.read()
         new = rewrite(t, a.keep_header)
         if new == t:
             continue
         changed += 1
         removed += t.count("\n") - new.count("\n")
         if a.go:
-            io.open(p, "w", encoding="utf-8", newline="").write(new)
+            with open(p, "w", encoding="utf-8", newline="") as fh:
+                fh.write(new)
 
-    print(
-        "visited %d, would change %d, lines removed %d" % (files, changed, removed)
-        if not a.go
-        else "visited %d, changed %d, lines removed %d" % (files, changed, removed)
-    )
-    if not a.go:
+    if a.go:
+        print("visited %d, changed %d, lines removed %d" % (files, changed, removed))
+    else:
+        print("visited %d, would change %d, lines removed %d" % (files, changed, removed))
         print("DRY RUN - pass --go to rewrite")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
