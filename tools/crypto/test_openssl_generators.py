@@ -2,8 +2,8 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Tests for the generators that run openssl and ssh-keygen: gen_ssh_host_key, gen_ssh_test_keys, gen_ssh_rsa_vectors
-# and gen_rsa_pss_vectors.
+# Tests for the generators that run openssl and ssh-keygen: gen_ssh_host_key, gen_ssh_test_keys, gen_ssh_rsa_vectors,
+# gen_rsa_pss_vectors and gen_hkdf_sha384_vectors.
 #
 #   Usage:  python tools/crypto/test_openssl_generators.py
 #
@@ -28,7 +28,13 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.serialization import load_der_private_key
 
-from tools.crypto import gen_rsa_pss_vectors, gen_ssh_host_key, gen_ssh_rsa_vectors, gen_ssh_test_keys
+from tools.crypto import (
+    gen_hkdf_sha384_vectors,
+    gen_rsa_pss_vectors,
+    gen_ssh_host_key,
+    gen_ssh_rsa_vectors,
+    gen_ssh_test_keys,
+)
 
 WORK = os.path.join(ROOT, "build", "test_openssl_generators")
 
@@ -305,6 +311,51 @@ class ThePssVectors(unittest.TestCase):
         finally:
             with open(gen_rsa_pss_vectors.OUT, "wb") as fh:
                 fh.write(before)
+
+
+class TheHkdfSha384Vectors(unittest.TestCase):
+    NAMES = (
+        "openssl_hkdf_sha384_extract.json",
+        "openssl_hkdf_sha384_expand.json",
+        "openssl_hkdf_sha384_label.json",
+        "openssl_tls13_sha384_schedule.json",
+    )
+
+    def test_the_vectors_match_the_tree(self):
+        out_dir = fresh("hkdf384")
+        with patched(gen_hkdf_sha384_vectors, OUT_DIR=out_dir), argv("gen"):
+            _, text = quiet(gen_hkdf_sha384_vectors.main)
+        self.assertIn("calibrated: ", text)
+        self.assertEqual(4, text.count("wrote "))
+        for name in self.NAMES:
+            made = json.loads(read(os.path.join(out_dir, name)))
+            tracked = json.loads(read(os.path.join(gen_hkdf_sha384_vectors.OUT_DIR, name)))
+            self.assertEqual(tracked["vectors"], made["vectors"], name)
+            self.assertTrue(made["source"].startswith("openssl kdf (OpenSSL "), made["source"])
+
+    def test_each_wrong_calibration_stops(self):
+        right = {name: getattr(gen_hkdf_sha384_vectors, name) for name in ("hkdf", "expand_label", "digest", "hmac")}
+        for name, published in (
+            ("hkdf", "RFC 5869 A.1"),
+            ("expand_label", "RFC 8448 sec 3"),
+            ("digest", "RFC 6234 sec 8.5"),
+            ("hmac", "RFC 4231 sec 4.2"),
+        ):
+            with patched(gen_hkdf_sha384_vectors, **{name: lambda *args, **kw: "00"}):
+                with self.assertRaisesRegex(SystemExit, "disagrees with " + published):
+                    quiet(gen_hkdf_sha384_vectors.calibrate)
+        for name, call in right.items():
+            self.assertIs(call, getattr(gen_hkdf_sha384_vectors, name))
+
+    def test_the_script_checks_only(self):
+        out_dir = fresh("hkdf384_check")
+        with patched(gen_hkdf_sha384_vectors, OUT_DIR=out_dir), argv("gen", "--check"):
+            _, text = quiet(gen_hkdf_sha384_vectors.main)
+        self.assertIn("calibrated: ", text)
+        self.assertEqual([], os.listdir(out_dir))
+        status, text = run_as_main(gen_hkdf_sha384_vectors.__file__, "--check")
+        self.assertIsNone(status, text)
+        self.assertIn("calibrated: ", text)
 
 
 if __name__ == "__main__":
