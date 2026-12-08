@@ -226,6 +226,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_modules.py`           |   | `--check --cycles --graph --unowned` |               |
 | `gen_suites.py`            | W | `--check --write`                    |               |
 | `split_modules.py`         | W | `--go --list`                        |               |
+| `test_gen_cmake.py`        | W |                                      | python        |
 
 ## crypto/ - generates test vectors and keys
 

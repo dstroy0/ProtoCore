@@ -411,7 +411,10 @@ def main():
         return 1
 
     if a.check:
-        cur = open(OUT, encoding="utf-8").read() if os.path.isfile(OUT) else ""
+        cur = ""
+        if os.path.isfile(OUT):
+            with open(OUT, encoding="utf-8") as f:
+                cur = f.read()
         if cur != text:
             print("test/CMakeLists.txt is stale - run `python tools/harness.py build cmake`", file=sys.stderr)
             return 1
