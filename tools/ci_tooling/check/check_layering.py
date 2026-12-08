@@ -92,6 +92,26 @@ ORPHAN_ALLOW = {
         "a public API that a program includes to write its text to the console"
         " (examples/esp-idf/conversion_canary, test/interop)"
     ),
+    "crypto/pqc/lms/lms.h": (
+        "a public API that a program includes to check an LMS signature"
+        " (examples/L7-Application/PostQuantumUpdateCheck)"
+    ),
+    "crypto/pqc/mldsa/mldsa.h": (
+        "a public API that a program includes to sign and check with ML-DSA"
+        " (examples/L7-Application/PostQuantumSigner, examples/L7-Application/TpmSigner)"
+    ),
+    "crypto/pqc/slhdsa/slhdsa.h": (
+        "a public API that a program includes to sign and check with SLH-DSA"
+        " (examples/L7-Application/PostQuantumSigner)"
+    ),
+    "crypto/pqc/xmss/xmss.h": (
+        "a public API that a program includes to check an XMSS signature"
+        " (examples/L7-Application/PostQuantumUpdateCheck)"
+    ),
+    "server/peripherals/tpm/tpm.h": (
+        "peripheral API that a program includes to drive a TPM 2.0 over SPI or I2C"
+        " (examples/L7-Application/TpmSigner)"
+    ),
     "shared/speed_opt/speed_opt.h": (
         "PROTOCORE_OPTIMIZE_O2 for an application .cpp that needs inlining; it is an integration point, and"
         " no core file needs it"

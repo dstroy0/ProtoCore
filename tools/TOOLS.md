@@ -141,6 +141,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `stamp_version.py`             | W | `--check --list --write`       |                              |
 | `test_check_coverage_xml.py`   | W |                                | python                       |
 | `test_check_guards.py`         | W |                                | python                       |
+| `test_check_layering.py`       | W |                                |                              |
 | `test_check_matrix_outputs.py` |   |                                |                              |
 | `test_check_symbols.py`        | W |                                |                              |
 | `test_source_checks.py`        | W |                                |                              |
