@@ -141,6 +141,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_check_coverage_xml.py`   | W |                                | python                       |
 | `test_check_guards.py`         | W |                                | python                       |
 | `test_check_matrix_outputs.py` |   |                                |                              |
+| `test_check_symbols.py`        | W |                                |                              |
 | `test_source_checks.py`        | W |                                |                              |
 
 `check_frame_specs.py` writes only under `--fix`. `compile_examples.sh` builds on a remote host. Every guard here is reachable as `harness.py ci check <name>`.
