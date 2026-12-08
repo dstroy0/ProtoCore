@@ -1438,9 +1438,7 @@ tools/ci_tooling/sonar/merge_compiledb.py	5
 tools/crypto/curate_crypto_vectors.py	20
 tools/crypto/gen_crypto_vectors.py	6
 tools/crypto/gen_hkdf_sha384_vectors.py	8
-tools/crypto/gen_rsa_pss_vectors.py	5
 tools/crypto/gen_ssh_host_key.py	4
-tools/crypto/gen_ssh_test_keys.py	9
 tools/dev_env/build_envs.sh	1
 tools/dev_env/capsweep.py	30
 tools/dev_env/codemask.py	2
