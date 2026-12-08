@@ -227,17 +227,21 @@ def uses(decl, names, dirs):
             with open(os.path.join(here, name), encoding="utf-8", errors="replace") as fh:
                 raw = fh.read()
             text = code_text(raw)
+            # Each level holds the terms of its active branch. An #elif or an #else negates the
+            # last term, and an #elif then adds its own term. Thus a branch holds the negation of
+            # each earlier branch at its level.
             stack = []
             for line in text.split("\n"):
                 c = COND.match(line)
                 if c:
                     kind, rest = c.group(1), c.group(2).strip()
                     if kind in ("if", "ifdef", "ifndef"):
-                        stack.append(condition_text(kind, rest))
+                        stack.append([condition_text(kind, rest)])
                     elif kind == "elif" and stack:
-                        stack[-1] = "!%s && (%s)" % (stack[-1], rest)
+                        stack[-1][-1] = "!" + stack[-1][-1]
+                        stack[-1].append("(%s)" % rest)
                     elif kind == "else" and stack:
-                        stack[-1] = "!%s" % stack[-1]
+                        stack[-1][-1] = "!" + stack[-1][-1]
                     elif kind == "endif" and stack:
                         stack.pop()
                     continue
@@ -248,9 +252,9 @@ def uses(decl, names, dirs):
                         if flag == own:
                             continue
                         parts = ([module_gate] if module_gate else []) + [
-                            s for s in stack if not is_guard(strip_parens(s))
+                            s for level in stack for s in level if not is_guard(strip_parens(s))
                         ]
-                        terms = [t for t in split_and(" && ".join(parts)) if t != flag] if parts else []
+                        terms = [t for t in split_and(" && ".join(parts)) if t != flag]
                         if terms not in found[flag]:
                             found[flag].append(terms)
     return found
