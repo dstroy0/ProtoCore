@@ -1436,7 +1436,6 @@ tools/dev_env/nodeset.py	5
 tools/dev_env/nsconv_test.py	17
 tools/dev_env/nsmap.py	12
 tools/dev_env/opcua_conform.py	24
-tools/dev_env/pimpl.py	19
 tools/dev_env/pimpl_bench/README.md	4
 tools/dev_env/pimpl_bench/bench.c	5
 tools/dev_env/pimpl_bench/lookup.c	10
@@ -1446,7 +1445,6 @@ tools/dev_env/pimpl_bench/pad.c	2
 tools/dev_env/pimpl_bench/pub.h	1
 tools/dev_env/pimpl_bench/sweep.sh	3
 tools/dev_env/pimpl_bench/use_opq.c	4
-tools/dev_env/pimpl_test.py	1
 tools/dev_env/readclean_test.py	12
 tools/dev_env/src2png.py	6
 tools/dev_env/uaspace.py	7
