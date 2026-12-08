@@ -1445,7 +1445,6 @@ tools/crypto/gen_hkdf_sha384_vectors.py	8
 tools/crypto/gen_mlkem_kat.py	7
 tools/crypto/gen_rsa_pss_vectors.py	5
 tools/crypto/gen_ssh_host_key.py	4
-tools/crypto/gen_ssh_inflate_vectors.py	1
 tools/crypto/gen_ssh_test_keys.py	9
 tools/crypto/gen_tls_record_kat.py	2
 tools/dev_env/build_envs.sh	1

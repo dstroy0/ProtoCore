@@ -7267,7 +7267,7 @@
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
         "+<ports/portable/portable_platform.c>"
       ],
-      "tests": []
+      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_inflate_golden"]
     },
     "native_ssh_kbdint": {
       "desc": "SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the password callback. Also re-runs test_ssh_auth to confirm the password/publickey methods are unaffected with keyboard-interactive advertised.",
@@ -7563,7 +7563,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_ssh_zlib": {
-      "desc": "SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover\nDEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib\nwrapper). The whole session is one zlib stream, so concatenating packets and decoding via\ninflate_raw (validated vs Python zlib in test_inflate) proves cross-packet back-references\nresolve; packet-by-packet decodability under a reference zlib.decompressobj (OpenSSH's model)\nis cross-checked out-of-tree.",
+      "desc": "SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover\nDEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib\nwrapper). The whole session is one zlib stream. The suite decodes each packet in order with the\nSSH inflate, which native_ssh_inflate checks against golden vectors from real zlib. Thus a\nback reference across packets must resolve.",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_ENABLE_SSH_ZLIB=1",
@@ -7573,11 +7573,11 @@
       ],
       "src": [
         "+<network_drivers/presentation/ssh/transport/zlib/zlib.c>",
-        "+<network_drivers/presentation/codec/inflate/inflate.c>",
+        "+<network_drivers/presentation/ssh/transport/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
         "+<ports/portable/portable_platform.c>"
       ],
-      "tests": []
+      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_zlib"]
     },
     "native_stack_http": {
       "desc": "Full HTTP/1.1 server stack through Layer 7. Base env for the suites that build on it; it runs no suite of its own.",

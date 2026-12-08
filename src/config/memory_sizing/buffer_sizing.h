@@ -2924,10 +2924,17 @@
  * this file cannot see them. common.h includes both. Thus common.h proves this against the real SSH_SLOT_BORROW.
  * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes. The PQC span holds the ML-KEM-768 C_INIT of
  * the client in place of the 256 octets of a dh-group14 'e'.
+ *
+ * With SSH compression, the largest packet is the bound of the compressor. That bound makes the wire region and the
+ * reassembly region larger by 864 octets.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
-#if PROTOCORE_ENABLE_PQC_KEX
+#if PROTOCORE_ENABLE_PQC_KEX && PROTOCORE_ENABLE_SSH_ZLIB
+#define PROTOCORE_SSH_SLOT_BYTES 21920u
+#elif PROTOCORE_ENABLE_PQC_KEX
 #define PROTOCORE_SSH_SLOT_BYTES 21056u
+#elif PROTOCORE_ENABLE_SSH_ZLIB
+#define PROTOCORE_SSH_SLOT_BYTES 20960u
 #else
 #define PROTOCORE_SSH_SLOT_BYTES 20096u
 #endif
