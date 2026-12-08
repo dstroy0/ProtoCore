@@ -763,5 +763,20 @@ class TheOtherStagesAreUntouched(unittest.TestCase):
         self.assertEqual(docs_check.em_dashes(["# " + chr(0x2014)]), [(1, "em dash")])
 
 
+class AStringValueIsDataAndNotProse(unittest.TestCase):
+    """A triple-quoted string after `=`, `(` or `,` is a value, and a string prefix does not change that."""
+
+    def test_each_prefix(self):
+        for prefix in ("", "r", "rb", "f", "u", "BR"):
+            lines = ["PAGE = %s%s" % (prefix, '"""<p>data</p>'), "/* a template comment */", '"""', "# a comment"]
+            self.assertEqual(["", "", "", "# a comment"], docs_check.prose_only("x/gen.py", lines), prefix)
+
+    def test_a_docstring_stays_prose(self):
+        lines = ["def f(rb):", '    """A docstring', "    with two lines.", '    """', "    return rb"]
+        self.assertEqual(
+            ["", '    """A docstring', "    with two lines.", '    """', ""], docs_check.prose_only("x/gen.py", lines)
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
