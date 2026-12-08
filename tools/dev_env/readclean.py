@@ -50,7 +50,9 @@ Usage:
 A PATH is a module header (the pass reads its .c with it), a single file, or a directory.
 """
 
-import io, os, re, sys
+import os
+import re
+import sys
 
 ROOT = os.getcwd()
 sys.path.insert(0, os.path.join(ROOT, "tools", "dev_env"))
@@ -209,9 +211,9 @@ SHAPE = {
     "PROTOCORE_ARENA_MAX_ALIGN",
     "protocore_config",
 }
-# An __attribute__ argument is grammar too. `__attribute__((unused))` came out as
-# `__attribute__((v7))`, which reads as a call on a variable and not as the attribute that lets
-# an unreferenced table drop.
+# An __attribute__ argument is grammar too. A blind form of `__attribute__((unused))` is
+# `__attribute__((v7))`. That reads as a call on a variable, and not as the attribute that lets
+# a table with no reader drop.
 ATTRS = {
     "unused",
     "used",
@@ -269,8 +271,12 @@ def stripped(p):
     Not a formality. A doc block states the INTENT of the code. A conformity pass that reads it first
     then confirms the prose, and not the code.
     """
-    text = io.open(p, encoding="utf-8", errors="replace").read()
-    return "\n".join(ln.rstrip() for ln in rewrite(text, False).splitlines() if ln.strip())
+    return "\n".join(ln.rstrip() for ln in rewrite(read(p), False).splitlines() if ln.strip())
+
+
+def read(p):
+    with open(p, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
 
 
 class Blinder(object):
@@ -441,13 +447,21 @@ def show_blind(p, state):
 
 def show_claims(p, _state):
     """Every comment, with the code line after it. Thus a reader can put a claim beside its subject."""
-    text = io.open(p, encoding="utf-8", errors="replace").read()
+    text = read(p)
     m = code_mask(text)
     lines = text.splitlines()
     print(banner(p))
     i, n = 0, len(text)
     while i < n:
-        if m[i] or text[i] in " \t\r\n" or text[i] in "\"'":
+        if m[i] or text[i] in " \t\r\n":
+            i += 1
+            continue
+        if text[i] in "\"'":
+            # Skip a literal to its close. Its text can start with "//", and it is still data.
+            quote = text[i]
+            i += 1
+            while i < n and text[i] != quote:
+                i += 2 if text[i] == "\\" else 1
             i += 1
             continue
         j = i
@@ -457,24 +471,36 @@ def show_claims(p, _state):
         if block.startswith(("//", "/*")) and len(block) > 4:
             ln = text.count("\n", 0, i) + 1
             end = text.count("\n", 0, j) + 1
+            # A comment with code on its line is about that line. A comment on lines of its own is
+            # about the next line that is not blank.
+            first = text.rfind("\n", 0, i) + 1
+            last = text.find("\n", j)
             subject = ""
-            for k in range(end - 1, min(end + 3, len(lines))):
-                if k < len(lines) and lines[k].strip():
-                    subject = lines[k].strip()
-                    break
+            if text[first:i].strip() or text[j : n if last < 0 else last].strip():
+                subject = lines[end - 1].strip()
+            else:
+                for k in range(end, min(end + 3, len(lines))):
+                    if lines[k].strip():
+                        subject = lines[k].strip()
+                        break
             print("\n[%d] %s" % (ln, block))
             if subject:
                 print("     -> %s" % subject)
         i = j
 
 
-def main():
-    args = sys.argv[1:]
-    mode = args[0] if args and args[0] in ("code", "blind", "claims") else "code"
+def main(argv):
+    # The mode word is the first argument, and it is not a path.
+    mode, args = ("code", argv)
+    if argv and argv[0] in ("code", "blind", "claims"):
+        mode, args = argv[0], argv[1:]
     legend, keep, rels = None, set(), []
     i = 0
     while i < len(args):
         a = args[i]
+        if a in ("--legend", "--keep") and i + 1 == len(args):
+            print("%s needs a value" % a, file=sys.stderr)
+            return 2
         if a == "--legend":
             i += 1
             legend = args[i]
@@ -507,7 +533,7 @@ def main():
         # Written to a FILE, and never printed. A read of it at the same time as the blinded code
         # puts every name back before the judgement. This pass exists to prevent exactly that.
         if legend:
-            with io.open(legend, "w", encoding="utf-8", newline="") as f:
+            with open(legend, "w", encoding="utf-8", newline="") as f:
                 for generic, real in pairs:
                     f.write("%-12s %s\n" % (generic, real))
             print("\n[legend: %d names -> %s. Read it AFTER you have formed a judgement.]" % (len(pairs), legend))
@@ -517,4 +543,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
