@@ -77,7 +77,7 @@ class TheParts(unittest.TestCase):
 
     def test_the_texts_of_a_suite_and_a_descent(self):
         text = gs.suite_text("unit/net/test_b", {"sources": ["test_b.c"], "own_main": True})
-        self.assertIn("# test_b: test_b.c.\n# Writes its own main(), so it takes no generated Unity runner.\n", text)
+        self.assertIn("# test_b: test_b.c.\n# Writes its own main(). Thus it takes no generated Unity runner.\n", text)
         self.assertIn("protocore_add_suite(unit/net/test_b\n  OWN_MAIN\n  SOURCES\n    test_b.c\n)\n", text)
         text = gs.suite_text("unit/a", {"sources": ["a.c", "b.c"], "own_main": False})
         self.assertIn("# a: a.c, b.c, plus the generated Unity runner.\n", text)
