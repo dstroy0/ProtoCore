@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Generate the feature MAP as a compact interactive Mermaid SVG.
 
-A map, not an inventory. The stack on the left, the groups that hang off each layer on the right,
-every group carrying its count and a `click` that lands you on that section of the feature list.
+The map does not list each feature. The stack is on the left, and the groups of each layer are on
+the right. Each group shows its count, and has a `click` that opens its section of the feature list.
 Mermaid renders a click as a real <a xlink:href> in the SVG. Thus the picture is navigation.
 
-The features themselves are deliberately NOT in here. Putting all 254 in produced a 425 KB SVG that
-duplicated docs/FEATURES.md into a picture nobody could read - the data lives in FEATURES.md and in
-the scroll-box list on the features page, and this points at it.
+The features themselves are NOT in here. A map with each feature is a very large SVG that copies
+docs/FEATURES.md into a picture that a person cannot read. The data is in FEATURES.md and in the
+scroll-box list on the features page, and this map points at it.
 
     python -m tools.ci_tooling.generate.gen_features_tree
     bash tools/ci_tooling/assets/render_diagrams.sh        # -> docs/diagrams/features_map.svg
@@ -25,7 +25,7 @@ ROOT = dr.repo_root(__file__)
 OUT = os.path.join(ROOT, "docs", "diagrams", "features_map.mmd")
 LIST_URL = "features.html"  # served next to this diagram on the docs site
 
-# Cool -> warm climbing the stack, matching the request-lifecycle diagram so the two agree.
+# Cool -> warm up the stack. The request-lifecycle diagram uses the same colors.
 LAYER_HUE = {
     "Foundation": "#8b93a7",
     "Physical & Data Link (L1-L2)": "#f97316",
@@ -51,7 +51,7 @@ def pad(text):
 def main():
     entries = tax.parse_features()
 
-    # group -> count, and layer -> its groups (the application layer is the one that subdivides).
+    # group -> count, and layer -> its groups. Only the application layer has more than one group.
     per_group, per_layer = {}, {}
     for e in entries:
         g = tax.group_of(e["name"])
@@ -59,8 +59,8 @@ def main():
         per_layer.setdefault(tax.layer_of(e["name"]), set()).add(g)
 
     out = [
-        # htmlLabels:false -> native <text>, which is what survives GitHub's sanitizer and keeps the
-        # type selectable. Monospace so the padded labels line up into equal-width boxes.
+        # htmlLabels:false gives native <text>. The sanitizer of GitHub keeps it, and a reader can
+        # select the type. A monospace font lines the padded labels up into boxes of equal width.
         "%%{init: {'htmlLabels':false,'themeVariables':{"
         "'fontFamily':'monospace','fontSize':'12px','lineColor':'#3b4a5c'},"
         "'flowchart':{'curve':'basis','nodeSpacing':14,'rankSpacing':70,"

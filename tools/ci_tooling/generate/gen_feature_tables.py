@@ -5,17 +5,16 @@
 
 docs/FEATURES.md is the single source of truth: every feature is a `## Name`
 heading, an optional `` `PROTOCORE_ENABLE_*` `` flag line, and a description
-paragraph. This script parses those entries, splits them into a FEATURES table
-and a CODECS table, and writes both (as HTML tables with a merged header) into
-the marked region of README.md and docs/README.md. The hover tooltip is the
-feature's description; the link target is the FEATURES.md anchor.
+paragraph. This script reads those entries. It writes a summary of them, with
+a row for each OSI layer, into the marked region of README.md and docs/README.md.
+Each row links to the FEATURES.md anchors.
 
 Run from the repo root:
     python -m tools.ci_tooling.generate.gen_feature_tables            # rewrite the tables
     python -m tools.ci_tooling.generate.gen_feature_tables --check    # CI: fail if stale
 
-Keeping the tables generated means they can never drift from FEATURES.md (a
-hand-maintained grid silently lost 28 of 106 features before this existed).
+A generator writes the tables. Thus they always agree with FEATURES.md. A grid
+that a person keeps can lose features, and no check reports it.
 """
 
 import os
@@ -42,10 +41,10 @@ ROOT = dr.repo_root(__file__)
 FEATURES_MD = os.path.join(ROOT, "docs", FEATURES_MD_NAME)
 CONFIG_H = os.path.join(ROOT, "src", "protocore_config.h")
 
-# Internal derived flags: auto-set from other flags, not user-facing opt-ins. Thus they
-# get no FEATURES.md entry of their own. Every other PROTOCORE_ENABLE_* must be documented
-# (the coverage guard below fails CI otherwise - this is how the whole industrial-protocol
-# wave once drifted out of the feature grid unnoticed).
+# Internal derived flags. Other flags set them, and a user does not turn them on. Thus they
+# get no FEATURES.md entry of their own. Each other PROTOCORE_ENABLE_* must have an entry.
+# The coverage guard below fails CI when one does not. Without it, a group of new features
+# can stay out of the feature grid, and nothing reports it.
 INTERNAL_FLAGS = {
     "PROTOCORE_ENABLE_STREAM_BODY",  # = OTA || UPLOAD || WEBDAV (shared parser machinery)
 }
@@ -63,13 +62,15 @@ TARGETS = {
 def render_table(title, rows, link_prefix):
     """Render one HTML table, uniform in width across every table and left-justified.
 
-    GitHub's Markdown renderer keeps none of a stylesheet - only presentational attributes
-    survive - so uniform, aligned columns have to be baked into the HTML: every table is
-    `width="100%"`, every cell is a fixed `width="20%"` (COLUMNS = 5 => equal fifths), and the
-    short last row is padded with empty cells so all five columns line up instead of the
-    remaining cells stretching to fill. Cells are `align="left"` so the flags read as a tidy
-    left-aligned grid and not drifting to center. The `feature-table` class + `td:empty`
-    rule in the docs site (docs/custom.css) hide the padding cells and theme the borders on top.
+    The Markdown renderer of GitHub keeps no stylesheet. It keeps only presentational
+    attributes. Thus the HTML itself must give equal, aligned columns. Each table is
+    `width="100%"`, and each cell is a fixed `width="20%"` (COLUMNS = 5, equal fifths).
+
+    Empty cells fill the short last row. Then all five columns align, and the last cells do not
+    become wider. Cells are `align="left"`, and thus the flags make a left-aligned grid.
+
+    On the docs site, the `feature-table` class and the `td:empty` rule of docs/custom.css hide
+    the empty cells and set the colors of the borders.
     """
     colw = f"{100 // COLUMNS}%"
     out = [
@@ -95,14 +96,14 @@ def render_table(title, rows, link_prefix):
 
 def build_block(link_prefix):
     entries = [(e["name"], e["desc"]) for e in tax.parse_features(FEATURES_MD)]
-    # Validate the layer map so a renamed/removed heading is caught, not silently dropped.
+    # Validate the layer map. A heading with a new name, or with no entry, then stops the run.
     known = {e[0] for e in entries}
     mapped = set().union(*LAYER_MEMBERS.values())
     missing = mapped - known
     if missing:
         raise SystemExit(f"LAYER_MEMBERS headings not found in FEATURES.md: {sorted(missing)}")
-    # Validate the L7 category map the same way: every listed heading must exist, and must be an
-    # application-layer feature (a heading pinned to a lower layer must not also be categorized).
+    # Validate the L7 category map the same way. Each heading in it must exist, and it must be an
+    # application-layer feature. A heading in a lower layer must not also have a category.
     cat_mapped = set().union(*CATEGORY_MEMBERS.values())
     cat_missing = cat_mapped - known
     if cat_missing:
@@ -115,14 +116,14 @@ def build_block(link_prefix):
     for name, desc in entries:
         by_layer[layer_of(name)].append((name, desc))
 
-    # A SUMMARY, not the inventory. The full per-feature tables lived here and ran to 526 lines of
-    # HTML with every description inlined into a title= attribute - more than half the README, for a
-    # list nobody scrolls. The complete set is one click away on the docs site (searchable, and
-    # grouped the same way), and docs/FEATURES.md remains the source both are generated from.
+    # This block is a summary, and it does not list each feature. A table of each feature, with
+    # each description in a title= attribute, is more than half of the README. The full set is one
+    # click away on the docs site. That page has a search and the same groups. docs/FEATURES.md is
+    # the source of both.
     total = len(entries)
-    # link_prefix is the path TO FEATURES.md ("docs/FEATURES.md" from the repo root, "FEATURES.md"
-    # from inside docs/). Thus the directory the diagrams sit in has to come off it and not being
-    # assumed - the two targets are at different depths.
+    # link_prefix is the path TO FEATURES.md: "docs/FEATURES.md" from the repo root, and
+    # "FEATURES.md" from inside docs/. The two targets are at different depths. Thus the directory
+    # of the diagrams comes from link_prefix, and the code does not assume it.
     docs_dir = link_prefix[: -len(FEATURES_MD_NAME)]
     rows = []
     for layer in LAYER_ORDER:
@@ -158,8 +159,10 @@ def check_flag_coverage():
     """Fail if a PROTOCORE_ENABLE_* flag in the config header has no FEATURES.md entry
     (excluding the internal derived flags). Guards against a shipped feature silently
     never reaching the feature grid."""
-    cfg = open(CONFIG_H, "r", encoding="utf-8").read()
-    feat = open(FEATURES_MD, "r", encoding="utf-8").read()
+    with open(CONFIG_H, "r", encoding="utf-8") as fh:
+        cfg = fh.read()
+    with open(FEATURES_MD, "r", encoding="utf-8") as fh:
+        feat = fh.read()
     defined = set(re.findall(r"^#define (PROTOCORE_ENABLE_[A-Z0-9_]+) 0", cfg, re.M))
     documented = set(re.findall(r"^`(PROTOCORE_ENABLE_[A-Z0-9_]+)`", feat, re.M))
     missing = sorted(defined - documented - INTERNAL_FLAGS)

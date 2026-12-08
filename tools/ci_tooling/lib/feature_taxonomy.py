@@ -3,9 +3,9 @@
 """Shared feature taxonomy: the one curated grouping of features by OSI layer and
 functional category, plus the FEATURES.md parser.
 
-Both the README feature tables (tools/ci_tooling/generate/gen_feature_tables.py) and the build
-configurator (tools/ci_tooling/generate/gen_configurator.py) group the same ~240 features. Thus the
-grouping lives here once.
+The README feature tables (tools/ci_tooling/generate/gen_feature_tables.py) and the build
+configurator (tools/ci_tooling/generate/gen_configurator.py) group the same features. Thus the
+grouping is here, one time.
 
 The FEATURES.md `## Heading` of a feature decides its group.
 LAYER_MEMBERS puts each heading outside the application layer in an OSI layer.
@@ -37,8 +37,8 @@ LAYER_ORDER = [
 ]
 APPLICATION_LAYER = "Application (L7)"
 
-# FEATURES.md headings pinned to each non-application layer. Everything not listed here
-# falls through to the application layer (most features are application-layer services).
+# The FEATURES.md headings of each layer below the application layer. A heading that is not here
+# is in the application layer. Most features are services of the application layer.
 LAYER_MEMBERS = {
     "Foundation": {
         "Config IO",
@@ -143,9 +143,9 @@ LAYER_MEMBERS = {
     },
 }
 
-# The application layer holds ~125 features - too many for one group. Subdivide it into these
-# functional categories (render order = CATEGORY_ORDER). Every application-layer heading should
-# appear in exactly one set. The last group, "Other", holds each heading that no set names.
+# The application layer holds too many features for one group. These functional categories
+# divide it, in the render order of CATEGORY_ORDER. Each application-layer heading must be in
+# one set. The last group, "Other", holds each heading that no set names.
 CATEGORY_ORDER = [
     "Web & HTTP",
     "Auth, Identity & Security",
@@ -361,11 +361,12 @@ def group_order():
     return [ly for ly in LAYER_ORDER if ly != APPLICATION_LAYER] + list(CATEGORY_ORDER) + [OTHER_GROUP]
 
 
-def parse_features(path=FEATURES_MD):
-    """Return [{name, flag, desc, anchor}] in document order. `flag` is the optional
-    `` `PROTOCORE_ENABLE_*` `` line under the heading (or None); `desc` is all the prose up to the
-    next heading (whitespace-collapsed)."""
-    with open(path, "r", encoding="utf-8") as f:
+def parse_features(path=None):
+    """Return [{name, flag, desc, anchor}] in document order, from path or from FEATURES_MD.
+
+    `flag` is the optional `` `PROTOCORE_ENABLE_*` `` line under the heading, or None. `desc` is all
+    the prose up to the next heading, with its whitespace collapsed."""
+    with open(path or FEATURES_MD, "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
 
     entries = []
