@@ -1202,7 +1202,6 @@ test/unit/src/crypto/cipher/test_aes_block/test_aes_block.c	9
 test/unit/src/crypto/cipher/test_ssh_chachapoly/test_ssh_chachapoly.c	22
 test/unit/src/crypto/hash/test_digest_vectors/test_digest_vectors.c	18
 test/unit/src/crypto/hash/test_pqc_mlkem/mlkem_acvp_kat.h	1
-test/unit/src/crypto/hash/test_pqc_mlkem/test_pqc_mlkem.c	14
 test/unit/src/crypto/hash/test_pqc_sha3/test_pqc_sha3.c	10
 test/unit/src/crypto/hash/test_sha384/test_sha384.c	14
 test/unit/src/crypto/hash/test_smb_crypto/test_smb_crypto.c	14
@@ -1440,11 +1439,9 @@ tools/crypto/curate_crypto_vectors.py	20
 tools/crypto/gen_crypto_vectors.py	6
 tools/crypto/gen_ed25519_comb.py	3
 tools/crypto/gen_hkdf_sha384_vectors.py	8
-tools/crypto/gen_mlkem_kat.py	7
 tools/crypto/gen_rsa_pss_vectors.py	5
 tools/crypto/gen_ssh_host_key.py	4
 tools/crypto/gen_ssh_test_keys.py	9
-tools/crypto/gen_tls_record_kat.py	2
 tools/dev_env/build_envs.sh	1
 tools/dev_env/capsweep.py	30
 tools/dev_env/codemask.py	2

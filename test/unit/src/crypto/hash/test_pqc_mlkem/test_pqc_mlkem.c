@@ -4,12 +4,16 @@
 // Host tests for ML-KEM-768 (crypto/pqc/mlkem.h), the post-quantum half of the
 // mlkem768x25519-sha256 (SSH) and X25519MLKEM768 (TLS 1.3) hybrid key exchanges.
 //
-// The load-bearing cases are the three NIST ACVP known-answer vectors in mlkem_acvp_kat.h - KeyGen,
-// Encaps and Decaps, each copied verbatim from NIST's published FIPS 203 vector set. All three
-// entry points here are the derandomized "internal" forms. Thus each is a pure function of its inputs
-// and the whole of it is pinned: KeyGen's (ek, dk) from (d, z), Encaps's (c, K) from (ek, m), and
-// Decaps's K from (dk, c). A round trip alone would agree with a wrong NTT or a wrong compression
-// as long as both halves were wrong the same way. These do not.
+// The main cases are the three NIST ACVP known-answer vectors in mlkem_acvp_kat.h: KeyGen, Encaps
+// and Decaps. Each is a verbatim copy from the FIPS 203 vector set that NIST publishes. The vector of
+// kyber-py in mlkem_kat.h checks the three entries a second time.
+//
+// All three entry points here are the derandomized "internal" forms. Thus each is a pure function of
+// its inputs, and the vectors fix each output octet. KeyGen gives (ek, dk) from (d, z). Encaps gives
+// (c, K) from (ek, m). Decaps gives K from (dk, c).
+//
+// A round trip alone would agree with a wrong NTT or a wrong compression when both halves were wrong
+// in the same way. These vectors do not.
 
 #include "crypto/pqc/mlkem/mlkem.h"
 #include "memoria_operor/memoria_operor.h"
@@ -17,6 +21,7 @@
 #include <unity.h>
 
 #include "mlkem_acvp_kat.h"
+#include "mlkem_kat.h"
 
 void setUp(void)
 {
@@ -94,7 +99,7 @@ void test_acvp_keygen(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_dk, g_dk, MLKEM768_DK_BYTES);
 }
 
-// FIPS 203 sec 7.1: dk carries ek and H(ek) inside it. Thus the key pair is self-describing and
+// FIPS 203 sec 7.1: dk carries ek and H(ek) inside it. Thus the key pair describes itself, and
 // Decaps needs no other state. The embedded copy must be byte-identical to the published ek.
 void test_decapsulation_key_embeds_the_encapsulation_key(void)
 {
@@ -132,9 +137,25 @@ void test_acvp_decaps(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ss, g_ss, MLKEM768_SS_BYTES);
 }
 
+// kyber-py, a second FIPS 203 implementation, gives the vector in mlkem_kat.h. The C KeyGen, Encaps and
+// Decaps must give the same octets from the same seeds and message.
+void test_kyber_py_vector(void)
+{
+    mlkem_keygen(kat_d, kat_z, g_ek, g_dk);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ek, g_ek, MLKEM768_EK_BYTES);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_dk, g_dk, MLKEM768_DK_BYTES);
+
+    TEST_ASSERT_TRUE(mlkem_encaps(kat_ek, kat_m, g_ct, g_ss));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ct, g_ct, MLKEM768_CT_BYTES);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);
+
+    mlkem_decaps(kat_dk, kat_ct, g_ss);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);
+}
+
 // KEM correctness: with the published key pair, whatever message the responder encapsulates, the
-// initiator's Decaps recovers the same secret. Run over several messages so the compression rounding
-// is exercised at more than one point.
+// initiator's Decaps recovers the same secret. The test runs over several messages. Thus the
+// compression rounding occurs at more than one point.
 void test_encaps_decaps_agree(void)
 {
     uint8_t d[32], z[32], m[32], back[MLKEM768_SS_BYTES];
@@ -155,8 +176,8 @@ void test_encaps_decaps_agree(void)
 }
 
 // FIPS 203 sec 6.3: Decaps never reports failure. A tampered ciphertext yields the implicit-reject
-// key J(z || c) instead, which must differ from the real secret, must be a deterministic function of
-// the tampered ciphertext, and must move when the tampering moves.
+// key J(z || c) instead. That key must differ from the real secret. It must be a deterministic
+// function of the tampered ciphertext, and it must move when the change to the ciphertext moves.
 void test_tampered_ciphertext_implicitly_rejects(void)
 {
     uint8_t d[32], z[32], m[32], real[32], rej1[32], rej2[32], rej3[32];
@@ -188,9 +209,9 @@ void test_tampered_ciphertext_implicitly_rejects(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(real, rej1, 32);
 }
 
-// FIPS 203 sec 7.2 input check: every coefficient decoded from ek must be below q = 3329. Thus an ek
-// whose 12-bit words encode 3329 or above is refused and not used. Setting the first two
-// encoded words to 0xFFF (4095) breaks that check while leaving the length right.
+// FIPS 203 sec 7.2 input check: every coefficient decoded from ek must be below q = 3329. Thus Encaps
+// refuses an ek whose 12-bit words encode 3329 or above, and does not use it. The test sets the first
+// two encoded words to 0xFFF (4095). That breaks the check, and the length stays right.
 void test_encaps_refuses_a_malformed_encapsulation_key(void)
 {
     uint8_t m[32];
@@ -224,7 +245,7 @@ void test_seeds_determine_the_key_pair(void)
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ek), .other = (ek2), .bytes = (MLKEM768_EK_BYTES))) != 0);
     d[0] ^= 0x01;
 
-    // z only feeds the implicit-reject value. Thus ek is unchanged and only dk's tail moves.
+    // z only feeds the implicit-reject value. Thus ek stays the same, and only the tail of dk moves.
     z[0] ^= 0x01;
     mlkem_keygen(d, z, ek2, dk2);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ek, ek2, MLKEM768_EK_BYTES);

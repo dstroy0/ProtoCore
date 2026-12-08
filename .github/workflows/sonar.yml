@@ -67,10 +67,11 @@ jobs:
 
       # The tests of the Python tools, under coverage.py. The script writes build/python_coverage.xml, and then it
       # fails the job when a test failed. The scan below still runs, and thus a red test does not stop the analysis.
-      # tools/pid_tune.py and its test need numpy.
+      # tools/pid_tune.py and its test need numpy. The known-answer generators of tools/crypto/ need cryptography
+      # and kyber-py as their oracles.
       - name: Test the Python tools under coverage
         run: |
-          pip install coverage numpy
+          pip install coverage numpy cryptography kyber-py
           python3 tools/ci_tooling/sonar/python_coverage.py
 
       - name: SonarQube Scan

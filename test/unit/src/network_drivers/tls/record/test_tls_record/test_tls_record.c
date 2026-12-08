@@ -17,6 +17,8 @@
 
 #include <unity.h>
 
+#include "tls_record_kat.inc"
+
 static TlsRecordKeys g_keys;
 static uint8_t g_out[512];
 
@@ -185,6 +187,30 @@ void test_rfc8448_records_open_again(void)
     // counter part of the authentication, and not bookkeeping.
     TEST_ASSERT_FALSE(unprotect(ALERT_RECORD, sizeof(ALERT_RECORD), pt, sizeof(pt), &info));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq); // a failed open does not advance the count
+}
+
+// tls_record_kat.inc holds a record that OpenSSL seals at sequence number 5, under a key and an IV from an
+// independent HKDF-Expand-Label. The record layer must seal the same octets, and open them again.
+void test_openssl_record_at_sequence_five(void)
+{
+    derive(KAT_SECRET);
+    TEST_ASSERT_TRUE(g_keys.ready);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_IV, g_keys.iv, sizeof(KAT_IV));
+
+    g_keys.seq = KAT_SEQ;
+    const size_t n = protect(KAT_CT, KAT_PLAINTEXT, sizeof(KAT_PLAINTEXT), sizeof(g_out));
+    TEST_ASSERT_EQUAL_UINT(sizeof(KAT_WIRE), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_WIRE, g_out, sizeof(KAT_WIRE));
+
+    uint8_t pt[64];
+    TlsCiphertext info;
+    derive(KAT_SECRET);
+    g_keys.seq = KAT_SEQ;
+    TEST_ASSERT_TRUE(unprotect(KAT_WIRE, sizeof(KAT_WIRE), pt, sizeof(pt), &info));
+    TEST_ASSERT_EQUAL_UINT8(KAT_CT, info.content_type);
+    TEST_ASSERT_EQUAL_UINT(sizeof(KAT_PLAINTEXT), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_PLAINTEXT, pt, sizeof(KAT_PLAINTEXT));
+    TEST_ASSERT_EQUAL_UINT64(KAT_SEQ + 1u, g_keys.seq);
 }
 
 // RFC 8446 sec 5.1: "struct { ContentType type; ProtocolVersion legacy_record_version; uint16

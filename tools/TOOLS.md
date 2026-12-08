@@ -235,14 +235,15 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_crypto_vectors.py`      | W |                                             |               |
 | `gen_ed25519_comb.py`        | W |                                             |               |
 | `gen_hkdf_sha384_vectors.py` | W | `--check`                                   | openssl       |
-| `gen_mlkem_kat.py`           |   |                                             |               |
+| `gen_mlkem_kat.py`           | W | `--check`                                   |               |
 | `gen_rsa_pss_vectors.py`     | W |                                             | openssl       |
 | `gen_ssh_host_key.py`        | W | `--header --name --out-dir --symbol --type` |               |
 | `gen_ssh_inflate_vectors.py` | W | `--check`                                   |               |
 | `gen_ssh_rsa_vectors.py`     | W |                                             |               |
 | `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
-| `gen_tls_record_kat.py`      |   |                                             |               |
+| `gen_tls_record_kat.py`      | W | `--check`                                   |               |
 | `test_gen_crypto_vectors.py` | W |                                             | python        |
+| `test_kat_generators.py`     |   |                                             |               |
 
 ## dev_env/ - the conversion tools and the readers
 

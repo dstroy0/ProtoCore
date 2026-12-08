@@ -545,8 +545,9 @@ CRYPTO = {
     ),
     "mlkem": tool_entry(
         "tools/crypto/gen_mlkem_kat.py",
-        "mlkem",
-        "A deterministic ML-KEM-768 Encaps known-answer vector, as a C header for test_pqc_mlkem.",
+        "mlkem [--check]",
+        "A deterministic ML-KEM-768 known-answer vector from kyber-py, written to the mlkem_kat.h that "
+        "test_pqc_mlkem reads. --check writes nothing and fails when the header is stale. Needs kyber-py.",
     ),
     "pss": tool_entry(
         "tools/crypto/gen_rsa_pss_vectors.py",
@@ -568,8 +569,9 @@ CRYPTO = {
     ),
     "tls": tool_entry(
         "tools/crypto/gen_tls_record_kat.py",
-        "tls",
-        "A TLS 1.3 record-layer known-answer vector, as C arrays for test_tls_record.",
+        "tls [--check]",
+        "A TLS 1.3 record known-answer vector at sequence number 5, written to the tls_record_kat.inc that "
+        "test_tls_record reads. --check writes nothing and fails when the file is stale. Needs cryptography.",
     ),
     "sshkeys": tool_entry(
         "tools/crypto/gen_ssh_test_keys.py",
