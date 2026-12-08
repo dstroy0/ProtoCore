@@ -9,6 +9,8 @@
 # Each test builds a real git repository under build/, and commits a source file and a report into it. The guard
 # then reads the tree that the report measured. One test runs the guard over the report of this tree.
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -142,6 +144,140 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
             repo.write(path, "")
         repo.commit(*paths)
         self.assertEqual(repo.check(), [])
+
+
+class TheSchema(unittest.TestCase):
+    def check_text(self, name, text):
+        repo = Repository(name)
+        repo.write(SOURCE, lines(3))
+        repo.write(REPORT, text)
+        return repo.check()
+
+    def test_a_report_that_is_not_xml(self):
+        bad = self.check_text("not_xml", "<coverage")
+        self.assertEqual(1, len(bad))
+        self.assertTrue(bad[0].startswith("not well-formed XML: "))
+
+    def test_the_root(self):
+        bad = self.check_text("root", '<report version="2"><note/><file/></report>')
+        self.assertEqual(
+            [
+                "root element is <report>, must be <coverage>",
+                "root must carry version=\"1\", found '2'",
+                "<note> under the root, only <file> is allowed",
+                "<file> without a path attribute",
+            ],
+            bad,
+        )
+
+    def test_each_line(self):
+        rows = (
+            "<note/>"
+            '<lineToCover lineNumber="0" covered="true"/>'
+            '<lineToCover lineNumber="x" covered="true"/>'
+            '<lineToCover lineNumber="1"/>'
+            '<lineToCover lineNumber="1" covered="yes"/>'
+            '<lineToCover lineNumber="+2" covered="1" branchesToCover="-1" coveredBranches="a"/>'
+            '<lineToCover lineNumber="3" covered="0" branchesToCover="2" coveredBranches="3"/>'
+            '<lineToCover lineNumber="3" covered="false" branchesToCover="2"/>'
+        )
+        bad = self.check_text("lines", '<coverage version="1"><file path="%s">%s</file></coverage>' % (SOURCE, rows))
+        self.assertEqual(
+            [
+                SOURCE + ": <note> under <file>, only <lineToCover> is allowed",
+                SOURCE + ": lineNumber '0' is not a positive integer",
+                SOURCE + ": lineNumber 'x' is not a positive integer",
+                SOURCE + ":1: covered is mandatory",
+                SOURCE + ": line 1 is described more than once",
+                SOURCE + ":1: covered='yes' is not a boolean",
+                SOURCE + ":2: branchesToCover='-1' is not a non-negative integer",
+                SOURCE + ":2: coveredBranches='a' is not a non-negative integer",
+                SOURCE + ":3: coveredBranches 3 exceeds branchesToCover 2",
+                SOURCE + ": line 3 is described more than once",
+            ],
+            bad,
+        )
+
+    def test_an_empty_file_has_no_lines(self):
+        repo = Repository("empty_file")
+        repo.write(SOURCE, "")
+        repo.write(REPORT, report_text(SOURCE, 1))
+        self.assertEqual([SOURCE + ": line 1 cited, the file has 0 - the report predates an edit"], repo.check())
+
+    def test_a_report_that_git_does_not_track_reads_the_working_tree(self):
+        repo = Repository("untracked_report")
+        repo.write(SOURCE, lines(3))
+        repo.commit(SOURCE)
+        repo.write(REPORT, report_text(SOURCE, 4))
+        self.assertEqual([SOURCE + ": line 4 cited, the file has 3 - the report predates an edit"], repo.check())
+
+
+class TheGit(unittest.TestCase):
+    def test_no_git_reads_the_working_tree(self):
+        kept = subprocess.run
+
+        def absent(*args, **kwargs):
+            raise OSError("no git")
+
+        subprocess.run = absent
+        try:
+            self.assertIsNone(check_coverage_xml.git_output(WORK, "status"))
+        finally:
+            subprocess.run = kept
+
+    def test_a_failed_read_of_the_commit_stops(self):
+        repo = Repository("no_repository")
+        with self.assertRaises(SystemExit) as stop:
+            check_coverage_xml.commit_line_counts("0" * 40, [SOURCE], os.path.join(repo.root, "absent"))
+        self.assertIn("git cat-file failed", str(stop.exception.code))
+
+
+def run_main(*argv):
+    kept = sys.argv
+    sys.argv = ["check_coverage_xml", *argv]
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = check_coverage_xml.main()
+    finally:
+        sys.argv = kept
+    return status, out.getvalue(), err.getvalue()
+
+
+class TheProgram(unittest.TestCase):
+    def test_no_report(self):
+        absent = "build/test_check_coverage_xml/absent.xml"
+        self.assertEqual((0, "no coverage report at %s - nothing to check\n" % absent, ""), run_main(absent))
+        self.assertEqual((0, "", ""), run_main(absent, "--quiet"))
+
+    def test_a_clean_report(self):
+        os.makedirs(WORK, exist_ok=True)
+        clean = os.path.join(WORK, "clean.xml")
+        with open(clean, "w", encoding="utf-8") as fh:
+            fh.write(report_text("tools/ci_tooling/check/check_coverage_xml.py", 1))
+        self.assertEqual((0, "%s is a valid generic coverage report.\n" % clean, ""), run_main(clean))
+        self.assertEqual((0, "", ""), run_main(clean, "-q"))
+
+    def test_a_report_with_many_violations(self):
+        os.makedirs(WORK, exist_ok=True)
+        broken = os.path.join(WORK, "broken.xml")
+        with open(broken, "w", encoding="utf-8") as fh:
+            fh.write('<coverage version="1">%s</coverage>' % ("<file/>" * 42))
+        status, out, err = run_main(broken)
+        self.assertEqual((1, ""), (status, out))
+        self.assertIn("42 violation(s) of the SonarQube generic coverage format", err)
+        self.assertIn("  ... and 2 more", err)
+        with open(broken, "w", encoding="utf-8") as fh:
+            fh.write('<coverage version="1"><file/></coverage>')
+        status, out, err = run_main(broken)
+        self.assertEqual(1, status)
+        self.assertIn("1 violation(s)", err)
+        self.assertNotIn("more", err)
+
+    def test_the_script(self):
+        script = os.path.join(HERE, "check_coverage_xml.py")
+        done = subprocess.run([sys.executable, script, "build/test_check_coverage_xml/absent.xml", "-q"])
+        self.assertEqual(0, done.returncode)
 
 
 class TheTreeReportIsClean(unittest.TestCase):
