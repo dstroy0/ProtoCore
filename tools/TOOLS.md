@@ -194,6 +194,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `doc_region.py`       | W |       |               |
 | `feature_taxonomy.py` |   |       |               |
 | `src_symbols.py`      |   |       |               |
+| `test_doc_region.py`  | W |       |               |
 
 ## sonar/
 
