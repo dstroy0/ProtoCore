@@ -53,9 +53,10 @@ REGION_DETAIL = dr.Region(ARCH, "API FLOW DETAIL", TOOL)
 #
 # They are SVG. With htmlLabels:false, the labels are native <text>/<tspan>, and the GitHub
 # sanitizer keeps them. A vector keeps the type selectable and sharp at each zoom. A label in it
-# does not clip when the renderer measures in one font and draws in another. The script
-# tools/ci_tooling/assets/render_diagrams.sh writes a light and a dark file of each, and a PNG
-# for each place that needs a raster. A <picture> serves the one that matches the theme.
+# does not clip when the renderer measures in one font and draws in another.
+#
+# The script tools/ci_tooling/assets/render_diagrams.sh writes a light and a dark file of each. It also
+# writes a PNG for each place that needs a raster. A <picture> serves the one that matches the theme.
 DIAGRAMS = os.path.join(ROOT, "docs", "diagrams")
 
 # name -> API group. First matching rule wins; a startswith() prefix or an exact-name set.
@@ -121,17 +122,9 @@ def strip_comments(text):
     return re.sub(r"//[^\n]*", "", text)  # line comments
 
 
-def class_body(text, name):
-    """The brace-matched body of `class <name> { ... }` (its definition, not a forward decl)."""
-    m = re.search(r"\bclass\s+" + re.escape(name) + r"\b[^;{]*\{", text, re.S)
-    if not m:
-        raise SystemExit(f"class {name} definition not found")
-    depth, start = 0, m.end() - 1  # points at the opening brace
-    for idx in range(start, len(text)):
-        depth += (text[idx] == "{") - (text[idx] == "}")
-        if depth == 0:
-            return text[start + 1 : idx]
-    raise SystemExit(f"class {name} body not closed")
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
 
 
 def public_methods():
@@ -142,7 +135,7 @@ def public_methods():
     entry points: serve_file_internal shares "serve_", and send_unauth shares "send". A diagram of
     the public API must not show a function that code outside the library must not call.
     """
-    text = strip_comments(open(API_H, encoding="utf-8").read())
+    text = strip_comments(read(API_H))
     names = []
     for mm in DECL.finditer(text):
         name = mm.group(1)
@@ -152,7 +145,7 @@ def public_methods():
     buckets = {g: [] for g in GROUPS}
     for n in names:
         for group, keys in RULES:
-            if any(n == k or (k.endswith("_") and n.startswith(k)) or n.startswith(k) for k in keys):
+            if any(n.startswith(k) for k in keys):
                 buckets[group].append(n)
                 break
     return buckets
@@ -160,7 +153,7 @@ def public_methods():
 
 def protocols():
     """Parse the built-in protocols from the session registry (name, always_on)."""
-    text = open(PROTO_CPP, encoding="utf-8").read()
+    text = read(PROTO_CPP)
     out = []
     for pm in re.finditer(r"register_if\(PROTO_(\w+),", text):
         name = pm.group(1)
@@ -415,8 +408,12 @@ def build_detail_block():
     )
 
 
-if __name__ == "__main__":
-    chk = "--check" in sys.argv[1:]
+def main(argv):
+    chk = "--check" in argv
     rc = dr.apply(README, {REGION: build_block()}, check=chk)
     rc |= dr.apply(ARCH, {REGION_DETAIL: build_detail_block()}, check=chk)
-    raise SystemExit(rc)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
