@@ -172,6 +172,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_example_and_changelog_generators.py` | W |                                    |               |
 | `test_feature_generators.py`               | W |                                    |               |
 | `test_generators.py`                       | W |                                    |               |
+| `test_readme_and_graph_generators.py`      | W |                                    |               |
 
 Every one takes `--check` to assert that the tracked file already matches. CI uses that to detect drift. Reachable as `harness.py ci gen <name>`.
 

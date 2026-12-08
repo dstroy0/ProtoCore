@@ -3,27 +3,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate the root README.md intro blocks that must not be hand-maintained.
 
-Not to be confused with gen_readme_sections.py, which owns **docs/README.md**
-(the docs landing page). This one owns the **root README.md**, and only two
-regions of it:
+gen_readme_sections.py is a different tool. It owns **docs/README.md**, the first
+page of the docs. This one owns the **root README.md**, and only two regions of it:
 
   QUICK START     the minimal server, copied verbatim from a real sketch
   PROJECT STATUS  measured verification state, from committed artifacts
 
-Why these two are generated:
+Why a generator writes these two:
 
-QUICK START used to not exist at all - the README had zero lines of code. Thus a
-reader could not see the API without leaving the page. Writing one by hand would
-created a second copy of the API to keep in step, and the example READMEs
-already show what happens to hand-copied code (see docs/BUGS.md: 86 of them
-drifted onto a banned API and 62 onto an enum form that no longer compiles). So
-the block is copied from examples/Foundation/Basic/Basic.ino, which CI compiles
-as a whole file. If the API changes, the sketch stops compiling and the README
-follows in the same commit.
+QUICK START shows the API on the README page. A copy by hand is a second copy of
+the API to keep in step, and hand-copied code moves away from the API. Thus the
+block is a copy of examples/Foundation/Basic/Basic.ino, which CI compiles as a
+whole file. When the API changes, the sketch does not compile, and the README
+changes in the same commit.
 
-PROJECT STATUS replaces prose that claimed coverage "is lacking" while the
-committed coverage report said 99.0% line / 96.1% branch. A progress claim
-written by hand is wrong the week after it is written, in either direction.
+PROJECT STATUS gives the numbers of the committed coverage report and test
+report. A progress claim that a person writes is wrong soon after, in either
+direction.
 
 Usage:  python -m tools.ci_tooling.generate.gen_readme_intro [--check]
 """
@@ -45,7 +41,8 @@ REPORT = os.path.join(ROOT, "test/TEST_REPORT.md")
 
 def read(p):
     try:
-        return open(p, encoding="utf-8", errors="replace").read()
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
     except OSError:
         return ""
 
@@ -56,27 +53,24 @@ def read(p):
 def render_quick_start():
     """The sketch, minus its license header and @file doc block.
 
-    Everything else is copied byte for byte: the point of this block is that it
-    is the compiled file, not a paraphrase of it.
+    The block copies all else byte for byte. It is the compiled file itself, and
+    it does not paraphrase the file.
     """
     src = read(SKETCH)
     if not src:
         raise SystemExit(f"gen_readme_intro: cannot read {SKETCH}")
 
-    # drop the two-line SPDX header and the /** @file ... */ block; both are
-    # bookkeeping for the repo, not part of what the reader is being taught
+    # Drop the two-line SPDX header and the /** @file ... */ block. Both are
+    # records of the repo, and the block does not teach them.
     src = re.sub(r"\A(?://[^\n]*\n)+\s*", "", src)
     src = re.sub(r"\A/\*\*.*?\*/\s*", "", src, flags=re.S)
     src = src.strip("\n")
 
-    # A missing marker or a renamed symbol would otherwise emit a block that
-    # looks plausible and teaches nothing. Fail loudly instead.
+    # Without this check, a marker that is not there or a symbol with a new name gives
+    # a block that looks correct and teaches nothing. The check stops the run.
     #
-    # These are the four things the quick start has to SHOW - include the header, register a route,
-    # start the server, pump it - named by the free functions that do them. They were spelled as
-    # `PC server` / `server.on(` / `server.begin(` / `server.handle()` and so pinned this generator
-    # to a class that no longer exists: the guard meant to catch a stale README became the reason it
-    # could not be refreshed.
+    # These are the four things that the quick start must SHOW: include the header, register a
+    # route, start the server, and pump it. The free functions that do them name them here.
     for needed in ("#include", "on_http(", "begin_http(", "handle()"):
         if needed not in src:
             raise SystemExit(
@@ -146,9 +140,6 @@ def render_status():
             val += f", **{branch:.1f}% branch**"
         rows.append(("Measured coverage", f"{val} over {files} instrumented files"))
     rows.append(("External audit", "**none** - no third party has reviewed this library"))
-
-    if not rows:
-        raise SystemExit("gen_readme_intro: no status inputs found; refusing to emit an empty block")
 
     out.append("| | |")
     out.append("| --- | --- |")
