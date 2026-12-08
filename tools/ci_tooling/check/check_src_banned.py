@@ -108,15 +108,9 @@ BANS = [
     (re.compile(r"\b(?:class|struct)\s+\w+\s*:\s*(?:public|protected|private|virtual)\b"), 22, _INHERIT_MSG),
     (re.compile(r"\b(?:dynamic_cast|typeid)\b"), 22, _RTTI_MSG),
     (re.compile(r"\bstd::function\b"), 22, _STDFUNCTION_MSG),
-    # scan_file applies ban 18, and this code does not, because the ban fires only at file/namespace scope. A `static
-    # constexpr` MEMBER of a struct used as a namespace is a scoped data table. Examples are LoraReg::REG_FIFO, and the
-    # protocore_radio_ps pattern that SYMBOLS.md endorses. It is not a value that other code uses as a size. 616 of 815
-    # sites are those. To flatten them puts 616 more names in the global macro space, for a problem that they do not
-    # have.
+    # scan_file applies ban 18, and this list does not, because the ban fires only at file/namespace scope. A `static
+    # constexpr` MEMBER of a struct is a scoped data table. Other code does not use it as a size.
 ]
-
-# Blank out // line comments, /* */ block comments, and string / char literals. Keep the newlines. Thus the reported
-# line numbers stay accurate. The leftmost-match rule protects "http://" inside a string.
 
 _INCLUDE = re.compile(r"^\s*#\s*include\b")
 _PREPROC = re.compile(r"^\s*#")
@@ -158,7 +152,6 @@ def _func_sig(line):
 
 
 _ALLOW_LATE = "PROTOCORE_ALLOW_LATE_INCLUDE"
-_LINKAGE = re.compile(r"^\s*PROTO_(?:BEGIN|END)_DECLS\s*$")
 
 # Ban #18: constexpr. The preprocessor cannot see a constexpr value. Thus it cannot appear in an #if, cannot set
 # the #define default of another knob, and cannot fail at config time. Thus a constexpr can make a feature such as
@@ -286,13 +279,8 @@ def scan_file(path):
         agg_at = [d for d in agg_at if d <= brace]
         ns_depth = min(ns_depth, brace)
         for pattern, ban_no, message in BANS:
-            if not pattern.search(line):
-                continue
-            # Ban 18 is the only ban with a per-line justification, for a constexpr that the implemented standard
-            # requires. Read the RAW line, because the marker is in a comment, and `clean` blanks comments.
-            if ban_no == 18 and _ALLOW_CONSTEXPR in raw_lines[line_no - 1]:
-                continue
-            hits.append((str(path), line_no, ban_no, message))
+            if pattern.search(line):
+                hits.append((str(path), line_no, ban_no, message))
         stripped = line.strip()
         is_pp = pp_cont or bool(_PREPROC.match(line))  # a `\`-continued #if spans lines - all are preprocessor
         if _INCLUDE.match(line) and not pp_cont:
@@ -337,7 +325,7 @@ BASELINED = {19, 24, 25}
 BASELINE = bl.path_for(__file__, "sweep_baseline")
 
 
-_CONSTEXPR = re.compile(r"\bconstexpr\b")
+_CONSTEXPR_KEYWORD = re.compile(r"\bconstexpr\b")
 _CONSTEXPR_RUN = re.compile(r"[\w:<>*&\s]*")
 
 
@@ -347,7 +335,7 @@ def _constexpr_name(line):
     The name is the word just before the first `=`, `(`, `{` or `[` after the keyword, with only space between. Each
     character from the keyword to that mark is a word character, `:`, `<`, `>`, `*`, `&` or space.
     """
-    for kw in _CONSTEXPR.finditer(line):
+    for kw in _CONSTEXPR_KEYWORD.finditer(line):
         end = _CONSTEXPR_RUN.match(line, kw.end()).end()
         if end == len(line) or line[end] not in "=({[":
             continue
@@ -364,8 +352,8 @@ def _key(v):
     """Identify a violation by file + DECLARED NAME, not by line and not by message.
 
     Not the line number, because a site must not come back when lines above it move. Also not the message, because it is
-    the same for every constexpr. A key on the message puts 816 sites onto 93 file-level keys. A new constexpr in a file
-    that already has one then passes. The declared name is stable across edits above it, and unique in a file.
+    the same for every constexpr. A key on the message gives one key to each file. A new constexpr in a file that
+    already has one then passes. The declared name is stable across edits above it, and unique in a file.
     """
     raw_path, line_no, ban_no, message = v
     # The baseline is a committed file that every platform reads. Thus the key must not carry the path separator of the
