@@ -3,27 +3,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Audit the suite declarations under test/unit and test/env, or write them the first time.
 
-A SUITE IS A DIRECTORY. One Unity test file, whatever fixtures sit beside it, and the
-CMakeLists.txt that declares them - the same rule src/ follows for modules. A parent directory
-states only the descent into its children, so adding a suite is a new directory and one line in its
-parent, and nothing central holds a list.
+A SUITE IS A DIRECTORY. It holds one Unity test file, the fixtures beside it, and the
+CMakeLists.txt that declares them. src/ has the same rule for modules. A parent directory
+states only the descent into its children. Thus a new suite is a new directory and one line in its
+parent, and no central file holds a list.
 
     python tools/harness.py build suites            # audit; report where a declaration and the
                                                     # directory disagree
-    python tools/harness.py build suites --write    # write them from the tree (the bootstrap, and
-                                                    # the way to re-render after a large move)
+    python tools/harness.py build suites --write    # write them from the tree (the first time, or
+                                                    # after a large move)
 
-WHY DECLARED AND NOT SCANNED. gen_cmake.py used to list whatever .c files it found in each suite
-directory as it rendered. A directory it could not read yielded no sources, and a suite with no
-sources is a target that is simply not written - so the file it hands back is smaller and still
-looks like a good one. Its own comment records the day that took 437 targets down to 27. Declaring
-the sources cannot fail that way: the file is named, and it is either there or it is not, and
-protocore_add_suite() stops the configure with the suite's name when it is not.
+WHY DECLARED AND NOT SCANNED. A generator that lists the .c files of a directory gets no sources
+from a directory that it cannot read. A suite with no sources is a target that it does not write.
+Then the file that it gives back is smaller, and it looks correct. A declaration names each file.
+protocore_add_suite() stops the configure, and names the suite, when a named file is not there.
 
-The runner is the other half of that. Unity's RUN_TEST driver is generated, not committed, so a
-fresh checkout has none. 354 suites need one; the 22 that write their own main() declare OWN_MAIN.
-That fact is not derivable from a checkout - both cases look like "no unity_runner.c on disk" - so
-it is stated.
+The runner is the other half. A generator makes the RUN_TEST driver of Unity, and the repository
+does not hold it. Thus a fresh checkout has no runner. A suite that writes its own main() declares
+OWN_MAIN. A checkout cannot show this fact, because both cases have no unity_runner.c on disk.
+Thus the declaration states it.
 """
 
 import argparse
@@ -45,7 +43,7 @@ HEADER = """# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dq
 """
 DESCENT = HEADER + """#
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
-# list of suites, so there is nothing else to keep in step.
+# list of suites. Thus there is nothing else to keep in step.
 
 """
 
@@ -77,8 +75,9 @@ def decl_calls(text):
 DESC = re.compile(r"^\s*add_subdirectory\(\s*([^)\s]+)\s*\)", re.M)
 
 
-def rel(p, base=TEST):
-    return os.path.relpath(p, base).replace("\\", "/")
+def rel(p, base=None):
+    """The POSIX path of p under base, or under TEST when base is None."""
+    return os.path.relpath(p, base or TEST).replace("\\", "/")
 
 
 def read(p):
@@ -132,7 +131,7 @@ def describe(path, spec):
     name = path.split("/")[-1]
     what = "%s: %s" % (name, ", ".join(spec["sources"]))
     if spec["own_main"]:
-        return what + ".\n# Writes its own main(), so it takes no generated Unity runner."
+        return what + ".\n# Writes its own main(). Thus it takes no generated Unity runner."
     return what + ", plus the generated Unity runner."
 
 
@@ -196,10 +195,10 @@ def audit(strict):
     extra = sorted(set(decls) - set(suites))
     bad_dir, bad_src, bad_main, bad_descent = [], [], [], []
 
-    # Over every declaration, not only the ones that match a directory: the path IS the target name
-    # and the directory is where the sources are, so a declaration naming somewhere else builds a
-    # target under a name that points at nothing. Checked here rather than inside the intersection
-    # below, where a mis-pathed declaration can never appear by definition.
+    # This loop reads each declaration, and not only the declarations that match a directory. The
+    # path is the target name, and the directory holds the sources. A declaration with a different
+    # path builds a target with a name that points at nothing. The intersection below cannot hold
+    # such a declaration. Thus this check is here, and not in that loop.
     for path, said in sorted(decls.items()):
         if said["dir"] != path:
             bad_dir.append((path, "is declared in %s" % said["dir"]))
