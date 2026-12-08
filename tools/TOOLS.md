@@ -115,7 +115,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | Script       | W | Flags     | Shells out to                         |
 | ------------ | - | --------- | ------------------------------------- |
 | `ci.py`      |   | `--check` | clang-format, git, npx, python, shfmt |
-| `test_ci.py` |   |           |                                       |
+| `test_ci.py` | W |           | python                                |
 
 ## check/ - fails CI, writes nothing
 
