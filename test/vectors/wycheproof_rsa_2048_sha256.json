@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/C2SP/wycheproof",
   "commit": "5722833ca004983abd1a91bcb6c24596d50ac0f9",
-  "file": "testvectors_v1\\rsa_signature_2048_sha256_test.json",
+  "file": "testvectors_v1/rsa_signature_2048_sha256_test.json",
   "vectors": [
     {
       "tcId": 8,
