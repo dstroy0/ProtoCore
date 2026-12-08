@@ -98,14 +98,15 @@ function. Thus the column is a floor, and not a ceiling.
 
 The entry point, the root finder, and the two measurements that belong to no family.
 
-| Script                 | W | Flags                                                                   | Shells out to |
-| ---------------------- | - | ----------------------------------------------------------------------- | ------------- |
-| `findroot.py`          |   |                                                                         |               |
-| `harness.py`           |   | `--all --check`                                                         | bash, git     |
-| `include_footprint.py` |   | `--check --issues --json --per-file --src`                              |               |
-| `pid_tune.py`          |   | `--autotune --kd --ki --kp --na --nb --out-max --out-min --png --sweep` |               |
-| `test_findroot.py`     |   |                                                                         | python        |
-| `test_pid_tune.py`     | W |                                                                         | python        |
+| Script                      | W | Flags                                                                   | Shells out to |
+| --------------------------- | - | ----------------------------------------------------------------------- | ------------- |
+| `findroot.py`               |   |                                                                         |               |
+| `harness.py`                |   | `--all --check`                                                         | bash, git     |
+| `include_footprint.py`      |   | `--check --issues --json --per-file --src`                              |               |
+| `pid_tune.py`               |   | `--autotune --kd --ki --kp --na --nb --out-max --out-min --png --sweep` |               |
+| `test_findroot.py`          |   |                                                                         | python        |
+| `test_include_footprint.py` | W |                                                                         |               |
+| `test_pid_tune.py`          | W |                                                                         | python        |
 
 ## ci_tooling
 

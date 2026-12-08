@@ -4,28 +4,33 @@
 """
 include_footprint.py - map the std/Arduino header dependency surface of src/.
 
-Grabs every ``#include`` across ``src/``, works out which standard-library /
-Arduino symbols each file actually references, and reports the resulting
-dependency footprint: per file (what each file needs and what it declares) and
-in aggregate (which headers are pulled in, by how many files). It also flags
-include-what-you-use gaps - a symbol used with none of its providing headers
-reachable, or a system header included but unused here - so the header surface
-stays honest now that the std includes live at their natural per-file location
-(no umbrella header).
+The tool reads each ``#include`` in ``src/``. It finds the standard-library and Arduino
+symbols that each file uses, and it reports the dependency footprint. The report gives each
+file (what it needs and what it declares). It also gives the totals (each header, and the
+count of files that include it).
 
-Symbol usage is matched against a table of the specific symbols this codebase
-uses from each portable header. A used symbol counts as satisfied if ANY header
-that can provide it is reachable, either included directly or transitively
-through the file's own project headers (one project-include graph, cycle-safe).
+It also reports include-what-you-use gaps. A gap is a symbol with no
+reachable header that gives it, or a system header that the file includes and does not use.
+Each file includes its own std headers, and no umbrella header does it for the file.
 
-Pure stdlib, no external deps. Run from anywhere:
+A table gives the specific symbols that this codebase uses from each portable header. A used
+symbol has its header when ANY header that gives it is reachable. The file can include that
+header directly, or through its own project headers. The walk of the project include graph
+stops at a cycle.
 
-    python -m tools.include_footprint              # aggregate + IWYU issues
-    python -m tools.include_footprint --per-file   # full per-file breakdown
-    python -m tools.include_footprint --issues     # only files with IWYU gaps
-    python -m tools.include_footprint --json        # machine-readable dump
+The tool uses only the standard library. Run it from any directory:
 
-Exit code is 1 when --issues (or --check) finds any missing include, else 0.
+    python -m tools.include_footprint
+    python -m tools.include_footprint --per-file
+    python -m tools.include_footprint --issues
+    python -m tools.include_footprint --json
+
+The first form gives the totals and the gaps. The --per-file form gives each file.
+
+The --issues form gives only the files with gaps. The --json form gives the data as JSON.
+
+The exit code is 1 when --issues or --check finds a header that a file needs and does not
+include. Else it is 0.
 """
 
 import argparse
@@ -43,15 +48,15 @@ STDIO_H = "stdio.h"
 STRING_H = "string.h"
 TIME_H = "time.h"
 
-# Portable headers and the specific symbols this library uses from each. A
-# symbol may be provided by several headers (size_t lives in stddef.h but also
-# string.h / stdio.h / time.h). The first header listed is the canonical/primary
-# one reported in a file's footprint, the rest are accepted as satisfying it.
+# Portable headers and the specific symbols this library uses from each. More than one
+# header can give a symbol: stddef.h gives size_t, and string.h, stdio.h and time.h also
+# give it. The footprint of a file names the first header of the list. Each other header
+# of the list also gives the symbol.
 SYMBOL_PROVIDERS = [
-    # (regex matching a use of the symbol, [providers, primary first]).
-    # Types match as bare words; functions require a following call "(" and a
-    # non-member, non-identifier prefix. Thus a struct field named `exp`, an AES
-    # "round" counter, or `Serial.printf` do not get counted as libc calls.
+    # (a regex that matches a use of the symbol, [providers, primary first]).
+    # A type matches as a bare word. A function needs a call "(" after it, and no member or
+    # identifier before it. Thus a struct field `exp`, an AES "round" counter and
+    # `Serial.printf` are not libc calls.
     (r"\b(?:u?int(?:8|16|32|64)_t|u?int_(?:least|fast)(?:8|16|32|64)_t|u?intptr_t|u?intmax_t)\b", [STDINT_H]),
     (r"\bsize_t\b", [STDDEF_H, STRING_H, STDIO_H, TIME_H]),
     (r"\bptrdiff_t\b", [STDDEF_H]),
@@ -80,8 +85,8 @@ SYMBOL_PROVIDERS = [
 ]
 SYMBOL_PROVIDERS = [(re.compile(pat), heads) for pat, heads in SYMBOL_PROVIDERS]
 
-# Every header this tool reasons about (used to classify "unused system include"
-# vs. a header we simply do not model, e.g. a vendor SDK header).
+# Each header that this tool knows. It tells an "unused system include" from a header
+# that the tool does not know, such as a vendor SDK header.
 KNOWN_STD_HEADERS = {
     STDDEF_H,
     STDINT_H,
@@ -94,12 +99,11 @@ KNOWN_STD_HEADERS = {
     ARDUINO_H,
 }
 
-# Platform umbrella headers that transitively pull in the C std headers below.
-# Both the ESP32 Arduino core and the native test mock (test/core_setup/hal/host/Arduino.h)
-# provide these. Thus a file that reaches Arduino.h has them without a direct
-# include. Modeled so a symbol satisfied only via Arduino.h is not a false
-# "missing include" (it still shows up as an unused direct std include if the
-# file over-declares one).
+# Platform umbrella headers that include the C std headers below.
+# The ESP32 Arduino core and the native test mock (test/core_setup/hal/host/Arduino.h) both
+# give these. Thus a file that reaches Arduino.h has them without a direct include. Then a
+# symbol that only Arduino.h gives is not a false "missing include". A direct std include
+# that the file does not need still shows as an unused include.
 PLATFORM_UMBRELLAS = {
     ARDUINO_H: {STDDEF_H, STDINT_H, STRING_H, STDIO_H},
 }
@@ -107,8 +111,8 @@ PLATFORM_UMBRELLAS = {
 SRC_EXTS = {".h", ".hpp", ".c", ".cpp", ".cc", ".ino"}
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<([^>]+)>)')
-# Strip // and /* */ comments and "..." / '...' literals so a symbol mentioned in
-# prose or a string does not count as a real dependency.
+# Strip // and /* */ comments and "..." / '...' literals. Thus a symbol in prose or in a
+# string is not a real dependency.
 STRIP_RE = re.compile(
     r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
     re.DOTALL,
@@ -138,15 +142,13 @@ def parse_file(path):
             system_incs.append(m.group(2))
 
     body = strip_noise(raw)
-    uses = {}  # header (primary) -> set of matched tokens
+    # The primary header -> (its providers, the set of matched tokens).
+    uses = {}
     for rx, providers in SYMBOL_PROVIDERS:
-        found = rx.findall(body)
+        # Each pattern has no capture group. Thus findall gives the matched text.
+        found = set(rx.findall(body))
         if found:
-            # normalize match tuples/strings to a flat token set
-            toks = set()
-            for f in found:
-                toks.add(f if isinstance(f, str) else next((x for x in f if x), ""))
-            uses[providers[0]] = (tuple(providers), uses.get(providers[0], (tuple(providers), set()))[1] | toks)
+            uses[providers[0]] = (tuple(providers), uses.get(providers[0], (tuple(providers), set()))[1] | found)
     return system_incs, project_incs, uses
 
 
@@ -212,7 +214,7 @@ def analyze(index, src_root):
                         "tokens": sorted(tokens),
                     }
                 )
-        # A directly-included std header whose symbols this file never uses.
+        # A std header that the file includes directly, and whose symbols it does not use.
         used_primaries = set(info["uses"].keys())
         used_any = set()
         for primary, (providers, _t) in info["uses"].items():
