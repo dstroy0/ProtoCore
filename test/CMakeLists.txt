@@ -13597,6 +13597,32 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window.
+protocore_env(native_ssh_inflate
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_inflate_golden
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/inflate/inflate.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_SSH_ZLIB=1"
+    "PROTOCORE_ENABLE_DEFLATE_RFC1951=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the password callback.
 protocore_env(native_ssh_kbdint
   SUITE unit/src/network_drivers/presentation/ssh/auth/test_auth
@@ -14015,6 +14041,35 @@ protocore_env(native_ssh_sftp
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_SSH_SFTP=1"
     "PROTOCORE_ENABLE_MNT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper).
+protocore_env(native_ssh_zlib
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_zlib
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/zlib/zlib.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/inflate/inflate.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_SSH_ZLIB=1"
+    "PROTOCORE_ENABLE_WS_DEFLATE=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_DEFLATE_RFC1951=1"
   LIBS
     pc_idemip
   INCLUDES

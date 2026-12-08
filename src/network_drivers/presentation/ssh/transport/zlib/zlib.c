@@ -24,17 +24,6 @@
 #define PROTOCORE_MAX_CHAIN 128                    // bounded hash-chain walk per position
 #define PROTOCORE_NONE 0xFFFF                      // empty hash entry / chain terminator
 
-// Emit one raw byte (only valid on a byte boundary: the zlib header and sync marker).
-static void put_byte(mmgr_bitor *w, uint8_t b)
-{
-    if (w->cnt >= w->cap)
-    {
-        w->overflow = EMBED_TRUE;
-        return;
-    }
-    w->out[w->cnt++] = b;
-}
-
 // The hash of 3 bytes, into a SSH_ZLIB_HASH_SIZE bucket.
 static inline int hash3(const uint8_t *p)
 {
@@ -131,20 +120,14 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
         z->head[h] = (uint16_t)p;
     }
 
-    mmgr_bitor w;
-    w.out = dst;
-    w.cap = dst_cap;
-    w.cnt = 0;
-    w.acc = 0;
-    w.nbits = 0;
-    w.overflow = EMBED_FALSE;
+    mmgr_bitor w = EMBED_CALL(bitio.init, BitorumCfg, .out = dst, .cap = dst_cap);
 
     // RFC 1950 zlib header, one time at stream start: CMF=0x78 (deflate, 32 KB window), FLG=0x9C
     // (default level; FCHECK makes 0x789C divisible by 31). Byte-aligned, before any deflate bits.
     if (!z->header_sent)
     {
-        put_byte(&w, 0x78);
-        put_byte(&w, 0x9C);
+        EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0x78u, .bit_count = 8u);
+        EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0x9Cu, .bit_count = 8u);
         z->header_sent = EMBED_TRUE;
     }
 
@@ -215,10 +198,11 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1); // BFINAL=0 (empty stored block)
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 2); // BTYPE=00 (stored)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
-    put_byte(&w, 0x00);
-    put_byte(&w, 0x00);
-    put_byte(&w, 0xff);
-    put_byte(&w, 0xff);
+    static const uint8_t sync_marker[4] = {0x00u, 0x00u, 0xffu, 0xffu};
+    for (size_t marker_byte = 0u; marker_byte < sizeof(sync_marker); marker_byte++)
+    {
+        EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = sync_marker[marker_byte], .bit_count = 8u);
+    }
 
     if (w.overflow)
     {
@@ -237,7 +221,7 @@ int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size
     }
     z->hist = keep;
 
-    *out_len = w.cnt;
+    *out_len = w.bytes_written;
     return 0;
 }
 

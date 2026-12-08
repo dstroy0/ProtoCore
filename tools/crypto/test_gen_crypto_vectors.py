@@ -15,12 +15,13 @@ import os
 import subprocess
 import sys
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 
-from tools.crypto import gen_crypto_vectors
+from tools.crypto import gen_crypto_vectors, gen_ssh_inflate_vectors
 
 WORK = os.path.join(ROOT, "build", "test_gen_crypto_vectors")
 OUTPUTS = ("OUT", "RSA_OUT", "BN_OUT", "HKDF384_OUT", "KS384_OUT")
@@ -74,6 +75,55 @@ class EachTableMatchesTheTree(unittest.TestCase):
         self.assertEqual(gen_crypto_vectors.emit_field({}, "count", "int"), "0")
         self.assertEqual(gen_crypto_vectors.emit_field(vector, "msg", "hex"), '"00ff"')
         self.assertEqual(gen_crypto_vectors.emit_field({}, "msg", "hex"), '""')
+
+
+class TheInflateVectors(unittest.TestCase):
+    def main_into(self, out, *argv):
+        tracked = gen_ssh_inflate_vectors.OUT
+        gen_ssh_inflate_vectors.OUT = out
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(said):
+                status = gen_ssh_inflate_vectors.main(list(argv))
+        finally:
+            gen_ssh_inflate_vectors.OUT = tracked
+        return status, said.getvalue()
+
+    def test_each_packet_decompresses_to_its_plaintext(self):
+        stream = zlib.decompressobj(15)
+        for plain, packed in zip(
+            gen_ssh_inflate_vectors.PACKETS, gen_ssh_inflate_vectors.compress(gen_ssh_inflate_vectors.PACKETS)
+        ):
+            self.assertEqual(plain, stream.decompress(packed))
+
+    def test_an_empty_array_holds_one_zero(self):
+        self.assertEqual("static const uint8_t v[1] = {0x00};\n", gen_ssh_inflate_vectors.c_array("v", b""))
+        self.assertEqual(
+            "static const uint8_t v[2] = {\n    0x01, 0x02,\n};\n", gen_ssh_inflate_vectors.c_array("v", b"\x01\x02")
+        )
+
+    def test_the_file_and_its_check(self):
+        out = os.path.join(WORK, "inflate", "ssh_inflate_vectors.inc")
+        if os.path.exists(out):
+            os.remove(out)
+        status, text = self.main_into(out, "--check")
+        self.assertEqual(1, status)
+        self.assertIn("STALE: ", text)
+        status, text = self.main_into(out)
+        self.assertEqual(0, status)
+        self.assertIn("(8 packets)", text)
+        self.assertEqual(read(out), read(gen_ssh_inflate_vectors.OUT))
+        status, text = self.main_into(out, "--check")
+        self.assertEqual(0, status)
+        self.assertIn(": up to date", text)
+
+    def test_the_script_checks_the_tree(self):
+        run = subprocess.run(
+            [sys.executable, "-m", "tools.crypto.gen_ssh_inflate_vectors", "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
 
 
 if __name__ == "__main__":

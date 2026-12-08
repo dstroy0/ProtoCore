@@ -441,7 +441,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_ssh_flow_sw` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_HAS_HW_BIGNUM=0`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | native_ssh_flow's suite against the software bignum. |
 | `native_ssh_forward` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 7 remote-forward owner (ssh/connection/connection.c, ssh -R). |
 | `native_ssh_hardened` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=0`, `PROTOCORE_ENABLE_TCP=1` | - | SSH built with password auth disabled (publickey-only hardening) |
-| `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
+| `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_inflate_golden` | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
 | `native_ssh_kex_hybrid_only` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_SSH_KEX_HYBRID_ONLY=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). |
 | `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
@@ -450,7 +450,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
-| `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | - | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
+| `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_zlib` | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
 | `native_stack_http` | `BODY_BUF_SIZE=512`, `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_STATS=1`, `PROTOCORE_ENABLE_METRICS=1`, `PROTOCORE_ENABLE_ETAG=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_HTTP_CLOCK=1` | - | Full HTTP/1.1 server stack through Layer 7. |
 | `native_stack_l46` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | - | Layers 4-6 stack: transport + session + presentation + the standalone parser, no app layer. |
 | `native_statsd` | `PROTOCORE_ENABLE_STATSD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/statsd/test_statsd` | StatsD metrics client (services/iot/statsd). |
@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6086 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6096 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63209,7 +63209,7 @@ A full directory of all **6086 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tpm (11 tests)</b></summary>
+<summary><b>test_tpm (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spi_signs_a_message_in_parts</b></summary>
@@ -63344,6 +63344,127 @@ A full directory of all **6086 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TPM_DEV_IDLE, s_part.state);`
       * `Assert true (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_65, s_pk, sizeof(s_pk), &len))`
       * `Assert false (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_spi_each_failed_transfer_fails_its_call</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_i2c_each_failed_transfer_fails_its_call</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_part_that_hangs_times_out</b> &mdash; <i>A part of a message of 200 bytes is longer than one block.</i></summary>
+
+    * **Objective**: A part of a message of 200 bytes is longer than one block.
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert false (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert false (Tpm.startup(work))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.sign_begin(work, key, NULL, 0u, &sequence))`
+      * `Assert false (Tpm.sign_feed(work, sequence, s_message, 200u))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_bytes_past_the_size_fail_the_call</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert false (Tpm.startup(work))`
+      * `Assert true (Tpm.startup(work))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_response_byte_fails_the_call</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.sign_begin(work, key, NULL, 0u, &sequence))`
+      * `Assert false message (ok, corruption->wrong)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_large_burst_and_the_bound_of_the_wait_states</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert false (Tpm.begin(work, &s_spi))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_vendor_of_all_zeros_or_all_ones</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert false (Tpm.begin(protocore_tpm_span(), &s_spi))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_i2c_address_and_a_controller_that_does_not_come_up</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_i2c(&s_part, 0x2Fu))`
+      * `Assert true (Tpm.begin(work, &other))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert false (Tpm.begin(work, &other))`
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert false (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_part_of_a_message</b> &mdash; <i>A signature that does not fit the buffer of the caller is a refusal.</i></summary>
+
+    * **Objective**: A signature that does not fit the buffer of the caller is a refusal.
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert true (Tpm.startup(work))`
+      * `Assert true (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))`
+      * `Assert true (Tpm.sign_begin(work, key, NULL, 0u, &sequence))`
+      * `Assert true (Tpm.sign_feed(work, sequence, NULL, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(commands, s_part.commands);`
+      * `Assert false (Tpm.sign_feed(work, sequence, s_message, 10u))`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_SIZE, Tpm.response_code(work));`
+      * `Assert false (Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, 100u, &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_entry_refuses_a_missing_argument</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN))`
+      * `Assert true (Tpm.begin(work, &s_spi))`
+      * `Assert false (Tpm.begin(NULL, &s_spi))`
+      * `Assert false (Tpm.begin(work, NULL))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, NULL, s_pk, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, NULL, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), NULL))`
+      * `Assert false (Tpm.mldsa_public(work, key, 3u, s_pk, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, NULL, sizeof(s_pk), &len))`
+      * `Assert false (Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), NULL))`
+      * `Assert false (Tpm.sign_begin(work, key, NULL, 0u, NULL))`
+      * `Assert false (Tpm.sign_begin(work, key, NULL, 3u, &sequence))`
+      * `Assert false (Tpm.mldsa_sign_end(work, sequence, key, 3u, s_sig, sizeof(s_sig), &len))`
+      * `Assert false (Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, NULL, sizeof(s_sig), &len))`
+      * `Assert false (Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), NULL))`
+      * `TEST_ASSERT_EQUAL_UINT32(before, protocore_bus_host_count());`
   </details>
 
 </details>
