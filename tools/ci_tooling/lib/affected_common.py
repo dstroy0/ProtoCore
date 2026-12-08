@@ -3,19 +3,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """affected_common.py - content-aware CI change classification.
 
-Shared by test/harness.py env select (native test envs) and tools/ci_tooling/generate/example_footprints.py
-(ESP32 example builds). EVERY feature commit touches the same three "global" files -
-src/protocore_config.h (a new gate), test/test_matrix.json (a new env) and the generated
-platformio.ini - and a name-only diff can only treat those as "runs everything". But
-a feature's change to each is *additive*: a new default-off `#define PROTOCORE_ENABLE_X 0`
-gate, a new `native_x` env object, a new `[env:native_x]` section. None of that alters
-how any EXISTING env/example compiles. Thus it must not force a whole-matrix rebuild.
+test/harness.py env select (native test envs) and tools/ci_tooling/generate/example_footprints.py
+(ESP32 example builds) use these helpers.
 
-These helpers diff the OLD vs NEW content of those files and decide whether the change
-is additive (-> select only the new env(s) / ignore) or genuinely shared (-> FULL).
+EVERY feature commit touches the same three "global" files. These are src/protocore_config.h
+(a new gate), test/test_matrix.json (a new env) and the generated platformio.ini. A diff of
+names only must take each of them as "runs everything". But a feature changes each one
+*additively*: a new default-off `#define PROTOCORE_ENABLE_X 0` gate, a new `native_x` env
+object, a new `[env:native_x]` section. None of that changes how an EXISTING env or example
+compiles. Thus it must not cause a rebuild of the whole matrix.
 
-Read helpers take a git ref (or None -> the working tree) so callers can classify a
-push (base ref vs working tree) or any historical commit range (base ref vs head ref).
+These helpers compare the OLD and NEW content of those files. They decide if the change is
+additive (select only the new envs, or ignore it) or shared (FULL).
+
+A read helper takes a git ref, or None for the working tree. Thus a caller can classify a push
+(base ref against the working tree) or a range of commits (base ref against head ref).
 """
 
 import difflib
@@ -49,12 +51,12 @@ def file_at(ref, path):
 
 
 # --------------------------------------------------------------------------
-# src/protocore_config.h - an additive gate change is inert for every existing env.
+# src/protocore_config.h - an additive gate change has no effect on an env that compiles now.
 # --------------------------------------------------------------------------
 
 _DEFINE_RE = re.compile(r"^\s*#\s*define\s+([A-Za-z_]\w*)")
-# Preprocessor directives whose insertion cannot change an existing TU's compilation
-# (they only guard / default / diagnose). #include and #undef are deliberately absent.
+# Preprocessor directives that cannot change how a current TU compiles when a line adds them.
+# They only guard, give a default or give a diagnostic. #include and #undef are not in the set.
 _INERT_DIRECTIVES = {"ifndef", "ifdef", "if", "elif", "else", "endif", "error", "warning", "pragma"}
 
 
@@ -89,17 +91,18 @@ def _added_line_inert(s, old_macros):
         m = _DEFINE_RE.match(t)
         name = m.group(1) if m else ""
         return bool(name) and name not in old_macros
-    return False  # #include, #undef, ... -> could change existing behavior
+    # #include, #undef and the other directives can change how a current TU compiles.
+    return False
 
 
 def config_header_additive(old, new):
-    """True iff a src/protocore_config.h change cannot alter any existing env's compilation:
-    every removed/replaced OLD line is a comment or blank, and every added/replacement NEW
-    line is inert (comment/blank, an inert preprocessor directive, or a new-macro #define).
+    """True iff a src/protocore_config.h change cannot change how a current env compiles.
 
-    A typical feature diff here is exactly that: a new `#ifndef PROTOCORE_ENABLE_X / #define ... 0
-    / #endif` block (plus its doc comment). Anything else - editing an existing #define,
-    adding real code, a new #include - returns False so the caller falls back to FULL.
+    Each OLD line that the change removes or replaces is a comment or blank. Each NEW line that
+    it adds is inert: a comment or blank, an inert preprocessor directive, or a #define of a new
+    macro. A usual feature diff here is a new `#ifndef PROTOCORE_ENABLE_X / #define ... 0 /
+    #endif` block with its doc comment. Each other change gives False, and the caller then
+    takes FULL. Examples are an edit of a current #define, new real code and a new #include.
     """
     if old is None or new is None:
         return False
@@ -120,7 +123,7 @@ def config_header_additive(old, new):
 
 
 # --------------------------------------------------------------------------
-# test/test_matrix.json - which native_* envs were added / changed.
+# test/test_matrix.json - the native_* envs that the change adds or changes.
 # --------------------------------------------------------------------------
 
 

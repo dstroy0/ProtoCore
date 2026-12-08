@@ -194,14 +194,15 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## lib/ - imported, never run
 
-| Script                | W | Flags | Shells out to |
-| --------------------- | - | ----- | ------------- |
-| `affected_common.py`  |   |       | git           |
-| `baseline.py`         | W |       |               |
-| `doc_region.py`       | W |       |               |
-| `feature_taxonomy.py` |   |       |               |
-| `src_symbols.py`      |   |       |               |
-| `test_doc_region.py`  | W |       |               |
+| Script                    | W | Flags | Shells out to |
+| ------------------------- | - | ----- | ------------- |
+| `affected_common.py`      |   |       | git           |
+| `baseline.py`             | W |       |               |
+| `doc_region.py`           | W |       |               |
+| `feature_taxonomy.py`     |   |       |               |
+| `src_symbols.py`          |   |       |               |
+| `test_affected_common.py` |   |       |               |
+| `test_doc_region.py`      | W |       |               |
 
 ## sonar/
 
