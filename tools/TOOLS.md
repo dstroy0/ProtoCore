@@ -292,7 +292,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `pimpl.py`               |   |                                                                                                                          |                 |
 | `pimpl_test.py`          | W |                                                                                                                          |                 |
 | `readclean.py`           | W | `--keep --legend`                                                                                                        |                 |
-| `readclean_test.py`      |   |                                                                                                                          |                 |
+| `readclean_test.py`      | W |                                                                                                                          |                 |
 | `shapeaudit.py`          |   | `--quiet`                                                                                                                |                 |
 | `shapeaudit_test.py`     | W |                                                                                                                          |                 |
 | `src2png.py`             |   |                                                                                                                          |                 |

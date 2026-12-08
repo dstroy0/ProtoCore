@@ -1445,7 +1445,6 @@ tools/dev_env/pimpl_bench/pad.c	2
 tools/dev_env/pimpl_bench/pub.h	1
 tools/dev_env/pimpl_bench/sweep.sh	3
 tools/dev_env/pimpl_bench/use_opq.c	4
-tools/dev_env/readclean_test.py	12
 tools/dev_env/src2png.py	6
 tools/dev_env/uaspace.py	7
 tools/dev_env/uatree.py	7
