@@ -3,20 +3,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate the interactive build configurator (docs/configurator.html).
 
-Single source of truth: src/protocore_config.h. This parses that header for
-every user-toggleable feature flag (`#ifndef PROTOCORE_ENABLE_X / #define ... 0|1`),
-every override-able tuning knob (`#ifndef KNOB / #define KNOB value`), the section
-titles the file already groups them under, and the hard dependencies encoded as
-`#if PROTOCORE_ENABLE_child && !PROTOCORE_ENABLE_parent` guards. It emits one self-contained
-HTML page (inline CSS/JS, data embedded as JSON) that lets you tick features, tune
-their knobs, and copy out either a platformio.ini `build_flags` block or a set of
-`#define`s - emitting only the values that differ from the library defaults.
+Single source of truth: src/protocore_config.h and the buffer_sizing.h that it includes. The
+script reads from those headers:
 
-Because it is generated, the configurator never drifts from the real config:
-re-run it whenever protocore_config.h changes.
+  - each feature flag that a user can set (`#ifndef PROTOCORE_ENABLE_X / #define ... 0|1`);
+  - each knob that a user can override (`#ifndef KNOB / #define KNOB value`);
+  - the section titles that group them in the file;
+  - the hard dependencies in `#if PROTOCORE_ENABLE_child && !PROTOCORE_ENABLE_parent` guards.
+
+It writes one self-contained HTML page, with inline CSS and JS and the data as JSON. On the
+page, you tick features, set their knobs, and copy a platformio.ini `build_flags` block or a
+set of `#define`s. The output holds only the values that differ from the library defaults.
+
+A generator writes the configurator. Thus it always agrees with the real config. Run it again
+when protocore_config.h changes.
 
     python -m tools.ci_tooling.generate.gen_configurator          # write docs/configurator.html
-    python -m tools.ci_tooling.generate.gen_configurator check    # CI gate: fail if stale
+    python -m tools.ci_tooling.generate.gen_configurator --check  # CI gate: fail if stale
 """
 
 import json
@@ -28,9 +31,11 @@ import sys
 from tools.ci_tooling.lib import feature_taxonomy as tax
 from tools.ci_tooling.lib import doc_region as dr
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = dr.repo_root(__file__)
 CONFIG = os.path.join(ROOT, "src", "protocore_config.h")
+# The tunables: the feature flags of the entry header, and the capacities and buffer sizes of
+# buffer_sizing.h. gen_readme_sections.py reads the same two headers.
+SIZING = os.path.join(ROOT, "src", "config", "memory_sizing", "buffer_sizing.h")
 OUT = os.path.join(ROOT, "docs", "configurator.html")
 CORE_GROUP = "Core / always-on knobs"
 
@@ -49,7 +54,7 @@ def clean_brief(text):
     """First sentence of a doc blob, whitespace-collapsed."""
     text = re.sub(r"\s+", " ", text).strip()
     text = re.sub(r"^@brief\s*", "", text)
-    # Cut at the first sentence end that is followed by a space + capital / paren.
+    # Cut after the first full stop that has a space after it.
     m = re.search(r"\.\s", text)
     if m:
         text = text[: m.start() + 1]
@@ -78,9 +83,12 @@ def feature_suffix(name):
     return name[len("PROTOCORE_ENABLE_") :]
 
 
-def parse(path):
-    with open(path, "r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
+def parse(paths):
+    """The features, knobs and dependencies of the headers in `paths`, read in order as one text."""
+    lines = []
+    for path in paths:
+        with open(path, "r", encoding="utf-8") as f:
+            lines += f.read().splitlines()
 
     features = {}  # NAME -> {name, label, default, desc, group}
     knobs = {}  # NAME -> {name, default, kind, desc, group, owner}
@@ -124,7 +132,7 @@ def parse(path):
             i += 1
             continue
 
-        # Conditional nesting: track `#if PROTOCORE_ENABLE_X` gates for knob ownership.
+        # Conditional depth: keep the `#if PROTOCORE_ENABLE_X` gates, which give a knob its owner.
         mg = IF_GATE.match(stripped)
         if mg:
             gate_stack.append(mg.group(1))
@@ -137,17 +145,15 @@ def parse(path):
 
         # `#ifndef NAME` + `#define NAME value` = an override-able default.
         mi = IFNDEF.match(stripped)
-        if mi and i + 1 < n:
-            md = DEFINE.match(lines[i + 1].strip())
+        if mi:
+            md = DEFINE.match(lines[i + 1].strip()) if i + 1 < n else None
             if md and md.group(1) == mi.group(1):
                 name = md.group(1)
                 rhs = md.group(2)
                 tc = TRAILING.search(rhs)
                 trailing = tc.group(1).strip() if tc else ""
                 value = rhs.split("///<", 1)[0].strip()
-                desc = clean_brief(" ".join(doc)) if doc else trailing
-                if not desc:
-                    desc = trailing
+                desc = (clean_brief(" ".join(doc)) if doc else "") or trailing
                 if name.startswith("PROTOCORE_ENABLE_"):
                     if name not in features:
                         full = " ".join(doc)
@@ -169,15 +175,17 @@ def parse(path):
                             "name": name,
                             "default": value,
                             "kind": value_kind(value),
-                            "desc": desc or trailing,
+                            "desc": desc,
                             "group": group,
                             "owner": owner,  # feature suffix or None (resolved later)
                         }
                         order_knob.append(name)
                 doc = []
-                gate_stack.append(None)  # the ifndef guard itself
-                i += 1
-                continue
+            # Each #ifndef opens a level, and its #endif closes it. A guard with no value define
+            # gates no knob.
+            gate_stack.append(None)
+            i += 1
+            continue
 
         if ENDIF.match(stripped):
             if gate_stack:
@@ -255,7 +263,7 @@ def build_model(parsed):
     knobs = parsed["knobs"]
     tax_group, tax_desc = taxonomy_maps()
 
-    # Attach each knob to its owning feature; the rest are core knobs.
+    # Attach each knob to the feature that owns it. The other knobs are core knobs.
     by_owner = {}
     core = []
     for name in parsed["order_knob"]:
@@ -271,8 +279,8 @@ def build_model(parsed):
     for name in parsed["order_feat"]:
         f = features[name]
         suf = f["label"]
-        # Union of machine-checked (#if child && !parent) and prose ("requires ...") deps,
-        # keeping only parents that are real toggleable features.
+        # The union of the checked deps (#if child && !parent) and the prose deps ("requires ...").
+        # Only a parent that is a real feature flag stays.
         req = []
         for p in parsed["deps"].get(suf, []) + f.get("prose_req", []):
             if p in have and p != suf and p not in req:
@@ -290,8 +298,8 @@ def build_model(parsed):
             }
         )
 
-    # Group render order follows the shared taxonomy (layers, then L7 categories); any
-    # group that ended up empty is dropped, and the core-knob bucket sorts last.
+    # The groups render in the order of the shared taxonomy (layers, then L7 categories). An
+    # empty group does not render, and the core-knob group sorts last.
     present = {f["group"] for f in feat_list}
     groups = [g for g in tax.group_order() if g in present]
     groups += [g for g in present if g not in groups and g != CORE_GROUP]
@@ -518,7 +526,7 @@ PAGE = r"""<!-- GENERATED by tools/ci_tooling/generate/gen_configurator.py - do 
     <summary>How do I apply this?</summary>
     <div class="body">
       <p style="margin:0 0 8px"><b>PlatformIO</b> &mdash; copy the result into your <code>platformio.ini</code> under <code>build_flags</code>.</p>
-      <p style="margin:0 0 8px"><b>Arduino IDE</b> &mdash; switch the output to <b>build_opt.h</b>, <b>Download</b> it, and drop it in the same folder as your <code>.ino</code>. That file is the only one the IDE feeds to the separately-compiled library. Thus a plain <code>#define</code> in the sketch will not turn a feature on.</p>
+      <p style="margin:0 0 8px"><b>Arduino IDE</b> &mdash; switch the output to <b>build_opt.h</b>, <b>Download</b> it, and drop it in the same folder as your <code>.ino</code>. That file is the only one the IDE feeds to the separately compiled library. Thus a plain <code>#define</code> in the sketch will not turn a feature on.</p>
       <p style="margin:0"><b>#define</b> &mdash; a header of overrides you can <code>#include</code> before the library. Everything here is generated from <code>src/protocore_config.h</code>.</p>
     </div>
   </details>
@@ -903,24 +911,26 @@ initSpy();
 
 
 def generate():
-    parsed = parse(CONFIG)
+    parsed = parse((CONFIG, SIZING))
     model = build_model(parsed)
     data = json.dumps(model, separators=(",", ":"))
     return PAGE.replace("__DATA__", data), model
 
 
-def main():
+def main(argv):
     # `--check` is the one convention across tools/ci_tooling/ (see tools/ci_tooling/README.md).
-    # This took a positional `check`. Thus the documented spelling silently exited 0.
-    check = "--check" in sys.argv[1:]
+    check = "--check" in argv
     html, model = generate()
     if check:
-        cur = open(OUT, "r", encoding="utf-8").read() if os.path.exists(OUT) else ""
+        cur = ""
+        if os.path.exists(OUT):
+            with open(OUT, "r", encoding="utf-8") as fh:
+                cur = fh.read()
         if cur.replace("\r\n", "\n") != html.replace("\r\n", "\n"):
             print("configurator.html is stale; run: python -m tools.ci_tooling.generate.gen_configurator")
-            sys.exit(1)
+            return 1
         print("configurator.html up to date")
-        return
+        return 0
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(html)
     nk = sum(len(f["knobs"]) for f in model["features"]) + len(model["core"])
@@ -928,7 +938,8 @@ def main():
         "wrote %s: %d features, %d knobs (%d core), %d groups"
         % (os.path.relpath(OUT, ROOT), len(model["features"]), nk, len(model["core"]), len(model["groups"]))
     )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

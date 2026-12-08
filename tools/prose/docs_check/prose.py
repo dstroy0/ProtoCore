@@ -134,6 +134,8 @@ def tex_prose(lines):
 # A quoted or apostrophized span, blanked before a `#` is looked for. A hash inside a string is
 # not read as a comment marker. Carried from ai_words.py, which this pass supersedes.
 STRING_SPAN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'")
+# The prefix of a Python string literal, at the end of the text before its quotes.
+STRING_PREFIX = re.compile(r"(?<!\w)[rRbBfFuU]{1,2}$")
 
 
 def hash_tail(line):
@@ -234,8 +236,10 @@ def prose_only(path, lines, ledger=None):
             marks = stripped.count('"""') + stripped.count("'''")
             if marks:
                 # A block that opens after an `=`, a `(` or a `,` is a string value, and not a
-                # docstring. Its text is data, such as a C template, and it is not prose.
+                # docstring. Its text is data, such as a C template, and it is not prose. A string
+                # prefix such as r, b, f or rb can stand between the mark and the quotes.
                 opens = stripped.split('"""', 1)[0] if '"""' in stripped else stripped.split("'''", 1)[0]
+                opens = STRING_PREFIX.sub("", opens.rstrip())
                 if not in_block and marks % 2 and opens.rstrip().endswith(("=", "(", ",")):
                     in_data = True
                 retained.append("" if in_data else line)
