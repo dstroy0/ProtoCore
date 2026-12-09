@@ -659,7 +659,7 @@ Each item has a working part in the tree and an explicit _Not done_ note.
 
 ### Default sizes for each variant (do not limit the larger boards)
 
-- [~] **Default profiles for each variant** (M) - `ports/board_profiles/board_profile.h` selects default files
+- [~] **Default profiles for each variant** (M) - `src/ports/board_profiles/board_profile.h` selects default files
   for each variant along three separate axes. An `#ifndef` guards each value. A `-D` / `build_opt.h` value
   always has priority.
     - **Chip:** `esp/esp32_defaults.h`, `esp/s3_defaults.h`, `esp/c6_defaults.h`, `esp/p4_defaults.h` and the

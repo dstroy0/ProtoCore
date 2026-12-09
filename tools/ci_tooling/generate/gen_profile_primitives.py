@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writes the primitive defaults of the classic ESP32 profile, in ports/board_profiles/esp/esp32_defaults.h.
+"""Writes the primitive defaults of the classic ESP32 profile, in src/ports/board_profiles/esp/esp32_defaults.h.
 
 The classic profile turns each feature off. A primitive, such as a hash, a cipher or Base64, is on exactly when a
 feature that uses it is on. This tool finds those features in src/ and writes one default for each primitive:
@@ -33,7 +33,7 @@ ROOT = dr.repo_root(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools", "ci_tooling", "build"))
 import gen_modules  # noqa: E402
 
-PROFILE = os.path.join(ROOT, "ports", "board_profiles", "esp", "esp32_defaults.h")
+PROFILE = os.path.join(ROOT, "src", "ports", "board_profiles", "esp", "esp32_defaults.h")
 TOOL = "tools/ci_tooling/generate/gen_profile_primitives.py"
 BEGIN = "// BEGIN GENERATED primitive_defaults (%s)" % TOOL
 END = "// END GENERATED primitive_defaults"

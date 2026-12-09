@@ -1794,14 +1794,14 @@ These are the indication points that a control center sends as MMS Reads, on `se
 
 ## idemIP
 
-The idemIP stack, under the transport. `ports/idemip`
+The idemIP stack, under the transport. `src/ports/idemip`
 runs the units of idemIP over each interface. It holds each TCP connection with the timer of RFC 6298 and
 the fast retransmission of RFC 5681. It answers each `protocore_net_*` call of the transport: TCP listen,
 accept, connect, write and close, UDP bind, receive and send, and IGMP join and leave.
 
 The first call that needs the stack starts the task that runs it. The counts
-that idemIP reads are in `ports/board_profiles/stack_profile.h`. See
-`ports/idemip/idemip_answers.h`.
+that idemIP reads are in `src/ports/board_profiles/stack_profile.h`. See
+`src/ports/idemip/idemip_answers.h`.
 
 ## IEC 60870
 
@@ -2540,7 +2540,7 @@ This flag builds a backend to put behind it: a RAM disk with no heap. It is a fi
 deterministic and the same as on the host. It is for temporary files and for tests, and it lets the file
 transfer servers run under a native test.
 
-The other backend of this library is the Arduino FS backend (the board layer, `ports/esp`).
+The other backend of this library is the Arduino FS backend (the board layer, `src/ports/esp`).
 It holds a real `fs::FS` (LittleFS / SD / SPIFFS) for persistence, and it needs no flag here. Mount one at
 the start. For the RAM disk, that is
 `MntRam.backend(w); MntV.args.backend = MntRamV.backend; Mnt.mount(w);`. If there is no mount, the API

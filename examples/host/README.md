@@ -27,7 +27,6 @@ after the start.
 
 - Linux, with the `tun` module (`/dev/net/tun`). For Windows, see [Windows](#windows).
 - CMake 3.16 or later, a build tool that CMake can drive, and a C11 compiler.
-- The libraries under `include/`: `git submodule update --init`.
 
 ## Build and run
 
@@ -155,7 +154,7 @@ curl -X POST http://10.77.0.2/cache/purge
 
 ## Windows
 
-On Windows the TAP device is the driver in [`ports/host/win_tap`](../../ports/host/win_tap/). It gives Windows
+On Windows the TAP device is the driver in [`src/ports/host/win_tap`](../../src/ports/host/win_tap/). It gives Windows
 one virtual Ethernet adapter, the "ProtoCore TAP Adapter". The driver has a test signature. Thus Windows uses it
 only in test mode.
 
@@ -169,8 +168,8 @@ Build the driver, then install it from a shell of an administrator. The install 
 Root store and the TrustedPublisher store. Then it adds the adapter and gives it the host address 10.77.0.1/24:
 
 ```powershell
-pwsh ports/host/win_tap/build_win_tap.ps1
-pwsh ports/host/win_tap/install_win_tap.ps1
+pwsh src/ports/host/win_tap/build_win_tap.ps1
+pwsh src/ports/host/win_tap/install_win_tap.ps1
 ```
 
 Build the example as on Linux. Run it from a shell of an administrator, because only an administrator can open the
@@ -182,7 +181,7 @@ cmake --build build/host/minimal
 build\host\minimal\minimal.exe pctap0
 ```
 
-`pwsh ports/host/win_tap/uninstall_win_tap.ps1` removes the adapter, the driver and the test certificate.
+`pwsh src/ports/host/win_tap/uninstall_win_tap.ps1` removes the adapter, the driver and the test certificate.
 
 ## How the build works
 

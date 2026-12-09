@@ -9,7 +9,7 @@
     tool_prefix      xtensa-esp-elf- or riscv32-esp-elf-
 
 The tool reads each archive under lib/ and ld/ of the package. It renames each reference of an archive to a name of
-RENAMES with `objcopy --redefine-sym`. The new name is protocore_blob_ and the old name, and ports/esp/esp_format.c
+RENAMES with `objcopy --redefine-sym`. The new name is protocore_blob_ and the old name, and src/ports/esp/esp_format.c
 defines each new name. The sketch and the Arduino core are not in the package, and their references stay those of a
 C library that the sketch links. A second run finds no reference and changes nothing.
 """

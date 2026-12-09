@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the IPv4 send path of the idemIP adapter (ports/idemip/idemip_net.c): the source address, the next
+// Host tests for the IPv4 send path of the idemIP adapter (src/ports/idemip/idemip_net.c): the source address, the next
 // hop, and ARP. The peer of test/core_setup/hal/host plays the other hosts on the link and the gateway.
 //
 // RFC 1122 sec 3.2.1.3 keeps the address 0.0.0.0 out of the source of a datagram after initialization. Sec 3.3.1 sends

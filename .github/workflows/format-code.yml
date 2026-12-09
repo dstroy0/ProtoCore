@@ -15,7 +15,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          submodules: true # include/MMgr: the src filters of the test matrix name files in it
           fetch-depth: 0 # full history: the coverage_xml guard reads the tree of the last commit of test/coverage.xml
 
       - name: Install Clang-Format 22
@@ -60,12 +59,9 @@ jobs:
           # Thus a checkout restores it unformatted, and a local run cannot change that.
           FILES=$(find . -type f \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.ino" \) -not -path "*/.*" -not -path "*/managed_components/*" -not -name "build_opt.h")
 
-          # A submodule is a separate repository, with its own format and its own CI. The list removes each path
-          # in `.gitmodules`, as the format step of tools/ci_tooling/ci.py does.
-          SUBMODULES=$(git config --file .gitmodules --get-regexp '\.path$' | awk '{print "./" $2 "/"}')
-          if [ -n "$SUBMODULES" ]; then
-            FILES=$(echo "$FILES" | grep -vF "$SUBMODULES")
-          fi
+          # MMgr, embedded_types and idemIP have their own format and their own CI. The list removes each of their
+          # files, from tools/ci_tooling/vendored.py, as the format step of tools/ci_tooling/ci.py does.
+          FILES=$(echo "$FILES" | python3 -c "import sys; sys.path.insert(0, '.'); from tools.ci_tooling import vendored; print(chr(10).join(f for f in sys.stdin.read().split() if not vendored.is_vendored(f)))")
 
           # 3. An empty repository has no files to check.
           if [ -z "$FILES" ]; then

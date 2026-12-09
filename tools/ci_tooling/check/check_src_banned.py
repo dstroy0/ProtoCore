@@ -43,6 +43,7 @@ import pathlib
 import re
 import sys
 
+from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 from tools.ci_tooling.lib import src_symbols
@@ -315,8 +316,18 @@ def _norm(path):
 
 def collect(argv):
     if "--all" in argv:
-        return [p for p in SRC.rglob("*") if p.suffix in EXTS]
-    return [f for f in argv if pathlib.Path(f).suffix in EXTS and _norm(f).startswith("src/")]
+        return [
+            p
+            for p in SRC.rglob("*")
+            if p.suffix in EXTS and not vendored.skipped_by_src_checks(str(p.relative_to(SRC.parent)))
+        ]
+    return [
+        f
+        for f in argv
+        if pathlib.Path(f).suffix in EXTS
+        and _norm(f).startswith("src/")
+        and not vendored.skipped_by_src_checks(_norm(f))
+    ]
 
 
 # Bans 19, 24 and 25 have a baseline: a recorded site passes, and a new site fails. Every other ban

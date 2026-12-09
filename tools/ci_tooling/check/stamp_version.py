@@ -18,8 +18,8 @@ first or second line:
 Inserting before `Copyright` keeps whatever comment syntax the file already opened with. Thus C,
 Python, shell, markdown, linker scripts and assembly all take the same edit with no per-type table.
 
-Scope is scripts and source under src/, test/, ports/, include/ and tools/. Build output,
-__pycache__ and vendored trees are not source. Generated files carry a stamp emitted by their
+Scope is scripts and source under src/, test/, include/ and tools/. Build output, __pycache__
+and the files of MMgr, embedded_types and idemIP are not source. Generated files carry a stamp emitted by their
 generator. Thus this tool skips them and not writing a stamp the next regeneration would drop.
 
 Modes:
@@ -35,11 +35,18 @@ import os
 import re
 import sys
 
+# The hook runs this file as a module, and a test runs it as a script. Both reach the package from the repo root.
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from tools.ci_tooling import vendored  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 CFG = os.path.join(ROOT, ".bumpversion.cfg")
 
-SCOPE_DIRS = ("src", "test", "ports", "include", "tools")
+SCOPE_DIRS = ("src", "test", "include", "tools")
 SKIP_DIRS = {
     ".git",
     ".pio",
@@ -107,34 +114,22 @@ def classify(path):
     return "unowned", -1, text
 
 
-def submodule_dirs():
-    """Absolute path of every submodule, from .gitmodules.
-
-    A submodule carries its own project name, version and copyright. Stamping one from here would
-    rewrite another repository's files with this repository's identity, and could never become a
-    commit there - it only shows up as a dirty submodule in this one.
-    """
-    gm = os.path.join(ROOT, ".gitmodules")
-    if not os.path.exists(gm):
-        return set()
-    text = open(gm, encoding="utf-8").read()
-    return {os.path.normpath(os.path.join(ROOT, p)) for p in re.findall(r"^[ \t]*path[ \t]*=[ \t]*(\S.*)$", text, re.M)}
-
-
 def walk():
-    skip = submodule_dirs()
+    """Each file in scope. MMgr, embedded_types and idemIP carry their own name, version and copyright. Thus the walk
+    skips their files."""
     for top in SCOPE_DIRS:
         base = os.path.join(ROOT, top)
         if not os.path.isdir(base):
             continue
         for dirpath, dirnames, filenames in os.walk(base):
-            dirnames[:] = [
-                d for d in dirnames if d not in SKIP_DIRS and os.path.normpath(os.path.join(dirpath, d)) not in skip
-            ]
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             for fn in filenames:
-                if os.path.splitext(fn)[1].lower() in SKIP_EXTS or rel(os.path.join(dirpath, fn)) in SKIP_FILES:
+                path = os.path.join(dirpath, fn)
+                if os.path.splitext(fn)[1].lower() in SKIP_EXTS or rel(path) in SKIP_FILES:
                     continue
-                yield os.path.join(dirpath, fn)
+                if vendored.is_vendored(rel(path)):
+                    continue
+                yield path
 
 
 def rel(path):

@@ -29,6 +29,7 @@ import re
 import sys
 from pathlib import Path
 
+from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 
@@ -36,12 +37,9 @@ from tools.ci_tooling.lib import doc_region as dr
 # not silently point it at a directory that does not exist.
 ROOT = Path(dr.repo_root(__file__))
 SRC = ROOT / "src"
-# protocore.h is the library entry header and sits in include/, beside src/ and not in it. It is
-# what pulls in most of the module headers. Thus a walk that skips it reports them all as unincluded.
-ENTRY = ROOT / "include"
-# The directory ports/ is also beside src/, and every include of it writes that prefix. Thus the key of
-# its headers starts at the repo root. They carry a layer for resolve(), and the walk does not read them as sources.
-PORTS = ROOT / "ports"
+# The ports are in src/ports/, and every include of one writes the prefix ports/. Their headers carry a layer for
+# resolve(), and the walk does not read them as sources.
+PORTS = SRC / "ports"
 
 BASELINE = bl.path_for(__file__, "layering_baseline")
 
@@ -85,7 +83,7 @@ ORPHAN_ALLOW = {
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"
     ),
     "idemip_capabilities.h": (
-        "include/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; include/idemIP/src/idemip_config.h"
+        "src/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; src/src/idemip_config.h"
         " reads it through the include path"
     ),
     "shared/console/console.h": (
@@ -153,27 +151,26 @@ def resolve(inc, from_rel, known):
 
 
 def sources():
+    """The files of ProtoCore under src/, keyed from src/. The ports and the files of MMgr, embedded_types and idemIP
+    are not part of the stack."""
     for dirpath, dirs, files in os.walk(SRC):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and Path(dirpath) / d != PORTS]
         for fn in sorted(files):
             if fn.endswith((".c", ".h")):
                 p = Path(dirpath) / fn
+                if vendored.is_vendored(str(p.relative_to(ROOT))):
+                    continue
                 yield str(p.relative_to(SRC)).replace(os.sep, "/"), p
-    # The entry header names its includes as src-relative paths. Thus the walk reads it with the
-    # same relative root. Its own name is not a layer, and is never an include target.
-    for fn in sorted(os.listdir(ENTRY)) if ENTRY.is_dir() else []:
-        if fn.endswith((".c", ".h")):
-            yield fn, ENTRY / fn
 
 
 def port_headers():
-    """The ports/ headers, with keys from the repo root, because an include names that path."""
+    """The headers of src/ports/, keyed from src/, because an include names that path."""
     for dirpath, dirs, files in os.walk(PORTS):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fn in sorted(files):
             if fn.endswith(".h"):
                 p = Path(dirpath) / fn
-                yield str(p.relative_to(ROOT)).replace(os.sep, "/"), p
+                yield str(p.relative_to(SRC)).replace(os.sep, "/"), p
 
 
 def edges_of(path):

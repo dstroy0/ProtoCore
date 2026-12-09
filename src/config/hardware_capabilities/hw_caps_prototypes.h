@@ -22,7 +22,7 @@
 // its own refusing arm off the same macro.
 //
 // Every one is implemented once per arm - ports/<port> on silicon,
-// ports/portable on the host - so a test drives the real module against the mock rather
+// src/ports/portable on the host - so a test drives the real module against the mock rather
 // than compiling the module out. A count of bytes is an embed_word: the word of the platform holds each count of
 // its memory. The other seams take int and the exact widths of <stdint.h>.
 

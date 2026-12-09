@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the static IPv4 address of the idemIP adapter (ports/idemip/idemip_net.c). The peer of
+// Host tests for the static IPv4 address of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
 // test/core_setup/hal/host plays the other hosts on the link.
 //
 // RFC 5227 sec 2.1 probes each address before the host uses it, and the address can come from manual configuration.

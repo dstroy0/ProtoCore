@@ -19,9 +19,9 @@
  *     printf 'hello\n' | nc -q 1 10.77.0.2 7
  * @endcode
  *
- * A Windows host side for a test, as an administrator, with the driver of ports/host/win_tap in place:
+ * A Windows host side for a test, as an administrator, with the driver of src/ports/host/win_tap in place:
  * @code
- *     pwsh ports/host/win_tap/install_win_tap.ps1
+ *     pwsh src/ports/host/win_tap/install_win_tap.ps1
  *     host_tap_echo.exe pctap0
  *     ping -n 3 10.77.0.2
  * @endcode

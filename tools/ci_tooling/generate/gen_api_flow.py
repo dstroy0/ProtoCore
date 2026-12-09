@@ -5,7 +5,7 @@
 
 The script reads the variable parts directly from the code. Thus the picture cannot drift:
 
-- the public API functions, from include/protocore.h, put into Register / Configure / Run /
+- the public API functions, from src/protocore.h, put into Register / Configure / Run /
   Respond;
 - the built-in application protocols, from the session registry
   src/server/protocore_builtins.c (each `register_if(PROTO_x, ...)`);
@@ -37,7 +37,7 @@ from tools.ci_tooling.lib import doc_region as dr
 LINE_BREAK_TAG = "<br/>"
 
 ROOT = dr.repo_root(__file__)
-API_H = os.path.join(ROOT, "include", "protocore.h")
+API_H = os.path.join(ROOT, "src", "protocore.h")
 # One module per directory: protocore_builtins.c lives in a directory of its own name.
 PROTO_CPP = os.path.join(ROOT, "src", "server", "protocore_builtins", "protocore_builtins.c")
 PRESENTATION = os.path.join(ROOT, "src", "network_drivers", "presentation")

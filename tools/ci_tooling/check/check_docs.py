@@ -72,7 +72,7 @@ def main() -> int:
     # Each PROTOCORE_ and protocore_ token in the code of the tree, and not only each macro. PROTOCORE_OK is an enum
     # member, and a struct of static constexpr can hold a PROTOCORE_ name. The question is whether the name exists.
     #
-    # The library is in src/, and its entry header is in include/. The ports in ports/ hold PROTOCORE_VENDOR_* and the
+    # The library, its entry header and the ports are in src/. The ports hold PROTOCORE_VENDOR_* and the
     # PROTOCORE_HW_* of the board profiles. The tests in test/ hold names such as PROTOCORE_SSH_BENCH. The programs in
     # examples/ hold their variables, such as PROTOCORE_SSH_KEY_PINS of the SSH host example.
     src_blob = "".join(
@@ -83,10 +83,6 @@ def main() -> int:
             "src/*.h",
             "src/*.c",
             "src/*.cpp",
-            "include/*.h",
-            "ports/*.h",
-            "ports/*.c",
-            "ports/*.cpp",
             "test/core_setup/*.h",
             "test/core_setup/*.c",
             "test/core_setup/*.cpp",

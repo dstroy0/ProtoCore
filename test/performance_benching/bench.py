@@ -245,10 +245,10 @@ def cmd_list(a):
 # that never gets to the crypto seam does not pull the AES arm in. It also does not link the needs of the AES arm. Built
 # per bench: a body behind a PROTOCORE_ENABLE_* flag is present or empty, by the definitions of that bench.
 HOST_ARMS = [
-    "ports/portable/portable_platform.c",
-    "ports/portable/portable_bignum.c",
+    "src/ports/portable/portable_platform.c",
+    "src/ports/portable/portable_bignum.c",
     "test/core_setup/hal/host/host_platform.c",
-    "ports/host/host_nvs.c",
+    "src/ports/host/host_nvs.c",
     "test/core_setup/hal/host/physical/physical_mock.c",
 ]
 
@@ -272,7 +272,7 @@ def host_flags(entry):
 
 # The umbrella header. It names every module in the library. Thus what it reaches says nothing about
 # what a bench measures.
-UMBRELLA = "include/protocore.h"
+UMBRELLA = "src/protocore.h"
 
 
 def _mm_headers(cc, entry, main_c):

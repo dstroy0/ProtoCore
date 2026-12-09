@@ -263,7 +263,6 @@ class TheTestMatrix(unittest.TestCase):
                     "${env:base.build_src_filter}",
                     "+<shared/ip/ip.c>",
                     "+<no/such/file.c>",
-                    "+<include/MMgr/none.c>",
                     "plain",
                 ]
             },
@@ -277,7 +276,6 @@ class TheTestMatrix(unittest.TestCase):
             status, text = said(test_matrix.main, [])
             self.assertEqual(1, status)
             self.assertIn("child: [dead entry] +<no/such/file.c> names no file", text)
-            self.assertNotIn("include/MMgr", text)
             self.assertIn("child: [redundant] +<shared/ip/ip.c> is already carried by base", text)
             write(
                 matrix,
@@ -571,7 +569,6 @@ class TheStampVersion(unittest.TestCase):
         self.where = fresh("stamp_version")
         self.at = lambda *parts: os.path.join(self.where, *parts)
         write(self.at(".bumpversion.cfg"), "[bumpversion]\ncurrent_version = 9.9.9\n")
-        write(self.at(".gitmodules"), '[submodule "include/sub"]\n\tpath = include/sub\n')
         write(self.at("src", "a.c"), "// %s\nint a;\n" % OWNER_LINE)
         write(self.at("src", "b.py"), "#!/usr/bin/env python3\n# ProtoCore v1.0.0 - %s\n" % OWNER_LINE)
         write(self.at("src", "c.md"), "<!-- ProtoCore v9.9.9 - %s -->\n" % OWNER_LINE)
@@ -580,7 +577,7 @@ class TheStampVersion(unittest.TestCase):
         write(self.at("src", "late.c"), "\n" * 12 + 'char *s = "%s";\n' % OWNER_LINE)
         write(self.at("src", "obj.o"), "// %s\n" % OWNER_LINE)
         write(self.at("src", "build", "out.c"), "// %s\n" % OWNER_LINE)
-        write(self.at("include", "sub", "s.c"), "// %s\n" % OWNER_LINE)
+        write(self.at("src", "src", "s.c"), "// %s\n" % OWNER_LINE)
         write(self.at("tools", "prose", "ste_check.py"), "# %s\n" % OWNER_LINE)
         self.patch = Patched(stamp, ROOT=self.where, CFG=self.at(".bumpversion.cfg"))
         self.patch.__enter__()
@@ -607,8 +604,6 @@ class TheStampVersion(unittest.TestCase):
             ["src/a.c", "src/b.py", "src/c.md", "src/gen.c", "src/late.c", "src/plain.c"],
             sorted(stamp.rel(path) for path in stamp.walk()),
         )
-        os.remove(self.at(".gitmodules"))
-        self.assertEqual(set(), stamp.submodule_dirs())
 
     def test_the_modes(self):
         status, text = self.run_main("--list")

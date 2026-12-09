@@ -45,11 +45,11 @@ set(PROTOCORE_ENABLE_HTTP_ROUTE ON CACHE BOOL "" FORCE)
 list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
 include(ProtoCoreModule)
 add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
-add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
+add_subdirectory("${PROTOCORE_ROOT}/src/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
 target_include_directories(pc_config INTERFACE "${PROTOCORE_ROOT}/test/core_setup/hal/host")
 # The physical backend of a host: a link that can be up, and that answers from its own state (physical.h). The
-# facts of the platform, such as the free memory, come from the OS through ports/host. The test doubles of
+# facts of the platform, such as the free memory, come from the OS through src/ports/host. The test doubles of
 # host_platform.c stay out.
 add_subdirectory("${PROTOCORE_ROOT}/test/core_setup/hal/host/physical" "${CMAKE_CURRENT_BINARY_DIR}/pc_physical")
 

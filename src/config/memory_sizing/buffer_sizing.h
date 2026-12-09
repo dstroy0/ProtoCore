@@ -1960,7 +1960,7 @@
 #define PROTOCORE_EDGE_FETCH_BUF_MIN 2560
 #endif
 
-// PROTOCORE_EDGE_CACHE_SLOTS and PROTOCORE_EDGE_BODY_MAX come from ports/board_profiles/ (classic floor, raised
+// PROTOCORE_EDGE_CACHE_SLOTS and PROTOCORE_EDGE_BODY_MAX come from src/ports/board_profiles/ (classic floor, raised
 // per chip/PSRAM by board_profile.h above); override with -D as usual.
 #ifndef PROTOCORE_EDGE_KEY_MAX
 #define PROTOCORE_EDGE_KEY_MAX 128 // largest canonical cache key (method\nhost\npath[\nquery])
@@ -1994,7 +1994,7 @@
 #ifndef PROTOCORE_EDGE_ORIGIN_URL_MAX
 #define PROTOCORE_EDGE_ORIGIN_URL_MAX 128 // largest origin base URL in a route mapping
 #endif
-// PROTOCORE_EDGE_FETCH_SLOTS comes from ports/board_profiles/ (classic floor, raised per chip/PSRAM).
+// PROTOCORE_EDGE_FETCH_SLOTS comes from src/ports/board_profiles/ (classic floor, raised per chip/PSRAM).
 #ifndef PROTOCORE_EDGE_FETCH_BUF
 #define PROTOCORE_EDGE_FETCH_BUF PROTOCORE_EDGE_FETCH_BUF_MIN // per-fetch origin-response accumulation buffer
 #endif
@@ -2613,7 +2613,7 @@
  * on a PSRAM board (S3 / P4 / WROVER) to move the pool to external RAM via `EXT_RAM_BSS_ATTR`.
  * Like PROTOCORE_TLS_ARENA_IN_PSRAM it needs a framework built with
  * `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` (tools/psram/README.md). The default is PROTOCORE_POOLS_IN_PSRAM
- * (ports/board_profiles/pool_placement.h). A compile-time guard rejects PROTOCORE_ENABLE_HTTP2 without this on
+ * (src/ports/board_profiles/pool_placement.h). A compile-time guard rejects PROTOCORE_ENABLE_HTTP2 without this on
  * ARDUINO.
  */
 #ifndef PROTOCORE_H2_POOL_IN_PSRAM
@@ -4052,7 +4052,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #define PROTOCORE_DOCSTORE_FIELD_MAX 128 // largest string field value a find can compare
 #endif
 
-// PROTOCORE_MESH_MAX_PEERS and PROTOCORE_MESH_MAX_CONNS come from ports/board_profiles/ (classic floor, raised
+// PROTOCORE_MESH_MAX_PEERS and PROTOCORE_MESH_MAX_CONNS come from src/ports/board_profiles/ (classic floor, raised
 // per chip/PSRAM).
 #ifndef PROTOCORE_MESH_QUERY_MS
 #define PROTOCORE_MESH_QUERY_MS 300 // per-peer query deadline before moving on (miss) / to the origin

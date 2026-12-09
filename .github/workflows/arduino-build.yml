@@ -13,7 +13,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "library.properties"
       - "examples/**"
       - ".github/workflows/arduino-build.yml"
@@ -22,7 +21,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "library.properties"
       - "examples/**"
   workflow_dispatch:
@@ -85,8 +83,6 @@ jobs:
         example: ${{ fromJson(needs.discover.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true # include/MMgr: src/ builds against it
       - uses: arduino/setup-arduino-cli@v2
       # Restore-only: the build job wraps the toolchain in place for ccache, so it must never
       # save ~/.arduino15 back (a wrapped/half-wrapped tree in the cache is what broke every
@@ -110,51 +106,11 @@ jobs:
       # shim, which breaks the dynconfig lookup: the driver falls back to the stock big-endian
       # xtensa default and the link fails with "libstdc++.a compiled for a big endian system and
       # target is little endian". Each example does a full compile.
-      # Arduino compiles a library's src/ and nothing else, and src/ is the only include path it
-      # gives the library. The tree keeps the entry header in include/ and the ports in ports/, so
-      # the library is staged in Arduino's layout: those two under src/, where every #include
-      # spelling in the tree resolves unchanged. It is the
-      # same set of sources the ESP-IDF component globs. MMgr's built modules and embedded_types go
-      # under src/ the same way, with the one impensa_ancorae_acus profile include/CMakeLists.txt takes.
-      - name: Stage the library in Arduino layout
-        run: |
-          STAGE="$RUNNER_TEMP/ProtoCore"
-          mkdir -p "$STAGE/src"
-          cp library.properties "$STAGE/"
-          cp -r src/. "$STAGE/src/"
-          cp include/*.h "$STAGE/src/"
-          cp -r ports "$STAGE/src/ports"
-          cp include/MMgr/include/*.h "$STAGE/src/"
-          cp include/embedded_types/include/*.h "$STAGE/src/"
-          cp -r "include/MMgr/src/ascii_persona_bitorum" "$STAGE/src/"
-          cp -r "include/MMgr/src/bitorum_introitus_exitus" "$STAGE/src/"
-          cp -r "include/MMgr/src/cellularum_laboro" "$STAGE/src/"
-          cp -r "include/MMgr/src/clz" "$STAGE/src/"
-          cp -r "include/MMgr/src/config" "$STAGE/src/"
-          cp -r "include/MMgr/src/endian" "$STAGE/src/"
-          cp -r "include/MMgr/src/fractio" "$STAGE/src/"
-          cp -r "include/MMgr/src/impensa_ancorae_acus" "$STAGE/src/"
-          cp -r "include/MMgr/src/locus_carcerum" "$STAGE/src/"
-          cp -r "include/MMgr/src/memoria_anularis" "$STAGE/src/"
-          cp -r "include/MMgr/src/memoria_externa" "$STAGE/src/"
-          cp -r "include/MMgr/src/memoria_operor" "$STAGE/src/"
-          cp -r "include/MMgr/src/memoriam_praetereo" "$STAGE/src/"
-          cp -r "include/MMgr/src/numeros_scribo" "$STAGE/src/"
-          cp -r "include/MMgr/src/octetus_introitus_exitus" "$STAGE/src/"
-          cp -r "include/MMgr/src/pow5" "$STAGE/src/"
-          cp -r "include/MMgr/src/proximus_operor" "$STAGE/src/"
-          cp -r "include/MMgr/src/spatium" "$STAGE/src/"
-          cp -r "include/MMgr/src/transformo" "$STAGE/src/"
-          cp -r "include/MMgr/src/verba_scribo" "$STAGE/src/"
-          cp -r "include/MMgr/src/verbum_scrutor" "$STAGE/src/"
-          find "$STAGE/src/impensa_ancorae_acus" -name "impensa_ancorae_acus_*.c" ! -name "*_generic.c" -delete
-          # idemIP includes its own headers as "src/...", and the src/ of the stage is the include
-          # path. The tree of idemIP thus goes to src/src/. Its build puts a pseudo_v*_off.c in for
-          # an IP version that is off. Both versions are on here, and those two files go.
-          mkdir -p "$STAGE/src/src"
-          cp -r include/idemIP/src/. "$STAGE/src/src/"
-          rm -f "$STAGE/src/src/ip/pseudo_v4_off.c" "$STAGE/src/src/ip/pseudo_v6_off.c"
-          echo "PROTOCORE_LIB=$STAGE" >> "$GITHUB_ENV"
+      # Arduino compiles a library's src/ and nothing else, and src/ is the only include path it gives the library.
+      # The tree has that layout: the entry header, the ports, MMgr, embedded_types and idemIP are all under src/.
+      # Thus each example compiles against the checkout, as Library Manager installs it from a tag.
+      - name: Point at the library
+        run: echo "PROTOCORE_LIB=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Compile ${{ matrix.example.name }} (Arduino IDE, esp32 3.x)
         # No --build-property / build_flags: the example's build_opt.h supplies the feature
         # flags, so this is byte-for-byte how the Arduino IDE builds it.

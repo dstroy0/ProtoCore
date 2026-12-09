@@ -7,7 +7,7 @@ name: Host Examples
 # The runner makes pctap0 with 10.77.0.1/24 on its side and gives the device to its own user. Thus the program
 # attaches it without root. The example takes 10.77.0.2.
 #
-# The driver job builds the Windows TAP driver of ports/host/win_tap with the driver kit of the runner. It signs the
+# The driver job builds the Windows TAP driver of src/ports/host/win_tap with the driver kit of the runner. It signs the
 # driver with a test certificate that the job makes, and puts the package in an artifact of the run.
 
 on:
@@ -16,7 +16,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "cmake/**"
       - "test/core_setup/hal/host/**"
       - "examples/host/**"
@@ -27,7 +26,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "cmake/**"
       - "test/core_setup/hal/host/**"
       - "examples/host/**"
@@ -63,8 +61,6 @@ jobs:
           ]
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true # include/MMgr, include/idemIP and include/embedded_types: the library builds against them
 
       # sshpass gives the password to the OpenSSH clients of the ssh and sftp interop peers (test/servers/peers). The
       # check of SSHReverseTunnel runs the OpenSSH server as its relay. The check of EdgeCache runs its origin itself.
@@ -95,12 +91,10 @@ jobs:
     runs-on: windows-2022 # Visual Studio 2022 and the whole Windows Driver Kit, which only this image installs
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true # include/MMgr and include/embedded_types: the driver builds against them
 
       - name: Build and sign
         shell: pwsh
-        run: ports/host/win_tap/build_win_tap.ps1
+        run: src/ports/host/win_tap/build_win_tap.ps1
 
       - name: Keep the package
         uses: actions/upload-artifact@v7

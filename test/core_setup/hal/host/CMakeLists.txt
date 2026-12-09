@@ -4,7 +4,7 @@
 # The doubles of a host suite. The .c files here are the platform facts that a suite sets by hand, and
 # a DMA that a suite feeds. The headers with no .c beside them stand in for what the host does not have:
 # Arduino.h, WiFi.h, FS.h, the freertos tree, the I2C device models, lfs_mock.h for the file system and
-# mnt_mock.h for the mount. The answers of the host build are in ports/host.
+# mnt_mock.h for the mount. The answers of the host build are in src/ports/host.
 #
 # The test build puts this directory on the include path of pc_config. Thus a src/ module that reaches
 # a double here resolves in a suite, and not in a production build.

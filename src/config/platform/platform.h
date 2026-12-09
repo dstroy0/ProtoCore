@@ -5,7 +5,7 @@
  * @file platform.h
  * @brief The platform contract: what the library asks of a target, in the library's own words.
  *
- * Nothing here names a vendor. The file ports/port_detect.h resolves the axis itself, and then pulls in exactly one
+ * Nothing here names a vendor. The file src/ports/port_detect.h resolves the axis itself, and then pulls in exactly one
  * `ports/<port>/` header. This file states the questions that header has to answer and refuses the build, by name,
  * for any it did not.
  *
@@ -55,8 +55,8 @@
  * part in the target list. It costs the mask or sign-extend that keeps the unused half correct. Thus the library states
  * the register once, and narrows only at a boundary.
  */
-// The die states its register width in ports/board_profiles/ (PROTOCORE_HW_WORD_BITS, floored at 32 for every part in
-// the target list); this only names it. The value does NOT come from the toolchain, because the host toolchain is
+// The die states its register width in src/ports/board_profiles/ (PROTOCORE_HW_WORD_BITS, floored at 32 for every part
+// in the target list); this only names it. The value does NOT come from the toolchain, because the host toolchain is
 // 64-bit. An inference would give the host build 8-byte lane math, an 8-byte move ladder and 64-bit index arithmetic.
 // No target executes that shape, and the machine that measures it does not ship. A -D override still wins, for a 64-bit
 // port or a width experiment.

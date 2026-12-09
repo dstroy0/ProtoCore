@@ -43,7 +43,7 @@ echo " 2. size: the cost of the queue at each worker count"
 echo "=============================================================="
 # The headers of the probe emit tables of MMgr functions, and thus the probe links MMgr. MMGR_SOURCES of
 # test/harness.py is the list, and the probe reads it from there.
-MMGR=$(sed -n '/^MMGR_SOURCES = \[/,/^\]/p' "$ROOT/test/harness.py" | grep -o '"include/[^"]*"' | tr -d '"' |
+MMGR=$(sed -n '/^MMGR_SOURCES = \[/,/^\]/p' "$ROOT/test/harness.py" | grep -o '"src/[^"]*"' | tr -d '"' |
     sed "s|^|$ROOT/|")
 HOST_LIBS="-lm"
 case "$(uname -s)" in
@@ -55,12 +55,11 @@ for n in 1 2 4 8; do
     # the repo root, and the host driver under test/core_setup/hal/host gives the queue and the control
     # block types, as for the native environments.
     # shellcheck disable=SC2086
-    cc -std=c11 -I "$ROOT/test/core_setup/hal/host" -I "$ROOT/test/support" -I "$SRC" -I "$ROOT/include" \
-        -I "$ROOT/include/idemIP" -I "$ROOT" -I "$ROOT/include/MMgr/include" -I "$ROOT/include/MMgr/src" \
-        -I "$ROOT/include/embedded_types/include" -I "$ROOT/include/MMgr/test/support" \
+    cc -std=c11 -I "$ROOT/test/core_setup/hal/host" -I "$ROOT/test/support" -I "$SRC" -I "$ROOT" \
+        -I "$ROOT/test/core_setup/mmgr_host" \
         -include "$ROOT/test/core_setup/hal/host/protocore_net_host.h" \
         -DPROTOCORE_WORKER_COUNT="$n" \
-        "$(dirname "$0")/probe.c" $MMGR "$ROOT/include/MMgr/test/support/host_wait.c" $HOST_LIBS \
+        "$(dirname "$0")/probe.c" $MMGR "$ROOT/test/core_setup/mmgr_host/host_wait.c" $HOST_LIBS \
         -ffunction-sections -fdata-sections -Wl,--gc-sections \
         -o "$OUT/probe_$n" 2>"$OUT/err_$n"
     if [ $? -ne 0 ]; then

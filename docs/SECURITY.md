@@ -35,7 +35,7 @@ a real weakness that you must know about.
 | Area                        | Caveat                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transport encryption (HTTP) | Optional **HTTPS** ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS)), through the TLS 1.3 engine of this library, with no heap (§6). The cipher suite is `TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519. Default off (plain HTTP). The server authenticates itself with an RFC 7250 raw public key (Ed25519), and does not ask for a client certificate. `wss://` and SSE over TLS use the same record layer. Session resumption is not available: [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION) has no code in `src/`. Caveat: one TLS connection at a time (`MAX_TLS_CONNS`=1). On a LAN that you trust, plain HTTP is fine, and the SSH layer is also an encrypted channel. |
-| SSH timing side-channels    | The DH-2048 modexp and the RSA sign are constant time in the secret exponent. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp runs on the MODEXP of the Espressif RSA accelerator with its constant-time option on (`ports/esp/esp_bignum.c`). Elsewhere it is a masked square-and-multiply in software. The software AES path is **not constant time**.                                                                                                                                                        |
+| SSH timing side-channels    | The DH-2048 modexp and the RSA sign are constant time in the secret exponent. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp runs on the MODEXP of the Espressif RSA accelerator with its constant-time option on (`src/ports/esp/esp_bignum.c`). Elsewhere it is a masked square-and-multiply in software. The software AES path is **not constant time**.                                                                                                                                                        |
 | `Date` response header      | The server sends `Date` only when a real time source exists ([`PROTOCORE_ENABLE_HTTP_CLOCK`](@ref PROTOCORE_ENABLE_HTTP_CLOCK)). With no clock, it sends no `Date`, which RFC 9110 sec 5.6.7 allows for a server with no clock.                                                                                                                                                                                                                |
 | Single SSH channel          | [`PROTOCORE_SSH_MAX_CHANNELS`](@ref PROTOCORE_SSH_MAX_CHANNELS) channels for each connection (default 1). You turn on the port forward (`ssh -L` / `ssh -R`) with [`PROTOCORE_SSH_PORT_FORWARD`](@ref PROTOCORE_SSH_PORT_FORWARD) (default off). There is no X11 forward. The attack surface is smaller, but it is a functional limit.                                                                                                                                                        |
 | Diagnostic endpoint         | [`PROTOCORE_ENABLE_DIAG`](@ref PROTOCORE_ENABLE_DIAG) shows the build configuration. It is off by default, and it must stay off in production.                                                                                                                                                                                                                                                                                                |
@@ -695,7 +695,7 @@ closes the TCP connection and tells the client.
 <details>
 <summary><b>Expand 7.9 Secure Wipe Details</b></summary>
 
-**Source:** `include/MMgr/src/locus_carcerum/locus_carcerum.h`
+**Source:** `src/locus_carcerum/locus_carcerum.h`
 
 ```c
 /**
@@ -756,7 +756,7 @@ fixes come from `Rng.fill`. Each worker has its own generator, and thus the draw
   leak does not give an earlier draw.
 - **The reseed:** after `PROTOCORE_RAND_RESEED_BYTES`, the generator gets a new seed from the platform
   (`protocore_platform_rand_fill`).
-- **On the ESP32:** `ports/esp/esp_answers.h` maps `protocore_platform_rand_fill` to `esp_fill_random()`.
+- **On the ESP32:** `src/ports/esp/esp_answers.h` maps `protocore_platform_rand_fill` to `esp_fill_random()`.
   ESP-IDF reads that from the hardware RNG peripheral, and it is suitable for crypto when the RF subsystem
   (WiFi or Bluetooth) is on. That is always true when the web server runs.
 

@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from tools import findroot
+from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import baseline as bl
 
 # findroot walks to the real root at each depth. A count of `.parent` levels from this file stops
@@ -230,6 +231,8 @@ def scan_extern_ctx():
     """Headers must not publish a context type through `extern`, because that makes it shared state."""
     out = []
     for hdr in sorted(SRC.rglob("*.h")):
+        if vendored.skipped_by_src_checks(str(hdr.relative_to(ROOT))):
+            continue
         for i, line in enumerate(hdr.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             m = EXTERN_CTX_RE.match(line)
             if not m or m.group("name") in SHARED_SUBSTRATE:
@@ -242,7 +245,11 @@ def scan_extern_ctx():
 def main(argv) -> int:
     loose = []  # not a context at all - absolute, fails on sight
     linkage = []  # a context, but external linkage - ratcheted
-    for cpp in sorted(p for p in SRC.rglob("*") if p.suffix in (".c", ".cpp")):
+    for cpp in sorted(
+        p
+        for p in SRC.rglob("*")
+        if p.suffix in (".c", ".cpp") and not vendored.skipped_by_src_checks(str(p.relative_to(ROOT)))
+    ):
         anon_depth = -1  # brace depth at which an anonymous namespace opened, or -1
         depth = 0
         for i, line in enumerate(cpp.read_text(encoding="utf-8", errors="replace").splitlines(), 1):

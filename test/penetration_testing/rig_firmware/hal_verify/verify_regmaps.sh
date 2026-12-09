@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ground-truth check for ports/esp/esp_crypto_hal.h: compile HalRegmapVerify for every supported die. Each build
+# Ground-truth check for src/ports/esp/esp_crypto_hal.h: compile HalRegmapVerify for every supported die. Each build
 # static_asserts our PROTOCORE_ register values EQUAL the manufacturer's soc macros for that die. Thus a clean compile
 # proves the map matches Espressif's own implementation - including dies we have no board for. Run in WSL with
 # the arduino-esp32 3.x core installed (arduino-cli on PATH):

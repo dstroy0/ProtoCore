@@ -43,5 +43,5 @@ toolchain_dir = platform.get_package_dir(toolchain_name)
 if libs_dir and toolchain_dir and os.path.isdir(os.path.join(libs_dir, die)):
     bound = bind_module().bind_package(os.path.join(libs_dir, die), os.path.join(toolchain_dir, "bin", tool_prefix))
     print("ProtoCore: bound the format calls of %d vendor archives of %s" % (bound, die))
-    # The archives are bound, by this build or by one before it. ports/esp/esp_format.c compiles only with this flag.
+    # The archives are bound, by this build or by one before it. src/ports/esp/esp_format.c compiles only with this flag.
     env.Append(CPPDEFINES=[("PROTOCORE_BLOB_FORMAT_BOUND", 1)])  # noqa: F821

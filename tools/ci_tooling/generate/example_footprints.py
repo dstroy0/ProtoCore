@@ -53,7 +53,7 @@ EX_ROOT = "examples"
 FLASH_CAP = 1310720
 RAM_CAP = 327680
 
-# Each example builds for the classic die. The second segment of DRAM (ports/board_profiles/pool_placement.h) holds the
+# Each example builds for the classic die. The second segment of DRAM (src/ports/board_profiles/pool_placement.h) holds the
 # pools of the stack there. The die has a PlatformIO board, an Arduino FQBN and the package of its vendor archives.
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
 

@@ -5,12 +5,48 @@ name: "ProtoCore CodeQL config"
 # their findings are noise (they recurred as cpp/irregular-enum-init alerts).
 # .pio sits at the repo root, so the pattern has to be anchored there: a leading "**/" matches
 # path segments BEFORE .pio, of which there are none, and the littlefs alerts came through anyway.
-# MMgr is a separate repository (a submodule tracking its upstream main) and is scanned there.
-# The build compiles it into the envs that use it, so without the last entry its findings land here.
+# MMgr, embedded_types and idemIP are separate repositories, and each is scanned there. Their files are under
+# src/, because Arduino compiles only src/. tools/ci_tooling/vendored.py lists them, and the entries after .pio
+# are that list.
 paths-ignore:
   - ".pio/**"
   - "**/.pio/**"
-  - "include/MMgr/**"
+  - "src/ascii_persona_bitorum/**"
+  - "src/bitorum_introitus_exitus/**"
+  - "src/cellularum_laboro/**"
+  - "src/clz/**"
+  - "src/endian/**"
+  - "src/fractio/**"
+  - "src/impensa_ancorae_acus/**"
+  - "src/locus_carcerum/**"
+  - "src/memoria_anularis/**"
+  - "src/memoria_externa/**"
+  - "src/memoria_operor/**"
+  - "src/memoria_vector/**"
+  - "src/memoriam_praetereo/**"
+  - "src/numeros_scribo/**"
+  - "src/octetus_introitus_exitus/**"
+  - "src/pow5/**"
+  - "src/proximus_operor/**"
+  - "src/spatium/**"
+  - "src/transformo/**"
+  - "src/verba_scribo/**"
+  - "src/verbum_scrutor/**"
+  - "src/src/**"
+  - "src/mmgr.h"
+  - "src/mmgr_stdio_shim.h"
+  - "src/mmgr_string_shim.h"
+  - "src/embed_atomic.h"
+  - "src/embed_clock.h"
+  - "src/embed_compiler_directives.h"
+  - "src/embed_dispatch_layout.h"
+  - "src/embed_lane.h"
+  - "src/embed_ticket_ring.h"
+  - "src/embed_turnstile.h"
+  - "src/embed_types.h"
+  - "src/config/mmgr_config.h"
+  - "src/config/mmgr_string_shim.c"
+  - "src/config/mmgr_string_shim.h"
 
 # A caller puts its arguments in the global operand struct of a module, then calls. The struct can hold the address of
 # a local of the caller. The callee reads the operands during the call only, and the next caller writes them again.

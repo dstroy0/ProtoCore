@@ -36,20 +36,14 @@ MATRIX = os.path.join(ROOT, "test", "test_matrix.json")
 OUT = os.path.join(ROOT, "test", "CMakeLists.txt")
 OWED = os.path.join(ROOT, "test", "yanked_includes.json")
 
-# The include dirs of every env, for each name that it gives. -Iinclude is the implicit include_dir of PlatformIO, where
-# protocore.h is. Nothing here is pio, and thus this list states each dir. The last three are the roots of MMgr in
-# include/CMakeLists.txt. They are mmgr.h, <module>/<module>.h, and embedded_types. idemIP includes its own headers as
-# "src/..." from the root include/idemIP. That root comes before the repository root.
+# The include dirs of every env, for each name that it gives. src/ holds protocore.h, mmgr.h, the embedded_types
+# headers and each MMgr module as <module>/<module>.h. idemIP includes its own headers as "src/...", and its tree is
+# src/src/. Thus src/ is its root too.
 BASE_INCLUDES = [
     "test/core_setup/hal/host",
     "test/support",
     "src",
-    "include",
-    "include/idemIP",
     ".",
-    "include/MMgr/include",
-    "include/MMgr/src",
-    "include/embedded_types/include",
 ]
 
 GENERATED_RUNNER = "unity_runner.c"
