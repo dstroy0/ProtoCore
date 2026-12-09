@@ -3,14 +3,16 @@
 //
 // Host tests for the Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1/df1.h).
 //
-// Two published anchors carry this module. The block check character is defined in AB publication
-// 1770-6.5.16 as the two's complement of the modulo-256 sum of the application data. Thus
-// sum(data) + BCC == 0 (mod 256) is an identity the arithmetic itself gives, and each expected BCC
-// below is added up in its comment. The frame's other check is CRC-16/ARC (poly 0x8005 reflected as
-// 0xA001, init 0, no final XOR), whose catalogued check value is CRC("123456789") = 0xBB3D - that
-// is test_crc_matches_the_published_check_value, the load-bearing case, because it pins reflection,
-// initial value and final XOR all at once. Get any of the three wrong and every frame this codec
-// emits is rejected by a real PLC.
+// Two published anchors hold this module. AB publication 1770-6.5.16 defines the block check
+// character as the two's complement of the modulo-256 sum of the application data. Thus
+// sum(data) + BCC == 0 (mod 256) is an identity of the arithmetic. The comment of each expected BCC
+// below shows its sum.
+//
+// The other check of the frame is CRC-16/ARC (poly 0x8005 reflected as 0xA001, init 0, no final XOR).
+// Its published check value is CRC("123456789") = 0xBB3D. The main case,
+// test_crc_matches_the_published_check_value, tests it. That value fixes the reflection, the initial
+// value and the final XOR together. With any of the three wrong, a real PLC refuses each frame of
+// this codec.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/df1/df1.h"
@@ -34,7 +36,7 @@ void test_control_characters(void)
     TEST_ASSERT_EQUAL_HEX8(0x03u, DF1_ETX);
 }
 
-// CRC-16/ARC's catalogued check value: the CRC of the nine ASCII characters "123456789" is 0xBB3D.
+// The published check value of CRC-16/ARC: the CRC of the nine ASCII characters "123456789" is 0xBB3D.
 void test_crc_matches_the_published_check_value(void)
 {
     static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
@@ -77,7 +79,7 @@ void test_bcc_and_data_sum_to_zero(void)
     Df1.bcc(df1_work);
     TEST_ASSERT_EQUAL_HEX8(0x00u, Df1V.value);
 
-    // The identity holds for any run: adding the BCC to the sum gives zero.
+    // The identity holds for any run: the sum plus the BCC is zero.
     static const uint8_t LONG[8] = {0xFF, 0x01, 0x7F, 0x80, 0x00, 0xAB, 0xCD, 0xEF};
     uint8_t sum = 0;
     for (size_t i = 0; i < sizeof(LONG); i++)
@@ -131,8 +133,8 @@ void test_bcc_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out, sizeof(DATA));
 }
 
-// The CRC form appends two octets, low byte first, and the CRC covers the application data plus the
-// ETX octet - so it is the CRC of data || 0x03, not of the data alone.
+// The CRC form appends two octets, low byte first. The CRC covers the application data and the ETX
+// octet. Thus it is the CRC of data || 0x03, and not the CRC of the data alone.
 void test_crc_frame_covers_the_data_and_the_etx(void)
 {
     static const uint8_t DATA[3] = {0x11, 0x22, 0x33};
@@ -175,8 +177,8 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out, 3);
 }
 
-// A data octet equal to DLE is transmitted twice so the receiver cannot mistake it for the start of
-// a control sequence, and the doubled pair un-stuffs back to one octet.
+// The codec sends a data octet equal to DLE twice. Thus the receiver cannot take it for the start of
+// a control sequence. The doubled pair un-stuffs back to one octet.
 void test_dle_bytes_are_doubled_on_the_wire(void)
 {
     static const uint8_t DATA[3] = {0x10, 0x41, 0x10};
@@ -234,8 +236,8 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WITH_ETX, out, 2);
 }
 
-// Anything the builder emits, the parser must return unchanged, over data that exercises every
-// octet value including the control characters.
+// The parser must give back each frame of the builder unchanged. The data has each octet value, and
+// the control characters are among them.
 void test_round_trip_over_every_octet_value(void)
 {
     uint8_t data[256];
@@ -332,8 +334,8 @@ void test_empty_message(void)
     TEST_ASSERT_EQUAL_size_t(0u, out_len);
 }
 
-// A corrupted octet must not verify: flipping one bit of any application-data octet changes the
-// sum, and flipping the check octet fails just as surely.
+// A corrupted octet must not verify. One flipped bit of an application-data octet changes the sum.
+// One flipped bit of the check octet also fails.
 void test_a_corrupted_frame_fails_its_check(void)
 {
     static const uint8_t DATA[4] = {0x41, 0x42, 0x43, 0x44};
@@ -396,7 +398,7 @@ void test_a_corrupted_frame_fails_its_check(void)
     }
 }
 
-// Framing that is not DLE STX, or that never reaches DLE ETX, is refused.
+// The parse refuses a frame that does not start with DLE STX, or does not reach DLE ETX.
 void test_framing_refusals(void)
 {
     uint8_t out[16];
@@ -490,8 +492,35 @@ void test_framing_refusals(void)
     TEST_ASSERT_FALSE(Df1V.ok);
 }
 
-// A destination too small for the un-stuffed data stops and not writing past it, and a build
-// that does not fit reports 0 and not a partial frame.
+// A frame that ends at its DLE ETX has no room for its check octets. Thus the parse refuses it for each check.
+void test_a_frame_without_its_check_octets_is_refused(void)
+{
+    static const uint8_t NO_CRC[6] = {0x10, 0x02, 0x41, 0x42, 0x10, 0x03};
+    static const uint8_t NO_BCC[5] = {0x10, 0x02, 0x41, 0x10, 0x03};
+    uint8_t out[16];
+    size_t out_len = 0;
+
+    Df1V.parse_frame_args.buf = NO_CRC;
+    Df1V.parse_frame_args.len = sizeof(NO_CRC);
+    Df1V.parse_frame_args.check = DF1_CHECK_CRC;
+    Df1V.parse_frame_args.out = out;
+    Df1V.parse_frame_args.out_cap = sizeof(out);
+    Df1V.parse_frame_args.out_len = &out_len;
+    Df1.parse_frame(df1_work);
+    TEST_ASSERT_FALSE(Df1V.ok);
+
+    Df1V.parse_frame_args.buf = NO_BCC;
+    Df1V.parse_frame_args.len = sizeof(NO_BCC);
+    Df1V.parse_frame_args.check = DF1_CHECK_BCC;
+    Df1V.parse_frame_args.out = out;
+    Df1V.parse_frame_args.out_cap = sizeof(out);
+    Df1V.parse_frame_args.out_len = &out_len;
+    Df1.parse_frame(df1_work);
+    TEST_ASSERT_FALSE(Df1V.ok);
+}
+
+// A destination too small for the un-stuffed data stops the parse, and the parse writes nothing past
+// it. A build that does not fit reports 0, and not a part of a frame.
 void test_capacity_refusals(void)
 {
     static const uint8_t DATA[4] = {0x41, 0x42, 0x43, 0x44};

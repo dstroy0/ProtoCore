@@ -4,15 +4,16 @@
 // Host tests for the IEEE 2030.5 (Smart Energy Profile 2.0) resource codec (services/energy/sep2/sep2.h).
 //
 // IEEE 2030.5 is not freely distributable. Thus the element and attribute names come from the module's
-// own documented resource shapes. Two things here are standard and are asserted as such: the XML
-// namespace name "urn:ieee:std:2030.5:ns", which IEEE 2030.5 publishes as the namespace every one of
-// its documents lives in, and XML 1.0 sec 2.4 - "the ampersand character and the left angle bracket
-// MUST NOT appear in their literal form", and the double-quote must be escaped inside an attribute
-// value delimited by double quotes.
+// own documented resource shapes. The cases test two standard things as standard.
 //
-// test_xml_special_characters_are_escaped is the load-bearing case: an href or an mRID carrying an
-// ampersand is exactly how a real deployment produces a document that is not well-formed XML, and a
-// 2030.5 client answers that with a parse failure and not with a curtailment.
+// The first is the XML namespace name "urn:ieee:std:2030.5:ns". IEEE 2030.5 publishes it as the
+// namespace of each of its documents. The second is XML 1.0 sec 2.4. An ampersand and a left angle
+// bracket must not appear in their literal form. A double quote inside an attribute value between
+// double quotes must have its escape.
+//
+// The case test_xml_special_characters_are_escaped is the main case. An href or an mRID with an ampersand
+// makes a document that is not correct XML. A real deployment makes such documents. A 2030.5 client
+// answers one with a parse failure, and not with a curtailment.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -49,7 +50,7 @@ void test_device_capability_document(void)
 }
 
 // The device registration: its href attribute plus the short-form and long-form identifiers. The sFDI
-// is decimal and wider than 32 bits. Thus it is written through the 64-bit path.
+// is decimal and wider than 32 bits. Thus the codec writes it through the 64-bit path.
 void test_end_device_document(void)
 {
     size_t n = protocore_sep2_end_device(68719476735u, "3E4F5A6B7C8D9E0F", "/edev/1", g_out, sizeof(g_out));
@@ -60,7 +61,7 @@ void test_end_device_document(void)
                              g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 
-    // 2^36 - 1 above and 0 here bracket the range the identifier is defined over.
+    // 2^36 - 1 above and 0 here are the two ends of the range of the identifier.
     TEST_ASSERT_TRUE(protocore_sep2_end_device(0u, "00", "/edev/0", g_out, sizeof(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -68,7 +69,7 @@ void test_end_device_document(void)
 }
 
 // The control event: the message RID, the interval it applies over, and the real-power setpoint. A
-// negative setpoint is how the DER is told to absorb and not export. Thus its sign has to survive.
+// negative setpoint tells the DER to absorb and not export. Thus its sign must survive.
 void test_der_control_document(void)
 {
     size_t n = protocore_sep2_der_control("ABC123", 1700000000u, 3600u, -1500, g_out, sizeof(g_out));
@@ -92,16 +93,16 @@ void test_der_control_document(void)
     TEST_ASSERT_NOT_NULL((
         (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                    .other = ("<opModFixedW>-2147483648</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
-    // The interval spans the full 32-bit epoch range the fields are defined over.
+    // The interval spans the full 32-bit epoch range of the fields.
     TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 4294967295u, 4294967295u, 0, g_out, sizeof(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("<start>4294967295</start><duration>4294967295</duration>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// XML 1.0 sec 2.4: '&' and '<' must never appear literally, '>' is escaped for compatibility, and a
-// '"' inside a double-quoted attribute value must be escaped. Every caller-supplied string here goes
-// through that escape, in element content and in attribute values alike.
+// XML 1.0 sec 2.4: '&' and '<' must never appear literally. The codec also escapes '>' for
+// compatibility. A '"' inside an attribute value between double quotes must have its escape. Each
+// string from the caller goes through that escape, in element content and in attribute values.
 void test_xml_special_characters_are_escaped(void)
 {
     size_t n = protocore_sep2_device_capability(1u, "/a&b", "/c<d>e\"f", g_out, sizeof(g_out));
@@ -147,8 +148,8 @@ void test_xml_special_characters_are_escaped(void)
     }
 }
 
-// A null string member contributes nothing and not being dereferenced. Thus the document stays
-// well-formed with an empty attribute or element.
+// A null string member adds nothing, and the codec does not read through it. Thus the document stays
+// correct XML, with an empty attribute or element.
 void test_null_strings_render_as_empty(void)
 {
     TEST_ASSERT_TRUE(protocore_sep2_device_capability(60u, NULL, NULL, g_out, sizeof(g_out)) > 0u);
@@ -173,8 +174,8 @@ void test_null_strings_render_as_empty(void)
                                     .other = ("<mRID></mRID>"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A buffer that cannot hold the whole document reports 0 and not a truncated one: a half-written
-// XML document is not parseable, and the length a caller would send with it would be a lie.
+// A buffer that cannot hold the whole document reports 0, and not a part of the document. A part of
+// an XML document does not parse, and its length would be false.
 void test_overflow_reports_zero(void)
 {
     size_t full = protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, sizeof(g_out));
@@ -193,4 +194,9 @@ void test_overflow_reports_zero(void)
     TEST_ASSERT_TRUE(dc > 0u);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, g_out, dc));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, NULL, sizeof(g_out)));
+
+    // A zero capacity is a refusal. A capacity that the XML declaration fills stops each number before it starts.
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, g_out, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, 8u));
 }

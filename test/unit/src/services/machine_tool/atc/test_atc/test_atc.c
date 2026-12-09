@@ -3,13 +3,14 @@
 //
 // Host tests for the ATC field-I/O snapshot (services/machine_tool/atc/atc.h).
 //
-// No standard publishes this snapshot: the ATC specification standardizes the controller's host
-// platform and its field-I/O API, not a JSON document, and atc.h says the shape here is this
-// library's own. The expectations below are therefore PROPERTIES plus one published rule - RFC 8259
-// sec 7, which requires a quotation mark and a reverse solidus inside a JSON string to be escaped.
-// The load-bearing case is test_snapshot_partitions_the_map: the whole point of the snapshot is
-// that an engine reads sensors from "inputs" and drivers from "outputs". Thus a point landing in the
-// wrong array, or in both, is the failure that matters.
+// No standard publishes this snapshot. The ATC specification gives the host platform of the
+// controller and its field-I/O API. It gives no JSON document. atc.h states that the shape here
+// belongs to this library. Thus the expectations below are PROPERTIES and one published rule.
+// RFC 8259 sec 7 requires an escape for a quotation mark and a reverse solidus inside a JSON string.
+//
+// The main case is test_snapshot_partitions_the_map. An engine reads sensors from "inputs" and
+// drivers from "outputs", and that is the purpose of the snapshot. Thus a point in the wrong array,
+// or in both, is the important failure.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -67,7 +68,7 @@ void test_snapshot_partitions_the_map(void)
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// A map with no points is still a well-formed snapshot: two empty arrays, not an error.
+// A map with no points still gives a correct snapshot of two empty arrays, and not an error.
 void test_snapshot_of_an_empty_map(void)
 {
     AtcFieldIo empty = {NULL, 0};
@@ -76,7 +77,7 @@ void test_snapshot_of_an_empty_map(void)
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
 
-// A map that is all one direction leaves the other array empty and not dropping the braces.
+// A map of one direction leaves the other array empty, and keeps its brackets.
 void test_snapshot_of_one_direction(void)
 {
     AtcPoint only[1];
@@ -88,9 +89,9 @@ void test_snapshot_of_one_direction(void)
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[{\"name\":\"det.1\",\"value\":7}],\"outputs\":[]}", g_out);
 }
 
-// RFC 8259 sec 7: inside a JSON string "the characters that MUST be escaped" include the quotation
-// mark and the reverse solidus, and sec 7 gives "\\" as the compact form of a lone reverse solidus.
-// A point name carrying either must not break the document a consumer parses.
+// RFC 8259 sec 7: inside a JSON string, the quotation mark and the reverse solidus must have an
+// escape. Sec 7 gives "\\" as the short form of a lone reverse solidus. A point name with either
+// must not break the document that a consumer parses.
 void test_point_names_are_json_escaped(void)
 {
     AtcPoint p[1];
@@ -141,7 +142,7 @@ void test_value_range(void)
     }
 }
 
-// A buffer too small for the whole document reports 0 and not a truncated snapshot: half a JSON
+// A buffer too small for the whole document reports 0, and not a part of a snapshot. Half a JSON
 // object does not parse, and a consumer would take it for a transport error.
 void test_snapshot_refuses_a_short_buffer(void)
 {
@@ -168,7 +169,7 @@ void test_snapshot_buffer_boundary(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, exact, full));
 }
 
-// A command drives an output by name, and the getter reads back exactly what was set.
+// A command drives an output by name, and the getter reads back exactly the value of the command.
 void test_set_output_then_get(void)
 {
     build_map();
@@ -191,7 +192,7 @@ void test_set_output_then_get(void)
         .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// An input is a sensor, not a driver: a command naming one changes nothing.
+// An input is a sensor, and not a driver. Thus a command to an input changes nothing.
 void test_set_output_refuses_an_input(void)
 {
     build_map();
@@ -202,8 +203,8 @@ void test_set_output_refuses_an_input(void)
     TEST_ASSERT_TRUE(found);
 }
 
-// A name that is not in the map is reported as absent and not as the value zero, and the
-// getter's found flag is what separates the two.
+// A name that is not in the map reads as absent, and not as the value zero. The found flag of the
+// getter tells the two apart.
 void test_unknown_point(void)
 {
     build_map();
@@ -213,13 +214,13 @@ void test_unknown_point(void)
 
     TEST_ASSERT_FALSE(protocore_atc_set_output(&g_io, "nope", 1));
 
-    // A point whose value really is zero is found.
+    // The getter finds a point with the value zero.
     found = EMBED_FALSE;
     TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, "det.2", &found));
     TEST_ASSERT_TRUE(found);
 }
 
-// Names are matched whole and case-sensitively: a prefix of a point name is a different point.
+// A name matches only whole and with its case. A prefix of a point name is a different point.
 void test_names_match_whole(void)
 {
     build_map();
@@ -244,7 +245,7 @@ void test_get_without_the_found_flag(void)
     TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, "nope", NULL));
 }
 
-// A missing map or a missing name is reported, not dereferenced.
+// The accessors report an absent map or an absent name, and do not read through it.
 void test_accessors_refuse_missing_arguments(void)
 {
     build_map();
@@ -258,4 +259,36 @@ void test_accessors_refuse_missing_arguments(void)
 
     TEST_ASSERT_FALSE(protocore_atc_set_output(NULL, "phase.2.green", 1));
     TEST_ASSERT_FALSE(protocore_atc_set_output(&g_io, NULL, 1));
+}
+
+// Each call refuses a map with a count and no points.
+void test_a_map_without_points_is_refused(void)
+{
+    AtcFieldIo io = {NULL, 2};
+    embed_bool found = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&io, "det.1", &found));
+    TEST_ASSERT_FALSE(found);
+    TEST_ASSERT_FALSE(protocore_atc_set_output(&io, "phase.2.green", 1));
+}
+
+// A point without a name renders as an empty name, and no lookup finds it.
+void test_a_point_without_a_name(void)
+{
+    AtcPoint p[2];
+    p[0].name = NULL;
+    p[0].is_output = EMBED_TRUE;
+    p[0].value = 7;
+    p[1].name = "out.1";
+    p[1].is_output = EMBED_TRUE;
+    p[1].value = 0;
+    AtcFieldIo io = {p, 2};
+    embed_bool found = EMBED_FALSE;
+
+    TEST_ASSERT_TRUE(protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"inputs\":[],\"outputs\":[{\"name\":\"\",\"value\":7},{\"name\":\"out.1\",\"value\":0}]}", g_out);
+    TEST_ASSERT_TRUE(protocore_atc_set_output(&io, "out.1", 1));
+    TEST_ASSERT_EQUAL_UINT8(1u, protocore_atc_get(&io, "out.1", &found));
+    TEST_ASSERT_TRUE(found);
 }

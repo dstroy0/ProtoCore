@@ -3,11 +3,12 @@
 //
 // Host tests for the HART / HART-IP codec (services/fieldbus/hart/hart.h).
 //
-// test_command_zero_frame is the load-bearing case. Command 0 (Read Unique Identifier) addressed to
-// polling address 0 by the primary master is the one HART frame that appears verbatim in the
-// FieldComm protocol literature - 02 80 00 00 82 - because it is what every host sends first, and
-// the check byte is the longitudinal XOR parity of the four octets before it. The derivation is
-// written out below. Thus a codec that checksummed the wrong span cannot reproduce it by accident.
+// The main case is test_command_zero_frame. The primary master sends Command 0 (Read Unique
+// Identifier) to poll address 0. The FieldComm protocol literature prints this frame exactly:
+// 02 80 00 00 82. Each host sends it first. The check byte is the longitudinal XOR parity of the
+// four octets before it.
+//
+// The derivation is below. Thus a codec with the wrong check span cannot give the frame by accident.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/hart/hart.h"
@@ -43,7 +44,7 @@ void test_published_delimiter_bits(void)
     TEST_ASSERT_EQUAL_size_t(8u, (size_t)HARTIP_HEADER_LEN);
 }
 
-// Command 0, short (polling) address 0, primary master, no data:
+// Command 0, short address 0 (the poll address), primary master, no data:
 //
 // ```
 //   02  STX, master -> field device
@@ -53,7 +54,8 @@ void test_published_delimiter_bits(void)
 //   82  check byte = 0x02 ^ 0x80 ^ 0x00 ^ 0x00 = 0x82
 // ```
 //
-// The preamble of 0xFF sync octets is transport and is not checksummed. Thus it is not built here.
+// The preamble of 0xFF sync octets is transport, and the check does not cover it. Thus the build
+// does not make it.
 void test_command_zero_frame(void)
 {
     static const uint8_t ADDR[1] = {0x80};
@@ -118,8 +120,8 @@ void test_checksum_folds_the_frame_to_zero(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, HartV.value);
 }
 
-// The long-address bit in the delimiter, not the frame length, is what tells a parser the address
-// is five octets. The same five data octets under a short delimiter parse into a different frame.
+// The long-address bit in the delimiter tells a parser that the address is five octets. The frame
+// length does not. The same five data octets under a short delimiter parse into a different frame.
 void test_long_address_is_driven_by_the_delimiter(void)
 {
     static const uint8_t ADDR5[5] = {0x86, 0x1C, 0x11, 0x22, 0x33};
@@ -177,6 +179,49 @@ void test_long_address_is_driven_by_the_delimiter(void)
     HartV.build_args.command = 0;
     HartV.build_args.data = NULL;
     HartV.build_args.data_len = 0;
+    HartV.build_args.out = out;
+    HartV.build_args.cap = sizeof(out);
+    Hart.build(hart_work);
+    TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
+}
+
+// A data length needs data. A frame must fit the capacity, and the byte count is one octet. The build refuses each
+// of these and writes no frame.
+void test_build_refuses_data_it_cannot_frame(void)
+{
+    static const uint8_t ADDR[1] = {0x80};
+    static uint8_t data[256];
+    static uint8_t out[300];
+
+    HartV.build_args.delimiter = HART_DELIM_STX;
+    HartV.build_args.addr = ADDR;
+    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.command = 0;
+    HartV.build_args.data = NULL;
+    HartV.build_args.data_len = 2;
+    HartV.build_args.out = out;
+    HartV.build_args.cap = sizeof(out);
+    Hart.build(hart_work);
+    TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
+
+    // The frame of command 0 is five octets.
+    HartV.build_args.delimiter = HART_DELIM_STX;
+    HartV.build_args.addr = ADDR;
+    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.command = 0;
+    HartV.build_args.data = NULL;
+    HartV.build_args.data_len = 0;
+    HartV.build_args.out = out;
+    HartV.build_args.cap = 4;
+    Hart.build(hart_work);
+    TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
+
+    HartV.build_args.delimiter = HART_DELIM_STX;
+    HartV.build_args.addr = ADDR;
+    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.command = 0;
+    HartV.build_args.data = data;
+    HartV.build_args.data_len = sizeof(data);
     HartV.build_args.out = out;
     HartV.build_args.cap = sizeof(out);
     Hart.build(hart_work);
@@ -242,8 +287,8 @@ void test_single_bit_corruption_is_refused(void)
 
     for (size_t i = 0; i < len; i++)
     {
-        // The byte-count octet re-lengths the frame and not breaking parity. Thus it is covered
-        // by the truncation case instead.
+        // The byte-count octet changes the length of the frame, and does not break parity. Thus the
+        // case of the short frame tests it.
         if (i == 3)
         {
             continue;
@@ -260,7 +305,7 @@ void test_single_bit_corruption_is_refused(void)
     }
 }
 
-// A byte count that claims more data than arrived is refused, not read past.
+// The parse refuses a byte count larger than the data that came, and reads nothing past the data.
 void test_parse_refuses_a_truncated_frame(void)
 {
     static const uint8_t ADDR[1] = {0x80};
@@ -288,7 +333,7 @@ void test_parse_refuses_a_truncated_frame(void)
     HartV.parse_args.len = len - 1;
     HartV.parse_args.out = &f;
     Hart.parse(hart_work);
-    TEST_ASSERT_FALSE(HartV.ok); // the check byte is missing
+    TEST_ASSERT_FALSE(HartV.ok); // the frame has no check byte
     HartV.parse_args.frame = frame;
     HartV.parse_args.len = 4;
     HartV.parse_args.out = &f;
@@ -306,14 +351,14 @@ void test_parse_refuses_a_truncated_frame(void)
     TEST_ASSERT_FALSE(HartV.ok);
 }
 
-// The HART-IP header is eight octets: version, message type, message id, status, then a big-endian
-// sequence number and a big-endian byte count that includes the header itself.
+// The HART-IP header is eight octets: version, message type, message id and status. Then come a
+// big-endian sequence number and a big-endian byte count. The byte count includes the header.
 void test_hartip_header_octets(void)
 {
     static const uint8_t WANT[8] = {
         0x01,       // protocol version 1
         0x00,       // message type: request
-        0x03,       // message id: token-passing PDU
+        0x03,       // message id 3: the token-pass PDU
         0x00,       // status
         0x12, 0x34, // sequence number, big-endian
         0x00, 0x0D, // byte count: 8 header + 5 payload = 13
@@ -391,8 +436,8 @@ void test_hartip_payload_slice(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, f.command);
 }
 
-// A byte count below the header width, or above what arrived, is refused: both would hand out a
-// payload slice that does not exist.
+// The parse refuses a byte count below the header width, or above the octets that came. Each would
+// give a payload slice that does not exist.
 void test_hartip_refuses_impossible_byte_counts(void)
 {
     uint8_t msg[16];

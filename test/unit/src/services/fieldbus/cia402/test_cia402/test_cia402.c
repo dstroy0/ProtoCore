@@ -3,13 +3,14 @@
 //
 // Host tests for the CiA 402 / IEC 61800-7-201 drive profile (services/fieldbus/cia402/cia402.h).
 //
-// The load-bearing case is test_statusword_mask_value_table. IEC 61800-7-201 decodes the drive's
-// power state from the Statusword with a mask/value table whose rows deliberately overlap: Quick
-// Stop Active (x00x 0111) and Operation Enabled (x01x 0111) differ only in bit 5. Thus the row must
-// be matched under mask 0x6F. Widen the mask to 0x4F and a drive that has already quick-stopped
-// reads as running - the failure mode that moves an axis nobody asked to move. Every row below is
-// written out as the standard's bit pattern with its don't-care bits both cleared and set. Thus a
-// wrong mask cannot pass on the canonical value alone.
+// The main case is test_statusword_mask_value_table. IEC 61800-7-201 decodes the power state of the
+// drive from the Statusword with a mask/value table. Its rows overlap. Quick Stop Active (x00x 0111)
+// and Operation Enabled (x01x 0111) differ only in bit 5. Thus the match of the row must use mask
+// 0x6F.
+//
+// With mask 0x4F, a drive in quick stop reads as running, and an axis moves
+// without a command. Each row below has the bit pattern of the standard, with its don't-care bits
+// clear and then set. Thus a wrong mask cannot pass on the canonical value alone.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/canopen/canopen.h"
@@ -49,7 +50,7 @@ void test_object_dictionary_indices(void)
     TEST_ASSERT_EQUAL_HEX16(0x60FFu, CIA402_OD_TARGET_VELOCITY);
     TEST_ASSERT_EQUAL_HEX16(0x6502u, CIA402_OD_SUPPORTED_MODES);
 
-    // Modes of Operation values; 5 is not assigned. Thus the run is not contiguous.
+    // Modes of Operation values. The profile gives no mode the value 5. Thus the run has a gap.
     TEST_ASSERT_EQUAL_INT(1, CIA402_MODE_PROFILE_POSITION);
     TEST_ASSERT_EQUAL_INT(2, CIA402_MODE_VELOCITY);
     TEST_ASSERT_EQUAL_INT(3, CIA402_MODE_PROFILE_VELOCITY);
@@ -79,9 +80,9 @@ void test_object_dictionary_indices(void)
     TEST_ASSERT_EQUAL_HEX16(0x0080u, CIA402_CW_FAULT_RESET);
 }
 
-// The published rows, written as (mask, value, state). A statusword matches a row when
-// sw & mask == value; the bits outside the mask are don't-cares and must not change the answer,
-// so each row is tried with them all clear and all set.
+// The published rows, as (mask, value, state). A statusword matches a row when sw & mask == value.
+// The bits outside the mask are don't-cares and must not change the answer. Thus the case tests each
+// row with them all clear and all set.
 void test_statusword_mask_value_table(void)
 {
     struct
@@ -112,8 +113,8 @@ void test_statusword_mask_value_table(void)
     }
 }
 
-// Bit 5 alone separates a running drive from one that has quick-stopped. Both carry the low nibble
-// 0111. Thus only the 0x6F mask tells them apart.
+// Bit 5 alone tells a running drive from a drive in quick stop. Both have the low nibble 0111. Thus
+// only the 0x6F mask tells them apart.
 void test_bit_five_separates_quick_stop_from_operation_enabled(void)
 {
     Cia402V.state_args.statusword = 0x0027u;
@@ -131,7 +132,7 @@ void test_bit_five_separates_quick_stop_from_operation_enabled(void)
     TEST_ASSERT_EQUAL_INT(CIA402_STATE_QUICK_STOP_ACTIVE, Cia402V.value);
 }
 
-// A Statusword matching no row is reported as unknown and not guessed at.
+// A Statusword that matches no row reads as unknown, and the decoder does not guess.
 void test_unmatched_statusword_is_unknown(void)
 {
     Cia402V.state_args.statusword = 0x0041u;
@@ -165,9 +166,9 @@ void test_statusword_flag_accessors(void)
     TEST_ASSERT_FALSE(protocore_cia402_internal_limit((uint16_t)~CIA402_SW_INTERNAL_LIMIT));
 }
 
-// The Controlword command table. Each value is the bit pattern the standard prints, assembled from
-// the named bits: Shutdown is enable-voltage + quick-stop with switch-on clear, Switch On adds
-// switch-on, Enable Operation adds enable-operation, and Fault Reset is bit 7 alone.
+// The Controlword command table. Each value is the bit pattern that the standard prints, made from
+// the named bits. Shutdown is enable-voltage + quick-stop with switch-on clear. Switch On adds
+// switch-on, and Enable Operation adds enable-operation. Fault Reset is bit 7 alone.
 void test_controlword_command_table(void)
 {
     Cia402V.controlword_args.cmd = CIA402_COMMAND_SHUTDOWN;
@@ -210,7 +211,7 @@ void test_controlword_command_table(void)
     Cia402.controlword(cia402_work);
     TEST_ASSERT_EQUAL_HEX16(0x0007u, Cia402V.u16);
 
-    // Fault Reset is the bit-7 rising edge and nothing else.
+    // Fault Reset is the rise of bit 7 alone.
     Cia402V.controlword_args.cmd = CIA402_COMMAND_FAULT_RESET;
     Cia402.controlword(cia402_work);
     TEST_ASSERT_EQUAL_HEX16(CIA402_CW_FAULT_RESET, Cia402V.u16);
@@ -220,8 +221,9 @@ void test_controlword_command_table(void)
 }
 
 // The bring-up loop: from any state, the Controlword that moves one step toward Operation Enabled.
-// Feeding each step's Controlword back as the state it produces walks the whole power state machine
-// Switch On Disabled -> Ready To Switch On -> Switched On -> Operation Enabled.
+// The case gives the Controlword of each step back as the state that it makes. Thus it walks the
+// whole power state machine: Switch On Disabled -> Ready To Switch On -> Switched On -> Operation
+// Enabled.
 void test_enable_sequence_walks_the_state_machine(void)
 {
     Cia402V.enable_sequence_args.state = CIA402_STATE_SWITCH_ON_DISABLED;
@@ -248,7 +250,7 @@ void test_enable_sequence_walks_the_state_machine(void)
     Cia402.enable_sequence(cia402_work);
     TEST_ASSERT_EQUAL_HEX16(0x0080u, Cia402V.u16);
 
-    // Nothing is commanded until the drive has left Not Ready To Switch On.
+    // The loop gives no command while the drive is in Not Ready To Switch On.
     Cia402V.enable_sequence_args.state = CIA402_STATE_NOT_READY_TO_SWITCH_ON;
     Cia402.enable_sequence(cia402_work);
     TEST_ASSERT_EQUAL_HEX16(0x0000u, Cia402V.u16);
@@ -269,7 +271,7 @@ void test_enable_sequence_walks_the_state_machine(void)
     }
 }
 
-// The SDO setters are expedited CANopen downloads to the profile's objects: COB-ID 0x600 + node,
+// The SDO setters send expedited CANopen downloads to the objects of the profile: COB-ID 0x600 + node,
 // command (1 << 5) | ((4 - n) << 2) | 0x03, index little-endian, then n value octets.
 void test_sdo_setters_target_the_right_objects(void)
 {
@@ -329,7 +331,7 @@ void test_sdo_setters_target_the_right_objects(void)
     static const uint8_t RD[8] = {0x40, 0x41, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RD, f.data, 8);
 
-    // A node id outside 1..127 is refused by the CANopen layer underneath.
+    // The CANopen layer below refuses a node id outside 1..127.
     Cia402V.sdo_set_controlword_args.out = &f;
     Cia402V.sdo_set_controlword_args.node = 0;
     Cia402V.sdo_set_controlword_args.controlword = 0x000Fu;
@@ -348,7 +350,7 @@ void test_sdo_setters_target_the_right_objects(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
 }
 
-// Helper: an expedited SDO upload response from @p node carrying @p n octets of @p index.
+// Helper: an expedited SDO upload response from @p node with @p n octets of @p index.
 static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *value, uint8_t n)
 {
     CanFrame f;
@@ -365,8 +367,8 @@ static CanFrame upload_response(uint8_t node, uint16_t index, const uint8_t *val
     return f;
 }
 
-// A Statusword read back out of an SDO upload response, with the index checked so a reply to a
-// different object is never mistaken for the one asked for.
+// A Statusword from an SDO upload response. The read tests the index. Thus a reply about a different
+// object never passes as the reply to the request.
 void test_sdo_get_u16_checks_the_index(void)
 {
     static const uint8_t SW[2] = {0x37, 0x06}; // 0x0637: operation enabled, remote, target reached
@@ -392,7 +394,7 @@ void test_sdo_get_u16_checks_the_index(void)
     TEST_ASSERT_TRUE(Cia402V.ok);
     TEST_ASSERT_EQUAL_HEX16(0x0637u, value);
 
-    // The reply to a different object is refused.
+    // The read refuses the reply about a different object.
     Cia402V.sdo_get_u16_args.f = &f;
     Cia402V.sdo_get_u16_args.want_index = CIA402_OD_ERROR_CODE;
     Cia402V.sdo_get_u16_args.value = &value;
@@ -430,7 +432,43 @@ void test_sdo_get_u16_checks_the_index(void)
     TEST_ASSERT_FALSE(Cia402V.ok);
 }
 
-// Position Actual Value is signed: 0xFFFFFC18 little-endian is -1000, not 4294966296.
+// A value comes only from an expedited upload response. A short frame does not parse, a download response is not an
+// upload, and a segmented upload carries no value in the frame.
+void test_sdo_get_u16_needs_an_expedited_upload(void)
+{
+    static const uint8_t SW[2] = {0x37, 0x06};
+    uint16_t value = 0xEEEEu;
+    const uint8_t commands[2] = {0x60u, 0x41u}; // CiA 301 7.2.4.3: download response, then upload without expedite
+    for (size_t command_index = 0u; command_index < 3u; command_index++)
+    {
+        CanFrame f = upload_response(5, CIA402_OD_STATUSWORD, SW, 2);
+        if (command_index < 2u)
+        {
+            f.data[0] = commands[command_index];
+        }
+        else
+        {
+            f.dlc = 4;
+        }
+        Cia402V.sdo_get_u16_args.f = &f;
+        Cia402V.sdo_get_u16_args.want_index = CIA402_OD_STATUSWORD;
+        Cia402V.sdo_get_u16_args.value = &value;
+        Cia402.sdo_get_u16(cia402_work);
+        TEST_ASSERT_FALSE(Cia402V.ok);
+        TEST_ASSERT_EQUAL_HEX16(0xEEEEu, value);
+    }
+}
+
+// A command outside the table gives a controlword of zero, which disables the voltage.
+void test_controlword_of_an_unknown_command_is_zero(void)
+{
+    Cia402V.u16 = 0xFFFFu;
+    Cia402V.controlword_args.cmd = (Cia402Command)99;
+    Cia402.controlword(cia402_work);
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, Cia402V.u16);
+}
+
+// Position Actual Value has a sign. Thus 0xFFFFFC18 little-endian is -1000, and not 4294966296.
 void test_sdo_get_i32_is_signed(void)
 {
     static const uint8_t NEG[4] = {0x18, 0xFC, 0xFF, 0xFF};
@@ -475,7 +513,7 @@ void test_sdo_get_i32_is_signed(void)
 }
 
 // The cyclic PDO map: Controlword (u16 LE) + Target (i32 LE) out, Statusword + Actual back in,
-// six octets each way. Packing then unpacking the same octets returns what went in.
+// six octets each way. A pack and then an unpack of the same octets give back the input.
 void test_pdo_pack_and_unpack_round_trip(void)
 {
     uint8_t buf[8];

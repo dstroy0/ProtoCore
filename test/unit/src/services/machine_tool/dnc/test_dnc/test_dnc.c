@@ -268,6 +268,20 @@ void test_program_marker(void)
     TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_marker(&eia, out, 1));
+
+    // A buffer of no octets holds no marker in either code.
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_marker(&eia, out, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_marker(&iso, out, 0));
+}
+
+// With CR LF, an ISO block needs room for the CR and for the LF. A buffer short of either writes nothing.
+void test_crlf_block_refuses_a_short_buffer(void)
+{
+    uint8_t out[8];
+    DncCfg iso = {.code = DNC_CODE_ISO, .crlf = EMBED_TRUE};
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_dnc_encode_block(&iso, "G01", 3, out, 5));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 4)); // no room for the LF
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 3)); // no room for the CR
 }
 
 // The leader is runout: leader_len NUL octets, which the reader skips until the first '%'.
