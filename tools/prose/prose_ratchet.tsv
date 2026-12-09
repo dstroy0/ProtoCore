@@ -198,7 +198,6 @@ src/network_drivers/application/ptp/ptp.c	2
 src/network_drivers/application/ptp/ptp.h	10
 src/network_drivers/application/smb/ntlm/ntlm.c	11
 src/network_drivers/application/smb/ntlm/ntlm.h	3
-src/network_drivers/application/smb/ntlmssp/ntlmssp.c	3
 src/network_drivers/application/smb/ntlmssp/ntlmssp.h	7
 src/network_drivers/application/smb/smb2/smb2.h	16
 src/network_drivers/application/smb/smb_client/smb_client.h	16
@@ -325,7 +324,6 @@ src/server/peripherals/hmmd/hmmd.h	22
 src/server/peripherals/i2c/i2c.h	8
 src/server/peripherals/ina219/ina219.c	9
 src/server/peripherals/ina219/ina219.h	4
-src/server/peripherals/ld2410/ld2410.c	13
 src/server/peripherals/ld2410/ld2410.h	9
 src/server/peripherals/ldc1614/ldc1614.c	5
 src/server/peripherals/ldc1614/ldc1614.h	6
@@ -1200,7 +1198,6 @@ test/unit/src/network_drivers/application/mdns_service/test_mdns_service/test_md
 test/unit/src/network_drivers/application/ntp_service/test_ntp_service/test_ntp_service.c	20
 test/unit/src/network_drivers/application/scp/test_scp/test_scp.c	28
 test/unit/src/network_drivers/application/scp/test_ssh_scp/test_ssh_scp.c	15
-test/unit/src/network_drivers/application/smb/test_ntlmssp/test_ntlmssp.c	18
 test/unit/src/network_drivers/application/smb/test_pentest/test_pentest.c	20
 test/unit/src/network_drivers/application/smb/test_spnego/test_spnego.c	18
 test/unit/src/network_drivers/datalink/promisc/test_promisc/test_promisc.c	23
@@ -1259,7 +1256,6 @@ test/unit/src/server/peripherals/fdc2214/test_fdc2214/test_fdc2214.c	28
 test/unit/src/server/peripherals/hmmd/test_hmmd/test_hmmd.c	19
 test/unit/src/server/peripherals/ina219/test_ina219/test_ina219.c	29
 test/unit/src/server/peripherals/mpr121/test_mpr121/test_mpr121.c	25
-test/unit/src/server/peripherals/pn532/test_pn532/test_pn532.c	18
 test/unit/src/server/peripherals/rcwl0516/test_rcwl0516/test_rcwl0516.c	27
 test/unit/src/server/peripherals/rtc/test_rtc/test_rtc.c	12
 test/unit/src/server/peripherals/sdi12/test_sdi12/test_sdi12.c	23
