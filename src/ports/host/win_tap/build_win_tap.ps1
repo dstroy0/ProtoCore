@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Builds the Windows TAP driver into build/win_tap/package: pctap.sys, pctap.inf and pctap.cat, each signed with a
@@ -38,7 +38,7 @@ if ($Msvc -eq '') {
     $Msvc = "$studio\VC\Tools\MSVC\$toolset"
 }
 
-$repo = (Resolve-Path "$PSScriptRoot\..\..\..").Path
+$repo = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path
 $out = Join-Path $repo 'build\win_tap'
 $package = Join-Path $out 'package'
 New-Item -ItemType Directory -Force $out, $package | Out-Null
@@ -54,22 +54,18 @@ $include = @(
     "/external:I$Kit\Include\$KitVersion\km",
     "/external:I$Kit\Include\$KitVersion\shared",
     "/external:I$Msvc\include",
-    "/I$repo",
-    "/I$repo\include",
-    "/I$repo\include\MMgr\include",
-    "/I$repo\include\MMgr\src",
-    "/I$repo\include\MMgr\src\config",
-    "/I$repo\include\embedded_types\include"
+    "/I$repo\src",
+    "/I$repo"
 )
 $define = @(
     '/D_AMD64_', '/DAMD64', '/D_WIN64', '/DNTDDI_VERSION=0x0A000000', '/D_WIN32_WINNT=0x0A00', '/DWINVER=0x0A00',
     '/DNDIS_MINIPORT_DRIVER=1', '/DNDIS630_MINIPORT=1'
 )
 $sources = @(
-    "$repo\ports\host\win_tap\win_tap_driver.c",
-    "$repo\include\MMgr\src\memoria_operor\memoria_operor.c",
-    "$repo\include\MMgr\src\proximus_operor\proximus_operor.c",
-    "$repo\include\MMgr\src\verbum_scrutor\verbum_scrutor.c"
+    "$repo\src\ports\host\win_tap\win_tap_driver.c",
+    "$repo\src\memoria_operor\memoria_operor.c",
+    "$repo\src\proximus_operor\proximus_operor.c",
+    "$repo\src\verbum_scrutor\verbum_scrutor.c"
 )
 # C4324 reports the padding of a structure to its alignment. The turnstiles give each lane a cache line of its own,
 # and that padding is their layout. Thus /wd4324 stays.

@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Installs the Windows TAP driver that build_win_tap.ps1 built, and gives its adapter the host address of the test
@@ -25,7 +25,7 @@ if (-not ((bcdedit /enum '{current}') -match 'testsigning\s+Yes')) {
     throw 'test mode is off: bcdedit /set testsigning on, then restart'
 }
 
-$repo = (Resolve-Path "$PSScriptRoot\..\..\..").Path
+$repo = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path
 $package = Join-Path $repo 'build\win_tap\package'
 foreach ($file in 'pctap.sys', 'pctap.inf', 'pctap.cat', 'pctap_test.cer') {
     if (-not (Test-Path (Join-Path $package $file))) { throw "$file is not in ${package}: run build_win_tap.ps1" }

@@ -42,7 +42,7 @@ program uses SMTP. This layer is about _sense_: "GET me the page `/index.html`".
 
 In this library, Layer 7 is the web server that you write: your routes and each handler. Code:
 [`src/network_drivers/application/`](../../src/network_drivers/application/) and the public API in
-[`protocore.h`](../../include/protocore.h).
+[`protocore.h`](../../src/protocore.h).
 
 ### Layer 6 - Presentation
 
