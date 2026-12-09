@@ -4,18 +4,17 @@
 // Host tests for SHA-384 (crypto/hash/sha384.h), the digest the TLS 1.3 SHA-384 cipher suites hash
 // their transcript and run their key schedule on.
 //
-// The load-bearing case is test_rfc6234_published_vectors. RFC 6234 sec 8.5 tabulates SHA-384
-// digests for messages chosen to sit on the padding boundaries: "abc" (one block with room), the
-// 112-octet message whose padding overflows into a second block, one million 'a' (a length field
-// past 2^23 bits), and a 640-octet message that is an exact multiple of the 1024-bit block so the
-// padding forms a whole extra block on its own. The 1-octet and 195-octet rows come from the same
-// table. Reproducing them pins the compression function, the 128-bit big-endian length field, and
-// the padding rule at once.
+// The main case is test_rfc6234_published_vectors. RFC 6234 sec 8.5 gives SHA-384 digests for
+// messages on the padding boundaries. "abc" is one block with room. The padding of the 112-octet
+// message runs into a second block. One million 'a' has a length field past 2^23 bits. The 640-octet
+// message is a whole number of 1024-bit blocks. Thus its padding is a whole extra block.
 //
-// SHA-384 shares every round and constant with SHA-512 and differs only in the seed and in cutting
-// the digest to six state words (RFC 6234 sec 6.3 and 6.4). Thus test_not_a_truncated_sha512 is the
-// case that catches a wrong seed: a digest that is the first 48 octets of SHA-512 would pass every
-// self-consistency check here and fail on the wire.
+// The 1-octet and 195-octet rows come from the same table. The digests of these rows fix the
+// compression function, the 128-bit big-endian length field and the padding rule together.
+//
+// SHA-384 has each round and constant of SHA-512. It differs only in the seed, and it cuts the digest
+// to six state words (RFC 6234 sec 6.3 and 6.4). Thus test_not_a_truncated_sha512 catches a wrong
+// seed. The first 48 octets of SHA-512 pass each check of self-consistency here, and fail on the wire.
 
 #include "crypto/hash/sha384/sha384.h"
 #include "crypto/hash/sha512/sha512.h"
@@ -34,7 +33,7 @@ void tearDown(void)
 {
 }
 
-// Render a digest as lowercase hex so a mismatch prints the whole value.
+// Render a digest as lowercase hex. Thus a mismatch prints the whole value.
 static void tohex(const uint8_t *d, size_t n, char *out)
 {
     static const char *const H = "0123456789abcdef";
@@ -129,7 +128,7 @@ void test_rfc6234_published_vectors(void)
 }
 
 // Row 4: TEST4 ten times is 640 octets, an exact multiple of the 128-octet block. Thus the padding
-// forms a whole extra block on its own. Fed as ten updates, which also exercises the chunking.
+// forms a whole extra block on its own. The case feeds it as ten updates, to test the updates in parts.
 void test_rfc6234_exact_block_multiple(void)
 {
     char got[97];
@@ -166,7 +165,7 @@ void test_rfc6234_one_million_a(void)
 }
 
 // The seed is the whole difference from SHA-512. A digest cut from SHA-512 would satisfy every other
-// case in this suite. Thus the published value is checked against the other digest directly.
+// case in this suite. Thus the case tests the published value against the other digest directly.
 void test_not_a_truncated_sha512(void)
 {
     uint8_t d384[PROTOCORE_SHA384_DIGEST_LEN];
@@ -180,7 +179,7 @@ void test_not_a_truncated_sha512(void)
                                       .bytes = (PROTOCORE_SHA384_DIGEST_LEN))) != 0);
 }
 
-// Where a message is split across updates cannot change the digest.
+// The place where a message splits across updates does not change the digest.
 void test_chunk_split_invariance(void)
 {
     uint8_t whole[PROTOCORE_SHA384_DIGEST_LEN], split[PROTOCORE_SHA384_DIGEST_LEN];
@@ -199,8 +198,8 @@ void test_chunk_split_invariance(void)
     }
 }
 
-// The header's contract: final() compresses the padded blocks into a copy. Thus the running digest is
-// untouched and keeps taking data.
+// The header's contract: final() compresses the padded blocks into a copy. Thus the running digest does
+// not change, and it takes more data.
 void test_final_leaves_the_context_running(void)
 {
     uint8_t first[PROTOCORE_SHA384_DIGEST_LEN], second[PROTOCORE_SHA384_DIGEST_LEN];
@@ -248,8 +247,8 @@ void test_distinct_messages_distinct_digests(void)
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (e), .other = (a), .bytes = (sizeof(a)))) != 0);
 }
 
-// The widths the header states, and the padding rule they build: a message of exactly one block and
-// one of a block less an octet hash to different digests.
+// The widths that the header states, and the padding rule that they build. A message of exactly one
+// block and a message of one octet less hash to different digests.
 void test_block_length_constants(void)
 {
     TEST_ASSERT_EQUAL_UINT(128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN);
@@ -260,4 +259,11 @@ void test_block_length_constants(void)
     Sha384.hash(g_work, (const uint8_t *)TEST10_384, 127u, short_);
     TEST_ASSERT_TRUE(
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
+}
+
+// A null digest is a refusal, in the streaming form and in the one-shot form.
+void test_a_null_digest_is_refused(void)
+{
+    TEST_ASSERT_FALSE(Sha384.final(g_work, NULL));
+    TEST_ASSERT_FALSE(Sha384.hash(g_work, (const uint8_t *)"abc", 3u, NULL));
 }

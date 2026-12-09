@@ -1200,11 +1200,8 @@ test/unit/src/crypto/cipher/test_ssh_chachapoly/test_ssh_chachapoly.c	22
 test/unit/src/crypto/hash/test_digest_vectors/test_digest_vectors.c	18
 test/unit/src/crypto/hash/test_pqc_mlkem/mlkem_acvp_kat.h	1
 test/unit/src/crypto/hash/test_pqc_sha3/test_pqc_sha3.c	10
-test/unit/src/crypto/hash/test_sha384/test_sha384.c	14
 test/unit/src/crypto/hash/test_smb_crypto/test_smb_crypto.c	14
 test/unit/src/crypto/kdf/test_hkdf_sha384/test_hkdf_sha384.c	8
-test/unit/src/crypto/mac/test_crypto_kat/test_crypto_kat.c	21
-test/unit/src/crypto/mac/test_hmac_sha384/test_hmac_sha384.c	12
 test/unit/src/crypto/pqc/test_pqc_sntrup761/test_pqc_sntrup761.c	20
 test/unit/src/crypto/test_ct_eq/test_ct_eq.c	17
 test/unit/src/crypto/x509/test_x509/test_x509.c	28

@@ -4,18 +4,18 @@
 // Host tests for HMAC-SHA-384 (crypto/mac/hmac_sha384.h), the MAC the TLS 1.3 SHA-384 key schedule
 // runs HKDF and the Finished verify_data on.
 //
-// The load-bearing case is test_rfc4231_published_vectors: all seven HMAC-SHA-384 rows of RFC 4231
-// sec 4.2 through 4.8, which the RFC states were cross-verified by three independent
-// implementations. They cover the three key regimes the construction branches on - a key shorter
-// than the digest (case 2), a key shorter than the block (cases 1, 3, 4, 5), and a 131-octet key
-// longer than the 128-octet block, which must be pre-hashed (cases 6 and 7) - plus a message longer
-// than the block (case 7).
+// The main case is test_rfc4231_published_vectors: the seven HMAC-SHA-384 rows of RFC 4231 sec 4.2
+// through 4.8. The RFC states that three independent implementations agree on them.
 //
-// The block is SHA-512's 128 octets and NOT the 48-octet digest. A build that padded to 48 would
-// still produce a self-consistent MAC, and cases 6 and 7 are what catch it: a 131-octet key is over
-// the real block and under no other plausible one.
+// The rows cover the three key lengths that the construction tells apart. Case 2 has a key shorter
+// than the digest. Cases 1, 3, 4 and 5 have a key shorter than the block. Cases 6 and 7 have a
+// 131-octet key, longer than the 128-octet block. The construction hashes such a key first. Case 7
+// also has a message longer than the block.
+//
+// The block is the 128 octets of SHA-512, and NOT the 48-octet digest. A build that pads to 48 still
+// gives a self-consistent MAC. Cases 6 and 7 catch it, because a 131-octet key is over the real block.
 
-#include "crypto/hash/sha384/sha384.h" // PROTOCORE_SHA384_BLOCK_LEN: the block the pads are built on
+#include "crypto/hash/sha384/sha384.h" // PROTOCORE_SHA384_BLOCK_LEN: the block under the pads
 #include "crypto/mac/hmac_sha384/hmac_sha384.h"
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "memoria_operor/memoria_operor.h"
@@ -33,7 +33,7 @@ void tearDown(void)
 {
 }
 
-// Render a MAC as lowercase hex so a mismatch prints the whole value.
+// Render a MAC as lowercase hex. Thus a mismatch prints the whole value.
 static void tohex(const uint8_t *d, size_t n, char *out)
 {
     static const char *const H = "0123456789abcdef";
@@ -120,7 +120,7 @@ void test_rfc4231_published_vectors(void)
     mac_hex(fill_key(0x0cu, 20u), 20u, "Test With Truncation", 20u, 16u, got);
     TEST_ASSERT_EQUAL_STRING("3abf34c3503b2a23a46efc619baef897", got);
 
-    // Case 6: a 131-octet key, over the 128-octet block. Thus it is pre-hashed.
+    // Case 6: a 131-octet key, over the 128-octet block. Thus the construction hashes it first.
     mac_hex(fill_key(0xaau, 131u), 131u, CASE6_DATA, sizeof(CASE6_DATA) - 1, PROTOCORE_HMAC_SHA384_LEN, got);
     TEST_ASSERT_EQUAL_STRING("4ece084485813e9088d2c63a041bc5b4"
                              "4f9ef1012a2b588f3cd11f05033ac4c6"
@@ -135,16 +135,15 @@ void test_rfc4231_published_vectors(void)
                              got);
 }
 
-// The key block is 128 octets, not 48. A 129-octet key is over the real block and under the digest
-// length. Thus a build that padded to the wrong width would agree with this one and disagree with the
-// published case 6.
+// The key block is 128 octets. A 128-octet key fills the block, and a 129-octet key is one octet over
+// it. Thus the two keys take the two paths of the construction.
 void test_the_block_is_the_sha512_block(void)
 {
     TEST_ASSERT_EQUAL_UINT(128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN);
     TEST_ASSERT_EQUAL_UINT(48u, (unsigned)PROTOCORE_HMAC_SHA384_LEN);
 
-    // A 128-octet key is padded; a 129-octet one is pre-hashed. Two different keys, two different
-    // MACs, and neither path writes past its block.
+    // The construction pads a 128-octet key, and hashes a 129-octet key first. Two different keys give
+    // two different MACs, and neither path writes past its block.
     uint8_t at[PROTOCORE_HMAC_SHA384_LEN], over[PROTOCORE_HMAC_SHA384_LEN];
     HmacSha384.mac(g_work, fill_key(0x5au, 128u), 128u, (const uint8_t *)"abc", 3u, at);
 
@@ -201,4 +200,11 @@ void test_a_changed_key_or_message_changes_the_mac(void)
     HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi there", 8u, other);
     TEST_ASSERT_TRUE(
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (sizeof(base)))) != 0);
+}
+
+// A null MAC output is a refusal, in the streaming form and in the one-shot form.
+void test_a_null_output_is_refused(void)
+{
+    TEST_ASSERT_FALSE(HmacSha384.final(g_work, NULL));
+    TEST_ASSERT_FALSE(HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi There", 8u, NULL));
 }
