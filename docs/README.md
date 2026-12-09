@@ -1953,7 +1953,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `core/Advanced` | `Foundation/Advanced` | 886,636 | 67,380 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 887,008 | 73,004 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 887,488 | 76,260 |
-| `CSRF` | `L7-Application/Csrf` | 888,496 | 69,524 |
+| `CSRF` | `L7-Application/Csrf` | 888,512 | 69,524 |
 | `TELEMETRY` | `L7-Application/Telemetry` | 888,948 | 67,556 |
 | `JWT` | `L6-Presentation/JWTAuth` | 889,456 | 74,716 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 889,920 | 79,092 |
