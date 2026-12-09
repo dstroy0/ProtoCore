@@ -117,6 +117,18 @@ class TheMatrix(InATree):
         self.assertEqual("", ef.find_flags("absent/README.md"))
         self.assertEqual("core/x", ef.feature_key("-DOTHER=1", "x"))
 
+    def test_find_die_takes_the_board_of_the_readme(self):
+        s3 = put("s3/README.md", "pio ci --board=esp32-s3-devkitc1-n8r8 --lib=. x.ino\n")
+        bare = put("bare/README.md", "pio ci x.ino --board esp32-s3-devkitc-1\n")
+        unknown = put("unknown/README.md", "pio ci --board=esp32-c3-devkitm-1 x.ino\n")
+        self.assertEqual(ef.DIES["esp32-s3-devkitc1-n8r8"], ef.find_die(s3))
+        self.assertEqual("esp32:esp32:esp32s3:PSRAM=opi,FlashSize=8M", ef.find_die(s3)["fqbn"])
+        self.assertEqual(ef.DIES["esp32-s3-devkitc-1"], ef.find_die(bare))
+        self.assertEqual(ef.DIE_CLASSIC, ef.find_die("absent/README.md"))
+        with self.assertRaises(SystemExit) as stop:
+            ef.find_die(unknown)
+        self.assertIn("board esp32-c3-devkitm-1 has no entry in DIES", str(stop.exception))
+
     def test_affected_items_takes_each_kind_of_path(self):
         items = [BASIC, COAP, dict(COAP, name="L7/Gone", ino="examples/L7/Gone/Gone.ino")]
         for changed, want in (
