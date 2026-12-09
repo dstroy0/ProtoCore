@@ -106,10 +106,11 @@ The entry point, the root finder, and the two measurements that belong to no fam
 
 One entry point for CI: `harness.py ci` passes the arguments to it as they are. Thus `harness.py ci help` is its whole surface.
 
-| Script       | W | Flags     | Shells out to                         |
-| ------------ | - | --------- | ------------------------------------- |
-| `ci.py`      |   | `--check` | clang-format, git, npx, python, shfmt |
-| `test_ci.py` | W |           | python                                |
+| Script        | W | Flags     | Shells out to                         |
+| ------------- | - | --------- | ------------------------------------- |
+| `ci.py`       |   | `--check` | clang-format, git, npx, python, shfmt |
+| `test_ci.py`  | W |           | python                                |
+| `vendored.py` |   |           |                                       |
 
 ## check/ - fails CI, writes nothing
 
