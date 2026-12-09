@@ -5,21 +5,22 @@
 // HMAC-SHA512, AEAD_AES_128_GCM (crypto/aead/aes128gcm.h), X25519, Ed25519, HKDF-SHA256, the
 // ChaCha20 block and Poly1305.
 //
-// Every expected value comes from kat_data.inc, which is compiled from the auditable JSON under
-// test/vectors by tools/gen_crypto_vectors.py. Those vectors are Project Wycheproof at a pinned
-// commit plus the RFC appendix vectors (RFC 5869 Appendix A for HKDF, RFC 8439 sections 2.4.2 and
-// 2.5.2 for ChaCha20 and Poly1305). Thus nothing here was produced by this tree.
+// Each expected value comes from kat_data.inc. tools/gen_crypto_vectors.py writes it from the JSON
+// under test/vectors, which a reader can audit. Those vectors are Project Wycheproof at a pinned
+// commit, and the RFC appendix vectors. RFC 5869 Appendix A covers HKDF, and RFC 8439 sections 2.4.2
+// and 2.5.2 cover ChaCha20 and Poly1305. Thus this tree made none of the expected values.
 //
-// The load-bearing part is Wycheproof's adversarial half: rows flagged invalid carry the ciphertext,
-// tag, signature or IV a hostile peer would actually send - a flipped tag bit, a truncated tag, a
-// low-order X25519 point, a malleable Ed25519 S. A primitive that only ever sees well-formed input
-// passes a round trip and still accepts all of them.
+// The main part is the hostile half of Wycheproof. Each row marked invalid carries the ciphertext,
+// tag, signature or IV that a hostile peer sends. Examples are a flipped tag bit, a short tag, a
+// low-order X25519 point and a malleable Ed25519 S. A primitive that sees only correct input passes
+// a round trip, and still accepts all of them.
 
 #include "crypto/aead/aes128gcm/aes128gcm.h"
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/cipher/chacha20/chacha20.h"
 #include "crypto/kdf/hkdf/hkdf.h"
+#include "crypto/mac/ghash/ghash.h"
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "crypto/mac/poly1305/poly1305.h"
@@ -127,7 +128,7 @@ static size_t unhex(const char *h, uint8_t *out)
 }
 
 // A keyed AES-128-GCM context over one reusable work region. Some backends attach vendor resources
-// to a context. Thus the previous one is released before the next is built.
+// to a context. Thus the helper releases the previous context before it builds the next.
 static uint8_t g_gcm_ws[PROTOCORE_AES128GCM_BORROW] __attribute__((aligned(8)));
 static embed_bool g_gcm_live = EMBED_FALSE;
 static uint8_t *gcm(const uint8_t *key)
@@ -175,7 +176,7 @@ static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t 
 
 // ---- HMAC (RFC 4231 / Wycheproof) -----------------------------------------
 // Compute the whole MAC and compare the leading tag_bits/8 octets to the vector. A valid row must
-// match; an invalid row must not, which is what catches an implementation that ignores a truncated
+// match, and an invalid row must not. Thus the case catches an implementation that ignores a short
 // or bit-flipped tag.
 static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
 {
@@ -219,10 +220,10 @@ void test_hmac_sha512(void)
 }
 
 // ---- AEAD_AES_128_GCM -----------------------------------------------------
-// A valid row: seal must reproduce ciphertext and tag, open must recover the plaintext, and a
-// flipped tag octet must then be refused. An invalid row carries the pair a peer would send. Thus it
-// is handed to open exactly as received - sealing its plaintext would produce the correct tag,
-// which is not what the row is about.
+// A valid row: seal must give the ciphertext and the tag again, and open must recover the plaintext.
+// Open must then refuse a flipped tag octet. An invalid row carries the pair that a peer sends. Thus
+// the case gives it to open as it came. A seal of its plaintext gives the correct tag, and the row
+// does not test that.
 void test_aes128gcm(void)
 {
     for (size_t i = 0; i < ROWS(KAT_AES128GCM); i++)
@@ -289,8 +290,8 @@ void test_aes128gcm_counter_carry(void)
 }
 
 // ---- X25519 ---------------------------------------------------------------
-// Scalar multiplication is a total function. Thus every row - including the low-order and
-// non-canonical u-coordinates Wycheproof flags - has one right answer.
+// Scalar multiplication is a total function. Thus each row has one right answer. That includes the
+// low-order and non-canonical u-coordinates that Wycheproof marks.
 void test_x25519(void)
 {
     for (size_t i = 0; i < ROWS(KAT_X25519); i++)
@@ -309,9 +310,8 @@ void test_x25519(void)
 }
 
 // ---- Ed25519 --------------------------------------------------------------
-// The length gate every caller applies before the crypto (len == 64) is applied here too. Thus a row
-// whose signature is the wrong length reaches the same assertion as the rest instead of asserting
-// the corpus.
+// Each caller tests the length (len == 64) before the crypto, and this case tests it too. Thus a row
+// with a signature of the wrong length reaches the same assertion as the rest.
 void test_ed25519_verify(void)
 {
     for (size_t i = 0; i < ROWS(KAT_ED25519); i++)
@@ -363,7 +363,7 @@ void test_hkdf_extract(void)
 }
 
 // Expand: OKM = T(1) | T(2) | ..., T(i) = HMAC(PRK, T(i-1) | info | i). Appendix A.2 asks for 82
-// octets, three SHA-256 blocks, which is the one published vector that runs the T(i) chain.
+// octets, three SHA-256 blocks. Of the published vectors, only it runs the T(i) chain.
 void test_hkdf_expand(void)
 {
     for (size_t i = 0; i < ROWS(KAT_HKDF); i++)
@@ -428,9 +428,54 @@ void test_poly1305(void)
     }
 }
 
-// A wiped AEAD context keeps no key material. blk_free was empty on both arms until 2026-08-18. Thus
-// the round-key schedule and the GHASH subkey survived a wipe in whatever storage the context sat
-// in - and a TLS connection's keys sit in persistent storage the next connection reuses.
+// RFC 8439 A.3 test vector #1: a zero key over 64 zero octets gives a zero tag. 64 octets are four whole blocks. Thus
+// the message has no short final block.
+void test_poly1305_whole_blocks(void)
+{
+    static const uint8_t key[32] = {0};
+    static const uint8_t msg[64] = {0};
+    static const uint8_t want[16] = {0};
+    uint8_t got[16] = {0xFFu};
+    embed_bool ok = Poly1305.mac(g_work, key, msg, sizeof(msg), got);
+    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, sizeof(want));
+}
+
+// A null key or a null tag is a refusal, and no MAC.
+void test_poly1305_refuses_a_null_key_or_tag(void)
+{
+    static const uint8_t key[32] = {0};
+    static const uint8_t msg[16] = {0};
+    uint8_t got[16];
+    TEST_ASSERT_FALSE(Poly1305.mac(g_work, NULL, msg, sizeof(msg), got));
+    TEST_ASSERT_FALSE(Poly1305.mac(g_work, key, msg, sizeof(msg), NULL));
+}
+
+// HMAC-SHA256 with a null output is a refusal, in the streaming form and in the one-shot form.
+void test_hmac_sha256_refuses_a_null_output(void)
+{
+    static const uint8_t key[16] = {0};
+    static const uint8_t msg[16] = {0};
+    TEST_ASSERT_FALSE(HmacSha256.final(g_work, NULL));
+    TEST_ASSERT_FALSE(HmacSha256.mac(g_work, key, sizeof(key), msg, sizeof(msg), NULL));
+}
+
+// Each GHASH entry with a null operand reports a failure, and does not run.
+void test_ghash_refuses_a_null_operand(void)
+{
+    GhashV.key_args.h = NULL;
+    Ghash.key_init(g_work);
+    TEST_ASSERT_FALSE(GhashV.ok);
+    GhashV.mul_args.acc = NULL;
+    Ghash.mul(g_work);
+    TEST_ASSERT_FALSE(GhashV.ok);
+    GhashV.update_args.acc = NULL;
+    Ghash.update(g_work);
+    TEST_ASSERT_FALSE(GhashV.ok);
+}
+
+// A wiped AEAD context keeps no key material. Each arm of blk_free wipes the round-key schedule and the GHASH subkey.
+// A TLS connection keeps its keys in persistent storage, and the next connection uses that storage again.
 void test_a_wiped_gcm_context_keeps_no_key_material(void)
 {
     static const uint8_t KEY[16] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
@@ -462,7 +507,7 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
                                   "the raw key is still resident after a wipe");
     }
 
-    // And the schedule is gone: a seal on the wiped context does not reproduce the record.
+    // The wipe removes the schedule. Thus a seal on the wiped context does not give the record again.
     uint8_t ct2[16];
     uint8_t tag2[16];
     Aes128GcmV.seal_args.nonce = IV;
@@ -478,8 +523,8 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
         "the wiped context still authenticates under the old key");
 }
 
-// The tables are the point of this suite: an empty one would make every case above pass while
-// asserting nothing. Thus the row counts are checked before anything else runs on them.
+// The tables are the point of this suite. With an empty table, each case above passes and asserts
+// nothing. Thus this case tests the row counts.
 void test_vector_tables_are_populated(void)
 {
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_HMAC_SHA256));
