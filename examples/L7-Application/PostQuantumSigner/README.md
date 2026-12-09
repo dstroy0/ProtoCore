@@ -35,15 +35,17 @@ boot reads the same seeds, and makes the same two key pairs. The seeds sit in a 
 pool, and the release of that cell sets each byte to zero.
 
 **The memory.** A verify body of SLH-DSA holds a key, a signature and a message, more than 17 KB. Thus
-`BODY_BUF_SIZE` is 18432. The parser reads the body from the receive ring of the connection, and the
-ring index uses a mask. Thus `RX_BUF_SIZE` is the next power of two, 32768.
+`BODY_BUF_SIZE` is 18432. The parser reads the body from the receive ring of the connection, and the ring
+index uses a mask. Thus `RX_BUF_SIZE` is the next power of two, 32768. The library holds one ring and one body
+for each connection, and `MAX_CONNS` is 1.
 
-The library holds one ring and one body for each connection, and `MAX_CONNS` is 1. The static RAM of the
-classic ESP32 does not hold them beside WiFi. Thus the sketch builds for an ESP32-S3 with PSRAM. Where the core
-lets `.bss` sit in PSRAM, each pool goes there ([`tools/psram`](../../../tools/psram/README.md)). The
-standard core puts each pool in the internal RAM of the S3, which is larger.
+The static RAM of the classic ESP32 does not hold them beside WiFi. Thus the sketch runs on an ESP32-S3 with
+PSRAM, and each pool goes to PSRAM. That needs a core that lets `.bss` sit in PSRAM. Build the core again as
+[`tools/psram`](../../../tools/psram/README.md) shows. The standard core builds the sketch, but it puts each
+pool in the internal RAM of the S3. Then the heap is too small, and the start stops before `setup()`.
 
-A signature is larger than the send storage of a connection. Thus `send_chunked` sends it in pages across the next loops.
+A signature is larger than the send storage of a connection. Thus `send_chunked` sends it in pages across the
+next loops.
 
 ## Build and run
 
