@@ -3,14 +3,14 @@
 //
 // Host tests for the NXP PN532 frame codec (server/peripherals/pn532/pn532.h).
 //
-// Expected bytes come from the PN532 User Manual UM0701-02 rev 02: section 6.2.1.1 for the normal
-// information frame and its two checksum relations, 6.2.1.3 / 6.2.1.4 for ACK and NACK, 6.2.1.5 for
-// the error frame, and the two worked GetFirmwareVersion frames the manual prints - the command in
-// section 6.2.1.6 and the response in section 7.2.9.
+// Expected bytes come from the PN532 User Manual UM0701-02 rev 02. Section 6.2.1.1 gives the normal
+// information frame and its two checksum relations. Sections 6.2.1.3 and 6.2.1.4 give ACK and NACK,
+// and 6.2.1.5 gives the error frame. The manual also prints two worked GetFirmwareVersion frames:
+// the command in section 6.2.1.6 and the response in section 7.2.9.
 //
-// test_um0701_getfirmwareversion_frames is the load-bearing case: those two byte strings are
-// published verbatim. Thus reproducing them octet for octet - LEN, LCS and DCS included - is what
-// makes this codec trustworthy against a real part and not against itself.
+// test_um0701_getfirmwareversion_frames is the main case. The manual publishes those two byte strings
+// verbatim. The codec makes them again octet for octet, with LEN, LCS and DCS. Thus the codec agrees
+// with a real part and not only with itself.
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/pn532/pn532.h"
@@ -28,9 +28,12 @@ void tearDown(void)
 
 // UM0701-02 section 6.2.1.6, "All the following frames are the same for the PN532's point of view
 // (GetFirmwareVersion)":  00 FF 02 FE D4 02 2A, with the 0x00 preamble and postamble around it.
+//
+// ```
 //   LEN  = 2    (TFI + PD0)
 //   LCS  = 0xFE since section 6.2.1.1 requires lower byte of [LEN + LCS] = 0x00
 //   DCS  = 0x2A since lower byte of [TFI + PD0 + DCS] = [0xD4 + 0x02 + DCS] = 0x00
+// ```
 //
 // UM0701-02 section 7.2.9 prints the response with preamble and postamble:
 //
@@ -73,7 +76,22 @@ void test_um0701_getfirmwareversion_frames(void)
     static const uint8_t WANT[5] = {0x03, 0x32, 0x01, 0x05, 0x07};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pdata, sizeof(WANT));
 
-    // and building it back from those five bytes reproduces the published frame.
+    // A caller that wants only the frame length gives no out places.
+    Pn532V.parse_frame_args.tfi = NULL;
+    Pn532V.parse_frame_args.pdata = NULL;
+    Pn532V.parse_frame_args.pdata_len = NULL;
+    Pn532.parse_frame(pn532_work);
+    TEST_ASSERT_EQUAL_INT((int)sizeof(RSP), Pn532V.n);
+
+    // The start code is 00 FF. Thus a second octet of 01 is a refusal.
+    uint8_t bad_start[sizeof(RSP)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad_start, .src = RSP, .bytes = sizeof(RSP));
+    bad_start[1] = 0x01u;
+    Pn532V.parse_frame_args.raw = bad_start;
+    Pn532.parse_frame(pn532_work);
+    TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
+
+    // and a build from those five bytes gives the published frame again.
     Pn532V.build_frame_args.tfi = PN532_TFI_PN532;
     Pn532V.build_frame_args.data = WANT;
     Pn532V.build_frame_args.len = 5;
@@ -106,7 +124,7 @@ void test_ack_frame(void)
     Pn532.is_ack(pn532_work);
     TEST_ASSERT_TRUE(Pn532V.ok);
 
-    // five bytes cannot yet be told apart from the head of a longer frame
+    // five bytes are the same as the head of a longer frame
     Pn532V.is_ack_args.raw = ACK;
     Pn532V.is_ack_args.len = 5;
     Pn532.is_ack(pn532_work);
@@ -126,7 +144,7 @@ void test_ack_frame(void)
 }
 
 // Section 6.2.1.4, NACK frame: 00 00 FF FF 00 00. It shares the ACK's first three bytes and asks
-// for a retransmission and not confirming. Thus reading it as an ACK loses the response.
+// for a retransmission and does not confirm. Thus a reader that takes it as an ACK loses the response.
 void test_nack_is_not_an_ack(void)
 {
     static const uint8_t NACK[6] = {0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00};
@@ -214,8 +232,8 @@ void test_round_trip(void)
     }
 }
 
-// A frame that has not fully arrived is 0 - ask for more bytes - and never -1, which would make a
-// stream reader drop a frame that was merely split across two reads.
+// A frame that has not fully arrived gives 0, "ask for more bytes", and never -1. A -1 makes a
+// stream reader drop a frame that only spans two reads.
 void test_incomplete_frame_asks_for_more(void)
 {
     for (uint16_t n = 0; n < (uint16_t)sizeof(RSP); n++)
@@ -238,8 +256,8 @@ void test_incomplete_frame_asks_for_more(void)
     TEST_ASSERT_EQUAL_INT(0, Pn532V.n);
 }
 
-// Each field of the frame is checked, and a violation is -1: a resynchronizing reader must be able
-// to tell "not a frame here" from "not enough bytes yet".
+// The parse checks each field of the frame, and a violation gives -1. A reader that looks for the
+// next frame must know "not a frame here" from "not enough bytes yet".
 void test_malformed_frames_are_refused(void)
 {
     uint8_t bad[sizeof(RSP)];
@@ -305,8 +323,8 @@ void test_malformed_frames_are_refused(void)
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 }
 
-// A declared length past what this build accepts is refused at the header, before the reader waits
-// for bytes that will never be framed.
+// The parse refuses a length past the bound of this build at the header. Thus the reader does not
+// wait for bytes that never make a frame.
 void test_over_length_is_refused(void)
 {
     // LEN 20, LCS 0xEC keeps LEN + LCS == 0. Thus only the length itself is out of range.
@@ -331,8 +349,8 @@ void test_over_length_is_refused(void)
     TEST_ASSERT_EQUAL_UINT16(0, Pn532V.len);
 }
 
-// A frame is written whole or not at all, and a null payload with a non-zero length is a caller bug
-// and not a run of whatever the buffer held.
+// The build writes a frame whole or not at all. A null payload with a non-zero length is a caller
+// bug, and the build does not copy unknown octets for it.
 void test_build_refuses_bad_arguments(void)
 {
     uint8_t out[32];

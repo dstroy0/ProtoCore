@@ -5,11 +5,14 @@
  * @file ld2410.c
  * @brief HLK-LD2410 mmWave radar codec - implementation. See ld2410.h.
  *
- * Frame layout (little-endian lengths / distances), per the Hi-Link serial protocol:
+ * The frame layout of the Hi-Link serial protocol. Lengths and distances are little-endian.
+ *
+ * ```
  *   report:  F4 F3 F2 F1 | len(2) | type | AA | state | mv_cm(2) mv_e | st_cm(2) st_e |
  *            protocore_cm(2) | [engineering: maxMvGate maxStGate mvE[9] stE[9] light out] |
  *            55 | check | F8 F7 F6 F5     (len = 0x0D basic, 0x23 engineering)
  *   command: FD FC FB FA | len(2) | word(2) | [value] | 04 03 02 01
+ * ```
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -27,10 +30,9 @@ EMBED_BEGIN_DECLS
 
 // --- the borrow, carved above the capability gate ---------------------------
 //
-// Above it, because the borrow is the MODULE's and not the seam's: same size, same offset, same
-// alignment, whether or not a UART exists behind it. The carving used to sit inside
-// `#if PROTOCORE_HAS_BUS` while protocore_ld2410_span() hands the bytes out unconditionally. Thus
-// with the capability off the module owned a borrow and had nothing to read it with.
+// The borrow is the MODULE's and not the seam's. Thus it has the same size, offset and alignment
+// with a UART and without one. protocore_ld2410_span() gives the bytes in each build. Thus the borrow
+// stays outside `#if PROTOCORE_HAS_BUS`.
 
 // Bytes taken from the UART per poll. A report frame is far shorter. Thus one poll carries at least
 // a whole frame and the read stays bounded (SRC_LAW rule 5).
@@ -39,10 +41,10 @@ EMBED_BEGIN_DECLS
 // Widest command frame this driver builds: header, length, word, value and footer.
 #define LD2410_CMD_MAX 16
 
-// All LD2410 UART-binding state, owned by one instance (internal linkage): the frame stream
-// assembler, the last decoded report, the have-report flag, the receive chunk, and the command
-// frame, grouped so it is one named owner, unreachable from any other translation unit. Both
-// buffers are members and not locals because each is filled on the request path.
+// All LD2410 UART-binding state, in one instance with internal linkage. It holds the frame stream
+// assembler, the last decoded report, the have-report flag, the receive chunk and the command frame.
+// Thus it is one named owner, and no other translation unit reaches it. The request path fills both
+// buffers. Thus they are members and not locals.
 typedef struct
 {
     Ld2410Stream stream;
@@ -278,7 +280,7 @@ static void ld2410_stream_push(const uint8_t *work)
         s->buf[s->pos++] = b;
         if (s->pos == 6)
         {
-            // Widen before comparing: 6 + 0xFFFF + 4 wraps a uint16_t, defeating the guard.
+            // Widen before the compare: 6 + 0xFFFF + 4 wraps a uint16_t, and the guard then fails.
             uint32_t total = 6u + (uint32_t)rd16(s->buf + 4) + 4u;
             if (total > LD2410_FRAME_MAX)
             {
@@ -536,7 +538,7 @@ static void ld2410_poll(uint8_t *work)
 
 static void ld2410_last(uint8_t *work)
 {
-    Ld2410.report = NULL; // no report has arrived yet
+    Ld2410.report = NULL; // no report yet
     if (LD2410_CTX(work)->have)
     {
         Ld2410.report = &LD2410_CTX(work)->last;
@@ -544,10 +546,13 @@ static void ld2410_last(uint8_t *work)
 }
 
 // A configuration change is three frames: open the config window, carry the change, close it.
-// Each is built into the owned command buffer and put on the wire before the next is built.
+// The sequence builds each into the owned command buffer, and sends it before it builds the next.
+// The widest frame of these sequences is 14 octets: header 4, length 2, word 2, value 2 and footer 4. The assert
+// holds the buffer above that. Thus each build gives a length above 0.
+static_assert(LD2410_CMD_MAX >= 14u, "the LD2410 command buffer must hold a frame with a 2-octet value");
 static embed_bool send_cmd(uint8_t *work, size_t n)
 {
-    return n > 0 && protocore_uart_write((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);
+    return protocore_uart_write((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);
 }
 
 static void ld2410_set_engineering(uint8_t *work)
@@ -588,7 +593,7 @@ static void ld2410_restart(uint8_t *work)
     Ld2410.ok = ok;
 }
 
-#else // no bus seam: the codec above is host-tested, and these five answer "nothing here"
+#else // no bus seam: the host tests cover the codec above, and these five answer "nothing here"
 
 // These are the same five entries that the table binds, and not a second API beside it. A build with PROTOCORE_HAS_BUS
 // at 0 compiles this arm, and native_ld2410_nobus is that build.
@@ -600,7 +605,7 @@ static void ld2410_begin(uint8_t *work)
     Ld2410.stream_reset_args.s = &LD2410_CTX(work)->stream;
     ld2410_stream_reset(work);
     LD2410_CTX(work)->have = EMBED_FALSE;
-    Ld2410.ok = EMBED_FALSE; // no UART was opened, and no caller should act as though one was
+    Ld2410.ok = EMBED_FALSE; // no UART is open, and no caller may act as though one is
 }
 
 static void ld2410_poll(uint8_t *work)

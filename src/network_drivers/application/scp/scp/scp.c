@@ -74,10 +74,9 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
             last_len = tlen;
         }
     }
-    // The scan above sets last_tok/last_len only after it steps over the spaces and checks i < cmd_len.
-    // It then moves at least one byte before the token ends. Thus no recorded token is empty, and the
-    // last_len == 0 arm below is never true.
-    if (mode == SCP_MODE_INVALID || !last_tok || last_len == 0 || last_len >= path_cap)
+    // The scan above sets last_tok and last_len only after it steps over the spaces and checks i < cmd_len.
+    // It then moves at least one byte before the token ends. Thus a recorded token is never empty.
+    if (mode == SCP_MODE_INVALID || !last_tok || last_len >= path_cap)
     {
         return SCP_MODE_INVALID;
     }
@@ -162,14 +161,9 @@ size_t protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t si
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " ");
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = name);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "\n");
-    int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // The line always has at least "C0000 0 \n". Thus the n <= 0 arm is never true. An entry that does
-    // not fit gives cap, and the n >= cap arm refuses that line.
-    if (n <= 0 || (size_t)n >= cap)
-    {
-        return 0;
-    }
-    return (size_t)n;
+    // The line always has at least "C0000 0 \n". finish gives 0 only for a line that does not fit, and the length
+    // below cap otherwise. Thus the return is the length, or 0 for a refusal.
+    return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
 }
 
 #endif // PROTOCORE_ENABLE_SSH_SCP

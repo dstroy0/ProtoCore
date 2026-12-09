@@ -690,6 +690,20 @@ void test_get_mac_ack_yields_the_address(void)
     Ld2410.ack_mac_args.mac = NULL;
     Ld2410.ack_mac(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
+
+    // A MAC is six octets. Thus a payload of five, or a length with no payload, gives no MAC.
+    a.command = 0x01A5u;
+    a.status = 0u;
+    a.payload = MAC_ACK + 10;
+    a.payload_len = 5u;
+    Ld2410.ack_mac_args.ack = &a;
+    Ld2410.ack_mac_args.mac = mac;
+    Ld2410.ack_mac(protocore_ld2410_span());
+    TEST_ASSERT_FALSE(Ld2410.ok);
+    a.payload = NULL;
+    a.payload_len = 6u;
+    Ld2410.ack_mac(protocore_ld2410_span());
+    TEST_ASSERT_FALSE(Ld2410.ok);
 }
 
 // Table 4: header, an intra-frame length that frames the buffer exactly, and the MFR footer. An

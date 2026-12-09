@@ -592,6 +592,37 @@ void test_a_lower_ceiling_of_the_caller_holds_the_backoff(void)
     MdnsAdaptive.end(protocore_mdns_adaptive_span());
 }
 
+// A station that loses its link reports channel 0. The tick then moves no capture, and the schedule holds.
+void test_a_tick_without_a_channel_keeps_the_schedule(void)
+{
+    const MdnsAdaptiveCfg cfg = live_cfg();
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+    protocore_phy_mock_radio_down();
+    live_tick(1000u);
+    const uint32_t interval = live_interval();
+    const uint32_t announces = live_announces();
+    (void)init_wifi_radio_physical(6u);
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+    TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, interval);
+    TEST_ASSERT_EQUAL_UINT32(0u, announces);
+}
+
+// 7/8 of a TTL of 0xFFFFFFFF s is past 32 bits of milliseconds. Thus the ceiling of the TTL saturates, and the
+// ceiling of the caller holds the backoff.
+void test_a_ttl_past_32_bits_of_milliseconds_saturates_the_ceiling(void)
+{
+    MdnsAdaptiveCfg cfg = live_cfg();
+    cfg.ttl_s = 0xFFFFFFFFu;
+    cfg.max_interval_ms = 0xFFFFFFFFu;
+    TEST_ASSERT_TRUE(init_wifi_radio_physical(6u));
+    live_clock(0u);
+    TEST_ASSERT_TRUE(live_begin(&cfg));
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, live_interval());
+    MdnsAdaptive.end(protocore_mdns_adaptive_span());
+}
+
 // A tick announces once each interval, and not before. When the station roams to another channel, the capture follows
 // it, and the frames of the new channel still count.
 void test_a_tick_announces_each_interval_and_follows_a_roam(void)

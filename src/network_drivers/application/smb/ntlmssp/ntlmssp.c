@@ -115,8 +115,8 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
 {
     (void)work;
 
-    // With a MIC the fixed part carries an 8-byte Version + a 16-byte MIC before the payload (MS-NLMP
-    // §2.2.1.3); NTLMSSP_NEGOTIATE_VERSION must then be set so the server knows the Version is present.
+    // With a MIC, the fixed part carries an 8-byte Version and a 16-byte MIC before the payload (MS-NLMP
+    // §2.2.1.3). The flags then include NTLMSSP_NEGOTIATE_VERSION. Thus the server knows of the Version.
     const size_t HDR = with_mic ? 88 : 64;
     if (with_mic)
     {
@@ -126,7 +126,9 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     size_t ulen = utf16_len(user);
     size_t wlen = utf16_len(workstation);
     size_t total = HDR + lm_len + nt_len + dlen + ulen + wlen; // session key empty
-    if (!buf || total > cap)
+    // A response length without a response has no octets to copy. Thus the call refuses it, and the message
+    // carries no octets that the call did not write.
+    if (!buf || total > cap || (lm_len && !lm_resp) || (nt_len && !nt_resp))
     {
         return 0;
     }
@@ -138,7 +140,7 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     if (with_mic)
     {
         // Version (offset 64): a plausible Windows build; servers do not validate the value. MIC (offset
-        // 72) stays zero here - the caller writes it after taking HMAC-MD5 over the three messages.
+        // 72) stays zero here. The caller writes it after it takes HMAC-MD5 over the three messages.
         buf[64] = 6; // ProductMajorVersion
         buf[65] = 1; // ProductMinorVersion
         // ProductBuild
@@ -149,13 +151,13 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     // Lay out the payload after the fixed header, then point each field at it.
     size_t off = HDR;
     size_t lm_off = off;
-    if (lm_resp && lm_len)
+    if (lm_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = lm_resp, .bytes = lm_len);
     }
     off += lm_len;
     size_t nt_off = off;
-    if (nt_resp && nt_len)
+    if (nt_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = nt_resp, .bytes = nt_len);
     }
