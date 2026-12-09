@@ -3,17 +3,18 @@
 //
 // Host tests for the EnOcean ESP3 serial codec (services/radio/enocean/enocean.h).
 //
-// test_esp3_crc8_published_table is the load-bearing case. The EnOcean Serial Protocol 3
-// specification section 3.3 states the generator G(x) = x^8 + x^2 + x^1 + x^0 and prints the
-// u8CRC8Table[256] it drives, whose entry at index i is the CRC-8 of the single octet i. That
-// parameterization is the CRC catalogue's CRC-8/SMBUS (width 8, poly 0x07, init 0x00, no
-// reflection, no final XOR), whose published check value over the ASCII string "123456789" is
-// 0xF4. Both anchors are checked here: a wrong polynomial, a reflected variant or a nonzero init
-// would pass a build-then-parse round trip and still reject every telegram a real gateway sends.
+// The main case is test_esp3_crc8_published_table. Section 3.3 of the EnOcean Serial Protocol 3
+// specification states the generator G(x) = x^8 + x^2 + x^1 + x^0. It prints the table
+// u8CRC8Table[256] of that generator. Its entry at index i is the CRC-8 of the single octet i.
 //
-// ESP3 and the ERP1 telegram layout are EnOcean's own specifications, not IETF documents. The
-// telegram in test_esp3_published_crc_octets carries its CRC octets derived by hand from the
-// spec's own table, with the lookup chain written out.
+// That parameter set is CRC-8/SMBUS of the CRC catalog: width 8, poly 0x07, init 0x00, no
+// reflection, no final XOR. Its published check value over the ASCII string "123456789" is 0xF4.
+// The cases test both anchors. A wrong polynomial, a reflected variant or a nonzero init passes a
+// build-then-parse round trip. It still refuses each telegram of a real gateway.
+//
+// EnOcean publishes ESP3 and the ERP1 telegram layout in its own specifications, and the IETF does
+// not. The telegram in test_esp3_published_crc_octets has CRC octets from the table of the
+// specification, by hand. Its comment shows the lookup chain.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/radio/enocean/enocean.h"
@@ -59,8 +60,9 @@ void test_esp3_crc8_published_table(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, enocean_value);
 }
 
-// ESP3 section 1.7: SYNC 0x55, then the 4-octet header (DATA length big-endian, OPTIONAL_DATA
-// length, PACKET type), CRC8H over those four, then DATA, OPTIONAL_DATA and CRC8D over both.
+// ESP3 section 1.7: SYNC 0x55, then the 4-octet header. The header has the DATA length big-endian,
+// the OPTIONAL_DATA length and the PACKET type. Then come CRC8H over those four, DATA,
+// OPTIONAL_DATA, and CRC8D over both.
 //
 // The smallest RADIO_ERP1-typed telegram, with its CRC octets taken through the spec's own table
 // T (crc starts at 0, crc = T[crc XOR octet] per octet):
@@ -85,8 +87,9 @@ void test_esp3_published_crc_octets(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 }
 
-// The field offsets a gateway reads: sync, DATA length big-endian, OPTIONAL_DATA length, type,
-// CRC8H over the four header octets, then the two payload regions and CRC8D over both of them.
+// The field offsets that a gateway reads. They are sync, DATA length big-endian, OPTIONAL_DATA
+// length, type and CRC8H over the four header octets. Then come the two payload regions, and CRC8D
+// over both of them.
 void test_esp3_telegram_field_offsets(void)
 {
     static const uint8_t DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
@@ -110,8 +113,8 @@ void test_esp3_telegram_field_offsets(void)
     TEST_ASSERT_EQUAL_HEX8(enocean_value, out[16]);
 }
 
-// Building a telegram then framing it back yields the same type and the same two regions, and the
-// aliased pointers land inside the caller's own octets.
+// A build of a telegram and a frame of it give back the same type and the same two regions. The
+// pointers of the packet point into the octets of the caller.
 void test_esp3_build_parse_round_trip(void)
 {
     static const uint8_t DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
@@ -166,9 +169,13 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
     int enocean_n = Enocean.esp3_parse(enocean_work, wire, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
-    // Trailing octets past the telegram are left for the next frame call.
+    // The parse leaves the octets after the telegram for the next frame call.
     wire[n] = 0x55;
     enocean_n = Enocean.esp3_parse(enocean_work, wire, (uint16_t)(n + 1), &p);
+    TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
+
+    // A caller without a packet still learns the length of the telegram.
+    enocean_n = Enocean.esp3_parse(enocean_work, wire, n, NULL);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
     enocean_n = Enocean.esp3_parse(enocean_work, NULL, 10, &p);
@@ -178,8 +185,8 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
 }
 
 // ESP3 section 1.6: a 0x55 whose header CRC does not check is not a SYNC BYTE. Thus the decoder
-// drops one octet and looks for the next 0x55. Each corruption below reports that, and the
-// telegram is still found after the junk is stepped over.
+// drops one octet and looks for the next 0x55. Each corruption below reports that. The decoder
+// steps over the junk, and still finds the telegram.
 void test_esp3_resynchronizes_on_a_bad_frame(void)
 {
     static const uint8_t DATA[4] = {0xA5, 0x01, 0x02, 0x03};
@@ -191,8 +198,8 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     int enocean_n = Enocean.esp3_parse(enocean_work, stream, 1, &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 
-    // A false 0x55 whose four header octets are plausible but whose CRC8H is not the 0x6C those
-    // octets require, then the real telegram six octets later.
+    // A false 0x55 with four plausible header octets. Its CRC8H is not the 0x6C that those octets
+    // require. The real telegram comes six octets later.
     stream[0] = 0x55;
     stream[1] = 0x00;
     stream[2] = 0x01;
@@ -207,7 +214,7 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     enocean_n = Enocean.esp3_parse(enocean_work, stream + 6, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
 
-    // A corrupted data octet fails CRC8D, which is what CRC8D is for.
+    // A corrupted data octet fails CRC8D. CRC8D has this purpose.
     uint8_t wire[32];
     enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), NULL, 0, wire, sizeof(wire));
     const uint16_t m = enocean_u16;
@@ -215,8 +222,8 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 
-    // A DATA length past what this build accepts is implausible. Thus it resynchronizes and not
-    // waiting forever for octets that will never arrive.
+    // A DATA length past the limit of this build is implausible. Thus the decoder finds the next sync,
+    // and does not wait for octets that never come.
     static const uint8_t TOO_LONG[6] = {0x55, 0x02, 0x01, 0x00, 0x01, 0x00}; // DATA length 513
     enocean_n = Enocean.esp3_parse(enocean_work, TOO_LONG, sizeof(TOO_LONG), &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
@@ -238,8 +245,8 @@ void test_esp3_build_fails_closed(void)
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
 }
 
-// An ERP1 telegram is RORG, a RORG-specific payload, the 4-octet sender id most significant octet
-// first, then the status octet - so the payload is always the length less those six.
+// An ERP1 telegram is RORG, a payload for that RORG, the 4-octet sender id most significant octet
+// first, then the status octet. Thus the payload is always the length less those six.
 void test_erp1_field_layout(void)
 {
     // RPS (0xF6, rocker switches) carries one payload octet.
@@ -305,8 +312,8 @@ void test_erp1_round_trip(void)
     }
 }
 
-// Fewer than the six fixed octets is not an ERP1 telegram: the sender id would be read out of
-// whatever follows the buffer.
+// Fewer than the six fixed octets is not an ERP1 telegram. The sender id would come from the memory
+// after the buffer.
 void test_erp1_fails_closed(void)
 {
     static const uint8_t FIVE[5] = {0xF6, 0x00, 0x29, 0x26, 0x8C};

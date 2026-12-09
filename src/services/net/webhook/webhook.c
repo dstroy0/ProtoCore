@@ -5,10 +5,11 @@
  * @file webhook.c
  * @brief The IFTTT Maker target URI and JSON content builders, and the POST that sends them.
  *
- * The builders are pure: they write the caller's region and read nothing else. The send hands the
- * target URI (RFC 9110 sec 7.1) and the content (RFC 9110 sec 6.4) to the outbound HTTP client as a
- * POST (RFC 9110 sec 9.3.3) typed application/json (RFC 9110 sec 8.3) and reports the status code
- * that comes back (RFC 9110 sec 15.1). No IETF standard defines the webhook pattern itself.
+ * The builders are pure: they write the region of the caller and read nothing else. The send gives
+ * the target URI (RFC 9110 sec 7.1) and the content (RFC 9110 sec 6.4) to the outbound HTTP client.
+ * It sends them as a POST (RFC 9110 sec 9.3.3) of type application/json (RFC 9110 sec 8.3). It
+ * reports the status code that comes back (RFC 9110 sec 15.1). No IETF standard defines the webhook
+ * pattern itself.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,14 +19,14 @@
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: bounded length, no stdlib
 #include "memoria_operor/memoria_operor.h"       // memor.cpy
 #include "services/net/webhook/webhook.h"
-#include "verba_scribo/verba_scribo.h" // verba_scribo: the bounded frame builder the URI is built with
+#include "verba_scribo/verba_scribo.h" // verba_scribo: the bounded frame builder that makes the URI
 
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_ENABLE_HTTP_CLIENT
 #include "services/net/http_client/http_client.h"
 #endif
-#include "shared/mime/mime.h" // PROTOCORE_MIME_JSON: the Content-Type a POST sends (RFC 9110 sec 8.3)
+#include "shared/mime/mime.h" // PROTOCORE_MIME_JSON: the Content-Type of a POST (RFC 9110 sec 8.3).
 // The two fixed path segments of the Maker target URI, with the event and the key between them
 // (RFC 3986 sec 3.3).
 #define PROTOCORE_IFTTT_MAKER_ROOT "https://maker.ifttt.com/trigger/"
@@ -50,8 +51,8 @@ static embed_bool json_append(char *out, size_t cap, size_t *pos, const char *s)
     return EMBED_TRUE;
 }
 
-// Append s as the body of a JSON string, escaping quotation mark and reverse solidus with a
-// preceding reverse solidus (RFC 8259 sec 7). Every other octet is copied as it stands.
+// Append s as the body of a JSON string. Put a reverse solidus before each quotation mark and each
+// reverse solidus (RFC 8259 sec 7). Copy each other octet as it is.
 static embed_bool json_append_escaped(char *out, size_t cap, size_t *pos, const char *s)
 {
     for (; *s; s++)
@@ -149,7 +150,7 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
         // The test above stops the loop when ok is false. Thus ok is true at this point.
         if (!first)
         {
-            ok = ok && json_append(out, cap, &pos, ",");
+            ok = json_append(out, cap, &pos, ",");
         }
         first = EMBED_FALSE;
         ok = ok && json_append(out, cap, &pos, "\"");
@@ -195,7 +196,7 @@ void protocore_webhook_post(const uint8_t *work)
 
 #else // no outbound HTTP client in this build
 
-// Nothing can be sent. Thus every POST reports -1 and no request is formed.
+// The build cannot send. Thus each POST reports -1 and makes no request.
 void protocore_webhook_post(const uint8_t *work)
 {
     (void)work;

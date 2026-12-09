@@ -6,45 +6,19 @@
  * @brief Sigfox modem AT-command codec - implementation.
  *
  * `AT$SF=<hex>` sends one uplink; the modem replies "OK" on success or "ERROR". The payload
- * is hex-encoded (uppercase, two nibbles per byte) into the command.
+ * goes into the command as hex, uppercase, two nibbles per byte.
  */
 
 #include "protocore_config.h" // the entry point: the widths
 
 #if PROTOCORE_ENABLE_SIGFOX
 
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.has: the search for "ERROR" and "OK" in a reply
 #include "services/radio/sigfox/sigfox.h"
 
 static char hex_nibble(uint8_t v)
 {
     return (char)(v < 10 ? '0' + v : 'A' + (v - 10));
-}
-
-// Is the needle present in the first len bytes of haystack?
-static embed_bool contains(const char *hay, uint16_t len, const char *needle)
-{
-    uint16_t nlen = 0;
-    while (needle[nlen])
-    {
-        nlen++;
-    }
-    if (nlen == 0 || len < nlen)
-    {
-        return EMBED_FALSE; // (internally, both call sites below) with the literal non-empty needles "ERROR"/"OK"
-    }
-    for (uint16_t i = 0; i + nlen <= len; i++)
-    {
-        uint16_t j = 0;
-        while (j < nlen && hay[i + j] == needle[j])
-        {
-            j++;
-        }
-        if (j == nlen)
-        {
-            return EMBED_TRUE;
-        }
-    }
-    return EMBED_FALSE;
 }
 
 // --- the entries -----------------------------------------------------------
@@ -92,11 +66,13 @@ protocore_sigfox_result protocore_sigfox_parse_response(const uint8_t *work, con
     {
         return SIGFOX_PENDING;
     }
-    if (contains(buf, len, "ERROR"))
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "ERROR", .other_cap = sizeof("ERROR"),
+                   .ci = EMBED_FALSE))
     {
         return SIGFOX_ERROR;
     }
-    if (contains(buf, len, "OK"))
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "OK", .other_cap = sizeof("OK"),
+                   .ci = EMBED_FALSE))
     {
         return SIGFOX_OK;
     }

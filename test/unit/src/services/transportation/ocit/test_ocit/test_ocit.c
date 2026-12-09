@@ -3,15 +3,14 @@
 //
 // Host tests for the OCIT-Outstations message codec (services/transportation/ocit/ocit.h).
 //
-// The OCIT-O specification is published by the OCA and is not obtainable here. Thus nothing below is
-// asserted against a spec number. These are PROPERTIES of the message the module documents:
+// The OCA publishes the OCIT-O specification, and this tree does not have it. Thus no assertion below
+// cites a spec number. These are PROPERTIES of the message that the module documents:
 // [message-type:1][object-type:2][instance:2][data-type:1][value...], with the two 16-bit address
 // fields big-endian.
 //
-// test_message_layout_is_big_endian is the load-bearing one. An object address split across two
-// octets is the only place a byte order can be silently wrong, and 0x1234 / 0x00FF are chosen so a
-// swapped pair reads as a different, valid-looking object and not as a parse error - which is
-// exactly the failure a round-trip test alone would not catch.
+// The main case is test_message_layout_is_big_endian. Only an object address in two octets can have a
+// wrong byte order with no error. With 0x1234 / 0x00FF, a swapped pair reads as a different object
+// that looks correct, and not as a parse error. A round-trip test alone does not catch that failure.
 
 #include "services/transportation/ocit/ocit.h"
 
@@ -103,8 +102,8 @@ void test_parse_refuses_a_short_message(void)
     TEST_ASSERT_FALSE(protocore_ocit_parse(out, n, NULL));
 }
 
-// The typed accessor reads a big-endian uint16, and refuses a value whose tag or length says it is
-// not one - a byte read as a uint16 would be a different signal-group value entirely.
+// The typed accessor reads a big-endian uint16. It refuses a value with a tag or a length of another
+// type. A byte read as a uint16 would be a different signal-group value.
 void test_value_u16_is_gated_on_the_data_type(void)
 {
     static const uint8_t TWO[2] = {0x7F, 0xFF};
@@ -131,9 +130,15 @@ void test_value_u16_is_gated_on_the_data_type(void)
         out, protocore_ocit_build(OCIT_MSG_GET, 1, 1, OCIT_TYPE_UINT16, NULL, 0, out, sizeof(out)), &m));
     TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));
     TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(NULL));
+
+    // A message that states two octets and gives no value pointer reads as 0.
+    m.data_type = OCIT_TYPE_UINT16;
+    m.value = NULL;
+    m.value_len = 2u;
+    TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));
 }
 
-// An octet-string value is whatever remains after the header, however long that is.
+// A value of type OCTETS is all the octets after the header, of any length.
 void test_octet_string_value_takes_the_remainder(void)
 {
     uint8_t val[64];

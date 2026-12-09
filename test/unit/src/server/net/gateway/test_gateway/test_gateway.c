@@ -221,6 +221,18 @@ void test_downlink_tx_refusal_counted()
     TEST_ASSERT_EQUAL_UINT32(0, stats().down_sent);
 }
 
+// A context in a zeroed borrow has no prefix before its first reset. The topic then takes the default prefix.
+void test_topic_of_a_zeroed_context_takes_the_default_prefix()
+{
+    static _Alignas(16) uint8_t zeroed[PROTOCORE_GATEWAY_BORROW];
+    protocore_gateway_msg m = {0};
+    m.port_id = 2;
+    m.src_addr = 0x42;
+    char buf[32];
+    TEST_ASSERT_EQUAL_UINT16(7, Gateway.topic(zeroed, &m, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
+}
+
 void test_topic_format()
 {
     protocore_gateway_msg m = {0};

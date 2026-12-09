@@ -3,7 +3,7 @@
 
 /**
  * @file relay.c
- * @brief TCP relay / DNAT byte pump implementation (see relay.h).
+ * @brief TCP and DNAT byte pump implementation. The header of this module gives the contract.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -15,8 +15,8 @@
 
 EMBED_BEGIN_DECLS
 
-// Read one non-blocking chunk from src and forward it to dst. Sets *src_eof on a src seam error;
-// returns -1 on a dst send error, else 0. A zero-length read leaves the buffers untouched.
+// Read one chunk from src without a block, and forward it to dst. Sets *src_eof on a src seam error.
+// Returns -1 on a dst send error, else 0. A zero-length read does not change the buffers.
 static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf, uint16_t *len, uint16_t *off,
                        embed_bool *src_eof, uint32_t *counter)
 {
@@ -40,9 +40,9 @@ static int pump_refill(protocore_relay_end *src, protocore_relay_end *dst, uint8
     return 0;
 }
 
-// Pump one direction (src -> dst) one non-blocking pass: flush pending bytes, then read more.
-// @param dst_shut_sent  the "shutdown already called" flag for @p dst (the peer that stops receiving
-//                       once this direction finishes). Returns -1 on a seam error, else 0.
+// Pump one direction (src -> dst) one pass without a block: flush pending bytes, then read more.
+// @param dst_shut_sent  the "shutdown already called" flag for @p dst, the peer that receives no more
+//                       after this direction stops. Returns -1 on a seam error, else 0.
 static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf, uint16_t *len, uint16_t *off,
                 embed_bool *src_eof, embed_bool *dir_done, embed_bool *dst_shut_sent, uint32_t *counter)
 {
@@ -63,8 +63,8 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
         *counter += (uint32_t)s;
     }
 
-    // 2. buffer drained: read more from src (unless it already hit EOF), then try to send it right
-    //    away so one step moves data end to end
+    // 2. The buffer is empty. Read more from src, unless src is at EOF. Then send it at once. Thus one
+    //    step moves data end to end.
     if (*off >= *len)
     {
         *off = 0;
@@ -75,20 +75,15 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
         }
     }
 
-    // 3. this direction is finished once src is at EOF and nothing is left to flush
+    // 3. This direction stops when src is at EOF and the buffer has nothing to flush.
     if (*src_eof && *off >= *len)
     {
         *dir_done = EMBED_TRUE;
-        // The `!*dst_shut_sent` == false side is unreachable: *dst_shut_sent is written only inside
-        // this block (right below), which can execute at most once per direction over a protocore_relay's
-        // lifetime - *dir_done just went true on the line above, and the guard at the top of this
-        // function (`if (*dir_done) return 0;`) skips this whole block on every later call for that
-        // direction. protocore_relay_init() zero-fills the struct. Thus *dst_shut_sent starts false, and
-        // nothing outside this block (and outside protocore_relay_init's memset) ever writes it. So on
-        // this - the only - entry, *dst_shut_sent cannot already be true.
-        if (dst->shutdown && !*dst_shut_sent)
+        // This block runs once for each direction. The guard at the top of the pump returns when *dir_done is
+        // true, and the line above sets it. Thus the shutdown seam of dst gets one call at most.
+        if (dst->shutdown)
         {
-            dst->shutdown(dst->ctx); // propagate the half-close to the peer that stops receiving
+            dst->shutdown(dst->ctx); // send the half-close on to the peer that receives no more
             *dst_shut_sent = EMBED_TRUE;
         }
     }
