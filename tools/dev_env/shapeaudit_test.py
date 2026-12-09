@@ -28,7 +28,8 @@ def check(name, cond):
 
 def design(text, suffix=".c"):
     """Parse a snippet by writing it where the reader can read it."""
-    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "__shapeaudit_probe" + suffix)
+    p = os.path.join(S.R, "build", "shapeaudit_test", "probe" + suffix)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         f.write(text)
     try:
@@ -515,6 +516,154 @@ check(
     S.own_flag_of(os.path.join(S.R, "src", "sha256", "impl.h")) == "PROTOCORE_ENABLE_SHA256",
 )
 check("substrate with no flag reports none", S.own_flag_of(os.path.join(S.R, "src", "mmgr", "arena", "arena.h")) == "")
+print()
+
+print("the reader at its edges")
+check("a stray #endif opens no gate", S.module_gate("#endif\nint a;\n") == "")
+check(
+    "an open outer #if bounds no guard",
+    S.module_gate("#if A\n#if PROTOCORE_ENABLE_X\n#endif\n") == "PROTOCORE_ENABLE_X",
+)
+saved = (S.CONFIG_HEADERS, S._ENABLE_FLAGS)
+S.CONFIG_HEADERS, S._ENABLE_FLAGS = ("src/absent_config.h", "src/protocore_config.h"), None
+check("a config header that is absent adds no flag", "PROTOCORE_ENABLE_SHA256" in S.enable_flags())
+S.CONFIG_HEADERS, S._ENABLE_FLAGS = saved
+text = "extern Foo bar;\nextern int arr[4];\nextern int;\nextern int a[\nextern x];\n"
+check(
+    "externs: a name, an array, no name, and a head inside the tail of another",
+    S.externs(text)
+    == [(0, "Foo", "bar"), (text.index("extern int arr"), "int", "arr"), (text.index("extern int a["), "int", "a")],
+)
+check("a split keeps nested commas", S._top_level_split("a, f(b, c), {d, e}") == ["a", " f(b, c)", " {d, e}"])
+check("an open brace and an open paren run to the end", (S._close_brace("{ ", 0), S.close_paren("( ", 0)) == (2, 2))
+kinds = [
+    d["kind"]
+    for d in design(
+        "#if A\n#elif B\n#else\n#endif\n#error stop\n#pragma once\nPROTOCORE_X_HOT\n"
+        "typedef struct Foo Foo;\ntypedef enum Bar Baz;\nvoid f(void)\n{\n}\n",
+        ".h",
+    )
+]
+check(
+    "each directive and an alias typedef",
+    all(k in kinds for k in ("cond_elif", "cond_else", "error", "pragma", "attribute"))
+    and kinds.count("typedef_alias") == 2,
+)
+d = design(
+    "typedef struct\n{\nint f(int a) { }\nint g(int b);\nint obj;\n} T;\n"
+    "return h(x) {\n}\nreturn k(y);\nreturn q;\nextern Foo bar;\n"
+    'void e(void)\n{\n    FooV.update_args->len = 1;\n    uint8_t msg[6] = "hello";\n    uint32_t w[4];\n}\n'
+)
+check("a function in a record is a member", [x["name"] for x in one(d, "function")] == ["e"])
+check("a keyword head is not a prototype or an object", one(d, "prototype") == [] and one(d, "object") == [])
+check("an extern is an element", [(x["type"], x["name"]) for x in one(d, "extern")] == [("Foo", "bar")])
+check("an access through the args record is depth one", one(d, "deep_ns_access") == [])
+check(
+    "a local array from a string literal is not storage", [x["name"] for x in one(d, "function")[0]["locals"]] == ["w"]
+)
+d = design("#ifndef PROTOCORE_ENABLE_X\nint a;\n#endif\n", ".h")
+check("a gate of #ifndef marks no #if", not any(x.get("is_gate") for x in d))
+check("a name with no role suffix is a type", S._role("Thing") == "type")
+check("a function pointer after another paren", S.fnptr_member("x (*a + 1) (*f)(int)") == ("x (*a + 1) ", "f", "int"))
+check("enum members", S._members("A = 1, B,", "enum") == ["A", "B"])
+check(
+    "a member with no name is skipped",
+    S._members("int (x); int y", "struct") == [{"name": "y", "fnptr": False, "type": "int"}],
+)
+check("a trailing comma adds no parameter", S._params("int a, ") == ["int a"])
+regions = S._region_alignment(
+    [
+        {"name": "A_BYTES", "body": "((uint8_t *)(void *)(w + A_OFF_X))"},
+        {"name": "A_WORDS", "body": "((uint32_t *)(void *)(w + 4u))"},
+        {"name": "A_PLAIN", "body": "(w)"},
+    ],
+    [{"text": 'static_assert(SIZE % _Alignof(uint32_t) == 0, "");'}],
+)
+check(
+    "a byte region needs no alignment, and a size assert covers no region",
+    regions == {"cast_regions": ["A_WORDS->uint32_t@"], "cast_regions_unaligned": ["A_WORDS->uint32_t@"]},
+)
+saved = S.CHECKS
+S.CHECKS = [("boom", "q", lambda h, c, gh_, gc_: [][1], "fix")]
+check("a check that raises answers n/a", S.answers(gh, gc, gh, gc) == [("boom", None, "fix")])
+S.CHECKS = saved
+print()
+
+print("the program, over the golden and a tree under build/")
+import contextlib  # noqa: E402
+import runpy  # noqa: E402
+import shutil  # noqa: E402
+
+TREE = "build/shapeaudit_test/tree"
+WHERE = os.path.join(S.R, TREE.replace("/", os.sep))
+shutil.rmtree(WHERE, ignore_errors=True)
+
+
+def put_tree(rel, data):
+    path = os.path.join(WHERE, rel.replace("/", os.sep))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data if isinstance(data, bytes) else data.encode("utf-8"))
+
+
+for name in ("a", "b", "c", "d"):
+    put_tree("flat/%s.h" % name, "int %s_value;\n" % name)
+put_tree("bad/bad.h", b"\xff\xfe not utf-8\n")
+golden_dir = os.path.dirname(os.path.join(S.R, S.GOLDEN))
+for name in ("sha256.h", "sha256.c"):
+    with open(os.path.join(golden_dir, name), encoding="utf-8") as fh:
+        put_tree("copy/" + name, fh.read())
+
+
+def run(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = S.main(list(argv))
+    return code, out.getvalue()
+
+
+code, out = run("design", S.GOLDEN)
+check("design prints the identity of the golden", code == 0 and '"module": "sha256"' in out)
+code, out = run("diff", S.GOLDEN, "src/crypto/hash/sha1/sha1.h")
+check("the golden does not diverge from itself", code == 0 and "[sha256]\n   golden\n" in out)
+check("another module diverges", "src/crypto/hash/sha1/sha1.h  [sha1]\n   header " in out)
+code, out = run("diff", TREE + "/flat/a.h")
+check("a header with no source diverges on the source", "   source  exists" in out)
+code, out = run("selfcheck")
+check("the golden passes each check", code == 0 and "0 the golden itself fails" in out)
+code, out = run("check", S.GOLDEN, TREE + "/flat/a.h")
+check("check answers yes for the golden", code == 0 and "   NO " not in out.split(TREE)[0])
+check("check answers n/a for a header with no source", "   ---" in out)
+code, out = run("families", TREE, "--quiet")
+check("the tree has three families and an unreadable module", "6 modules in 3 families" in out and "UNREADABLE" in out)
+check("a quiet family lists three and counts the rest", "         ... and 1 more" in out)
+check("the copy of the golden answers yes to each check", "answers YES to every check" in out)
+code, out = run("route", TREE)
+check("a loud family lists each module", TREE + "/flat/d.h" in out and "... and" not in out)
+put_tree("pair/pair.h", "int pair_value(void);\n")
+put_tree("pair/pair.c", "int pair_value(void)\n{\n    return 1;\n}\n")
+code, out = run("families", TREE + "/pair")
+check("a module with a source says no to a check, with its verb", "      NO  " in out and "-> " in out)
+code, out = run("families", os.path.dirname(S.GOLDEN))
+check("the golden is not a module of its own census", "0 modules in 0 families" in out)
+saved = S.read_tree
+S.read_tree = lambda roots: ([], {}) if roots == ["src"] else None
+code, out = run()
+S.read_tree = saved
+check("a bare run is the census of src", code == 0 and "0 modules in 0 families" in out)
+code, out = run("nope")
+check("an unknown command prints the usage", code == 2 and "shapeaudit.py design" in out)
+old = sys.argv
+sys.argv = [SHAPEAUDIT_PY, "selfcheck"]
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        runpy.run_path(S.__file__, run_name="__main__")
+    exit_code = None
+except SystemExit as stop:
+    exit_code = stop.code
+finally:
+    sys.argv = old
+check("it runs as a program", exit_code == 0)
 print()
 
 print("FAILURES: %d" % FAIL)

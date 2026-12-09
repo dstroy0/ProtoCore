@@ -21,7 +21,10 @@ borrow. It writes the identity of the target into the golden before the compare.
 not the name of the module.
 """
 
-import io, json, os, re, sys
+import json
+import os
+import re
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from codemask import code_mask
@@ -47,6 +50,11 @@ COND = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|endif)\b([^\n]*)$", re.M)
 # A PROTOCORE_NEED_ form names an undefined macro. That macro is 0, and it empties the file. Thus the reader does not
 # take such a form as a gate, because that reads a mistake as a design.
 GATE_MACRO = re.compile(r"^\(?\s*(PROTOCORE_ENABLE_\w+)")
+
+
+def read(path, errors="strict"):
+    with open(path, encoding="utf-8", errors=errors) as fh:
+        return fh.read()
 
 
 def module_gate(text):
@@ -123,7 +131,7 @@ def enable_flags():
         for rel in CONFIG_HEADERS:
             p = os.path.join(R, rel.replace("/", os.sep))
             if os.path.exists(p):
-                text += io.open(p, encoding="utf-8", errors="replace").read()
+                text += read(p, "replace")
         _ENABLE_FLAGS = set(re.findall(r"PROTOCORE_ENABLE_\w+", text))
     return _ENABLE_FLAGS
 
@@ -322,11 +330,7 @@ def ns_pointer_members():
         for f in files:
             if not f.endswith(".h"):
                 continue
-            try:
-                text = io.open(os.path.join(root, f), encoding="utf-8", errors="replace").read()
-            except OSError:
-                continue
-            code = _blank_noncode(text)
+            code = _blank_noncode(read(os.path.join(root, f), "replace"))
             # The published object of each Vars TYPE. Thus the step can key a member to the name that the file writes.
             obj_of = dict(re.findall(r"^\s*extern\s+(\w+Vars)\s+(\w+)\s*;", code, re.M))
             if not obj_of:
@@ -391,7 +395,7 @@ def close_paren(s, at):
 
 def read_design(path):
     """The ordered design of one file: a list of {kind, ...} elements, in the order they appear."""
-    raw = io.open(path, encoding="utf-8").read()
+    raw = read(path)
     code = _blank_noncode(raw)
     els = []
 
@@ -1064,8 +1068,8 @@ def design_of(hrel):
     """The (identity, header traits, source traits) of one module."""
     hp = os.path.join(R, hrel.replace("/", os.sep))
     cp = hp[:-2] + ".c"
-    htext = io.open(hp, encoding="utf-8").read()
-    ctext = io.open(cp, encoding="utf-8").read() if os.path.exists(cp) else ""
+    htext = read(hp)
+    ctext = read(cp) if os.path.exists(cp) else ""
     ident = identity(htext, ctext, hp)
     h = traits(read_design(hp), "header")
     c = traits(read_design(cp), "source") if ctext else None
@@ -1097,18 +1101,25 @@ def golden_designs():
     return design_of(GOLDEN)
 
 
-def diverge(hrel, gid=None, gh=None, gc=None):
-    """Every divergence of one module from the golden, header and source, after substitution."""
-    if gh is None:
-        gid, gh, gc = golden_designs()
-    ident, h, c = design_of(hrel)
-    subs = lambda x: json.loads(substitute(json.dumps(x), gid, ident))
+def divergences(golden, ident, h, c):
+    """Every divergence of one read module from the golden, header and source, after substitution."""
+    gid, gh, gc = golden
+
+    def subs(x):
+        return json.loads(substitute(json.dumps(x), gid, ident))
+
     out = [("header", k, g, v) for k, g, v in compare(subs(gh), h)]
     if c is None:
         out.append(("source", "exists", "yes", "no"))
     else:
         out += [("source", k, g, v) for k, g, v in compare(subs(gc), c)]
-    return ident, out
+    return out
+
+
+def diverge(hrel, golden):
+    """Every divergence of one module from the golden, header and source, after substitution."""
+    ident, h, c = design_of(hrel)
+    return ident, divergences(golden, ident, h, c)
 
 
 def modules(roots):
@@ -1124,20 +1135,14 @@ def modules(roots):
 
 def read_tree(roots):
     """Every module under the roots, read once: (rel, divergences, error, identity, header, source)."""
-    gid, gh, gc = golden_designs()
+    golden = golden_designs()
     seen, values = [], {}
     for rel in modules(roots):
         if rel == GOLDEN:
             continue
         try:
             ident, h, c = design_of(rel)
-            subs = lambda x: json.loads(substitute(json.dumps(x), gid, ident))
-            ds = [("header", k, g, v) for k, g, v in compare(subs(gh), h)]
-            ds += (
-                [("source", "exists", "yes", "no")]
-                if c is None
-                else [("source", k, g, v) for k, g, v in compare(subs(gc), c)]
-            )
+            ds = divergences(golden, ident, h, c)
         except Exception as ex:
             seen.append((rel, None, "%s: %s" % (type(ex).__name__, ex), None, None, None))
             continue
@@ -1383,11 +1388,7 @@ def answers(h, c, gh, gc, ident=None):
     return out
 
 
-def main():
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
-    argv = sys.argv[1:]
+def main(argv):
     if not argv:
         argv = ["families"]  # the census is what a bare run is for
     cmd, rest = argv[0], argv[1:]
@@ -1399,9 +1400,9 @@ def main():
         return 0
 
     if cmd == "diff":
-        gid, gh, gc = golden_designs()
+        golden = golden_designs()
         for rel in rest:
-            ident, ds = diverge(rel, gid, gh, gc)
+            ident, ds = diverge(rel, golden)
             print("%s  [%s]" % (rel, ident["module"]))
             if not ds:
                 print("   golden")
@@ -1410,14 +1411,14 @@ def main():
         return 0
 
     if cmd == "selfcheck":
-        # A check the golden fails is a bug in the check. It would mark all 400 modules
-        # divergent on a question the target of the conversion does not itself answer yes to.
+        # A check that the golden fails is a defect in the check. It marks each module divergent on a
+        # question that the target of the conversion does not answer yes to.
         gid, gh, gc = golden_designs()
-        bad = [(n, q) for (n, ans, _), (_, q, _, _) in zip(answers(gh, gc, gh, gc), CHECKS) if ans is not True]
-        for name, q, _, _ in CHECKS:
-            ans = {n: a for n, a, _ in answers(gh, gc, gh, gc)}[name]
+        bad = 0
+        for (name, ans, _), (_, q, _, _) in zip(answers(gh, gc, gh, gc), CHECKS):
+            bad += ans is not True
             print("   %-3s %-22s %s" % ("yes" if ans else "NO", name, q))
-        print("\n%s: %d checks, %d the golden itself fails" % (GOLDEN, len(CHECKS), len(bad)))
+        print("\n%s: %d checks, %d the golden itself fails" % (GOLDEN, len(CHECKS), bad))
         return 1 if bad else 0
 
     if cmd == "check":
@@ -1491,4 +1492,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))
