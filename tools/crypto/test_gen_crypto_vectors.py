@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for gen_crypto_vectors, the generator of the known-answer tables of the C crypto tests.
@@ -16,6 +16,7 @@ import subprocess
 import sys
 import unittest
 import zlib
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -24,6 +25,8 @@ sys.path.insert(0, ROOT)
 from tools.crypto import gen_crypto_vectors, gen_ssh_inflate_vectors
 
 WORK = os.path.join(ROOT, "build", "test_gen_crypto_vectors")
+# A Python that links zlib-ng writes other deflate bytes, and the inflate generator refuses it.
+ZLIB_NG = "zlib-ng" in zlib.ZLIB_RUNTIME_VERSION
 OUTPUTS = ("OUT", "RSA_OUT", "BN_OUT", "HKDF384_OUT", "KS384_OUT")
 
 
@@ -101,7 +104,14 @@ class TheInflateVectors(unittest.TestCase):
             "static const uint8_t v[2] = {\n    0x01, 0x02,\n};\n", gen_ssh_inflate_vectors.c_array("v", b"\x01\x02")
         )
 
+    def test_a_python_that_links_zlib_ng_is_refused(self):
+        with mock.patch.object(gen_ssh_inflate_vectors.zlib, "ZLIB_RUNTIME_VERSION", "1.3.1.zlib-ng"):
+            with self.assertRaisesRegex(SystemExit, "links zlib 1.3.1.zlib-ng"):
+                gen_ssh_inflate_vectors.main([])
+
     def test_the_file_and_its_check(self):
+        if ZLIB_NG:
+            self.skipTest("this Python links zlib-ng, and the generator refuses it")
         out = os.path.join(WORK, "inflate", "ssh_inflate_vectors.inc")
         if os.path.exists(out):
             os.remove(out)
@@ -117,6 +127,8 @@ class TheInflateVectors(unittest.TestCase):
         self.assertIn(": up to date", text)
 
     def test_the_script_checks_the_tree(self):
+        if ZLIB_NG:
+            self.skipTest("this Python links zlib-ng, and the generator refuses it")
         run = subprocess.run(
             [sys.executable, "-m", "tools.crypto.gen_ssh_inflate_vectors", "--check"],
             cwd=ROOT,
