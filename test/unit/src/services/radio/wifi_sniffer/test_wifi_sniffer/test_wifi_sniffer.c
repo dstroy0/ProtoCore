@@ -564,6 +564,21 @@ void test_survey_keeps_the_strongest_per_channel(void)
     WifiSniffer.survey_get(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT32(0, WifiSnifferV.ptr->frames);
 
+    // A stronger frame with no decoded transmitter keeps the BSSID of the entry. A frame of one address and no frame
+    // at all both have no transmitter.
+    WifiFrame one = fw;
+    one.naddr = 1u;
+    WifiSnifferV.survey_add_args.s = &s;
+    WifiSnifferV.survey_add_args.channel = 1;
+    WifiSnifferV.survey_add_args.rssi = -50;
+    WifiSnifferV.survey_add_args.f = &one;
+    WifiSniffer.survey_add(protocore_wifi_sniffer_span());
+    WifiSnifferV.survey_add_args.rssi = -40;
+    WifiSnifferV.survey_add_args.f = NULL;
+    WifiSniffer.survey_add(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_INT8(-40, e->best_rssi);
+    TEST_ASSERT_EQUAL_MEMORY(WANT_BSSID, e->best_bssid, 6);
+
     WifiSnifferV.survey_reset_args.s = &s;
     WifiSnifferV.survey_reset_args.first = 1;
     WifiSnifferV.survey_reset_args.count = PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS + 1;
@@ -612,6 +627,12 @@ void test_survey_best_excludes_the_current_channel(void)
     WifiSnifferV.survey_add_args.s = &s;
     WifiSnifferV.survey_add_args.channel = 3;
     WifiSnifferV.survey_add_args.rssi = -65;
+    WifiSnifferV.survey_add_args.f = &f;
+    WifiSniffer.survey_add(protocore_wifi_sniffer_span());
+    // A weaker channel after a stronger one is not the candidate.
+    WifiSnifferV.survey_add_args.s = &s;
+    WifiSnifferV.survey_add_args.channel = 4;
+    WifiSnifferV.survey_add_args.rssi = -90;
     WifiSnifferV.survey_add_args.f = &f;
     WifiSniffer.survey_add(protocore_wifi_sniffer_span());
 

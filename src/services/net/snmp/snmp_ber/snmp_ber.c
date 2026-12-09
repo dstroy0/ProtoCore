@@ -123,6 +123,9 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
+    // A long has 8 octets at most. Its eighth shift leaves 0 or -1 with the sign in tmp[7]. Thus the loop ends by the
+    // eighth octet, and it does not need a test of k.
+    static_assert(sizeof(long) <= 8u, "put_integer keeps at most eight octets of a long");
     uint8_t tmp[8];
     int k = 0;
     long val = SnmpBerV.tlv.ival;
@@ -130,7 +133,7 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
     {
         tmp[k++] = (uint8_t)(val & 0xFF);
         val >>= 8;
-    } while (!((val == 0 && !(tmp[k - 1] & 0x80)) || (val == -1 && (tmp[k - 1] & 0x80))) && k < (int)sizeof(tmp));
+    } while (!((val == 0 && !(tmp[k - 1] & 0x80)) || (val == -1 && (tmp[k - 1] & 0x80))));
 
     enc_byte(e, (uint8_t)SNMP_TAG_BER_INTEGER);
     enc_len(e, (size_t)k);
@@ -147,6 +150,9 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
+    // val is 64 bits wide. Thus it reaches 0 by the eighth shift, and the loop writes at most eight octets. The ninth
+    // octet holds the 0x00 that keeps the top bit from a sign.
+    static_assert(sizeof(embed_u64) == 8u, "put_uint keeps at most eight value octets");
     uint8_t tmp[9];
     int k = 0;
     embed_u64 val = SnmpBerV.tlv.uval;
@@ -154,8 +160,7 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
     {
         tmp[k++] = (uint8_t)(val & 0xFFu);
         val >>= 8;
-        // val is 64 bits wide. Thus it reaches 0 by the eighth shift; k caps the tmp[] write.
-    } while (val && k < 8);
+    } while (val);
     if (tmp[k - 1] & 0x80)
     {
         tmp[k++] = 0x00;
@@ -273,7 +278,7 @@ void protocore_snmp_ber_dec_init(const uint8_t *work)
     SnmpBerV.ok = d->ok;
 }
 
-// Identifier octet then definite length, leaving the cursor at the value. Runs over the caller's
+// Identifier octet then definite length. The cursor then stays at the value. Runs over the caller's
 // cursor and touches no module state. Thus the three reads below share it directly.
 static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
 {
@@ -300,7 +305,7 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
         int k = l0 & 0x7F;
         if (k == 0 || k > 4 || d->pos + (size_t)k > d->len)
         {
-            d->ok = EMBED_FALSE; // indefinite form (k == 0) is prohibited by RFC 3417 sec 8 item 1
+            d->ok = EMBED_FALSE; // RFC 3417 sec 8 item 1 prohibits the indefinite form (k == 0)
             return EMBED_FALSE;
         }
         length_val = 0;
@@ -309,9 +314,9 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
             length_val = (length_val << 8) | d->buf[d->pos++];
         }
     }
-    // Compare against the octets left and not d->pos + length_val: a four-octet long-form
-    // length reaches 0xFFFFFFFF, and that sum wraps on a 32-bit target and slips under d->len.
-    // d->pos <= d->len holds here, bounded by the count-byte check above.
+    // Compare against the octets left and not d->pos + length_val. A four-octet long-form length
+    // reaches 0xFFFFFFFF. That sum wraps on a 32-bit target and goes under d->len. The count-byte
+    // check above holds d->pos <= d->len here.
     if (length_val > d->len - d->pos)
     {
         d->ok = EMBED_FALSE;
@@ -331,8 +336,8 @@ void protocore_snmp_ber_read_header(const uint8_t *work)
     SnmpBerV.vlen = length;
 }
 
-// INTEGER, sign-extended from the first octet. The accumulator is unsigned because shifting a
-// negative signed value left is undefined; the final cast yields the two's-complement value.
+// INTEGER, sign-extended from the first octet. The accumulator has an unsigned type, because C leaves
+// a left shift of a negative signed value undefined. The final cast gives the two's-complement value.
 void protocore_snmp_ber_read_integer(const uint8_t *work)
 {
     (void)work;

@@ -3,13 +3,14 @@
 //
 // Host tests for single-page-app routing and conditional UI streaming (server/web/spa_router/spa_router.h).
 //
-// No standard governs "serve the shell or serve the file". Thus apart from RFC 3986 sec 3.3 - which
-// defines a path as segments separated by "/", making the LAST segment the one that can carry a
-// filename - these expectations are PROPERTIES, and the header comment says so and not inventing
-// a citation. The load-bearing one is test_stream_output_is_chunk_size_independent: the streamer
-// resumes mid-fragment. Thus the same fragment set must produce byte-identical output whether it is
-// drained one octet at a time or in one buffer larger than the whole page. A resume that loses or
-// repeats an octet is invisible at any single buffer size and corrupts the page at every other.
+// No standard governs "serve the shell or serve the file". RFC 3986 sec 3.3 defines a path as
+// segments with "/" between them. Thus only the LAST segment can carry a filename. Apart from that,
+// these expectations are PROPERTIES, and this comment says so and gives no false citation.
+//
+// The main one is test_stream_output_is_chunk_size_independent. The streamer resumes mid-fragment.
+// Thus the same fragment set must give byte-identical output for each drain size. The sizes go from
+// one octet at a time to one buffer larger than the whole page. A resume that loses or repeats an octet shows at
+// no single buffer size, and it corrupts the page at each other size.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -29,7 +30,7 @@ void tearDown(void)
 
 // --- extension detection (RFC 3986 sec 3.3: path = *( "/" segment )) -----------------------------
 
-// The dot must be in the last segment, after its first octet, with at least one octet following it.
+// The dot must be in the last segment, after its first octet, with at least one octet after it.
 void test_extension_lives_in_the_last_segment(void)
 {
     static const char *const HAS[] = {
@@ -64,7 +65,7 @@ void test_extension_lives_in_the_last_segment(void)
 
 // --- the routing decision -------------------------------------------------------------------------
 
-// "/" and "" are the app entry point. Thus they serve the shell and not looking for a file.
+// "/" and "" are the app entry point. Thus they serve the shell, and the router looks for no file.
 void test_root_serves_the_shell(void)
 {
     SpaRouterV.route_args.path = "/";
@@ -81,8 +82,8 @@ void test_root_serves_the_shell(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
 }
 
-// The API prefix is tested before the extension rule. Thus an endpoint that happens to end in a dotted
-// segment still reaches its handler instead of being looked up on the filesystem.
+// The router tests the API prefix before the extension rule. Thus an endpoint that ends in a dotted
+// segment still reaches its handler, and the router does not look for it on the filesystem.
 void test_api_prefix_passes_through(void)
 {
     SpaRouterV.route_args.path = "/api/state";
@@ -133,6 +134,22 @@ void test_client_routes_get_the_shell_and_assets_get_the_file(void)
     SpaRouterV.route_args.api_prefix = "/api/";
     SpaRouter.route(spa_router_work);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_FILE, SpaRouterV.action);
+    // A path without its leading slash routes by its extension too.
+    SpaRouterV.route_args.path = "app.js";
+    SpaRouterV.route_args.api_prefix = "/api/";
+    SpaRouter.route(spa_router_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_FILE, SpaRouterV.action);
+}
+
+// A stream begin with no stream to set up does nothing.
+void test_a_stream_begin_without_a_stream_does_nothing(void)
+{
+    SpaRouterV.ui_stream_begin_args.s = NULL;
+    SpaRouterV.ui_stream_begin_args.frags = NULL;
+    SpaRouterV.ui_stream_begin_args.count = 0u;
+    SpaRouterV.ui_stream_begin_args.ctx = NULL;
+    SpaRouter.ui_stream_begin(spa_router_work);
+    TEST_ASSERT_NULL(SpaRouterV.ui_stream_begin_args.s);
 }
 
 // --- the fallback HMI -----------------------------------------------------------------------------
@@ -154,8 +171,8 @@ void test_route_ex_matches_plain_route_when_healthy(void)
     static const char *const PATHS[] = {"/", "/dashboard", "/app.js", "/api/state", "/devices/42"};
     for (size_t i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++)
     {
-        // The plain decision is captured before the extended one runs: both report through
-        // SpaRouter.action. Thus comparing them in one expression would compare the second with itself.
+        // The case keeps the plain decision before the extended one runs: both report through
+        // SpaRouter.action. Thus one expression of both compares the second with itself.
         SpaRouterV.route_args.path = PATHS[i];
         SpaRouterV.route_args.api_prefix = "/api/";
         SpaRouter.route(spa_router_work);
@@ -172,8 +189,8 @@ void test_route_ex_matches_plain_route_when_healthy(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action);
 }
 
-// Each of the three conditions on its own turns a shell decision into the no-JS control page, and
-// none of them touches the asset or API decisions.
+// Each of the three conditions on its own turns a shell decision into the no-JS control page. No
+// condition changes the asset or API decisions.
 void test_only_the_shell_decision_degrades(void)
 {
     protocore_spa_ctx no_shell = healthy();
@@ -238,8 +255,8 @@ static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx,
     SpaRouter.ui_stream_begin(spa_router_work);
     for (;;)
     {
-        // The done test is read into a local and not sitting in the loop condition: the
-        // condition is re-evaluated every iteration, and the namespace reports through one member.
+        // The done test goes into a local and not into the loop condition. The loop evaluates its
+        // condition again on each pass, and the namespace reports through one member.
         SpaRouterV.ui_stream_done_args.s = &s;
         SpaRouter.ui_stream_done(spa_router_work);
         const embed_bool done = SpaRouterV.ok;
@@ -285,8 +302,8 @@ void test_stream_output_is_chunk_size_independent(void)
     }
 }
 
-// A predicate runs when the stream reaches its fragment, not once at begin(). Thus state that changes
-// mid-render is reflected by the fragments after the change.
+// A predicate runs when the stream reaches its fragment, and not once at begin(). Thus the fragments
+// after a change of state mid-render show that change.
 void test_predicates_run_as_the_stream_reaches_them(void)
 {
     static int flag;
@@ -300,7 +317,7 @@ void test_predicates_run_as_the_stream_reaches_them(void)
     TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, &flag, 64, off, sizeof(off)));
     TEST_ASSERT_EQUAL_STRING("AAAA", off);
 
-    // Emit the first fragment, flip the flag, then continue: the second fragment is now included.
+    // Emit the first fragment, flip the flag, then continue: the stream now includes the second fragment.
     protocore_ui_stream s;
     char buf[64];
     flag = 0;
@@ -379,7 +396,8 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     TEST_ASSERT_TRUE(SpaRouterV.ok);
 }
 
-// A fragment whose html pointer is null is skipped like a false predicate and not dereferenced.
+// The stream skips a fragment whose html pointer is null, as for a false predicate, and does not
+// dereference it.
 void test_null_fragment_body_is_skipped(void)
 {
     static const protocore_ui_fragment FRAGS[] = {

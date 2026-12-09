@@ -67,7 +67,9 @@ void protocore_espnow_encode(const uint8_t *work)
     uint8_t *out = EspnowV.encode_args.out;
     size_t cap = EspnowV.encode_args.cap;
 
-    if (!out || len > PROTOCORE_ESPNOW_MAX_PAYLOAD || cap < len + PROTOCORE_ESPNOW_HDR)
+    // A payload length without a payload has no octets to copy. Thus the call refuses it, and the frame carries no
+    // octets that the call did not write.
+    if (!out || (len && !payload) || len > PROTOCORE_ESPNOW_MAX_PAYLOAD || cap < len + PROTOCORE_ESPNOW_HDR)
     {
         EspnowV.n = 0;
         return;
@@ -75,7 +77,7 @@ void protocore_espnow_encode(const uint8_t *work)
     out[0] = PROTOCORE_ESPNOW_MAGIC;
     out[1] = type;
     out[2] = (uint8_t)len;
-    if (len && payload)
+    if (len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + PROTOCORE_ESPNOW_HDR, .src = payload, .bytes = len);
     }
@@ -97,7 +99,7 @@ void protocore_espnow_decode(const uint8_t *work)
         return;
     }
     size_t declared = buf[2];
-    if (declared + PROTOCORE_ESPNOW_HDR != len) // length must match exactly (no trailing/short)
+    if (declared + PROTOCORE_ESPNOW_HDR != len) // length must match exactly (no extra octets and no short frame)
     {
         EspnowV.ok = EMBED_FALSE;
         return;
@@ -126,9 +128,9 @@ typedef struct
     embed_bool used;
 } Peer;
 
-// All ESP-NOW runtime state, owned by one instance (internal linkage): the peer registry
-// (host + radio) plus the radio binding's recv callback and channel, grouped so it is one
-// named owner, unreachable from any other translation unit.
+// All ESP-NOW runtime state, in one instance with internal linkage. It holds the peer registry
+// (host + radio), and the recv callback and channel of the radio binding. Thus it is one named
+// owner, and no other translation unit reaches it.
 typedef struct
 {
     Peer peers[PROTOCORE_ESPNOW_MAX_PEERS];

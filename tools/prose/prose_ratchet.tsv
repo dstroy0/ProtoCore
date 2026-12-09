@@ -528,7 +528,6 @@ src/services/net/http_client/http_client.h	11
 src/services/net/smtp/smtp.h	19
 src/services/net/snmp/snmp_agent/snmp_agent.c	30
 src/services/net/snmp/snmp_agent/snmp_agent.h	24
-src/services/net/snmp/snmp_ber/snmp_ber.c	6
 src/services/net/snmp/snmp_crypto/snmp_crypto.c	6
 src/services/net/snmp/snmp_crypto/snmp_crypto.h	6
 src/services/net/snmp/snmp_notify/snmp_notify.c	5
@@ -547,7 +546,6 @@ src/services/opcua/opcua_client/opcua_client.h	6
 src/services/radio/ble_gatt/ble_gatt.h	5
 src/services/radio/cc1101/cc1101.h	7
 src/services/radio/enocean/enocean.h	6
-src/services/radio/espnow/espnow.c	2
 src/services/radio/espnow/espnow.h	7
 src/services/radio/lora/lora.c	2
 src/services/radio/lora/lora.h	7
@@ -1270,7 +1268,6 @@ test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
 test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	17
-test/unit/src/server/web/spa_router/test_spa_router/test_spa_router.c	23
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	22
 test/unit/src/services/energy/goose/test_goose/test_goose.c	14
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
@@ -1314,12 +1311,10 @@ test/unit/src/services/machine_tool/focas/test_focas/test_focas.c	12
 test/unit/src/services/machine_tool/lsv2/test_lsv2/test_lsv2.c	8
 test/unit/src/services/net/flow_export/test_flow_export/test_flow_export.c	16
 test/unit/src/services/net/smtp/test_smtp/test_smtp.c	2
-test/unit/src/services/net/snmp/test_snmp_ber/test_snmp_ber.c	19
 test/unit/src/services/net/snmp/test_snmp_trap/test_snmp_trap.c	20
 test/unit/src/services/net/webhook/test_webhook/test_webhook.c	18
 test/unit/src/services/net/ws_client/test_ws_client/test_ws_client.c	20
 test/unit/src/services/radio/ble_gatt/test_ble_gatt/test_ble_gatt.c	17
-test/unit/src/services/radio/espnow/test_espnow/test_espnow.c	19
 test/unit/src/services/radio/radio_sniff/test_radio_sniff/test_radio_sniff.c	15
 test/unit/src/services/radio/sigfox/test_sigfox/test_sigfox.c	13
 test/unit/src/services/radio/wisun/test_wisun/test_wisun.c	15

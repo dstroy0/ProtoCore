@@ -4,17 +4,17 @@
 // Host tests for the ESP-NOW envelope codec and peer registry
 // (services/radio/espnow/espnow.h).
 //
-// No published standard governs this envelope: ESP-NOW is Espressif's own connectionless
-// peer-to-peer protocol, and the three-octet magic / type / length header on top of it is this
-// library's. The expectations here are therefore PROPERTIES, not spec vectors, with one exception:
-// Espressif publishes the v1 ESP-NOW payload limit as 250 octets (ESP_NOW_MAX_DATA_LEN), because an
-// IEEE 802.11 vendor-specific element's Length field is one octet, and
-// test_payload_cap_is_the_radio_limit_less_the_header checks the module's cap is that limit less
-// the header and not a number of its own.
+// No published standard governs this envelope. ESP-NOW is Espressif's own connectionless
+// peer-to-peer protocol, and the three-octet magic / type / length header on it is this library's.
+// Thus the expectations here are PROPERTIES and not spec vectors, with one exception. Espressif
+// publishes the v1 ESP-NOW payload limit as 250 octets (ESP_NOW_MAX_DATA_LEN). The reason is the
+// Length field of an IEEE 802.11 vendor-specific element, which is one octet. The case
+// test_payload_cap_is_the_radio_limit_less_the_header checks that the cap of the module is that
+// limit less the header, and not a number of its own.
 //
-// test_decode_requires_the_declared_length_exactly is the load-bearing property: the envelope
-// exists so a receiver can reject a truncated frame, and a decoder that accepted a short or padded
-// one would hand the application a payload whose length it never verified.
+// test_decode_requires_the_declared_length_exactly is the main property. The envelope lets a
+// receiver reject a truncated frame. A decoder that accepts a short or padded one gives the
+// application a payload whose length it never verified.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/radio/espnow/espnow.h"
@@ -58,8 +58,8 @@ void test_envelope_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, out[2]);
 }
 
-// Encode then decode returns the type, the length and the payload octets unchanged, and the
-// payload points into the caller's own buffer and not a copy.
+// Encode then decode returns the type, the length and the payload octets unchanged. The payload
+// points into the caller's own buffer and not into a copy.
 void test_encode_decode_round_trip(void)
 {
     static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -153,8 +153,8 @@ void test_decode_requires_the_declared_length_exactly(void)
     TEST_ASSERT_FALSE(EspnowV.ok);
 }
 
-// A frame that does not start with the magic octet is not this envelope. Thus it is refused rather
-// than reinterpreted.
+// A frame that does not start with the magic octet is not this envelope. Thus the decoder refuses
+// it, and does not read it as a different frame.
 void test_decode_requires_the_magic_octet(void)
 {
     static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
@@ -254,8 +254,8 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
     TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
 }
 
-// A frame is written whole or not at all: a region that cannot hold header plus payload yields
-// nothing and not a truncated envelope whose declared length would then be a lie.
+// The encoder writes a frame whole or not at all. A region that cannot hold header plus payload
+// gets nothing, and not a truncated envelope with a false length.
 void test_encode_fails_closed(void)
 {
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
@@ -281,10 +281,25 @@ void test_encode_fails_closed(void)
     EspnowV.encode_args.cap = 7;
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(7, EspnowV.n);
+    // A payload length without a payload is a refusal. The frame then holds no octets that the call did not write.
+    EspnowV.encode_args.payload = NULL;
+    Espnow.encode(protocore_espnow_span());
+    TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
 }
 
-// The registry answers membership, takes the same address twice without growing, and gives it back
-// on a remove.
+// A membership test or a remove with no address finds nothing.
+void test_a_peer_call_without_an_address_finds_nothing(void)
+{
+    EspnowV.peer_has_args.mac = NULL;
+    Espnow.peer_has(protocore_espnow_span());
+    TEST_ASSERT_FALSE(EspnowV.ok);
+    EspnowV.peer_remove_args.mac = NULL;
+    Espnow.peer_remove(protocore_espnow_span());
+    TEST_ASSERT_FALSE(EspnowV.ok);
+}
+
+// The registry answers membership, and takes the same address twice with no growth. It gives the
+// address back on a remove.
 void test_peer_registry_membership(void)
 {
     static const uint8_t A[6] = {0x24, 0x6F, 0x28, 0x01, 0x02, 0x03};
@@ -343,8 +358,8 @@ void test_peer_registry_membership(void)
     TEST_ASSERT_FALSE(EspnowV.ok);
 }
 
-// The table is fixed at build time and has no heap behind it. So it refuses one past its size and
-// a freed slot is reusable.
+// The build fixes the size of the table, and the table has no heap behind it. Thus it refuses one
+// past its size, and a freed entry takes a new address.
 void test_peer_registry_is_bounded(void)
 {
     uint8_t mac[6] = {0x02, 0, 0, 0, 0, 0};
@@ -370,7 +385,7 @@ void test_peer_registry_is_bounded(void)
     mac[5] = (uint8_t)PROTOCORE_ESPNOW_MAX_PEERS;
     EspnowV.peer_add_args.mac = mac;
     Espnow.peer_add(protocore_espnow_span());
-    TEST_ASSERT_TRUE(EspnowV.ok); // the freed slot takes it
+    TEST_ASSERT_TRUE(EspnowV.ok); // the freed entry takes it
 
     EspnowV.peer_add_args.mac = NULL;
     Espnow.peer_add(protocore_espnow_span());
@@ -386,9 +401,9 @@ void test_broadcast_address_is_all_ones(void)
     }
 }
 
-// This build has no radio. Thus nothing is ever transmitted: the two send calls answer no rather
-// than pretending a frame went out, and bring-up answers no as well. Adding a peer still reaches
-// the registry, which is the half that has no radio under it.
+// This build has no radio. Thus the module never transmits. The two send calls answer no, and do
+// not claim that a frame went out. Bring-up answers no as well. A peer add still reaches the
+// registry, and the registry has no radio under it.
 void test_radio_binding_reports_no_radio(void)
 {
     static const uint8_t MAC[6] = {0x24, 0x6F, 0x28, 0x11, 0x22, 0x33};

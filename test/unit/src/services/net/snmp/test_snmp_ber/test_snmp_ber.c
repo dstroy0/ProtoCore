@@ -3,15 +3,16 @@
 //
 // Host tests for the SNMP ASN.1 BER codec (services/net/snmp/snmp_ber.h).
 //
-// test_x690_object_identifier_first_subidentifier is the load-bearing case. ITU-T X.690 clause 8.19
-// folds the first two subidentifiers of an OBJECT IDENTIFIER into one value, 40*arc0 + arc1, and
-// then encodes that value in base 128 like any other - so it can span several octets. An encoder
-// that emits arc0 and arc1 separately, or that assumes the folded value fits one octet, produces
-// OIDs that look right for 1.3.6.1.* and are wrong for everything else, and every managed object
-// name this library sends is an OID.
+// test_x690_object_identifier_first_subidentifier is the main case. ITU-T X.690 clause 8.19 folds
+// the first two subidentifiers of an OBJECT IDENTIFIER into one value, 40*arc0 + arc1. It then
+// encodes that value in base 128 like any other. Thus the value can span several octets.
 //
-// The remaining expected octets are derived here from the definitions X.690 and RFC 3417 state,
-// with the derivation written beside each vector.
+// An encoder can emit arc0 and arc1 separately, or put the folded value in one octet. Its OIDs then look right
+// for 1.3.6.1.* and are wrong for all others. Each managed object name that this library sends is an
+// OID.
+//
+// The other expected octets come from the definitions of X.690 and RFC 3417, with the derivation
+// beside each vector.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
@@ -147,7 +148,7 @@ void test_x690_integer_minimal_octets(void)
     // -128 = 0x80 in two's complement, one octet.
     static const uint8_t VM128[] = {0x02, 0x01, 0x80};
     check_integer(-128, VM128, sizeof(VM128), "-128");
-    // -256 = 0xFF00: dropping the 0xFF would leave 0x00, which reads as +0.
+    // -256 = 0xFF00: without the 0xFF, the 0x00 reads as +0.
     static const uint8_t VM256[] = {0x02, 0x02, 0xFF, 0x00};
     check_integer(-256, VM256, sizeof(VM256), "-256");
 }
@@ -225,9 +226,9 @@ void test_x690_multi_octet_subidentifier(void)
 }
 
 // RFC 2578 sec 7.1.6 through 7.1.8: Counter32, Gauge32 and TimeTicks are [APPLICATION 1], [2] and
-// [3] IMPLICIT INTEGER (0..4294967295). Thus the identifier octet is 0x40|n and the value is the
-// X.690 8.3 INTEGER encoding of a non-negative number - a 0x00 octet in front when the top bit is
-// set, or the value would read as negative.
+// [3] IMPLICIT INTEGER (0..4294967295). Thus the identifier octet is 0x40|n. The value is the X.690
+// 8.3 INTEGER encoding of a non-negative number. A top bit of 1 takes a 0x00 octet in front.
+// Otherwise the value reads as negative.
 void test_rfc2578_application_types_stay_non_negative(void)
 {
     uint8_t buf[16];
@@ -354,8 +355,8 @@ void test_rfc3417_definite_long_sequence(void)
     TEST_ASSERT_EQUAL_MEMORY("public", g_dec.buf + g_dec.pos, 6);
 }
 
-// Octets already encoded elsewhere append with no header of their own. Thus a PDU built in one
-// buffer can be framed by a message built in another.
+// Octets already encoded elsewhere append with no header of their own. Thus a message built in one
+// buffer can frame a PDU built in another.
 void test_put_raw_appends_verbatim(void)
 {
     static const uint8_t PRE[] = {0x02, 0x01, 0x07};
@@ -379,8 +380,8 @@ void test_rfc3417_indefinite_length_is_refused(void)
     TEST_ASSERT_FALSE(g_dec.ok);
 }
 
-// A length that names more octets than the buffer holds is refused and not read through, in
-// every shape the long form can take it.
+// The decoder refuses a length that names more octets than the buffer holds, and does not read
+// through it. This holds for each shape of the long form.
 void test_decoder_refuses_a_length_past_the_buffer(void)
 {
     // short form: claims 10 content octets, 2 present
@@ -393,7 +394,7 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
     dec_open(COUNT, sizeof(COUNT));
     TEST_ASSERT_FALSE(read_header());
 
-    // long form wider than the four octets a size_t length is read into
+    // long form wider than the four octets of a size_t length
     static const uint8_t WIDE[] = {0x04, 0x85, 0x01, 0x00, 0x00, 0x00, 0x00};
     dec_open(WIDE, sizeof(WIDE));
     TEST_ASSERT_FALSE(read_header());
@@ -403,8 +404,8 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
     dec_open(CONTENT, sizeof(CONTENT));
     TEST_ASSERT_FALSE(read_header());
 
-    // the widest four-octet length: pos + len wraps on a 32-bit size_t. Thus the check is written
-    // against the octets remaining instead
+    // the widest four-octet length: pos + len wraps on a 32-bit size_t. Thus the check compares
+    // against the octets left
     static const uint8_t MAXU32[] = {0x04, 0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0xAA};
     dec_open(MAXU32, sizeof(MAXU32));
     TEST_ASSERT_FALSE(read_header());
@@ -429,8 +430,8 @@ void test_read_integer_refuses_malformed(void)
     TEST_ASSERT_FALSE(read_integer());
 }
 
-// X.690 8.3.3: the value is two's complement. Thus the first content octet's high bit is the sign
-// and the rest of the word is filled from it.
+// X.690 8.3.3: the value is two's complement. Thus the high bit of the first content octet is the
+// sign, and the decoder fills the rest of the word from it.
 void test_read_integer_sign_extends(void)
 {
     static const uint8_t M1[] = {0x02, 0x01, 0xFF};
@@ -450,8 +451,8 @@ void test_read_integer_sign_extends(void)
     TEST_ASSERT_EQUAL_INT(128, SnmpBerV.ival);
 }
 
-// The encoder reports the buffer it was given is full and not writing past it, and refuses a
-// buffer it cannot use at all.
+// The encoder reports a full buffer, and does not write past it. It also refuses a buffer that it
+// cannot use at all.
 void test_encoder_fails_closed(void)
 {
     uint8_t small[3];
@@ -473,7 +474,7 @@ void test_encoder_fails_closed(void)
 }
 
 // X.690 8.19.4 needs both of the first two subidentifiers to form one octet group. Thus fewer than
-// two arcs has no encoding. An OID longer than the module's own scratch is refused too.
+// two arcs has no encoding. The encoder also refuses an OID longer than the module's own scratch.
 void test_put_oid_bounds(void)
 {
     uint8_t buf[256];
@@ -492,8 +493,8 @@ void test_put_oid_bounds(void)
     TEST_ASSERT_FALSE(g_enc.ok);
 }
 
-// read_oid refuses a TLV that is not an OBJECT IDENTIFIER, an array too small for the two arcs the
-// first subidentifier always yields, and one too small for the arcs that follow.
+// read_oid refuses a TLV that is not an OBJECT IDENTIFIER. It also refuses an array too small for
+// the two arcs of the first subidentifier, and one too small for the arcs after them.
 void test_read_oid_bounds(void)
 {
     uint32_t arcs[8];
@@ -529,6 +530,11 @@ void test_skip_bounds(void)
 
     dec_open(NULL, 0);
     TEST_ASSERT_FALSE(skip(0));
+
+    // The cursor belongs to the caller. A cursor past the end of its buffer refuses each skip.
+    dec_open(DATA, sizeof(DATA));
+    g_dec.pos = sizeof(DATA) + 1u;
+    TEST_ASSERT_FALSE(skip(0));
 }
 
 // A decoder that has already failed stays failed and leaves its cursor where it was.
@@ -541,7 +547,7 @@ void test_failed_decoder_stays_failed(void)
 }
 
 // The reserved length field is two octets. Thus a constructed type holding more than 65535 octets
-// has no encoding here and the close reports it and not back-patching a truncated length.
+// has no encoding here. The close reports it, and does not patch a truncated length into place.
 static uint8_t g_filler[0x10000];
 static uint8_t g_wide[0x10010];
 void test_seq_end_refuses_over_65535_octets(void)
