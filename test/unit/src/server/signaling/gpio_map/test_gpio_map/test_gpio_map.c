@@ -863,7 +863,15 @@ void test_an_incomplete_set_request_is_refused(void)
     uint8_t level = 0xAA;
 
     static const char *const BAD[] = {
-        "", "pin=2", "level=1", "pin=&level=1", "pin=2&level=", "pin=x&level=1", "pin=2&level=x", "pin2&level=1",
+        "",
+        "pin=2",
+        "level=1",
+        "pin=&level=1",
+        "pin=2&level=",
+        "pin=x&level=1",
+        "pin=2&level=x",
+        "pin2&level=1",
+        "level=1&pin", // A name at the end of the body, with no room for its '='.
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {

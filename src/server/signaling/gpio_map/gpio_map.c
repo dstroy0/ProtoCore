@@ -24,8 +24,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The wire name for a direction. Thus the serializer names one without going through the handle it is
-// itself being called on.
+// The wire name for a direction. Thus the serializer names one, and does not call back through its own
+// handle.
 static const char *dir_name_of(protocore_gpio_dir dir)
 {
     switch (dir)
@@ -50,8 +50,8 @@ void protocore_gpio_map_dir_name(const uint8_t *work)
 }
 
 // The document is three frames: the object that opens the array, one object per pin, and the
-// close. The separating comma is the pin frame's first field so a pin is one append either way.
-// The item index selects it; !!i is 0 or 1. Thus the separator is a load and not a branch.
+// close. The comma between pins is the first field of the pin frame. Thus each pin is one append.
+// The item index selects it, and !!i is 0 or 1. Thus the separator is a table read with no test.
 static const char *const PROTOCORE_JSON_SEP[2] = {"", ","};
 
 static const mmgr_field GPIO_OPEN[] = {{MMGR_FK_LIT, 0, 9, "{\"pins\":["}, MMGR_END};
@@ -107,7 +107,7 @@ void protocore_gpio_map_json(const uint8_t *work)
             return;
         }
     }
-    // A document always carries its two braces. Thus nothing written is the close not fitting.
+    // A document always carries its two braces. Thus a write of 0 means that the close does not fit.
     const int32_t written = (int32_t)EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = GPIO_CLOSE,
                                                 .vals = NULL, .nvals = 0);
     GpioMapV.n = (written == 0) ? -1 : written;
@@ -117,25 +117,35 @@ void protocore_gpio_map_json(const uint8_t *work)
 // false if the field is absent or has no digits.
 static embed_bool form_field_uint(const char *body, size_t len, const char *name, unsigned *out)
 {
-    size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1);
-    for (size_t i = 0; i + nlen + 1 <= len; i++)
+    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1);
+    size_t from = 0;
+    while (from + nlen < len)
     {
-        embed_bool at_field = (i == 0) || body[i - 1] == '&';
-        if (!at_field || EMBED_CALL(memor.cmp, MemoriaCfg, .src = body + i, .other = name, .bytes = nlen) != 0 ||
-            body[i + nlen] != '=')
+        const char *const hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body + from, .cap = len - from,
+                                           .other = name, .other_cap = nlen, .other_len = nlen);
+        if (!hit)
+        {
+            return EMBED_FALSE;
+        }
+        const size_t i = (size_t)(hit - body); // Explicit cast: hit is inside body, thus the difference is not negative
+        from = i + 1u;
+        if (i + nlen >= len || (i != 0 && body[i - 1] != '&') || body[i + nlen] != '=')
         {
             continue;
         }
-        size_t j = i + nlen + 1;
-        if (j >= len || body[j] < '0' || body[j] > '9')
+        const size_t j = i + nlen + 1;
+        const size_t run =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = body + j, .cap = len - j, .other = "0123456789");
+        if (run == 0u)
         {
             return EMBED_FALSE;
         }
         unsigned v = 0;
-        for (; j < len && body[j] >= '0' && body[j] <= '9'; j++)
+        // Each digit is a step of the decimal value. Thus this loop reads one byte per step.
+        for (size_t k = j; k < j + run; k++)
         {
-            const unsigned d = (unsigned)(body[j] - '0');
-            // The bound is checked before the multiply. Thus the accumulator never wraps.
+            const unsigned d = (unsigned)(body[k] - '0');
+            // The test of the bound comes before the multiply. Thus the accumulator never wraps.
             const unsigned uint_max = (unsigned)-1;
             if (v > (uint_max - d) / 10u)
             {
@@ -253,7 +263,7 @@ void protocore_gpio_map_sample(const uint8_t *work)
     }
 }
 
-// level indexes this; !!level is 0 or 1. Thus the selection is a load and not a branch.
+// level indexes this, and !!level is 0 or 1. Thus the selection is a table read with no test.
 static const uint8_t PROTOCORE_GPIO_LEVEL[2] = {PROTOCORE_GPIO_LOW, PROTOCORE_GPIO_HIGH};
 
 void protocore_gpio_map_write(const uint8_t *work)
@@ -299,10 +309,11 @@ void protocore_gpio_map_write(const uint8_t *work)
 
 #endif // PROTOCORE_HAS_GPIO
 
-// The route installer lives in gpio_map_routes.c, the arm that has an HTTP surface to install on;
-// it is bound here so the whole surface is one initializer and not a runtime install. Weak. Thus
-// the pin core links on its own - the serializer and the parser are host-tested without the server,
-// and gpio_map_routes.c overrides this the moment it is in the build.
+// The route installer is gpio_map_routes.c, in the gpio_map_routes directory beside this one. It is the arm with
+// an HTTP surface. The table binds it here. Thus the whole surface is one initializer and not a runtime install.
+//
+// This stub is weak. Thus the pin core links on its own, and the host tests cover the serializer and the parser
+// without the server. The route file overrides this stub in each build that has it.
 __attribute__((weak)) void protocore_gpio_map_begin(const uint8_t *work)
 {
     (void)work;

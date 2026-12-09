@@ -3,15 +3,15 @@
 //
 // Host tests for the SDI-12 sensor-bus codec (server/peripherals/sdi12/sdi12.h).
 //
-// Expected values come from the SDI-12 specification: Table 5 for the command / response set,
-// Table 7 for the aI! identification field widths, Tables 9 / 10 for the aM! atttn and aC! atttnn
-// timing responses, Table 11 for the data-value form, and section 4.4.12 for the CRC-16 and its
+// Expected values come from the SDI-12 specification. Table 5 gives the command / response set, and
+// Table 7 gives the aI! identification field widths. Tables 9 / 10 give the aM! atttn and aC! atttnn
+// timing responses, and Table 11 gives the data-value form. Section 4.4.12 gives the CRC-16 and its
 // three-character ASCII encoding.
 //
-// test_spec_crc_vectors is the load-bearing case. Section 4.4.12.3 prints five complete
-// data-plus-CRC responses, and section 4.4.8.1 a sixth. Thus the CRC is checked against octets the
-// standard itself publishes and not against this implementation's own output. The catalogued
-// CRC-16/ARC check value for "123456789" is asserted beside them as an independent second anchor.
+// test_spec_crc_vectors is the main case. Section 4.4.12.3 prints five complete data-plus-CRC
+// responses, and section 4.4.8.1 a sixth. Thus the case checks the CRC against octets that the
+// standard publishes, and not against the output of this implementation. A second case checks the
+// CRC-16/ARC check value for "123456789" from the CRC catalog, as an independent second anchor.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -50,7 +50,7 @@ void test_spec_crc_vectors(void)
 
         // and the encoder reproduces those same three octets from the data before them
         char enc[SDI12_CRC_CHARS];
-        // The checksum is captured before the encode: both report through the one namespace.
+        // The case keeps the checksum before the encode: both report through the one namespace.
         Sdi12V.crc16_args.data = (const uint8_t *)CASES[i];
         Sdi12V.crc16_args.len = n - SDI12_CRC_CHARS;
         Sdi12.crc16(sdi12_work);
@@ -62,12 +62,15 @@ void test_spec_crc_vectors(void)
     }
 }
 
-// Section 4.4.12.1 defines the CRC as initial value zero, reflected, polynomial 0xA001 - which is
-// the catalogued CRC-16/ARC. Its published check value is the CRC of the nine octets "123456789",
-// 0xBB3D. Encoded per 4.4.12.2 that is
+// Section 4.4.12.1 defines the CRC as initial value zero, reflected, polynomial 0xA001. That is
+// CRC-16/ARC in the CRC catalog. Its published check value is the CRC of the nine octets "123456789",
+// 0xBB3D. The encoding of 4.4.12.2 gives:
+//
+// ```
 //   1st = 0x40 | (0xBB3D >> 12)         = 0x40 | 0x0B = 0x4B = 'K'
 //   2nd = 0x40 | ((0xBB3D >> 6) & 0x3F) = 0x40 | 0x2C = 0x6C = 'l'
 //   3rd = 0x40 | (0xBB3D & 0x3F)        = 0x40 | 0x3D = 0x7D = '}'
+// ```
 void test_crc16_arc_check_value(void)
 {
     static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
@@ -88,7 +91,7 @@ void test_crc16_arc_check_value(void)
 }
 
 // Section 4.4.12.2 ORs 0x40 into three six-bit-or-less fields. Thus every octet lands in 0x40..0x7F -
-// printable ASCII, which is what lets the CRC ride the same 7-bit line as the data.
+// printable ASCII. Thus the CRC goes on the same 7-bit line as the data.
 void test_crc_encoding_is_always_printable(void)
 {
     static const uint16_t CRCS[5] = {0x0000, 0xFFFF, 0xBB3D, 0x8000, 0x0FFF};
@@ -224,8 +227,8 @@ void test_spec_command_set(void)
     TEST_ASSERT_EQUAL_STRING("?!", buf);
 }
 
-// Table 5 again: the indexed families aD0!..aD9!, aM1!..aM9!, aC1!..aC9! and aR0!..aR9!, each with
-// the CRC-requesting spelling that inserts a 'C' after the command letter.
+// Table 5 again: the indexed families aD0!..aD9!, aM1!..aM9!, aC1!..aC9! and aR0!..aR9!. Each has a
+// form that requests a CRC, with a 'C' after the command letter.
 void test_spec_indexed_commands(void)
 {
     char buf[16];
@@ -383,7 +386,7 @@ void test_spec_measurement_responses(void)
 }
 
 // Table 10: the aC! response is atttnn - the same ttt, but a two-digit value count, which section
-// 4.4.7 caps at 20. A parser that reads only one digit would report 2 values where 20 were made.
+// 4.4.7 caps at 20. A parser that reads only one digit reports 2 values where the sensor made 20.
 void test_spec_concurrent_response_has_two_count_digits(void)
 {
     char addr = 0;
@@ -412,8 +415,8 @@ void test_spec_concurrent_response_has_two_count_digits(void)
     TEST_ASSERT_EQUAL_UINT8(1, n);
 }
 
-// The three outputs are each optional, and a malformed timing response is refused and not
-// half-decoded into a wait the recorder would then honor.
+// The three outputs are each optional. The parse refuses a malformed timing response. It does not
+// decode half of it into a wait that the recorder then honors.
 void test_measurement_response_edges(void)
 {
     char addr = 0;
@@ -458,8 +461,8 @@ void test_measurement_response_edges(void)
 }
 
 // Table 11: a value is pd.d - a polarity sign, digits, an optional decimal point, digits. The sign
-// is what separates one value from the next. Thus a run of them needs no other delimiter. The
-// responses below are printed in sections 4.4.8.2 and 4.4.8.4.
+// separates one value from the next. Thus a run of them needs no other delimiter. Sections 4.4.8.2
+// and 4.4.8.4 print the responses below.
 void test_spec_data_responses(void)
 {
     float v[8];
@@ -534,7 +537,7 @@ void test_values_ignore_the_appended_crc(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.414f, v[2]);
 }
 
-// A caller's array is never overrun, and the response need not be terminated.
+// The parse never overruns the array of the caller, and the response needs no terminator.
 void test_values_are_bounded(void)
 {
     float v[8];
@@ -600,10 +603,29 @@ void test_values_are_bounded(void)
     TEST_ASSERT_TRUE(Sdi12V.ok);
     TEST_ASSERT_EQUAL_size_t(1, n);
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
+
+    // A plus sign with no digits is not a value either. A bare LF also ends the values.
+    Sdi12V.parse_values_args.resp = "0+X+2.5\n+9";
+    Sdi12V.parse_values_args.len = 10;
+    Sdi12.parse_values(sdi12_work);
+    TEST_ASSERT_TRUE(Sdi12V.ok);
+    TEST_ASSERT_EQUAL_size_t(1, n);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 2.5f, v[0]);
+
+    // A measure response with no CR LF ends at its length.
+    uint8_t count = 0u;
+    Sdi12V.parse_measure_args.resp = "00122";
+    Sdi12V.parse_measure_args.len = 5;
+    Sdi12V.parse_measure_args.addr = NULL;
+    Sdi12V.parse_measure_args.ready_sec = NULL;
+    Sdi12V.parse_measure_args.num_values = &count;
+    Sdi12.parse_measure(sdi12_work);
+    TEST_ASSERT_TRUE(Sdi12V.ok);
+    TEST_ASSERT_EQUAL_UINT8(2u, count);
 }
 
 // Table 7: the aI! response is a | ll | cccccccc | mmmmmm | vvv | optional. Thus the fixed part is
-// 1 + 2 + 8 + 6 + 3 = 20 octets and each field is read at its own offset. The spec's own example of
+// 1 + 2 + 8 + 6 + 3 = 20 octets, and the parse reads each field at its own offset. The spec's own example of
 // the version encoding is "version 1.3 is encoded as 13".
 void test_spec_identify_field_widths(void)
 {
@@ -635,7 +657,7 @@ void test_spec_identify_field_widths(void)
     TEST_ASSERT_EQUAL_STRING("MODEL9", id.model);
     TEST_ASSERT_EQUAL_STRING("2.5", id.sensor_version);
 
-    // one octet short of the fixed part is refused and not filled from past the buffer
+    // the parse refuses one octet short of the fixed part, and reads nothing past the buffer
     Sdi12V.parse_identify_args.resp = resp;
     Sdi12V.parse_identify_args.len = 19;
     Sdi12V.parse_identify_args.out = &id;
@@ -653,8 +675,8 @@ void test_spec_identify_field_widths(void)
     TEST_ASSERT_FALSE(Sdi12V.ok);
 }
 
-// A command is written whole and NUL-terminated, or not at all: half a command on a 1200-baud line
-// is a different command.
+// The build writes a command whole and NUL-terminated, or not at all. Half a command on a 1200-baud
+// line is a different command.
 void test_build_refuses_a_short_buffer(void)
 {
     char buf[16];

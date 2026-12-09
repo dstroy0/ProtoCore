@@ -162,8 +162,10 @@ void test_malformed_cidr_text_is_refused(void)
         "10.0.0.0/-1",
         "999.0.0.0/8", // not an address
         "not-an-address",
-        "2001:db8::/129", // over the v6 width
-        "1::2::3/64",     // two zero runs
+        "2001:db8::/129",                                      // over the v6 width
+        "1::2::3/64",                                          // two zero runs
+        "0000:0000:0000:0000:0000:0000:255.255.255.2550/1",    // an address past PROTOCORE_IP_STR_MAX - 1
+        "0000:0000:0000:0000:0000:0000:255.255.255.255/00001", // a whole text past its read bound
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {

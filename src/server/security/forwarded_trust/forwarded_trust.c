@@ -9,6 +9,9 @@
 
 #if PROTOCORE_ENABLE_FORWARDED_TRUST
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
 EMBED_BEGIN_DECLS
 
 typedef struct
@@ -19,7 +22,7 @@ typedef struct
 
 // The CIDR rule table and its count (empty = trust no forwarded header). Only what is not
 // derivable: the region lives at a fixed offset in the caller's borrow. Thus the macro below computes
-// it from the pointer and not the context storing it.
+// it from the pointer and not from the context that holds it.
 typedef struct
 {
     protocore_forwarded_trust_rule rules[PROTOCORE_TRUSTED_PROXY_MAX];
@@ -156,26 +159,31 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
         return;
     }
 
-    // Split "address/prefix" at the slash. The address half is copied into a bounded buffer (a CIDR
-    // string is never longer than an address plus "/128") for the parser.
-    char addr[PROTOCORE_IP_STR_MAX];
-    const char *slash = NULL;
-    size_t n = 0;
-    for (const char *p = cidr; *p; p++)
+    // A CIDR text is an address of PROTOCORE_IP_STR_MAX - 1 characters at most, then "/" and three prefix digits at
+    // most. The read bound holds that text and one more byte. Thus a longer text reaches the bound and is a refusal.
+    const size_t cidr_cap = PROTOCORE_IP_STR_MAX + 4u;
+    const size_t total = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cidr, .cap = cidr_cap);
+    if (total >= cidr_cap)
     {
-        if (*p == '/')
-        {
-            slash = p;
-            break;
-        }
-        if (n + 1 >= sizeof(addr))
-        {
-            ForwardedTrustV.ok = EMBED_FALSE;
-            return; // address text too long to be valid
-        }
-        addr[n++] = *p;
+        ForwardedTrustV.ok = EMBED_FALSE;
+        return;
     }
-    addr[n] = '\0';
+
+    // Split "address/prefix" at the slash, and copy the address half into a bounded buffer for the parser.
+    const char *const slash = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cidr, .cap = total, .byte = '/');
+    size_t addr_len = total;
+    if (slash)
+    {
+        addr_len = (size_t)(slash - cidr); // Explicit cast: slash is inside cidr, thus the difference is not negative
+    }
+    char addr[PROTOCORE_IP_STR_MAX];
+    if (addr_len >= sizeof(addr))
+    {
+        ForwardedTrustV.ok = EMBED_FALSE;
+        return; // address text too long to be valid
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = addr, .src = cidr, .bytes = addr_len);
+    addr[addr_len] = '\0';
 
     protocore_ip net;
     net.family = PROTOCORE_IP_NONE;
@@ -189,29 +197,23 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
     uint8_t prefix = width; // bare address -> host route
     if (slash)
     {
-        // Parse the decimal prefix by hand (no stdlib in src/); reject empty or non-digit.
-        uint32_t v = 0;
-        const char *p = slash + 1;
-        if (!*p)
+        // The prefix is one or more decimal digits with no other byte, and its value is at most the width.
+        const char *const digits = slash + 1;
+        const size_t digits_len = total - addr_len - 1u;
+        const size_t run =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = digits_len, .other = "0123456789");
+        if (run == 0u || run != digits_len)
         {
             ForwardedTrustV.ok = EMBED_FALSE;
             return;
         }
-        for (; *p; p++)
+        const embed_word value = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .base = 10u);
+        if (value > width)
         {
-            if (*p < '0' || *p > '9')
-            {
-                ForwardedTrustV.ok = EMBED_FALSE;
-                return;
-            }
-            v = v * 10 + (uint32_t)(*p - '0');
-            if (v > width)
-            {
-                ForwardedTrustV.ok = EMBED_FALSE;
-                return; // out of range for the family
-            }
+            ForwardedTrustV.ok = EMBED_FALSE;
+            return; // out of range for the family
         }
-        prefix = (uint8_t)v;
+        prefix = (uint8_t)value; // Explicit cast: value is at most 128 here
     }
 
     ForwardedTrustV.add_args.network = &net;
