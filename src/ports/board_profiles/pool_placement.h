@@ -13,8 +13,8 @@
  * external memory. The board states that it has PSRAM. That is, the board definition gives BOARD_HAS_PSRAM, or the
  * ESP-IDF configuration starts PSRAM at boot and stops the boot where PSRAM is absent.
  *
- * The file src/ports/esp/esp_platform.c zeroes the external .bss after the core starts PSRAM. It stops the boot where PSRAM
- * did not start.
+ * The file src/ports/esp/esp_platform.c zeroes the external .bss after the core starts PSRAM. It stops the boot where
+ * PSRAM did not start.
  *
  * A frame pool that a driver reads by DMA, and a pool that an interrupt reads, use ParsMemoriaeInternae. Each
  * other pool uses PROTOCORE_POOL_STORAGE, or PROTOCORE_POOL_PLACEMENT on a static array.
