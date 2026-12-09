@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // On-device CCOUNT microbenchmark for the EUROMAP 77 (OPC 40077) IMM_MES_Interface model
-// (services/machine_tool/euromap77): the Read resolver (em77_read) answering a String leaf and a UInt64
-// production-counter leaf out of a bound EmImm, the Browse resolver (em77_browse) walking an
-// 8-child container and the Objects-folder organizes reference, and the shared OPC UA Binary Variant
-// encoder (protocore_ua_w_variant, services/fieldbus/opcua) serializing a resolved UInt64 counter to wire bytes -
-// every call here is pure struct-field lookup / table walk / byte packing (no heap, no sockets).
-// Worked-example precedent: like performance_benching/device/modbus (a pure protocol codec), everything benched here
-// runs the real production code path. Contrast performance_benching/device/ads1115, where the hardware-facing half is
-// out of scope. This rig has no OPC UA client attached. Thus the TCP transport half of services/fieldbus/opcua
-// (protocore_opcua_rx and friends, compiled in by the Library Dependency Finder because euromap77.h pulls in
-// opcua.h) is never exercised - only the deterministic model + codec calls above are ever benched.
+// (services/opcua/models/euromap77). It times three parts of the real production code path:
+//
+// - The Read resolver (em77_read) on a String leaf and on a UInt64 production counter of a bound EmImm.
+// - The Browse resolver (em77_browse) on a container of 8 children and on the Organizes reference of the Objects
+//   folder.
+// - The OPC UA Binary Variant encoder of services/opcua (protocore_ua_w_variant) on a resolved UInt64 counter.
+//
+// Each call is a lookup of a struct field, a walk of a table or a pack of bytes, with no heap and no sockets. The
+// modbus bench is the model: a pure protocol codec, where each bench runs production code. In the ads1115 bench, the
+// hardware half is out of scope. This rig has no OPC UA client. The Library Dependency Finder compiles in the TCP
+// transport half of services/opcua (protocore_opcua_rx), because euromap77.h includes opcua.h. No bench calls that
+// half, and the benches call only the deterministic model and codec functions above.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //
@@ -70,14 +72,15 @@ void dbench_run(void)
     g_imm.active_job_values.job_good_parts_counter = 19000000003ULL;
     g_imm.active_job_values.job_bad_parts_counter = 1000000001ULL;
     g_imm.active_job_values.job_status = EM_JOB_IN_PRODUCTION;
-    // Install and not bind: the resolvers answer the server's handler contract. Thus they are
-    // reached the way the server reaches them.
+    // Install and not bind: the resolvers answer the handler contract of the server. Thus the bench reaches them
+    // the same way as the server.
     Euromap77V.install_args.imm = &g_imm;
     Euromap77.install(protocore_euromap77_span());
     const OpcUaReadHandler em77_read = protocore_opcua_read_handler();
     const OpcUaBrowseHandler em77_browse = protocore_opcua_browse_handler();
 
     static OpcUaReference refs[8];
+    const OpcUaBrowseWindow window = {refs, 0u, 8u};
     static OpcUaVariant v;
     static uint8_t wire[16];
     static UaWriter w;
@@ -92,11 +95,11 @@ void dbench_run(void)
                   sinkb = em77_read(PROTOCORE_EM77_NS, N_MI_MANUFACTURER, OPCUA_ATTR_VALUE, &v));
         DBENCH_OP("em77_read (uint64 counter)", 100000,
                   sinkb = em77_read(PROTOCORE_EM77_NS, N_AJV_JOBCYCLECOUNTER, OPCUA_ATTR_VALUE, &v));
-        DBENCH_OP("em77_browse (8-child obj)", 50000, sinki += em77_browse(PROTOCORE_EM77_NS, N_MACHINEINFO, refs, 8));
-        DBENCH_OP("em77_browse (Objects->IMM)", 100000, sinki += em77_browse(0, 85, refs, 8));
+        DBENCH_OP("em77_browse (8-child obj)", 50000, sinki += em77_browse(PROTOCORE_EM77_NS, N_MACHINEINFO, &window));
+        DBENCH_OP("em77_browse (Objects->IMM)", 100000, sinki += em77_browse(0, 85, &window));
 
-        // Re-resolve the UInt64 counter, then encode the Variant it left in `v` to wire bytes - the
-        // Read + Binary-encode pair a client's OPC UA Read Response actually walks.
+        // Resolve the UInt64 counter again, then encode the Variant in `v` to wire bytes. The OPC UA Read Response
+        // to a client does this same Read and Binary encode.
         em77_read(PROTOCORE_EM77_NS, N_AJV_JOBCYCLECOUNTER, OPCUA_ATTR_VALUE, &v);
         DBENCH_BULK("protocore_ua_w_variant (uint64)", 100000, 9,
                     (w = (UaWriter){wire, sizeof(wire), 0, true}, protocore_ua_w_variant(&w, &v)));

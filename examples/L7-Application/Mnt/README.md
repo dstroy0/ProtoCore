@@ -92,7 +92,10 @@ The complete sketch ([`Mnt.ino`](Mnt.ino)), the same as the file:
 #define PROTOCORE_ENABLE_MNT 1
 
 #include "protocore.h"
-#include "test/core_setup/hal/esp/esp_mnt_fs.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "ports/esp/esp_mnt_fs.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/storage/filesystem/filesystem.h"
 #include "server/storage/mnt/mnt.h"
@@ -117,9 +120,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     LittleFS.begin(true); // format on first use
     MntV.args.backend = protocore_mnt_fs(&LittleFS);
@@ -140,7 +142,7 @@ void setup()
         Fs.path.dir = "";
         Fs.path.name = name;
         Fs.io.wbuf = data;
-        Fs.io.n = strlen(data);
+        Fs.io.n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (data), .cap = MMGR_CARCER_MAX);
         Fs.write_file(protocore_filesystem_span());
         bool ok = Fs.ok;
         send_text(id, ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
@@ -182,7 +184,7 @@ void setup()
             n = Fs.len;
         }
         char b[24];
-        snprintf(b, sizeof(b), "%ld", n);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", b);
     });
 

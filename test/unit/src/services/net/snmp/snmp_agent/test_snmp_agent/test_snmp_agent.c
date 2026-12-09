@@ -1,13 +1,13 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -91,7 +91,7 @@ static void ber_put_raw(BerEnc *e, const uint8_t *bytes, size_t len)
     SnmpBer.put_raw(snmp_ber_work);
 }
 
-static void ber_put_uint(BerEnc *e, uint8_t tag, uint32_t uval)
+static void ber_put_uint(BerEnc *e, uint8_t tag, embed_u64 uval)
 {
     SnmpBerV.enc = e;
     SnmpBerV.tlv.tag = tag;
@@ -285,7 +285,8 @@ static size_t build_req(uint8_t *buf, size_t cap, long version, const char *comm
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = version;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (comm), .cap = MMGR_CARCER_MAX));
+    ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)comm,
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (comm), .cap = MMGR_CARCER_MAX));
     size_t pdus = ber_seq_begin(&e, pdu);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = reqid;
@@ -424,7 +425,7 @@ typedef struct
     uint8_t val_tag;
     uint8_t last_val_tag;
     long ival;
-    uint32_t uval;
+    embed_u64 uval;
     char str[64];
     size_t str_len;
 } RespView;
@@ -509,9 +510,9 @@ static embed_bool parse_resp(const uint8_t *buf, size_t len, RespView *rv)
                 rv->str_len = vallen;
             }
             else if (valtag == (uint8_t)SNMP_TAG_SNMP_TIMETICKS || valtag == (uint8_t)SNMP_TAG_SNMP_COUNTER32 ||
-                     valtag == (uint8_t)SNMP_TAG_SNMP_GAUGE32)
+                     valtag == (uint8_t)SNMP_TAG_SNMP_GAUGE32 || valtag == (uint8_t)SNMP_TAG_SNMP_COUNTER64)
             {
-                uint32_t a = 0;
+                embed_u64 a = 0u;
                 for (size_t i = 0; i < vallen; i++)
                 {
                     a = (a << 8) | d.buf[d.pos + i];
@@ -1097,6 +1098,123 @@ void test_getnext_picks_smallest_out_of_order()
     TEST_ASSERT_EQUAL_UINT(9, rv.oid_len);
     TEST_ASSERT_EQUAL_UINT32(0u, rv.oid[7]);
     TEST_ASSERT_EQUAL_INT(1234, rv.ival);
+}
+
+// A Counter64 whose top bit is on. Thus BER sends it with a zero sign octet, in 9 octets.
+#define C64_VALUE 0x8000000000000001ull
+
+static const uint32_t OID_C64[] = {1, 3, 6, 1, 4, 1, 49374, 4, 0};
+static const uint32_t OID_AFTER_C64[] = {1, 3, 6, 1, 4, 1, 49374, 5, 0};
+
+static embed_bool c64_getter(SnmpValue *out)
+{
+    out->type = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
+    out->uval = C64_VALUE;
+    return EMBED_TRUE;
+}
+
+// One GetRequest-PDU or GetNextRequest-PDU for one name, and the view of its response.
+static RespView c64_request(long version, uint8_t pdu, const uint32_t *oid)
+{
+    uint8_t req[256], resp[256];
+    const size_t rl = build_req(req, sizeof(req), version, "public", pdu, 70, 0, 0, oid, 9, NULL);
+    const size_t n = snmp_process(req, rl, resp, sizeof(resp));
+    RespView rv;
+    TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
+    return rv;
+}
+
+// A PDU with one binding to OID_RO, whose value is the octets of @p value.
+static size_t build_pdu_raw_value(uint8_t *buf, size_t cap, uint8_t pdu_tag, const uint8_t *value, size_t value_len)
+{
+    BerEnc e;
+    ber_enc_init(&e, buf, cap);
+    const size_t pdus = ber_seq_begin(&e, pdu_tag);
+    ber_put_integer(&e, 71);
+    ber_put_integer(&e, 0);
+    ber_put_integer(&e, 0);
+    const size_t vbl = ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const size_t vb = ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    ber_put_oid(&e, OID_RO, 9);
+    ber_put_raw(&e, value, value_len);
+    ber_seq_end(&e, vb);
+    ber_seq_end(&e, vbl);
+    ber_seq_end(&e, pdus);
+    return e.ok ? e.len : 0;
+}
+
+// RFC 2578 sec 7.1.10: a v2c Get of a Counter64 gives all 64 bits.
+void test_counter64_v2c_get_gives_all_64_bits()
+{
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter));
+    const RespView rv = c64_request((int)SNMP_V2C, (uint8_t)SNMP_TAG_SNMP_PDU_GET, OID_C64);
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_COUNTER64, rv.val_tag);
+    TEST_ASSERT_EQUAL_HEX64(C64_VALUE, rv.uval);
+}
+
+// RFC 3584 sec 4.2.2.1: a v1 Get treats a Counter64 as not in view, and gives noSuchName.
+void test_counter64_v1_get_is_nosuchname()
+{
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter));
+    const RespView rv = c64_request((int)SNMP_V1, (uint8_t)SNMP_TAG_SNMP_PDU_GET, OID_C64);
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
+    TEST_ASSERT_EQUAL_INT(1, rv.err_index);
+}
+
+// RFC 3584 sec 4.2.2.1: a v1 Next steps past a Counter64 to the next instance. A v2c Next stops on it.
+void test_counter64_v1_getnext_skips_it()
+{
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter));
+    TEST_ASSERT_TRUE(snmp_add_integer(OID_AFTER_C64, 9, 55, NULL));
+
+    const RespView v1 = c64_request((int)SNMP_V1, (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, OID_CTR);
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, v1.err_status);
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_BER_INTEGER, v1.val_tag);
+    TEST_ASSERT_EQUAL_UINT32(5u, v1.oid[7]);
+    TEST_ASSERT_EQUAL_INT(55, v1.ival);
+
+    const RespView v2c = c64_request((int)SNMP_V2C, (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, OID_CTR);
+    TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_SNMP_COUNTER64, v2c.val_tag);
+    TEST_ASSERT_EQUAL_UINT32(4u, v2c.oid[7]);
+}
+
+// RFC 3584 sec 4.2.2.1: when only Counter64 instances follow, a v1 Next gives noSuchName.
+void test_counter64_v1_getnext_at_end_is_nosuchname()
+{
+    TEST_ASSERT_TRUE(snmp_add_dynamic(OID_C64, 9, (uint8_t)SNMP_TAG_SNMP_COUNTER64, c64_getter));
+    const RespView rv = c64_request((int)SNMP_V1, (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, OID_CTR);
+    TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
+    TEST_ASSERT_EQUAL_INT(1, rv.err_index);
+}
+
+// RFC 3584 sec 4.2.2.1: a v1 request with a Counter64 value is not well formed, and gets no response. A v2c request
+// with the same value gets one.
+void test_counter64_value_in_v1_request_is_dropped()
+{
+    static const uint8_t value[] = {0x46, 0x01, 0x07};
+    uint8_t pdu[128], out[256];
+    const size_t len = build_pdu_raw_value(pdu, sizeof(pdu), (uint8_t)SNMP_TAG_SNMP_PDU_SET, value, sizeof(value));
+    TEST_ASSERT_TRUE(len > 0);
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_FALSE, out, sizeof(out)));
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0);
+}
+
+// RFC 2578 sec 7.1.10: a Counter64 value holds at most 64 bits. Nine octets are legal only with a zero sign octet.
+void test_counter64_value_holds_64_bits_at_most()
+{
+    static const uint8_t nine_signed[] = {0x46, 0x09, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t nine_wide[] = {0x46, 0x09, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t ten[] = {0x46, 0x0A, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    uint8_t pdu[128], out[256];
+
+    size_t len =
+        build_pdu_raw_value(pdu, sizeof(pdu), (uint8_t)SNMP_TAG_SNMP_PDU_SET, nine_signed, sizeof(nine_signed));
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0);
+    len = build_pdu_raw_value(pdu, sizeof(pdu), (uint8_t)SNMP_TAG_SNMP_PDU_SET, nine_wide, sizeof(nine_wide));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));
+    len = build_pdu_raw_value(pdu, sizeof(pdu), (uint8_t)SNMP_TAG_SNMP_PDU_SET, ten, sizeof(ten));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));
 }
 
 void test_set_v1_error_variants()

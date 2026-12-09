@@ -118,13 +118,17 @@ def coverage_numbers():
     )
 
 
+PASSED_TAIL = re.compile(r"\s+passed")
+
+
 def test_numbers():
     """(tests_passed, env_count) from the generated test report."""
     s = read(REPORT)
-    passed = re.search(r"(\d+)\s+passed", s)
-    # The harness has written both "over N native envs" and "over N auto-discovered native envs".
+    # The first run of digits with "passed" after it, and only space between.
+    passed = next((m for m in re.finditer(r"\d+", s) if PASSED_TAIL.match(s, m.end())), None)
+    # The report can say "over N native envs" or "over N auto-discovered native envs".
     envs = re.search(r"over\s+(\d+)\s+(?:auto-discovered\s+)?native envs", s)
-    return (int(passed.group(1)) if passed else None, int(envs.group(1)) if envs else None)
+    return (int(passed.group(0)) if passed else None, int(envs.group(1)) if envs else None)
 
 
 def render_status():

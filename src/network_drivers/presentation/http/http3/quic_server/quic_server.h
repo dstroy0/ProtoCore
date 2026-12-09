@@ -11,7 +11,7 @@
  * handshake + streams, and pulls the outbound datagrams back onto the wire. A completed HTTP/3
  * request is surfaced through a single callback; the application answers with protocore_quic_server_respond().
  *
- * Threading (ESP32): protocore_udp delivers datagrams on the lwIP thread, but requests must be dispatched
+ * Threading (ESP32): protocore_udp delivers datagrams on the stack task, but requests must be dispatched
  * on the server's worker/main loop. Thus the UDP handler only copies each datagram into a lock-free
  * ingest ring; protocore_quic_server_poll() (called from the loop) drains the ring, runs the engines, and
  * sends replies. The engines therefore only ever run in one context.

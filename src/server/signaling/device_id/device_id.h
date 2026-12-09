@@ -65,14 +65,14 @@ extern DeviceIdVars DeviceIdV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const from_mac)(uint8_t *work);
-    void (*const uuid)(uint8_t *work);
+    void (*const from_mac)(const uint8_t *work);
+    void (*const uuid)(const uint8_t *work);
 } DeviceIdNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DeviceIdV, or a region of the borrow at a fixed offset.
-void protocore_device_id_from_mac(uint8_t *work);
-void protocore_device_id_uuid(uint8_t *work);
+void protocore_device_id_from_mac(const uint8_t *work);
+void protocore_device_id_uuid(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `DeviceId.from_mac(work)` resolves to a named

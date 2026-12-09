@@ -5,4 +5,5 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(core_setup)
+add_subdirectory(ports)
 add_subdirectory(src)

@@ -76,7 +76,7 @@ typedef struct
 static HttpConnOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_conn_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CONN_BORROW));
+PROTOCORE_POOL_STORAGE(http_conn_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CONN_BORROW));
 LocusCarcerum(http_conn_span_site, MMGR_MINIMUM_SECURITY(http_conn_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -16,7 +16,7 @@
 
 #include "crypto/cipher/aes_sbox/aes_sbox.h"
 #include "crypto/hash/sha256/sha256.h"
-#include "locus_carcerum/locus_carcerum.h" // mmgr_zero_buf: the wipe the compiler cannot drop
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero: the wipe the compiler cannot drop
 
 EMBED_BEGIN_DECLS
 
@@ -76,8 +76,8 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
     Sha256.update(sha, ku, SNMP_USM_KEY_LEN);
     Sha256.final(sha, key_out);
 
-    mmgr_zero_buf(ku, sizeof(ku));
-    mmgr_zero_buf(block, sizeof(block));
+    mmgr_buf_zero(ku, sizeof(ku));
+    mmgr_buf_zero(block, sizeof(block));
     SnmpCryptoV.ok = EMBED_TRUE;
 }
 
@@ -228,9 +228,9 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
         off += bl;
     }
 
-    mmgr_zero_buf(rk, sizeof(rk));
-    mmgr_zero_buf(ks, sizeof(ks));
-    mmgr_zero_buf(fb, sizeof(fb));
+    mmgr_buf_zero(rk, sizeof(rk));
+    mmgr_buf_zero(ks, sizeof(ks));
+    mmgr_buf_zero(fb, sizeof(fb));
     SnmpCryptoV.ok = EMBED_TRUE;
 }
 

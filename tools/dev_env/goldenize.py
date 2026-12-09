@@ -109,10 +109,56 @@ def formatted(path, text):
     return r.stdout
 
 
-DECL = re.compile(
-    r"^(?P<ret>(?:const\s+)?[A-Za-z_][\w\s]*[\s\*]+)(?P<name>[A-Za-z_]\w*)\s*\((?P<params>[^;{]*)\)\s*;",
-    re.M,
-)
+DECL_LINE = re.compile(r"^(?=[A-Za-z_])", re.M)
+DECL_HEAD = re.compile(r"[A-Za-z_][\w\s*]*\(")
+DECL_PARAMS = re.compile(r"[^;{]*")
+DECL_RET = re.compile(r"[A-Za-z_][\w\s]*")
+
+
+class Decl:
+    """One prototype that iter_decls found: its text, its start, and its ret, name and params."""
+
+    def __init__(self, text, start, parts):
+        self._text, self._start, self._parts = text, start, parts
+
+    def group(self, key=0):
+        return self._text if key == 0 else self._parts[key]
+
+    def start(self):
+        return self._start
+
+
+def word_before(text):
+    """Where the word at the end of text starts, or len(text) when text does not end in a word character."""
+    n = len(text)
+    while n > 0 and (text[n - 1].isalnum() or text[n - 1] == "_"):
+        n -= 1
+    return n
+
+
+def iter_decls(s):
+    """Each prototype at the start of a line of s: `ret name(params);`.
+
+    The ret opens on a letter or `_`, holds words and space, and ends in space or `*`. The name opens on a letter or
+    `_`. The params run to the last `)` before the first `;`, and hold no `{`.
+    """
+    at = 0
+    for line in DECL_LINE.finditer(s):
+        start = line.start()
+        head = DECL_HEAD.match(s, start) if start >= at else None
+        region = DECL_PARAMS.match(s, head.end()) if head else None
+        params = region.group(0).rstrip() if region else ""
+        if not region or region.end() == len(s) or s[region.end()] != ";" or not params.endswith(")"):
+            continue
+        before = s[start : head.end() - 1].rstrip()
+        cut = word_before(before)
+        ret, name = before[:cut], before[cut:]
+        core = ret.rstrip(" \t\r\n\f\v*")
+        if not name or name[0].isdigit() or core == ret or not DECL_RET.fullmatch(core):
+            continue
+        at = region.end() + 1
+        yield Decl(s[start:at], start, {"ret": ret, "name": name, "params": params[:-1]})
+
 
 # A width, as a member name, for two entries that want the same name at different types. The key is the return type.
 # Thus the name tells what the member holds.
@@ -239,13 +285,38 @@ def defining_header(name):
     return ""
 
 
+def ends_in_word(t):
+    """(word, text before it) when t ends in `word ;`, with space allowed around each, or None."""
+    body = t.rstrip()
+    if not body.endswith(";"):
+        return None
+    head = body[:-1].rstrip()
+    cut = word_before(head)
+    return (head[cut:], head[:cut]) if cut < len(head) else None
+
+
+def type_name(t, pointer_form):
+    """The name that the type declaration t gives, or None.
+
+    A name after the closing `}` comes first. Then, when pointer_form is true, the name in `(*name)`. Then the word
+    before the last `;`.
+    """
+    tail = ends_in_word(t)
+    if tail and tail[1].rstrip().endswith("}"):
+        return tail[0]
+    fp = re.search(r"\(\*(\w+)\)", t) if pointer_form else None
+    if fp:
+        return fp.group(1)
+    return tail[0] if tail else None
+
+
 def foreign_types(spec):
     """Base type names a parameter points at that neither the config nor this header supplies."""
     own = set()
     for t in spec.get("types", []):
-        m = re.search(r"\}\s*(\w+)\s*;\s*$", t) or re.search(r"\(\*(\w+)\)", t) or re.search(r"(\w+)\s*;\s*$", t)
-        if m:
-            own.add(m.group(1))
+        name = type_name(t, pointer_form=True)
+        if name:
+            own.add(name)
     out = []
     for e in spec["entries"]:
         for p in e["params"]:
@@ -281,7 +352,7 @@ def typedef_end(s, brace):
     return len(s)
 
 
-COND = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b[ \t]*([^\n]*)$", re.M)
+COND = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b([^\n]*)", re.M)
 
 
 def entry_arms(spec):
@@ -305,12 +376,10 @@ def entry_arms(spec):
             stack.append(expr if kind == "if" else ("defined(%s)" % expr))
         elif kind == "elif" and stack:
             stack[-1] = expr
-        elif kind == "else":
-            if stack:
-                stack[-1] = "!(%s)" % stack[-1]
-        elif kind == "endif":
-            if stack:
-                stack.pop()
+        elif kind == "else" and stack:
+            stack[-1] = "!(%s)" % stack[-1]
+        elif kind == "endif" and stack:
+            stack.pop()
         at[m.end()] = list(stack)
         pos = m.end()
     marks = sorted(at)
@@ -589,7 +658,12 @@ def module_macros(header_text, guard):
 # A doxygen group opener, and its closer on a line of its own: `///@{` ... `///@}`, `/** @} */`.
 GROUP_OPEN = re.compile(r"@\{")
 GROUP_CLOSE = re.compile(r"@\}")
-GROUP_CLOSE_LINE = re.compile(r"\A\s*\n?[ \t]*((?:///|/\*\*|\*)[^\n]*@\}[^\n]*)")
+
+
+def group_close_line(text):
+    """The first line of text that holds more than space, when it is a comment that closes a doxygen group."""
+    line = text.lstrip().split("\n", 1)[0]
+    return line if line.startswith(("///", "/**", "*")) and "@}" in line else None
 
 
 def group_closed(run, header_text, end):
@@ -601,8 +675,7 @@ def group_closed(run, header_text, end):
     """
     if not GROUP_OPEN.search(run) or GROUP_CLOSE.search(run):
         return run
-    m = GROUP_CLOSE_LINE.match(header_text[end:])
-    return run + "\n" + (m.group(1) if m else "///@}")
+    return run + "\n" + (group_close_line(header_text[end:]) or "///@}")
 
 
 # The persistent end that gives the bytes of the module. protocore_config.h states the rule beside
@@ -637,16 +710,165 @@ def snake(obj):
     return re.sub(r"(?<=[^A-Z_])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", obj).lower()
 
 
+INTERNAL_INIT = re.compile(r"\.internal\s*=\s*&\w+")
+
+
+def internal_init_end(text, end):
+    """Where a `.internal = &x` member that ends at end stops: after its space and its comma, when only space and
+    the `}` of the initializer come next. None when the member does not end the initializer."""
+    after = end
+    while after < len(text) and text[after].isspace():
+        after += 1
+    if after < len(text) and text[after] == ",":
+        close = after + 1
+        while close < len(text) and text[close].isspace():
+            close += 1
+        return after + 1 if close < len(text) and text[close] == "}" else None
+    return after if after < len(text) and text[after] == "}" else None
+
+
+def blank_start(text, pos, at):
+    """The first position at or after at, where only space and tabs come between it and pos."""
+    while pos > at and text[pos - 1] in " \t":
+        pos -= 1
+    return pos
+
+
+def internal_init_start(text, start, at):
+    """(where the removal of a `.internal = &x` member at start begins, the line break that it removes).
+
+    The removal takes the space and tabs before the member, one line break, the space and tabs before that break,
+    and one comma. It does not go back past at.
+    """
+    start = blank_start(text, start, at)
+    brk = ""
+    if start > at and text[start - 1] == "\n":
+        brk_at = start - 2 if start - 1 > at and text[start - 2] == "\r" else start - 1
+        brk, start = text[brk_at:start], blank_start(text, brk_at, at)
+    if start > at and text[start - 1] == ",":
+        start -= 1
+    return start, brk
+
+
+def drop_internal_init(text):
+    """text without each `.internal = &x` member that ends an initializer.
+
+    The comma before the member goes, with the space and one line break between them. A line break stays when a
+    `#` comes after the last line break before the member, because that break ends a directive.
+    """
+    out, at = [], 0
+    for m in INTERNAL_INIT.finditer(text):
+        end = internal_init_end(text, m.end())
+        if m.start() < at or end is None:
+            continue
+        start, brk = internal_init_start(text, m.start(), at)
+        keep = brk and text.rfind("#", 0, start) > text.rfind("\n", 0, start)
+        out.append(text[at:start])
+        out.append(brk if keep else "")
+        at = end
+    out.append(text[at:])
+    return "".join(out)
+
+
+def skip_space(text, pos):
+    """The first position at or after pos that does not hold space."""
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    return pos
+
+
+def self_alias_at(body, eq, at):
+    """(start, end) of the declaration `T name = name;` and its line break, whose `=` is at eq, or None.
+
+    The declaration starts at or after at. A type of words, space and `*` opens on a letter or `_` and comes before
+    the name. Only space and tabs come between the `;` and the line break.
+    """
+    head = body[at:eq].rstrip()
+    cut = word_before(head)
+    name, name_at = head[cut:], at + cut
+    run_at = name_at
+    while run_at > at and (body[run_at - 1].isalnum() or body[run_at - 1] in "_ \t*"):
+        run_at -= 1
+    letter = run_at
+    while letter < name_at and not (body[letter].isalpha() or body[letter] == "_"):
+        letter += 1
+    if not name or letter >= name_at:
+        return None
+    start = letter
+    while start > run_at and body[start - 1] in " \t":
+        start -= 1
+    pos = skip_space(body, eq + 1)
+    if not body.startswith(name, pos):
+        return None
+    pos = skip_space(body, pos + len(name))
+    if not body.startswith(";", pos):
+        return None
+    pos += 1
+    while pos < len(body) and body[pos] in " \t":
+        pos += 1
+    return (start, pos + 1) if body.startswith("\n", pos) else None
+
+
+def drop_self_aliases(body):
+    """body without each declaration `T name = name;`, and the count of them."""
+    out, at, count = [], 0, 0
+    eq = body.find("=")
+    while eq >= 0:
+        span = self_alias_at(body, eq, at)
+        if span:
+            out.append(body[at : span[0]])
+            at, count = span[1], count + 1
+        eq = body.find("=", max(eq + 1, at))
+    out.append(body[at:])
+    return "".join(out), count
+
+
+def member_names(body):
+    """The name of each member that a struct body declares: the word just before each `;`.
+
+    A declaration starts at the start of a line after the last `;` that gave a name. It holds no `/` and no `;`
+    before its name.
+    """
+    names, at = [], 0
+    semi = body.find(";")
+    while semi >= 0:
+        head = body[at:semi].rstrip()
+        cut = word_before(head)
+        word_at = at + cut
+        line_at = body.rfind("\n", 0, word_at) + 1
+        lead = body[line_at:word_at]
+        if cut < len(head) and line_at >= at and ";" not in lead and "/" not in lead:
+            names.append(head[cut:])
+            at = semi + 1
+        semi = body.find(";", semi + 1)
+    return names
+
+
+def param_parts(a):
+    """(type, name, array suffix) of one parameter, or None.
+
+    The name is the last word. An array suffix `[...]` with no `]` inside can follow it, with space between.
+    """
+    head, arr = a.rstrip(), ""
+    if head.endswith("]"):
+        open_at = head.rfind("[")
+        if open_at >= 0 and "]" not in head[open_at:-1]:
+            head, arr = head[:open_at].rstrip(), head[open_at:]
+    if arr and word_before(head) == len(head):
+        head, arr = a.rstrip(), ""
+    cut = word_before(head)
+    return (head[:cut], head[cut:], arr) if cut < len(head) and "\n" not in head[:cut] else None
+
+
 def parse_params(txt):
     out = []
     for a in N.split_args(txt):
         a = a.strip()
         if not a or a == "void":
             continue
-        m = re.match(r"^(?P<type>.*?)(?P<name>\w+)\s*(?P<arr>\[[^\]]*\])?$", a)
-        if not m:
-            continue
-        out.append({"type": m.group("type").strip(), "name": m.group("name"), "arr": m.group("arr") or ""})
+        parts = param_parts(a)
+        if parts:
+            out.append({"type": parts[0].strip(), "name": parts[1], "arr": parts[2]})
     return out
 
 
@@ -665,7 +887,7 @@ def doc_tags(block):
     The golden header keeps the prose that the module already has. A converted header that drops it changes a surface
     with documents into a surface with no documents.
     """
-    body = re.sub(r"^\s*/\*\*|\*/\s*$", "", block)
+    body = re.sub(r"\*/\s*$", "", re.sub(r"^\s*/\*\*", "", block))
     body = "\n".join(re.sub(r"^\s*\*\s?", "", ln).strip() for ln in body.splitlines())
     tags, params, brief, ret = re.split(r"(?m)^@", body)[1:], {}, "", ""
     for t in tags:
@@ -718,7 +940,7 @@ def sentence(text, fallback):
 # An entry already on the golden shape, used to tell "Ns" from "already done".
 GOLDEN_ENTRY = re.compile(r"\(\*const \w+\)\(uint8_t \*(?:restrict )?work\)")
 
-NS_ENTRY = re.compile(r"^[ \t]*void[ \t]*\(\*(?:const[ \t]+)?(\w+)\)\([^)]*\w*Internal[ \t]*\*[^)]*\)[ \t]*;", re.M)
+NS_ENTRY = re.compile(r"^[ \t]*void[ \t]*\(\*(?:const[ \t]+)?(\w+)\)\((?=[^)]*Internal[ \t]*\*)[^)]*\)[ \t]*;", re.M)
 NS_HANDLE = re.compile(r"^[ \t]*struct[ \t]+\w+Internal[ \t]*\*[ \t]*internal[ \t]*;[^\n]*\n", re.M)
 
 
@@ -878,7 +1100,7 @@ def wraps_body(s, at):
         # The gate's own #endif. Only the linkage close and the include guard's #endif may follow
         # it - a declaration after it is one this condition does not cover. So it is not the gate.
         rest = re.sub(r"/\*.*?\*/|//[^\n]*", " ", s[at + m.end() :], flags=re.S)
-        rest = re.sub(r"^[ \t]*PROTOCORE_(?:BEGIN|END)_DECLS[ \t]*$", "", rest, flags=re.M)
+        rest = re.sub(r"^[ \t]*EMBED_(?:BEGIN|END)_DECLS[ \t]*$", "", rest, flags=re.M)
         return re.sub(r"^[ \t]*#[ \t]*endif\b[^\n]*$", "", rest, count=1, flags=re.M).strip() == ""
     return False
 
@@ -949,7 +1171,7 @@ def rename_handle(s):
     marshal record, and that is also a member.
     """
     s = re.sub(r"(uint8_t \*(?:restrict )?)ctx(?=\s*[,)])", r"\1work", s)
-    return re.sub(r"(?<=[(,])(\s*)ctx(\s*)(?=[),])", r"\1work\2", s)
+    return re.sub(r"([(,]\s*)ctx(?=\s*[),])", r"\1work", s)
 
 
 def guard_borrow(s, pre):
@@ -998,7 +1220,7 @@ def gen_ns(spec):
     # storage struct of the borrow. Thus move the member before the removal of the handle, or the member goes out.
     hs = re.search(r"^struct\s+\w+Internal\s*\n\{(.*?)\n\};", c, re.M | re.S)
     if hs:
-        held = [m.group(1) for m in re.finditer(r"^\s*[^;/]*?\b(\w+)\s*;", hs.group(1), re.M)]
+        held = member_names(hs.group(1))
         extra = [x for x in held if x not in ("store", "ns")]
         if extra:
             notes.append(
@@ -1022,7 +1244,7 @@ def gen_ns(spec):
             return doc if re.search(r"@var\s+\w+Ns::", doc) else ""
 
         h2 = re.sub(
-            r"((?:^[ \t]*/\*\*(?:(?!\*/).)*?\*/[ \t]*\r?\n)?)^[ \t]*struct\s+\w+Internal\s*;[^\n]*\n",
+            r"((?:^[ \t]*/\*\*(?:(?!\*/).)*?\*/[ \t\r]*\n)?)^[ \t]*struct\s+\w+Internal\s*;[^\n]*\n",
             _drop_fwd,
             h2,
             flags=re.M | re.S,
@@ -1201,11 +1423,7 @@ def gen_ns(spec):
     c2 = re.sub(r"^static\s+struct\s+\w+Internal\s+\w+\s*=\s*\{[^}]*\};[ \t]*\r?\n", "", c2, flags=re.M | re.S)
     # The designated initializer can have its own comma at the end. A pattern that anchors directly on the closing brace
     # does not get to that comma. Then the member stays, and it names a deleted handle.
-    c2 = re.sub(
-        r",?[ \t]*(\r?\n)?[ \t]*\.internal\s*=\s*&\w+\s*,?(?=\s*\})",
-        lambda m: m.group(1) if (m.group(1) and c2.rfind("#", 0, m.start()) > c2.rfind("\n", 0, m.start())) else "",
-        c2,
-    )
+    c2 = drop_internal_init(c2)
 
     c2 = drop_empty_else(c2)
 
@@ -1415,7 +1633,7 @@ def scan(hpath):
     # compiles into each target. Each caller declares its own dependency, and an #error enforces it.
     gate = find_gate(s)
     entries = []
-    for m in DECL.finditer(s):
+    for m in iter_decls(s):
         ret = re.sub(r"\s+", " ", m.group("ret")).strip()
         name = m.group("name")
         if name.startswith(("PROTOCORE_", "_")):
@@ -1767,7 +1985,7 @@ def already_converted(args, span):
     return len(args) == 1 and args[0].strip() == span.strip()
 
 
-def rewrite_calls(spec, roots=("src", "test", "examples", "vendor", "include")):
+def rewrite_calls(spec, roots=("src", "test", "examples", "ports", "include")):
     """Every call to a flat name becomes staging + entry + the result member.
 
     A caller already calls a vtable module through its namespace, as in `Base64.decode(a, b, c)`. Thus a caller writes
@@ -1862,7 +2080,29 @@ def rewrite_calls(spec, roots=("src", "test", "examples", "vendor", "include")):
 
 # A function definition at file scope: a signature that ends in `)`, with the brace on the next line. clang-format gives
 # this tree that shape.
-FUNC_DEF = re.compile(r"^([A-Za-z_][^;{}#]*?\([^;{}]*\))[ \t]*\r?\n\{", re.M | re.S)
+FUNC_DEF_LINE = re.compile(r"^(?=[A-Za-z_])", re.M)
+FUNC_DEF_HEAD = re.compile(r"[A-Za-z_][^;{}#(]*\(")
+FUNC_DEF_REST = re.compile(r"[^;{}]*")
+
+
+def func_defs(s):
+    """(start, signature) of each function definition of s, in order.
+
+    The signature opens a line on a letter or `_`, holds no `#` before its first `(`, and ends in `)`. Only space
+    and one line break come between it and the `{` that opens the body.
+    """
+    found, at = [], 0
+    for line in FUNC_DEF_LINE.finditer(s):
+        start = line.start()
+        head = FUNC_DEF_HEAD.match(s, start) if start >= at else None
+        rest = FUNC_DEF_REST.match(s, head.end()) if head else None
+        if not rest or rest.end() == len(s) or s[rest.end()] != "{" or not rest.group(0).endswith("\n"):
+            continue
+        sig_end = rest.group(0)[:-1].removesuffix("\r").rstrip(" \t")
+        if sig_end.endswith(")"):
+            found.append((start, s[start : head.end()] + sig_end))
+            at = rest.end() + 1
+    return found
 
 
 def takes_work(s, pos):
@@ -1873,10 +2113,10 @@ def takes_work(s, pos):
     such helpers.
     """
     sig = None
-    for m in FUNC_DEF.finditer(s):
-        if m.start() > pos:
+    for start, found in func_defs(s):
+        if start > pos:
             break
-        sig = m.group(1)
+        sig = found
     return bool(sig) and bool(re.search(r"\bwork\s*[,)]", sig))
 
 
@@ -1899,7 +2139,7 @@ def above_capability_split(s, pos):
     return open_ifs[1] if len(open_ifs) > 1 else pos
 
 
-def rewrite_ns_calls(spec, roots=("src", "test", "examples", "vendor", "include")):
+def rewrite_ns_calls(spec, roots=("src", "test", "examples", "ports", "include")):
     """`X.entry(X.internal)` becomes `X.entry(work)` at each place that drives the object.
 
     The operands are already on the namespace. Thus the step hoists nothing, and it refuses nothing for order, because
@@ -2018,6 +2258,17 @@ def work_decl_at(s, obj):
     return k
 
 
+def comment_run_start(s, end):
+    """Where the run of `//` comment lines that ends just before end starts. end itself when no such line is there."""
+    pos = end
+    while pos > 0 and s[pos - 1] == "\n":
+        line_at = s.rfind("\n", 0, pos - 1) + 1
+        if not s[line_at : pos - 1].lstrip(" \t").startswith("//"):
+            break
+        pos = line_at
+    return pos
+
+
 def drop_flat_protos(s, flats):
     """Forward declarations of the flat names this conversion renamed, and the comment over them.
 
@@ -2031,7 +2282,6 @@ def drop_flat_protos(s, flats):
     run = re.compile(
         r"^(?:[ \t]*static\s[^;{]*?\b(?:%s)\s*\([^;{]*\);[ \t]*\n)+" % "|".join(re.escape(f) for f in flats), re.M
     )
-    lead = re.compile(r"(?:^[ \t]*//[^\n]*\n)+\Z", re.M)
     after = re.compile(r"[ \t]*static\s[^;{]*\);[ \t]*$", re.M)
     out, at = [], 0
     for m in run.finditer(s):
@@ -2040,9 +2290,9 @@ def drop_flat_protos(s, flats):
         start, end = m.start(), m.end()
         # The comment that starts the run goes with it. But if a declaration that this pass did not rename comes after
         # it, the comment stays, because that declaration still needs it.
-        c = lead.search(s, 0, start)
-        if c and not after.match(s, end):
-            start = c.start()
+        lead = comment_run_start(s, start)
+        if lead < start and not after.match(s, end):
+            start = lead
         out.append(s[at:start])
         at = end
         while s[at : at + 1] == "\n":
@@ -2076,6 +2326,16 @@ def enclosing_has_work(s, pos):
     return bool(m) and "work" in m.group(1)
 
 
+def trailing_return_note(body):
+    """(where the line break before it is, its comment) when the last line of body that holds more than space is
+    `return; // comment`. None when it is not."""
+    text = body.rstrip()
+    brk = text.rfind("\n")
+    line = text[brk + 1 :].lstrip(" \t") if brk >= 0 else ""
+    comment = line[len("return;") :].lstrip(" \t") if line.startswith("return;") else ""
+    return (brk, comment) if comment.startswith("//") else None
+
+
 def land_returns(body, obj, result):
     """`return X;` becomes the result member assigned, then a bare `return;` at the original indentation. The one at the
     very end of the body goes, because the end of a void entry also returns. A comment it carried describes the value.
@@ -2103,9 +2363,9 @@ def land_returns(body, obj, result):
         indent = re.match(r"[ \t]*", body[body.rfind("\n", 0, a) + 1 :]).group(0)
         lead = "%s.%s = %s;%s" % (obj, result, value, " " + note if note else "")
         body = body[:a] + "%s\n%sreturn;" % (lead, indent) + body[b:]
-    mt = re.search(r"\n[ \t]*return;[ \t]*(//[^\n]*?)[ \t]*\n?\s*$", body)
-    if mt:
-        body = body[: mt.start()].rstrip() + " " + mt.group(1) + "\n"
+    note = trailing_return_note(body)
+    if note:
+        body = body[: note[0]].rstrip() + " " + note[1] + "\n"
     return re.sub(r"\n[ \t]*return;\s*$", "\n", body)
 
 
@@ -2397,7 +2657,7 @@ def restructure_source(spec):
     return notes
 
 
-GATE = re.compile(r"^#if\s+\(?PROTOCORE_(?:ENABLE|TLS|HAS)_\w+[^\n]*$", re.M)
+GATE = re.compile(r"^#if\s+\(?PROTOCORE_(?:ENABLE|TLS|HAS)_\w[^\n]*", re.M)
 # The two files of the golden say different things about the same include, because it is there for different reasons.
 # The .c reads the enable gate from it, and the .h needs only the widths. The words of the source are not correct in a
 # header. The gate below the config include of a header is the same gate, but the header does not read it.
@@ -2415,7 +2675,7 @@ def order_includes(tail):
     software include, and only then the includes both arms need. An arm buried under the plain
     includes reads as an afterthought and not as the seam.
     """
-    m = re.match(r"((?:[ \t]*(?:#\s*include[^\n]*|#\s*if[^\n]*|#\s*endif[^\n]*|)\n)*)", tail)
+    m = re.match(r"((?:[ \t]*(?:#\s*(?:include|if|endif)[^\n]*)?\n)*)", tail)
     if not m or not m.group(1).strip():
         return tail
     block, rest = m.group(1), tail[m.end() :]
@@ -2505,9 +2765,21 @@ def shape_text(s, p, gate=None):
     return out, "config alone above the gate, %d lines moved below" % len(moved.splitlines())
 
 
-PROVIDES = re.compile(
-    r"^\s*#\s*define\s+(\w+)|\}\s*(\w+)\s*;|^\s*extern\s+\w+\s+(\w+)\s*;|typedef\s+[^;{]*?\b(\w+)\s*;", re.M
-)
+PROVIDES_DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)", re.M)
+PROVIDES_BRACE = re.compile(r"\}\s*(\w+)\s*;")
+PROVIDES_EXTERN = re.compile(r"^\s*extern\s+\w+\s+(\w+)\s*;", re.M)
+PROVIDES_TYPEDEF = re.compile(r"typedef(\s[^;{]*);")
+
+
+def provided_names(text):
+    """The names a header gives: each macro, each name after a `}`, each extern, and each typedef."""
+    names = set(PROVIDES_DEFINE.findall(text)) | set(PROVIDES_BRACE.findall(text)) | set(PROVIDES_EXTERN.findall(text))
+    for m in PROVIDES_TYPEDEF.finditer(text):
+        head = m.group(1).rstrip()
+        cut = word_before(head)
+        if cut < len(head):
+            names.add(head[cut:])
+    return names
 
 
 def gate_endif(s):
@@ -2538,7 +2810,7 @@ def classify_includes(s):
         inc = os.path.join(R, "src", x.strip('"').replace("/", os.sep))
         names = set()
         if os.path.exists(inc):
-            names = {g for t in PROVIDES.findall(io.open(inc, encoding="utf-8").read()) for g in t if g}
+            names = provided_names(io.open(inc, encoding="utf-8").read())
         if any(re.search(WHOLE_WORD_PATTERN % re.escape(n), kept) for n in names if n):
             held.append(x)
         else:
@@ -2557,7 +2829,7 @@ def prune_header(p):
         inc = os.path.join(R, "src", rel.replace("/", os.sep))
         if not os.path.exists(inc):
             continue
-        names = {g for t in PROVIDES.findall(io.open(inc, encoding="utf-8").read()) for g in t if g}
+        names = provided_names(io.open(inc, encoding="utf-8").read())
         body = s.replace(m.group(0), "")
         if any(re.search(WHOLE_WORD_PATTERN % re.escape(n), body) for n in names):
             continue
@@ -2836,10 +3108,12 @@ def reshape_handle(hsrc, csrc, mod, ns, obj, data, entries):
             # the second. Split on TOP-LEVEL commas, because the split of nsconv knows literals and parentheses. Thus a
             # value with a comma inside parentheses or a string stays one piece.
             for piece in N.split_args(bare):
-                m = re.match(r"\.(?P<name>\w+)\s*=\s*(?P<val>.+)$", piece.strip())
-                if not m:
+                bound = piece.strip()
+                m = re.match(r"\.(\w+)\s*=", bound)
+                val = bound[m.end() :].lstrip() if m else ""
+                if not val or "\n" in val:
                     continue
-                name, val = m.group("name"), " ".join(m.group("val").split())
+                name, val = m.group(1), " ".join(val.split())
                 if name in entry_set:
                     bind[name] = val
                     entry_order.append((name, val))
@@ -3120,11 +3394,16 @@ def insert_align_asserts(src, regions):
     mask = code_mask(src)
     anchor = -1
     for m in re.finditer(r"\bstatic_assert\s*\(", src):
-        if mask[m.start()] and re.search(r"\w+_BORROW", src[m.start() : src.find(";", m.start()) + 1]):
+        if mask[m.start()] and re.search(r"\w_BORROW", src[m.start() : src.find(";", m.start()) + 1]):
             anchor = max(anchor, src.find(";", m.start()) + 1)
     if anchor < 0:
-        for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+\w*_OFF_\w+.*$", src, re.M):
-            anchor = max(anchor, m.end())
+        # The end of the last line that defines an offset: a macro whose name holds `_OFF_` before more of the name.
+        for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)", src, re.M):
+            name = m.group(1)
+            cut = name.find("_OFF_")
+            if 0 <= cut < len(name) - len("_OFF_"):
+                line_end = src.find("\n", m.end())
+                anchor = max(anchor, len(src) if line_end < 0 else line_end)
     if anchor < 0:
         return src
 
@@ -3519,13 +3798,16 @@ def gen_header_ns(spec, original):
         #     mmgr_spat (*from)(uint8_t *p, size_t cap);
         #     mmgr_fspat (*read)(mmgr_spat s, size_t len);
         #
-        # against the bare `embed_bool (*update)(uint8_t *, const uint8_t *, size_t);` this
-        # used to emit, where the reader has to go and find the prototype to learn what the two
-        # pointers are.
+        # A bare `embed_bool (*update)(uint8_t *, const uint8_t *, size_t);` sends the reader to the prototype to
+        # learn what the two pointers are.
         lines.append("    %s (*%s)(%s);" % (e["ret"], e["entry"], sig_params(e, names=True)))
-    lines.append(TYPEDEF_END_FORMAT % ns)
-    lines.append("PROTOCORE_NS_LAYOUT(%s, %s);" % (ns, ", ".join(e["entry"] for e in spec["entries"])))
-    lines.append("")
+    lines.extend(
+        [
+            TYPEDEF_END_FORMAT % ns,
+            "PROTOCORE_NS_LAYOUT(%s, %s);" % (ns, ", ".join(e["entry"] for e in spec["entries"])),
+            "",
+        ]
+    )
 
     for e in spec["entries"]:
         lines += entry_doc(spec, e)
@@ -3878,7 +4160,7 @@ def pp_arm(s, pos):
     return tuple(stack)
 
 
-def rewrite_calls_ns(spec, roots=("src", "test", "examples", "vendor", "include")):
+def rewrite_calls_ns(spec, roots=("src", "test", "examples", "ports", "include")):
     """Fold each call site's staged operands into the call, and give its result a local.
 
     ```
@@ -4138,7 +4420,7 @@ def rewrite_calls_ns(spec, roots=("src", "test", "examples", "vendor", "include"
     return total, skipped, texts
 
 
-def remaining_vars_reads(spec, texts=None, roots=("src", "test", "examples", "vendor", "include")):
+def remaining_vars_reads(spec, texts=None, roots=("src", "test", "examples", "ports", "include")):
     """How many reads of <X>V are still out there after the rewrite.
 
     The converted header does not declare <X>V. Thus each of these is a compile error in the next build. The step counts
@@ -4228,7 +4510,7 @@ def unwork_source(spec, write=True, text=None):
             # AesCmacV.mac_args.msg;`. After the conversion it says `const uint8_t *msg = msg;`, which declares the
             # parameter again. The alias IS the parameter, and the line has no job. An alias with a DIFFERENT name still
             # has a job. Thus only the lines that name themselves go.
-            body, aliases = re.subn(r"[ \t]*[A-Za-z_][\w \t*]*?\b(\w+)\s*=\s*\1\s*;[ \t]*\n", "", body)
+            body, aliases = drop_self_aliases(body)
             if aliases:
                 notes.append("%s: dropped %d operand alias(es) that became `x = x;`" % (e["flat"], aliases))
 
@@ -4316,7 +4598,8 @@ def unwork_source(spec, write=True, text=None):
 
     # MMgr's .c files carry no BEGIN_DECLS: the header already gave the declarations linkage.
     s = re.sub(r"^EMBED_BEGIN_DECLS[ \t]*\n+", "", s, flags=re.M)
-    s = re.sub(r"\n*^EMBED_END_DECLS[ \t]*\n", "\n", s, flags=re.M)
+    parts = re.split(r"^EMBED_END_DECLS[ \t]*\n", s, flags=re.M)
+    s = "".join(p.rstrip("\n") + "\n" for p in parts[:-1]) + parts[-1]
 
     # The enable gate around the whole translation unit goes, unless it names hardware. CMake already decides if this
     # file compiles. A second gate compiles it to nothing, and an env can then have sources that give no symbols.
@@ -4508,7 +4791,7 @@ def main():
         emit(hp, hout)
         print(SOURCE_LABEL, spec["source"])
         emit(sp, sout)
-        total, files = P.convert_calls(spec, ["src", "test", "examples", "vendor", "include"], emit)
+        total, files = P.convert_calls(spec, ["src", "test", "examples", "ports", "include"], emit)
         print("call sites: %d" % total)
         for rel, n in files:
             print("   %-70s %d" % (rel, n))
@@ -4853,9 +5136,9 @@ def main():
         # unrelated syntax errors at the call sites.
         own = set()
         for t in spec.get("types", []):
-            m = re.search(r"\}\s*(\w+)\s*;\s*$", t) or re.search(r"(\w+)\s*;\s*$", t)
-            if m:
-                own.add(m.group(1))
+            name = type_name(t, pointer_form=False)
+            if name:
+                own.add(name)
         if spec["object"] in own:
             print(
                 "REFUSED: %s names both this module's public type and the namespace object.\n"

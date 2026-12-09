@@ -47,7 +47,7 @@ typedef struct
 static GuardrailsOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(guardrails_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GUARDRAILS_BORROW));
+PROTOCORE_POOL_STORAGE(guardrails_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GUARDRAILS_BORROW));
 LocusCarcerum(guardrails_span_site, MMGR_MINIMUM_SECURITY(guardrails_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -65,9 +65,9 @@ void protocore_guardrails_eval(const uint8_t *work)
 {
     (void)work;
     const protocore_health *h = GuardrailsV.health;
-    const uint32_t heap_min = GuardrailsV.floors.heap_min;
-    const uint32_t frag_min_block = GuardrailsV.floors.frag_min_block;
-    const uint32_t stack_min = GuardrailsV.floors.stack_min;
+    const embed_word heap_min = GuardrailsV.floors.heap_min;
+    const embed_word frag_min_block = GuardrailsV.floors.frag_min_block;
+    const embed_word stack_min = GuardrailsV.floors.stack_min;
 
     uint8_t b = PROTOCORE_BREACH_NONE;
     if (!h)
@@ -110,20 +110,18 @@ void protocore_guardrails_json(const uint8_t *work)
     size_t sb_out = 0;
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "{\"free_heap\":");
-    sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)h->free_heap));
+    sb_out = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .val = h->free_heap);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out,
                         .text = ",\"min_free_heap\":");
-    sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)h->min_free_heap));
+    sb_out =
+        EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .val = h->min_free_heap);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out,
                         .text = ",\"largest_free_block\":");
-    sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)h->largest_free_block));
+    sb_out = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
+                        .val = h->largest_free_block);
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ",\"stack_free\":");
-    sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
-                        .val = (uint32_t)((unsigned)h->stack_free));
+    sb_out = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .val = h->stack_free);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "}");
     const int w = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
     // w < 0 is unreachable: this format is all %u (unsigned) with literal text, no

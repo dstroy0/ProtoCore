@@ -160,8 +160,8 @@ extern Oauth2Vars Oauth2V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const build_code_request)(uint8_t *work);
-    void (*const build_refresh_request)(uint8_t *work);
+    void (*const build_code_request)(const uint8_t *work);
+    void (*const build_refresh_request)(const uint8_t *work);
     void (*const parse_token_response)(const uint8_t *work);
     void (*const exchange_code)(uint8_t *work);
     void (*const refresh)(uint8_t *work);
@@ -169,8 +169,8 @@ typedef struct
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in Oauth2V, or a region of the borrow at a fixed offset.
-void protocore_oauth2_build_code_request(uint8_t *work);
-void protocore_oauth2_build_refresh_request(uint8_t *work);
+void protocore_oauth2_build_code_request(const uint8_t *work);
+void protocore_oauth2_build_refresh_request(const uint8_t *work);
 void protocore_oauth2_parse_token_response(const uint8_t *work);
 void protocore_oauth2_exchange_code(uint8_t *work);
 void protocore_oauth2_refresh(uint8_t *work);

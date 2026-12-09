@@ -14,11 +14,11 @@
 // Every other expectation is then the module's own name rule measured against that reference: the
 // name is the six MAC octets as twelve lowercase hex characters with no separators.
 
-#include "crypto/hash/sha1/sha1.h"
-#include "server/signaling/device_id/device_id.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "crypto/hash/sha1/sha1.h"
+#include "memoria_operor/memoria_operor.h"
+#include "server/signaling/device_id/device_id.h"
 
 #include <unity.h>
 
@@ -154,7 +154,8 @@ void test_the_text_form(void)
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(MAC, out);
 
-    TEST_ASSERT_EQUAL_UINT(36u, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_UINT(36u,
+                           (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_UINT(37u, (unsigned)PROTOCORE_UUID_STR_LEN);
     TEST_ASSERT_EQUAL_CHAR('\0', out[36]);
 
@@ -191,7 +192,8 @@ void test_the_uuid_is_stable_for_a_mac(void)
     uuid_of(B, other);
     uuid_of(A, again);
     TEST_ASSERT_EQUAL_STRING(first, again);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (other), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (other), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0);
 }
 
 // Every octet of the MAC reaches the name. Thus no two addresses that differ anywhere share a UUID.
@@ -208,7 +210,9 @@ void test_every_mac_octet_changes_the_uuid(void)
         mac[i] ^= 0x01u;
         char out[PROTOCORE_UUID_STR_LEN];
         uuid_of(mac, out);
-        TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0, out);
+        TEST_ASSERT_TRUE_MESSAGE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out),
+                                              .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0,
+                                 out);
     }
 
     // and a single nibble is enough. Thus the hex name is not being truncated
@@ -217,7 +221,8 @@ void test_every_mac_octet_changes_the_uuid(void)
     nib[5] ^= 0xF0u;
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(nib, out);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (base), .other = (out), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0);
 }
 
 // The MAC hex is lowercase. Thus a name built with uppercase digits is a different name and would
@@ -231,7 +236,8 @@ void test_the_name_is_lowercase_hex(void)
 
     uuid5(NS_DNS, "abcdef012345", 12, lower);
     uuid5(NS_DNS, "ABCDEF012345", 12, upper);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (lower), .other = (upper), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0); // the two names are not the same name
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (lower), .other = (upper), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0); // the two names are not the same name
 
     uuid_of(MAC, got);
     TEST_ASSERT_EQUAL_STRING(lower, got);

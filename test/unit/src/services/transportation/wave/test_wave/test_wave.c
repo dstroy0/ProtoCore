@@ -13,8 +13,8 @@
 // all: any PSID the encoder accepts must decode back to itself. A frame whose PSID does not survive
 // that is a frame no peer can route, and this is what caught the 28-bit ceiling being unenforced.
 
-#include "services/transportation/wave/wave.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/transportation/wave/wave.h"
 
 #include <unity.h>
 

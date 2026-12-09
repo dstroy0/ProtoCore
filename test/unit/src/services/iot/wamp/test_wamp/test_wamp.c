@@ -9,9 +9,9 @@
 // insignificant. Thus the expected strings are the same messages in the compact spelling this writer
 // emits. The reader cases scan the specification's own received messages.
 
-#include "services/iot/wamp/wamp.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/iot/wamp/wamp.h"
 
 #include <unity.h>
 
@@ -324,6 +324,25 @@ void test_read_ids_by_position(void)
     TEST_ASSERT_EQUAL_UINT64(5512315355ull, WampV.u64);
 }
 
+// Sec 2.1.2: an id is at most 2^53. Thus the read takes 2^53, and refuses 2^53 + 1. Twenty-one digits do not fit in a
+// uint64, and the read refuses them too.
+void test_read_id_stops_at_2_pow_53(void)
+{
+    WampV.parse.msg = "[36, 9007199254740992, 9007199254740993, 999999999999999999999]";
+    WampV.parse.index = 1;
+    Wamp.get_id(wamp_work);
+    TEST_ASSERT_TRUE(WampV.ok);
+    TEST_ASSERT_EQUAL_UINT64(9007199254740992ull, WampV.u64);
+
+    WampV.parse.index = 2;
+    Wamp.get_id(wamp_work);
+    TEST_ASSERT_FALSE(WampV.ok);
+
+    WampV.parse.index = 3;
+    Wamp.get_id(wamp_work);
+    TEST_ASSERT_FALSE(WampV.ok);
+}
+
 // sec 3.4.2.4 prints EVENT as [36, 5512315355, 4429313566, {}], and its payload form as
 // [36, 5512315355, 4429313566, {}, [], {"color": "orange", "sizes": [23, 42, 7]}]. The scanner
 // steps over a nested dict and a nested list as single elements, brackets inside them included.
@@ -342,7 +361,10 @@ void test_read_across_nested_elements(void)
     WampV.parse.index = 5;
     Wamp.element(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"), .cap = MMGR_CARCER_MAX), WampV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                      .src = ("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}"),
+                                      .cap = MMGR_CARCER_MAX),
+                           WampV.n);
     TEST_ASSERT_EQUAL_MEMORY("{\"color\": \"orange\", \"sizes\": [23, 42, 7]}", WampV.text, WampV.n);
 }
 

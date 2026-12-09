@@ -27,7 +27,7 @@ def check(name, cond):
 
 
 HW = "+<test/core_setup/hal/host/protocore_dma_host.c>"
-SW = "+<test/core_setup/hal/portable/protocore_dma_portable.c>"
+SW = "+<ports/portable/protocore_dma_portable.c>"
 OTHER = "+<src/mmgr/arena/arena.c>"
 
 before = {"src": [HW, OTHER]}

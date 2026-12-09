@@ -11,11 +11,11 @@
 
 #include "crypto/aead/aesgcm/aesgcm.h"
 #include "crypto/hash/sha256/sha256.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "rfc8448_resumption_vectors.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -75,8 +75,10 @@ static void ticket_key_init(uint8_t *context, const uint8_t *key)
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_server_config), .val = (uint8_t)(0), .bytes = (sizeof(g_server_config)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_client_config), .val = (uint8_t)(0), .bytes = (sizeof(g_client_config)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_server_config), .val = (uint8_t)(0),
+               .bytes = (sizeof(g_server_config)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_client_config), .val = (uint8_t)(0),
+               .bytes = (sizeof(g_client_config)));
     ticket_key_init(g_ticket_key_one, TICKET_KEY_ONE);
     ticket_key_init(g_ticket_key_two, TICKET_KEY_TWO);
 
@@ -455,6 +457,83 @@ void test_rfc8448_resumed_client_hello_binder(void)
     Tls13KsV.finished_args.out = binder;
     Tls13Ks.finished_mac(NULL);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, binder, sizeof(binder));
+}
+
+// The server side of RFC 8448 sec 4, as far as the trace fixes it for a server with no early data. The
+// builder writes the 96-octet ServerHello of the trace, with pre_shared_key selected_identity 0. The
+// transcript of that ClientHello and that ServerHello gives the hash of the trace. The schedule then
+// runs the PSK path: early(PSK), handshake(ECDHE, CH..SH) and master(CH..server Finished). Each secret
+// is the secret of the trace.
+//
+// The trace accepts early data. Thus its EncryptedExtensions carries early_data, and this engine never
+// sends that extension. The case takes the CH..server Finished hash from the trace, and does not build
+// the messages after the ServerHello.
+void test_rfc8448_resumed_server_hello_and_secrets(void)
+{
+    static uint8_t schedule_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
+    static uint8_t transcript_bytes[PROTOCORE_TLS13_TRANSCRIPT_BORROW] __attribute__((aligned(8)));
+    static Tls13KeySchedule schedule;
+    uint8_t server_hello[96];
+    uint8_t ch_sh_hash[32];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (uint8_t)(0), .bytes = (sizeof(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (uint8_t)(0), .bytes = (sizeof(schedule)));
+
+    // ServerHello offsets: random at 6, the X25519 key_exchange at 58 (after pre_shared_key and the key_share head).
+    Tls13MsgV.build_server_hello_args.out = server_hello;
+    Tls13MsgV.build_server_hello_args.cap = sizeof(server_hello);
+    Tls13MsgV.build_server_hello_args.random = RFC8448_RESUMED_SERVER_HELLO + 6;
+    Tls13MsgV.build_server_hello_args.session_id = NULL;
+    Tls13MsgV.build_server_hello_args.session_id_len = 0u;
+    Tls13MsgV.build_server_hello_args.share = RFC8448_RESUMED_SERVER_HELLO + 58;
+    Tls13MsgV.build_server_hello_args.share_len = 32u;
+    Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
+    Tls13MsgV.build_server_hello_args.suite = 0x1301u;
+    Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
+    Tls13MsgV.build_server_hello_args.conn_id = NULL;
+    Tls13MsgV.build_server_hello_args.conn_id_len = 0u;
+    Tls13MsgV.build_server_hello_args.psk_selected = EMBED_TRUE;
+    Tls13MsgV.build_server_hello_args.psk_selected_identity = 0u;
+    Tls13Msg.build_server_hello(NULL);
+    TEST_ASSERT_EQUAL_UINT(sizeof(RFC8448_RESUMED_SERVER_HELLO), Tls13MsgV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_SERVER_HELLO, server_hello, sizeof(server_hello));
+
+    // Sec 4.2.11: the PSK of the ticket keys the early secret.
+    Tls13KsV.bind.kdf = &TLS13_KDF;
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.bind.s = schedule_bytes;
+    Tls13KsV.bind.is384 = EMBED_FALSE;
+    Tls13KsV.psk = RFC8448_RESUMPTION_PSK;
+    Tls13Ks.early(NULL);
+    TEST_ASSERT_TRUE(Tls13KsV.ok);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY_SECRET, schedule.s + TLS13_KS_EARLY, 32u);
+
+    Tls13KsV.bind.ks = &schedule;
+    Tls13Ks.transcript_init(transcript_bytes);
+    Tls13KsV.transcript_args.data = RFC8448_RESUMED_CLIENT_HELLO;
+    Tls13KsV.transcript_args.len = sizeof(RFC8448_RESUMED_CLIENT_HELLO);
+    Tls13Ks.transcript_update(transcript_bytes);
+    Tls13KsV.transcript_args.data = server_hello;
+    Tls13KsV.transcript_args.len = sizeof(server_hello);
+    Tls13Ks.transcript_update(transcript_bytes);
+    Tls13KsV.transcript_args.out = ch_sh_hash;
+    Tls13Ks.transcript_peek(transcript_bytes);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_CH_SH_HASH, ch_sh_hash, sizeof(ch_sh_hash));
+
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.step.ecdhe = RFC8448_RESUMED_ECDHE;
+    Tls13KsV.step.ecdhe_len = sizeof(RFC8448_RESUMED_ECDHE);
+    Tls13KsV.step.ch_sh_hash = ch_sh_hash;
+    Tls13Ks.handshake(NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_HANDSHAKE_SECRET, schedule.s + TLS13_KS_HANDSHAKE, 32u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_C_HS_TRAFFIC, schedule.s + TLS13_KS_CLIENT_HS, 32u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_S_HS_TRAFFIC, schedule.s + TLS13_KS_SERVER_HS, 32u);
+
+    Tls13KsV.bind.ks = &schedule;
+    Tls13KsV.step.ch_sfin_hash = RFC8448_RESUMED_CH_SFIN_HASH;
+    Tls13Ks.master(NULL);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_MASTER_SECRET, schedule.s + TLS13_KS_MASTER, 32u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_C_AP_TRAFFIC, schedule.s + TLS13_KS_CLIENT_AP, 32u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_S_AP_TRAFFIC, schedule.s + TLS13_KS_SERVER_AP, 32u);
 }
 
 // A client that keeps no ticket reads the NewSessionTicket and goes on (RFC 8446 sec 4.6.1). The

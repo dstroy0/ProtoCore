@@ -67,7 +67,8 @@ typedef struct
     uint8_t type;        ///< the value's tag: an ASN.1 simple type, an SMIv2 application-wide type
                          ///< (RFC 2578 sec 7.1), or a VarBind exception marker
     long ival;           ///< the INTEGER value
-    uint32_t uval;       ///< the TimeTicks, Counter32, Gauge32 or IpAddress value
+    embed_u64 uval;      ///< the TimeTicks, Counter32, Gauge32, IpAddress or Counter64 value. The four types of
+                         ///< 32 bits send the low 32 bits.
     const char *str;     ///< the OCTET STRING octets, not owned
     size_t str_len;      ///< how many
     const uint32_t *oid; ///< the OBJECT IDENTIFIER subidentifiers, not owned

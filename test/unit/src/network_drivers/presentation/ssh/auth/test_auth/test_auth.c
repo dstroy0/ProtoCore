@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // auth/auth.c (RFC 4252, RFC 4256): the authentication protocol - its request and reply shapes,
-// the "publickey" method, and the "keyboard-interactive" exchange.
+// the "publickey" method, and the "keyboard-interactive" exchange. The dispatch cases route each message number
+// through the phases of the connection, and count the failures to the bound of RFC 4252 sec 4.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
+#include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h" // the phases a dispatch reads
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include "server/clock/clock.h" // Clock.millis(): refresh the stamp auth.c judges the cooldown against
+#include "server/clock/clock.h"        // Clock.millis(): refresh the stamp auth.c judges the cooldown against
+#include "server/core/worker/worker.h" // protocore_plain_guard(): the cellblock of the signed data
 #include "spatium/spatium.h"
+#include "ssh_auth_vectors.h"
 #include <Arduino.h> // set_millis(): time travel past the change cooldown
 #include <stdint.h>
 #include <unity.h>
@@ -22,8 +27,8 @@ static int auth_parse_request(const uint8_t *payload, size_t len, SshAuthReq *re
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-// RFC 4256 sec 3.4. The member exists only when the method is compiled in. Thus the helper is gated
-// the same way the calls to it are.
+// RFC 4256 sec 3.4. The member exists only in a build with the method. Thus the same gate holds the helper and
+// the calls to it.
 static int auth_handle_info_response(uint8_t slot, const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len,
                                      size_t cap)
 {
@@ -214,7 +219,7 @@ static uint32_t rd_u32(const uint8_t *p)
 static size_t blob_of(uint8_t *p, const char *type, uint32_t type_len)
 {
     size_t n = put_str(p, 0, type, type_len);
-    return put_str(p, n, "\x01\x02\x03\x04", 4); // stand-in for the type's remaining fields
+    return put_str(p, n, "\x01\x02\x03\x04", 4); // stand-in for the other fields of the type
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
@@ -684,8 +689,8 @@ static void test_sec8_change_outcome_round_trip(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_TRUE(s_change_seen);
 
-    // Now that a change is in flight the outcome is accepted, and taking it consumes it so one
-    // change produces one reply and not a reply on every poll.
+    // A change is in flight. Thus the module accepts the outcome. The take removes the outcome. Thus one change
+    // gives one reply, and not a reply on each poll.
     auth_pw_change_report(0, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
@@ -730,7 +735,7 @@ static void test_sec8_second_change_inside_the_cooldown_is_refused(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_TRUE(s_change_seen);
 
-    // Answer the first one so the slot is idle again, then retry without advancing the clock.
+    // Answer the first change. The connection is then idle again. Then try again at the same clock.
     auth_pw_change_report(0, EMBED_TRUE);
     (void)protocore_ssh_auth_pw_change_take(0);
 
@@ -848,7 +853,7 @@ static void test_sec7_wrong_type_length_is_rejected(void)
 {
     uint8_t b[64];
     (void)blob_of(b, "ssh-ed25519", 11);
-    b[3] = 10; // claim a ten-byte type where an eleven-byte name was offered
+    b[3] = 10; // claim a ten-byte type where the request offers an eleven-byte name
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", b, 32u));
 }
 
@@ -973,7 +978,7 @@ static void test_sec3_2_request_field_order(void)
     const uint32_t prompt_len = rd_u32(out + o);
     TEST_ASSERT_GREATER_THAN_UINT32(0u, prompt_len);
     o += 4 + prompt_len;
-    // "boolean echo[n]" - a password prompt is not echoed.
+    // "boolean echo[n]" - the client does not echo a password prompt.
     TEST_ASSERT_EQUAL_UINT8(0u, out[o]);
     o += 1;
     TEST_ASSERT_EQUAL_size_t(o, n);
@@ -991,7 +996,7 @@ static void test_sec3_4_the_one_response_reaches_the_verifier(void)
     size_t olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(1, s_calls);
-    TEST_ASSERT_EQUAL_STRING("alice", s_seen_user); // the user is remembered across the round trip
+    TEST_ASSERT_EQUAL_STRING("alice", s_seen_user); // the module keeps the user across the round trip
     TEST_ASSERT_EQUAL_STRING("hunter2", s_seen_pass);
     TEST_ASSERT_EQUAL(SSH_MSG_USERAUTH_SUCCESS, out[0]);
 }
@@ -1022,7 +1027,7 @@ static void test_sec3_4_zero_responses_against_one_prompt_fails(void)
     size_t olen = 0;
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL(SSH_MSG_USERAUTH_FAILURE, out[0]);
-    TEST_ASSERT_EQUAL_INT(0, s_calls); // nothing was verified
+    TEST_ASSERT_EQUAL_INT(0, s_calls); // the verifier did not run
 }
 
 static void test_sec3_4_two_responses_against_one_prompt_fails(void)
@@ -1110,6 +1115,347 @@ static void test_slot_past_the_pool_is_refused(void)
 
 #endif
 
+// The session id of the publickey cases. The exchange hash of a first key exchange is this long (RFC 4253 sec 7.2).
+static uint8_t s_sid[sizeof(AUTH_SESSION_ID)];
+static uint32_t s_key_calls;
+static embed_bool s_key_answer;
+
+static embed_bool key_cb(const char *user, const uint8_t *blob, size_t blob_len)
+{
+    (void)user;
+    (void)blob;
+    (void)blob_len;
+    s_key_calls++;
+    return s_key_answer;
+}
+
+// Install the key callback @p cb, which answers @p answer. Give connection 0 the session id of the vectors, or no
+// session id where @p with_sid is false.
+static void pubkey_arm(SshPubkeyCb cb, embed_bool answer, embed_bool with_sid)
+{
+    SshAuthV.cbs.pubkey_cb = cb;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+    s_key_calls = 0;
+    s_key_answer = answer;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sid, .src = AUTH_SESSION_ID, .bytes = sizeof(AUTH_SESSION_ID));
+    ssh_sess[0].session_id = s_sid;
+    ssh_sess[0].session_id_len = (uint8_t)sizeof(AUTH_SESSION_ID);
+    ssh_sess[0].have_session_id = with_sid;
+}
+
+static void pubkey_disarm(void)
+{
+    SshAuthV.cbs.pubkey_cb = NULL;
+    SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
+    ssh_sess[0].have_session_id = EMBED_FALSE;
+}
+
+// RFC 4252 sec 7: a request with FALSE and no signature asks if the key is good. The server answers PK_OK with the
+// algorithm name and the blob of the request.
+static void test_sec7_a_probe_for_an_accepted_key_draws_pk_ok(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
+    TEST_ASSERT_EQUAL_size_t(1u + 4u + 11u + 4u + sizeof(AUTH_PUBKEY_BLOB), olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_PK_OK, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(11u, rd_u32(out + 1));
+    TEST_ASSERT_EQUAL_MEMORY("ssh-ed25519", out + 5, 11u);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)sizeof(AUTH_PUBKEY_BLOB), rd_u32(out + 16));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(AUTH_PUBKEY_BLOB, out + 20, sizeof(AUTH_PUBKEY_BLOB));
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, 20u));
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: a key that the owner refuses, or a server with no key check, draws a FAILURE to the probe.
+static void test_sec7_a_probe_for_a_refused_key_draws_failure(void)
+{
+    uint8_t out[128];
+    size_t olen = 0;
+    pubkey_arm(key_cb, EMBED_FALSE, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(1u, s_key_calls);
+    pubkey_arm(NULL, EMBED_TRUE, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_PROBE, sizeof(AUTH_PROBE), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: the signature covers string(session identifier) and the request. A good signature under an accepted
+// key is a SUCCESS (sec 5.1).
+static void test_sec7_a_good_signature_draws_success(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(1u, olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_SUCCESS, out[0]);
+    pubkey_disarm();
+}
+
+// RFC 4252 sec 7: a signature with one changed bit, a signature under another session id and a signature with no
+// session id each draw a FAILURE.
+static void test_sec7_a_signature_that_does_not_verify_draws_failure(void)
+{
+    static uint8_t changed[sizeof(AUTH_SIGNED)];
+    uint8_t out[128];
+    size_t olen = 0;
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = changed, .src = AUTH_SIGNED, .bytes = sizeof(AUTH_SIGNED));
+    changed[sizeof(AUTH_SIGNED) - 1u] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, changed, sizeof(changed), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+
+    s_sid[0] ^= 0x01u;
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
+// The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
+// bisection goes back at once.
+static size_t plain_room(void)
+{
+    size_t lo = 0;
+    size_t hi = protocore_plain_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The plaintext cellblock has room for one packet. The signed data is the session id and one packet, and it does
+// not fit. The signature fails closed, with a FAILURE.
+static void test_sec7_a_full_pool_fails_the_signature_closed(void)
+{
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    uint8_t out[128];
+    size_t olen = 0;
+    void *const hog =
+        protocore_plain_guard()->temporary_buf_alloc(plain_room() - SSH_PKT_BUF_SIZE, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const int rc = auth_handle_request(0, AUTH_SIGNED, sizeof(AUTH_SIGNED), out, &olen, sizeof(out));
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_EQUAL_INT(0, rc);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
+static embed_bool auth_is_complete(void);
+
+// Start a password change on connection 0 (RFC 4252 sec 8), and report @p outcome for it. Then send the reply that the
+// change deferred.
+static void change_then_reply(embed_bool outcome)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_reset(0);
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    auth_pw_change_report(0, outcome);
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+}
+
+// RFC 4252 sec 8: the reply to a change waits for the application. A change that succeeds ends authentication with
+// SUCCESS, and one that fails draws FAILURE. The reply takes the outcome, and a second reply finds none.
+static void test_sec8_the_deferred_reply_carries_the_outcome(void)
+{
+    change_then_reply(EMBED_TRUE);
+    TEST_ASSERT_TRUE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    setUp();
+    change_then_reply(EMBED_FALSE);
+    TEST_ASSERT_FALSE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_FALSE(auth_is_complete());
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
+// RFC 4252 sec 5.1: after SUCCESS the server sends no more replies. A change that waits when another method ends
+// authentication gets no reply, and the module drops its outcome.
+static void test_sec5_1_a_change_after_success_gets_no_reply(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    auth_pw_change_report(0, EMBED_TRUE);
+    PhaseMachineV.auth_done_args.i = 0;
+    PhaseMachine.auth_done(protocore_ssh_auth_span());
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
+// Move connection 0 past its key exchange and its service request (RFC 4253 sec 7 and sec 10). Authentication is next.
+static void run_to_auth(void)
+{
+    PhaseMachineV.ident_done_args.i = 0;
+    PhaseMachine.ident_done(protocore_ssh_auth_span());
+    PhaseMachineV.kexinit_done_args.i = 0;
+    PhaseMachine.kexinit_done(protocore_ssh_auth_span());
+    PhaseMachineV.kex_done_args.i = 0;
+    PhaseMachine.kex_done(protocore_ssh_auth_span());
+    ssh_sess[0].kex_active = EMBED_FALSE; // both NEWKEYS crossed (RFC 4253 sec 7.3)
+    PhaseMachineV.newkeys_done_args.i = 0;
+    PhaseMachine.newkeys_done(protocore_ssh_auth_span());
+    PhaseMachineV.service_done_args.i = 0;
+    PhaseMachine.service_done(protocore_ssh_auth_span());
+}
+
+static embed_bool auth_is_complete(void)
+{
+    PhaseMachineV.auth_complete_args.i = 0;
+    PhaseMachine.auth_complete(protocore_ssh_auth_span());
+    return PhaseMachineV.ok;
+}
+
+// Route one message of number @p msg_type through the dispatch of connection 0, and give the result.
+static int auth_dispatch(uint8_t msg_type, const uint8_t *payload, size_t len)
+{
+    SshAuthV.slot = 0;
+    SshAuthV.msg_type = msg_type;
+    SshAuthV.msg.payload = payload;
+    SshAuthV.msg.len = len;
+    SshAuth.dispatch(protocore_ssh_auth_span());
+    return SshAuthV.i32;
+}
+
+// A USERAUTH_REQUEST of the "none" method for "alice" (RFC 4252 sec 5.2), in @p p. The result is its length.
+static size_t none_request(uint8_t *p)
+{
+    size_t n = 0;
+    p[n] = SSH_MSG_USERAUTH_REQUEST;
+    n++;
+    n = put_str(p, n, "alice", 5);
+    n = put_str(p, n, "ssh-connection", 14);
+    return put_str(p, n, "none", 4);
+}
+
+// RFC 4252 sec 4: the server bounds the failed attempts of a connection. The "none" method fails (sec 5.2), and the
+// attempt at SSH_MAX_AUTH_ATTEMPTS ends the connection.
+static void test_dispatch_sec4_too_many_failures_end_the_connection(void)
+{
+    run_to_auth();
+    uint8_t req[64];
+    const size_t n = none_request(req);
+    for (uint32_t k = 1u; k < SSH_MAX_AUTH_ATTEMPTS; k++)
+    {
+        TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, n));
+    }
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, n));
+    TEST_ASSERT_FALSE(auth_is_complete());
+}
+
+// RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS, with no reply. It is not an error.
+static void test_dispatch_sec5_1_a_request_after_success_is_ignored(void)
+{
+    run_to_auth();
+    PhaseMachineV.auth_done_args.i = 0;
+    PhaseMachine.auth_done(protocore_ssh_auth_span());
+    uint8_t req[64];
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, none_request(req)));
+    TEST_ASSERT_TRUE(auth_is_complete());
+}
+
+// RFC 4252 sec 5: a request before the service request, or a request that ends inside a field, ends the connection.
+static void test_dispatch_sec5_a_request_out_of_place_or_cut_fails(void)
+{
+    uint8_t req[64];
+    const size_t n = none_request(req);
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, n));
+    run_to_auth();
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, 7u));
+}
+
+// RFC 4252 sec 6: a message of the connection protocol (80 and up) before the end of authentication ends the
+// connection. RFC 4253 sec 11.4: a message number that the server does not know draws SSH_MSG_UNIMPLEMENTED, and the
+// connection stays up. A connection past the pool fails.
+static void test_dispatch_sec6_and_sec11_4_route_other_numbers(void)
+{
+    run_to_auth();
+    static const uint8_t GLOBAL[] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_GLOBAL_REQUEST, GLOBAL, sizeof(GLOBAL)));
+    static const uint8_t UNKNOWN[] = {79u};
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(79u, UNKNOWN, sizeof(UNKNOWN)));
+    SshAuthV.slot = MAX_SSH_CONNS;
+    SshAuth.dispatch(protocore_ssh_auth_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshAuthV.i32);
+}
+
+#if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
+// RFC 4256 sec 3.4: the response of the client reaches the verifier through the dispatch. A good response ends
+// authentication. A later response is one of the requests that RFC 4252 sec 5.1 ignores.
+static void test_dispatch_rfc4256_s3_4_a_response_ends_authentication(void)
+{
+    run_to_auth();
+    uint8_t req[128];
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, build_kbdint_request(req, "alice", "")));
+    const char *r[] = {"hunter2"};
+    uint8_t pkt[64];
+    const size_t pn = build_info_response(pkt, 1, r);
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
+    TEST_ASSERT_EQUAL_INT(1, s_calls);
+    TEST_ASSERT_TRUE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
+    TEST_ASSERT_EQUAL_INT(1, s_calls);
+}
+
+// RFC 4256 sec 3.4 and RFC 4252 sec 4: each wrong response counts as a failure. The response at SSH_MAX_AUTH_ATTEMPTS
+// ends the connection. A response before the service request, or with no prompt out, ends it too.
+static void test_dispatch_rfc4256_s3_4_failed_or_out_of_place_responses_end_it(void)
+{
+    const char *r[] = {"wrong"};
+    uint8_t pkt[64];
+    const size_t pn = build_info_response(pkt, 1, r);
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
+    run_to_auth();
+    TEST_ASSERT_EQUAL_INT(-1, auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn));
+    s_answer = EMBED_FALSE;
+    uint8_t req[128];
+    const size_t rn = build_kbdint_request(req, "alice", "");
+    int rc = 0;
+    uint32_t tries = 0u;
+    while (rc == 0 && tries < 2u * SSH_MAX_AUTH_ATTEMPTS)
+    {
+        TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, req, rn));
+        rc = auth_dispatch(SSH_MSG_USERAUTH_INFO_RESPONSE, pkt, pn);
+        tries++;
+    }
+    TEST_ASSERT_EQUAL_INT(-1, rc);
+    TEST_ASSERT_EQUAL_UINT32(SSH_MAX_AUTH_ATTEMPTS, tries);
+    TEST_ASSERT_FALSE(auth_is_complete());
+}
+#endif
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1159,7 +1505,20 @@ int main(void)
     RUN_TEST(test_sec7_request_is_the_signed_data_without_the_session_id);
     RUN_TEST(test_sec7_long_session_identifier_is_carried_whole);
     RUN_TEST(test_sec7_undersized_span_is_reported);
+    RUN_TEST(test_sec7_a_probe_for_an_accepted_key_draws_pk_ok);
+    RUN_TEST(test_sec7_a_probe_for_a_refused_key_draws_failure);
+    RUN_TEST(test_sec7_a_good_signature_draws_success);
+    RUN_TEST(test_sec7_a_signature_that_does_not_verify_draws_failure);
+    RUN_TEST(test_sec7_a_full_pool_fails_the_signature_closed);
+    RUN_TEST(test_sec8_the_deferred_reply_carries_the_outcome);
+    RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
+    RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);
+    RUN_TEST(test_dispatch_sec5_1_a_request_after_success_is_ignored);
+    RUN_TEST(test_dispatch_sec5_a_request_out_of_place_or_cut_fails);
+    RUN_TEST(test_dispatch_sec6_and_sec11_4_route_other_numbers);
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
+    RUN_TEST(test_dispatch_rfc4256_s3_4_a_response_ends_authentication);
+    RUN_TEST(test_dispatch_rfc4256_s3_4_failed_or_out_of_place_responses_end_it);
     RUN_TEST(test_sec5_message_numbers);
     RUN_TEST(test_sec3_2_request_field_order);
     RUN_TEST(test_sec3_4_the_one_response_reaches_the_verifier);

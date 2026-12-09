@@ -11,9 +11,9 @@
 // Protocol PGNs - field by field from that bit layout. Thus a codec that shifted PF or that put the
 // destination address in a PDU2 frame cannot reproduce them.
 
+#include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/j1939/j1939.h"
 #include "shared/can/can.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

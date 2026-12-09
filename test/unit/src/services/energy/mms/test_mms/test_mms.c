@@ -14,8 +14,8 @@
 // length octet anywhere makes the server read the wrong number of octets for every enclosing
 // element. It asserts the whole PDU and not sampling it.
 
-#include "services/energy/mms/mms.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/energy/mms/mms.h"
 
 #include <unity.h>
 

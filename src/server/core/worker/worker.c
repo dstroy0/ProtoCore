@@ -18,8 +18,8 @@
 // Worker identity
 // ---------------------------------------------------------------------------
 //
-// Per-task worker id, for a genuine multi-worker build. Default 0: the user loop(), the lwIP
-// thread, and unit tests all read worker 0.
+// Per-task worker id, for a genuine multi-worker build. Default 0: the user loop(), the stack
+// task, and unit tests all read worker 0.
 //
 // The binding is a table keyed on the platform's own answer to "which execution context is running
 // me", not a `_Thread_local`. Both reach the same place on an RTOS - the task's own storage - but a
@@ -79,11 +79,13 @@ void protocore_worker_set_self(int id)
 // Cellblocks
 // ---------------------------------------------------------------------------
 
-// The ghost slot's pools: the library's own, borrowed from by every context no worker slot covers.
-// Each is exactly the sum the enabled modules declare: a cellblock's alignment is a power of two,
-// its size is not. Thus rounding the size up would only take DRAM nothing borrows.
-ParsMemoriaeInternae(ghost_plain, PROTOCORE_PLAINTEXT_ARENA_SIZE);
-ParsMemoriaeInternae(ghost_secure, PROTOCORE_SECURE_ARENA_SIZE);
+// The pools of the ghost: the library's own. Each context that no worker covers borrows from them. Each holds the sum
+// that the enabled modules declare, or the size that a pin gives, in whole MMGR_ALIGN_BYTES. The temporary tier starts
+// at the top of a cellblock and goes down. Thus a size that is not a whole number of words misaligns each temporary
+// cell. A die with strict alignment then faults at the atomic store to the owner word of the cell.
+#define PROTOCORE_ARENA_BYTES(sum_) ((((size_t)(sum_) + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
+PROTOCORE_POOL_STORAGE(ghost_plain, PROTOCORE_ARENA_BYTES(PROTOCORE_PLAINTEXT_ARENA_SIZE));
+PROTOCORE_POOL_STORAGE(ghost_secure, PROTOCORE_ARENA_BYTES(PROTOCORE_SECURE_ARENA_SIZE));
 LocusCarcerum(ghost_site, MMGR_MINIMUM_SECURITY(ghost_plain), MMGR_MAXIMUM_SECURITY(ghost_secure));
 
 // What each worker slot borrows through. NULL is the ghost's.
@@ -139,7 +141,7 @@ void *protocore_plain_persist(size_t n)
     void *p = protocore_plain_guard()->persistent_buf_alloc(n, protocore_plain_owner());
     if (p != NULL)
     {
-        mmgr_zero_buf(p, n);
+        mmgr_buf_zero(p, n);
     }
     return p;
 }
@@ -149,7 +151,7 @@ void *protocore_secure_persist(size_t n)
     void *p = protocore_secure_guard()->persistent_buf_alloc(n, protocore_secure_owner());
     if (p != NULL)
     {
-        mmgr_zero_buf(p, n);
+        mmgr_buf_zero(p, n);
     }
     return p;
 }
@@ -159,7 +161,7 @@ void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t
     void *const p = cellblock->persistent_buf_alloc(n, protocore_plain_owner());
     if (p != NULL)
     {
-        mmgr_zero_buf(p, n);
+        mmgr_buf_zero(p, n);
     }
     return p;
 }
@@ -169,7 +171,7 @@ void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n)
     void *const p = cellblock->persistent_buf_alloc(n, protocore_secure_owner());
     if (p != NULL)
     {
-        mmgr_zero_buf(p, n);
+        mmgr_buf_zero(p, n);
     }
     return p;
 }
@@ -179,7 +181,7 @@ void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n)
 // ---------------------------------------------------------------------------
 
 // Called by defer above its definition.
-void protocore_workers_wake(uint8_t *work);
+void protocore_workers_wake(const uint8_t *work);
 
 // Per-worker deferred-callback queues: app code on any task hands a {fn, arg} to
 // the owning worker, which runs it in its own context (race-free push path).
@@ -229,7 +231,7 @@ typedef struct
 static WorkersOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(worker_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WORKER_BORROW));
+PROTOCORE_POOL_STORAGE(worker_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WORKER_BORROW));
 LocusCarcerum(worker_span_site, MMGR_MINIMUM_SECURITY(worker_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -288,13 +290,15 @@ void protocore_workers_start(uint8_t *work)
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &WORKER_CTX(work)->run,
                .value = EMBED_TRUE);
     embed_bool started = EMBED_TRUE;
-    for (int i = 0; i < PROTOCORE_WORKER_COUNT && started; i++)
+    int i = 0;
+    while (i < PROTOCORE_WORKER_COUNT && started)
     {
         int core = (PROTOCORE_WORKER_CORE + i) % PROTOCORE_PLATFORM_CORES;
-        started = (embed_bool)(protocore_platform_task_start(worker_task, "protocore_worker",
-                                                             PROTOCORE_WORKER_TASK_STACK, (void *)(intptr_t)i,
-                                                             PROTOCORE_WORKER_TASK_PRIORITY,
-                                                             &WORKER_CTX(work)->tasks[i], core) == PROTOCORE_PLATFORM_PASS);
+        started =
+            (embed_bool)(protocore_platform_task_start(worker_task, "protocore_worker", PROTOCORE_WORKER_TASK_STACK,
+                                                       (void *)(intptr_t)i, PROTOCORE_WORKER_TASK_PRIORITY,
+                                                       &WORKER_CTX(work)->tasks[i], core) == PROTOCORE_PLATFORM_PASS);
+        i++;
     }
     // A task that did not start leaves the workers stopped. The tasks that started see the flag go down and end.
     // Thus handle() runs the pipeline in the loop of the caller, and the server does not wait on a worker that is not
@@ -337,7 +341,7 @@ void protocore_workers_wake_id(int worker_id)
     }
 }
 
-void protocore_workers_wake(uint8_t *work)
+void protocore_workers_wake(const uint8_t *work)
 {
     (void)work;
     protocore_workers_wake_id(WorkersV.worker_id);

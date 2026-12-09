@@ -278,7 +278,6 @@ libpcap
 linuxptp
 lontalk
 lonworks
-lwip
 macos
 mahalanobis
 markdown

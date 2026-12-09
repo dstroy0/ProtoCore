@@ -19,8 +19,7 @@
 
 EMBED_BEGIN_DECLS
 
-// Thin local names over the shared byte verbs (byteio.h) so the call sites
-// below read the same as before. The cursor invariants live in one place.
+// Local names over the shared byte verbs of byteio. The rules of the cursor are in byteio, and not here.
 static void put(mmgr_span *w, uint8_t b)
 {
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = w, .byte = b);
@@ -114,15 +113,17 @@ static void protocore_msgpack_str_n(mmgr_span *w, const char *s, size_t len)
         put(w, 0xdb);
         put_be(w, len, 4);
     }
-    for (size_t i = 0; i < len; i++)
-    {
-        put(w, (uint8_t)s[i]);
-    }
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = w, .src = (const uint8_t *)s, .bytes = len);
 }
 
 static void protocore_msgpack_str(mmgr_span *w, const char *s)
 {
-    protocore_msgpack_str_n(w, s, s ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1) : 0);
+    size_t len = 0u; // a NULL text is the empty string
+    if (s)
+    {
+        len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1);
+    }
+    protocore_msgpack_str_n(w, s, len);
 }
 
 static void protocore_msgpack_bytes(mmgr_span *w, const uint8_t *data, size_t len)
@@ -142,15 +143,17 @@ static void protocore_msgpack_bytes(mmgr_span *w, const uint8_t *data, size_t le
         put(w, 0xc6);
         put_be(w, len, 4);
     }
-    for (size_t i = 0; i < len; i++)
-    {
-        put(w, data[i]);
-    }
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = w, .src = data, .bytes = len);
 }
 
 static void protocore_msgpack_bool(mmgr_span *w, embed_bool b)
 {
-    put(w, b ? 0xc3 : 0xc2);
+    uint8_t format = 0xc2; // false
+    if (b)
+    {
+        format = 0xc3; // true
+    }
+    put(w, format);
 }
 
 static void protocore_msgpack_null(mmgr_span *w)
@@ -214,10 +217,9 @@ static void protocore_msgpack_label(mmgr_span *w, const char *name, int64_t num)
 
 // Consume the format byte at the cursor plus the @p nbytes big-endian argument that follows it.
 //
-// The format byte is MessagePack's framing. Thus stepping over it is this codec's step. It used to
-// live inside byteio.take_be(), which made the shared cursor unable to express a plain big-endian
-// read; this function is where that knowledge belongs. A cursor already at the end advances to
-// len + 1 and byteio.take_be() rejects it. Thus the step needs no guard of its own.
+// The format byte is the framing of MessagePack. Thus this codec steps over it, and byteio.take_be reads only the
+// big-endian argument. A cursor at the end advances to len + 1, and byteio.take_be refuses it. Thus the step needs no
+// guard of its own.
 static embed_bool take_be(mmgr_cspan *r, size_t nbytes, uint64_t *out)
 {
     r->pos += 1;
@@ -490,6 +492,9 @@ static embed_bool protocore_msgpack_read_float(mmgr_cspan *r, float *out)
     return EMBED_FALSE;
 }
 
+// The 8, 16 and 32 bit format bytes of the bin family, then of the str family. A flag selects the row.
+static const uint8_t BLOB_FORMATS[2][3] = {{0xc4, 0xc5, 0xc6}, {0xd9, 0xda, 0xdb}};
+
 // Shared body for the str family (fixstr / str8/16/32) and bin family (bin8/16/32).
 static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **out, size_t *len)
 {
@@ -508,24 +513,22 @@ static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **
     }
     else
     {
-        const uint8_t f8 = want_str ? 0xd9 : 0xc4;
-        const uint8_t f16 = want_str ? 0xda : 0xc5;
-        const uint8_t f32 = want_str ? 0xdb : 0xc6;
-        if (b == f8)
+        const uint8_t *const formats = BLOB_FORMATS[want_str != EMBED_FALSE];
+        if (b == formats[0])
         {
             if (!take_be(r, 1, &v))
             {
                 return EMBED_FALSE;
             }
         }
-        else if (b == f16)
+        else if (b == formats[1])
         {
             if (!take_be(r, 2, &v))
             {
                 return EMBED_FALSE;
             }
         }
-        else if (b == f32)
+        else if (b == formats[2])
         {
             if (!take_be(r, 4, &v))
             {
@@ -560,6 +563,10 @@ static embed_bool protocore_msgpack_read_bytes(mmgr_cspan *r, const uint8_t **ou
     return read_blob(r, EMBED_FALSE, out, len);
 }
 
+// The first and last fix byte, then the 16 and 32 bit format bytes, of the array family and then of the map family.
+// A flag selects the row.
+static const uint8_t COUNT_FORMATS[2][4] = {{0x90, 0x9f, 0xdc, 0xdd}, {0x80, 0x8f, 0xde, 0xdf}};
+
 // Shared body for the array family (fixarray / array16/32) and map family.
 static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, size_t *count)
 {
@@ -569,25 +576,22 @@ static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, size_t *count)
         return EMBED_FALSE;
     }
     uint8_t b = r->buf[r->pos];
-    const uint8_t fix_lo = want_map ? 0x80 : 0x90;
-    const uint8_t fix_hi = want_map ? 0x8f : 0x9f;
-    const uint8_t f16 = want_map ? 0xde : 0xdc;
-    const uint8_t f32 = want_map ? 0xdf : 0xdd;
-    if (b >= fix_lo && b <= fix_hi)
+    const uint8_t *const formats = COUNT_FORMATS[want_map != EMBED_FALSE];
+    if (b >= formats[0] && b <= formats[1])
     {
         *count = (size_t)(b & 0x0f);
         r->pos += 1;
         return EMBED_TRUE;
     }
     uint64_t v;
-    if (b == f16)
+    if (b == formats[2])
     {
         if (!take_be(r, 2, &v))
         {
             return EMBED_FALSE;
         }
     }
-    else if (b == f32)
+    else if (b == formats[3])
     {
         if (!take_be(r, 4, &v))
         {

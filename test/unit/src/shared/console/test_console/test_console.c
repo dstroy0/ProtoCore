@@ -4,9 +4,9 @@
 // Host tests for the console line (shared/console/console.h) and for the fields that stand for each printf
 // conversion in this tree.
 //
-// Each print of the tree went from a printf conversion to one numer field. snprintf of the C library is the oracle:
-// for each conversion and each value below, the field writes the same octets that snprintf writes. A test may call
-// the C library, and the library under test does not.
+// Each print of the tree uses one numer field in place of a printf conversion. The snprintf of the C library is the
+// oracle. For each conversion and each value below, the field writes the same octets that snprintf writes. A test may
+// call the C library, and the library under test does not.
 
 #include "shared/console/console.h"
 
@@ -31,8 +31,8 @@ static const char *field_text(char *out, size_t cap, mmgr_field field, mmgr_fval
     return out;
 }
 
-static const int64_t SIGNED[] = {0, 1, -1, 7, -7, 42, 99999, -100000, 2147483647, -2147483647 - 1,
-                                 INT64_MAX, INT64_MIN + 1};
+static const int64_t SIGNED[] = {
+    0, 1, -1, 7, -7, 42, 99999, -100000, 2147483647, -2147483647 - 1, INT64_MAX, INT64_MIN + 1};
 static const uint64_t UNSIGNED[] = {0u, 1u, 9u, 10u, 255u, 65535u, 4294967295u, 1234567890123u, UINT64_MAX};
 
 // %d, %i, %ld and %lld: MMGR_FK_I64.
@@ -43,7 +43,8 @@ void test_i64_writes_what_percent_d_writes(void)
     for (size_t i = 0; i < sizeof(SIGNED) / sizeof(SIGNED[0]); i++)
     {
         (void)snprintf(want, sizeof(want), "%lld", (long long)SIGNED[i]);
-        TEST_ASSERT_EQUAL_STRING(want, field_text(got, sizeof(got), (mmgr_field)MMGR_I64, (mmgr_fval)MMGR_VI64(SIGNED[i])));
+        TEST_ASSERT_EQUAL_STRING(want,
+                                 field_text(got, sizeof(got), (mmgr_field)MMGR_I64, (mmgr_fval)MMGR_VI64(SIGNED[i])));
     }
 }
 
@@ -55,7 +56,8 @@ void test_u64_writes_what_percent_u_writes(void)
     for (size_t i = 0; i < sizeof(UNSIGNED) / sizeof(UNSIGNED[0]); i++)
     {
         (void)snprintf(want, sizeof(want), "%llu", (unsigned long long)UNSIGNED[i]);
-        TEST_ASSERT_EQUAL_STRING(want, field_text(got, sizeof(got), (mmgr_field)MMGR_U64, (mmgr_fval)MMGR_VU64(UNSIGNED[i])));
+        TEST_ASSERT_EQUAL_STRING(want,
+                                 field_text(got, sizeof(got), (mmgr_field)MMGR_U64, (mmgr_fval)MMGR_VU64(UNSIGNED[i])));
     }
 }
 
@@ -122,16 +124,17 @@ void test_str_writes_what_percent_s_writes(void)
     for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++)
     {
         (void)snprintf(want, sizeof(want), "%s", texts[i]);
-        TEST_ASSERT_EQUAL_STRING(want, field_text(got, sizeof(got), (mmgr_field)MMGR_STR, (mmgr_fval)MMGR_VSTR(texts[i])));
+        TEST_ASSERT_EQUAL_STRING(want,
+                                 field_text(got, sizeof(got), (mmgr_field)MMGR_STR, (mmgr_fval)MMGR_VSTR(texts[i])));
     }
 }
 
 static const double REALS[] = {0.0, 1.0, -1.0, 0.5, 2.25, 3.14159265358979, 1234.5678, -0.001, 100.0, 1e-7, 6.02e23};
 
-// Where the contract of verba_fractio.fixed departs from %f: a half that the value holds exactly rounds away from
-// zero, and a magnitude of 2^64 or more goes out in the form of g at ten significant digits. %f rounds an exact half
-// to even, and writes every digit of the integer part. Thus the oracle does not judge these two cases, and the two
-// cases below judge them against the contract.
+// Where the contract of verba_fractio.fixed departs from %f. A half that the value holds exactly rounds away from
+// zero. A magnitude of 2^64 or more goes out in the form of g at ten significant digits. The %f conversion rounds an
+// exact half to even, and writes every digit of the integer part. Thus the oracle does not judge these two cases, and
+// the two cases below judge them against the contract.
 static embed_bool fix_departs(double value, int precision)
 {
     const double magnitude = fabs(value);
@@ -240,9 +243,11 @@ void test_a_line_writes_what_printf_writes(void)
 {
     char want[128];
     (void)snprintf(want, sizeof(want), "DB %s cyc=%llu ns=%.2f (%uB)\n", "crc32", 1234ull, 56.789, 1024u);
-    const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, 3u, "DB "}, MMGR_STR, {MMGR_FK_LIT, 0u, 5u, " cyc="}, MMGR_U64,
-                               {MMGR_FK_LIT, 0u, 4u, " ns="}, {MMGR_FK_FIX, 2u, 0u, NULL},
-                               {MMGR_FK_LIT, 0u, 2u, " ("}, MMGR_U32, {MMGR_FK_LIT, 0u, 3u, "B)\n"}, MMGR_END};
+    const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, 3u, "DB "},   MMGR_STR,
+                               {MMGR_FK_LIT, 0u, 5u, " cyc="}, MMGR_U64,
+                               {MMGR_FK_LIT, 0u, 4u, " ns="},  {MMGR_FK_FIX, 2u, 0u, NULL},
+                               {MMGR_FK_LIT, 0u, 2u, " ("},    MMGR_U32,
+                               {MMGR_FK_LIT, 0u, 3u, "B)\n"},  MMGR_END};
     const mmgr_fval vals[] = {MMGR_VSTR("crc32"), MMGR_VU64(1234u), MMGR_VFIX(56.789), MMGR_VU32(1024u)};
     char got[128];
     const size_t n =

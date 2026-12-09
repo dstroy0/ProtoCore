@@ -12,10 +12,10 @@
 //
 // The extended payload length cases below are the sec 5.7 256-octet and 64 KiB frames.
 
-#include "services/net/ws_client/ws_client.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/net/ws_client/ws_client.h"
 
 #include <unity.h>
 
@@ -121,7 +121,8 @@ void test_rfc6455_accept_for_the_published_key(void)
     char other[PROTOCORE_WS_ACCEPT_CAP];
     (void)accept_for("x3JJHMbDL1EzLkh9GBhXDw==", other, sizeof(other));
     TEST_ASSERT_EQUAL_size_t(28, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (other), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (other), .other = ("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (other), .other = ("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
 }
 
 // RFC 6455 sec 4.1: the client's opening handshake is a GET on the /resource name/ with a Host
@@ -136,14 +137,26 @@ void test_rfc6455_opening_handshake_fields(void)
     buf[n] = '\0';
     const char *s = (const char *)buf;
 
-    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s), .other = ("GET /chat HTTP/1.1\r\n"), .cap = (20), .ci = EMBED_FALSE) < (size_t)(20)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX, .other = ("\r\nHost: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX, .other = ("\r\nUpgrade: websocket\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX, .other = ("\r\nConnection: Upgrade\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX, .other = ("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX, .other = ("\r\nSec-WebSocket-Version: 13\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s), .other = ("GET /chat HTTP/1.1\r\n"),
+                                         .cap = (20), .ci = EMBED_FALSE) < (size_t)(20)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\r\nHost: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\r\nUpgrade: websocket\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\r\nConnection: Upgrade\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"),
+                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                    .other = ("\r\nSec-WebSocket-Version: 13\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     // The empty line is the last thing in the request.
-    TEST_ASSERT_EQUAL_INT(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
+    TEST_ASSERT_EQUAL_INT(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n"),
+                                          .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
 }
 
 // RFC 6455 sec 4.1: |Sec-WebSocket-Protocol| is optional and is sent only when the client requests
@@ -154,15 +167,21 @@ void test_subprotocol_is_offered_only_when_named(void)
     size_t n = build_handshake(buf, sizeof(buf), "router.example", "/ws", "dGhlIHNhbXBsZSBub25jZQ==", "wamp.2.json");
     TEST_ASSERT_TRUE(n > 0);
     buf[n] = '\0';
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX, .other = ("\r\nSec-WebSocket-Protocol: wamp.2.json\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
+        .other = ("\r\nSec-WebSocket-Protocol: wamp.2.json\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
     buf[n] = '\0';
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX, .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
 
     n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", "");
     buf[n] = '\0';
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX, .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
+                                    .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6455 sec 4.1: the client must fail the connection unless the response is 101 and its

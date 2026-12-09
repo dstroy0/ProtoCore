@@ -1,17 +1,17 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_sd/edge_cache_sd.h"
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
 #include "server/web/edge_cache/edge_mesh/edge_mesh.h"
 #include "shared/http_date/http_date.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -30,7 +30,12 @@ void tearDown()
 
 static void mkcanon(char *out, size_t cap, const char *path)
 {
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u), "GET\nexample.com\n"}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u),
+                                                   "GET\nexample.com\n"},
+                                                  MMGR_STR,
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
 }
 
 static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const uint8_t *body, uint16_t body_len)
@@ -43,7 +48,8 @@ static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const 
     EdgeCacheV.key_digest_args.digest = e->digest;
     EdgeCache.key_digest(edge_cache_work);
     e->status = 200;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"), .cap = (sizeof(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
+               .cap = (sizeof(e->content_type)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
     if (body && body_len)
     {
@@ -205,10 +211,14 @@ void test_entry_frame_roundtrip()
     mkcanon(canon, sizeof(canon), "/cdn/img.png");
     EdgeEntry in;
     fill_entry(&in, canon, "\"etag-v1\"", body, sizeof(body));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"), .cap = (sizeof(in.content_encoding)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 21 Oct 2026 07:28:00 GMT"), .cap = (sizeof(in.last_modified)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"), .cap = (sizeof(in.vary_names)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"), .cap = (sizeof(in.vary_vals)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"),
+               .cap = (sizeof(in.content_encoding)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 21 Oct 2026 07:28:00 GMT"),
+               .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
+               .cap = (sizeof(in.vary_names)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"),
+               .cap = (sizeof(in.vary_vals)));
     in.date_epoch = 1000000;
     in.expires_epoch = 1000060;
     in.age_hdr = 3;
@@ -776,7 +786,8 @@ void test_build_request_guards()
     EdgeMeshV.build_request_args.cap = sizeof(out);
     EdgeMesh.build_request(edge_mesh_work);
     size_t n = EdgeMeshV.n;
-    TEST_ASSERT_EQUAL_UINT(2 + 1 + 1 + 32 + 2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (canon), .cap = MMGR_CARCER_MAX) + 2, n);
+    TEST_ASSERT_EQUAL_UINT(
+        2 + 1 + 1 + 32 + 2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (canon), .cap = MMGR_CARCER_MAX) + 2, n);
 }
 
 void test_parse_request_incomplete_at_every_field()

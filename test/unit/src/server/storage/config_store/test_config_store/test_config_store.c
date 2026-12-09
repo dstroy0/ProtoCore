@@ -10,8 +10,8 @@
 // come up with the wrong credential. Everything else here is category 3: typed round-trips,
 // per-namespace isolation, and the default a missing key reports.
 
-#include "server/storage/config_store/config_store.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/storage/config_store/config_store.h"
 
 #include <unity.h>
 

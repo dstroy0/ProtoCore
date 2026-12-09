@@ -169,13 +169,13 @@ extern SmtpVars SmtpV;
 typedef struct
 {
     void (*const run)(uint8_t *work);
-    void (*const send)(const uint8_t *work);
+    void (*const send)(uint8_t *work);
 } SmtpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SmtpV, or a region of the borrow at a fixed offset.
 void protocore_smtp_run(uint8_t *work);
-void protocore_smtp_send(const uint8_t *work);
+void protocore_smtp_send(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Smtp.run(work)` resolves to a named function and

@@ -1,6 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/presentation.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
@@ -9,7 +10,6 @@
 #include "rx_feed.h"
 #include "server/clock/clock.h"
 #include "shared/ip/ip.h"
-#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
@@ -294,7 +294,7 @@ void test_init_succeeds_on_native()
     TEST_ASSERT_EQUAL(1, ok);
 }
 
-void test_listener_add_bounds_and_lwip_failure_paths()
+void test_listener_add_bounds_and_stack_failure_paths()
 {
     TcpListenerV.idx = (uint8_t)MAX_LISTENERS;
     TcpListenerV.bind.port = 80;
@@ -304,7 +304,7 @@ void test_listener_add_bounds_and_lwip_failure_paths()
 
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
 
-    // Each TCB of the stack is taken, so the new call of the add finds none.
+    // The test takes each TCB of the stack. Thus the new call of the add finds none.
     protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
     size_t count = 0u;
     protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
@@ -327,7 +327,7 @@ void test_listener_add_bounds_and_lwip_failure_paths()
         (void)protocore_net_close(taken[i]);
     }
 
-    // A listener of the stack holds port 81, so the bind of the add refuses it.
+    // A listener of the stack holds port 81. Thus the bind of the add refuses it.
     protocore_pcb *const holder = hold_port(81u);
     TEST_ASSERT_NOT_NULL(holder);
     TcpListenerV.idx = 1;
@@ -339,8 +339,8 @@ void test_listener_add_bounds_and_lwip_failure_paths()
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     (void)protocore_net_close(holder);
 
-    // Each listen entry of the stack is taken, so the listen of the add refuses. The add gives its block back, and so
-    // its TCB is free for a new block after the refusal.
+    // The test takes each listen entry of the stack. Thus the listen of the add refuses. The add gives its block back,
+    // and so its TCB is free for a new block after the refusal.
     protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
     size_t listeners = 0u;
     protocore_pcb *listener = hold_port(9000u);
@@ -1367,8 +1367,8 @@ void test_begin_close_finalizes_immediately_with_and_without_a_pcb()
     ConnPoolV.slot = 3;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
-    // The send segments are one pool for each TCB. Another connection takes all of them, so the queue of this block is
-    // empty, the begin_close closes at once, and its FIN finds no segment.
+    // The send segments are one pool for each TCB. Another connection takes all of them. Thus the queue of this block
+    // is empty, the begin_close closes at once, and its FIN finds no segment.
     fill_segments(open_block());
     before = mock_abort_call_count();
     ConnPoolV.slot = 3;
@@ -1510,8 +1510,8 @@ void test_touch_active_bounds_and_state_guard()
     TEST_ASSERT_EQUAL_UINT32(111, conn_pool[0].last_activity_ms);
 }
 
-// A block that the pool detached has no entry to read it. The FIN of the peer then closes it, as tcp_recv_null of lwIP
-// does. If not, the TCB stays in CLOSE-WAIT with no owner, and the peer waits for a FIN that never comes.
+// A block that the pool detached has no entry to read it. The FIN of the peer then closes it. If not, the TCB stays
+// in CLOSE-WAIT with no owner, and the peer waits for a FIN that never comes.
 void test_recv_cb_fin_on_an_unowned_block_closes_it()
 {
     protocore_pcb *const pcb = open_block();
@@ -1772,8 +1772,7 @@ void test_accept_cb_rejects_error_and_null_pcb()
 
     int32_t before = ConnPoolV.i32;
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,
-                          listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_ERR_ABRT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_ERR_ABRT));
     ConnPool.alloc_free(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
@@ -1889,7 +1888,7 @@ int main()
     RUN_TEST(test_active_send_not_reaped);
     RUN_TEST(test_pool_init_applies_custom_config);
     RUN_TEST(test_init_succeeds_on_native);
-    RUN_TEST(test_listener_add_bounds_and_lwip_failure_paths);
+    RUN_TEST(test_listener_add_bounds_and_stack_failure_paths);
     RUN_TEST(test_listener_stop_rejects_out_of_range_idx);
     RUN_TEST(test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue);
     RUN_TEST(test_all_last_activity_ms_zero_after_init);

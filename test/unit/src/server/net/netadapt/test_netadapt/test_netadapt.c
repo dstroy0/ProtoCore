@@ -6,7 +6,7 @@
 // No standard governs either decision. Thus every expectation here is PROPERTIES: arithmetic derived
 // from the two formulas the header itself publishes, plus the invariants that hold whatever the
 // implementation. test_window_stays_inside_the_stated_bounds is the load-bearing case: a window
-// outside [min_win, max_win] is handed straight to an lwIP netif. Thus the clamp is the property the
+// outside [min_win, max_win] is handed straight to the stack. Thus the clamp is the property the
 // caller relies on and it is swept across the whole reserve boundary and not sampled.
 
 #include "server/net/netadapt/netadapt.h"
@@ -136,7 +136,7 @@ void test_window_inverted_bounds_yield_the_floor(void)
 }
 
 // The result is never outside [min_win, max_win]: swept across the reserve boundary and the
-// quarter-of-spare range, which is what an lwIP netif is handed unchecked.
+// quarter-of-spare range. The stack gets that value with no check.
 void test_window_stays_inside_the_stated_bounds(void)
 {
     static const uint32_t MIN = 1024u;

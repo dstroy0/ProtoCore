@@ -92,6 +92,6 @@ jobs:
             src/web_assets/themes/generated src/web_assets/favicons
             src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.c
             src/network_drivers/application/binary_asset_blobs/binary_asset_blobs.h
-            examples/*/*/build_opt.h
+            examples/*/*/build_opt.h ports/board_profiles/esp/esp32_defaults.h docs/Doxyfile
           message: "docs: regenerate feature tables + configurator + build_opt.h + example index [skip ci]"
           signing-key: ${{ secrets.CI_SIGNING_KEY }}

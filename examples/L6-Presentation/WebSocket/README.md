@@ -64,6 +64,7 @@ The complete sketch ([`WebSocket.ino`](WebSocket.ino)), the same as the file:
 #define PROTOCORE_ENABLE_WEBSOCKET 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -84,7 +85,7 @@ void ws_connect(uint8_t ws_id)
 void ws_message(uint8_t ws_id)
 {
     char out[WS_FRAME_SIZE + 8];
-    snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
     ws_send_text(ws_id, out);
 }
 
@@ -105,9 +106,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/html", PAGE); });
     on_ws("/ws", ws_connect, ws_message, ws_close);

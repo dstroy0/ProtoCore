@@ -22,7 +22,7 @@
 
 #include "crypto/cipher/chacha20/chacha20.h"
 #include "crypto/rng/rng.h"
-#include "locus_carcerum/locus_carcerum.h" // mmgr_zero_buf: the wipe the compiler cannot drop
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero: the wipe the compiler cannot drop
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 
@@ -103,7 +103,7 @@ static void rng_platform_seed(uint8_t *work)
 // --- the program's shared generator, beside the namespace not on it ---------
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(rng_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RNG_BORROW));
+PROTOCORE_POOL_STORAGE(rng_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RNG_BORROW));
 LocusCarcerum(rng_span_site, MMGR_MAXIMUM_SECURITY(rng_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. It is flat, as
@@ -144,7 +144,7 @@ void protocore_rng_fill(uint8_t *work)
     rng_chacha(work, key, iv, 0, NULL, next, PROTOCORE_RAND_SEED_LEN);
     rng_chacha(work, key, iv, 1, NULL, RngV.fill_args.out, len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = next, .bytes = PROTOCORE_RAND_SEED_LEN);
-    mmgr_zero_buf(next, PROTOCORE_RAND_SEED_LEN);
+    mmgr_buf_zero(next, PROTOCORE_RAND_SEED_LEN);
     ctx->drawn += len;
     RngV.ok = EMBED_TRUE;
 }

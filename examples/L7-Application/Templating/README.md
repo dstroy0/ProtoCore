@@ -62,6 +62,9 @@ The complete sketch ([`Templating.ino`](Templating.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -76,23 +79,23 @@ static unsigned long hit_count = 0;
 static const char *resolver(const char *name)
 {
     static char buf[32];
-    if (strcmp(name, "title") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("title"), .ci = EMBED_FALSE)) == 0)
     {
         return "Templating Demo";
     }
-    if (strcmp(name, "uptime") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
-        snprintf(buf, sizeof(buf), "%lu", millis());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
-    if (strcmp(name, "hits") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("hits"), .ci = EMBED_FALSE)) == 0)
     {
-        snprintf(buf, sizeof(buf), "%lu", hit_count);
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(hit_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
-    if (strcmp(name, "heap") == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
-        snprintf(buf, sizeof(buf), "%u", ESP.getFreeHeap());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 1u); }());
         return buf;
     }
     return nullptr; // unknown -> empty
@@ -125,9 +128,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
 

@@ -35,11 +35,11 @@
 // The precision octet has no published value, only a published range. RFC 4330 sec 4 gives -6 for
 // mains-frequency clocks to -20 for microsecond clocks. Thus the test asserts it as a range.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ntp_server/ntp_server.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
 #include "server/clock/time_source/time_source.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

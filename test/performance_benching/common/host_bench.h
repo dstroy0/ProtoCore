@@ -50,8 +50,8 @@ static inline size_t hbench_text(char *out, size_t cap, size_t at, const char *t
 static inline size_t hbench_number(char *out, size_t cap, size_t at, double value, size_t width)
 {
     char digits[48];
-    const size_t n = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof(digits), .real = value,
-                                .decimals = 1u);
+    const size_t n = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof(digits),
+                                .real = value, .decimals = 1u);
     at = protocore_console_pad(out, cap, at, at, (n < width) ? width - n : 0u);
     return EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = digits,
                       .text_len = n);

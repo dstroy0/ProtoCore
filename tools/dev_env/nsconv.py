@@ -259,6 +259,14 @@ def _statement_before(s, pos, mask):
 REPEATING = ("DBENCH_OP", "DBENCH_BULK", "DBENCH_CYCLES")
 
 
+def last_word(text):
+    """The word at the very end of text, or "" when text does not end in a word character."""
+    n = len(text)
+    while n > 0 and (text[n - 1].isalnum() or text[n - 1] == "_"):
+        n -= 1
+    return text[n:]
+
+
 def in_repeating_macro(s, pos, mask=None):
     """True when the call at pos is inside an argument of a macro that re-evaluates it."""
     if mask is None:
@@ -273,8 +281,8 @@ def in_repeating_macro(s, pos, mask=None):
             depth += 1
         elif c in "([":
             if depth == 0:
-                head = re.search(r"(\w+)\s*$", s[: i - 1])
-                if c == "(" and head and head.group(1) in REPEATING:
+                head = last_word(s[: i - 1].rstrip())
+                if c == "(" and head in REPEATING:
                     return True
             else:
                 depth -= 1
@@ -325,10 +333,8 @@ def unbraced_body_head(s, st, mask=None):
         open_paren = _open_paren(s, i - 1, mask)
         if open_paren < 0:
             return False
-        word = re.search(r"(\w+)\s*$", s[:open_paren])
-        return bool(word) and word.group(1) in ("if", "for", "while")
-    word = re.search(r"(\w+)$", s[:i])
-    return bool(word) and word.group(1) in ("else", "do")
+        return last_word(s[:open_paren].rstrip()) in ("if", "for", "while")
+    return last_word(s[:i]) in ("else", "do")
 
 
 _HEAD = re.compile(r"(?:if|for|while|switch)\s*\(")

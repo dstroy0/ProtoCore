@@ -41,8 +41,8 @@
 // Thus the cases carry the frame constants, and do not assert them against it. This comment
 // records the conflict.
 
-#include "services/fieldbus/sercos/sercos.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/sercos/sercos.h"
 
 #include <unity.h>
 

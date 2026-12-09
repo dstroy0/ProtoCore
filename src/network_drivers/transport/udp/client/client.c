@@ -3,10 +3,10 @@
 
 /**
  * @file client.c
- * @brief Layer 4 UDP sending side. See client.h.
+ * @brief Layer 4 UDP send side. See client.h.
  *
- * One outbound control block, created on first send. sendto() marshals onto the stack's thread and
- * sends the caller's bytes from where they already are.
+ * One outbound control block, which the first send creates. `sendto()` marshals onto the stack thread,
+ * and sends the bytes of the caller from where they are.
  */
 
 #include "protocore_config.h" // the entry point: the gate below
@@ -16,18 +16,17 @@
 #include "network_drivers/transport/udp/client/client.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
-#include "config/platform/platform.h"                    // the stack's UDP, under our names
-#include "network_drivers/transport/diffserv/diffserv.h" // DSCP marking; compiles out when off
-#include "network_drivers/transport/net_addr/net_addr.h" // NetAddr: the stack's address as a protocore_ip
-#include "proximus_operor/proximus_operor.h"             // proxim.read: the caller's bytes into the pbuf
+#include "config/platform/platform.h"                    // The UDP of the stack, under the names of this library.
+#include "network_drivers/transport/diffserv/diffserv.h" // The DSCP mark, when DiffServ is on.
+#include "network_drivers/transport/net_addr/net_addr.h" // NetAddr: the address of the stack as a protocore_ip.
+#include "proximus_operor/proximus_operor.h"             // proxim.read: the bytes of the caller into the pbuf.
 
 EMBED_BEGIN_DECLS
 
 /**
- * @brief The sending side's compile-time storage: the one control block every datagram leaves
- *        through.
+ * @brief The compile-time storage of the send side: the one control block of every datagram.
  *
- * Opened on first send, in the thread that owns it.
+ * The first send opens it, in the thread that owns it.
  */
 struct UdpClientStorage
 {
@@ -48,8 +47,8 @@ static_assert(UDP_CLIENT_OFF_CTX + sizeof(struct UdpClientStorage) <= PROTOCORE_
         const uint8_t *: (const struct UdpClientStorage *)(const void *)((w) + UDP_CLIENT_OFF_CTX),                    \
         default: (struct UdpClientStorage *)(void *)((w) + UDP_CLIENT_OFF_CTX))
 
-// The datagram, carried to the stack's thread by pointer. The caller's buffer is the send buffer,
-// so nothing is copied into this and it holds no storage of its own.
+// The datagram, which goes to the stack thread by pointer. The buffer of the caller is the send buffer.
+// Thus no copy goes into this, and it holds no storage of its own.
 typedef struct
 {
     protocore_net_call base;
@@ -60,8 +59,8 @@ typedef struct
     embed_bool ok;
 } protocore_udp_send_call;
 
-// Stamp the control block with the configured UDP DSCP, applied per send so a DiffServ.set_udp()
-// change reaches the next datagram.
+// Put the configured UDP DSCP on the control block, on each send. Thus a change through
+// DiffServ.set_udp() gets to the next datagram.
 static void apply_dscp(const protocore_udp_pcb *pcb)
 {
 #if PROTOCORE_ENABLE_DIFFSERV
@@ -82,7 +81,7 @@ static embed_bool wire_send(protocore_udp_pcb *pcb, const protocore_ip *a, uint1
     protocore_net_ip dst;
     if (!protocore_net_addr_from_ip(a, &dst))
     {
-        return EMBED_FALSE; // a family this stack cannot send to, refused before a pbuf is taken
+        return EMBED_FALSE; // a family that this stack cannot send to; refuse it before the pbuf alloc
     }
     protocore_pbuf *p = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, (embed_u16)len, PROTOCORE_NET_PBUF_RAM);
     if (p == NULL)
@@ -95,9 +94,9 @@ static embed_bool wire_send(protocore_udp_pcb *pcb, const protocore_ip *a, uint1
     return e == PROTOCORE_NET_OK;
 }
 
-// The send, on the stack's thread. The control block is created here on first use, in the thread
-// that owns it. The stack fixes this signature. Thus there is no borrow to take and the module's own
-// span is what it reads.
+// The send, on the stack thread. The first use creates the control block here, in the thread that
+// owns it. The stack sets this signature. Thus there is no borrow to take, and the function reads
+// the span of the module.
 static protocore_net_err send_do(protocore_net_call *c)
 {
     protocore_udp_send_call *k = (protocore_udp_send_call *)c;
@@ -131,7 +130,7 @@ typedef struct
 static UdpClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(udp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(udp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_CLIENT_BORROW));
 LocusCarcerum(udp_client_span_site, MMGR_MINIMUM_SECURITY(udp_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

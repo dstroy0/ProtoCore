@@ -43,7 +43,7 @@ and a regression test. No gap is open, apart from the scope boundaries in [ROADM
 | RFC 9111 Caching   | ✅      | `ETag`/`Last-Modified`, `304` on conditional GET, `Cache-Control`                                              | `native_http_delivery`, `native_app`                |
 | RFC 3986 URI       | ✅      | Path/query split, percent-decoding, dot-segment handling                                                       | `native`                                            |
 | RFC 1123 HTTP-date | ✅      | IMF-fixdate format for `Last-Modified` / `If-Modified-Since` (gmtime_r, no locale)                             | `native_app`                                        |
-| RFC 6265 Cookies   | ✅      | Inbound cookie parsing (`http_get_cookie`), outbound `set_cookie` emission                                     | `native`, `native_app`, HW                          |
+| RFC 6265 Cookies   | ✅      | Inbound cookie parsing (`HttpParser.get_cookie`), outbound `set_cookie` emission                               | `native`, `native_app`, HW                          |
 | RFC 7239 Forwarded | ✅      | Parsing client IP / HTTPS scheme from `Forwarded` / `X-Forwarded-*` headers                                    | `native`                                            |
 | RFC 5234 ABNF      | 📎      | Grammar notation only                                                                                          | -                                                   |
 | RFC 7230/7231/7233 | 📎      | Obsoleted by 9110/9112; cited where code predates the renumbering                                              | -                                                   |

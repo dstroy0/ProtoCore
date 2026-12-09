@@ -11,5 +11,5 @@ protocore_add_module(network_drivers/application/dns/dns_resolver
     network_drivers/transport/udp/server
     server/clock
     shared/ip
-    vendor/idemip
+    ports/idemip
 )

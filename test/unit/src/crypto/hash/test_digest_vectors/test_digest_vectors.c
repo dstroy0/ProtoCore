@@ -218,5 +218,6 @@ void test_block_length_constants(void)
     uint8_t full[PROTOCORE_SHA256_DIGEST_LEN], short_[PROTOCORE_SHA256_DIGEST_LEN];
     Sha256.hash(g_work, (const uint8_t *)TEST4, 64, full);
     Sha256.hash(g_work, (const uint8_t *)TEST4, 63, short_);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (full), .other = (short_), .bytes = (sizeof(full)))) != 0);
 }

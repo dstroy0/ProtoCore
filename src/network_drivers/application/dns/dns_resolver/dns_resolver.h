@@ -3,36 +3,37 @@
 
 /**
  * @file dns_resolver.h
- * @brief Layer 7 (Application) - the asking side of DNS: a question out, an A record back
+ * @brief Layer 7 (Application) - the query side of DNS: a question out, an A record back
  *        (PROTOCORE_ENABLE_DNS_RESOLVER).
  *
  * RFC 1035 sec 4.1.2 QNAME in, RFC 1035 sec 3.4.1 A RDATA out. The query carries one question,
- * QTYPE A, QCLASS IN, with RD set (RFC 1035 sec 4.1.1), and travels over UDP to server port 53
+ * QTYPE A, QCLASS IN, with RD set (RFC 1035 sec 4.1.1), and goes over UDP to server port 53
  * (RFC 1035 sec 4.2.1).
  *
- * A response is accepted only when its ID echoes the query's, QR is set, and RCODE is 0
- * (RFC 1035 sec 4.1.1); RFC 5452 sec 9.1 names the ID as one of the attributes a response has to
- * match before its data is used. The address it yields is then classified against the IPv4
- * Special-Purpose Address Registry (RFC 6890 sec 2.2.2) and the host group range
- * (RFC 1112 sec 4): a remote name answering with "This host on this network", Limited Broadcast,
- * Loopback, or a host group address is refused.
+ * The resolver accepts a response only when its ID is the ID of the query, its QR bit is 1, and its
+ * RCODE is 0 (RFC 1035 sec 4.1.1). RFC 5452 sec 9.1 names the ID as an attribute that a response must match
+ * before the resolver uses its data. The resolver then checks the address against the IPv4
+ * Special-Purpose Address Registry (RFC 6890 sec 2.2.2) and the host group range (RFC 1112 sec 4).
+ * It refuses a remote answer of "This host on this network", Limited Broadcast, Loopback, or a host
+ * group address.
  *
- * Nothing here blocks. The module owns one timer and one in-flight query: ::ResolverNs::resolve
- * starts the query, marks itself busy and reports ::PROTOCORE_DNS_BUSY, and the caller asks again on
- * its own tick. The response arrives on the UDP listener's normal drain. Thus the answer lands without
- * this module pumping anything. Busy is the sending side only, and the response handler is always
- * armed.
+ * Nothing here blocks. The module owns one timer and one in-flight query. ::ResolverNs::resolve
+ * starts the query, marks the module busy and reports ::PROTOCORE_DNS_BUSY. The caller asks again on
+ * its own tick. The response comes on the normal drain of the UDP listener. Thus the answer arrives,
+ * and this module pumps nothing. Busy applies only to the send side, and the response handler is
+ * always armed.
  *
- * Two backends, chosen by PROTOCORE_HAS_VENDOR_DNS_RESOLVER. Where the platform's stack has its own
- * resolver the module marshals into it and inherits its nameserver list and its cache. Where it does
- * not, the portable resolver asks over the UDP listener, one query at a time with no cache. It asks
- * the nameserver that the stack holds: the first server of the last DHCPACK (RFC 2132 sec 3.8), or
- * the last address that ::ResolverNs::set_server gave, whichever came last. Where the stack holds
- * none, it asks PROTOCORE_DNS_SERVER.
+ * PROTOCORE_HAS_VENDOR_DNS_RESOLVER selects one of two backends. Where the stack of the platform has
+ * its own resolver, the module marshals into it, and uses its nameserver list and its cache. Where it
+ * does not, the portable resolver asks over the UDP listener, one query at a time with no cache.
  *
- * The query and the response are codecs in their own right. Thus they are reached as calls and tested
- * as such: ::ResolverNs::query_build writes the question section, ::ResolverNs::answer_parse reads
- * the first A record back, and the resolve is what puts a socket between them.
+ * The portable resolver asks the nameserver that the stack holds. That is the first server of the
+ * last DHCPACK (RFC 2132 sec 3.8), or the last address from ::ResolverNs::set_server, the more recent
+ * of the two. Where the stack holds none, it asks PROTOCORE_DNS_SERVER.
+ *
+ * The query and the response are codecs on their own. Thus each is a call, with its own tests.
+ * ::ResolverNs::query_build writes the question section, and ::ResolverNs::answer_parse reads the
+ * first A record back. The resolve puts a socket between them.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -50,8 +51,8 @@ EMBED_BEGIN_DECLS
 /**
  * @brief RFC 1034 sec 5.3.1: what the platform's resolver hands back when an answer arrives.
  *
- * The name is echoed so one callback can serve several outstanding queries; @p addr is null when
- * the name did not resolve.
+ * The callback gets the name back. Thus one callback can serve many open queries. @p addr is null
+ * when the name did not resolve.
  */
 typedef void (*protocore_net_dns_found_fn)(const char *name, const protocore_net_ip *addr, void *arg);
 
@@ -79,7 +80,7 @@ typedef struct
     uint32_t ip; ///< the IPv4 address, host order (e.g. (10u << 24) | (0u << 16) | (0u << 8) | 1u)
 } DnsAddrArgs;
 
-/** @brief RFC 1035 sec 4.1.2 question section: the name asked for, its ID, and where it is written. */
+/** @brief RFC 1035 sec 4.1.2 question section: the name of the question, its ID, and where the build writes it. */
 typedef struct
 {
     const char *host; ///< QNAME, dotted (RFC 1035 sec 4.1.2)
@@ -121,6 +122,8 @@ typedef struct
  *                            octets a build wrote, or 0 when the name does not encode or does not fit
  * @var ResolverVars::u32
  *                            the address a resolve or a parse reports, host order; 0 when it has none
+ * @var ResolverVars::ip
+ *                            the same address as octets: ip[0] is the first octet of a.b.c.d (RFC 791 app. B)
  * @var ResolverVars::cls
  *                            the category a classify reports
  * @var ResolverVars::state
@@ -142,20 +145,20 @@ typedef struct
  * @var ResolverNs::set_server
  *                              point the portable backend at a nameserver, as a literal address
  *
- * resolve answers a dotted quad from the name itself and reports ::PROTOCORE_DNS_READY. Any other
- * name starts a query, marks the module busy and reports ::PROTOCORE_DNS_BUSY; the caller asks again
- * with the same host on its next tick and gets ::PROTOCORE_DNS_READY once the response parses, or
- * ::PROTOCORE_DNS_FAILED once PROTOCORE_DNS_TIMEOUT_MS passes. One query is in flight at a time. Thus
- * a second host asked while busy reports ::PROTOCORE_DNS_BUSY until the first settles.
+ * The resolve answers a dotted quad from the name itself, and reports ::PROTOCORE_DNS_READY. Any
+ * other name starts a query, marks the module busy and reports ::PROTOCORE_DNS_BUSY. The caller asks
+ * again with the same host on its next tick. It gets ::PROTOCORE_DNS_READY when the response parses,
+ * or ::PROTOCORE_DNS_FAILED when PROTOCORE_DNS_TIMEOUT_MS passes. One query is in flight at a time.
+ * Thus a second host reports ::PROTOCORE_DNS_BUSY until the first query ends.
  *
- * query_build writes a header carrying @ref DnsQueryArgs::id with RD set and QDCOUNT 1, then one
- * question: the name, QTYPE A, QCLASS IN.
+ * The query build writes a header with @ref DnsQueryArgs::id, RD set and QDCOUNT 1. Then it writes
+ * one question: the name, QTYPE A, QCLASS IN.
  *
- * answer_parse refuses a response whose ID is not @ref DnsQueryArgs::id, that is not a response,
- * that carries a nonzero RCODE, or that holds no A record in class IN (RFC 1035 sec 4.1.1,
- * RFC 5452 sec 9.1). It walks past CNAMEs and any other TYPE and not assuming the first answer
- * is the address, and follows the compression pointers those names use (RFC 1035 sec 4.1.4). It
- * also reports false when the module's storage is unavailable.
+ * The answer parse refuses a response with an ID that is not @ref DnsQueryArgs::id. It also refuses
+ * a message that is not a response, and a nonzero RCODE. It refuses a response with no A record in
+ * class IN (RFC 1035 sec 4.1.1, RFC 5452 sec 9.1). It walks past CNAMEs and any other TYPE, and does not
+ * assume that the first answer is the address. It follows the compression pointers of those names
+ * (RFC 1035 sec 4.1.4). It also reports false when the storage of the module is not available.
  *
  * set_server gives the stack the nameserver to ask, until the next DHCPACK gives one. It reports
  * false when the address does not parse, and the previous server stands. On the vendor backend the
@@ -166,10 +169,11 @@ typedef struct
     DnsAddrArgs addr;     ///< what a classify or a verify judges (RFC 6890 sec 2.2.2)
     DnsQueryArgs query;   ///< what a question names (RFC 1035 sec 4.1.2)
     DnsAnswerArgs answer; ///< what a parse reads (RFC 1035 sec 4.1.3)
-    DnsServerArgs server; ///< where a portable query is sent (RFC 1035 sec 4.2.1)
+    DnsServerArgs server; ///< where a portable query goes (RFC 1035 sec 4.2.1)
     embed_bool ok;
     size_t n;
     uint32_t u32;
+    uint8_t ip[4];
     protocore_ip_class cls;
     protocore_dns_state state;
 } ResolverVars;
@@ -187,7 +191,7 @@ typedef struct
     void (*const resolve)(uint8_t *work);
     void (*const resolve_verified)(uint8_t *work);
     void (*const busy)(uint8_t *work);
-    void (*const set_server)(uint8_t *work);
+    void (*const set_server)(const uint8_t *work);
 } ResolverNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -199,7 +203,7 @@ void protocore_resolver_answer_parse(uint8_t *work);
 void protocore_resolver_resolve(uint8_t *work);
 void protocore_resolver_resolve_verified(uint8_t *work);
 void protocore_resolver_busy(uint8_t *work);
-void protocore_resolver_set_server(uint8_t *work);
+void protocore_resolver_set_server(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Resolver.classify(work)` resolves to a named

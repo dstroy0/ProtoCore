@@ -5,17 +5,17 @@
  * @file tcp.h
  * @brief Layer 4 (Transport), connection oriented: the three sides of TCP, joined.
  *
- * One module with three halves, because a connection is reached three ways. The listener binds a
- * port and accepts on it, the pool holds what was accepted, and the client dials out. All three
- * speak to the same stack and hand out slot indices and rings. Thus no stack type reaches a layer
+ * One module with three parts, because there are three ways to a connection. The listener binds a
+ * port and accepts on it. The pool holds the accepted connections. The client dials out. All three
+ * use the same stack, and give out connection indices and rings. Thus no stack type gets to a layer
  * above this one.
  *
- * Each half is reached through its own handle: ::ConnPool, ::TcpListener, ::TcpClient. The
- * halves are pointers and not values because a table in one translation unit is not a constant
- * expression in another. Thus a by-value member could not be initialized from here.
+ * Each part has its own handle: ::ConnPool, ::TcpListener, ::TcpClient. The parts are pointers
+ * and not values, because a table in one translation unit is not a constant expression in another.
+ * Thus this file cannot initialize a by-value member.
  *
- * The per-slot ring accessors stay inline in common.h and not becoming members. A member
- * is an indirect call through rodata; those accessors are a load and a compare on the request path.
+ * The ring accessors of a connection stay inline in common.h, and are not members. A member is an
+ * indirect call through rodata. Those accessors are a load and a compare on the request path.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -29,7 +29,7 @@
 #if PROTOCORE_ENABLE_TCP
 
 #if PROTOCORE_ENABLE_TCP_CLIENT
-#include "network_drivers/transport/tcp/client/client.h" // TcpClientNs: dialing out
+#include "network_drivers/transport/tcp/client/client.h" // TcpClientNs: the dial side
 #endif
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPoolNs: the accepted connections
 #include "network_drivers/transport/tcp/server/server.h"     // TcpListenerNs: the bound ports
@@ -43,10 +43,10 @@ EMBED_BEGIN_DECLS
  * @var TcpNs::listener
  *                       bound ports, their worker queues, and the accept-time gates
  * @var TcpNs::client
- *                       dialing out; present only when a client transport is enabled
+ *                       the dial side; present only with a client transport
  *
- * Pointers and not values because a table in one translation unit is not a constant expression
- * in another. Thus a by-value member could not be initialized from tcp.c.
+ * Pointers and not values, because a table in one translation unit is not a constant expression
+ * in another. Thus tcp.c cannot initialize a by-value member.
  */
 typedef struct
 {

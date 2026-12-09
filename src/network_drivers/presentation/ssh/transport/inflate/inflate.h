@@ -28,7 +28,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Streaming client-to-server DEFLATE decompressor (one per SSH connection).
  *
- * The 32 KB circular @ref window is caller-supplied (it lives in PSRAM alongside the s2c compressor).
+ * The caller supplies the 32 KB circular @ref window, beside the s2c compressor.
  * ssh_inflate_init() binds it and resets the stream. The small carry/bit state is inline.
  */
 typedef struct
@@ -39,7 +39,7 @@ typedef struct
     uint8_t carry[SSH_INFLATE_CARRY]; ///< un-decoded tail bytes from the previous packet (flush block).
     uint8_t carry_len;                ///< number of valid bytes in @ref carry.
     uint8_t bit_off;                  ///< bits already consumed from carry[0] at the last block boundary (0..7).
-    embed_bool header_seen;           ///< true once the leading 2-byte RFC 1950 zlib header was consumed.
+    embed_bool header_seen;           ///< true after the decoder reads the leading 2-byte RFC 1950 zlib header.
 } SshInflate;
 
 /** @brief What init takes: z, window. */
@@ -63,8 +63,8 @@ typedef struct
 /**
  * @brief RFC 1951 inflate, as SSH negotiates it.
  *
- * A caller sets the members a call takes, invokes it through ::Inflate with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::Inflate with the bytes that
+ * it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   Inflate.init_args.z = ...;
@@ -81,9 +81,9 @@ typedef struct
  * @var InflateVars::n
  *                      0 on success, -1 on a malformed stream, an output overflow, or a ...
  * @var InflateNs::init
- *                       bind a caller-owned 32 KB window to a decompressor and reset it to ...
+ *                       bind a 32 KB window of the caller to a decompressor, and reset the stream
  * @var InflateNs::packet
- *                         decompress one inbound packet payload, continuing the session's ...
+ *                         decompress one inbound packet payload from the zlib stream of the session
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.

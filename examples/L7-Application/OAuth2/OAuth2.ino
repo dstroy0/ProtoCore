@@ -17,12 +17,13 @@
  * Needs the HTTP(S) client (PROTOCORE_ENABLE_HTTP_CLIENT); use https:// token URLs in
  * production and set a CA / pin on the client.
  *
- * NOTE: enable it (and the HTTP client) for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1
+ * NOTE: enable it, the HTTP client and the JSON codec for the whole build. In platformio.ini:
+ *     build_flags = -DPROTOCORE_ENABLE_OAUTH2=1 -DPROTOCORE_ENABLE_HTTP_CLIENT=1 -DPROTOCORE_ENABLE_JSON=1
  */
 
 #define PROTOCORE_ENABLE_OAUTH2 1
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1
+#define PROTOCORE_ENABLE_JSON 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
@@ -49,9 +50,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/callback", HTTP_GET, [](uint8_t id, HttpReq *req) {
         const char *code = HttpParser.get_query(protocore_http_parser_span(), req, "code");

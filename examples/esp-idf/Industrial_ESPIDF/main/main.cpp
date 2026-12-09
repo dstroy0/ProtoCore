@@ -23,8 +23,8 @@
 //
 // Modbus and SNMP have no authentication or encryption - run them only on a trusted control network.
 #include "network_drivers/physical/physical/physical.h" // Physical: the Wi-Fi bring-up
-#include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
+#include "protocore.h"
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include <Arduino.h>
@@ -59,7 +59,34 @@ static void handle_root(uint8_t slot, HttpReq *)
     ModbusV.get_holding_reg_args.addr = MB_SETPOINT_HOLD_REG;
     Modbus.get_holding_reg(protocore_modbus_span());
     char body[512];
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") - 1u), "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u), " bytes</li><li>Modbus setpoint (holding reg "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") - 1u), "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap())), MMGR_VU64((uint64_t)((unsigned)MB_SETPOINT_HOLD_REG)), MMGR_VU64((uint64_t)((unsigned)ModbusV.value))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 4u); }());
+    int n = ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u,
+             (uint16_t)(sizeof(
+                            "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC "
+                            "Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") -
+                        1u),
+             "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial "
+             "Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u),
+             " bytes</li><li>Modbus setpoint (holding reg "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("): ") - 1u), "): "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u,
+             (uint16_t)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") -
+                        1u),
+             "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>"},
+            MMGR_END};
+        const mmgr_fval values[] = {
+            MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap())),
+            MMGR_VU64((uint64_t)((unsigned)MB_SETPOINT_HOLD_REG)), MMGR_VU64((uint64_t)((unsigned)ModbusV.value))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+                               .spec = spec, .vals = values, .nvals = 4u);
+    }());
     if (n < 0 || (size_t)n >= sizeof(body))
     {
         return send_text(slot, 500, "text/plain", "render error");
@@ -87,9 +114,8 @@ void setup()
         Serial.println(" no WiFi");
         return;
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // --- Fieldbus: Modbus TCP slave on :502 ---
     Modbus.server_init(protocore_modbus_span());
@@ -133,7 +159,7 @@ void setup()
 
 void loop()
 {
-    handle(); // drives HTTP + Modbus; SNMP is serviced by lwIP UDP callbacks
+    handle(); // drives HTTP + Modbus; UDP callbacks serve SNMP
 
     // Publish a live value the PLC can poll and the dashboard/SNMP reflect: uptime seconds.
     static uint32_t last = 0;

@@ -14,8 +14,8 @@
 // answer from the link and not from a constant, and a null destination has to be refused without
 // writing. Thus a caller that ignores a return transmits nothing it did not write itself.
 
-#include "network_drivers/physical/physical/physical.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/physical/physical/physical.h"
 
 #include <unity.h>
 
@@ -197,13 +197,15 @@ void test_mac_readouts_fill_six_octets(void)
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) != 0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
+                     0); // the readout wrote the six octets
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) != 0); // the readout wrote the six octets
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
+                     0); // the readout wrote the six octets
 
     PhysicalV.read.mac = NULL;
     Physical.egress_mac(protocore_physical_span());

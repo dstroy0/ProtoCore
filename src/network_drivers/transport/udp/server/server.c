@@ -45,6 +45,7 @@ typedef struct
     void *ctx;                     ///< Opaque context handed back to the handler.
     protocore_ip group;            ///< Multicast group of this entry; valid only when mcast is true.
     embed_bool mcast;              ///< The entry joined a group, and must leave it on close.
+    uint8_t multicast_ttl;         ///< The TTL of a send to a group; 0 keeps the default of the stack.
 
     uint8_t rx[PROTOCORE_UDP_RX_RING];
     mmgr_ring ring; ///< Over rx. Producer: the stack's trampoline. Consumer: poll().
@@ -154,7 +155,7 @@ typedef struct
 static UdpListenerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(udp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_LISTENER_BORROW));
+PROTOCORE_POOL_STORAGE(udp_listener_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_UDP_LISTENER_BORROW));
 LocusCarcerum(udp_listener_span_site, MMGR_MINIMUM_SECURITY(udp_listener_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -210,6 +211,7 @@ static void bind_clear(uint8_t *work)
     UDP_LISTENER_CTX(work)->slot->ctx = NULL;
     UDP_LISTENER_CTX(work)->slot->group = empty;
     UDP_LISTENER_CTX(work)->slot->mcast = EMBED_FALSE;
+    UDP_LISTENER_CTX(work)->slot->multicast_ttl = 0u;
     EMBED_CALL(embed_atomic_u32_table.fetch_and, EmbedAtomicU32FetchAndCfg, .word = &UDP_LISTENER_CTX(work)->bound,
                .value = ~bind_bit(bind_idx(work)));
 }
@@ -365,32 +367,36 @@ static protocore_net_err udp_do(protocore_net_call *c)
             break;
         }
         protocore_udp_pcb *pcb = protocore_net_udp_new();
-        if (pcb != NULL)
+        if (pcb == NULL)
         {
-            // The implementation of a protocol on a well-known multicast port usually already binds that port. Thus
-            // co-bind. Bind the version of the group alone, and not ANY. A dual-stack ANY control block also matches
-            // the datagrams of the other responder. The stack gives each datagram to the first match. An IPv4 group
-            // joins through IGMP, and an IPv6 one through MLD (RFC 2710).
-            protocore_net_opt_set(pcb, PROTOCORE_NET_OPT_REUSEADDR);
-            const embed_bool v6 = (embed_bool)protocore_net_ip_is_v6(&grp);
-            static const protocore_net_ip any6 = {PROTOCORE_IP_V6, {0}};
-            const protocore_net_ip *const local = v6 ? &any6 : PROTOCORE_NET_ADDR_ANY4;
-            if (protocore_net_udp_bind(pcb, local, k->port) == PROTOCORE_NET_OK &&
-                (v6 ? protocore_net_mld6_join(PROTOCORE_NET_ADDR_ANY, &grp)
-                    : protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp))) ==
-                    PROTOCORE_NET_OK)
+            break;
+        }
+        // The implementation of a protocol on a well-known multicast port usually already binds that port. Thus
+        // co-bind. Bind the version of the group alone, and not ANY. A dual-stack ANY control block also matches
+        // the datagrams of the other responder. The stack gives each datagram to the first match. An IPv4 group
+        // joins through IGMP, and an IPv6 one through MLD (RFC 2710).
+        protocore_net_opt_set(pcb, PROTOCORE_NET_OPT_REUSEADDR);
+        const embed_bool v6 = protocore_net_ip_is_v6(&grp);
+        static const protocore_net_ip any6 = {PROTOCORE_IP_V6, {0}};
+        const protocore_net_ip *const local = v6 ? &any6 : PROTOCORE_NET_ADDR_ANY4;
+        if (protocore_net_udp_bind(pcb, local, k->port) == PROTOCORE_NET_OK &&
+            (v6 ? protocore_net_mld6_join(PROTOCORE_NET_ADDR_ANY, &grp)
+                : protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp))) == PROTOCORE_NET_OK)
+        {
+            k->b->pcb = pcb;
+            k->b->group = k->group;
+            k->b->mcast = EMBED_TRUE;
+            if (k->b->multicast_ttl != 0u)
             {
-                k->b->pcb = pcb;
-                k->b->group = k->group;
-                k->b->mcast = EMBED_TRUE;
-                apply_dscp(pcb);
-                protocore_net_udp_recv(pcb, udp_trampoline, k->b);
-                k->result = EMBED_TRUE;
+                pcb->multicast_ttl = k->b->multicast_ttl;
             }
-            else
-            {
-                protocore_net_udp_remove(pcb);
-            }
+            apply_dscp(pcb);
+            protocore_net_udp_recv(pcb, udp_trampoline, k->b);
+            k->result = EMBED_TRUE;
+        }
+        else
+        {
+            protocore_net_udp_remove(pcb);
         }
 #endif
         break;
@@ -564,6 +570,7 @@ void protocore_udp_listener_listen_multicast(uint8_t *work)
     bind_clear(work);
     UDP_LISTENER_CTX(work)->slot->handler = UdpListenerV.bind.handler;
     UDP_LISTENER_CTX(work)->slot->ctx = UdpListenerV.bind.handler_ctx;
+    UDP_LISTENER_CTX(work)->slot->multicast_ttl = UdpListenerV.bind.multicast_ttl;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &UDP_LISTENER_CTX(work)->slot->ring,
                      .buf = UDP_LISTENER_CTX(work)->slot->rx, .capacity = PROTOCORE_UDP_RX_RING, .segment_count = 1u);
     UDP_LISTENER_CTX(work)->slot->port = UdpListenerV.port;
@@ -600,17 +607,19 @@ void protocore_udp_listener_poll(uint8_t *work)
     for (int i = 0; i < PROTOCORE_MAX_UDP_LISTENERS; i++)
     {
         UdpBind *b = &UDP_LISTENER_CTX(work)->bind[i];
-        if (bind_used(work, (size_t)i))
+        if (!bind_used(work, (size_t)i))
         {
-            protocore_udp_dgram d = {{PROTOCORE_IP_NONE, {0}}, 0, 0};
-            while (protocore_udp_dgram_take(&b->ring, UDP_LISTENER_CTX(work)->rx_rhdr, &d,
-                                            UDP_LISTENER_CTX(work)->rx_stage, sizeof(UDP_LISTENER_CTX(work)->rx_stage)))
+            continue;
+        }
+        // A binding with no handler still drains its ring.
+        protocore_udp_dgram d = {{PROTOCORE_IP_NONE, {0}}, 0, 0};
+        while (protocore_udp_dgram_take(&b->ring, UDP_LISTENER_CTX(work)->rx_rhdr, &d, UDP_LISTENER_CTX(work)->rx_stage,
+                                        sizeof(UDP_LISTENER_CTX(work)->rx_stage)))
+        {
+            if (b->handler != NULL)
             {
-                if (b->handler != NULL)
-                {
-                    protocore_udp_peer peer = {d.addr, d.port, b};
-                    b->handler(UDP_LISTENER_CTX(work)->rx_stage, d.len, &peer, b->ctx);
-                }
+                protocore_udp_peer peer = {d.addr, d.port, b};
+                b->handler(UDP_LISTENER_CTX(work)->rx_stage, d.len, &peer, b->ctx);
             }
         }
     }

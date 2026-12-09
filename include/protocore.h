@@ -464,14 +464,12 @@ typedef enum
     PROTOCORE_OK = 1,                 ///< Success.
     PROTOCORE_ERR_NO_LISTENERS = -1,  ///< proto_begin() called before any listen() / begin(port).
     PROTOCORE_ERR_LISTENER_FULL = -2, ///< listen(): listener pool (MAX_LISTENERS) is full.
-    PROTOCORE_ERR_LISTEN_FAILED = -3  ///< A listener failed to open (bind/listen/lwIP error).
+    PROTOCORE_ERR_LISTEN_FAILED = -3  ///< A listener failed to open (bind/listen error).
 } protocore_result;
 
 // ---------------------------------------------------------------------------
 // Chunked (streaming) response writer
 // ---------------------------------------------------------------------------
-
-struct tcp_pcb; // forward decl (full type pulled in via the transport layer)
 
 /**
  * @brief Source callback that produces a chunked response body incrementally.
@@ -556,7 +554,7 @@ void note_response(uint8_t slot_id, int code, int body_len);
  *        index alone, and the transport finds the pcb internally.
  *
  * @param pre_flushed the caller already emitted the final bytes with Tcp.conn->send_flush()
- *        (write+tcp_output coalesced into one marshal). Thus skip the redundant flush here.
+ *        (write+output coalesced into one marshal). Thus skip the redundant flush here.
  */
 void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep, embed_bool pre_flushed);
 
@@ -681,12 +679,21 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg);
 
 #if PROTOCORE_ENABLE_TLS
 /**
- * @brief Load the TLS server certificate + private key (call before begin).
+ * @brief Load the TLS server credential (call before begin).
  *
- * Initializes the static-pool mbedTLS engine. A TLS listener needs it before it can complete a handshake. PEM buffers
- * must include the NUL at the end in the length. The engine also accepts DER.
+ * The key of the TLS 1.3 engine is Ed25519. A @p cert of 32 bytes is the public key, and the engine presents it as an
+ * RFC 7250 raw public key. A longer @p cert is the DER of one X.509 certificate whose key is that Ed25519 key (RFC
+ * 8410), and the engine presents it. It needs PROTOCORE_ENABLE_X509.
  *
- * @return true on success; false if the cert/key/pool setup failed.
+ * The engine keeps a pointer to the DER and does not copy it. Thus the DER must stay in place while the listener runs.
+ * A TLS listener needs the credential before it can complete a handshake.
+ *
+ * @param cert     The Ed25519 public key, or the DER of a certificate for it.
+ * @param cert_len 32, or the length of the DER.
+ * @param key      The Ed25519 seed of that key.
+ * @param key_len  32.
+ * @return true on success. False where a pointer is NULL or @p key_len is not 32. False where the DER does not parse,
+ *         where its key is not Ed25519, or where its key is not the key of the seed.
  */
 embed_bool tls_cert(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
 
@@ -704,13 +711,13 @@ int32_t listen_tls(uint16_t port);
  * Equivalent to `tls_cert(...); listen_tls(port); begin(cfg);`.
  *
  * @param port     TLS port (typically 443).
- * @param cert     Server certificate (chain).
- * @param cert_len Length with the NUL at the end, for PEM.
- * @param key      Server private key.
- * @param key_len  Length with the NUL at the end, for PEM.
+ * @param cert     The Ed25519 public key, or the DER of a certificate for it (see tls_cert()).
+ * @param cert_len 32, or the length of the DER.
+ * @param key      The Ed25519 seed of that key.
+ * @param key_len  32.
  * @param cfg      Optional runtime config.
  * @return PROTOCORE_OK on success; a negative code, or PROTOCORE_ERR_LISTEN_FAILED
- * if the TLS engine could not initialize.
+ * where tls_cert() refused the credential.
  */
 int32_t begin_tls(uint16_t port, const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len,
                   const WebServerConfig *cfg);
@@ -789,7 +796,7 @@ void on_http_iface(const char *path, HttpMethod method, Handler callback, protoc
  * no allocation. It supports `.` (any char), the `*` `+` `?` quantifiers, and character classes `[...]` / `[^...]` with
  * `a-z` ranges. It also supports the shorthands `\d \w \s` (and `\D \W \S`), and `\` to escape a metacharacter. It
  * **captures nothing**, and has no groups `()` or alternation `|`. To capture, use `:name` path parameters (see the
- * other on() overload notes / http_get_param).
+ * other on() overload notes / HttpParser.get_param).
  *
  * RE_MAX_STEPS bounds the match, and it fails closed past that budget.
  *
@@ -803,6 +810,18 @@ void on_http_iface(const char *path, HttpMethod method, Handler callback, protoc
  * @param callback Handler invoked on a match.
  */
 void on_regex(const char *pattern, HttpMethod method, Handler callback);
+
+/**
+ * @brief Writes the path of one route and the match modes that its shape sets. The regex and the interface filter
+ *        get their inactive defaults.
+ *
+ * Each registration calls it, and file_serving.c and webdav_handler.c call it for the routes they add. The definition
+ * in protocore.c states the full contract.
+ *
+ * @param r    the route to fill
+ * @param path the URL path that the route matches
+ */
+void fill_route_base(HttpRoute *r, const char *path);
 
 /**
  * @brief Tell the server the softAP IPv4 address for STA/AP route filtering.
@@ -1351,7 +1370,7 @@ char *protocore_resp_extra_hdr(uint8_t slot);
 
 #if PROTOCORE_ENABLE_WEBSOCKET
 /** @brief Do the RFC 6455 101 handshake, and give the connection to the WS frame parser. */
-embed_bool ws_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
+embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
 
 /** @brief Reject an unsupported Sec-WebSocket-Version with a 426 (RFC 6455 4.2.1) and close. */
 void ws_send_version_required(uint8_t slot_id);
@@ -1359,7 +1378,7 @@ void ws_send_version_required(uint8_t slot_id);
 
 #if PROTOCORE_ENABLE_SSE
 /** @brief Send the SSE 200 headers, and put the connection in server-sent-events mode. */
-embed_bool protocore_sse_do_upgrade(uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
+embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
 #endif
 
 EMBED_END_DECLS

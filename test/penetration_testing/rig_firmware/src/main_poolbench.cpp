@@ -21,8 +21,8 @@
 // has internal linkage and the accessor headers are not reachable from a user sketch. A shipped
 // example calling them would hand every user the capability the design exists to withhold.
 
-#include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
+#include "protocore.h"
 
 #include "mmgr/plaintext/plaintext.h"
 #include "mmgr/secure/secure.h"
@@ -115,7 +115,16 @@ static void bench_release(size_t n)
 {
     char label[48];
 
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B") - 1u), "B"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B") - 1u), "B"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
     uint32_t c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
@@ -127,7 +136,16 @@ static void bench_release(size_t n)
     Serial.printf("PB %-34s cyc=%-9.1f ns=%.1f\n", label, plain, plain * 1000.0 / g_mhz);
     vTaskDelay(1);
 
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("secure_release ") - 1u), "secure_release "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B (wipes)") - 1u), "B (wipes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int {
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("secure_release ") - 1u), "secure_release "},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B (wipes)") - 1u), "B (wipes)"},
+            MMGR_END};
+        const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)),
+                               .spec = spec, .vals = values, .nvals = 1u);
+    }());
     c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
@@ -167,8 +185,8 @@ static int cmp_u32(const void *a, const void *b)
             expr;                                                                                                      \
             g_spread[_i] = cyc_now() - _a;                                                                             \
         }                                                                                                              \
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_spread, .bytes = sizeof(g_spread[0]),                       \
-                         .scratch = g_spread_scratch, .count = SPREAD_N, .order = cmp_u32);                           \
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_spread, .bytes = sizeof(g_spread[0]),                        \
+                         .scratch = g_spread_scratch, .count = SPREAD_N, .order = cmp_u32);                            \
         Serial.printf("PB %-30s min=%-7u med=%-7u max=%-7u spread=%ux\n", label, g_spread[0], g_spread[SPREAD_N / 2],  \
                       g_spread[SPREAD_N - 1], g_spread[0] ? (unsigned)(g_spread[SPREAD_N - 1] / g_spread[0]) : 0u);    \
         vTaskDelay(1);                                                                                                 \

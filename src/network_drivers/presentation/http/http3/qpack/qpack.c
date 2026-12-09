@@ -320,23 +320,17 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
             {
                 return EMBED_FALSE;
             }
-            size_t nlen = 0;
-            if (huff)
+            // A Huffman name decodes into scratch. A plain one must fit scratch, and goes in as it is.
+            size_t nlen = nlen32;
+            hpack_prim_ok = huff ? HpackPrim.huff_decode(work, block + pos, nlen32, scratch, scratch_cap, &nlen)
+                                 : nlen32 <= scratch_cap;
+            if (!hpack_prim_ok)
             {
-                hpack_prim_ok = HpackPrim.huff_decode(work, block + pos, nlen32, scratch, scratch_cap, &nlen);
-                if (!hpack_prim_ok)
-                {
-                    return EMBED_FALSE;
-                }
+                return EMBED_FALSE;
             }
-            else
+            if (!huff)
             {
-                if (nlen32 > scratch_cap)
-                {
-                    return EMBED_FALSE;
-                }
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = block + pos, .bytes = nlen32);
-                nlen = nlen32;
             }
             pos += nlen32;
             size_t vlen = 0;

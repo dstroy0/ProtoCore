@@ -15,9 +15,9 @@
 // Reported as the MINIMUM over trials, not the mean: the minimum is the run least disturbed by
 // scheduling, and this is a comparison, not a throughput claim.
 
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "opq.h"
 #include "pub.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #define ITERS 200000
 #define TRIALS 9
@@ -139,6 +139,23 @@ int main(void)
     }
 
     const double bytes = (double)rounds * FILL;
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("avail_opaque_ns ") - 1u), "avail_opaque_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" avail_inline_ns ") - 1u), " avail_inline_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_opaque_ns ") - 1u), " drain_opaque_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_inline_ns ") - 1u), " drain_inline_ns "}, {MMGR_FK_FIX, 3u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" sink ") - 1u), " sink "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VFIX((double)(best_ao / ITERS)), MMGR_VFIX((double)(best_ap / ITERS)), MMGR_VFIX((double)(best_do / bytes)), MMGR_VFIX((double)(best_dp / bytes)), MMGR_VU64((uint64_t)(sink))}, 5u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_OUT,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("avail_opaque_ns ") - 1u), "avail_opaque_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" avail_inline_ns ") - 1u), " avail_inline_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_opaque_ns ") - 1u), " drain_opaque_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" drain_inline_ns ") - 1u), " drain_inline_ns "},
+                             {MMGR_FK_FIX, 3u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" sink ") - 1u), " sink "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VFIX((double)(best_ao / ITERS)), MMGR_VFIX((double)(best_ap / ITERS)),
+                            MMGR_VFIX((double)(best_do / bytes)), MMGR_VFIX((double)(best_dp / bytes)),
+                            MMGR_VU64((uint64_t)(sink))},
+        5u);
     return 0;
 }

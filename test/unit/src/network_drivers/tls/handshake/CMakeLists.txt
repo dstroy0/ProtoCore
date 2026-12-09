@@ -5,4 +5,5 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_tls_conn)
+add_subdirectory(test_tls_hybrid)
 add_subdirectory(test_tls_resumption)

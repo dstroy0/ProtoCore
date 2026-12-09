@@ -6,7 +6,7 @@
  * @brief Capturing `:name` segments from the request path.
  *
  * A route path containing one or more `:name` segments captures the matching
- * path segment; the value is read back with http_get_param(). Literal segments
+ * path segment, and HttpParser.get_param reads the value back. Literal segments
  * must match exactly. Up to MAX_PATH_PARAMS (default 4) per route.
  *
  * Flash, open Serial @ 115200 for the IP, then:
@@ -54,9 +54,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Register the more specific route first; routes match in registration order.
     on_http("/users/:id/posts/:slug", HTTP_GET, handle_user_post);

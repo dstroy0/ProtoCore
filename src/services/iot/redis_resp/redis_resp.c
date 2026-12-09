@@ -384,7 +384,7 @@ void protocore_resp_encode_command(const uint8_t *work)
 
 // Decode the value at the head of ns->wire into ns->reply, and report the octets it occupied in
 // ns->n. An aggregate header reports the header alone and its child count.
-void protocore_resp_parse_reply(uint8_t *work)
+void protocore_resp_parse_reply(const uint8_t *work)
 {
     const uint8_t *buf = RespV.wire.buf;
     const size_t len = RespV.wire.len;

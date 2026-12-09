@@ -28,14 +28,19 @@
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_STATS_JSON / PROTOCORE_METRICS_PROM (generated)
 #include "server/clock/clock.h" // protocore_millis: the library clock, not the platform's
 
+static_assert(EMBED_WORD_BITS >= 32, "the stats and metrics pages write counters of 32 bits as words");
+
+/** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, and 10 at 32. */
+#define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : 11u)
+
 // Render @p v as decimal into the fixed field @p dst. Both exposition snapshots below fill a dozen of these.
 // verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
 // change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
 // digits of the PREVIOUS snapshot.
-static void num_field(char *dst, size_t cap, uint32_t v)
+static void num_field(char *dst, size_t cap, embed_word v)
 {
     size_t b = 0;
-    b = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
+    b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = dst, .cap = cap, .at = b) == 0)
     {
         dst[0] = '\0';
@@ -77,7 +82,7 @@ typedef struct
     char cache_control_buf[CACHE_CONTROL_BUF_SIZE];
     char extra_hdr[CONN_POOL_SLOTS][EXTRA_HDR_BUF_SIZE];
 } RespCtx;
-static RespCtx s_resp;
+static PROTOCORE_POOL_PLACEMENT RespCtx s_resp;
 
 embed_bool protocore_resp_cors_enabled(void)
 {
@@ -439,7 +444,7 @@ void chunk_send_pump(uint8_t slot_id)
     ConnPoolV.slot = slot_id;
     ConnPool.touch_active(protocore_conn_pool_span());
 
-    // Frame each chunk in ONE buffer. Thus it goes out in a single tcpip_thread round-trip, and not in three (size
+    // Frame each chunk in ONE buffer. Thus it goes out in a single stack-task round-trip, and not in three (size
     // line, body, CRLF), each a ~23 us marshal on the device. Reserve CHUNK_HDR_RESERVE bytes before the body for the
     // "<hex>\r\n" size line, and 2 after it for the CRLF at the end. Thus the source writes the body in place. The
     // whole "<hex>\r\n<body>\r\n" is then one Tcp.conn->send, with no extra copy.
@@ -692,7 +697,7 @@ typedef struct
     char n4xx[12];
     char n5xx[12];
     char active[8];
-    char heap[12];
+    char heap[RESPONSE_WORD_TEXT_BYTES];
 } StatsCtx;
 static StatsCtx s_stats;
 
@@ -746,9 +751,9 @@ void stats(uint8_t slot_id)
 
     unsigned long up = Clock.ms;
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-    uint32_t heap = protocore_platform_heap_free();
+    embed_word heap = protocore_platform_heap_free();
 #else
-    uint32_t heap = 0;
+    embed_word heap = 0;
 #endif
 
     // One read of the bucket, and not four reads of four owners. A report that collects field by field can span two
@@ -784,10 +789,10 @@ typedef struct
     char n5xx[12];
     char active[8];
     char max[8];
-    char heap[12];
-    char minheap[12];
-    char heapsize[12];
-    char maxalloc[12];
+    char heap[RESPONSE_WORD_TEXT_BYTES];
+    char minheap[RESPONSE_WORD_TEXT_BYTES];
+    char heapsize[RESPONSE_WORD_TEXT_BYTES];
+    char maxalloc[RESPONSE_WORD_TEXT_BYTES];
 } MetricsCtx;
 static MetricsCtx s_metrics;
 
@@ -861,15 +866,15 @@ void metrics(uint8_t slot_id)
 
     unsigned long up = Clock.ms;
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-    uint32_t heap = protocore_platform_heap_free();
-    uint32_t min_heap = protocore_platform_heap_min_free();
-    uint32_t heap_size = protocore_platform_heap_size();
-    uint32_t max_alloc = protocore_platform_heap_max_alloc();
+    embed_word heap = protocore_platform_heap_free();
+    embed_word min_heap = protocore_platform_heap_min_free();
+    embed_word heap_size = protocore_platform_heap_size();
+    embed_word max_alloc = protocore_platform_heap_max_alloc();
 #else
-    uint32_t heap = 0;
-    uint32_t min_heap = 0;
-    uint32_t heap_size = 0;
-    uint32_t max_alloc = 0;
+    embed_word heap = 0;
+    embed_word min_heap = 0;
+    embed_word heap_size = 0;
+    embed_word max_alloc = 0;
 #endif
 
     protocore_signal_snapshot sig;
@@ -907,7 +912,7 @@ void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep
     if (!pre_flushed)
     {
         ConnPoolV.slot = slot_id;
-        ConnPool.flush(protocore_conn_pool_span()); // a pre_flushed caller already did tcp_output in its final send
+        ConnPool.flush(protocore_conn_pool_span()); // a pre_flushed caller already did the output in its final send
     }
     if (!keep)
     {
@@ -1111,7 +1116,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
 
     // HEAD responses carry the headers (incl. Content-Length) but no body. For a
     // body that fits the header scratch, coalesce headers+body into a single send
-    // so the response costs one tcpip_thread round-trip and not two. The final
+    // so the response costs one stack-task round-trip and not two. The final
     // write carries the flush (Tcp.conn->send_flush) and protocore_resp_end skips it. Thus a
     // small keep-alive response is one marshal (write+output).
     if (!head && payload_len > 0 && (size_t)hlen + (size_t)payload_len <= sizeof(header))

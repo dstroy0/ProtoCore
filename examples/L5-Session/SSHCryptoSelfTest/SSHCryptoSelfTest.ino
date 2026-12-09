@@ -49,10 +49,9 @@ void setup()
 
     bool all_ok = true;
 
-    // Each primitive runs out of a key-material borrow, taken from the secure cellblock and handed back
-    // (wiped) when the checks are done.
+    // Each primitive runs out of a key-material borrow from the secure cellblock. Each check gives its borrow back,
+    // and the guard wipes it. A refused borrow fails its check.
     const MaxSecurityGuard *guard = protocore_secure_guard();
-    const size_t mark = guard->temporary_buf_mark();
 
     // --- SHA-256("abc") streaming ---
     {
@@ -61,11 +60,19 @@ void setup()
                                          0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
         uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_SHA256_BORROW, protocore_secure_owner());
         uint8_t out[32];
-        Sha256.init(work);
-        Sha256.update(work, (const uint8_t *)"a", 1);
-        Sha256.update(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
-        Sha256.final(work, out);
-        report("sha256 streaming", eq(out, want, 32), all_ok);
+        if (work == NULL)
+        {
+            report("sha256 streaming", false, all_ok);
+        }
+        else
+        {
+            Sha256.init(work);
+            Sha256.update(work, (const uint8_t *)"a", 1);
+            Sha256.update(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
+            Sha256.final(work, out);
+            report("sha256 streaming", eq(out, want, 32), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
     // --- HMAC-SHA-256 RFC 4231 test case 1 ---
@@ -77,8 +84,16 @@ void setup()
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
         uint8_t mac[32];
         uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_HMAC_SHA256_BORROW, protocore_secure_owner());
-        HmacSha256.mac(work, key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
-        report("hmac-sha256 rfc4231", eq(mac, want, 32), all_ok);
+        if (work == NULL)
+        {
+            report("hmac-sha256 rfc4231", false, all_ok);
+        }
+        else
+        {
+            HmacSha256.mac(work, key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
+            report("hmac-sha256 rfc4231", eq(mac, want, 32), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
     // --- AES-256-CTR NIST SP 800-38A F.5.5 (first block) ---
@@ -97,16 +112,23 @@ void setup()
         uint8_t out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
         uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_AES256CTR_BORROW, protocore_secure_owner());
-        Aes256CtrV.crypt_args.key = key;
-        Aes256CtrV.crypt_args.counter = counter;
-        Aes256CtrV.crypt_args.in = pt;
-        Aes256CtrV.crypt_args.out = out;
-        Aes256CtrV.crypt_args.len = 16;
-        Aes256Ctr.crypt(work);
-        report("aes256-ctr nist", eq(out, want, 16), all_ok);
+        if (work == NULL)
+        {
+            report("aes256-ctr nist", false, all_ok);
+        }
+        else
+        {
+            Aes256CtrV.crypt_args.key = key;
+            Aes256CtrV.crypt_args.counter = counter;
+            Aes256CtrV.crypt_args.in = pt;
+            Aes256CtrV.crypt_args.out = out;
+            Aes256CtrV.crypt_args.len = 16;
+            Aes256Ctr.crypt(work);
+            report("aes256-ctr nist", eq(out, want, 16), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
-    guard->temporary_buf_release(mark);
     Serial.println(all_ok ? "ALL TESTS PASSED" : "SOME TESTS FAILED");
 }
 

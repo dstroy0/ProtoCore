@@ -60,6 +60,7 @@ The complete sketch ([`RadioPower.ino`](RadioPower.ino)), the same as the file:
 #define PROTOCORE_ENABLE_RADIO_POWER 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/physical/radio_power/radio_power.h"
 
@@ -77,9 +78,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Apply the configured modem-sleep / TX settings AFTER the link is up (the
     // WiFi connect path may set its own default first).
@@ -94,7 +94,7 @@ void setup()
         Radio.ps_mode(protocore_radio_power_span());
         Radio.ps.mode = Radio.mode;
         Radio.ps_name(protocore_radio_power_span());
-        snprintf(b, sizeof(b), "{\"modem_sleep\":\"%s\"}", Radio.text);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"modem_sleep\":\"") - 1u), "{\"modem_sleep\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(Radio.text))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);

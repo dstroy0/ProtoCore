@@ -10,9 +10,9 @@
 // to the same two values, and sec 3.3 states that an implementation MUST reject encoded data holding
 // characters outside its alphabet.
 
-#include "network_drivers/presentation/codec/base64/base64.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "network_drivers/presentation/codec/base64/base64.h"
 
 #include <unity.h>
 
@@ -311,7 +311,8 @@ void test_round_trip_is_the_identity(void)
         Base64V.encode_args.src_len = len;
         Base64V.encode_args.dst = enc;
         Base64.encode(base64_work);
-        TEST_ASSERT_EQUAL_size_t(((len + 2u) / 3u) * 4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (enc), .cap = MMGR_CARCER_MAX));
+        TEST_ASSERT_EQUAL_size_t(((len + 2u) / 3u) * 4u,
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (enc), .cap = MMGR_CARCER_MAX));
 
         uint8_t dec[96];
         Base64V.decode_args.src = enc;

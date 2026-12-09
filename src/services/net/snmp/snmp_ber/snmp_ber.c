@@ -141,21 +141,21 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
     SnmpBerV.ok = e->ok;
 }
 
-// A non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.8): big-endian, minimal,
+// A non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10): big-endian, minimal,
 // with a leading 0x00 when the top bit would otherwise read as a sign.
 void protocore_snmp_ber_put_uint(const uint8_t *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
-    uint8_t tmp[5];
+    uint8_t tmp[9];
     int k = 0;
-    uint32_t val = SnmpBerV.tlv.uval;
+    embed_u64 val = SnmpBerV.tlv.uval;
     do
     {
-        tmp[k++] = (uint8_t)(val & 0xFF);
+        tmp[k++] = (uint8_t)(val & 0xFFu);
         val >>= 8;
-        // val is 32 bits wide. Thus it reaches 0 by the fourth shift; k caps the tmp[] write.
-    } while (val && k < 4);
+        // val is 64 bits wide. Thus it reaches 0 by the eighth shift; k caps the tmp[] write.
+    } while (val && k < 8);
     if (tmp[k - 1] & 0x80)
     {
         tmp[k++] = 0x00;

@@ -90,7 +90,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     it.f.len = ev->bytes;
     uint16_t n = (ev->bytes < sizeof(it.f.bytes)) ? ev->bytes : sizeof(it.f.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.f.bytes), .src = (ev->data), .bytes = (n));
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
 }
@@ -105,7 +105,7 @@ void setup()
     fwd.priority = 0; // FORWARD lane default (above the user lane)
     fwd.core = 1;
     fwd.name = "gw_rx";
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.cfg = &fwd;
     PreemptQueue.start(protocore_preempt_queue_span());
 

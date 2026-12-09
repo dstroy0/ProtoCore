@@ -1,6 +1,6 @@
 # Gpib - drive a legacy GPIB instrument through a Prologix adapter
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_GPIB`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_GPIB`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`, `PROTOCORE_ENABLE_UDP`
 
 ## What this example teaches
 
@@ -39,7 +39,7 @@ test.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_GPIB=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_GPIB=1" \
   --lib="." examples/L7-Application/Gpib/Gpib.ino
 ```
 

@@ -73,7 +73,7 @@ static_assert(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_comp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_COMP_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_comp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_COMP_BORROW));
 LocusCarcerum(ssh_comp_span_site, MMGR_MINIMUM_SECURITY(ssh_comp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. The transport and the
@@ -121,8 +121,8 @@ void protocore_comp_reset(uint8_t *work, uint8_t i)
     c->c2s_alg = SSH_COMP_NONE;
     c->c2s_active = EMBED_FALSE;
     // The deflate work buffer and the inflate window hold the session's decompressed plaintext.
-    mmgr_zero_buf(c->work, sizeof(c->work));
-    mmgr_zero_buf(c->inf_window, sizeof(c->inf_window));
+    mmgr_buf_zero(c->work, sizeof(c->work));
+    mmgr_buf_zero(c->inf_window, sizeof(c->inf_window));
 }
 
 void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg)
@@ -153,8 +153,8 @@ void protocore_comp_on_newkeys(uint8_t *work, uint8_t i)
     {
         return;
     }
-    // RFC 4253 sec 6.2: "The compression context is initialized after each key exchange". Thus a
-    // re-exchange starts both streams over and not carrying the previous LZ77 window across it.
+    // RFC 4253 sec 6.2: "The compression context is initialized after each key exchange". Thus a re-exchange
+    // starts both streams again, and does not keep the previous LZ77 window.
     SshCompState *c = &COMP_CTX(work)->comp[i];
     if (c->s2c_alg == SSH_COMP_ZLIB)
     {

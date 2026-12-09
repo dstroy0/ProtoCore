@@ -6,28 +6,24 @@
  * @brief Slim HTTPS test-rig firmware (env:rig_s3_tls) - the target for the TLS interop peer + the TLS
  *        attacks in penetration_testing/pc_pentest.py.
  *
- * A deliberately minimal build: just HTTP/80 (for the liveness oracle) + HTTPS/443 (the TLS surface). With
- * only a handful of routes and no other protocol stacks, the fixed 48 KB TLS arena (PROTOCORE_TLS_ARENA_SIZE,
- * static BSS, ZERO heap) fits comfortably in internal DRAM - so TLS runs on the stock arduino-esp32 core with
- * no PSRAM and no core rebuild (the full 20-protocol rig, by contrast, is DRAM-full and needs the PSRAM arena).
+ * A minimal build by design: HTTP/80 (for the liveness oracle) + HTTPS/443 (the TLS surface) of the TLS 1.3 engine
+ * of ProtoCore. It has a few routes and no other protocol stacks, and runs on the stock arduino-esp32 core with no
+ * PSRAM and no core rebuild.
  *
  * This file is built ONLY by env:rig_s3_tls (build_src_filter); the full rig builds main.cpp. WiFi creds come
  * from the RIG_WIFI_SSID / RIG_WIFI_PASS env via the WIFI_SSID / WIFI_PASS macros (never committed).
+ *
+ * WARNING: the key pair is the public test key of RFC 8032 sec 7.1, TEST 1. Use it only on a test rig.
  */
+#include "crypto/asymmetric/curve25519/curve25519.h" // Curve25519: the X25519 ladder that the engine runs
+#include "crypto/asymmetric/ed25519/ed25519.h"       // Ed25519: the CertificateVerify signature of the engine
 #include "network_drivers/physical/physical/physical.h"
-#include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
-#ifdef PROTOCORE_TLS_HS_BENCH
-#include "network_drivers/tls/tls.h" // protocore_tls_hs_bench (handshake device-CPU vs wall probe)
-#endif
+#include "protocore.h"
+#include "server/core/worker/worker.h" // the pool that each curve borrow comes from
+#include "spatium/spatium.h"           // mmgr_span, spat.ok
 #include <Arduino.h>
 #include <esp_system.h> // esp_fill_random
-// TLS-handshake ECC microbench (CCOUNT) - decomposes the handshake cost into its scalar-mult ops
-// so we know which one dominates on the S3 (no ECC accelerator). Public mbedTLS ecp/ecdh/ecdsa API.
-#include <WiFi.h>
-#include <mbedtls/ecdh.h>
-#include <mbedtls/ecdsa.h>
-#include <mbedtls/ecp.h>
 
 #ifndef WIFI_SSID
 #define WIFI_SSID "YOUR_SSID"
@@ -36,180 +32,182 @@
 #define WIFI_PASS "YOUR_PASSWORD"
 #endif
 
-static const char *SSID = WIFI_SSID;
-static const char *PASSWORD = WIFI_PASS;
+// A literal field of a numer.build spec.
+#define RIG_LIT(text_) {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(text_) - 1u), (text_)}
 
-PC server;
+// RFC 8032 sec 7.1, TEST 1: the Ed25519 public key.
+static const uint8_t SERVER_PUBLIC_KEY[32] = {
+    0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+    0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a,
+};
 
-// Throwaway ECDSA P-256 cert/key (CN=esp32-pc, self-signed, from examples/L4-Transport/HTTPS). PUBLIC
-// test material - never a real credential.
-static const char TLS_CERT_PEM[] = R"PEM(-----BEGIN CERTIFICATE-----
-MIIBgjCCASegAwIBAgIUG3IKbVV5bjxjp4KYseqV+rhoZBwwCgYIKoZIzj0EAwIw
-FjEUMBIGA1UEAwwLZXNwMzItZGV0d3MwHhcNMjYwNjIzMjMzMTU1WhcNMzYwNjIw
-MjMzMTU1WjAWMRQwEgYDVQQDDAtlc3AzMi1kZXR3czBZMBMGByqGSM49AgEGCCqG
-SM49AwEHA0IABBxkn1YSRR6zDM1sjmbv8KxT6c9UX25aU96TFUkoyce26FjFoG2b
-ztF3D8WKXlBEiorylWNhai5T8dpniXuou2ujUzBRMB0GA1UdDgQWBBQW3pb8dDtr
-15Ul1QyLl2WF/cVQ5DAfBgNVHSMEGDAWgBQW3pb8dDtr15Ul1QyLl2WF/cVQ5DAP
-BgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQC1Mj9PLsbiu0zY+haX
-IaYPYb8erMPadAi+h71aG2JCpwIhAJ/mMzrtrTT4GJ0x+Ijpm8Mc0kU3KR9sNipX
-wxUQ6Sfd
------END CERTIFICATE-----
-)PEM";
-static const char TLS_KEY_PEM[] = R"PEM(-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIECeRrZswSjVISz/EEkAK02Jf39SRWTPRBOcbqIhSolQoAoGCCqGSM49
-AwEHoUQDQgAEHGSfVhJFHrMMzWyOZu/wrFPpz1RfblpT3pMVSSjJx7boWMWgbZvO
-0XcPxYpeUESKivKVY2FqLlPx2meJe6i7aw==
------END EC PRIVATE KEY-----
-)PEM";
+// RFC 8032 sec 7.1, TEST 1: the seed of that key.
+static const uint8_t SERVER_SEED[32] = {
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+};
 
-static void h_root(uint8_t id, HttpReq *)
+// Microseconds from a CCOUNT difference, at the clock of the core.
+static uint32_t cycles_to_us(uint32_t cycles)
 {
-    server.send(id, 200, "text/plain", "pc-s3-tls-rig");
+    return cycles / (uint32_t)ESP.getCpuFreqMHz();
 }
 
-static int bench_rng(void *c, unsigned char *out, size_t len)
+static void handle_root(uint8_t slot_id, HttpReq *)
 {
-    (void)c;
-    esp_fill_random(out, len);
-    return 0;
+    send_text(slot_id, 200, "text/plain", "pc-s3-tls-rig");
 }
 
-// One ECDHE cost on a curve = gen ephemeral public (fixed-base d*G) + compute shared (variable-base
-// d*PeerPub). Returns us for each via the out-params; peer keypair is generated untimed.
-static void bench_ecdhe(mbedtls_ecp_group_id id, uint32_t *gen_us, uint32_t *shared_us)
+// The X25519 of ProtoCore, as the engine runs it for one handshake: the ephemeral share (scalar * G) and the shared
+// secret (scalar * peer share). The peer share comes untimed. EMBED_FALSE where the pool has no room for the borrow.
+static embed_bool bench_protocore_x25519(uint32_t *gen_us, uint32_t *shared_us)
 {
-    mbedtls_ecp_group grp;
-    mbedtls_ecp_group_init(&grp);
-    mbedtls_ecp_group_load(&grp, id);
-    mbedtls_mpi d, d_peer, z;
-    mbedtls_ecp_point Q, Q_peer;
-    mbedtls_mpi_init(&d);
-    mbedtls_mpi_init(&d_peer);
-    mbedtls_mpi_init(&z);
-    mbedtls_ecp_point_init(&Q);
-    mbedtls_ecp_point_init(&Q_peer);
-    mbedtls_ecdh_gen_public(&grp, &d_peer, &Q_peer, bench_rng, nullptr); // untimed "peer"
-    uint32_t t0 = ESP.getCycleCount();
-    mbedtls_ecdh_gen_public(&grp, &d, &Q, bench_rng, nullptr);
-    *gen_us = (ESP.getCycleCount() - t0) / 240;
-    t0 = ESP.getCycleCount();
-    mbedtls_ecdh_compute_shared(&grp, &z, &Q_peer, &d, bench_rng, nullptr);
-    *shared_us = (ESP.getCycleCount() - t0) / 240;
-    mbedtls_ecp_point_free(&Q);
-    mbedtls_ecp_point_free(&Q_peer);
-    mbedtls_mpi_free(&d);
-    mbedtls_mpi_free(&d_peer);
-    mbedtls_mpi_free(&z);
-    mbedtls_ecp_group_free(&grp);
+    mmgr_span work = EMBED_CALL(spat.from, SpatiumCfg,
+                                .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
+                                    PROTOCORE_CURVE25519_BORROW, protocore_secure_owner()),
+                                .cap = PROTOCORE_CURVE25519_BORROW);
+    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = work))
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t peer_scalar[32];
+    uint8_t peer_share[32];
+    uint8_t scalar[32];
+    uint8_t share[32];
+    uint8_t secret[32];
+    esp_fill_random(peer_scalar, sizeof(peer_scalar));
+    esp_fill_random(scalar, sizeof(scalar));
+    Curve25519V.x25519_base_args.scalar = peer_scalar;
+    Curve25519V.x25519_base_args.out = peer_share;
+    Curve25519.x25519_base(work.buf);
+    uint32_t start = ESP.getCycleCount();
+    Curve25519V.x25519_base_args.scalar = scalar;
+    Curve25519V.x25519_base_args.out = share;
+    Curve25519.x25519_base(work.buf);
+    *gen_us = cycles_to_us(ESP.getCycleCount() - start);
+    start = ESP.getCycleCount();
+    Curve25519V.x25519_args.scalar = scalar;
+    Curve25519V.x25519_args.point = peer_share;
+    Curve25519V.x25519_args.out = secret;
+    Curve25519.x25519(work.buf);
+    *shared_us = cycles_to_us(ESP.getCycleCount() - start);
+    protocore_secure_guard()->buf_release(work.buf, protocore_secure_owner());
+    return EMBED_TRUE;
 }
 
-// One ECDSA-P256 signature (the server's per-handshake signature over the key exchange, on the
-// cert curve). Returns us.
-static uint32_t bench_ecdsa_sign_p256()
+// The Ed25519 signature of ProtoCore, with the key of the rig, over 32 random octets: the CertificateVerify cost of
+// one handshake. EMBED_FALSE where the pool has no room for the borrow.
+static embed_bool bench_protocore_ed25519_sign(uint32_t *sign_us)
 {
-    mbedtls_ecp_group grp;
-    mbedtls_ecp_group_init(&grp);
-    mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256R1);
-    mbedtls_mpi d, r, s;
-    mbedtls_ecp_point Q;
-    mbedtls_mpi_init(&d);
-    mbedtls_mpi_init(&r);
-    mbedtls_mpi_init(&s);
-    mbedtls_ecp_point_init(&Q);
-    mbedtls_ecp_gen_keypair(&grp, &d, &Q, bench_rng, nullptr);
-    uint8_t hash[32];
-    esp_fill_random(hash, 32);
-    uint32_t t0 = ESP.getCycleCount();
-    mbedtls_ecdsa_sign(&grp, &r, &s, &d, hash, sizeof(hash), bench_rng, nullptr);
-    uint32_t us = (ESP.getCycleCount() - t0) / 240;
-    mbedtls_ecp_point_free(&Q);
-    mbedtls_mpi_free(&d);
-    mbedtls_mpi_free(&r);
-    mbedtls_mpi_free(&s);
-    mbedtls_ecp_group_free(&grp);
-    return us;
+    mmgr_span work = EMBED_CALL(spat.from, SpatiumCfg,
+                                .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
+                                    PROTOCORE_ED25519_BORROW, protocore_secure_owner()),
+                                .cap = PROTOCORE_ED25519_BORROW);
+    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = work))
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t message[32];
+    uint8_t signature[PROTOCORE_ED25519_SIG_LEN];
+    esp_fill_random(message, sizeof(message));
+    const uint32_t start = ESP.getCycleCount();
+    (void)Ed25519.sign(work.buf, SERVER_SEED, message, sizeof(message), signature);
+    *sign_us = cycles_to_us(ESP.getCycleCount() - start);
+    protocore_secure_guard()->buf_release(work.buf, protocore_secure_owner());
+    return EMBED_TRUE;
 }
 
-// GET /bench/tls - decompose the handshake ECC cost (us/op) so we can see the dominant scalar mult.
-static void h_bench_tls(uint8_t id, HttpReq *)
+// GET /bench/tls - the handshake ECC cost (us/op) of the curves that the engine runs.
+static void handle_bench_tls(uint8_t slot_id, HttpReq *)
 {
-    uint32_t x_gen = 0, x_sh = 0, p_gen = 0, p_sh = 0, s5_gen = 0, s5_sh = 0;
-    bench_ecdhe(MBEDTLS_ECP_DP_CURVE25519, &x_gen, &x_sh);
-    bench_ecdhe(MBEDTLS_ECP_DP_SECP256R1, &p_gen, &p_sh);
-    bench_ecdhe(MBEDTLS_ECP_DP_SECP521R1, &s5_gen, &s5_sh);
-    uint32_t sign_us = bench_ecdsa_sign_p256();
-    char b[320];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"ecdsa_sign_p256_us\":") - 1u), "{\"ecdsa_sign_p256_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ecdhe_x25519\":{\"gen_us\":") - 1u), ",\"ecdhe_x25519\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ecdhe_p256\":{\"gen_us\":") - 1u), "},\"ecdhe_p256\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("},\"ecdhe_p521\":{\"gen_us\":") - 1u), "},\"ecdhe_p521\":{\"gen_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shared_us\":") - 1u), ",\"shared_us\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}}") - 1u), "}}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)sign_us)), MMGR_VU64((uint64_t)((unsigned long)x_gen)), MMGR_VU64((uint64_t)((unsigned long)x_sh)), MMGR_VU64((uint64_t)((unsigned long)p_gen)), MMGR_VU64((uint64_t)((unsigned long)p_sh)), MMGR_VU64((uint64_t)((unsigned long)s5_gen)), MMGR_VU64((uint64_t)((unsigned long)s5_sh))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 7u); }());
-    server.send(id, 200, "application/json", b);
+    uint32_t x25519_gen = 0u;
+    uint32_t x25519_shared = 0u;
+    uint32_t ed25519_sign = 0u;
+    const embed_bool x25519_ok = bench_protocore_x25519(&x25519_gen, &x25519_shared);
+    const embed_bool ed25519_ok = bench_protocore_ed25519_sign(&ed25519_sign);
+    if (!x25519_ok || !ed25519_ok)
+    {
+        send_text(slot_id, 503, "text/plain", "the secure pool has no room for a curve borrow");
+        return;
+    }
+    static const mmgr_field spec[] = {
+        RIG_LIT("{\"x25519\":{\"gen_us\":"),
+        MMGR_U64,
+        RIG_LIT(",\"shared_us\":"),
+        MMGR_U64,
+        RIG_LIT("},\"ed25519_sign_us\":"),
+        MMGR_U64,
+        RIG_LIT("}"),
+        MMGR_END,
+    };
+    const mmgr_fval values[] = {
+        MMGR_VU64((uint64_t)x25519_gen),
+        MMGR_VU64((uint64_t)x25519_shared),
+        MMGR_VU64((uint64_t)ed25519_sign),
+    };
+    char body[128];
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+                     .nvals = 3u);
+    send_text(slot_id, 200, "application/json", body);
 }
 
 // Free-heap JSON: the pentest tool's liveness + determinism oracle samples this over HTTP/80.
-static void h_health(uint8_t id, HttpReq *)
+static void handle_health(uint8_t slot_id, HttpReq *)
 {
-    char b[64];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"heap\":") - 1u), "{\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
-    server.send(id, 200, "application/json", b);
+    static const mmgr_field spec[] = {RIG_LIT("{\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU64((uint64_t)ESP.getFreeHeap())};
+    char body[64];
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+                     .nvals = 1u);
+    send_text(slot_id, 200, "application/json", body);
 }
 
 // Served over HTTPS/443: proves the TLS handshake completed and the request rode an encrypted record.
-static void h_status(uint8_t id, HttpReq *)
+static void handle_status(uint8_t slot_id, HttpReq *)
 {
-    char b[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"tls\":true,\"uptime_ms\":") - 1u), "{\"tls\":true,\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"heap\":") - 1u), ",\"heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
-    server.send(id, 200, "application/json", b);
+    static const mmgr_field spec[] = {
+        RIG_LIT("{\"tls\":true,\"uptime_ms\":"), MMGR_U64, RIG_LIT(",\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU64((uint64_t)millis()), MMGR_VU64((uint64_t)ESP.getFreeHeap())};
+    char body[96];
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+                     .nvals = 2u);
+    send_text(slot_id, 200, "application/json", body);
 }
 
 void setup()
 {
     Serial.begin(115200);
     delay(300);
-    Physical.wifi->init(SSID, PASSWORD);
-    uint32_t t0 = millis();
-    while (!Physical.wifi->ready() && millis() - t0 < 30000)
+    PhysicalV.wifi.ssid = WIFI_SSID;
+    PhysicalV.wifi.password = WIFI_PASS;
+    Physical.wifi_init(protocore_physical_span());
+    const uint32_t start = millis();
+    while (!protocore_physical_wifi_up() && millis() - start < 30000u)
     {
         delay(200);
     }
-    WiFi.setSleep(false);
-    Serial.print("RIG_IP=");
-    Serial.println(WiFi.localIP());
+    (void)protocore_phy_ps_set(PROTOCORE_PHY_PS_NONE);
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    server.set_cors("*");
-    server.on("/", HttpMethod::HTTP_GET, h_root);
-    server.on("/health", HttpMethod::HTTP_GET, h_health);
-    server.on("/status", HttpMethod::HTTP_GET, h_status);
-    server.on("/diag", HttpMethod::HTTP_GET, [](uint8_t id, HttpReq *) { server.diag(id); });
-    server.on("/bench/tls", HttpMethod::HTTP_GET, h_bench_tls); // CCOUNT ECC decomposition
+    set_cors("*");
+    on_http("/", HTTP_GET, handle_root);
+    on_http("/health", HTTP_GET, handle_health);
+    on_http("/status", HTTP_GET, handle_status);
+    on_http("/diag", HTTP_GET, [](uint8_t slot_id, HttpReq *) { diag(slot_id); });
+    on_http("/bench/tls", HTTP_GET, handle_bench_tls); // CCOUNT ECC decomposition
 
-    // Load the cert into the static-pool mbedTLS engine and add a TLS listener on :443, alongside HTTP/80.
-    server.tls_cert((const uint8_t *)TLS_CERT_PEM, sizeof(TLS_CERT_PEM), (const uint8_t *)TLS_KEY_PEM,
-                    sizeof(TLS_KEY_PEM));
-    int32_t trc = server.listen_tls(443);
-    Serial.print("TLS=");
-    Serial.println(trc >= 0 ? "tcp/443" : "listen-failed");
+    // The Ed25519 credential goes to the TLS 1.3 engine, and a TLS listener on :443 sits beside HTTP/80.
+    const embed_bool credential =
+        tls_cert(SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED));
+    const int32_t tls_result = credential ? listen_tls(443) : (int32_t)PROTOCORE_ERR_LISTEN_FAILED;
+    Serial.printf("TLS=%ld\n", (long)tls_result);
 
-    int32_t rc = server.begin(80);
-    Serial.print("BEGIN=");
-    Serial.println(rc);
+    const int32_t result = begin_http(80, NULL);
+    Serial.printf("BEGIN=%ld\n", (long)result);
 }
 
 void loop()
 {
-    server.handle();
-#ifdef PROTOCORE_TLS_HS_BENCH
-    // Print each completed TLS handshake's device-CPU time (summed over the pumped mbedtls_ssl_handshake
-    // calls) vs its wall time (incl. network waits). So we can split the handshake into compute vs link.
-    static unsigned seen_hs = 0;
-    if (protocore_tls_hs_bench.count != seen_hs)
-    {
-        seen_hs = protocore_tls_hs_bench.count;
-        Serial.printf("TLSHSBENCH #%u  cpu_us=%lld  wall_us=%lld  pumps[%d]=", seen_hs,
-                      protocore_tls_hs_bench.last_cpu_us, protocore_tls_hs_bench.last_wall_us,
-                      protocore_tls_hs_bench.n_pumps);
-        for (int i = 0; i < protocore_tls_hs_bench.n_pumps; i++)
-        {
-            Serial.printf("%lld ", protocore_tls_hs_bench.pumps[i]);
-        }
-        Serial.println();
-    }
-#endif
+    handle();
 }

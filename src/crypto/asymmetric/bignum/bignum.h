@@ -67,6 +67,24 @@ extern const protocore_bignum group14_g;
 /** @brief Compare two @p n-limb magnitudes: -1, 0 or 1. Shared with the backends. */
 int bn_cmp_raw(const uint32_t *a, const uint32_t *b, int n);
 
+/**
+ * @brief a -= m over @p n limbs where a >= m or @p top is nonzero, in constant time. Shared with the backends.
+ *
+ * @param[in,out] a   the minuend, @p n little-endian limbs.
+ * @param[in]     m   the modulus, @p n little-endian limbs.
+ * @param[in]     top the limb above a. A nonzero top makes a larger than m.
+ * @param[in]     n   limbs spanned.
+ * @return            The borrow out of the subtract. It is zero where no subtract runs.
+ * @note Both passes read every limb, and a mask selects the subtract. Thus the time does not depend on a, m or top.
+ */
+uint32_t bn_csub_ct(uint32_t *a, const uint32_t *m, uint32_t top, int n);
+
+/**
+ * @brief dst = src over @p n limbs where @p bit is 1. dst stays where @p bit is 0. Shared with the backends.
+ * @note A mask selects every limb. Thus the time does not depend on @p bit.
+ */
+void bn_select_ct(uint32_t *dst, const uint32_t *src, uint32_t bit, int n);
+
 void bn_expmod_group14(protocore_bignum *out, const protocore_bignum *base, const protocore_bignum *exp);
 
 /** @brief The big-endian bytes read into a bignum. */

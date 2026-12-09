@@ -4,21 +4,21 @@
 // Host tests for QUIC packet protection
 // (network_drivers/presentation/http/http3/quic_crypto.h, RFC 9001 sec 5).
 //
-// RFC 9001 Appendix A publishes a complete, real handshake: the Initial salt and every derived
-// secret (A.1), the client Initial packet with its header-protection sample and mask (A.2), the
-// whole server Initial packet in the clear and protected (A.3), and a Retry integrity tag (A.4).
-// test_rfc9001_a3_server_initial is the load-bearing case: it protects the RFC's own unprotected
-// header and frames and requires all 135 octets of the RFC's protected packet. Thus the AEAD nonce
-// construction, the associated data, the header-protection sample offset and the mask application
-// all have to be right at once. The AES and GCM primitives underneath are pinned to FIPS 197
-// Appendix C.1 and to Test Case 4 of the GCM specification.
+// RFC 9001 Appendix A publishes a complete, real handshake. It gives the Initial salt and each derived secret
+// (A.1), and the client Initial packet with its header-protection sample and mask (A.2). It gives the whole server
+// Initial packet in the clear and protected (A.3), and a Retry integrity tag (A.4).
+//
+// The main case is test_rfc9001_a3_server_initial. It protects the unprotected header and frames of the RFC, and
+// requires all 135 octets of the protected packet of the RFC. Thus the AEAD nonce, the associated data, the offset
+// of the header-protection sample and the mask must all be right at once. FIPS 197 Appendix C.1 and Test Case 4 of
+// the GCM specification check the AES and GCM primitives under them.
 
 #include "crypto/aead/aes128gcm/aes128gcm.h"
 #include "crypto/kdf/hkdf/hkdf.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "server/core/worker/worker.h"
 #include "spatium/spatium.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -37,7 +37,7 @@ static uint8_t g_work[PROTOCORE_QUIC_KEYS_BORROW];
 static uint8_t g_pkt[2048];
 static uint8_t g_plain[2048];
 
-// Decode a hex string into @p buf, ignoring anything that is not a hex digit; returns the octet count.
+// Decode a hex string into @p buf, and skip each character that is not a hex digit. Return the octet count.
 static size_t hx(const char *s, uint8_t *buf, size_t cap)
 {
     size_t n = 0;
@@ -76,8 +76,8 @@ static size_t hx(const char *s, uint8_t *buf, size_t cap)
     return n;
 }
 
-// One scratch AEAD context, rekeyed per use so a backend that attaches vendor state to a context
-// does not accumulate one per vector.
+// One AEAD context for the tests, with a new key for each use. Thus a backend that attaches vendor state to a
+// context does not collect one for each vector.
 static uint8_t g_gcm_ws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
 static embed_bool g_gcm_live = EMBED_FALSE;
 
@@ -93,8 +93,8 @@ static uint8_t *gcm(const uint8_t *key)
     return g_gcm_ws;
 }
 
-// The derived AEAD context is opaque. Thus it is compared by what it produces against a context built
-// from the key the RFC publishes.
+// The derived AEAD context is opaque. Thus the test compares its output with the output of a context
+// from the key that the RFC publishes.
 static void same_aead_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
 {
     static uint8_t ref_ws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
@@ -164,13 +164,13 @@ void test_fips197_aes128_block(void)
     Aes128GcmV.block_args.out = out;
     Aes128Gcm.block_encrypt(w.buf);
     Aes128Gcm.block_wipe(w.buf);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     TEST_ASSERT_EQUAL_MEMORY(want, out, 16);
 }
 
 // Test Case 4 of the GCM specification (McGrew and Viega, "The Galois/Counter Mode of Operation
-// (GCM)"), the case with a plaintext that is not block aligned and 20 octets of additional
-// authenticated data - the shape every QUIC packet has.
+// (GCM)"). Its plaintext is not block aligned, and it has 20 octets of additional authenticated
+// data. Each QUIC packet has that shape.
 void test_gcm_test_case_4(void)
 {
     uint8_t key[16], iv[12], pt[60], aad[20], want_ct[60], want_tag[16];
@@ -209,7 +209,7 @@ void test_gcm_test_case_4(void)
     TEST_ASSERT_TRUE(Aes128GcmV.ok);
     TEST_ASSERT_EQUAL_MEMORY(pt, opened, 60);
 
-    // one flipped ciphertext bit must fail the tag check, and nothing may be written on failure
+    // one flipped ciphertext bit must fail the tag check, and a failed open must write nothing
     sealed[0] ^= 0x01;
     Aes128GcmV.open_args.nonce = iv;
     Aes128GcmV.open_args.aad = aad;
@@ -220,7 +220,7 @@ void test_gcm_test_case_4(void)
     Aes128GcmV.open_args.out = opened;
     Aes128Gcm.open(gcm(key));
     TEST_ASSERT_FALSE(Aes128GcmV.ok);
-    // and one flipped associated-data bit likewise, since the header is authenticated too
+    // and one flipped associated-data bit too, because the tag covers the header
     sealed[0] ^= 0x01;
     aad[0] ^= 0x01;
     Aes128GcmV.open_args.nonce = iv;
@@ -234,8 +234,8 @@ void test_gcm_test_case_4(void)
     TEST_ASSERT_FALSE(Aes128GcmV.ok);
 }
 
-// RFC 9001 sec 5.2 gives the version-1 Initial salt, and Appendix A.1 the value it extracts to for
-// the connection ID 0x8394c8f03e515708, plus each traffic secret expanded from it.
+// RFC 9001 sec 5.2 gives the version-1 Initial salt. Appendix A.1 gives the value of its extract for
+// the connection ID 0x8394c8f03e515708, and each traffic secret that expands from it.
 void test_rfc9001_a1_initial_secret_chain(void)
 {
     uint8_t salt[20], dcid[8], want_initial[32], want_client[32], want_server[32];
@@ -278,9 +278,9 @@ void test_rfc9001_a1_packet_keys(void)
     same_hp_key(shp, s.server.gcm);
 }
 
-// RFC 9001 A.3, whole. The unprotected header and the frames the server sends are printed there, as
-// is the final protected packet; protecting the first must produce the second octet for octet, and
-// unprotecting that must give the frames back with packet number 1.
+// RFC 9001 A.3, whole. It prints the unprotected header, the frames that the server sends and the
+// final protected packet. The protect of the first must give the second octet for octet. The
+// unprotect of that must give the frames back with packet number 1.
 void test_rfc9001_a3_server_initial(void)
 {
     static const char *const HDR = "c1000000010008f067a5502a4262b50040750001";
@@ -327,9 +327,9 @@ void test_rfc9001_a3_server_initial(void)
     TEST_ASSERT_EQUAL_MEMORY(frames, g_plain, 99);
 }
 
-// RFC 9001 A.2, the client Initial. Its payload is the printed CRYPTO frame followed by PADDING
-// frames to 1162 octets, and the RFC states the protected header and the 16-octet sample taken from
-// the start of the protected payload. Thus both are checked without embedding all 1200 octets.
+// RFC 9001 A.2, the client Initial. Its payload is the printed CRYPTO frame, then PADDING frames to
+// 1162 octets. The RFC gives the protected header and the 16-octet sample from the start of the
+// protected payload. Thus the test checks both, and does not hold all 1200 octets.
 void test_rfc9001_a2_client_initial(void)
 {
     static const char *const HDR = "c300000001088394c8f03e5157080000449e00000002";
@@ -351,7 +351,8 @@ void test_rfc9001_a2_client_initial(void)
     TEST_ASSERT_EQUAL_UINT(22u, hdr_len);
     size_t crypto_len = hx(CRYPTO_FRAME, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
     TEST_ASSERT_EQUAL_UINT(245u, crypto_len);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0), .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0),
+               .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
 
     // Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag. Thus pn_offset is 18
     size_t quic_crypto_n =
@@ -384,9 +385,9 @@ void test_rfc9001_a2_client_initial(void)
     }
 }
 
-// RFC 9001 A.4 prints a Retry packet whose last 16 octets are the integrity tag computed over the
-// Retry Pseudo-Packet (sec 5.8), whose associated data begins with the original Destination
-// Connection ID that the Retry itself does not carry.
+// RFC 9001 A.4 prints a Retry packet. Its last 16 octets are the integrity tag of the Retry
+// Pseudo-Packet (sec 5.8). The associated data of that tag begins with the original Destination
+// Connection ID, which the Retry itself does not carry.
 void test_rfc9001_a4_retry_integrity_tag(void)
 {
     uint8_t retry[64], odcid[8], tag[16];
@@ -398,7 +399,7 @@ void test_rfc9001_a4_retry_integrity_tag(void)
     QuicCrypto.retry_integrity_tag(quic_crypto_work, odcid, sizeof(odcid), retry, retry_len - 16, tag);
     TEST_ASSERT_EQUAL_MEMORY(retry + retry_len - 16, tag, 16);
 
-    // the ODCID is authenticated. Thus a Retry rebound to a different original connection fails
+    // the tag covers the ODCID. Thus a Retry bound to a different original connection fails
     uint8_t other[8];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other), .src = (odcid), .bytes = (sizeof(other)));
     other[0] ^= 0x01;
@@ -407,8 +408,53 @@ void test_rfc9001_a4_retry_integrity_tag(void)
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (16))) != 0);
 }
 
-// A tampered packet is rejected, not decrypted: every octet of the protected packet is inside the
-// AEAD's associated data or its ciphertext.
+// The size of the largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The Retry key gets its AES-GCM context from the secure pool. With no room for it, the tag is all zero, as for a bad
+// input. Thus the peer drops the Retry, and the tag of RFC 9001 A.4 comes back when the pool has room again.
+void test_a_full_secure_pool_gives_a_zero_retry_tag(void)
+{
+    uint8_t retry[64];
+    uint8_t odcid[8];
+    const size_t retry_len =
+        hx("ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba", retry, sizeof(retry));
+    hx("8394c8f03e515708", odcid, sizeof(odcid));
+    uint8_t tag[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0xA5, .bytes = sizeof(tag));
+
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    QuicCrypto.retry_integrity_tag(quic_crypto_work, odcid, sizeof(odcid), retry, retry_len - 16u, tag);
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+    TEST_ASSERT_EQUAL_size_t(sizeof(tag),
+                             EMBED_CALL(memor.run, MemoriaCfg, .src = tag, .bytes = sizeof(tag), .val = 0));
+
+    QuicCrypto.retry_integrity_tag(quic_crypto_work, odcid, sizeof(odcid), retry, retry_len - 16u, tag);
+    TEST_ASSERT_EQUAL_MEMORY(retry + retry_len - 16u, tag, 16);
+}
+
+// The unprotect refuses a changed packet, and does not decrypt it. Each octet of the protected packet
+// is in the associated data or the ciphertext of the AEAD.
 void test_tampered_packet_fails_authentication(void)
 {
     uint8_t dcid[8], pkt[256];
@@ -424,7 +470,7 @@ void test_tampered_packet_fails_authentication(void)
                          pkt, sizeof(pkt));
     TEST_ASSERT_EQUAL_UINT(135u, want_len);
 
-    // a flipped octet in the connection ID, which is associated data
+    // a flipped octet in the connection ID, in the associated data
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[10] ^= 0x01;
     size_t quic_crypto_n =
@@ -446,9 +492,9 @@ void test_tampered_packet_fails_authentication(void)
     TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
 }
 
-// Bounds: a packet number outside the 1..4 octets RFC 9000 sec 17.2 allows has no encoding, a
-// destination too small for header + payload + tag is refused, and a Length field too small to hold
-// the header-protection sample plus a tag is refused.
+// Bounds: a packet number outside the 1..4 octets of RFC 9000 sec 17.2 has no encoding. The protect
+// refuses a destination too small for header + payload + tag. The unprotect refuses a Length field
+// too small for the header-protection sample and a tag.
 void test_parameter_bounds(void)
 {
     uint8_t dcid[8];
@@ -474,9 +520,9 @@ void test_parameter_bounds(void)
     TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
 }
 
-// A 1-RTT short header masks five bits of the first octet and not four (RFC 9001 sec 5.4.1),
-// because the short header's Packet Number Length occupies two bits with the Key Phase above them.
-// Protect and unprotect must therefore agree on the form, and a round trip proves they do.
+// A 1-RTT short header masks five bits of the first octet (RFC 9001 sec 5.4.1). The Packet Number
+// Length of the short header has two bits, with the Key Phase above them. Thus protect and unprotect
+// must agree on the form, and a round trip shows that they do.
 void test_short_header_round_trip(void)
 {
     uint8_t dcid[8], payload[16];
@@ -497,7 +543,7 @@ void test_short_header_round_trip(void)
                                                      sizeof(payload), &s.server, EMBED_FALSE);
     size_t n = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(8u + 16u + 16u, n);
-    TEST_ASSERT_TRUE(g_pkt[0] != 0x42); // the first octet is masked
+    TEST_ASSERT_TRUE(g_pkt[0] != 0x42); // the protect masks the first octet
 
     uint64_t pn = 0;
     quic_crypto_n = QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 5, 3 + 16 + 16, 0x2700bff3ULL, &s.server,

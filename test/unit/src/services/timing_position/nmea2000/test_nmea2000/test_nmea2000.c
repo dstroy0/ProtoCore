@@ -12,8 +12,8 @@
 // (1 + ceil((len - 6) / 7)) is the only thing standing between the two. The transport rides the
 // SAE J1939-21 29-bit identifier, whose PGN and source address must survive every frame.
 
-#include "services/timing_position/nmea2000/nmea2000.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/timing_position/nmea2000/nmea2000.h"
 
 #include <unity.h>
 

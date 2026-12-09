@@ -9,8 +9,8 @@
 // output. test_crc16_catalog_check_value pins the same CRC to the check value the CRC catalogue
 // publishes. Thus a wrong polynomial, init or bit order fails before any framing is examined.
 
-#include "services/radio/zigbee/zigbee.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/zigbee/zigbee.h"
 
 #include <unity.h>
 

@@ -5,5 +5,7 @@ protocore_add_module(services/radio/thread
   GATE PROTOCORE_ENABLE_THREAD
   SOURCES thread.c
   PRIVATE_DEPS
+    mmgr
+    server/core/worker
     shared/crc
 )

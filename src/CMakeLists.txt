@@ -16,12 +16,9 @@
 
 # Everything compiles against the entry point and the primitive types it assembles.
 add_library(pc_config INTERFACE)
-# The same set every env compiles with (tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES): the host
-# arm answers the platform seams in software. Thus a host build of the library reaches it the same way
-# a suite does.
+# The production include path. The test build adds the directories of the suites to it, and no
+# production build reaches test/.
 target_include_directories(pc_config INTERFACE
-  "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-  "${PROTOCORE_ROOT}/test/support"
   "${PROTOCORE_ROOT}/src"
   "${PROTOCORE_ROOT}/include"
   "${PROTOCORE_ROOT}/include/idemIP"

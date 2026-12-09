@@ -18,8 +18,8 @@
 // ahead of it. Thus a decoder that reads the candidate at the fixed offset picks up whichever octets
 // the optional fields left there and hands the supplicant a BSSID that was never named.
 
-#include "network_drivers/datalink/roaming/roaming.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/datalink/roaming/roaming.h"
 
 #include <unity.h>
 
@@ -429,7 +429,8 @@ void test_the_serving_bss_is_never_the_target(void)
 {
     protocore_roam_neighbor nb[2];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (uint8_t)(0), .bytes = (sizeof nb));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (SERVING), .bytes = (6)); // the strongest entry is the one we are on
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (SERVING),
+               .bytes = (6)); // the strongest entry is the one we are on
     nb[0].channel = 1;
     nb[0].rssi_dbm = -20;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[1].bssid), .src = (AP_A), .bytes = (6));

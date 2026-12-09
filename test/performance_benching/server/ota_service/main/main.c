@@ -31,9 +31,9 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "device_bench.h"
 #include "server/update/ota_service/ota_service.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -54,7 +54,14 @@ void dbench_run(void)
         // NOTE-4 service: ota_service is a one-time registration over the ESP32 `Update` flash API
         // (real flash I/O + reboot), with no pure, hardware-independent codec to time. Nothing is
         // benched here on purpose - see the file header for the full rationale.
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB (no pure op to bench: ota_service is Update-flash registration only)\n") - 1u), "DB (no pure op to bench: ota_service is Update-flash registration only)\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_OUT,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (uint16_t)(sizeof("DB (no pure op to bench: ota_service is Update-flash registration only)\n") - 1u),
+                 "DB (no pure op to bench: ota_service is Update-flash registration only)\n"},
+                MMGR_END},
+            NULL, 0u);
         DBENCH_DONE();
     }
 }

@@ -14,6 +14,7 @@
 #if PROTOCORE_ENABLE_PROVISIONING
 
 #include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
+#include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a body with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "provisioning_service.h"
 #include "server/clock/clock.h"        // pcdelay
@@ -28,8 +29,8 @@
 #include "network_drivers/application/web_assets/web_assets.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the catch-all DNS binds a port
+#include "ports/nvs.h"                                   // the credentials outlive the reboot that applies them
 #include "protocore.h"
-#include "test/core_setup/hal/nvs.h" // the credentials outlive the reboot that applies them
 
 // The entries that this file calls before their definitions.
 
@@ -44,7 +45,7 @@ typedef struct
 static ProvOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROVISIONING_BORROW));
+PROTOCORE_POOL_STORAGE(provisioning_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PROVISIONING_BORROW));
 LocusCarcerum(provisioning_span_site, MMGR_MAXIMUM_SECURITY(provisioning_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -69,23 +70,29 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         return EMBED_FALSE;
     }
 
-    size_t blen = 0;
-    while (body[blen] != '\0')
-    {
-        blen++;
-    }
-    size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
-                             .cap = blen); // a name longer than the body cannot occur in it
+    const size_t blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = MMGR_CARCER_MAX);
+    const size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
+                                   .cap = blen); // a name longer than the body cannot occur in it
+    const char *const end = body + blen;
+
+    // The key matches only as a whole field name: at the start, or after a '&'. The walk jumps from one '&' to the
+    // next.
     const char *val = NULL;
-    for (const char *p = body; *p; p++)
+    const char *p = body;
+    while (val == NULL && p != NULL)
     {
-        // Match the key only as a whole field name: at the start or after '&'.
-        if ((p == body || p[-1] == '&') &&
-            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = key, .cap = klen, .ci = EMBED_FALSE) &&
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = key, .cap = klen, .ci = EMBED_FALSE) &&
             p[klen] == '=')
         {
             val = p + klen + 1;
-            break;
+        }
+        else
+        {
+            p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .byte = (uint8_t)'&');
+            if (p != NULL)
+            {
+                p++;
+            }
         }
     }
     if (!val)
@@ -93,19 +100,32 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         return EMBED_FALSE;
     }
 
+    // The value runs to the next '&' or to the end. A plain run copies whole. A '+' is a space, and "%HH" is the octet
+    // HH. A '%' with no two hex digits after it stays as it is. The value stops at cap - 1 bytes.
     size_t o = 0;
-    for (const char *q = val; *q && *q != '&'; q++)
+    const char *q = val;
+    while (o + 1u < cap)
     {
-        char c = *q;
-        if (c == '+')
+        size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(end - q), .other = "&+%",
+                                .other_cap = sizeof("&+%"));
+        if (run > cap - 1u - o)
         {
-            c = ' ';
+            run = cap - 1u - o;
         }
-        else if (c == '%')
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = q, .bytes = run);
+        o += run;
+        q += run;
+        if (q == end || *q == '&' || o + 1u >= cap)
         {
+            break;
+        }
+        char c = ' ';
+        if (*q == '%')
+        {
+            c = '%';
             HexV.args.ch = q[1];
             Hex.val(work);
-            int h = HexV.i8;
+            const int h = HexV.i8;
             int l = -1;
             if (h >= 0)
             {
@@ -115,18 +135,13 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
             }
             if (h >= 0 && l >= 0)
             {
-                c = (char)((h << 4) | l);
+                c = (char)((h << 4) | l); // two hex digits make one octet
                 q += 2;
             }
         }
-        if (o + 1 < cap)
-        {
-            out[o++] = c;
-        }
-        else
-        {
-            break;
-        }
+        out[o] = c;
+        o++;
+        q++;
     }
     out[o] = '\0';
     return EMBED_TRUE;
@@ -136,12 +151,18 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
 // The captive portal: softAP + a catch-all UDP DNS + the form / save routes
 // ---------------------------------------------------------------------------
 
-// All provisioning-service state, owned by one instance (internal linkage): the server handle
-// and the softAP IP the captive-portal DNS answers with. Grouped so it is one named owner,
-// unreachable cross-TU.
+// The largest reply of the catch-all DNS: the header and the question of the query, and one answer of 16 octets.
+#define PROV_DNS_REPLY_MAX 300u
+
+// All provisioning-service state, owned by one instance (internal linkage). It is the softAP IP that the
+// captive-portal DNS answers with, the reply that the DNS builds, and the credentials of the form. The span comes from
+// the secure end. Thus the credentials do not sit on the stack.
 typedef struct
 {
     uint8_t ap_ip[4];
+    uint8_t dns_reply[PROV_DNS_REPLY_MAX];
+    char ssid[33]; ///< 32 octets of SSID (IEEE 802.11 sec 9.4.2.2) and a terminator
+    char psk[64];  ///< 63 characters of WPA2 passphrase and a terminator
 } ProvCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -166,19 +187,32 @@ static_assert(PROVISIONING_SERVICE_OFF_CTX % _Alignof(ProvCtx) == 0,
         const uint8_t *: (const ProvCtx *)(const void *)((w) + PROVISIONING_SERVICE_OFF_CTX),                          \
         default: (ProvCtx *)(void *)((w) + PROVISIONING_SERVICE_OFF_CTX))
 
-// One octet of the softAP address the catch-all DNS answers with. All-zero is "begin() has not
-// stamped one yet", which reads as the 192.168.4.1 a softAP comes up on - stated here and not as
-// an initializer so the context carries none and can live in a borrow that arrives zeroed.
-static uint8_t ap_octet(uint8_t *work, uint32_t i)
+// The address a softAP comes up on. The catch-all DNS answers with it until begin() stamps the address of the
+// interface. This table holds it, and the context has no initializer. Thus the context can live in a borrow that
+// arrives zeroed.
+static const uint8_t SOFTAP_DEFAULT[4] = {192, 168, 4, 1};
+
+// The answer record that follows the question (RFC 1035 sec 4.1.3): a pointer to the name at offset 0x0C, TYPE A,
+// CLASS IN, TTL 60 s and RDLENGTH 4. The four octets of the address come after it.
+static const uint8_t DNS_ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
+
+// The four counts of the reply header (RFC 1035 sec 4.1.1): one question, one answer, no authority and no additional.
+static const uint8_t DNS_COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
+
+// The softAP address that the catch-all DNS answers with. All-zero is "begin() has not stamped one yet".
+static const uint8_t *ap_address(const uint8_t *work)
 {
-    static const uint8_t softap_default[4] = {192, 168, 4, 1};
     const uint8_t *ip = PROVISIONING_SERVICE_CTX(work)->ap_ip;
-    return (ip[0] || ip[1] || ip[2] || ip[3]) ? ip[i] : softap_default[i];
+    if ((ip[0] | ip[1] | ip[2] | ip[3]) == 0u)
+    {
+        ip = SOFTAP_DEFAULT;
+    }
+    return ip;
 }
 
-// The NVS namespace + credential keys (PROTOCORE_PROV_NVS_NAMESPACE / _KEY_SSID / _KEY_PSK) live in
-// protocore_config.h under PROTOCORE_ENABLE_PROVISIONING so a deployment can override them. Used across
-// the read / clear / save paths (and, for ssid/psk, as the HTML form field names).
+// The NVS namespace and the credential keys (PROTOCORE_PROV_NVS_NAMESPACE / _KEY_SSID / _KEY_PSK) are in
+// protocore_config.h under PROTOCORE_ENABLE_PROVISIONING. Thus a deployment can override them. The read, clear and
+// save paths use them, and the SSID and PSK keys are also the field names of the HTML form.
 
 // Catch-all DNS: answer every query with our softAP IP (captive-portal hijack).
 static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocore_udp_peer *peer, void *ctx)
@@ -192,9 +226,14 @@ static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocor
     {
         return; // smaller than a DNS header
     }
+    // The reply echoes one question. Thus a query with another QDCOUNT gets no reply.
+    if (req[4] != 0x00 || req[5] != 0x01)
+    {
+        return;
+    }
 
-    // Walk the (single) question to find where it ends: labels until a 0 byte,
-    // then 2-byte QTYPE + 2-byte QCLASS.
+    // Walk the question to find where it ends: labels until a 0 byte, then 2-byte QTYPE + 2-byte QCLASS. The walk
+    // jumps from one length octet to the next.
     size_t qend = 12;
     while (qend < qlen && req[qend] != 0)
     {
@@ -206,42 +245,21 @@ static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocor
         return;
     }
 
-    uint8_t resp[300];
-    if (qend + 16 > sizeof(resp))
+    uint8_t *const resp = PROVISIONING_SERVICE_CTX(work)->dns_reply;
+    if (qend + sizeof(DNS_ANSWER) + 4u > PROV_DNS_REPLY_MAX)
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp, .src = req, .bytes = qend);
-    resp[2] = 0x81; // QR=1, opcode 0, RD copied
-    resp[3] = 0x80; // RA=1, RCODE 0
-    resp[6] = 0x00;
-    resp[7] = 0x01; // ANCOUNT = 1
-    resp[8] = 0x00;
-    resp[9] = 0x00;
-    resp[10] = 0x00;
-    resp[11] = 0x00;
-
-    size_t n = qend;
-    resp[n++] = 0xC0; // name: pointer to the question at offset 0x0C
-    resp[n++] = 0x0C;
-    resp[n++] = 0x00;
-    resp[n++] = 0x01; // TYPE A
-    resp[n++] = 0x00;
-    resp[n++] = 0x01; // CLASS IN
-    resp[n++] = 0x00;
-    resp[n++] = 0x00;
-    resp[n++] = 0x00;
-    resp[n++] = 0x3C; // TTL 60s
-    resp[n++] = 0x00;
-    resp[n++] = 0x04; // RDLENGTH 4
-    resp[n++] = ap_octet(work, 0);
-    resp[n++] = ap_octet(work, 1);
-    resp[n++] = ap_octet(work, 2);
-    resp[n++] = ap_octet(work, 3);
+    resp[2] = (uint8_t)(0x80u | (req[2] & 0x01u)); // QR=1, opcode 0, RD copied (RFC 1035 sec 4.1.1)
+    resp[3] = 0x80;                                // RA=1, RCODE 0
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + 4, .src = DNS_COUNTS, .bytes = sizeof(DNS_COUNTS));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend, .src = DNS_ANSWER, .bytes = sizeof(DNS_ANSWER));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend + sizeof(DNS_ANSWER), .src = ap_address(work), .bytes = 4u);
 
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.send_args.data = resp;
-    UdpListenerV.send_args.len = n;
+    UdpListenerV.send_args.len = qend + sizeof(DNS_ANSWER) + 4u;
     UdpListener.reply(protocore_udp_listener_span());
 }
 
@@ -287,13 +305,15 @@ static void prov_save_handler(uint8_t slot_id, HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
-    const uint8_t *work = protocore_provisioning_service_span();
+    uint8_t *const work = protocore_provisioning_service_span();
 
-    char ssid[33];
-    char psk[64];
-    embed_bool prov_ok = Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_SSID, ssid, sizeof(ssid));
+    char *const ssid = PROVISIONING_SERVICE_CTX(work)->ssid;
+    char *const psk = PROVISIONING_SERVICE_CTX(work)->psk;
+    embed_bool prov_ok = Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_SSID, ssid,
+                                         sizeof(PROVISIONING_SERVICE_CTX(work)->ssid));
     embed_bool have_ssid = prov_ok && ssid[0] != '\0';
-    Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_PSK, psk, sizeof(psk));
+    Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_PSK, psk,
+                    sizeof(PROVISIONING_SERVICE_CTX(work)->psk));
     if (!have_ssid)
     {
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "SSID required");
@@ -311,13 +331,9 @@ void protocore_prov_begin(uint8_t *work, const char *ap_ssid)
 
     PhysicalV.wifi.ssid = ap_ssid;
     PhysicalV.wifi.password = NULL;
-    Physical.wifi_ap_init(protocore_physical_span()); // AP mode is implied by which bring-up you call
+    Physical.wifi_ap_init(protocore_physical_span()); // The call that starts the radio sets AP mode
     Physical.wifi_ap_ip(protocore_physical_span());
-    uint32_t ip = PhysicalV.u32; // network byte order
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[0] = (uint8_t)(ip & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[1] = (uint8_t)((ip >> 8) & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[2] = (uint8_t)((ip >> 16) & 0xFF);
-    PROVISIONING_SERVICE_CTX(work)->ap_ip[3] = (uint8_t)((ip >> 24) & 0xFF);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = PROVISIONING_SERVICE_CTX(work)->ap_ip, .src = PhysicalV.ip, .bytes = 4u);
 
     // Catch-all DNS on UDP/53 via the transport-layer UDP service (callback-driven).
     UdpListenerV.port = 53;

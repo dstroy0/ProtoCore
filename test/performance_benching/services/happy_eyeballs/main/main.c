@@ -20,8 +20,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
 
@@ -87,11 +87,13 @@ void dbench_run(void)
         // Full candidate ordering: stable insertion-sort by preference + RFC 8305 family interleave.
         // Restore the scrambled order first so every iteration times the real reorder, not the fast path.
         DBENCH_OP("HappyEyeballs.order x3 (sort+ilv)", 50000,
-                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work3), .src = (tmpl3), .bytes = (sizeof(tmpl3))), HappyEyeballsV.order_args.list = work3,
-                   HappyEyeballsV.order_args.n = 3, HappyEyeballs.order(he), sink8 += work3[1].bytes[0]));
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work3), .src = (tmpl3), .bytes = (sizeof(tmpl3))),
+                   HappyEyeballsV.order_args.list = work3, HappyEyeballsV.order_args.n = 3, HappyEyeballs.order(he),
+                   sink8 += work3[1].bytes[0]));
         DBENCH_OP("HappyEyeballs.order x5 (sort+ilv)", 50000,
-                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work5), .src = (tmpl5), .bytes = (sizeof(tmpl5))), HappyEyeballsV.order_args.list = work5,
-                   HappyEyeballsV.order_args.n = 5, HappyEyeballs.order(he), sink8 += work5[1].bytes[0]));
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work5), .src = (tmpl5), .bytes = (sizeof(tmpl5))),
+                   HappyEyeballsV.order_args.list = work5, HappyEyeballsV.order_args.n = 5, HappyEyeballs.order(he),
+                   sink8 += work5[1].bytes[0]));
         // Connection Attempt Delay gate (wrap-safe modular compare).
         DBENCH_OP("HappyEyeballs.attempt_due", 200000,
                   (HappyEyeballsV.attempt_due_args.last_start_ms = 1000,

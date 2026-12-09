@@ -15,8 +15,8 @@
 // a round-trip test cannot see, because building and checking with the same wrong polynomial still
 // agrees with itself. Thus this single published number is what makes the codec interoperable.
 
-#include "services/fieldbus/mbplus/mbplus.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/mbplus/mbplus.h"
 
 #include <unity.h>
 

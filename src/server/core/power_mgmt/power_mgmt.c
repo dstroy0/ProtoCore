@@ -55,7 +55,7 @@ typedef struct
 static PowerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(power_mgmt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_POWER_MGMT_BORROW));
+PROTOCORE_POOL_STORAGE(power_mgmt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_POWER_MGMT_BORROW));
 LocusCarcerum(power_mgmt_span_site, MMGR_MINIMUM_SECURITY(power_mgmt_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -13,7 +13,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
-#include "server/core/worker/worker.h" // The persistent end that holds the cached bytes.
+#include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_EDGE_PROXY_AT: the cellblock of the span
+#include "server/core/worker/worker.h"         // The persistent end that holds the cached bytes.
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 #include "services/storage/dbm/dbm.h"
@@ -22,7 +23,7 @@
 
 #include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/http/http.h"                    // Http.set_edge_poll
-#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_get_header, http_pool
+#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, HttpParser.get_header, http_pool
 #include "network_drivers/transport/tcp/client/client.h"               // TcpClient: the dialed connection
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"                         // protocore_client_*
@@ -578,18 +579,11 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
-        // Clamp every digit so the accumulator stays at or below INT32_MAX and the next multiply-add
-        // stays inside int64_t however many digits the origin sent.
-        int64_t a = 0;
-        for (const char *p = v; *p >= '0' && *p <= '9'; p++)
-        {
-            a = a * 10 + (*p - '0');
-            if (a > INT32_MAX)
-            {
-                a = INT32_MAX;
-            }
-        }
-        age = (int32_t)a;
+        EdgeCacheV.age_seconds_args.s = v;
+        EdgeCacheV.age_seconds_args.cap = sizeof(v);
+        EdgeCache.age_seconds(work);
+        // Explicit cast keeps the value, which age_seconds clamps at INT32_MAX, in the int32_t of the age
+        age = (int32_t)EdgeCacheV.secs;
     }
     EdgeCacheV.entry_set_freshness_args.e = e;
     EdgeCacheV.entry_set_freshness_args.cc = cc;
@@ -1176,29 +1170,6 @@ static embed_bool edge_cache_poll(uint8_t slot)
 // --- PROTO_MESH server side: answer the query of a sibling from the LOCAL cache only (one hop, never recurses to
 //     this node's own origin or peers. Thus the fleet cannot loop) -------------------------------------------
 
-// Case-insensitive compare of the first @p n bytes (header names).
-static embed_bool mesh_name_eq(const char *a, const char *b, size_t n)
-{
-    for (size_t i = 0; i < n; i++)
-    {
-        char ca = a[i];
-        char cb = b[i];
-        if (ca >= 'A' && ca <= 'Z')
-        {
-            ca = (char)(ca - 'A' + 'a');
-        }
-        if (cb >= 'A' && cb <= 'Z')
-        {
-            cb = (char)(cb - 'A' + 'a');
-        }
-        if (ca != cb)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return EMBED_TRUE;
-}
-
 // EdgeHdrLookup over a request-header snapshot blob (`name RS value US ...`); ctx is a MeshLookupCtx. The returned
 // pointer is valid until the next call. edge_vary_serialize copies each value before the next lookup.
 typedef struct
@@ -1231,7 +1202,9 @@ static const char *mesh_hdr_lookup(void *ctx, const char *name)
         {
             break;
         }
-        if ((size_t)(rs - p) == nl && mesh_name_eq(p, name, nl))
+        // The name ends at the RS, and the RS is readable. Thus each side holds nl + 1 readable bytes.
+        if ((size_t)(rs - p) == nl && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .cap = nl + 1u,
+                                                 .other = name, .other_cap = nl + 1u, .ci = EMBED_TRUE))
         {
             size_t vl = (size_t)(us - (rs + 1));
             if (vl >= sizeof(lc->valbuf))
@@ -1499,8 +1472,14 @@ typedef struct
 } EdgeProxyOwnCtx;
 static EdgeProxyOwnCtx s_own;
 
-// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES. On the classic ESP32 it
+// sits at the top of the second segment of DRAM (dram2_layout.h).
+#if PROTOCORE_DRAM2_TOP_POOLS
+PROTOCORE_POOL_PLACED(edge_proxy_span_cells, PROTOCORE_DRAM2_EDGE_PROXY_BYTES, PROTOCORE_DRAM2_EDGE_PROXY_AT,
+                      PROTOCORE_DRAM2_END);
+#else
+PROTOCORE_POOL_STORAGE(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
+#endif
 LocusCarcerum(edge_proxy_span_site, MMGR_MINIMUM_SECURITY(edge_proxy_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -1508,6 +1487,11 @@ uint8_t *protocore_edge_cache_proxy_span(void)
 {
     if (s_own.span == NULL)
     {
+#if PROTOCORE_DRAM2_TOP_POOLS
+        // The cellblock holds the bytes that the boot left in the segment. A first take that fails comes back here,
+        // and the cellblock still has no cell out.
+        mmgr_buf_zero(mmgr_pars_storage_edge_proxy_span_cells, edge_proxy_span_cells_bytes);
+#endif
         s_own.span = (uint8_t *)protocore_plain_persist_from(&edge_proxy_span_site.edge_proxy_span_cells,
                                                              PROTOCORE_EDGE_PROXY_BORROW);
     }

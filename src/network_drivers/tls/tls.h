@@ -28,9 +28,9 @@ EMBED_BEGIN_DECLS
 
 // This file owns the connection; handshake/ drives it and record/ frames for it.
 
-#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
 
 /** @brief Handshake progress. A client and a server walk the same phases from opposite ends. */
 EMBED_ENUM_BYTE(TlsConnState,
@@ -83,7 +83,10 @@ typedef struct
     const uint8_t *peer_pub;       ///< 32-byte raw public key the peer must present, or NULL to skip verification
     const uint8_t *ephemeral_priv; ///< 32-byte X25519 ephemeral private key (fresh per handshake)
     const uint8_t *random;         ///< 32-byte Hello random (fresh per handshake)
-    const char *hostname;          ///< Client: the SNI to offer, and the name that a certificate must speak for.
+#if PROTOCORE_ENABLE_PQC_KEX
+    const uint8_t *mlkem_m; ///< Server: the 32-byte message m of ML-KEM-768 Encaps (FIPS 203), fresh per handshake
+#endif
+    const char *hostname; ///< Client: the SNI to offer, and the name that a certificate must speak for.
 
     // Client: the trust anchor for the validation of a presented X.509 chain (RFC 5280 sec 6.1). When it is not null,
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
@@ -125,8 +128,9 @@ typedef struct
 /**
  * @brief One TLS 1.3 handshake: the session state, and the three regions of one secure-pool borrow.
  *
- * @ref TlsConnNs::init takes the borrow one time, from the persistent end of the pool. It splits the borrow by offset:
- * TX at 0, RX at PROTOCORE_TLS_CONN_MSG_CAP, and TERMS after it. This header declares no storage.
+ * @ref TlsConnNs::init takes the borrow from the persistent end of the pool, and @ref TlsConnNs::release gives it back.
+ * The init splits the borrow by offset: TX at 0, RX at PROTOCORE_TLS_CONN_MSG_CAP, and TERMS after it. This header
+ * declares no storage.
  *
  * The code builds a
  * message in TX, and gives it to the record layer. It opens a record into RX. The four handshake terms, with a stride
@@ -160,7 +164,7 @@ typedef struct
     uint8_t
         *terms; ///< PROTOCORE_TLS_CONN_TERMS_CAP: the five terms, one TLS13_SECRET_MAX part each, at TLS_TERM_* offsets
     uint8_t *hash_work;      ///< PROTOCORE_TLS13_TRANSCRIPT_BORROW: the bytes @ref transcript works out of
-    uint8_t *sign_work;      ///< PROTOCORE_SHA512_BORROW: the bytes the CertificateVerify signature works out of
+    uint8_t *sign_work;      ///< the wider of the Ed25519 and X25519 borrows: the signature and each key share
     uint8_t *ks_work;        ///< PROTOCORE_TLS13_KS_BORROW: the bytes the key schedule works out of
     Tls13ClientHello *hello; ///< the peer's parsed ClientHello
     const char *alpn;        ///< the protocol selected from TlsConnConfig::alpn, or NULL when none was
@@ -219,8 +223,11 @@ typedef struct
  *                              the alert a lookup reports
  * @var TlsConnNs::init
  *                              bind a connection to its role and configuration. It takes the borrow
- *                              on first use, and keeps it. Thus a second init of a connection uses the
- *                              bytes that it already holds
+ *                              when the connection holds none, and keeps it until the release. Thus a
+ *                              second init of a connection uses the bytes that it already holds
+ * @var TlsConnNs::release
+ *                              give the borrow of the connection back to the secure pool, wiped, and
+ *                              clear each pointer into it. The next init takes a borrow again
  * @var TlsConnNs::start
  *                              client only: write the ClientHello; bytes written, or 0
  * @var TlsConnNs::process
@@ -256,24 +263,26 @@ extern TlsConnectionVars TlsConnectionV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
+    void (*const init)(const uint8_t *work);
+    void (*const release)(const uint8_t *work);
     void (*const start)(uint8_t *work);
-    void (*const process)(uint8_t *work);
+    void (*const process)(const uint8_t *work);
     void (*const established)(const uint8_t *work);
     void (*const alert)(const uint8_t *work);
-    void (*const seal_app)(uint8_t *work);
-    void (*const open_app)(uint8_t *work);
+    void (*const seal_app)(const uint8_t *work);
+    void (*const open_app)(const uint8_t *work);
 } TlsConnNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in TlsConnectionV, or a region of the borrow at a fixed offset.
-void protocore_tls_connection_init(uint8_t *work);
+void protocore_tls_connection_init(const uint8_t *work);
+void protocore_tls_connection_release(const uint8_t *work);
 void protocore_tls_connection_start(uint8_t *work);
-void protocore_tls_connection_process(uint8_t *work);
+void protocore_tls_connection_process(const uint8_t *work);
 void protocore_tls_connection_established(const uint8_t *work);
 void protocore_tls_connection_alert(const uint8_t *work);
-void protocore_tls_connection_seal_app(uint8_t *work);
-void protocore_tls_connection_open_app(uint8_t *work);
+void protocore_tls_connection_seal_app(const uint8_t *work);
+void protocore_tls_connection_open_app(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `TlsConnection.init(work)` resolves to a named
@@ -281,6 +290,7 @@ void protocore_tls_connection_open_app(uint8_t *work);
 // -flto included.
 static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .init = protocore_tls_connection_init,
+    .release = protocore_tls_connection_release,
     .start = protocore_tls_connection_start,
     .process = protocore_tls_connection_process,
     .established = protocore_tls_connection_established,
@@ -309,10 +319,13 @@ EMBED_ENUM_BYTE(protocore_tls_state,
 /**
  * @brief Install the credential this end presents, before any connection begins.
  *
- * The credential is an RFC 7250 raw public key. The parameter @p cert is the 32-byte Ed25519 public key. The parameter
- * @p key is the 32-byte signing seed that matches it. This end presents no X.509 chain, and asks the peer for none.
+ * The parameter @p key is the 32-byte Ed25519 signing seed. A @p cert of 32 bytes is its public key, and this end
+ * presents it as an RFC 7250 raw public key. A longer @p cert is the DER of one X.509 certificate whose key is the key
+ * of the seed (RFC 8410), and this end presents it. That needs PROTOCORE_ENABLE_X509. This end keeps a pointer to the
+ * DER, and does not copy it. This end asks the peer for no credential.
  *
- * @return true once a connection may begin.
+ * @return true once a connection may begin. False for a DER that does not parse, or whose key is not the key of the
+ *         seed.
  */
 embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
 

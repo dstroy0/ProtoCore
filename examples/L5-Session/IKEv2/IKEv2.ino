@@ -184,7 +184,7 @@ static void parse_and_print(const uint8_t *buf, size_t len, const char *what)
     }
 }
 
-// UDP receive callback (lwIP thread): the gateway's reply to our IKE_SA_INIT.
+// UDP receive callback (stack task): the gateway's reply to our IKE_SA_INIT.
 static void on_ike_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
@@ -243,9 +243,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 }
 
 void loop()

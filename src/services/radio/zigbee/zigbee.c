@@ -14,6 +14,7 @@
 
 #if PROTOCORE_ENABLE_ZIGBEE
 
+#include "memoria_operor/memoria_operor.h" // memor.cpy: the payload out of the frame
 #include "services/radio/zigbee/zigbee.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_IBM_3740
 
@@ -131,7 +132,8 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
     // Remove the byte-stuffing from raw[0, flag) into a fixed scratch: control + payload + CRC(2).
     uint8_t un[PROTOCORE_ZIGBEE_MAX_DATA + 3];
     uint16_t n = 0;
-    for (uint16_t i = 0; i < flag; i++)
+    uint16_t i = 0;
+    while (i < flag)
     {
         uint8_t b = raw[i];
         if (b == ASH_ESCAPE)
@@ -149,6 +151,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
             return n_result;
         }
         un[n++] = b;
+        i++;
     }
     if (n < 3)
     {
@@ -174,10 +177,7 @@ int protocore_zigbee_ash_frame_decode(const uint8_t *work, const uint8_t *raw, u
     {
         *control = un[0];
     }
-    for (uint16_t i = 0; i < plen; i++)
-    {
-        payload[i] = un[1 + i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = payload, .src = un + 1, .bytes = plen);
     if (pay_len)
     {
         *pay_len = plen;

@@ -176,11 +176,11 @@ typedef struct
 static MqttOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mqtt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MQTT_BORROW));
+PROTOCORE_POOL_STORAGE(mqtt_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MQTT_BORROW));
 LocusCarcerum(mqtt_span_site, MMGR_MAXIMUM_SECURITY(mqtt_span_cells));
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mqtt_text_cells, PROTOCORE_CELLBLOCK_BYTES(2u * PROTOCORE_MQTT_BUF_SIZE));
+PROTOCORE_POOL_STORAGE(mqtt_text_cells, PROTOCORE_CELLBLOCK_BYTES(2u * PROTOCORE_MQTT_BUF_SIZE));
 LocusCarcerum(mqtt_text_site, MMGR_MAXIMUM_SECURITY(mqtt_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -945,27 +945,23 @@ static void handle_packet(uint8_t *work, const uint8_t *body, MqttType type, uin
         const uint8_t *payload = MqttV.message.payload;
         size_t payload_len = MqttV.message.payload_len;
         uint8_t qos = MqttV.message.qos;
-        if (qos < 2)
+        // QoS 0 and 1 deliver each copy. QoS 2 delivers once, and holds the identifier until PUBREL completes (sec
+        // 4.3.3).
+        const embed_bool deliver = qos < 2 || !rx_id_has(work, packet_id);
+        if (deliver && MQTT_CTX(work)->on_message)
         {
-            if (MQTT_CTX(work)->on_message)
-            {
-                MQTT_CTX(work)->on_message(MQTT_CTX(work)->topic, payload, payload_len);
-            }
-            if (qos == 1)
-            {
-                (void)send_ack(work, MQTT_PUBACK, packet_id); // sec 4.3.2
-            }
+            MQTT_CTX(work)->on_message(MQTT_CTX(work)->topic, payload, payload_len);
         }
-        else // sec 4.3.3: deliver once, and hold the identifier until PUBREL completes
+        if (qos >= 2 && deliver)
         {
-            if (!rx_id_has(work, packet_id))
-            {
-                if (MQTT_CTX(work)->on_message)
-                {
-                    MQTT_CTX(work)->on_message(MQTT_CTX(work)->topic, payload, payload_len);
-                }
-                rx_id_add(work, packet_id);
-            }
+            rx_id_add(work, packet_id);
+        }
+        if (qos == 1)
+        {
+            (void)send_ack(work, MQTT_PUBACK, packet_id); // sec 4.3.2
+        }
+        if (qos >= 2)
+        {
             (void)send_ack(work, MQTT_PUBREC, packet_id);
         }
         break;
@@ -1142,13 +1138,13 @@ static void link_step(uint8_t *work)
 // Transport: the calls
 // ---------------------------------------------------------------------------
 
-void protocore_mqtt_on_message(const uint8_t *work)
+void protocore_mqtt_on_message(uint8_t *work)
 {
     MQTT_CTX(work)->on_message = MqttV.delivery.on_message;
     MqttV.ok = EMBED_TRUE;
 }
 
-void protocore_mqtt_connect(const uint8_t *work)
+void protocore_mqtt_connect(uint8_t *work)
 {
     MqttV.ok = EMBED_FALSE;
     if (!MqttV.server.host || !MqttV.session.client_id)
@@ -1204,7 +1200,7 @@ void protocore_mqtt_connect(const uint8_t *work)
     MqttV.ok = EMBED_TRUE; // started, and not connected yet: step the loop and read connected()
 }
 
-void protocore_mqtt_publish(const uint8_t *work)
+void protocore_mqtt_publish(uint8_t *work)
 {
     MqttV.ok = EMBED_FALSE;
     if (!MQTT_CTX(work)->session_up || MqttV.message.qos > 2)
@@ -1251,7 +1247,7 @@ void protocore_mqtt_publish(const uint8_t *work)
     MqttV.ok = tx_arm(work, MqttV.n);
 }
 
-void protocore_mqtt_subscribe(const uint8_t *work)
+void protocore_mqtt_subscribe(uint8_t *work)
 {
     MqttV.ok = EMBED_FALSE;
     if (!MQTT_CTX(work)->session_up)
@@ -1264,7 +1260,7 @@ void protocore_mqtt_subscribe(const uint8_t *work)
     MqttV.ok = MqttV.n != 0 && tx_arm(work, MqttV.n);
 }
 
-void protocore_mqtt_unsubscribe(const uint8_t *work)
+void protocore_mqtt_unsubscribe(uint8_t *work)
 {
     MqttV.ok = EMBED_FALSE;
     if (!MQTT_CTX(work)->session_up)
@@ -1277,7 +1273,7 @@ void protocore_mqtt_unsubscribe(const uint8_t *work)
     MqttV.ok = MqttV.n != 0 && tx_arm(work, MqttV.n);
 }
 
-void protocore_mqtt_loop(const uint8_t *work)
+void protocore_mqtt_loop(uint8_t *work)
 {
     // A connect that is not up yet takes one step per call. Nothing below it runs until the Server answers. The connect
     // gives the link to this tick.
@@ -1366,7 +1362,7 @@ void protocore_mqtt_connected(const uint8_t *work)
     MqttV.ok = MQTT_CTX(work)->session_up;
 }
 
-void protocore_mqtt_disconnect(const uint8_t *work)
+void protocore_mqtt_disconnect(uint8_t *work)
 {
     if (MQTT_CTX(work)->cid >= 0 && MQTT_CTX(work)->session_up)
     {
@@ -1380,32 +1376,32 @@ void protocore_mqtt_disconnect(const uint8_t *work)
 
 #else // no network stack: the codec still builds, the transport refuses
 
-void protocore_mqtt_on_message(const uint8_t *work)
+void protocore_mqtt_on_message(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_connect(const uint8_t *work)
+void protocore_mqtt_connect(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_publish(const uint8_t *work)
+void protocore_mqtt_publish(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_subscribe(const uint8_t *work)
+void protocore_mqtt_subscribe(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_unsubscribe(const uint8_t *work)
+void protocore_mqtt_unsubscribe(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_loop(const uint8_t *work)
+void protocore_mqtt_loop(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;
@@ -1415,7 +1411,7 @@ void protocore_mqtt_connected(const uint8_t *work)
     (void)work;
     MqttV.ok = EMBED_FALSE;
 }
-void protocore_mqtt_disconnect(const uint8_t *work)
+void protocore_mqtt_disconnect(uint8_t *work) // NOSONAR(c:S995): the MqttNs table fixes it
 {
     (void)work;
     MqttV.ok = EMBED_FALSE;

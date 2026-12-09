@@ -44,8 +44,8 @@
 //
 // test_pdelay_req_frame_is_fifty_four_octets FAILS. See its comment.
 
-#include "network_drivers/application/ptp/ptp.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/ptp/ptp.h"
 
 #include <unity.h>
 

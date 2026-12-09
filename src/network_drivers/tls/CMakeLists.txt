@@ -11,7 +11,9 @@ protocore_add_module(network_drivers/tls
   PRIVATE_DEPS
     server/core/worker
     crypto/aead/aesgcm
+    crypto/asymmetric/ed25519
     crypto/rng
+    crypto/x509/x509
     mmgr
     network_drivers/transport/tcp/protocol
     server/clock

@@ -43,7 +43,7 @@ typedef struct
 static MdnsServiceOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mdns_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_SERVICE_BORROW));
+PROTOCORE_POOL_STORAGE(mdns_service_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_SERVICE_BORROW));
 LocusCarcerum(mdns_service_span_site, MMGR_MINIMUM_SECURITY(mdns_service_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -126,6 +126,9 @@ void protocore_mdns_service_add_service(uint8_t *work)
 #define PROTOCORE_MDNS_GROUP "224.0.0.251"
 #define PROTOCORE_MDNS_PORT 5353u
 
+/** @brief RFC 6762 sec 11: the IP TTL of each mDNS response, multicast or unicast. */
+#define PROTOCORE_MDNS_IP_TTL 255u
+
 // The record types DNS-SD is built from (RFC 1035 sec 3.2.2, RFC 2782), and the QTYPE that asks for
 // all of them.
 #define PROTOCORE_MDNS_T_A 1u
@@ -160,7 +163,7 @@ typedef struct
 } MdnsSvc;
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(
+PROTOCORE_POOL_STORAGE(
     mdns_service_text_cells,
     (PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_LABEL_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) +
      PROTOCORE_CELLBLOCK_BYTES(sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES) +
@@ -735,6 +738,7 @@ void protocore_mdns_service_begin(uint8_t *work)
     UdpListenerV.bind.handler = mdns_udp_handler;
     UdpListenerV.bind.handler_ctx = NULL;
     UdpListenerV.bind.group_ip = PROTOCORE_MDNS_GROUP;
+    UdpListenerV.bind.multicast_ttl = PROTOCORE_MDNS_IP_TTL;
     UdpListener.listen_multicast(protocore_udp_listener_span());
     MDNS_SERVICE_CTX(work)->running = UdpListenerV.ok;
     MdnsServiceV.ok = MDNS_SERVICE_CTX(work)->running;

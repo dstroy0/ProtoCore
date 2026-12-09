@@ -4,10 +4,9 @@
 // On-device CCOUNT microbenchmark for the DNS answer classifier/verifier (network_drivers/application/dns_resolver):
 // protocore_dns_resolver_classify() buckets a host-order IPv4 word into an RFC special-purpose-range
 // category, and protocore_dns_resolver_verify() uses it to reject spoof / DNS-rebinding indicators
-// (unspecified / broadcast / loopback / multicast) - both pure, branch-heavy, no lwIP involved.
+// (unspecified / broadcast / loopback / multicast) - both pure and branch-heavy.
 // Out of scope: protocore_dns_resolver_resolve() (and therefore protocore_dns_resolver_resolve_verified(),
-// which calls it) - on ARDUINO builds that is the real lwIP dns_gethostbyname() marshalled to
-// tcpip_thread, a blocking DNS query over the network. This rig has no network association to
+// which calls it) - a DNS query over the network. This rig has no network association to
 // resolve against and no host-side test hook exists on-device (protocore_dns_resolver_test_set_resolve()
 // is compiled only "#if !defined(ARDUINO)"). Thus only the deterministic CPU-side classifier/verifier
 // is ever benched here.

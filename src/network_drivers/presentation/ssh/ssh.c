@@ -3,7 +3,7 @@
 
 /**
  * @file ssh.c
- * @brief Every byte the connections use, one span per slot.
+ * @brief Every byte that the connections use, one span for each connection.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -12,7 +12,8 @@
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/ssh.h"
-#include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
+#include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_SSH_CONN_AT: the cellblock of each connection
+#include "server/core/worker/worker.h"         // The persistent end that holds the key material of this module.
 
 // The base of the span of each connection, owned by one instance (internal linkage). Reached only through
 // ssh_conn_slot(). Each span is at the offsets common.h names, in a cellblock of its own.
@@ -53,15 +54,24 @@ typedef struct
 static SshOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_BORROW));
 LocusCarcerum(ssh_span_site, MMGR_MAXIMUM_SECURITY(ssh_span_cells));
 
 // The cellblock of each connection, apart from the secure arena and from each other. On a 32-bit word, a cellblock
 // holds MMGR_CARCER_BYTES_MAX bytes at most, and two connections together are larger.
 static_assert(MAX_SSH_CONNS >= 1 && MAX_SSH_CONNS <= 8,
               "MAX_SSH_CONNS takes one cellblock for each connection, and the table below names 8 at most");
+// On the classic ESP32 each cellblock sits at a fixed address in the second segment of DRAM (dram2_layout.h).
+#if PROTOCORE_DRAM2_TOP_POOLS
+#define SSH_CONN_POOL(index_)                                                                                          \
+    PROTOCORE_POOL_PLACED(ssh_conn_##index_##_cells, PROTOCORE_DRAM2_SSH_CONN_BYTES,                                   \
+                          PROTOCORE_DRAM2_SSH_CONN_AT(index_), PROTOCORE_DRAM2_END)
+#else
+#define SSH_CONN_POOL(index_)                                                                                          \
+    PROTOCORE_POOL_STORAGE(ssh_conn_##index_##_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SLOT_BYTES))
+#endif
 #define SSH_CONN_CELLBLOCK(index_)                                                                                     \
-    ParsMemoriaeInternae(ssh_conn_##index_##_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_SLOT_BYTES));              \
+    SSH_CONN_POOL(index_);                                                                                             \
     LocusCarcerum(ssh_conn_##index_##_site, MMGR_MAXIMUM_SECURITY(ssh_conn_##index_##_cells))
 SSH_CONN_CELLBLOCK(0);
 #if MAX_SSH_CONNS > 1
@@ -117,13 +127,22 @@ uint8_t *protocore_ssh_span(void)
 {
     if (s_own.span == NULL)
     {
+#if PROTOCORE_DRAM2_TOP_POOLS
+        // The cellblocks of the connections hold the bytes that the boot left in the segment. No take from them
+        // comes before the first take of the span. A first take that fails comes back here, and the cellblocks still
+        // have no cell out.
+        // Explicit cast takes the fixed address of the lowest cellblock (dram2_layout.h) as the start of their bytes
+        mmgr_buf_zero((void *)(uintptr_t)PROTOCORE_DRAM2_TOP,
+                      PROTOCORE_DRAM2_SSH_CONNS * PROTOCORE_DRAM2_SSH_CONN_BYTES);
+#endif
         s_own.span = (uint8_t *)protocore_secure_persist_from(&ssh_span_site.ssh_span_cells, PROTOCORE_SSH_BORROW);
     }
     if (s_own.span == NULL)
     {
         return NULL;
     }
-    // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later call too.
+    // A connection that has no span takes it. Each cellblock holds one span. Thus a refused take refuses each later
+    // call too.
     embed_bool taken = EMBED_TRUE;
     for (uint8_t i = 0u; i < MAX_SSH_CONNS; i++)
     {

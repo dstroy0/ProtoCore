@@ -36,7 +36,7 @@ typedef struct
 static WifiSnifferOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WIFI_SNIFFER_BORROW));
+PROTOCORE_POOL_STORAGE(wifi_sniffer_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WIFI_SNIFFER_BORROW));
 LocusCarcerum(wifi_sniffer_span_site, MMGR_MINIMUM_SECURITY(wifi_sniffer_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -243,7 +243,11 @@ void protocore_wifi_sniffer_survey_reset(const uint8_t *work)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
     s->first = clamp_channel(first);
-    s->count = (count > PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS) ? (uint8_t)PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS : count;
+    s->count = count;
+    if (count > PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS)
+    {
+        s->count = (uint8_t)PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; // the table holds no more channels
+    }
     for (uint8_t i = 0; i < PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS; i++)
     {
         s->ch[i].best_rssi = PROTOCORE_WIFI_RSSI_NONE;
@@ -298,7 +302,11 @@ void protocore_wifi_sniffer_survey_get(const uint8_t *work)
     uint8_t channel = WifiSnifferV.survey_get_args.channel;
 
     int idx = survey_index(s, channel);
-    WifiSnifferV.ptr = (idx < 0) ? NULL : &s->ch[idx];
+    WifiSnifferV.ptr = NULL;
+    if (idx >= 0)
+    {
+        WifiSnifferV.ptr = &s->ch[idx];
+    }
 }
 
 void protocore_wifi_sniffer_survey_best(const uint8_t *work)

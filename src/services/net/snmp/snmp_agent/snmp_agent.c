@@ -123,7 +123,7 @@ typedef struct
 static SnmpAgentOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_AGENT_BORROW));
+PROTOCORE_POOL_STORAGE(snmp_agent_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_AGENT_BORROW));
 LocusCarcerum(snmp_agent_span_site, MMGR_MAXIMUM_SECURITY(snmp_agent_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -441,6 +441,12 @@ static void enc_value(BerEnc *e, const SnmpValue *v)
     case (uint8_t)SNMP_TAG_SNMP_COUNTER32:
     case (uint8_t)SNMP_TAG_SNMP_GAUGE32:
         SnmpBerV.tlv.tag = v->type;
+        // Explicit cast keeps the low 32 bits, the whole range of these three types (RFC 2578 sec 7.1.6 to 7.1.8)
+        SnmpBerV.tlv.uval = (uint32_t)v->uval;
+        SnmpBer.put_uint(protocore_snmp_agent_span());
+        break;
+    case (uint8_t)SNMP_TAG_SNMP_COUNTER64:
+        SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_COUNTER64;
         SnmpBerV.tlv.uval = v->uval;
         SnmpBer.put_uint(protocore_snmp_agent_span());
         break;
@@ -494,6 +500,22 @@ static embed_bool dec_value(BerDec *d, SnmpValue *v, uint32_t *oidbuf)
     case (uint8_t)SNMP_TAG_SNMP_GAUGE32:
     case (uint8_t)SNMP_TAG_SNMP_IPADDRESS: {
         uint32_t acc = 0;
+        for (size_t i = 0; i < len; i++)
+        {
+            acc = (acc << 8) | d->buf[d->pos + i];
+        }
+        v->uval = acc;
+        d->pos += len;
+        return EMBED_TRUE;
+    }
+    case (uint8_t)SNMP_TAG_SNMP_COUNTER64: {
+        // RFC 2578 sec 7.1.10: at most 64 bits. BER sends them in at most 9 octets, and the ninth octet is a zero
+        // sign octet at the front.
+        if (len > 9u || (len == 9u && d->buf[d->pos] != 0u))
+        {
+            return EMBED_FALSE;
+        }
+        embed_u64 acc = 0u;
         for (size_t i = 0; i < len; i++)
         {
             acc = (acc << 8) | d->buf[d->pos + i];
@@ -675,6 +697,13 @@ static size_t run_get(uint8_t *work, uint8_t pdu_tag, size_t nvb, embed_bool v2c
                     : mib_find_exact(work, SNMP_AGENT_CTX(work)->in[i].oid, SNMP_AGENT_CTX(work)->in[i].oid_len);
         SnmpValue val;
         embed_bool ok = en && fetch_value(en, &val);
+        // RFC 3584 sec 4.2.2.1: a v1 response never carries a Counter64. A Get treats the instance as not in view,
+        // and a Next steps on to the next instance that is not a Counter64.
+        while (ok && !v2c && val.type == (uint8_t)SNMP_TAG_SNMP_COUNTER64)
+        {
+            en = is_next ? mib_find_next(work, en->oid, en->oid_len) : NULL;
+            ok = en && fetch_value(en, &val);
+        }
         if (!ok)
         {
             if (!v2c)
@@ -757,10 +786,15 @@ static size_t run_bulk(uint8_t *work, size_t nvb, long non_repeaters, long max_r
         SNMP_AGENT_CTX(work)->cur_len[r] = SNMP_AGENT_CTX(work)->in[non_rep + r].oid_len;
         SNMP_AGENT_CTX(work)->ended[r] = EMBED_FALSE;
     }
-    for (long rep = 0; rep < max_rep && nout < SNMP_MAX_VARBINDS; rep++)
+    long rep = 0;
+    while (rep < max_rep && nout < SNMP_MAX_VARBINDS)
     {
-        for (size_t r = 0; r < nrep && nout < SNMP_MAX_VARBINDS; r++)
+        for (size_t r = 0; r < nrep; r++)
         {
+            if (nout >= SNMP_MAX_VARBINDS)
+            {
+                break;
+            }
             if (SNMP_AGENT_CTX(work)->ended[r])
             {
                 SNMP_AGENT_CTX(work)->out[nout].oid = SNMP_AGENT_CTX(work)->cur_oid[r];
@@ -788,6 +822,7 @@ static size_t run_bulk(uint8_t *work, size_t nvb, long non_repeaters, long max_r
             }
             nout++;
         }
+        rep++;
     }
     return nout;
 }
@@ -849,6 +884,14 @@ void protocore_snmp_agent_dispatch_pdu(uint8_t *work)
     if (nvb > SNMP_MAX_VARBINDS)
     {
         return;
+    }
+    // RFC 3584 sec 4.2.2.1: a v1 request with a Counter64 value is not well formed. The responder sends nothing.
+    for (size_t i = 0; i < nvb && !v2c; i++)
+    {
+        if (SNMP_AGENT_CTX(work)->in[i].val.type == (uint8_t)SNMP_TAG_SNMP_COUNTER64)
+        {
+            return;
+        }
     }
 
     long err_status = SNMP_ERR_NO_ERROR;

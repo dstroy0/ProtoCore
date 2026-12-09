@@ -151,11 +151,11 @@ extern JwtVars JwtV;
 typedef struct
 {
     void (*const verify_mac)(const uint8_t *work);
-    void (*const verify_bearer)(uint8_t *work);
-    void (*const time_claims_valid)(uint8_t *work);
-    void (*const verify_mac_at)(uint8_t *work);
-    void (*const verify_bearer_at)(uint8_t *work);
-    void (*const claim_int)(uint8_t *work);
+    void (*const verify_bearer)(const uint8_t *work);
+    void (*const time_claims_valid)(const uint8_t *work);
+    void (*const verify_mac_at)(const uint8_t *work);
+    void (*const verify_bearer_at)(const uint8_t *work);
+    void (*const claim_int)(const uint8_t *work);
     void (*const claim_str)(const uint8_t *work);
     void (*const scope_allows)(const uint8_t *work);
 } JwtNs;
@@ -163,11 +163,11 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in JwtV, or a region of the borrow at a fixed offset.
 void protocore_jwt_verify_mac(const uint8_t *work);
-void protocore_jwt_verify_bearer(uint8_t *work);
-void protocore_jwt_time_claims_valid(uint8_t *work);
-void protocore_jwt_verify_mac_at(uint8_t *work);
-void protocore_jwt_verify_bearer_at(uint8_t *work);
-void protocore_jwt_claim_int(uint8_t *work);
+void protocore_jwt_verify_bearer(const uint8_t *work);
+void protocore_jwt_time_claims_valid(const uint8_t *work);
+void protocore_jwt_verify_mac_at(const uint8_t *work);
+void protocore_jwt_verify_bearer_at(const uint8_t *work);
+void protocore_jwt_claim_int(const uint8_t *work);
 void protocore_jwt_claim_str(const uint8_t *work);
 void protocore_jwt_scope_allows(const uint8_t *work);
 

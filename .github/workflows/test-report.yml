@@ -8,15 +8,17 @@ name: Test & Analyze
 # test/TEST_REPORT.md then has its touched (suite, env) rows/sections replaced (harness.py report merge), every
 # other suite kept verbatim and header totals recomputed. test/coverage.xml is not written on that path.
 #
-# The whole matrix runs (and both artifacts are regenerated from scratch) when ANY of these hold:
-#   * the diff touches any src/ source or header. test/coverage.xml describes all of src/ and is only
-#     ever written whole, so re-measuring everything is what keeps the committed report describing the
-#     code that is actually there rather than the line numbers it used to have;
+# The whole matrix runs, and both artifacts are written whole, when ANY of these hold:
+#   * the diff touches any src/ source or header. test/coverage.xml describes all of src/, and the run writes it
+#     whole. The cache keeps the tracefile of each env from the last whole run, with a stamp of each file that the env
+#     compiled. An env whose stamp holds compiles the same text. Thus its kept tracefile is still true, and it does not
+#     build. Each other env builds and runs again;
 #   * a change maps to FULL - a shared header the graph attributes to >=90% of envs, a config/tooling
 #     file, or a new file not yet in the graph (env select's safe default);
 #   * the commit message contains [ci full] (or [full ci]);
 #   * the PR carries the 'full-ci' label;
 #   * the workflow_dispatch 'full' input is true.
+# The last four, and the weekly run, use no kept tracefile. Each env builds and runs.
 # A docs-only diff maps to NONE and skips the suite entirely.
 #
 # ccache (preferred by harness.py over the bare compiler) caches the repeated library + Unity compiles
@@ -88,6 +90,11 @@ jobs:
       - name: Install the host libraries (Unity, littlefs)
         run: python3 test/harness.py libs
 
+      # The PQC suites read the NIST ACVP and RFC vectors from build/acvp. The tool fetches each file at its pin and
+      # stops when a SHA-256 differs. A suite fails when its file is missing.
+      - name: Fetch the pinned PQC vectors
+        run: python3 test/harness.py vectors
+
       - name: Check platformio.ini is in sync with the test matrix
         run: python3 test/harness.py env gen --check
 
@@ -127,19 +134,55 @@ jobs:
             # Headers belong here too: inline code in a .h carries branches and shows up in the
             # coverage report under its own path (src/services/system/control/control.h has 36).
             grep -E '^src/.*\.(cpp|cc|c|h|hpp)$' changed_all.txt > changed_src.txt || true
-            # A source change re-measures everything. coverage.xml covers all of src/ and is written
-            # only by a whole-matrix run, so an affected-only run would leave the files that just
-            # changed described by their PREVIOUS line numbers - coverage silently mapped onto
-            # shifted lines. Running the matrix is what keeps the committed report true.
+            # The source check starts at the last commit of test/coverage.xml, and not at BEFORE. A push cancels the
+            # run in progress. Thus a source change whose full run a later push cancels still gets a full run.
+            COV_BASE="$(git log -1 --format=%H -- test/coverage.xml)"
+            if [ -n "$COV_BASE" ]; then
+              git diff --name-only "$COV_BASE" "$HEAD" | grep -E '^src/.*\.(cpp|cc|c|h|hpp)$' >> changed_src.txt || true
+            fi
+            # A source change writes coverage.xml whole, because it covers all of src/. The kept tracefiles
+            # make that run short: only the envs that compile a changed file build again.
             [ -s changed_src.txt ] && SEL="FULL"
           fi
 
           if [ "$SEL" = "FULL" ]; then MODE=full; ENVS="";
           elif [ "$SEL" = "NONE" ]; then MODE=none; ENVS="";
           else MODE=affected; ENVS="$SEL"; fi
-          echo "Selection: mode=$MODE envs=[$ENVS]"
+          echo "Selection: mode=$MODE envs=[$ENVS] fresh=$FORCE"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           echo "envs=$ENVS" >> "$GITHUB_OUTPUT"
+          echo "fresh=$FORCE" >> "$GITHUB_OUTPUT"
+
+      # The tracefile, the Unity output and the input stamp of each env, from the last whole run. A forced run
+      # does not restore them, and thus each env builds.
+      - name: Restore the kept coverage of each env
+        if: ${{ steps.sel.outputs.mode == 'full' && steps.sel.outputs.fresh != '1' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: build/cov_keep
+          key: test-cov-keep-${{ github.sha }}
+          restore-keys: test-cov-keep-
+
+      # The real peers of coverage: the OpenSSH ssh, sftp and scp clients run against the SSH host examples, and the
+      # OpenSSH server is the relay of the reverse tunnel example. The edge cache example caches an HTTP origin that its
+      # check serves. The asyncua client browses, reads and writes the OPC UA example. Each example is built for gcov,
+      # on the TAP device of
+      # examples/host/README.md. Only a full run writes coverage. Thus only a full run measures them. Exit 3 means no
+      # tracefile. A failed check fails the job at the gate, and the report still goes in.
+      - name: Measure the SSH, edge cache and OPC UA host examples against their peers
+        id: host_cov
+        if: ${{ steps.sel.outputs.mode == 'full' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass openssh-server
+          pip install 'asyncua==2.2.0'
+          sudo ip tuntap add dev pctap0 mode tap user "$(id -un)"
+          sudo ip addr add 10.77.0.1/24 dev pctap0
+          sudo ip link set pctap0 up
+          rc=0
+          python3 test/harness.py host-coverage SSH SSHSftp SSHReverseTunnel EdgeCache OpcUa || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" = "3" ] && { echo "::error::host example coverage could not be produced - not committing"; exit 1; }
+          exit 0
 
       # Failing TESTS must not fail this job - the report exists to document them. A failure to
       # PRODUCE coverage (exit 3) is different: committing then would publish a coverage report the
@@ -152,13 +195,25 @@ jobs:
         if: ${{ steps.sel.outputs.mode == 'full' }}
         run: |
           rc=0
-          python3 test/harness.py run --coverage --report-out test/TEST_REPORT.md || rc=$?
+          python3 test/harness.py run --coverage --keep-dir build/cov_keep --report-out test/TEST_REPORT.md \
+            --add-tracefile build/host_cov/SSH.json --add-tracefile build/host_cov/SSHSftp.json \
+            --add-tracefile build/host_cov/SSHReverseTunnel.json --add-tracefile build/host_cov/EdgeCache.json \
+            --add-tracefile build/host_cov/OpcUa.json || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           # rc 3 is specifically "coverage could not be produced" (a per-env gcovr failure), as
           # opposed to failing tests, which the gate step below reports without losing the report.
           # Committing on 3 would publish a report this run could not measure.
           [ "$rc" = "3" ] && { echo "::error::coverage generation failed - not committing"; exit 1; }
           exit 0
+
+      # The harness keeps only an env that passed. A pull request does not save, and thus only main sets what the
+      # next run uses again.
+      - name: Save the kept coverage of each env
+        if: ${{ github.event_name != 'pull_request' && steps.sel.outputs.mode == 'full' }}
+        uses: actions/cache/save@v6
+        with:
+          path: build/cov_keep
+          key: test-cov-keep-${{ github.sha }}
 
       # AFFECTED: no src/ source changed, so only the touched envs run and the report is merged.
       - name: Run the affected suite and merge
@@ -264,6 +319,11 @@ jobs:
           rc="${{ steps.run_full.outputs.rc || steps.run_affected.outputs.rc || '0' }}"
           if [ "$rc" != "0" ]; then
             echo "::error::test suite exited $rc - see TEST_REPORT.md"
+            exit 1
+          fi
+          host="${{ steps.host_cov.outputs.rc || '0' }}"
+          if [ "$host" != "0" ]; then
+            echo "::error::a check of a host example failed (harness.py host-coverage exited $host)"
             exit 1
           fi
           if grep -q '❌' test/TEST_REPORT.md; then

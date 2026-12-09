@@ -5,18 +5,19 @@
  * @file dns_wire.h
  * @brief The DNS name on the wire (RFC 1035 sec 3.1, sec 4.1.4): labels in, dotted string out.
  *
- * RFC 1035 sec 3.1: a domain name is a sequence of labels, each one a length octet followed by that
- * many octets, ending in the null label of the root, which is a zero length octet. The high order
- * two bits of a length octet are 00 for a label. RFC 1035 sec 4.1.4 gives 11 to a pointer, a two
- * octet sequence whose remaining fourteen bits are the OFFSET of a prior occurrence of the same name
- * in the message, and reserves 10 and 01.
+ * RFC 1035 sec 3.1: a domain name is a sequence of labels. Each label is a length octet, then that
+ * many octets. The name ends in the null label of the root, which is a zero length octet. The high
+ * order two bits of a length octet are 00 for a label.
  *
- * Every DNS-shaped protocol carries that encoding. Thus it is written once here: the unicast server
- * answering a query and the multicast responder advertising a service read and write names through
- * this handle.
+ * RFC 1035 sec 4.1.4 gives 11 to a pointer, a two octet sequence. Its other fourteen bits are the
+ * OFFSET of an earlier copy of the same name in the message. The RFC keeps 10 and 01 as reserved.
  *
- * Names compare case-insensitively (RFC 1035 sec 2.3.3), which is a property of the encoding rather
- * than of either caller. Thus the comparison sits here too.
+ * Every DNS-shaped protocol carries that encoding. Thus this file has the one copy of it. The unicast
+ * server that answers a query, and the multicast responder that announces a service, read and write
+ * names through this handle.
+ *
+ * Names compare without regard to case (RFC 1035 sec 2.3.3). That is a property of the encoding, and
+ * not of a caller. Thus the comparison sits here too.
  *
  * Pure: no state, no allocation, no I/O.
  *
@@ -34,18 +35,18 @@ EMBED_BEGIN_DECLS
 /** @brief Longest label a name may carry, the six bits a length octet leaves (RFC 1035 sec 2.3.4). */
 #define PROTOCORE_DNS_LABEL_MAX 63u
 
-/** @brief Pointers one name may follow before it is read as a loop (RFC 1035 sec 4.1.4). */
+/** @brief Pointers that one name can follow before the decode calls it a loop (RFC 1035 sec 4.1.4). */
 #define PROTOCORE_DNS_PTR_HOPS 8u
 
 /**
- * @brief The message a name is read out of, and where its dotted text lands (RFC 1035 sec 4.1).
+ * @brief The message of a name, and where its dotted text goes (RFC 1035 sec 4.1).
  */
 typedef struct
 {
     const uint8_t *pkt;   ///< the message the name sits in
     size_t len;           ///< octets in that message
     size_t off;           ///< where the name's first length octet sits
-    char *out;            ///< where the dotted, NUL-terminated name is written
+    char *out;            ///< where the decode writes the dotted, NUL-terminated name
     size_t out_cap;       ///< octets that buffer holds
     embed_bool allow_ptr; ///< follow a pointer (RFC 1035 sec 4.1.4); false makes one a decode failure
 } DnsWireMsgArgs;
@@ -55,8 +56,8 @@ typedef struct
  */
 typedef struct
 {
-    const char *dotted; ///< the name as text, labels separated by dots, trailing root dot optional
-    uint8_t *out;       ///< where the labels and the root octet are written
+    const char *dotted; ///< the name as text: labels with dots between them, and an optional root dot at the end
+    uint8_t *out;       ///< where the encode writes the labels and the root octet
     size_t out_cap;     ///< octets that buffer holds
 } DnsWireTextArgs;
 
@@ -70,8 +71,8 @@ typedef struct
 /**
  * @brief The DNS name codec: labels to a dotted string, a dotted string to labels, and the compare.
  *
- * A caller sets the members a call takes, invokes it through ::DnsWire, and reads the outcome off
- * the same handle.
+ * A caller sets the members that a call takes, and calls it through ::DnsWire. The caller then reads
+ * the outcome off the same handle.
  *
  * @var DnsWireVars::msg
  *                             the message a decode reads, and where its dotted text lands
@@ -90,22 +91,24 @@ typedef struct
  * @var DnsWireNs::encode
  *                           write @c text.dotted into @c text.out as labels plus the root octet
  * @var DnsWireNs::eq
- *                           compare two dotted names ignoring ASCII case (RFC 1035 sec 2.3.3)
+ *                           compare two dotted names, with no regard to ASCII case (RFC 1035 sec 2.3.3)
  *
- * decode follows pointers only with @c msg.allow_ptr, at most ::PROTOCORE_DNS_PTR_HOPS of them. Thus a
- * message that points at itself terminates. The first name in a message has nothing earlier to point
- * at, which makes a pointer in a question malformed by construction: the unicast server clears the
- * flag, the responder reading answers sets it. @c next is where the name ends as it sits at
- * @c msg.off. Thus a name ending in a pointer reports two octets past the pointer and not the end
- * of what it pointed at, and the caller keeps walking the record the name came from.
+ * The decode follows pointers only with @c msg.allow_ptr, and ::PROTOCORE_DNS_PTR_HOPS of them at
+ * most. Thus a message that points at itself ends. The first name in a message has nothing earlier to
+ * point at. Thus a pointer in a question is always malformed. The unicast server clears the flag, and
+ * the responder sets it to read answers.
  *
- * decode reports false on a truncated name, a reserved label type, a label over
- * ::PROTOCORE_DNS_LABEL_MAX, a name that does not fit @c msg.out_cap, or more than
- * ::PROTOCORE_DNS_PTR_HOPS pointers.
+ * @c next is where the name ends at @c msg.off. Thus a name that ends in a pointer reports two octets
+ * past the pointer, and not the end of its target. The caller then continues the walk of the record of
+ * the name.
  *
- * encode writes no pointer: an OFFSET is meaningful against one particular message. Thus composing one
- * belongs to whoever lays that message out. An empty name is the root octet alone. It reports 0 when
- * the name does not fit @c text.out_cap, carries an empty label, or carries one over
+ * The decode reports false on a truncated name, a reserved label type, or a label over
+ * ::PROTOCORE_DNS_LABEL_MAX. It also reports false on a name that does not fit @c msg.out_cap, or
+ * on more than ::PROTOCORE_DNS_PTR_HOPS pointers.
+ *
+ * The encode writes no pointer, because an OFFSET is valid only in one message. Thus the code that
+ * lays out that message makes any pointer. An empty name is the root octet alone. The encode reports 0
+ * when the name does not fit @c text.out_cap, has an empty label, or has a label over
  * ::PROTOCORE_DNS_LABEL_MAX.
  *
  * No storage member: every octet a call touches belongs to the caller. Thus nothing survives a call.

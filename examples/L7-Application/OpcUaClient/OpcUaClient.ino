@@ -19,13 +19,14 @@
  * the client on its own; the bundled server just makes the example self-contained.
  *
  * Enable both flags for the build (platformio.ini):
- *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1
+ *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1
  */
 
 #define PROTOCORE_ENABLE_OPCUA 1
 #define PROTOCORE_ENABLE_OPCUA_CLIENT 1
 #define PROTOCORE_ENABLE_TCP_CLIENT 1
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
+#define PROTOCORE_ENABLE_UDP 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"
@@ -80,27 +81,33 @@ static uint32_t srv_write(uint16_t ns, uint32_t id, uint32_t attr, const OpcUaVa
     return (ns == 1 && id == 3) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
 }
 
-static int32_t srv_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+// Browse resolver: the Objects folder (ns=0;i=85) organizes the two variables. The server asks for one window of the
+// list at a time, and the resolver fills the entries of that window.
+static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85)
     {
         return -1;
     }
     static const char *names[2] = {"Uptime", "Temperature"};
-    int32_t n = 0;
-    for (uint32_t i = 0; i < 2 && (uint32_t)n < max; i++, n++)
+    for (uint32_t i = 0; i < 2; i++)
     {
-        out[n].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-        out[n].is_forward = true;
-        out[n].target_ns = 1;
-        out[n].target_id = i + 1;
-        out[n].browse_name_ns = 1;
-        out[n].browse_name = names[i];
-        out[n].display_name = names[i];
-        out[n].node_class = OPCUA_NODECLASS_VARIABLE;
-        out[n].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+        OpcUaReference *out = protocore_opcua_browse_entry(window, i);
+        if (!out)
+        {
+            continue;
+        }
+        out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+        out->is_forward = true;
+        out->target_ns = 1;
+        out->target_id = i + 1;
+        out->browse_name_ns = 1;
+        out->browse_name = names[i];
+        out->display_name = names[i];
+        out->node_class = OPCUA_NODECLASS_VARIABLE;
+        out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return n;
+    return 2;
 }
 
 // --- client side: send one framed message, read one framed reply over protocore_client ---
@@ -163,10 +170,11 @@ static size_t exchange(int cid, size_t reqlen)
     return got == size ? size : 0;
 }
 
-static void run_client(uint32_t ip)
+static void run_client(void)
 {
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char host[16];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (size_t)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (size_t)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
     DialV.dial.host = host;
     DialV.dial.port = 4840;
     DialV.dial.timeout_ms = 8000;
@@ -282,12 +290,11 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     static char url[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)(ip & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 8) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 16) & 0xFF))), MMGR_VU64((uint64_t)((unsigned)((ip >> 24) & 0xFF)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (size_t)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (size_t)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
     protocore_opcua_set_endpoint_url(url); // advertised in GetEndpoints / CreateSession
     protocore_opcua_set_read_handler(srv_read);
     protocore_opcua_set_write_handler(srv_write);
@@ -307,6 +314,6 @@ void loop()
     if (!done && millis() > 4000)
     {
         done = true;
-        run_client(protocore_physical_egress_ipv4()); // Tcp.client->open resolves the dotted-quad host directly
+        run_client(); // Tcp.client->open resolves the dotted-quad host directly
     }
 }

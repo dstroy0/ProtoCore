@@ -16,9 +16,9 @@
 // section 2.2.2 TLV format, section 3.2 RSS and section 3.4 Channel Assignment) and the libpcap
 // savefile record layout, with LINKTYPE_IEEE802_15_4_TAP assigned 283 in the tcpdump registry.
 
+#include "memoria_operor/memoria_operor.h"
 #include "services/radio/radio_sniff/radio_sniff.h"
 #include "shared/pcap/pcap.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

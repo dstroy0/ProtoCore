@@ -73,6 +73,7 @@ The complete sketch ([`EspNow.ino`](EspNow.ino)), the same as the file:
 #define PROTOCORE_ENABLE_ESPNOW 1
 
 #include "protocore.h" // discovers the library (adds src/ to the include path)
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/radio/espnow/espnow.h"
 
@@ -117,7 +118,7 @@ void loop()
     {
         last = millis();
         char msg[24];
-        int len = snprintf(msg, sizeof(msg), "count=%lu", (unsigned long)n++);
+        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("count=") - 1u), "count="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         EspnowV.broadcast_args.type = MSG_COUNTER;
         EspnowV.broadcast_args.payload = (const uint8_t *)msg;
         EspnowV.broadcast_args.len = (size_t)len;

@@ -469,8 +469,8 @@ static void gf_pow2523(protocore_gf out, const protocore_gf a)
     protocore_gf_copy(out, c);
 }
 
-// p += q (twisted-Edwards addition, RFC 8032 §5.1.4 / the unified add formula).
-static void ed_add(protocore_gf p[4], protocore_gf q[4])
+// sum += addend (twisted-Edwards addition, RFC 8032 §5.1.4 / the unified add formula).
+static void ed_add(protocore_gf sum[4], protocore_gf addend[4])
 {
     protocore_gf a;
     protocore_gf b;
@@ -481,24 +481,24 @@ static void ed_add(protocore_gf p[4], protocore_gf q[4])
     protocore_gf f;
     protocore_gf g;
     protocore_gf h;
-    protocore_gf_sub(a, p[1], p[0]);
-    protocore_gf_sub(t, q[1], q[0]);
+    protocore_gf_sub(a, sum[1], sum[0]);
+    protocore_gf_sub(t, addend[1], addend[0]);
     protocore_gf_mul(a, a, t);
-    protocore_gf_add(b, p[0], p[1]);
-    protocore_gf_add(t, q[0], q[1]);
+    protocore_gf_add(b, sum[0], sum[1]);
+    protocore_gf_add(t, addend[0], addend[1]);
     protocore_gf_mul(b, b, t);
-    protocore_gf_mul(c, p[3], q[3]);
+    protocore_gf_mul(c, sum[3], addend[3]);
     protocore_gf_mul(c, c, ED_D2);
-    protocore_gf_mul(d, p[2], q[2]);
+    protocore_gf_mul(d, sum[2], addend[2]);
     protocore_gf_add(d, d, d);
     protocore_gf_sub(e, b, a);
     protocore_gf_sub(f, d, c);
     protocore_gf_add(g, d, c);
     protocore_gf_add(h, b, a);
-    protocore_gf_mul(p[0], e, f);
-    protocore_gf_mul(p[1], h, g);
-    protocore_gf_mul(p[2], g, f);
-    protocore_gf_mul(p[3], e, h);
+    protocore_gf_mul(sum[0], e, f);
+    protocore_gf_mul(sum[1], h, g);
+    protocore_gf_mul(sum[2], g, f);
+    protocore_gf_mul(sum[3], e, h);
 }
 
 // Constant-time conditional swap of points p and q when b == 1.

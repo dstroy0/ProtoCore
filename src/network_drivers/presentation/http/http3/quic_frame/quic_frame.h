@@ -141,11 +141,11 @@ typedef struct
     size_t (*build_padding)(const uint8_t *, uint8_t *, size_t, size_t);
     size_t (*build_ping)(const uint8_t *, uint8_t *, size_t);
     size_t (*build_handshake_done)(const uint8_t *, uint8_t *, size_t);
-    size_t (*build_ack)(uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
-    size_t (*build_crypto)(uint8_t *, uint8_t *, size_t, uint64_t, const uint8_t *, size_t);
-    size_t (*build_stream)(uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, const uint8_t *, size_t, embed_bool);
-    size_t (*build_max_data)(uint8_t *, uint8_t *, size_t, uint64_t);
-    size_t (*build_connection_close)(uint8_t *, uint8_t *, size_t, embed_bool, uint64_t, uint64_t, const char *,
+    size_t (*build_ack)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+    size_t (*build_crypto)(const uint8_t *, uint8_t *, size_t, uint64_t, const uint8_t *, size_t);
+    size_t (*build_stream)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, const uint8_t *, size_t, embed_bool);
+    size_t (*build_max_data)(const uint8_t *, uint8_t *, size_t, uint64_t);
+    size_t (*build_connection_close)(const uint8_t *, uint8_t *, size_t, embed_bool, uint64_t, uint64_t, const char *,
                                      size_t);
 } QuicFrameNs;
 PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handshake_done, build_ack, build_crypto,
@@ -195,7 +195,7 @@ size_t protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *o
  * @param first_range First range
  * @return The size_t.
  */
-size_t protocore_quic_frame_build_ack(uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
+size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
                                       uint64_t first_range);
 /**
  * @brief A CRYPTO frame carrying len bytes at stream offset.
@@ -207,8 +207,8 @@ size_t protocore_quic_frame_build_ack(uint8_t *work, uint8_t *out, size_t cap, u
  * @param len Len
  * @return The size_t.
  */
-size_t protocore_quic_frame_build_crypto(uint8_t *work, uint8_t *out, size_t cap, uint64_t offset, const uint8_t *data,
-                                         size_t len);
+size_t protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, size_t cap, uint64_t offset,
+                                         const uint8_t *data, size_t len);
 /**
  * @brief A STREAM frame (LEN always set; OFF set when offset > 0; FIN per .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -221,7 +221,7 @@ size_t protocore_quic_frame_build_crypto(uint8_t *work, uint8_t *out, size_t cap
  * @param fin Fin
  * @return The size_t.
  */
-size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap, uint64_t id, uint64_t offset,
+size_t protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id, uint64_t offset,
                                          const uint8_t *data, size_t len, embed_bool fin);
 /**
  * @brief A MAX_DATA frame.
@@ -231,7 +231,7 @@ size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap
  * @param max Max
  * @return The size_t.
  */
-size_t protocore_quic_frame_build_max_data(uint8_t *work, uint8_t *out, size_t cap, uint64_t max);
+size_t protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, size_t cap, uint64_t max);
 /**
  * @brief A CONNECTION_CLOSE with a reason phrase. app selects the .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -244,7 +244,7 @@ size_t protocore_quic_frame_build_max_data(uint8_t *work, uint8_t *out, size_t c
  * @param reason_len Reason len
  * @return The size_t.
  */
-size_t protocore_quic_frame_build_connection_close(uint8_t *work, uint8_t *out, size_t cap, embed_bool app,
+size_t protocore_quic_frame_build_connection_close(const uint8_t *work, uint8_t *out, size_t cap, embed_bool app,
                                                    uint64_t error_code, uint64_t frame_type, const char *reason,
                                                    size_t reason_len);
 

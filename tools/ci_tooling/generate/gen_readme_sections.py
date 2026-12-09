@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Generate the source-derived reference sections of docs/README.md from truth.
+"""Generate the reference sections of docs/README.md from their sources.
 
-Several docs/README.md sections used to be hand-maintained and silently drifted
-from the code (wrong defaults, missing flags, a stale file layout). This script
-regenerates them from their real sources so they cannot drift again, writing each
-into a marked region:
+Each section comes from the code, and thus it cannot drift from the code. The script writes each
+section into a marked region:
 
-  FEATURE-FLAGS    every PROTOCORE_ENABLE_* flag + default + one line   (protocore_config.h)
-  CONFIG-OVERRIDES every tunable #define constant + default + desc  (protocore_config.h, buffer_sizing.h)
-  SOURCE-TREE      an ASCII tree of every library file              (src/)
-  BUILD-FOOTPRINT  measured flash/RAM per feature                   (docs/footprints.json)
+  FEATURE-FLAGS: each PROTOCORE_ENABLE_* flag, its default and one line, from protocore_config.h.
+  CONFIG-OVERRIDES: each tunable #define, its default and its line, from protocore_config.h and
+  buffer_sizing.h.
+  SOURCE-TREE: an ASCII tree of each library file under src/.
+  BUILD-FOOTPRINT: the measured flash and RAM of each feature, from docs/footprints.json.
 
 Run from the repo root:
     python -m tools.ci_tooling.generate.gen_readme_sections            # rewrite the regions
@@ -43,24 +42,46 @@ SKIP_CONSTS = {"PROTOCORE_CONFIG_H"}
 def _doc_brief(cfg, name):
     """First-sentence @brief of the Doxygen comment right before `#ifndef <name>`."""
     m = re.search(r"/\*\*((?:(?!\*/).)*)\*/\s*\n#ifndef " + re.escape(name) + r"\b", cfg, re.S)
-    if not m:
-        return ""
     body = []
-    for ln in m.group(1).splitlines():
-        ln = re.sub(r"^\s*\*\s?", "", ln.strip())
-        body.append(ln)
+    if m:
+        for ln in m.group(1).splitlines():
+            body.append(re.sub(r"^\s*\*\s?", "", ln.strip()))
+    else:
+        # A plain comment: the run of // lines directly above the guard.
+        m = re.search(r"((?:^[ \t]*//[^\n]*\n)+)#ifndef " + re.escape(name) + r"\b", cfg, re.M)
+        if not m:
+            return ""
+        body = [re.sub(r"^\s*//\s?", "", ln) for ln in m.group(1).splitlines()]
     text = " ".join(body).replace("@brief ", "").strip()
-    text = re.sub(r"\s*\((PROTOCORE_[A-Z0-9_]+)\)", "", text)  # drop the "(FLAG)" tag
+    parts = re.split(r"\(PROTOCORE_[A-Z0-9_]+\)", text)  # drop the "(FLAG)" tag, with the space before it
+    text = "".join(p.rstrip() for p in parts[:-1]) + parts[-1]
     text = re.sub(r"\s+", " ", text)
     # first sentence only, keep it terse
     m2 = re.match(r"((?:[^.!]|[.!](?!\s|$))+[.!])(?:\s|$)", text)
     return (m2.group(1) if m2 else text).strip()
 
 
+GUARD_IFNDEF = re.compile(r"#ifndef ([A-Z][A-Z0-9_]+)")
+
+
+def config_guards(cfg):
+    """Each (name, value) of an `#ifndef NAME` line that the line `#define NAME value` follows. A bare define has
+    the value ""."""
+    lines = cfg.split("\n")
+    guards = []
+    for line, nxt in zip(lines, lines[1:]):
+        m = GUARD_IFNDEF.fullmatch(line.rstrip())
+        head = "#define " + m.group(1) if m else ""
+        rest = nxt[len(head) :] if m and nxt.startswith(head) else None
+        if rest is not None and (rest == "" or rest[0].isspace()):
+            guards.append((m.group(1), rest.strip()))
+    return guards
+
+
 def parse_config():
     """Return (flags, consts): each a list of (name, default, description)."""
     cfg = "\n".join(open(path, encoding="utf-8").read() for path in (CONFIG_H, SIZING_H))
-    guards = re.findall(r"^#ifndef ([A-Z][A-Z0-9_]+)\s*\n#define \1(?:\s+(.+?))?\s*$", cfg, re.M)
+    guards = config_guards(cfg)
     flags, consts = [], []
     for name, val in guards:
         if name in SKIP_CONSTS:
@@ -69,7 +90,13 @@ def parse_config():
         desc = _doc_brief(cfg, name)
         if name.startswith("PROTOCORE_ENABLE_"):
             flags.append((name, val, desc))
-        elif re.fullmatch(r"\d+[uUlL]*", val) or re.fullmatch(r"0x[0-9A-Fa-f]+[uUlL]*", val):
+        # A default is a number, or the name of the tunable whose value it follows, as each *_IN_PSRAM pool flag
+        # follows PROTOCORE_POOLS_IN_PSRAM. An expression is not a default that a reader sets.
+        elif (
+            re.fullmatch(r"\d+[uUlL]*", val)
+            or re.fullmatch(r"0x[0-9A-Fa-f]+[uUlL]*", val)
+            or re.fullmatch(r"PROTOCORE_[A-Z0-9_]+", val)
+        ):
             consts.append((name, val, desc))
     return flags, consts
 
@@ -95,12 +122,12 @@ def render_consts(consts):
     return "\n".join(out)
 
 
-# Directories of generated web-asset blobs (favicon SVGs, theme CSS): not library code,
-# so show the node with a file count instead of listing hundreds of generated names.
+# The directories of generated web-asset blobs, such as favicon SVGs and theme CSS. They are not
+# library code. Thus the tree shows each one with a count of its files, and not the names of the files.
 COLLAPSE_DIRS = {"favicons", "generated", "themes"}
 
-# Build artifacts of the generators that live beside the sources they read. Gitignored. Thus
-# listing them makes the committed tree depend on whether anyone has run the tools.
+# The build artifacts of the generators, beside the sources that they read. Git ignores them. A
+# tree that lists them changes with each run of the tools.
 SKIP_DIRS = {"__pycache__"}
 
 
@@ -110,8 +137,10 @@ def _visible(d):
 
 
 def _child_pair(d):
-    """If dir `d` holds exactly one .h + one .c/.cpp and nothing else, return (h, src);
-    else None. These one-file-pair service folders collapse to the service name."""
+    """(h, src) when dir `d` holds one .h file, one .c or .cpp file, and no other entry. Else None.
+
+    The tree shows a service folder of one such pair as the name of the service.
+    """
     entries = _visible(d)
     if any(os.path.isdir(os.path.join(d, e)) for e in entries):
         return None
@@ -172,7 +201,11 @@ def render_footprint():
 REGIONS = {
     "FEATURE-FLAGS": lambda f, c: render_flags(f),
     "CONFIG-OVERRIDES": lambda f, c: render_consts(c),
-    "SOURCE-TREE": lambda f, c: "```text\n" + render_tree() + "\n```",
+    # The tree holds the names of files and directories, and a name is not prose. Thus the two markers of the
+    # docs check put the tree out of the scan of words.
+    "SOURCE-TREE": lambda f, c: "<!-- docs-check: quoting -->\n\n```text\n"
+    + render_tree()
+    + "\n```\n\n<!-- docs-check: end quoting -->",
     "BUILD-FOOTPRINT": lambda f, c: render_footprint(),
 }
 

@@ -10,6 +10,7 @@
 
 #if PROTOCORE_ENABLE_EDGE_CACHE
 
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // ascii.lower: the fold of a key and of a Vary name
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
@@ -20,43 +21,62 @@
 
 EMBED_BEGIN_DECLS
 
-static char lc(char c)
+// The text of an HTTP-date that the parse reads: the next byte, and the terminator of the text. The terminator is
+// readable. Thus each read of at[0] is in bounds.
+typedef struct
 {
-    return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+    const char *at;
+    const char *end;
+} DateCursor;
+
+// The longest run of digits in one field of a date. Nine digits stay below 10^9, which an int holds.
+#define EDGE_DATE_FIELD_DIGITS 9u
+
+// Step the cursor past the bytes at its start that @p set holds.
+static void date_skip(DateCursor *c, const char *set)
+{
+    c->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = set);
 }
 
-// Read a run of decimal digits at *pp into @p out; advance *pp. False if no digit is present.
-static embed_bool rd_uint(const char **pp, int *out)
+// Step the cursor past one byte when that byte is @p byte. False, with no step, when it is not.
+static embed_bool date_take(DateCursor *c, char byte)
 {
-    const char *p = *pp;
-    if (*p < '0' || *p > '9')
+    if (c->at[0] != byte)
     {
         return EMBED_FALSE;
     }
-    int v = 0;
-    while (*p >= '0' && *p <= '9')
-    {
-        v = v * 10 + (*p - '0');
-        p++;
-    }
-    *pp = p;
-    *out = v;
+    c->at++;
     return EMBED_TRUE;
 }
 
-// Read a 3-letter month abbreviation at *pp -> 1..12; advance past it. False if unrecognized.
-static embed_bool rd_month(const char **pp, int *out)
+// Read a run of decimal digits into @p out, and step past it. False when no digit opens the text, or when the run is
+// longer than an int holds.
+static embed_bool rd_uint(DateCursor *c, int *out)
 {
-    static const char MONTHS[] = "janfebmaraprmayjunjulaugsepoctnovdec";
-    const char *p = *pp;
-    char a = lc(p[0]);
-    char b = lc(p[1]);
-    char c = lc(p[2]);
+    const size_t digits =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = "0123456789");
+    if (digits == 0u || digits > EDGE_DATE_FIELD_DIGITS)
+    {
+        return EMBED_FALSE;
+    }
+    // Explicit cast puts the word, which holds at most nine digits, into the int of the field
+    *out = (int)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = c->at, .end = NULL);
+    c->at += digits;
+    return EMBED_TRUE;
+}
+
+// Read a month abbreviation of three letters as 1..12, and step past it. False when no month opens the text.
+static embed_bool rd_month(DateCursor *c, int *out)
+{
+    static const char MONTHS[12][4] = {"jan", "feb", "mar", "apr", "may", "jun",
+                                       "jul", "aug", "sep", "oct", "nov", "dec"};
+    const size_t room = (size_t)(c->end - c->at) + 1u; // the terminator ends a text shorter than a month
     for (int m = 0; m < 12; m++)
     {
-        if (a == MONTHS[m * 3] && b == MONTHS[m * 3 + 1] && c == MONTHS[m * 3 + 2])
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = c->at, .cap = room, .other = MONTHS[m],
+                       .other_cap = sizeof(MONTHS[m]), .ci = EMBED_TRUE))
         {
-            *pp = p + 3;
+            c->at += 3;
             *out = m + 1;
             return EMBED_TRUE;
         }
@@ -64,26 +84,14 @@ static embed_bool rd_month(const char **pp, int *out)
     return EMBED_FALSE;
 }
 
-// Read "hh:mm:ss" at *pp; advance past it.
-static embed_bool rd_time(const char **pp, int *hh, int *mm, int *ss)
+// Read "hh:mm:ss", and step past it. Each call steps the cursor. Thus the second ':' is a second step.
+static embed_bool rd_time(DateCursor *c, int *hh, int *mm, int *ss)
 {
-    const char *p = *pp;
-    if (!rd_uint(&p, hh) || *p != ':')
+    if (!rd_uint(c, hh) || !date_take(c, ':') || !rd_uint(c, mm))
     {
         return EMBED_FALSE;
     }
-    p++;
-    if (!rd_uint(&p, mm) || *p != ':')
-    {
-        return EMBED_FALSE;
-    }
-    p++;
-    if (!rd_uint(&p, ss))
-    {
-        return EMBED_FALSE;
-    }
-    *pp = p;
-    return EMBED_TRUE;
+    return date_take(c, ':') && rd_uint(c, ss);
 }
 
 // Days since 1970-01-01 for a proleptic-Gregorian y-m-d (Howard Hinnant's civil algorithm).
@@ -100,64 +108,65 @@ static int64_t days_from_civil(int y, int m, int d)
     return era * 146097 + doe - 719468;
 }
 
+// Fold the @p n bytes at @p text to lower case.
+static void fold_lower(char *text, size_t n)
+{
+    for (size_t i = 0u; i < n; i++)
+    {
+        // Each byte is a step of the fold. Thus this loop writes each byte, and makes no class test.
+        text[i] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)text[i]);
+    }
+}
+
 // Append @p s to out[*pos..cap), optionally lowercased. False (and no write) on overflow.
 static embed_bool k_append(char *out, size_t *pos, size_t cap, const char *s, embed_bool lower)
 {
-    size_t p = *pos;
-    for (const char *q = s; *q; q++)
+    const size_t p = *pos;
+    if (p >= cap)
     {
-        if (p + 1 >= cap) // leave room for the terminating NUL
-        {
-            return EMBED_FALSE;
-        }
-        out[p++] = lower ? lc(*q) : *q;
+        return EMBED_FALSE;
     }
-    *pos = p;
+    const size_t room = cap - p; // the bytes of s, and one byte for the terminator
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room);
+    if (n >= room)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = s, .bytes = n);
+    if (lower)
+    {
+        fold_lower(out + p, n);
+    }
+    *pos = p + n;
     return EMBED_TRUE;
 }
 
 // If the header line [p, lend) is "<name>: <value>" (case-insensitive name), copy the OWS-trimmed value
-// into out[0..out_cap) and return true. Non-match returns false with no write; a value that will not fit
-// sets *overflow (the caller must then fail the whole lookup - a validator is never truncated).
+// into out[0..out_cap) and return true. A line with another name returns false with no write. A value that does
+// not fit sets *overflow. The caller then fails the whole lookup, because a cut validator is not the validator.
 static embed_bool header_line_value(const char *p, const char *lend, const char *name, size_t namelen, char *out,
                                     size_t out_cap, embed_bool *overflow)
 {
-    const char *colon = p;
-    while (colon < lend && *colon != ':')
-    {
-        colon++;
-    }
-    if (colon >= lend || (size_t)(colon - p) != namelen)
+    const char *const colon = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(lend - p), .val = ':');
+    if (!colon || (size_t)(colon - p) != namelen)
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < namelen; i++)
+    if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p, .other = name, .cap = namelen, .ci = EMBED_TRUE) != namelen)
     {
-        if (lc(p[i]) != lc(name[i]))
-        {
-            return EMBED_FALSE;
-        }
+        return EMBED_FALSE;
     }
-    const char *v = colon + 1;
-    while (v < lend && (*v == ' ' || *v == '\t'))
-    {
-        v++;
-    }
-    const char *ve = lend;
-    while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t'))
-    {
-        ve--;
-    }
-    size_t vl = (size_t)(ve - v);
+    const char *const v =
+        colon + 1 +
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = (size_t)(lend - colon - 1), .other = " \t");
+    const size_t trimmed = (size_t)(lend - v);
+    const size_t vl = trimmed - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = trimmed, .other = " \t");
     if (vl >= out_cap)
     {
         *overflow = EMBED_TRUE;
         return EMBED_FALSE; // never truncate a validator
     }
-    for (size_t i = 0; i < vl; i++)
-    {
-        out[i] = v[i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = v, .bytes = vl);
     out[vl] = '\0';
     return EMBED_TRUE;
 }
@@ -198,16 +207,16 @@ void protocore_edge_cache_header_value(const uint8_t *work)
     out[0] = '\0';
     size_t namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
                                 .cap = out_cap); // header names are short literals, always < the value buffer
-    const char *p = hdrs;
-    const char *end = hdrs + len;
+    const char *const end = hdrs + len;
     // Skip the status line.
-    while (p < end && *p != '\n')
+    const char *p = EMBED_CALL(memor.chr, MemoriaCfg, .src = hdrs, .bytes = len, .val = '\n');
+    if (p)
     {
         p++;
     }
-    if (p < end)
+    else
     {
-        p++;
+        p = end;
     }
     while (p < end)
     {
@@ -215,15 +224,15 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         {
             break;
         }
-        const char *le = p;
-        while (le < end && *le != '\n')
+        const char *le = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '\n');
+        if (!le)
         {
-            le++;
+            le = end;
         }
-        const char *lend = le; // exclusive; drop a trailing CR
-        // `lend > p` has no false arm to reach: a line starting with CR or LF is the blank line that
-        // ends the header block and already broke out above. Thus p is always on a content byte and
-        // the line is at least one byte long. The guard stays to keep lend[-1] in bounds.
+        const char *lend = le; // the end of the line, past its last byte, with no CR at the end
+        // The test `lend > p` has no false arm. A line that opens with CR or LF is the blank line at the end of the
+        // header block. The loop stops at it above. Thus p is on a content byte, and the line holds one byte or
+        // more. The guard keeps lend[-1] in bounds.
         if (lend > p && lend[-1] == '\r')
         {
             lend--;
@@ -245,91 +254,63 @@ void protocore_edge_cache_header_value(const uint8_t *work)
 }
 
 // IMF-fixdate "Sun, 06 Nov 1994 08:49:37 GMT" or RFC 850 "Sunday, 06-Nov-94 08:49:37 GMT" (from past ',').
-static embed_bool parse_date_after_comma(const char *p, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
+static embed_bool parse_date_after_comma(DateCursor *c, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
 {
-    while (*p == ' ')
-    {
-        p++;
-    }
-    if (!rd_uint(&p, mday))
+    date_skip(c, " ");
+    if (!rd_uint(c, mday))
     {
         return EMBED_FALSE;
     }
-    embed_bool rfc850 = (*p == '-');
-    if (*p == '-' || *p == ' ')
-    {
-        p++;
-    }
-    else
+    const embed_bool rfc850 = date_take(c, '-');
+    if (!rfc850 && !date_take(c, ' '))
     {
         return EMBED_FALSE;
     }
-    if (!rd_month(&p, mon))
+    if (!rd_month(c, mon))
     {
         return EMBED_FALSE;
     }
-    if (*p == '-')
+    if (!date_take(c, '-'))
     {
-        p++;
+        date_skip(c, " ");
     }
-    else
-    {
-        while (*p == ' ')
-        {
-            p++;
-        }
-    }
-    if (!rd_uint(&p, year))
+    if (!rd_uint(c, year))
     {
         return EMBED_FALSE;
     }
     if (rfc850 && *year < 100) // 2-digit year window (RFC 6265-style)
     {
-        *year += (*year < 70) ? 2000 : 1900;
+        *year += 1900;
+        if (*year < 1970)
+        {
+            *year += 100;
+        }
     }
-    while (*p == ' ')
-    {
-        p++;
-    }
-    return rd_time(&p, hh, mm, ss);
+    date_skip(c, " ");
+    return rd_time(c, hh, mm, ss);
 }
 
 // asctime "Sun Nov  6 08:49:37 1994".
-static embed_bool parse_date_asctime(const char *p, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
+static embed_bool parse_date_asctime(DateCursor *c, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
 {
-    while (*p && *p != ' ')
-    {
-        p++;
-    }
-    while (*p == ' ')
-    {
-        p++;
-    }
-    if (!rd_month(&p, mon))
+    c->at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = " ");
+    date_skip(c, " ");
+    if (!rd_month(c, mon))
     {
         return EMBED_FALSE;
     }
-    while (*p == ' ')
-    {
-        p++;
-    }
-    if (!rd_uint(&p, mday))
+    date_skip(c, " ");
+    if (!rd_uint(c, mday))
     {
         return EMBED_FALSE;
     }
-    while (*p == ' ')
-    {
-        p++;
-    }
-    if (!rd_time(&p, hh, mm, ss))
+    date_skip(c, " ");
+    if (!rd_time(c, hh, mm, ss))
     {
         return EMBED_FALSE;
     }
-    while (*p == ' ')
-    {
-        p++;
-    }
-    return rd_uint(&p, year);
+    date_skip(c, " ");
+    return rd_uint(c, year);
 }
 
 void protocore_edge_cache_parse_http_date(const uint8_t *work)
@@ -344,11 +325,9 @@ void protocore_edge_cache_parse_http_date(const uint8_t *work)
         return;
     }
     char buf[64];
-    while (len && (*s == ' ' || *s == '\t')) // trim leading OWS
-    {
-        s++;
-        len--;
-    }
+    const size_t ows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = len, .other = " \t");
+    s += ows;
+    len -= ows;
     if (len == 0 || len >= sizeof(buf))
     {
         EdgeCacheV.epoch = -1;
@@ -365,8 +344,17 @@ void protocore_edge_cache_parse_http_date(const uint8_t *work)
     int ss = 0;
     const char *comma = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = buf, .cap = len + 1u, .other = ",",
                                    .other_cap = sizeof(","), .ci = EMBED_FALSE);
-    embed_bool ok = comma ? parse_date_after_comma(comma + 1, &mday, &mon, &year, &hh, &mm, &ss)
-                          : parse_date_asctime(buf, &mday, &mon, &year, &hh, &mm, &ss);
+    DateCursor c = {buf, buf + len};
+    embed_bool ok = EMBED_FALSE;
+    if (comma)
+    {
+        c.at = comma + 1;
+        ok = parse_date_after_comma(&c, &mday, &mon, &year, &hh, &mm, &ss);
+    }
+    else
+    {
+        ok = parse_date_asctime(&c, &mday, &mon, &year, &hh, &mm, &ss);
+    }
     if (!ok)
     {
         EdgeCacheV.epoch = -1;
@@ -407,8 +395,8 @@ void protocore_edge_cache_freshness_lifetime(const uint8_t *work)
     }
     if (date_epoch >= 0 && expires_epoch >= 0)
     {
-        // RFC 9111 sec 4.2.1: Expires minus Date. An Expires in the past is a negative lifetime -
-        // an explicit expiration that has already passed, not an absent one.
+        // RFC 9111 sec 4.2.1: Expires minus Date. An Expires in the past gives a negative lifetime. That is an
+        // explicit expiration in the past, and it differs from no expiration.
         EdgeCacheV.secs = (long)(expires_epoch - date_epoch);
         return;
     }
@@ -520,34 +508,33 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
                 digest); // the caller's SHA-256 borrow, PROTOCORE_SHA256_BORROW bytes
 }
 
-// Parse one Vary field-name token at *pp (advancing past it) and, when non-empty, emit its
-// "name\x1e value" record to out, closed by \x1f when the request carried the field and by \x1d when
-// it did not. Thus distinct names cannot alias and a present-but-empty value does not serialize like an
-// absent one. Returns false on "Vary: *" (uncacheable) or on overflow.
-static embed_bool vary_emit_one(const char **pp, EdgeHdrLookup lookup, void *ctx, char *out, size_t *pos,
-                                size_t out_cap)
+// Parse one Vary field-name token at *pp, and step past it. When the token has bytes, emit its "name\x1e value"
+// record to out. A \x1f closes the record when the request carried the field, and a \x1d when it did not. Thus two
+// names cannot give the same record, and an empty value differs from no value. Returns false on "Vary: *"
+// (uncacheable) or on overflow.
+static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup lookup, void *ctx, char *out,
+                                size_t *pos, size_t out_cap)
 {
-    const char *p = *pp;
-    char name[48];
-    size_t nl = 0;
-    while (*p && *p != ',' && *p != ' ' && *p != '\t')
-    {
-        if (*p == '*') // Vary: * -> uncacheable
-        {
-            return EMBED_FALSE;
-        }
-        if (nl + 1 < sizeof(name))
-        {
-            name[nl++] = lc(*p);
-        }
-        p++;
-    }
-    name[nl] = '\0';
-    *pp = p;
+    const char *const p = *pp;
+    const size_t nl = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = ", \t");
+    *pp = p + nl;
     if (nl == 0)
     {
         return EMBED_TRUE; // nothing to emit; caller advances
     }
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = nl, .val = '*')) // Vary: * -> uncacheable
+    {
+        return EMBED_FALSE;
+    }
+    // A name past the bound gives no key. A cut name could equal the cut of another name.
+    char name[48];
+    if (nl >= sizeof(name))
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = p, .bytes = nl);
+    fold_lower(name, nl);
+    name[nl] = '\0';
     const char *val = lookup ? lookup(ctx, name) : NULL;
     if (!k_append(out, pos, out_cap, name, EMBED_FALSE) || !k_append(out, pos, out_cap, "\x1e", EMBED_FALSE))
     {
@@ -581,18 +568,17 @@ void protocore_edge_cache_vary_serialize(const uint8_t *work)
         return; // no Vary -> empty key
     }
     size_t pos = 0;
+    const char *const end =
+        vary_header + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary_header, .cap = PROTOCORE_EDGE_VARY_MAX);
     const char *p = vary_header;
-    while (*p)
+    for (;;)
     {
-        while (*p == ' ' || *p == '\t' || *p == ',')
-        {
-            p++;
-        }
-        if (!*p)
+        p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = " \t,");
+        if (p >= end)
         {
             break;
         }
-        if (!vary_emit_one(&p, lookup, ctx, out, &pos, out_cap))
+        if (!vary_emit_one(&p, end, lookup, ctx, out, &pos, out_cap))
         {
             EdgeCacheV.ok = EMBED_FALSE;
             return;
@@ -652,19 +638,20 @@ static void store_free(EdgeCacheStore *s, uint16_t i)
 // The path portion of a canonical key "METHOD\nhost\npath[\nquery]" (after the 2nd '\n'), or nullptr.
 static const char *key_path(const char *key)
 {
-    int nl = 0;
-    for (const char *p = key; *p; p++)
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PROTOCORE_EDGE_KEY_MAX);
+    const char *const method_end = EMBED_CALL(memor.chr, MemoriaCfg, .src = key, .bytes = len, .val = '\n');
+    if (!method_end)
     {
-        if (*p != '\n')
-        {
-            continue;
-        }
-        if (++nl == 2)
-        {
-            return p + 1;
-        }
+        return NULL;
     }
-    return NULL;
+    const size_t host_at = (size_t)(method_end - key) + 1u;
+    const char *const host_end =
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = key + host_at, .bytes = len - host_at, .val = '\n');
+    if (!host_end)
+    {
+        return NULL;
+    }
+    return host_end + 1;
 }
 
 static embed_bool vary_is_star(const char *vary_header)
@@ -673,14 +660,8 @@ static embed_bool vary_is_star(const char *vary_header)
     {
         return EMBED_FALSE;
     }
-    for (const char *p = vary_header; *p; p++)
-    {
-        if (*p == '*')
-        {
-            return EMBED_TRUE;
-        }
-    }
-    return EMBED_FALSE;
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = vary_header, .cap = PROTOCORE_EDGE_VARY_MAX,
+                      .byte = (uint8_t)'*') != NULL;
 }
 
 void protocore_edge_cache_store_init(const uint8_t *work)
@@ -728,7 +709,8 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
             return; // PROTOCORE_EDGE_CACHE_SLOTS == 0
         }
         slot = s->lru_tail;
-        // Offer the still-populated victim to the L2 write-back hook (skip transient passthrough slots).
+        // Offer the evicted entry, with its content, to the L2 write-back hook. A transient entry has no key, and
+        // the hook does not get it.
         if (s->on_evict && s->entries[slot].key[0] != '\0')
         {
             s->on_evict(s->evict_ctx, &s->entries[slot]);
@@ -855,8 +837,8 @@ void protocore_edge_cache_entry_set_freshness(const uint8_t *work)
     protocore_edge_cache_freshness_lifetime(work);
     long lifetime = EdgeCacheV.secs;
     // RFC 9111 sec 4.2.2: heuristics apply only when no explicit expiration time is present. Date
-    // plus Expires is an explicit one however far in the past it lies. So it clamps to 0 (stale on
-    // arrival) instead of falling through to a heuristic or the default.
+    // plus Expires is an explicit one, however far in the past it lies. Thus it clamps to 0, stale on
+    // arrival, and the heuristic and the default do not apply.
     if (lifetime < 0 && !(date_epoch >= 0 && expires_epoch >= 0))
     {
         EdgeCacheV.heuristic_lifetime_args.date_epoch = date_epoch;
@@ -889,7 +871,8 @@ void protocore_edge_cache_entry_has_validator(const uint8_t *work)
     (void)work;
     const EdgeEntry *e = EdgeCacheV.entry_has_validator_args.e;
 
-    EdgeCacheV.ok = e->etag[0] != '\0' || e->last_modified[0] != '\0';
+    // A lookup that misses gives no entry. An entry that is not there has no validator.
+    EdgeCacheV.ok = e != NULL && (e->etag[0] != '\0' || e->last_modified[0] != '\0');
 }
 
 void protocore_edge_cache_entry_fresh(const uint8_t *work)
@@ -898,8 +881,14 @@ void protocore_edge_cache_entry_fresh(const uint8_t *work)
     const EdgeEntry *e = EdgeCacheV.entry_fresh_args.e;
     uint32_t now_ms = EdgeCacheV.entry_fresh_args.now_ms;
 
-    // The age is captured before the freshness test runs: both report through the one namespace,
-    // so nesting them would have the test read its own outcome.
+    // A lookup that misses gives no entry. An entry that is not there is not fresh.
+    if (e == NULL)
+    {
+        EdgeCacheV.ok = EMBED_FALSE;
+        return;
+    }
+    // This call keeps the age before the freshness test runs. Both report through the one namespace. Thus a test
+    // inside the other call would read its own outcome.
     EdgeCacheV.current_age_args.initial_age = e->initial_age;
     EdgeCacheV.current_age_args.insert_ms = e->insert_ms;
     EdgeCacheV.current_age_args.now_ms = now_ms;
@@ -924,8 +913,8 @@ void protocore_edge_cache_store_sweep(const uint8_t *work)
         {
             continue;
         }
-        // Each test is captured before the next runs: both report through the one namespace, and
-        // the short-circuit is kept by testing the captured values and not the calls.
+        // The loop keeps each outcome before the next test runs, because both report through the one namespace.
+        // The short-circuit tests the kept values and not the calls.
         EdgeCacheV.entry_has_validator_args.e = e;
         protocore_edge_cache_entry_has_validator(work);
         const embed_bool has_validator = EdgeCacheV.ok;
@@ -1079,7 +1068,34 @@ void protocore_edge_cache_build_conditional(const uint8_t *work)
     EdgeCacheV.n = pos;
 }
 
-void protocore_edge_cache_apply_304(uint8_t *work)
+// RFC 9111 sec 5.1: the Age field is delta-seconds, and sec 1.2.2 makes that 1*DIGIT. A value past the greatest
+// integer that the cache holds counts as that integer. The text of INT32_MAX orders the runs of ten digits. Its array
+// fills two words, because memor.cmp reads whole words.
+void protocore_edge_cache_age_seconds(const uint8_t *work)
+{
+    (void)work;
+    static const char AGE_MAX[16] = "2147483647";
+    const size_t max_digits = 10u;
+    const char *const s = EdgeCacheV.age_seconds_args.s;
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = EdgeCacheV.age_seconds_args.cap,
+                                     .other = "0123456789");
+    EdgeCacheV.secs = 0;
+    EdgeCacheV.ok = digits > 0u;
+    if (!EdgeCacheV.ok)
+    {
+        return;
+    }
+    if (digits > max_digits || (digits == max_digits &&
+                                EMBED_CALL(memor.cmp, MemoriaCfg, .src = s, .other = AGE_MAX, .bytes = max_digits) > 0))
+    {
+        EdgeCacheV.secs = INT32_MAX;
+        return;
+    }
+    // Explicit cast puts the word, which holds at most INT32_MAX here, into the long of the result
+    EdgeCacheV.secs = (long)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = s, .end = NULL);
+}
+
+void protocore_edge_cache_apply_304(const uint8_t *work)
 {
     (void)work;
     EdgeEntry *e = EdgeCacheV.apply_304_args.e;
@@ -1147,22 +1163,13 @@ void protocore_edge_cache_apply_304(uint8_t *work)
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        // Clamp every digit so the accumulator stays at or below INT32_MAX and the next multiply-add
-        // stays inside int64_t however many digits the origin sent.
-        int64_t a = 0;
-        embed_bool any = EMBED_FALSE;
-        for (const char *p = v; *p >= '0' && *p <= '9'; p++)
+        EdgeCacheV.age_seconds_args.s = v;
+        EdgeCacheV.age_seconds_args.cap = sizeof(v);
+        protocore_edge_cache_age_seconds(work);
+        if (EdgeCacheV.ok)
         {
-            a = a * 10 + (*p - '0');
-            if (a > INT32_MAX)
-            {
-                a = INT32_MAX;
-            }
-            any = EMBED_TRUE;
-        }
-        if (any)
-        {
-            age = (int32_t)a;
+            // Explicit cast keeps the value, which age_seconds clamps at INT32_MAX, in the int32_t of the age
+            age = (int32_t)EdgeCacheV.secs;
         }
     }
 

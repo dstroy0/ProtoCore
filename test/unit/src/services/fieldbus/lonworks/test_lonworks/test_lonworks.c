@@ -28,8 +28,8 @@
 // (0x81) are not separate message types. The published protocol has no NV poll APDU code at all. Sec 10.7 makes a poll
 // a request-response on the same selector. Thus this file asserts only the one bit that sec 10.4 fixes.
 
-#include "services/fieldbus/lonworks/lonworks.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/lonworks/lonworks.h"
 
 #include <unity.h>
 

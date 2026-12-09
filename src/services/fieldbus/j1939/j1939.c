@@ -30,7 +30,7 @@ typedef struct
 static J1939OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(j1939_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_J1939_BORROW));
+PROTOCORE_POOL_STORAGE(j1939_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_J1939_BORROW));
 LocusCarcerum(j1939_span_site, MMGR_MINIMUM_SECURITY(j1939_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

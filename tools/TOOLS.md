@@ -109,31 +109,35 @@ The entry point, the root finder, and the two measurements that belong to no fam
 
 One entry point for CI: `harness.py ci` passes the arguments to it as they are. Thus `harness.py ci help` is its whole surface.
 
-| Script  | W | Flags     | Shells out to                         |
-| ------- | - | --------- | ------------------------------------- |
-| `ci.py` |   | `--check` | clang-format, git, npx, python, shfmt |
+| Script       | W | Flags     | Shells out to                         |
+| ------------ | - | --------- | ------------------------------------- |
+| `ci.py`      |   | `--check` | clang-format, git, npx, python, shfmt |
+| `test_ci.py` |   |           |                                       |
 
 ## check/ - fails CI, writes nothing
 
-| Script                       | W | Flags                          | Shells out to                |
-| ---------------------------- | - | ------------------------------ | ---------------------------- |
-| `check_comments.py`          |   | `--save`                       |                              |
-| `check_coverage_xml.py`      |   |                                |                              |
-| `check_docs.py`              |   | `--all --strict`               |                              |
-| `check_duplicate_symbols.py` |   |                                |                              |
-| `check_examples.py`          |   | `--verbose`                    |                              |
-| `check_frame_specs.py`       | W | `--fix`                        |                              |
-| `check_layering.py`          |   | `--baseline --list`            |                              |
-| `check_module_graph.py`      |   |                                |                              |
-| `check_null_ctx.py`          | W | `--baseline`                   |                              |
-| `check_owned_context.py`     |   | `--baseline`                   |                              |
-| `check_src_banned.py`        |   | `--all --baseline`             |                              |
-| `check_symbols.py`           |   | `--baseline --check --summary` |                              |
-| `check_test_coverage.py`     |   | `--list --save`                |                              |
-| `check_test_matrix.py`       |   | `--baseline`                   |                              |
-| `check_version_sites.py`     |   |                                |                              |
-| `compile_examples.sh`        | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
-| `stamp_version.py`           | W | `--check --list --write`       |                              |
+| Script                         | W | Flags                          | Shells out to                |
+| ------------------------------ | - | ------------------------------ | ---------------------------- |
+| `check_comments.py`            |   | `--save`                       |                              |
+| `check_coverage_xml.py`        |   |                                | git                          |
+| `check_docs.py`                |   | `--all --strict`               |                              |
+| `check_duplicate_symbols.py`   |   |                                |                              |
+| `check_examples.py`            |   | `--verbose`                    |                              |
+| `check_frame_specs.py`         | W | `--fix`                        |                              |
+| `check_layering.py`            |   | `--baseline --list`            |                              |
+| `check_matrix_outputs.py`      |   |                                | python                       |
+| `check_module_graph.py`        |   |                                |                              |
+| `check_null_ctx.py`            | W | `--baseline`                   |                              |
+| `check_owned_context.py`       |   | `--baseline`                   |                              |
+| `check_src_banned.py`          |   | `--all --baseline`             |                              |
+| `check_symbols.py`             |   | `--baseline --check --summary` |                              |
+| `check_test_coverage.py`       |   | `--list --save`                |                              |
+| `check_test_matrix.py`         |   | `--baseline`                   |                              |
+| `check_version_sites.py`       |   |                                |                              |
+| `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
+| `stamp_version.py`             | W | `--check --list --write`       |                              |
+| `test_check_coverage_xml.py`   |   |                                |                              |
+| `test_check_matrix_outputs.py` |   |                                |                              |
 
 `check_frame_specs.py` writes only under `--fix`. `compile_examples.sh` builds on a remote host. Every guard here is reachable as `harness.py ci check <name>`.
 
@@ -166,15 +170,16 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## coverage/
 
-| Script                | W | Flags                                                         | Shells out to            |
-| --------------------- | - | ------------------------------------------------------------- | ------------------------ |
-| `cmake_coverage.py`   |   | `--cc --envs --jobs --report-only`                            | cmake, gcovr, python     |
-| `covbase.py`          |   | `--build-dir --only --out --reports-dir --resume`             |                          |
-| `covmap.py`           |   | `--cov --limit --summary`                                     |                          |
-| `covplan.py`          | W | `--cov --json`                                                |                          |
-| `covrun.py`           |   | `--build-dir --env --jobs --keep-reports --reports-dir --src` | pio, python, python3     |
-| `dedupe_sonar_cov.py` | W |                                                               |                          |
-| `gen_coverage.sh`     | W |                                                               | gcovr, pio, python3, sed |
+| Script                  | W | Flags                                                         | Shells out to            |
+| ----------------------- | - | ------------------------------------------------------------- | ------------------------ |
+| `cmake_coverage.py`     |   | `--cc --envs --jobs --report-only`                            | cmake, gcovr, python     |
+| `covbase.py`            |   | `--build-dir --only --out --reports-dir --resume`             |                          |
+| `covmap.py`             |   | `--cov --limit --summary`                                     |                          |
+| `covplan.py`            | W | `--cov --json`                                                |                          |
+| `covrun.py`             |   | `--build-dir --env --jobs --keep-reports --reports-dir --src` | pio, python, python3     |
+| `dedupe_sonar_cov.py`   | W |                                                               |                          |
+| `gen_coverage.sh`       | W |                                                               | gcovr, pio, python3, sed |
+| `test_kept_coverage.py` | W |                                                               |                          |
 
 `covrun.py` is the inner loop over a few envs; `covbase.py` is the full-matrix rebuild. Reachable as `harness.py ci cov <name>`.
 
@@ -195,7 +200,8 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `accept_style_conflicts.py` |   | `--dry-run`         |                     |
 | `gen_compiledb.sh`          | W |                     | cmake, python3, sed |
 | `merge_compiledb.py`        | W | `--baseline --root` |                     |
-| `trim_coverage.py`          |   |                     |                     |
+| `python_coverage.py`        |   |                     | python              |
+| `trim_coverage.py`          | W |                     |                     |
 
 ## assets/
 
@@ -221,6 +227,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 | Script                       | W | Flags                                       | Shells out to |
 | ---------------------------- | - | ------------------------------------------- | ------------- |
+| `acvp_vectors.py`            | W | `--offline`                                 | curl          |
 | `curate_crypto_vectors.py`   | W |                                             | git, openssl  |
 | `gen_crypto_vectors.py`      | W |                                             |               |
 | `gen_ed25519_comb.py`        | W |                                             |               |
@@ -229,8 +236,10 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_rsa_pss_vectors.py`     | W |                                             | openssl       |
 | `gen_ssh_host_key.py`        | W | `--header --name --out-dir --symbol --type` |               |
 | `gen_ssh_inflate_vectors.py` | W |                                             |               |
+| `gen_ssh_rsa_vectors.py`     | W |                                             |               |
 | `gen_ssh_test_keys.py`       | W | `--if-absent`                               |               |
 | `gen_tls_record_kat.py`      |   |                                             |               |
+| `test_gen_crypto_vectors.py` |   |                                             |               |
 
 ## dev_env/ - the conversion tools and the readers
 
@@ -282,12 +291,12 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## git-hooks/
 
-| Script                | W | Flags | Shells out to                                       |
-| --------------------- | - | ----- | --------------------------------------------------- |
-| `add_cspell_words.py` | W |       |                                                     |
-| `merge_dependabot.sh` | W |       | gh, git                                             |
-| `post-commit`         |   |       | bash, git                                           |
-| `pre-commit`          | W |       | clang-format, git, npx, python, python3, sed, shfmt |
+| Script                | W | Flags | Shells out to                              |
+| --------------------- | - | ----- | ------------------------------------------ |
+| `add_cspell_words.py` | W |       |                                            |
+| `merge_dependabot.sh` | W |       | gh, git                                    |
+| `post-commit`         |   |       | bash, git                                  |
+| `pre-commit`          | W |       | clang-format, git, npx, python, sed, shfmt |
 
 Installed when git points at the directory (`harness.py hooks install`), and never as a copy into .git/hooks. Thus the hooks that run are the tracked ones.
 

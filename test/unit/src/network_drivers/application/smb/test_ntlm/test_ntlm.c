@@ -13,8 +13,8 @@
 // uppercase rule for the user, and the domain with NO uppercase. The others are the concatenation order and the
 // HMAC-MD5 key. A wrong NTOWFv2 makes every later value wrong, and a right one makes them checkable.
 
-#include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/smb/ntlm/ntlm.h"
 
 #include <unity.h>
 
@@ -143,7 +143,8 @@ void test_only_the_user_is_uppercased(void)
     uint8_t lower_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "domain", lower_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16))) !=
+                     0);
 
     // An empty domain is legal and gives its own key.
     uint8_t no_domain[16];
@@ -239,7 +240,8 @@ void test_server_challenge_is_bound_into_the_proof(void)
                      sizeof(a), NULL);
     Ntlm.v2_response(ntlm_work, owf, OTHER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO, sizeof(TARGET_INFO), b,
                      sizeof(b), NULL);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);          // the proof strings differ
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) !=
+                     0);                              // the proof strings differ
     TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68); // temp is identical: only the proof moved
 }
 
@@ -310,7 +312,8 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
                      plain_resp, sizeof(plain_resp), NULL);
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, flagged, fl, flagged_resp,
                      sizeof(flagged_resp), NULL);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain_resp), .other = (flagged_resp), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain_resp), .other = (flagged_resp), .bytes = (16))) != 0);
 
     uint8_t small[40];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), small, 35);

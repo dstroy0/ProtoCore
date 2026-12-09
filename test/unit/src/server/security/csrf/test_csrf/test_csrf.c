@@ -11,11 +11,11 @@
 // and not the round trip: a token that verified against itself would still pass every other
 // case here if the signature covered the wrong bytes, or no bytes at all.
 
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-#include "server/security/csrf/csrf.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "memoria_operor/memoria_operor.h"
+#include "server/security/csrf/csrf.h"
 
 #include <unity.h>
 
@@ -111,10 +111,12 @@ void test_the_token_shape_is_fixed(void)
     TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(n < CSRF_TOKEN_BUF);
 
-    const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+    const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX,
+                                                  .byte = (uint8_t)('.')));
     TEST_ASSERT_NOT_NULL(dot);
     TEST_ASSERT_EQUAL_UINT((unsigned)(CSRF_NONCE_BYTES * 2), (unsigned)(dot - t));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')))); // exactly one separator
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX,
+                                                 .byte = (uint8_t)('.')))); // exactly one separator
 
     // both halves are lowercase hex
     for (int i = 0; i < n; i++)
@@ -155,7 +157,8 @@ void test_successive_tokens_differ(void)
     CsrfV.issue_args.cap = sizeof(b);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0);
     CsrfV.verify_args.token = a;
     Csrf.verify(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.valid);
@@ -245,7 +248,8 @@ void test_a_token_is_bound_to_its_secret(void)
     TEST_ASSERT_EQUAL_STRING_LEN(t, u, CSRF_NONCE_BYTES * 2); // same nonce
     CsrfV.verify_args.token = u;
     Csrf.verify(protocore_csrf_span());
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (t), .other = (u), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0); // different signature
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (t), .other = (u), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0); // different signature
     TEST_ASSERT_TRUE(CsrfV.valid);
 }
 
@@ -293,7 +297,8 @@ void test_the_secret_is_capped_at_thirty_two_octets(void)
     CsrfV.issue_args.cap = sizeof(c);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (c), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (c), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0);
 }
 
 // With no secret installed, issue and verify both fail closed and not signing with zeros.
@@ -335,7 +340,8 @@ void test_reset_restarts_the_counter(void)
     CsrfV.issue_args.cap = sizeof(again);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
-    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (again), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) != 0);
+    TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (again), .cap = MMGR_CARCER_MAX,
+                                  .ci = EMBED_FALSE)) != 0);
 
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = SECRET;

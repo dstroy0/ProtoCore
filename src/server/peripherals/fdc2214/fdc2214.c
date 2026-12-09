@@ -11,8 +11,7 @@
 #if PROTOCORE_ENABLE_FDC2214
 
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_FDC2214 needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_FDC2214 needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
@@ -36,7 +35,7 @@ typedef struct
 static Fdc2214OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(fdc2214_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+PROTOCORE_POOL_STORAGE(fdc2214_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
 LocusCarcerum(fdc2214_span_site, MMGR_MINIMUM_SECURITY(fdc2214_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

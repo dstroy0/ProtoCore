@@ -26,7 +26,7 @@ builds the object with `snprintf`, into a fixed buffer:
 ```cpp
 snprintf(response_buf, sizeof(response_buf),
          "{\"free_heap\":%u,\"uptime_ms\":%lu,\"reset_reason\":\"%s\",\"wifi_rssi\":%d, ...}",
-         ESP.getFreeHeap(), millis(), get_reset_reason_string(esp_reset_reason()), Physical.wifi->rssi(), ...);
+         ESP.getFreeHeap(), millis(), get_reset_reason_string(esp_reset_reason()), protocore_physical_rssi(), ...);
 ```
 
 `get_reset_reason_string()` turns the ESP-IDF `enum` of the reset reason into a clear string. That is
@@ -36,13 +36,13 @@ useful to find why the device did its last reboot (`panic`, brownout, watchdog, 
 it from a token field). Else it returns `401`:
 
 ```cpp
-const char *token = http_get_header(req, "X-Admin-Token");
+const char *token = HttpParser.get_header(protocore_http_parser_span(), req, "X-Admin-Token");
 return (token && strcmp(token, ADMIN_TOKEN) == 0);
 ```
 
 **A clean reboot, after a delay.** This is the important method. Do not call `ESP.restart()` in the
 handler, or the HTTP response never goes out. In its place, the handler answers `200` and sets a flag.
-Then `loop()` does the reboot ~1 s later, after lwIP sends all of the response:
+Then `loop()` does the reboot ~1 s later, after the stack sends all of the response:
 
 ```cpp
 // in the handler:
@@ -85,7 +85,7 @@ The complete sketch ([`Sysadmin.ino`](Sysadmin.ino)), the same as the file:
  *   2. Responsive CSS-grid styling with dark-mode aesthetics.
  *   3. A hardware-stats endpoint (/api/sysinfo): heap, CPU, WiFi RSSI, etc.
  *   4. A clean reboot sequence: respond to the client first, then restart in
- *      loop() after a 1 s delay so lwIP buffers flush cleanly.
+ *      loop() after a 1 s delay so the transmit buffers flush cleanly.
  *   5. Restricting admin APIs with a custom header check (X-Admin-Token).
  *
  * To run this example:
@@ -94,6 +94,9 @@ The complete sketch ([`Sysadmin.ino`](Sysadmin.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -350,7 +353,7 @@ const char *get_reset_reason_string(esp_reset_reason_t reason)
 bool verify_admin_privileges(const HttpReq *req)
 {
     const char *token = HttpParser.get_header(protocore_http_parser_span(), req, "X-Admin-Token");
-    return (token && strcmp(token, ADMIN_TOKEN) == 0);
+    return (token && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX, .other = (ADMIN_TOKEN), .ci = EMBED_FALSE)) == 0);
 }
 
 // --- HttpRoute Handlers ---
@@ -374,29 +377,12 @@ void handle_get_sysinfo(uint8_t slot_id, HttpReq *req)
     PhysicalV.read.text = ssid;
     PhysicalV.read.cap = sizeof(ssid);
     Physical.wifi_ssid(protocore_physical_span());
-    uint32_t ip = protocore_physical_egress_ipv4();
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char ip_str[16];
-    snprintf(ip_str, sizeof(ip_str), "%u.%u.%u.%u", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip_str), .cap = (size_t)(sizeof(ip_str)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     char response_buf[384];
-    snprintf(response_buf, sizeof(response_buf),
-             "{"
-             "\"free_heap\":%u,"
-             "\"min_free_heap\":%u,"
-             "\"max_alloc_heap\":%u,"
-             "\"uptime_ms\":%lu,"
-             "\"reset_reason\":\"%s\","
-             "\"chip_revision\":%d,"
-             "\"cpu_freq_mhz\":%d,"
-             "\"wifi_rssi\":%d,"
-             "\"wifi_ssid\":\"%s\","
-             "\"wifi_channel\":%d,"
-             "\"ip_address\":\"%s\""
-             "}",
-             ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), millis(),
-             get_reset_reason_string(esp_reset_reason()), ESP.getChipRevision(), ESP.getCpuFreqMHz(), protocore_physical_rssi(),
-             ssid, protocore_physical_channel(), ip_str);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"free_heap\":") - 1u), "{\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"min_free_heap\":") - 1u), ",\"min_free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"max_alloc_heap\":") - 1u), ",\"max_alloc_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"uptime_ms\":") - 1u), ",\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"reset_reason\":\"") - 1u), ",\"reset_reason\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"chip_revision\":") - 1u), "\",\"chip_revision\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"cpu_freq_mhz\":") - 1u), ",\"cpu_freq_mhz\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_rssi\":") - 1u), ",\"wifi_rssi\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"wifi_ssid\":\"") - 1u), ",\"wifi_ssid\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"wifi_channel\":") - 1u), "\",\"wifi_channel\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"ip_address\":\"") - 1u), ",\"ip_address\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMinFreeHeap())), MMGR_VU64((uint64_t)(ESP.getMaxAllocHeap())), MMGR_VU64((uint64_t)(millis())), MMGR_VSTR((const char *)(get_reset_reason_string(esp_reset_reason()))), MMGR_VI64((int64_t)(ESP.getChipRevision())), MMGR_VI64((int64_t)(ESP.getCpuFreqMHz())), MMGR_VI64((int64_t)(protocore_physical_rssi())), MMGR_VSTR((const char *)(ssid)), MMGR_VI64((int64_t)(protocore_physical_channel())), MMGR_VSTR((const char *)(ip_str))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 11u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -432,9 +418,9 @@ void setup()
         Serial.print(".");
     }
     Serial.println("\nWiFi Online!");
-    uint32_t ip = protocore_physical_egress_ipv4();
-    Serial.printf("Access the dashboard via: http://%u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("Access the dashboard via: http://%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3]);
 
     set_cors("*");
 

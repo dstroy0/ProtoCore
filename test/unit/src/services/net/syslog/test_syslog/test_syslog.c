@@ -1,11 +1,11 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/syslog/syslog.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -145,7 +145,8 @@ void test_init_and_log_captured()
     Syslog.log(protocore_syslog_span());
     TEST_ASSERT_TRUE(SyslogV.ok);
     const char *expect = "<134>1 - host1 myapp - - - hello";
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX), udp_cap_len());
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX),
+                           udp_cap_len());
     TEST_ASSERT_EQUAL_MEMORY(expect, udp_cap(), udp_cap_len());
 }
 
@@ -216,7 +217,9 @@ void test_init_truncates_long_fields()
     Syslog.log(protocore_syslog_span());
     TEST_ASSERT_TRUE(SyslogV.ok);
     const char *sent = (const char *)udp_cap();
-    const char *host = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent), .cap = MMGR_CARCER_MAX, .other = ("1 - "), .other_cap = MMGR_CARCER_MAX)) + 4;
+    const char *host = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent), .cap = MMGR_CARCER_MAX,
+                                                   .other = ("1 - "), .other_cap = MMGR_CARCER_MAX)) +
+                       4;
     size_t hcount = 0;
     while (host[hcount] == 'H')
     {

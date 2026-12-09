@@ -11,6 +11,6 @@ protocore_add_module(network_drivers/transport/udp/server
     mmgr
     network_drivers/transport/diffserv
     network_drivers/transport/net_addr
-    vendor/idemip
+    ports/idemip
     network_drivers/transport/udp/common
 )

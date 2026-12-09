@@ -5,7 +5,7 @@
  * @file http_parser.c
  * @brief Standalone HTTP/1.1 request parser - implementation.
  *
- * No dependency on transport, session, or lwIP. Consumes one byte at a
+ * No dependency on transport or session. Consumes one byte at a
  * time through http_parser_feed(). The presentation layer pulls the bytes
  * out of its transport buffer.
  */
@@ -20,7 +20,7 @@
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"              // validate a recovered proxy client IP (v4/v6)
 
-HttpReq http_pool[CONN_POOL_SLOTS];
+HttpReq http_pool[CONN_POOL_SLOTS] PROTOCORE_POOL_PLACEMENT;
 
 // Streaming-body hooks (OTA / file upload), owned by one instance (internal linkage). Null unless the application
 // installs them. One named owner, which other TUs cannot get to. The `http_pool[]` request table is the shared cross-TU
@@ -66,7 +66,7 @@ typedef struct
 static HttpParserOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_parser_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_PARSER_BORROW));
+PROTOCORE_POOL_STORAGE(http_parser_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_PARSER_BORROW));
 LocusCarcerum(http_parser_span_site, MMGR_MINIMUM_SECURITY(http_parser_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -215,7 +215,7 @@ static void parse_query_params(HttpReq *req)
 
 void protocore_http_parser_reset(const uint8_t *work, HttpReq *req)
 {
-
+    (void)work;
     uint8_t id = req->slot_id;
 
 #if PROTOCORE_ENABLE_STREAM_BODY
@@ -233,8 +233,182 @@ void protocore_http_parser_reset(const uint8_t *work, HttpReq *req)
     req->_version_hash = PROTOCORE_FNV_OFFSET; // seed the FNV-1a accumulator
 }
 
+// Stores one byte of a header name. The scratch key always takes it, and the header entry takes it while one is free.
+// The parser caps an over-long key with no error, because that is a capacity limit, and not an error. A truncated key
+// cannot match the short Host/Content-Length names. Thus long but valid header names (CORS,
+// Sec-WebSocket-Extensions, ...) continue to work. The value path does the same.
+static inline void header_key_store(HttpReq *p, char c)
+{
+    const uint8_t h = p->header_count;
+    if (p->current_token_idx >= MAX_KEY_LEN - 1)
+    {
+        return;
+    }
+    p->cur_key[p->current_token_idx] = c;
+    if (h < MAX_HEADERS)
+    {
+        p->headers[h].key[p->current_token_idx] = c;
+    }
+    p->current_token_idx++;
+}
+
+// Stores one byte of a header value. The scratch value always takes it, and the header entry takes it while one is
+// free. The parser truncates an over-long value with no error. That is a capacity limit, and not an error.
+static inline void header_val_store(HttpReq *p, char c)
+{
+#if PROTOCORE_CAPTURE_AUTH_HEADER
+    // Capture the full Authorization value (Digest / JWT) past MAX_VAL_LEN.
+    if (p->cur_is_auth && p->auth_idx < PROTOCORE_AUTH_HDR_CAP - 1)
+    {
+        p->authorization[p->auth_idx++] = c;
+    }
+#endif
+    if (p->current_token_idx >= MAX_VAL_LEN - 1)
+    {
+        return;
+    }
+    const uint8_t h = p->header_count;
+    p->cur_val[p->current_token_idx] = c;
+    if (h < MAX_HEADERS)
+    {
+        p->headers[h].val[p->current_token_idx] = c;
+    }
+    p->current_token_idx++;
+}
+
+// The most digits of a Content-Length that the parser reads. A longer run is past each body that this server takes,
+// a streamed upload to flash included.
+#define HTTP_LENGTH_DIGITS 9u
+static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
+
+// Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
+// or a run of more than HTTP_LENGTH_DIGITS digits.
+static inline embed_bool content_length_read(const char *text, size_t *value)
+{
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = "0123456789");
+    // to_ulong wraps on a run that does not fit its word. Thus the read refuses a run past HTTP_LENGTH_DIGITS before
+    // it converts, and a length past a 32-bit word never wraps to a short body.
+    if (len == 0u || digits != len || len > HTTP_LENGTH_DIGITS)
+    {
+        *value = 0u;
+        return EMBED_FALSE;
+    }
+    // Explicit cast puts the word, which holds a count of bytes, into the size_t of the request
+    *value = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
+    return EMBED_TRUE;
+}
+
+// Ends one header line at its CR. It terminates the scratch value, counts Host, checks Content-Length and refuses
+// Transfer-Encoding. It sets the next state: PARSE_EXPECT_LF, or PARSE_ERROR on a framing error.
+static inline void header_line_end(HttpReq *p)
+{
+    const uint8_t h = p->header_count;
+
+    // Terminate the scratch value. Thus detection sees a clean C string. RFC 9112 sec 5.1: `field-line =
+    // field-name ":" OWS field-value OWS`. The value does not include the OWS after the last non-whitespace
+    // octet. The code before this drops the OWS at the start.
+    size_t vlen = p->current_token_idx < MAX_VAL_LEN ? p->current_token_idx : MAX_VAL_LEN - 1;
+    while (vlen > 0 && (p->cur_val[vlen - 1] == ' ' || p->cur_val[vlen - 1] == '\t'))
+    {
+        vlen--;
+    }
+    p->cur_val[vlen] = '\0';
+    if (h < MAX_HEADERS)
+    {
+        p->headers[h].val[vlen] = '\0';
+    }
+#if PROTOCORE_CAPTURE_AUTH_HEADER
+    if (p->cur_is_auth)
+    {
+        while (p->auth_idx > 0 &&
+               (p->authorization[p->auth_idx - 1] == ' ' || p->authorization[p->auth_idx - 1] == '\t'))
+        {
+            p->auth_idx--;
+        }
+        p->authorization[p->auth_idx] = '\0';
+        p->cur_is_auth = EMBED_FALSE;
+    }
+#endif
+
+    // Host / Content-Length detection works off the scratch copies. Thus
+    // it is correct even for headers past MAX_HEADERS (RFC 7230 sec 5.4,
+    // sec 3.3.2).
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Host", .cap = MAX_KEY_LEN,
+                   .ci = EMBED_TRUE))
+    {
+        p->host_count++;
+    }
+
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Content-Length", .cap = MAX_KEY_LEN,
+                   .ci = EMBED_TRUE))
+    {
+        size_t cl = 0;
+        const embed_bool valid = content_length_read(p->cur_val, &cl);
+        // A non-numeric value, or a second Content-Length whose value
+        // disagrees with the first, is a fatal framing error (request
+        // smuggling vector) -> 400.
+        if (!valid || (p->content_length_count > 0 && cl != p->content_length))
+        {
+            p->parse_state = PARSE_ERROR;
+            return;
+        }
+        p->content_length = cl;
+        p->content_length_count++;
+    }
+
+    // RFC 9112 sec 6.1/sec 6.3: this server does not decode chunked request bodies. A Transfer-Encoding with
+    // Content-Length, or in its place, is a request smuggle vector. If not refused, the chunked octets stay in
+    // the buffer, and the parser reads them as the next request. Reject each request with Transfer-Encoding
+    // (fail closed).
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Transfer-Encoding", .cap = MAX_KEY_LEN,
+                   .ci = EMBED_TRUE))
+    {
+        p->parse_state = PARSE_ERROR;
+        return;
+    }
+
+    if (h < MAX_HEADERS)
+    {
+        p->header_count++;
+    }
+
+    p->parse_state = PARSE_EXPECT_LF;
+    p->current_token_idx = 0;
+}
+
+#if PROTOCORE_ENABLE_STREAM_BODY
+// Takes one byte of a streamed body. It reuses body[] as a flush buffer: it fills it, then hands whole chunks to the
+// sink. The total has no BODY_BUF_SIZE cap, since the body never lives in RAM all at once.
+static inline void body_stream_byte(const uint8_t *work, HttpReq *p, uint8_t byte)
+{
+    p->body[p->body_len++] = byte;
+    if (p->body_len == BODY_BUF_SIZE && HTTP_PARSER_CTX(work)->stream_data)
+    {
+        HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len);
+    }
+    if (p->body_len == BODY_BUF_SIZE)
+    {
+        p->body_len = 0;
+    }
+    p->body_bytes_read++;
+    if (p->body_bytes_read < p->content_length)
+    {
+        return;
+    }
+    if (p->body_len && HTTP_PARSER_CTX(work)->stream_data)
+    {
+        HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len); // flush the tail
+    }
+    p->body_len = 0;
+    p->body[0] = '\0';
+    p->parse_state = PARSE_COMPLETE;
+}
+#endif
+
 void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
 {
+    (void)work;
     HttpReq *p = req;
 
     // Terminal states (PARSE_COMPLETE / PARSE_ERROR / PARSE_ENTITY_TOO_LARGE / PARSE_URI_TOO_LONG) have no case
@@ -381,21 +555,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         }
         else
         {
-            uint8_t h = p->header_count;
-            if (p->current_token_idx < MAX_KEY_LEN - 1)
-            {
-                // Always capture into the scratch key. Also store into the header entry when one is still available.
-                p->cur_key[p->current_token_idx] = c;
-                if (h < MAX_HEADERS)
-                {
-                    p->headers[h].key[p->current_token_idx] = c;
-                }
-                p->current_token_idx++;
-            }
-            // The parser caps an over-long key with no error, because that is a capacity limit, and not an error. The
-            // scratch/stored key is already full, and the parser ignores the rest. A truncated key cannot match the
-            // short Host/Content-Length names. The request does not fail, and thus long but valid header names (CORS,
-            // Sec-WebSocket-Extensions, ...) continue to work. Mirrors the value path.
+            header_key_store(p, c);
         }
         break;
 
@@ -407,88 +567,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         }
         if (c == '\r')
         {
-            uint8_t h = p->header_count;
-
-            // Terminate the scratch value. Thus detection sees a clean C string. RFC 9112 §5.1: `field-line =
-            // field-name ":" OWS field-value OWS`. The value does not include the OWS after the last non-whitespace
-            // octet. The code above drops the OWS at the start.
-            size_t vlen = p->current_token_idx < MAX_VAL_LEN ? p->current_token_idx : MAX_VAL_LEN - 1;
-            while (vlen > 0 && (p->cur_val[vlen - 1] == ' ' || p->cur_val[vlen - 1] == '\t'))
-            {
-                vlen--;
-            }
-            p->cur_val[vlen] = '\0';
-            if (h < MAX_HEADERS)
-            {
-                p->headers[h].val[vlen] = '\0';
-            }
-#if PROTOCORE_CAPTURE_AUTH_HEADER
-            if (p->cur_is_auth)
-            {
-                while (p->auth_idx > 0 &&
-                       (p->authorization[p->auth_idx - 1] == ' ' || p->authorization[p->auth_idx - 1] == '\t'))
-                {
-                    p->auth_idx--;
-                }
-                p->authorization[p->auth_idx] = '\0';
-                p->cur_is_auth = EMBED_FALSE;
-            }
-#endif
-
-            // Host / Content-Length detection works off the scratch copies. Thus
-            // it is correct even for headers past MAX_HEADERS (RFC 7230 §5.4,
-            // §3.3.2).
-            if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Host", .cap = MAX_KEY_LEN,
-                           .ci = EMBED_TRUE))
-            {
-                p->host_count++;
-            }
-
-            if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Content-Length", .cap = MAX_KEY_LEN,
-                           .ci = EMBED_TRUE))
-            {
-                // RFC 7230 §3.3.2: Content-Length = 1*DIGIT.
-                size_t cl = 0;
-                embed_bool valid = (p->cur_val[0] != '\0');
-                for (const char *q = p->cur_val; *q; q++)
-                {
-                    if (*q < '0' || *q > '9')
-                    {
-                        valid = EMBED_FALSE;
-                        break;
-                    }
-                    cl = cl * 10 + (size_t)(*q - '0');
-                }
-                // A non-numeric value, or a second Content-Length whose value
-                // disagrees with the first, is a fatal framing error (request
-                // smuggling vector) → 400.
-                if (!valid || (p->content_length_count > 0 && cl != p->content_length))
-                {
-                    p->parse_state = PARSE_ERROR;
-                    break;
-                }
-                p->content_length = cl;
-                p->content_length_count++;
-            }
-
-            // RFC 9112 §6.1/§6.3: this server does not decode chunked request bodies. A Transfer-Encoding with
-            // Content-Length, or in its place, is a request smuggle vector. If not refused, the chunked octets stay in
-            // the buffer, and the parser reads them as the next request. Reject each request with Transfer-Encoding
-            // (fail closed).
-            if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Transfer-Encoding",
-                           .cap = MAX_KEY_LEN, .ci = EMBED_TRUE))
-            {
-                p->parse_state = PARSE_ERROR;
-                break;
-            }
-
-            if (h < MAX_HEADERS)
-            {
-                p->header_count++;
-            }
-
-            p->parse_state = PARSE_EXPECT_LF;
-            p->current_token_idx = 0;
+            header_line_end(p);
         }
         else if (!is_field_value_char(byte))
         {
@@ -497,25 +576,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         }
         else
         {
-#if PROTOCORE_CAPTURE_AUTH_HEADER
-            // Capture the full Authorization value (Digest / JWT) past MAX_VAL_LEN.
-            if (p->cur_is_auth && p->auth_idx < PROTOCORE_AUTH_HDR_CAP - 1)
-            {
-                p->authorization[p->auth_idx++] = c;
-            }
-#endif
-            if (p->current_token_idx < MAX_VAL_LEN - 1)
-            {
-                // Always capture into the scratch value. Also store into the header entry when one is still available.
-                uint8_t h = p->header_count;
-                p->cur_val[p->current_token_idx] = c;
-                if (h < MAX_HEADERS)
-                {
-                    p->headers[h].val[p->current_token_idx] = c;
-                }
-                p->current_token_idx++;
-            }
-            // Truncate the scratch/stored value with no error. That is a capacity limit, and not an error.
+            header_val_store(p, c);
         }
         break;
 
@@ -579,29 +640,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
 #if PROTOCORE_ENABLE_STREAM_BODY
         if (p->body_streaming)
         {
-            // Reuse body[] as a flush buffer: fill it, then hand whole chunks to
-            // the sink. No BODY_BUF_SIZE cap on the total - the body never lives
-            // in RAM all at once.
-            p->body[p->body_len++] = byte;
-            if (p->body_len == BODY_BUF_SIZE)
-            {
-                if (HTTP_PARSER_CTX(work)->stream_data)
-                {
-                    HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len);
-                }
-                p->body_len = 0;
-            }
-            p->body_bytes_read++;
-            if (p->body_bytes_read >= p->content_length)
-            {
-                if (p->body_len && HTTP_PARSER_CTX(work)->stream_data)
-                {
-                    HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len); // flush the tail
-                }
-                p->body_len = 0;
-                p->body[0] = '\0';
-                p->parse_state = PARSE_COMPLETE;
-            }
+            body_stream_byte(work, p, byte);
             break;
         }
 #endif
@@ -663,7 +702,8 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
                                    .cap = MAX_VAL_LEN); // a matchable cookie-name span cannot exceed a header value
 
     size_t at = 0;
-    for (size_t g = 0; g < clen && at < clen; ++g) // each pair consumes at least its ';'. Thus clen bounds the trips
+    size_t g = 0;
+    while (g < clen && at < clen) // each pair consumes at least its ';'. Thus clen bounds the trips
     {
         const char *semi = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + at, .cap = clen - at, .other = ";",
                                       .other_cap = sizeof(";"), .ci = EMBED_FALSE);
@@ -677,34 +717,34 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
 
         const char *eqp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + a, .cap = stop - a, .other = "=",
                                      .other_cap = sizeof("="), .ci = EMBED_FALSE);
-        if (eqp)
+        const size_t eq = eqp ? (size_t)(eqp - c) : stop;
+        const embed_bool named = eqp && eq - a == nlen &&
+                                 EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = c + a, .other = name, .cap = nlen,
+                                            .ci = EMBED_FALSE) == nlen;
+        if (named)
         {
-            const size_t eq = (size_t)(eqp - c);
-            if (eq - a == nlen && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = c + a, .other = name, .cap = nlen,
-                                             .ci = EMBED_FALSE) == nlen)
+            size_t v = eq + 1u;
+            size_t end = stop;
+            while (end > v && (c[end - 1] == ' ' || c[end - 1] == '\t')) // OWS at the end
             {
-                size_t v = eq + 1u;
-                size_t end = stop;
-                while (end > v && (c[end - 1] == ' ' || c[end - 1] == '\t')) // OWS at the end
-                {
-                    end--;
-                }
-                size_t vlen = end - v;
-                if (vlen >= 2u && c[v] == '"' && c[end - 1u] == '"') // a DQUOTE-wrapped cookie-value
-                {
-                    v++;
-                    vlen -= 2u;
-                }
-                if (vlen >= out_size)
-                {
-                    vlen = out_size - 1u;
-                }
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = c + v, .bytes = vlen);
-                out[vlen] = '\0';
-                return EMBED_TRUE;
+                end--;
             }
+            size_t vlen = end - v;
+            if (vlen >= 2u && c[v] == '"' && c[end - 1u] == '"') // a DQUOTE-wrapped cookie-value
+            {
+                v++;
+                vlen -= 2u;
+            }
+            if (vlen >= out_size)
+            {
+                vlen = out_size - 1u;
+            }
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = c + v, .bytes = vlen);
+            out[vlen] = '\0';
+            return EMBED_TRUE;
         }
         at = stop + 1u;
+        ++g;
     }
     return EMBED_FALSE;
 }
@@ -766,26 +806,12 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
     {
         // A single colon means "IPv4:port" (the address is up to the colon). Two or more colons mean a bare IPv6
         // literal. The code keeps it whole, and removes no port.
-        int colons = 0;
-        for (size_t i = 0; i < n; i++)
-        {
-            if (s[i] == ':')
-            {
-                colons++;
-            }
-        }
-        size_t take = n;
-        if (colons <= 1)
-        {
-            for (size_t i = 0; i < n; i++)
-            {
-                if (s[i] == ':')
-                {
-                    take = i;
-                    break;
-                }
-            }
-        }
+        const char *first_colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = n, .val = ':');
+        const char *second_colon =
+            first_colon ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = first_colon + 1,
+                                                   .bytes = n - (size_t)(first_colon + 1 - s), .val = ':')
+                        : NULL;
+        const size_t take = (first_colon && !second_colon) ? (size_t)(first_colon - s) : n;
         if (take == 0 || take + 1 > sizeof(tok))
         {
             return EMBED_FALSE;
@@ -816,7 +842,8 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
 static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
 {
     size_t at = i + 1u;
-    for (size_t g = 0; g < n && at < n; ++g)
+    size_t g = 0;
+    while (g < n && at < n)
     {
         const char *dq = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = "\"",
                                     .other_cap = sizeof("\""), .ci = EMBED_FALSE);
@@ -833,6 +860,7 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
             return (size_t)(dq - s) + 1u;
         }
         at = (size_t)(bs - s) + 2u;
+        ++g;
     }
     return n;
 }
@@ -842,7 +870,8 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
 static size_t fwd_split(const char *s, size_t n, const char *stop)
 {
     size_t at = 0;
-    for (size_t g = 0; g < n && at < n; ++g)
+    size_t g = 0;
+    while (g < n && at < n)
     {
         const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = stop,
                                      .other_cap = 2u, .ci = EMBED_FALSE);
@@ -859,6 +888,7 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
             return (size_t)(hit - s);
         }
         at = fwd_skip_quoted(s, n, (size_t)(dq - s));
+        ++g;
     }
     return n;
 }
@@ -870,7 +900,8 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
 static const char *fwd_param(const char *el, size_t n, const char *name, size_t nlen, size_t *vlen)
 {
     size_t at = 0;
-    for (size_t g = 0; g < n && at < n; ++g)
+    size_t g = 0;
+    while (g < n && at < n)
     {
         const size_t stop = at + fwd_split(el + at, n - at, ";");
         const size_t eq = at + fwd_split(el + at, stop - at, "=");
@@ -882,6 +913,7 @@ static const char *fwd_param(const char *el, size_t n, const char *name, size_t 
             return el + eq + 1u;
         }
         at = stop + 1u;
+        ++g;
     }
     return NULL;
 }

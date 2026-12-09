@@ -195,7 +195,8 @@ static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
             HmacSha256.mac(g_work, key, klen, msg, mlen, got);
         }
         size_t cmp = (size_t)v->tag_bits / 8;
-        embed_bool match = (wlen == cmp) && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got), .other = (want), .bytes = (cmp))) == 0;
+        embed_bool match = (wlen == cmp) &&
+                           ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got), .other = (want), .bytes = (cmp))) == 0;
         if (v->valid)
         {
             TEST_ASSERT_TRUE_MESSAGE(match, v->tag);
@@ -456,7 +457,8 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
     // The key the caller handed in appears nowhere in the context, in any 16-byte alignment.
     for (size_t i = 0; i + sizeof(KEY) <= PROTOCORE_AES128GCM_BORROW; i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&g_gcm_ws[i]), .other = (KEY), .bytes = (sizeof(KEY)))) == 0,
+        TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&g_gcm_ws[i]), .other = (KEY),
+                                                   .bytes = (sizeof(KEY)))) == 0,
                                   "the raw key is still resident after a wipe");
     }
 
@@ -471,8 +473,9 @@ void test_a_wiped_gcm_context_keeps_no_key_material(void)
     Aes128GcmV.seal_args.ct_out = ct2;
     Aes128GcmV.seal_args.tag_out = tag2;
     Aes128Gcm.seal(g_gcm_ws);
-    TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (sizeof(tag)))) == 0,
-                              "the wiped context still authenticates under the old key");
+    TEST_ASSERT_FALSE_MESSAGE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (sizeof(tag)))) == 0,
+        "the wiped context still authenticates under the old key");
 }
 
 // The tables are the point of this suite: an empty one would make every case above pass while

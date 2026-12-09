@@ -5,9 +5,8 @@
  * @file hpack.c
  * @brief HPACK (RFC 7541) - implementation. See hpack.h.
  *
- * The static table, the Huffman code (Appendix B), and the canonical Huffman decode tables are
- * generated verbatim from RFC 7541 (see docs / the generator in the repo history). Header names
- * and values never touch the heap; the dynamic table is a fixed byte ring with FIFO eviction.
+ * The static table is RFC 7541 Appendix A verbatim. The Huffman code of Appendix B is in hpack_prim.
+ * Header names and values do not touch the heap. The dynamic table is a fixed byte ring with FIFO eviction.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -138,19 +137,27 @@ static const char *const STATIC[62][2] = {
 
 // --- Dynamic table byte-ring helpers ---------------------------------------------------------
 
+// A run of bytes can pass the end of the ring. Thus a copy is two runs at most: the bytes up to the end of the ring,
+// and the rest from its start. Each caller gives a pos below HPACK_BYTES and a run that the ring holds.
 static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, size_t n)
 {
-    for (size_t i = 0; i < n; i++)
+    size_t head = HPACK_BYTES - (size_t)pos;
+    if (head > n)
     {
-        t->ring[(pos + i) % HPACK_BYTES] = src[i];
+        head = n;
     }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring + pos, .src = src, .bytes = head);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring, .src = src + head, .bytes = n - head);
 }
 static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, size_t n)
 {
-    for (size_t i = 0; i < n; i++)
+    size_t head = HPACK_BYTES - (size_t)pos;
+    if (head > n)
     {
-        dst[i] = t->ring[(pos + i) % HPACK_BYTES];
+        head = n;
     }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = t->ring + pos, .bytes = head);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst + head, .src = t->ring, .bytes = n - head);
 }
 
 // Descriptor for the k-th newest live entry (k = 1 is newest); null if out of range.
@@ -166,13 +173,9 @@ static const HpackEntry *dyn_entry(const HpackDynTable *t, uint32_t k)
     return &t->ent[di];
 }
 
-// Unreachable: both call sites below only invoke this inside a `while (... && t->ecount > 0)` loop.
+// Each caller runs this only in a loop that holds while the table has an entry.
 static void dyn_evict_oldest(HpackDynTable *t)
 {
-    if (t->ecount == 0)
-    {
-        return;
-    }
     uint16_t oi = (uint16_t)((t->ehead + HPACK_ENTS - t->ecount) % HPACK_ENTS);
     const HpackEntry *e = &t->ent[oi];
     uint16_t bytes = (uint16_t)(e->name_len + e->val_len);
@@ -182,12 +185,9 @@ static void dyn_evict_oldest(HpackDynTable *t)
     t->ecount--;
 }
 
+// The caller refuses a maximum past HPACK_BYTES as a decoding error (RFC 7541 sec 6.3). Thus new_max is in bounds.
 static void dyn_set_max(HpackDynTable *t, uint32_t new_max)
 {
-    if (new_max > HPACK_BYTES)
-    {
-        new_max = HPACK_BYTES; // never exceed our advertised storage
-    }
     t->max_size = new_max;
     // ecount>0 is dead here: ecount==0 implies used==0 (dyn_insert/dyn_evict_oldest keep that
     // invariant). Thus used>max_size can't be true while ecount==0.
@@ -339,15 +339,19 @@ static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const ui
 static void hpack_dyn_init_run(HpackDynTable *t, uint32_t max_bytes)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = sizeof(*t));
-    t->max_size = max_bytes ? max_bytes : (uint32_t)HPACK_BYTES;
+    t->max_size = (uint32_t)HPACK_BYTES; // a maximum of zero takes the storage of the table
+    if (max_bytes != 0u)
+    {
+        t->max_size = max_bytes;
+    }
     if (t->max_size > HPACK_BYTES)
     {
         t->max_size = HPACK_BYTES;
     }
 }
 
-static embed_bool hpack_decode_run(uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len, char *scratch,
-                                   size_t scratch_cap, HpackEmitFn emit, void *ctx)
+static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len,
+                                   char *scratch, size_t scratch_cap, HpackEmitFn emit, void *ctx)
 {
     size_t pos = 0;
     while (pos < len)
@@ -473,9 +477,8 @@ void protocore_hpack_decode(uint8_t *work)
                                  HpackV.decode_args.ctx);
 }
 
-void protocore_hpack_encode_header(uint8_t *work)
+void protocore_hpack_encode_header(const uint8_t *work)
 {
-    (void)work;
     HpackV.n =
         hpack_encode_header_run(work, HpackV.encode_args.out, HpackV.encode_args.cap, HpackV.encode_args.name,
                                 HpackV.encode_args.name_len, HpackV.encode_args.value, HpackV.encode_args.value_len);

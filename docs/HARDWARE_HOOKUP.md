@@ -19,8 +19,8 @@ change with the microcontroller that you bought. RS-485 is RS-485, and a twisted
 A link with no common ground fails on each board. That material applies on all boards.
 
 The **specific** parts are for the ESP32: the toolchain commands, `LED_BUILTIN`, the TWAI controller and
-ESP-NOW. The reason is that the ESP32 is the silicon that this library runs on now. They are specific on
-purpose. The words "the UART peripheral of your board" teach a new user nothing.
+ESP-NOW. The reason is that the ESP32 is the silicon that this library runs on now. Thus these parts name
+the ESP32. The words "the UART peripheral of your board" teach a new user nothing.
 
 A guide for the first steps that hides hardware that the library does not support yet would be worse,
 and not more portable. When a second architecture comes (see [ROADMAP.md](ROADMAP.md)), the parts for a
@@ -394,7 +394,7 @@ a frame, then hand it to the codec.
   from **1 to 247** (0 is a broadcast with no reply).
 - **Codec:** `protocore_modbus_rtu_process_adu()` checks the CRC-16 and the unit address, and gives the
   frame to the PDU layer, which a host test covers. The code drops a bad CRC, or an address that does not
-  match, with no reply. That is exactly what the specification requires. See
+  match, with no reply. The specification requires this. See
   `src/services/fieldbus/modbus/modbus/modbus.h`.
 
 ### DF1 (Allen-Bradley)
@@ -581,8 +581,8 @@ generator sets. The connections are the same as above (a transceiver and the end
 the PGN, the source and the destination. It also puts together messages of more than one packet:
 
 - Read a received frame: `protocore_j1939_decode_id(frame.id, &id)` gives you the PGN, the source and the
-  destination. The 8 data bytes are the signals (SPNs) of the parameter group. You scale them as the PGN
-  definition says.
+  destination. The 8 data bytes are the signals (SPNs) of the parameter group. Scale them with the values
+  that the definition of the PGN gives.
 - Ask a device for a PGN: `protocore_j1939_build_request(&frame, my_addr, dest, pgn)`.
 - Announce your address:
   `protocore_j1939_build_address_claim(&frame, my_addr, protocore_j1939_build_name(...))`.
@@ -633,7 +633,7 @@ The codec uses the J1939 id functions, and it adds Fast Packet:
 
 - Receive: read the id with `protocore_j1939_decode_id()`. For a PGN of a single frame, read the 8 bytes
   directly. For a Fast Packet PGN, give each frame to `protocore_n2k_fastpacket_feed(&rx, &frame)` until
-  `N2K_FP_COMPLETE`. Then read `rx.buf` as the PGN definition says.
+  `N2K_FP_COMPLETE`. Then read `rx.buf` with the layout that the definition of the PGN gives.
 - Send: call `protocore_n2k_build_single()` for a short PGN. For a long one, call
   `protocore_n2k_fastpacket_build_frame()` in a loop, `protocore_n2k_fastpacket_num_frames()` times.
 
@@ -966,7 +966,7 @@ description and the specification reference of each codec, see [FEATURES.md](FEA
 
 <!-- prettier-ignore-start -->
 
-**76 modules** attach to something physical. Each one takes its connections **through the
+**75 modules** attach to something physical. Each one takes its connections **through the
 API**: an I2C address, explicit pins, or a bus structure that the caller gives. Thus the library never
 sets a pin map, and this document gives none. A pure codec has no start call at all, and you own the
 link.
@@ -976,7 +976,6 @@ link.
 | Module | Attaches via | Bring-up call | Feature flag |
 | ------ | ------------ | ------------- | ------------ |
 | `rtc` | caller-supplied link | `protocore_rtc_begin(const uint8_t *work)` | `PROTOCORE_ENABLE_RTC` |
-| `time_source` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_TIME_SOURCE` |
 
 ### Physical & Data Link (L1-L2)
 
@@ -992,6 +991,7 @@ link.
 | `pca9685` | caller-supplied link | `protocore_pca9685_begin(uint8_t *work)` | `PROTOCORE_ENABLE_PCA9685` |
 | `pn532` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_PN532` |
 | `sht3x` | caller-supplied link | `protocore_sht3x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_SHT3X` |
+| `tpm` | caller-supplied link | `protocore_tpm_begin(uint8_t *work, const TpmLink *link)` | `PROTOCORE_ENABLE_TPM` |
 | `vl53l0x` | caller-supplied link | `protocore_vl53l0x_begin(uint8_t *work)` | `PROTOCORE_ENABLE_VL53L0X` |
 | `ble_gatt` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_BLE_GATT` |
 | `cc1101` | SPI (caller-supplied bus) | `protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus *bus, const protocore_cc1101_config *cfg)` | `PROTOCORE_ENABLE_CC1101` |
@@ -999,7 +999,6 @@ link.
 | `espnow` | caller-supplied link | `protocore_espnow_begin(uint8_t *work)` | `PROTOCORE_ENABLE_ESPNOW` |
 | `lora` | SPI (caller-supplied bus) | `protocore_lora_init(const uint8_t *work, const protocore_lora_bus *bus, const protocore_lora_config *cfg)` | `PROTOCORE_ENABLE_LORA` |
 | `nrf24` | SPI (caller-supplied bus) | `protocore_nrf24_init(const uint8_t *work, const nrf_bus *bus, const nrf_config *cfg)` | `PROTOCORE_ENABLE_NRF24` |
-| `promisc` | caller-supplied link | `protocore_promisc_begin(uint8_t *work, uint8_t channel, protocore_promisc_sink_fn sink)` | `PROTOCORE_ENABLE_PROMISC` |
 | `radio_sniff` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_RADIO_SNIFF` |
 | `sigfox` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_SIGFOX` |
 | `thread` | caller-supplied link | `protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len)` | `PROTOCORE_ENABLE_THREAD` |

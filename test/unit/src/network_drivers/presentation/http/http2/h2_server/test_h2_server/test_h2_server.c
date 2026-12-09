@@ -11,9 +11,9 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
 TcpConn conn_pool[CONN_POOL_SLOTS];
@@ -110,7 +110,61 @@ typedef struct
     const char *value;
 } Hdr;
 
-static void feed_request(const Hdr *fields, size_t n)
+// One DATA frame of a request body.
+typedef struct
+{
+    uint32_t stream_id;
+    const char *data;
+    embed_bool end_stream;
+} Chunk;
+
+static void data_add(const Chunk *c)
+{
+    uint8_t df[H2_FRAME_HEADER_LEN + 512];
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (c->data), .cap = 512);
+    H2FrameV.data_args.buf = df;
+    H2FrameV.data_args.cap = sizeof df;
+    H2FrameV.data_args.stream_id = c->stream_id;
+    H2FrameV.data_args.data = (const uint8_t *)c->data;
+    H2FrameV.data_args.data_len = len;
+    H2FrameV.data_args.end_stream = c->end_stream;
+    H2Frame.build_data(NULL);
+    in_add(df, H2FrameV.n);
+}
+
+// One HEADERS frame on @p stream_id with the HPACK block of @p fields.
+static void headers_add(uint32_t stream_id, const Hdr *fields, size_t n, embed_bool end_stream)
+{
+    uint8_t block[1024];
+    size_t bo = 0;
+    for (size_t i = 0; i < n; i++)
+    {
+        bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
+               HpackV.encode_args.name = fields[i].name,
+               HpackV.encode_args.name_len =
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].name), .cap = MMGR_CARCER_MAX),
+               HpackV.encode_args.value = fields[i].value,
+               HpackV.encode_args.value_len =
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].value), .cap = MMGR_CARCER_MAX),
+               Hpack.encode_header(NULL), HpackV.n);
+    }
+    uint8_t hf[H2_FRAME_HEADER_LEN + sizeof block];
+    in_add(hf, (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+                H2FrameV.headers_args.stream_id = stream_id, H2FrameV.headers_args.block = block,
+                H2FrameV.headers_args.block_len = bo, H2FrameV.headers_args.end_stream = end_stream,
+                H2Frame.build_headers(NULL), H2FrameV.n));
+}
+
+// Send the wire that the suite built to the bridge.
+static void wire_run(void)
+{
+    H2Server.slot = 0;
+    H2Server.data(protocore_h2_server_span());
+}
+
+// The request on stream 1 over a new connection: its HEADERS block, then each DATA frame of @p chunks. With no chunks,
+// the HEADERS frame ends the stream.
+static void feed_body(const Hdr *fields, size_t n, const Chunk *chunks, size_t chunk_count)
 {
     wire_reset();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&conn_pool[0]), .val = (uint8_t)(0), .bytes = (sizeof conn_pool[0]));
@@ -118,30 +172,22 @@ static void feed_request(const Hdr *fields, size_t n)
     H2Server.open(protocore_h2_server_span());
     g_out_len = 0;
 
-    uint8_t block[1024];
-    size_t bo = 0;
-    for (size_t i = 0; i < n; i++)
-    {
-        bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
-               HpackV.encode_args.name = fields[i].name, HpackV.encode_args.name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].name), .cap = MMGR_CARCER_MAX),
-               HpackV.encode_args.value = fields[i].value, HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (fields[i].value), .cap = MMGR_CARCER_MAX),
-               Hpack.encode_header(NULL), HpackV.n);
-    }
-
     uint8_t sf[9];
     in_add(H2_PREFACE, H2_PREFACE_LEN);
     in_add(sf, (H2FrameV.build_settings_args.buf = sf, H2FrameV.build_settings_args.cap = sizeof sf,
                 H2FrameV.build_settings_args.ids = NULL, H2FrameV.build_settings_args.vals = NULL,
                 H2FrameV.build_settings_args.n = 0, H2Frame.build_settings(NULL), H2FrameV.n));
+    headers_add(1u, fields, n, chunk_count == 0u);
+    for (size_t i = 0u; i < chunk_count; i++)
+    {
+        data_add(&chunks[i]);
+    }
+    wire_run();
+}
 
-    uint8_t hf[H2_FRAME_HEADER_LEN + sizeof block];
-    in_add(hf,
-           (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-            H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = bo,
-            H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(NULL), H2FrameV.n));
-
-    H2Server.slot = 0;
-    H2Server.data(protocore_h2_server_span());
+static void feed_request(const Hdr *fields, size_t n)
+{
+    feed_body(fields, n, NULL, 0u);
 }
 
 #define BASE3 {":method", "GET"}, {":scheme", "https"}, {":path", "/"}
@@ -305,4 +351,229 @@ void test_h2s_mask_clears_between_blocks(void)
     const Hdr good[] = {BASE3};
     feed_request(good, 3);
     assert_accepted();
+}
+
+// A field that the stream does not reset, with a refusal for the worker to answer on the stream.
+static void assert_refused(ParseState state)
+{
+    TEST_ASSERT_EQUAL_INT((int)state, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_INT(0, out_count(H2_RST_STREAM, NULL));
+    TEST_ASSERT_EQUAL_UINT32(1, http_h2_stream[0]);
+}
+
+// RFC 9113 sec 8.2.1: a value with a NUL, a CR or a LF is malformed. A bare ':' is a pseudo-header with no name.
+void test_h2s_value_control_bytes_and_a_bare_colon_are_malformed(void)
+{
+    static const char *const values[] = {"a\rb", "a\nb"};
+    for (size_t i = 0u; i < sizeof values / sizeof values[0]; i++)
+    {
+        const Hdr f[] = {BASE3, {"accept", values[i]}};
+        feed_request(f, 4);
+        assert_malformed();
+    }
+    const Hdr colon[] = {BASE3, {":", "x"}};
+    feed_request(colon, 4);
+    assert_malformed();
+
+    const Hdr empty[] = {BASE3, {"accept", ""}};
+    feed_request(empty, 4);
+    assert_accepted();
+}
+
+// The HTTP/1.1 parser gives 414 for a path or a query too long for its field, and 400 for a method too long for its
+// field. The h2 bridge gives the same answers on the stream. A cut text can name another resource or method.
+void test_h2s_fields_past_their_bound_are_refused(void)
+{
+    char path[MAX_PATH_LEN + 2];
+    path[0] = '/';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path + 1, .val = 'a', .bytes = MAX_PATH_LEN);
+    path[MAX_PATH_LEN] = 0;
+    const Hdr long_path[] = {{":method", "GET"}, {":scheme", "https"}, {":path", path}};
+    feed_request(long_path, 3);
+    assert_refused(PARSE_URI_TOO_LONG);
+
+    path[MAX_PATH_LEN - 1] = 0;
+    const Hdr fit_path[] = {{":method", "GET"}, {":scheme", "https"}, {":path", path}};
+    feed_request(fit_path, 3);
+    assert_accepted();
+    TEST_ASSERT_EQUAL_UINT32(MAX_PATH_LEN - 1, (uint32_t)http_pool[0].path_idx);
+
+    char query[MAX_QUERY_LEN + 4];
+    query[0] = '/';
+    query[1] = '?';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = query + 2, .val = 'q', .bytes = MAX_QUERY_LEN);
+    query[MAX_QUERY_LEN + 2] = 0;
+    const Hdr long_query[] = {{":method", "GET"}, {":scheme", "https"}, {":path", query}};
+    feed_request(long_query, 3);
+    assert_refused(PARSE_URI_TOO_LONG);
+
+    char method[PROTOCORE_METHOD_BUF_SIZE + 1];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = method, .val = 'M', .bytes = PROTOCORE_METHOD_BUF_SIZE);
+    method[PROTOCORE_METHOD_BUF_SIZE] = 0;
+    const Hdr long_method[] = {{":method", method}, {":scheme", "https"}, {":path", "/"}};
+    feed_request(long_method, 3);
+    assert_refused(PARSE_ERROR);
+}
+
+// RFC 9113 sec 8.1.1: a Content-Length that is not 1*DIGIT, a second one, or one that does not fit 32 bits makes the
+// request malformed. The engine resets the stream, and the bridge drops the request.
+void test_h2s_bad_content_length_resets_the_stream(void)
+{
+    static const char *const bad[] = {"", "5x", "-1", "4294967297", "18446744073709551617"};
+    for (size_t i = 0u; i < sizeof bad / sizeof bad[0]; i++)
+    {
+        const Hdr f[] = {BASE3, {"content-length", bad[i]}};
+        feed_request(f, 4);
+        assert_malformed();
+    }
+    const Hdr two[] = {BASE3, {"content-length", "0"}, {"content-length", "0"}};
+    feed_request(two, 5);
+    assert_malformed();
+
+    // A request that ends with its headers has no body. Thus its Content-Length must be zero.
+    const Hdr some[] = {BASE3, {"content-length", "3"}};
+    feed_request(some, 4);
+    assert_malformed();
+
+    const Hdr zero[] = {BASE3, {"content-length", "0"}};
+    feed_request(zero, 4);
+    assert_accepted();
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].content_length);
+}
+
+// A length past BODY_BUF_SIZE gives 413, as in the HTTP/1.1 parser. A run of ten digits fits 32 bits, but is past
+// each body. The bridge reads no run that long, and to_ulong does not wrap it to a short body.
+void test_h2s_content_length_past_the_body_is_refused(void)
+{
+    static const char *const large[] = {"257", "1000000000", "4294967295"};
+    const Chunk open[] = {{1u, "", EMBED_FALSE}};
+    for (size_t i = 0u; i < sizeof large / sizeof large[0]; i++)
+    {
+        const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"content-length", large[i]}};
+        feed_body(f, 4, open, 1u);
+        assert_refused(PARSE_ENTITY_TOO_LARGE);
+    }
+}
+
+// RFC 9113 sec 8.1: the DATA frames of the stream carry the body, and END_STREAM ends it. The worker gets the request
+// only then.
+void test_h2s_body_waits_for_the_end_of_the_stream(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"content-length", "11"}};
+    const Chunk open[] = {{1u, "hello ", EMBED_FALSE}};
+    feed_body(f, 4, open, 1u);
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_UINT(6u, http_pool[0].body_len);
+
+    const Chunk whole[] = {{1u, "hello ", EMBED_FALSE}, {1u, "world", EMBED_TRUE}};
+    feed_body(f, 4, whole, 2u);
+    assert_accepted();
+    TEST_ASSERT_EQUAL_STRING("hello world", (const char *)http_pool[0].body);
+    TEST_ASSERT_EQUAL_UINT(11u, http_pool[0].body_bytes_read);
+}
+
+// The body belongs to the stream of the request. When the connection has the request of another stream, DATA on
+// stream 1 does not go into its body.
+void test_h2s_data_of_another_stream_stays_out_of_the_body(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}};
+    const Chunk open[] = {{1u, "hello ", EMBED_FALSE}};
+    feed_body(f, 3, open, 1u);
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, (int)http_pool[0].parse_state);
+
+    http_h2_stream[0] = 3u;
+    wire_reset();
+    const Chunk late = {1u, "world", EMBED_TRUE};
+    data_add(&late);
+    wire_run();
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("hello ", (const char *)http_pool[0].body);
+}
+
+// RFC 9113 sec 8.1: a trailer section ends the stream, and with it the body. The worker then gets the request.
+void test_h2s_trailer_section_ends_the_body(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"content-length", "3"}};
+    const Chunk open[] = {{1u, "abc", EMBED_FALSE}};
+    feed_body(f, 4, open, 1u);
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, (int)http_pool[0].parse_state);
+
+    wire_reset();
+    const Hdr trailer[] = {{"x-checksum", "abcd"}};
+    headers_add(1u, trailer, 1u, EMBED_TRUE);
+    wire_run();
+    assert_accepted();
+    TEST_ASSERT_EQUAL_STRING("abc", (const char *)http_pool[0].body);
+    TEST_ASSERT_EQUAL_UINT(3u, http_pool[0].body_len);
+}
+
+// RFC 9113 sec 6.4: a RST_STREAM from the client ends the stream. The request on it gets no response. Thus the bridge
+// drops it, and does not wait for a body that does not come.
+void test_h2s_client_reset_drops_the_request(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}};
+    const Chunk open[] = {{1u, "abc", EMBED_FALSE}};
+    feed_body(f, 3, open, 1u);
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, (int)http_pool[0].parse_state);
+
+    wire_reset();
+    uint8_t rf[H2_FRAME_HEADER_LEN + 4];
+    H2FrameV.rst_args.buf = rf;
+    H2FrameV.rst_args.cap = sizeof rf;
+    H2FrameV.rst_args.stream_id = 1u;
+    H2FrameV.rst_args.error = H2_CANCEL;
+    H2Frame.build_rst_stream(NULL);
+    in_add(rf, H2FrameV.n);
+    wire_run();
+    TEST_ASSERT_EQUAL_INT(PARSE_METHOD, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
+}
+
+// The connection has one request at a time. A HEADERS block on a newer stream takes it over, and the engine resets no
+// stream. None of the fields of the earlier request stay, and the DATA of the earlier stream stays out of the body.
+void test_h2s_second_stream_takes_over_the_request(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"x-first", "1"}};
+    const Chunk open[] = {{1u, "abc", EMBED_FALSE}};
+    feed_body(f, 4, open, 1u);
+
+    wire_reset();
+    const Hdr other[] = {{":method", "GET"}, {":scheme", "https"}, {":path", "/other"}};
+    headers_add(3u, other, 3u, EMBED_TRUE);
+    const Chunk rest = {1u, "def", EMBED_TRUE};
+    data_add(&rest);
+    wire_run();
+    uint32_t err = 0u;
+    TEST_ASSERT_EQUAL_INT(0, out_count(H2_RST_STREAM, &err));
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
+    TEST_ASSERT_EQUAL_STRING("/other", http_pool[0].path);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].header_count);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
+    TEST_ASSERT_EQUAL_UINT32(3u, http_h2_stream[0]);
+}
+
+// RFC 9113 sec 8.1.1: a body with a sum that does not equal the Content-Length makes the request malformed. The engine
+// resets the stream, and the bridge drops the request. A body past BODY_BUF_SIZE gives 413.
+void test_h2s_body_that_breaks_its_bounds_is_refused(void)
+{
+    const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"content-length", "4"}};
+    const Chunk short_body[] = {{1u, "abc", EMBED_TRUE}};
+    feed_body(f, 4, short_body, 1u);
+    assert_malformed();
+
+    const Hdr g[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}};
+    static char big[BODY_BUF_SIZE / 2u + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = 'b', .bytes = BODY_BUF_SIZE / 2u);
+    big[BODY_BUF_SIZE / 2u] = 0;
+    // The DATA after the 413 does not change the verdict.
+    const Chunk over[] = {
+        {1u, big, EMBED_FALSE}, {1u, big, EMBED_FALSE}, {1u, "z", EMBED_FALSE}, {1u, "y", EMBED_TRUE}};
+    feed_body(g, 3, over, 4u);
+    assert_refused(PARSE_ENTITY_TOO_LARGE);
+
+    const Chunk fit[] = {{1u, big, EMBED_FALSE}, {1u, big, EMBED_TRUE}};
+    feed_body(g, 3, fit, 2u);
+    assert_accepted();
+    TEST_ASSERT_EQUAL_UINT(BODY_BUF_SIZE, http_pool[0].body_len);
 }

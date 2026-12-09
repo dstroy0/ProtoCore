@@ -10,7 +10,7 @@
  * All #defines must appear BEFORE the library include (or be supplied as
  * -D build flags in platformio.ini).  Any that are omitted get their documented
  * defaults.  Illegal combinations (e.g. pool sizes that exceed MAX_CONNS)
- * produce a #error in the compiler output rather than a silent misbehavior.
+ * produce a #error in the compiler output, and not a silent misbehavior.
  *
  * ============================================================
  * FEATURE FLAGS  (set to 0 to strip from the build entirely)
@@ -43,7 +43,7 @@
  * CAPACITY CONSTANTS  (affect static array sizes → RAM / flash)
  * ============================================================
  *   MAX_CONNS         default 4    simultaneous TCP connections (1–255)
- *   RX_BUF_SIZE       default 1024 ring-buffer bytes per slot (>= BODY_BUF_SIZE)
+ *   RX_BUF_SIZE       default 1024 ring-buffer bytes per entry (>= BODY_BUF_SIZE)
  *   CONN_TIMEOUT_MS   default 5000 idle timeout (compile-time default)
  *   MAX_HEADERS       default 8    headers stored per request
  *   MAX_PATH_LEN      default 64   URL path bytes incl. leading '/' (>= 2)
@@ -184,9 +184,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/config", HTTP_GET, handle_config);
     on_http("/echo", HTTP_POST, handle_echo);

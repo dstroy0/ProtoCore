@@ -29,7 +29,7 @@ void tearDown(void)
 // Format @p epoch and return the buffer. Thus each case reads as one assertion.
 static char g_out[PROTOCORE_HTTP_DATE_MAX];
 
-static const char *fmt(time_t epoch)
+static const char *fmt(int64_t epoch)
 {
     HttpDateV.args.epoch = epoch;
     HttpDateV.args.out = g_out;
@@ -55,30 +55,30 @@ static const char *fmt(time_t epoch)
 // ```
 void test_rfc9110_published_example(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", fmt((time_t)784111777));
+    TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", fmt((int64_t)784111777));
 }
 
 // sec 5.6.7 fixes every field's width. Thus the whole form is 29 octets whatever the instant.
 void test_form_is_fixed_width(void)
 {
-    (void)fmt((time_t)784111777);
+    (void)fmt((int64_t)784111777);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
-    (void)fmt((time_t)1);
+    (void)fmt((int64_t)1);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
-    (void)fmt((time_t)2147483647);
+    (void)fmt((int64_t)2147483647);
     TEST_ASSERT_EQUAL_UINT(29u, HttpDateV.n);
 }
 
 // One second past the epoch's own definition: 1970-01-01 00:00:00 UTC was a Thursday.
 void test_one_second_past_the_epoch(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Thu, 01 Jan 1970 00:00:01 GMT", fmt((time_t)1));
+    TEST_ASSERT_EQUAL_STRING("Thu, 01 Jan 1970 00:00:01 GMT", fmt((int64_t)1));
 }
 
-// 2^31-1: the last instant a signed 32-bit time_t can name.
+// 2^31-1: the last second that a signed 32-bit count names.
 void test_signed_32_bit_limit(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Tue, 19 Jan 2038 03:14:07 GMT", fmt((time_t)2147483647));
+    TEST_ASSERT_EQUAL_STRING("Tue, 19 Jan 2038 03:14:07 GMT", fmt((int64_t)2147483647));
 }
 
 // Every day-name in the table, walked one 86400-second step at a time from the RFC's own Sunday.
@@ -88,7 +88,7 @@ void test_day_names_cycle_from_the_anchor(void)
     static const char *const DAY[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     for (int i = 0; i < 7; i++)
     {
-        const char *s = fmt((time_t)(784111777 + (i * 86400)));
+        const char *s = fmt((int64_t)(784111777 + (i * 86400)));
         char got[4] = {s[0], s[1], s[2], '\0'};
         TEST_ASSERT_EQUAL_STRING(DAY[i], got);
     }
@@ -103,15 +103,15 @@ void test_day_names_cycle_from_the_anchor(void)
 //   11016 * 86400 = 951782400
 void test_leap_day_2000(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Tue, 29 Feb 2000 00:00:00 GMT", fmt((time_t)951782400));
-    TEST_ASSERT_EQUAL_STRING("Wed, 01 Mar 2000 00:00:00 GMT", fmt((time_t)(951782400 + 86400)));
+    TEST_ASSERT_EQUAL_STRING("Tue, 29 Feb 2000 00:00:00 GMT", fmt((int64_t)951782400));
+    TEST_ASSERT_EQUAL_STRING("Wed, 01 Mar 2000 00:00:00 GMT", fmt((int64_t)(951782400 + 86400)));
 }
 
 // Epoch 0 renders empty and not 1970: the module's contract. Thus a caller that never obtained a
 // wall clock emits no Date header instead of a false one.
 void test_epoch_zero_renders_empty(void)
 {
-    TEST_ASSERT_EQUAL_STRING("", fmt((time_t)0));
+    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)0));
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
 }
 
@@ -120,7 +120,7 @@ void test_epoch_zero_renders_empty(void)
 void test_short_buffer_yields_empty_not_partial(void)
 {
     char small[PROTOCORE_HTTP_DATE_MAX - 1];
-    HttpDateV.args.epoch = (time_t)784111777;
+    HttpDateV.args.epoch = (int64_t)784111777;
     HttpDateV.args.out = small;
     HttpDateV.args.out_cap = (uint32_t)sizeof(small);
     HttpDate.format(http_date_work);
@@ -131,7 +131,7 @@ void test_short_buffer_yields_empty_not_partial(void)
 // A null destination is reported, not written through.
 void test_null_destination_is_refused(void)
 {
-    HttpDateV.args.epoch = (time_t)784111777;
+    HttpDateV.args.epoch = (int64_t)784111777;
     HttpDateV.args.out = NULL;
     HttpDateV.args.out_cap = PROTOCORE_HTTP_DATE_MAX;
     HttpDate.format(http_date_work);
@@ -143,7 +143,7 @@ void test_zero_capacity_is_refused(void)
 {
     char one[1];
     one[0] = 'x';
-    HttpDateV.args.epoch = (time_t)784111777;
+    HttpDateV.args.epoch = (int64_t)784111777;
     HttpDateV.args.out = one;
     HttpDateV.args.out_cap = 0;
     HttpDate.format(http_date_work);

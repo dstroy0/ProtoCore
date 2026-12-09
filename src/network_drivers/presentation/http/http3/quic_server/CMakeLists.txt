@@ -14,4 +14,5 @@ protocore_add_module(network_drivers/presentation/http/http3/quic_server
     network_drivers/presentation/http/http3/quic_tls
     network_drivers/presentation/http/http3/quic_tp
     network_drivers/transport/udp/server
+    shared/ip
 )

@@ -3,22 +3,24 @@
 
 /**
  * @file dns_server.h
- * @brief Layer 7 (Application) name service - the answering side of DNS (RFC 1035), UDP port 53.
+ * @brief Layer 7 (Application) name service - the answer side of DNS (RFC 1035), UDP port 53.
  *
- * A name server for a network with no path to a real one: register `name -> IPv4` A records
- * (RFC 1035 sec 3.4.1) with @ref DnsServerNs::add and the device answers a question whose
- * QTYPE is A and QCLASS is IN from that fixed table, and answers RCODE 3 Name Error for a name
- * the table does not hold (RFC 1035 sec 4.1.1). Devices then use `printer.lan` instead of
- * `192.168.1.5`, a companion to the NTP server for self-hosted, offline infrastructure. Zero
- * heap; gated by PROTOCORE_ENABLE_DNS_SERVER.
+ * A name server for a network with no path to a real one. Register `name -> IPv4` A records
+ * (RFC 1035 sec 3.4.1) with @ref DnsServerNs::add. The device then answers a question with QTYPE A
+ * and QCLASS IN from that fixed table. It answers RCODE 3 Name Error for a name that the table does
+ * not hold (RFC 1035 sec 4.1.1). Devices then use `printer.lan` instead of `192.168.1.5`.
  *
- * @ref DnsServerNs::build_response is pure: it reads a query message and writes a response
- * message (RFC 1035 sec 4.1), asking a resolver callback for each QNAME. Thus the wire format is
- * host-tested with no network stack under it. @ref DnsServerNs::begin binds UDP port 53
- * (RFC 1035 sec 4.2.1) through the transport UDP listener and serves the built-in table
- * (@ref DnsServerNs::lookup). It is a general resolver, distinct from the provisioning
- * captive-portal DNS, which answers every name with the access point's own address; do not
- * enable both.
+ * It is a companion to the NTP server for self-hosted, offline infrastructure. Zero heap, under
+ * PROTOCORE_ENABLE_DNS_SERVER.
+ *
+ * @ref DnsServerNs::build_response is pure. It reads a query message and writes a response message
+ * (RFC 1035 sec 4.1), and asks a resolver callback for each QNAME. Thus the host tests check the wire
+ * format with no network stack under it. The entry @ref DnsServerNs::begin binds UDP port 53 (RFC
+ * 1035 sec 4.2.1) through the transport UDP listener. It serves the built-in table (@ref
+ * DnsServerNs::lookup).
+ *
+ * It is a general resolver. The captive-portal DNS of the provisioning is different: it answers every
+ * name with the own address of the access point. Do not enable both.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -35,17 +37,17 @@ EMBED_BEGIN_DECLS
 
 /**
  * @brief Resolve a QNAME to an IPv4 ADDRESS (RFC 1035 sec 3.4.1).
- * @param name the queried name, upper or lower case as sent (match ignoring case, sec 2.3.3).
+ * @param name the name of the query, in the case that the client sent. The match has no regard to case (sec 2.3.3).
  * @return the address in host byte order (0xC0A80105 == 192.168.1.5), or 0 for "not found".
  */
 typedef uint32_t (*DnsResolveFn)(const char *name);
 
-/** @brief RFC 1035 sec 4.1: the query message that is read, and the response message written. */
+/** @brief RFC 1035 sec 4.1: the query message that the build reads, and the response message that it writes. */
 typedef struct
 {
     const uint8_t *query; ///< the received query message, header first (RFC 1035 sec 4.1.1)
     size_t qlen;          ///< its length in octets; under 12 is shorter than the header
-    uint8_t *out;         ///< where the response message is written
+    uint8_t *out;         ///< where the build writes the response message
     size_t out_cap;       ///< how many octets that holds
 } DnsMsgArgs;
 
@@ -53,13 +55,13 @@ typedef struct
 typedef struct
 {
     uint32_t ttl;         ///< the TTL the answer RR advertises, in seconds (RFC 1035 sec 4.1.3)
-    DnsResolveFn resolve; ///< what a QNAME is resolved through
+    DnsResolveFn resolve; ///< the function that resolves a QNAME
 } DnsAnswerArgs;
 
 /** @brief One A record of the built-in table: an owner name and its ADDRESS (RFC 1035 sec 3.4.1). */
 typedef struct
 {
-    const char *name; ///< the owner name, matched ignoring ASCII case (RFC 1035 sec 2.3.3)
+    const char *name; ///< the owner name; the match has no regard to ASCII case (RFC 1035 sec 2.3.3)
     uint8_t a;        ///< ADDRESS octet 1 (RFC 1035 sec 3.4.1)
     uint8_t b;        ///< ADDRESS octet 2
     uint8_t c;        ///< ADDRESS octet 3
@@ -69,11 +71,11 @@ typedef struct
 /** @brief The name table's own state and the calls that reach it, described only in dns_server.c. */
 
 /**
- * @brief The answering side of DNS.
+ * @brief The answer side of DNS.
  *
- * RFC 1035 sec 4.1: a query message in, a response message out. A caller sets the members a call
- * takes, invokes it through ::DnsServer, and reads the outcome off the same handle. The name
- * table itself is internal.
+ * RFC 1035 sec 4.1: a query message in, a response message out. A caller sets the members that a
+ * call takes, and calls it through ::DnsServer. The caller then reads the outcome off the same
+ * handle. The name table is internal.
  *
  * @var DnsServerVars::msg
  *                                     the query message read and the response written (RFC 1035 sec 4.1)
@@ -89,19 +91,19 @@ typedef struct
  * @var DnsServerVars::ip
  *                                     the ADDRESS a lookup found, host order, 0 when the name is absent
  * @var DnsServerNs::build_response
- *                                   frame a response to a query, asking @c ans.resolve for the QNAME
+ *                                   frame a response to a query, with the answer of @c ans.resolve for the QNAME
  * @var DnsServerNs::add
  *                                   record one name and its A record
  * @var DnsServerNs::clear
  *                                   forget every recorded name
  * @var DnsServerNs::begin
- *                                   start answering on UDP port 53 (RFC 1035 sec 4.2.1)
+ *                                   start the answers on UDP port 53 (RFC 1035 sec 4.2.1)
  * @var DnsServerNs::lookup
  *                                   the ADDRESS recorded for a name, or 0
  */
 typedef struct
 {
-    DnsMsgArgs msg;    ///< the message pair a response is built from (RFC 1035 sec 4.1)
+    DnsMsgArgs msg;    ///< the message pair of a response build (RFC 1035 sec 4.1)
     DnsAnswerArgs ans; ///< what the answer RR carries (RFC 1035 sec 4.1.3)
     DnsRecordArgs rec; ///< the record a table call names (RFC 1035 sec 3.4.1)
     embed_bool ok;
@@ -156,9 +158,9 @@ uint8_t *protocore_dns_server_span(void);
 /**
  * @brief The built-in table as a ::DnsResolveFn, for @ref DnsServerVars::ans, its @c resolve.
  *
- * Scans the same records @ref DnsServerNs::add fills and @ref DnsServerNs::lookup reads, matching
- * ignoring ASCII case (RFC 1035 sec 2.3.3), and touches no member of ::DnsServer. Thus a build in
- * progress keeps the members it was given. @ref DnsServerNs::begin resolves through this.
+ * It scans the records that @ref DnsServerNs::add fills and @ref DnsServerNs::lookup reads. The match
+ * has no regard to ASCII case (RFC 1035 sec 2.3.3). It changes no member of ::DnsServer. Thus a build
+ * in progress keeps its members. @ref DnsServerNs::begin resolves through this.
  *
  * @return the ADDRESS in host byte order, or 0 when the name is absent.
  */

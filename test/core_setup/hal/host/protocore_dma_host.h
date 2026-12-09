@@ -24,10 +24,10 @@
 #include "protocore_config.h"
 
 #include "memoria_anularis/memoria_anularis.h"
+#include "memoria_operor/memoria_operor.h"
 #include "memoriam_praetereo/memoriam_praetereo.h"
 #include <stdatomic.h>
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
 
 #if PROTOCORE_ENABLE_DMA
 
@@ -162,7 +162,8 @@ static inline uint16_t protocore_dma_host_capture(uint8_t ch, uint8_t *out, uint
 /** @brief Forget every channel. Thus one case cannot inherit another's staging. */
 static inline void protocore_dma_host_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_dma)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (uint8_t)(0),
+               .bytes = (sizeof(g_protocore_dma)));
 }
 
 // --- the seam memoriam_praetereo.c dispatches to ----------------------------
@@ -214,7 +215,8 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
 {
     if (args->channel < PROTOCORE_DMA_CHANNELS)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (uint8_t)(0), .bytes = (sizeof(g_protocore_dma[args->channel])));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (uint8_t)(0),
+                   .bytes = (sizeof(g_protocore_dma[args->channel])));
     }
 }
 

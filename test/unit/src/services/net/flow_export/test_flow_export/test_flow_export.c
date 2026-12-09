@@ -19,8 +19,8 @@
 // teaches a collector how to read every Data Record that follows. Thus one wrong octet there
 // mis-decodes the entire export and not one field of it.
 
-#include "services/net/flow_export/flow_export.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/net/flow_export/flow_export.h"
 
 #include <unity.h>
 

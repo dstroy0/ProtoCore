@@ -15,8 +15,8 @@
 // telegram in test_esp3_published_crc_octets carries its CRC octets derived by hand from the
 // spec's own table, with the lookup chain written out.
 
-#include "services/radio/enocean/enocean.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/enocean/enocean.h"
 
 #include <unity.h>
 

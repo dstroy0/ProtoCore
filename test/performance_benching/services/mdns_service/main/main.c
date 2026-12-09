@@ -23,9 +23,9 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "device_bench.h"
 #include "network_drivers/application/mdns_service/mdns_service.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -41,7 +41,15 @@ void dbench_run(void)
         // the file header for the full rationale. Calling protocore_mdns_begin()/protocore_mdns_txt()/
         // protocore_mdns_add_service() would start the real mDNS responder and transmit on the network,
         // which is out of scope for this peripheral-less bench rig.
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") - 1u), "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_OUT,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (uint16_t)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") -
+                            1u),
+                 "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n"},
+                MMGR_END},
+            NULL, 0u);
         DBENCH_DONE();
     }
 }

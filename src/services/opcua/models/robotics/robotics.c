@@ -5,12 +5,12 @@
  * @file robotics.c
  * @brief OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model - resolver implementation.
  *
- * A fixed node table (no heap): each container node (MotionDeviceSystem, the MotionDevices / Controllers
- * / SafetyStates folders, MotionDevice, ParameterSet, Axes, each Axis_k, Controller, Software,
- * SafetyState) answers a Browse with its child ReferenceDescriptions, and each leaf Variable answers a
- * Read out of the bound RoboticsMotionDeviceSystem struct. The Objects folder (ns0 i=85) organizes the
- * MotionDeviceSystem so a client discovers it from the root. Axes are parametric: Axis_k lives at
- * AXIS_BASE + k*10 (k = 1..axis_count) and its four variables at +1..+4.
+ * A fixed node table, with no heap. Each container node answers a Browse with the ReferenceDescriptions of its
+ * children. The containers are MotionDeviceSystem, the MotionDevices, Controllers and SafetyStates folders,
+ * MotionDevice, ParameterSet, Axes, each Axis_k, Controller, Software and SafetyState. Each leaf Variable answers a
+ * Read from the bound RoboticsMotionDeviceSystem struct. The Objects folder (ns0 i=85) organizes the
+ * MotionDeviceSystem, where a client finds it from the root. The axes are parametric: Axis_k is at
+ * AXIS_BASE + k*10 (k = 1..axis_count), and its four variables are at +1..+4.
  */
 
 #include "protocore_config.h" // the entry point: the widths
@@ -23,10 +23,12 @@
 #include "services/opcua/opcua.h"
 
 // ---------------------------------------------------------------------------
-// Node identifiers (namespace PROTOCORE_ROBOTICS_NS). Objects end in 0; their variables count up from it.
+// Node identifiers
 // ---------------------------------------------------------------------------
-enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA node ids used as bare uint32_t (arithmetic +
-                // wire compares); enum class would force a cast at every use
+// The nodes are in namespace PROTOCORE_ROBOTICS_NS. The id of an Object ends in 0, and the ids of its variables count
+// up from it.
+enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
+                // An enum class would force a cast at each use.
 {
     MOTIONDEVICESYSTEM = 6000,
 
@@ -76,8 +78,8 @@ enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA sub-ids used as
     AXVAR_PROFILE = 4,
 };
 
-// All robotics model state, owned by one instance (internal linkage): the bound system pointer the
-// resolvers read from, plus the per-axis BrowseName strings (filled at bind, referenced by Browse).
+// All the state of the robotics model, in one owner of internal linkage. It holds the pointer to the bound system,
+// which the resolvers read. It holds the BrowseName of each axis too: bind fills them, and Browse points to them.
 // Null until protocore_robotics_bind(); a Read/Browse before binding is a clean miss (BadNodeIdUnknown). Thus
 // the server never dereferences a null model.
 typedef struct
@@ -176,19 +178,20 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 }
 
 // --- Browse helpers --------------------------------------------------------
-// Append one ReferenceDescription (bounded by @p max). BrowseName + DisplayName share @p name;
-// @p ref_type and @p type_def are the pair Opc.Ua.Robotics.NodeSet2.xml publishes for the link. The
-// four the model uses: Organizes to a folder member, HasComponent to BaseObjectType or
-// BaseDataVariableType, HasComponent to FolderType for the containers, and HasProperty to
-// PropertyType for everything MotionDeviceType and ControllerType nameplate.
-static int32_t add_ref(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t target_id,
+// Lists the ReferenceDescription at index @p n in @p window when the index is inside it, and gives the next index.
+// BrowseName and DisplayName share @p name. @p ref_type and @p type_def are the pair that Opc.Ua.Robotics.NodeSet2.xml
+// publishes for the link. Organizes goes to a folder member, and HasComponent goes to BaseObjectType or
+// BaseDataVariableType. HasComponent goes to FolderType for the containers. HasProperty goes to PropertyType for each
+// nameplate of MotionDeviceType and ControllerType.
+static int32_t add_ref(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
                        const char *name, uint32_t node_class, uint32_t ref_type, uint32_t type_def)
 {
-    if ((uint32_t)n >= max)
+    // Explicit cast: the index of a reference is not negative
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    if (!r)
     {
-        return n;
+        return n + 1;
     }
-    OpcUaReference *r = &out[n];
     r->ref_type_id = ref_type;
     r->is_forward = EMBED_TRUE;
     r->target_ns = c->ns;
@@ -201,36 +204,32 @@ static int32_t add_ref(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uin
     r->type_def_id = type_def;
     return n + 1;
 }
-static int32_t add_obj(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
-                       const char *name)
+static int32_t add_obj(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A container the NodeSet types FolderType: MotionDevices, Controllers, SafetyStates, Axes, Software.
-static int32_t add_folder(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
+static int32_t add_folder(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
                           const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, OPCUA_TYPEDEF_FOLDER);
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, OPCUA_TYPEDEF_FOLDER);
 }
-static int32_t add_folder_member(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
+static int32_t add_folder_member(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
                                  const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_ORGANIZES,
-                   OPCUA_TYPEDEF_BASE_OBJECT);
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_ORGANIZES, OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A nameplate leaf: MotionDeviceType and ControllerType reach every one of theirs by HasProperty.
-static int32_t add_prop(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
-                        const char *name)
+static int32_t add_prop(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY,
                    OPCUA_TYPEDEF_PROPERTY);
 }
 // A ParameterSet leaf: those the NodeSet does reach by HasComponent.
-static int32_t add_var(const RoboticsCtx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
-                       const char *name)
+static int32_t add_var(const RoboticsCtx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
 }
 
@@ -250,7 +249,7 @@ typedef struct
 static RoboticsOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(robotics_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ROBOTICS_BORROW));
+PROTOCORE_POOL_STORAGE(robotics_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ROBOTICS_BORROW));
 LocusCarcerum(robotics_span_site, MMGR_MINIMUM_SECURITY(robotics_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -269,8 +268,8 @@ void protocore_robotics_bind(uint8_t *work, const RoboticsMotionDeviceSystem *md
 
     ROBOTICS_CTX(work)->mds = mds;
     build_axis_names(ROBOTICS_CTX(work));
-    // The NamespaceArray is the server's (Part 3 sec 8.2.2). Thus these nodes are served at whatever
-    // index it gave this model's URI and not at a number the model picked.
+    // The server owns the NamespaceArray (Part 3 sec 8.2.2). Thus the nodes use the index that the server gave to
+    // the URI of the model, and not a number of the model.
     ROBOTICS_CTX(work)->ns = protocore_opcua_namespace_index(ROBOTICS_NS_URI);
 }
 
@@ -293,8 +292,8 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
     if (decode_axis(id, mds->device.axis_count, &k, &sub) && sub >= AXVAR_POSITION && sub <= AXVAR_PROFILE)
     {
         const RoboticsAxis *ax = &mds->device.axes[k - 1];
-        // The guard above already pins sub to AXVAR_POSITION..AXVAR_PROFILE. Thus the default edge is
-        // unreachable; gcov cannot drop a single switch edge. Thus the dispatch line is excluded whole.
+        // The guard above keeps sub in AXVAR_POSITION..AXVAR_PROFILE. Thus no call reaches the default edge. gcov
+        // cannot drop a single edge of a switch, and so the exclusion covers the whole dispatch line.
         switch (sub)
         {
         case AXVAR_POSITION:
@@ -381,7 +380,7 @@ static embed_bool robotics_read(uint16_t ns, uint32_t id, uint32_t attribute, Op
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t robotics_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t robotics_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
@@ -393,10 +392,10 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, OpcUaReference *out, ui
         return -1;
     }
 
-    // The Objects folder (ns0 i=85) organizes the MotionDeviceSystem so a client finds it from the root.
+    // The Objects folder (ns0 i=85) organizes the MotionDeviceSystem. Thus a client finds it from the root.
     if (ns == 0 && id == 85)
     {
-        return add_folder_member(c, out, 0, max, MOTIONDEVICESYSTEM, mds->name ? mds->name : "MotionDeviceSystem");
+        return add_folder_member(c, window, 0, MOTIONDEVICESYSTEM, mds->name ? mds->name : "MotionDeviceSystem");
     }
 
     if (ns != ROBOTICS_CTX(work)->ns)
@@ -411,10 +410,10 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, OpcUaReference *out, ui
     {
         uint32_t base = AXIS_BASE + k * 10;
         int32_t n = 0;
-        n = add_var(c, out, n, max, base + AXVAR_POSITION, "ActualPosition");
-        n = add_var(c, out, n, max, base + AXVAR_SPEED, "ActualSpeed");
-        n = add_var(c, out, n, max, base + AXVAR_ACCEL, "ActualAcceleration");
-        n = add_var(c, out, n, max, base + AXVAR_PROFILE, "MotionProfile");
+        n = add_var(c, window, n, base + AXVAR_POSITION, "ActualPosition");
+        n = add_var(c, window, n, base + AXVAR_SPEED, "ActualSpeed");
+        n = add_var(c, window, n, base + AXVAR_ACCEL, "ActualAcceleration");
+        n = add_var(c, window, n, base + AXVAR_PROFILE, "MotionProfile");
         return n;
     }
 
@@ -422,54 +421,54 @@ static int32_t robotics_browse(uint16_t ns, uint32_t id, OpcUaReference *out, ui
     switch (id)
     {
     case MOTIONDEVICESYSTEM:
-        n = add_folder(c, out, n, max, MOTIONDEVICES, "MotionDevices");
-        n = add_folder(c, out, n, max, CONTROLLERS, "Controllers");
-        n = add_folder(c, out, n, max, SAFETYSTATES, "SafetyStates");
+        n = add_folder(c, window, n, MOTIONDEVICES, "MotionDevices");
+        n = add_folder(c, window, n, CONTROLLERS, "Controllers");
+        n = add_folder(c, window, n, SAFETYSTATES, "SafetyStates");
         return n;
     case MOTIONDEVICES:
-        return add_folder_member(c, out, 0, max, MOTIONDEVICE, "MotionDevice");
+        return add_folder_member(c, window, 0, MOTIONDEVICE, "MotionDevice");
     case MOTIONDEVICE:
-        n = add_prop(c, out, n, max, MD_MANUFACTURER, "Manufacturer");
-        n = add_prop(c, out, n, max, MD_MODEL, "Model");
-        n = add_prop(c, out, n, max, MD_PRODUCTCODE, "ProductCode");
-        n = add_prop(c, out, n, max, MD_SERIAL, "SerialNumber");
-        n = add_prop(c, out, n, max, MD_CATEGORY, "MotionDeviceCategory");
-        n = add_obj(c, out, n, max, MD_PARAMSET, "ParameterSet");
-        n = add_folder(c, out, n, max, MD_AXES, "Axes");
+        n = add_prop(c, window, n, MD_MANUFACTURER, "Manufacturer");
+        n = add_prop(c, window, n, MD_MODEL, "Model");
+        n = add_prop(c, window, n, MD_PRODUCTCODE, "ProductCode");
+        n = add_prop(c, window, n, MD_SERIAL, "SerialNumber");
+        n = add_prop(c, window, n, MD_CATEGORY, "MotionDeviceCategory");
+        n = add_obj(c, window, n, MD_PARAMSET, "ParameterSet");
+        n = add_folder(c, window, n, MD_AXES, "Axes");
         return n;
     case MD_PARAMSET:
-        n = add_var(c, out, n, max, MDP_ONPATH, "OnPath");
-        n = add_var(c, out, n, max, MDP_INCONTROL, "InControl");
-        n = add_var(c, out, n, max, MDP_SPEEDOVERRIDE, "SpeedOverride");
+        n = add_var(c, window, n, MDP_ONPATH, "OnPath");
+        n = add_var(c, window, n, MDP_INCONTROL, "InControl");
+        n = add_var(c, window, n, MDP_SPEEDOVERRIDE, "SpeedOverride");
         return n;
     case MD_AXES:
         for (uint32_t a = 1; a <= mds->device.axis_count && a <= PROTOCORE_ROBOTICS_AXES; a++)
         {
-            n = add_folder_member(c, out, n, max, AXIS_BASE + a * 10, ROBOTICS_CTX(work)->axis_name[a - 1]);
+            n = add_folder_member(c, window, n, AXIS_BASE + a * 10, ROBOTICS_CTX(work)->axis_name[a - 1]);
         }
         return n;
     case CONTROLLERS:
-        return add_folder_member(c, out, 0, max, CONTROLLER, "Controller");
+        return add_folder_member(c, window, 0, CONTROLLER, "Controller");
     case CONTROLLER:
-        n = add_prop(c, out, n, max, CT_MANUFACTURER, "Manufacturer");
-        n = add_prop(c, out, n, max, CT_MODEL, "Model");
-        n = add_prop(c, out, n, max, CT_PRODUCTCODE, "ProductCode");
-        n = add_prop(c, out, n, max, CT_SERIAL, "SerialNumber");
-        n = add_folder(c, out, n, max, CT_SOFTWARE, "Software");
+        n = add_prop(c, window, n, CT_MANUFACTURER, "Manufacturer");
+        n = add_prop(c, window, n, CT_MODEL, "Model");
+        n = add_prop(c, window, n, CT_PRODUCTCODE, "ProductCode");
+        n = add_prop(c, window, n, CT_SERIAL, "SerialNumber");
+        n = add_folder(c, window, n, CT_SOFTWARE, "Software");
         return n;
     case CT_SOFTWARE:
-        n = add_prop(c, out, n, max, SW_MANUFACTURER, "Manufacturer");
-        n = add_prop(c, out, n, max, SW_MODEL, "Model");
-        n = add_prop(c, out, n, max, SW_REVISION, "SoftwareRevision");
+        n = add_prop(c, window, n, SW_MANUFACTURER, "Manufacturer");
+        n = add_prop(c, window, n, SW_MODEL, "Model");
+        n = add_prop(c, window, n, SW_REVISION, "SoftwareRevision");
         return n;
     case SAFETYSTATES:
-        return add_folder_member(c, out, 0, max, SAFETYSTATE, "SafetyState");
+        return add_folder_member(c, window, 0, SAFETYSTATE, "SafetyState");
     case SAFETYSTATE:
-        return add_obj(c, out, 0, max, SS_PARAMSET, "ParameterSet");
+        return add_obj(c, window, 0, SS_PARAMSET, "ParameterSet");
     case SS_PARAMSET:
-        n = add_var(c, out, n, max, SSP_OPMODE, "OperationalMode");
-        n = add_var(c, out, n, max, SSP_ESTOP, "EmergencyStop");
-        n = add_var(c, out, n, max, SSP_PSTOP, "ProtectiveStop");
+        n = add_var(c, window, n, SSP_OPMODE, "OperationalMode");
+        n = add_var(c, window, n, SSP_ESTOP, "EmergencyStop");
+        n = add_var(c, window, n, SSP_PSTOP, "ProtectiveStop");
         return n;
     default:
         return -1; // a leaf Variable (no children) or an unknown node

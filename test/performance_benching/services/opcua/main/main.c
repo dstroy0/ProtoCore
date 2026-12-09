@@ -28,10 +28,10 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 
 #include <stdbool.h>
@@ -72,7 +72,8 @@ static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t se
     // Asymmetric security header.
     protocore_ua_w_u32(&w, channel);
     const char *pol = OPCUA_POLICY_NONE_URI;
-    protocore_ua_w_string(&w, pol, (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pol), .cap = MMGR_CARCER_MAX));
+    protocore_ua_w_string(&w, pol,
+                          (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pol), .cap = MMGR_CARCER_MAX));
     protocore_ua_w_string(&w, NULL, -1); // SenderCertificate
     protocore_ua_w_string(&w, NULL, -1); // ReceiverCertificateThumbprint
     // Sequence header.

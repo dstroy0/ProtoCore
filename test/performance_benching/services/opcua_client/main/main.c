@@ -1,19 +1,17 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// On-device CCOUNT microbenchmark for the OPC UA Binary client codec (services/fieldbus/opcua_client): the
-// request builders a client sends (Hello, OpenSecureChannel, Read) and the response parsers it runs
-// (ReadResponse -> Variants, BrowseResponse -> references). All of it is transport-agnostic - every
-// function works on a caller-supplied byte buffer. Thus like services/fieldbus/modbus this is a pure protocol
-// codec with no hardware involved: this rig has no socket, and none is needed. Every call here is the
-// real production code path.
+// On-device CCOUNT microbenchmark for the OPC UA Binary client codec (services/opcua/opcua_client). It times the
+// request builders that a client sends (Hello, OpenSecureChannel, Read). It times the response parsers that a client
+// runs too (ReadResponse to Variants, BrowseResponse to references). Each function works on a byte buffer of the
+// caller, with no transport. Thus, as with modbus, this is a pure protocol codec with no hardware and no socket. Each
+// call here is the real production code path.
 //
-// The response buffers the parsers consume are prepared once, before the timing loop, by driving the
-// matching services/fieldbus/opcua *server* builders (protocore_opcua_build_read_response / _browse_response) with
-// the same known-good, spec-conformant sample data as test/test_opcua_client - that is how the host
-// test manufactures a wire-accurate reply in-process, and it keeps every parse a self-contained,
-// deterministic measurement. Out of scope: protocore_opcua_rx() (the ESP32 TCP data handler) and any real
-// socket I/O - the transport is the application's job, not this codec's.
+// The bench makes the response buffers for the parsers once, before the timing loop. The server builders of
+// services/opcua (protocore_opcua_build_read_response / _browse_response) make them from the sample data of
+// test_opcua_client. The host test makes its replies in the same way. Thus each parse is a deterministic measurement
+// with no outside state. Out of scope: protocore_opcua_rx() (the ESP32 TCP data handler) and all socket I/O. The
+// transport is the work of the application, and not of this codec.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //
@@ -23,8 +21,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
 
@@ -34,22 +32,27 @@
 
 // Browse resolver the server-side builder calls to manufacture a realistic BrowseResponse (two
 // forward references off the Objects folder) - copied verbatim from test/test_opcua_client.
-static int32_t srv_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
-    if (ns == 0 && id == 85 && max >= 2)
+    if (ns == 0 && id == 85)
     {
         const char *names[2] = {"Uptime", "Temperature"};
-        for (int i = 0; i < 2; i++)
+        for (uint32_t i = 0; i < 2u; i++)
         {
-            out[i].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-            out[i].is_forward = true;
-            out[i].target_ns = 1;
-            out[i].target_id = i + 1;
-            out[i].browse_name_ns = 1;
-            out[i].browse_name = names[i];
-            out[i].display_name = names[i];
-            out[i].node_class = OPCUA_NODECLASS_VARIABLE;
-            out[i].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+            OpcUaReference *const out = protocore_opcua_browse_entry(window, i);
+            if (!out)
+            {
+                continue;
+            }
+            out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+            out->is_forward = true;
+            out->target_ns = 1;
+            out->target_id = i + 1u;
+            out->browse_name_ns = 1;
+            out->browse_name = names[i];
+            out->display_name = names[i];
+            out->node_class = OPCUA_NODECLASS_VARIABLE;
+            out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
         }
         return 2;
     }
@@ -98,7 +101,7 @@ void dbench_run(void)
         if (bn > 0 && protocore_opcua_parse_browse(bq, bn, &br))
         {
             browse_resp_len =
-                protocore_opcua_build_browse_response(&br, srv_browse, 4, 0, browse_resp, sizeof(browse_resp));
+                protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, browse_resp, sizeof(browse_resp));
         }
     }
 

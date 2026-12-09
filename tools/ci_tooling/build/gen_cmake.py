@@ -209,6 +209,17 @@ def lib_packages(envname):
     return incs, pkgs
 
 
+def first_sentence(text):
+    """The text up to the first '.', '!' or '?' that has a space or the end after it, or all of the text.
+
+    The stop must have one character or more before it. Thus a desc that opens on a stop runs on to the next one.
+    """
+    for i in range(1, len(text)):
+        if text[i] in ".!?" and (i + 1 == len(text) or text[i + 1].isspace()):
+            return text[: i + 1]
+    return text
+
+
 def target_names(name, tests):
     """One target name per suite: the env alone when it runs one, else the env plus the suite.
 
@@ -287,7 +298,12 @@ def make_runner(test):
     return os.path.isfile(os.path.join(sd, GENERATED_RUNNER))
 
 
-def render(envs, warn, dropped):
+def render(envs, warn, dropped, make_runners=True):
+    """The text of test/CMakeLists.txt. With make_runners False, a missing runner does not drop its target.
+
+    The text of a target does not depend on its runner. Thus a check of the file renders each target, also on a
+    checkout with no runners and no Unity generator, and writes no runner.
+    """
     out = [HEADER, render_owed(load_owed())]
     rendered = 0
     # What each suite directory declares itself to be. The step reads it one time. The matrix says which env runs which
@@ -308,8 +324,7 @@ def render(envs, warn, dropped):
         # The comment of a target is the first sentence of its desc. The desc wraps onto more lines, and thus
         # the lines join first. The first line alone can stop in the middle of a sentence.
         joined = " ".join((env.get("desc") or "").split())
-        first = re.match(r"(.+?[.!?])(?:\s|$)", joined)
-        desc = first.group(1) if first else joined
+        desc = first_sentence(joined)
         targets = target_names(name, tests)
         for t in tests:
             # The directory of the suite states the files of the suite. The target has them, and an env names the suite,
@@ -321,7 +336,11 @@ def render(envs, warn, dropped):
                 dropped.append(targets[t])
                 warn.append("%s: the matrix runs %s and no CMakeLists declares it" % (targets[t], t))
                 continue
-            if not spec["own_main"] and not os.path.isfile(os.path.join(ROOT, "test", *t.split("/"), GENERATED_RUNNER)):
+            if (
+                make_runners
+                and not spec["own_main"]
+                and not os.path.isfile(os.path.join(ROOT, "test", *t.split("/"), GENERATED_RUNNER))
+            ):
                 # The runner comes from a generator, and is not in the repository. Thus a fresh checkout has no runners.
                 # protocore_add_suite() stops the configure, and names the runner, when one is not there, as a backstop.
                 # This step makes each runner here. Thus a fresh checkout builds.
@@ -371,7 +390,7 @@ def main():
 
     warn = []
     dropped = []
-    text, n = render(envs, warn, dropped)
+    text, n = render(envs, warn, dropped, make_runners=not a.check)
 
     # A dropped target is a target that the file loses, and this file is in the repository. Refuse the write, and do not
     # give back a smaller CMakeLists that looks correct. A target drops for one of two reasons. The suite has no

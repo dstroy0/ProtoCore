@@ -1,0 +1,61 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Net
+ClassGUID   = {4d36e972-e325-11ce-bfc1-08002be10318}
+Provider    = %Provider%
+CatalogFile = pctap.cat
+DriverVer   = 01/01/2026,1.0.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+pctap.sys = 1
+
+[Manufacturer]
+%Provider% = Models, NTamd64
+
+[Models.NTamd64]
+%DeviceName% = Install, root\pctap
+
+[Install.NTamd64]
+Characteristics     = 0x1
+*IfType             = 6
+*MediaType          = 0
+*PhysicalMediaType  = 14
+*IfConnectorPresent = 0
+*ConnectionType     = 1
+*DirectionType      = 0
+*AccessType         = 2
+*HardwareLoopback   = 0
+AddReg              = Install.Reg
+CopyFiles           = Install.Files
+
+[Install.Reg]
+HKR, Ndi,            Service,    0, pctap
+HKR, Ndi\Interfaces, UpperRange, 0, "ndis5"
+HKR, Ndi\Interfaces, LowerRange, 0, "ethernet"
+
+[Install.Files]
+pctap.sys
+
+[Install.NTamd64.Services]
+AddService = pctap, 2, Service
+
+[Service]
+DisplayName    = %ServiceName%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\pctap.sys
+LoadOrderGroup = NDIS
+
+[Strings]
+Provider    = "ProtoCore"
+DiskName    = "ProtoCore TAP"
+DeviceName  = "ProtoCore TAP Adapter"
+ServiceName = "ProtoCore TAP"

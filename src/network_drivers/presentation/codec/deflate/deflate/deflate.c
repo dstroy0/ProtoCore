@@ -35,7 +35,7 @@
 #define PROTOCORE_WINDOW 512 // max back-reference distance (>= WS_FRAME_SIZE)
 #define PROTOCORE_WIN_MASK (PROTOCORE_WINDOW - 1)
 #define PROTOCORE_MAX_CHAIN 64 // bounded hash-chain walk per position
-#define PROTOCORE_NONE 0xFFFF  // empty hash slot / chain terminator
+#define PROTOCORE_NONE 0xFFFF  // empty hash entry / chain terminator
 
 // All working memory protocore_deflate_raw() needs, laid over the caller's scratch.
 typedef struct
@@ -53,6 +53,39 @@ static_assert(sizeof(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE
 static inline int hash3(const uint8_t *p)
 {
     return (int)(((uint32_t)p[0] << 8 ^ (uint32_t)p[1] << 4 ^ (uint32_t)p[2]) & PROTOCORE_HASH_MASK);
+}
+
+// Walks the hash chain of position i, and gives the longest earlier match inside the window (RFC 1951 sec 4). The chain
+// is newest-first. Thus the walk stops at the first candidate outside the window, and on a match as long as the
+// lookahead allows. best_len stays 0 when no candidate matches.
+static void longest_match(const Tables *t, const uint8_t *src, size_t src_len, size_t i, int *best_len, int *best_dist)
+{
+    uint16_t cand = t->head[hash3(src + i)];
+    int chain = PROTOCORE_MAX_CHAIN;
+    size_t max_len = src_len - i;
+    if (max_len > (size_t)PROTOCORE_MAX_MATCH)
+    {
+        max_len = PROTOCORE_MAX_MATCH;
+    }
+    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (size_t)PROTOCORE_WINDOW)
+    {
+        chain--; // bound the hash-chain walk; decrement here, not in the && (no side effect in the condition)
+        size_t l = 0;
+        while (l < max_len && src[cand + l] == src[i + l])
+        {
+            l++;
+        }
+        if ((int)l > *best_len)
+        {
+            *best_len = (int)l;
+            *best_dist = (int)(i - cand);
+        }
+        if (l >= max_len)
+        {
+            break; // nothing beats the lookahead limit
+        }
+        cand = t->prev[cand & PROTOCORE_WIN_MASK];
+    }
 }
 
 // --- the entries -----------------------------------------------------------
@@ -95,38 +128,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
         // Only positions with PROTOCORE_MIN_MATCH lookahead bytes can start a match.
         if (i + PROTOCORE_MIN_MATCH <= src_len)
         {
-            int h = hash3(src + i);
-            uint16_t cand = t->head[h];
-            int chain = PROTOCORE_MAX_CHAIN;
-            size_t max_len = src_len - i;
-            if (max_len > (size_t)PROTOCORE_MAX_MATCH)
-            {
-                max_len = PROTOCORE_MAX_MATCH;
-            }
-            while (cand != PROTOCORE_NONE && chain > 0)
-            {
-                chain--; // bound the hash-chain walk; decrement here, not in the && (no side effect in the condition)
-                size_t dist = i - cand;
-                if (dist > (size_t)PROTOCORE_WINDOW)
-                {
-                    break; // chain is newest-first; everything past here is farther
-                }
-                size_t l = 0;
-                while (l < max_len && src[cand + l] == src[i + l])
-                {
-                    l++;
-                }
-                if ((int)l > best_len)
-                {
-                    best_len = (int)l;
-                    best_dist = (int)dist;
-                    if (l >= max_len)
-                    {
-                        break; // can't beat the lookahead limit
-                    }
-                }
-                cand = t->prev[cand & PROTOCORE_WIN_MASK];
-            }
+            longest_match(t, src, src_len, i, &best_len, &best_dist);
         }
 
         size_t advance;

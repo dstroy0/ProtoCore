@@ -5,8 +5,8 @@
  * @file platform.h
  * @brief The platform contract: what the library asks of a target, in the library's own words.
  *
- * Nothing here names a vendor. The file vendor/vendor_detect.h resolves the axis itself, and then pulls in exactly one
- * `vendor/<vendor>/` header. This file states the questions that header has to answer and refuses the build, by name,
+ * Nothing here names a vendor. The file ports/port_detect.h resolves the axis itself, and then pulls in exactly one
+ * `ports/<port>/` header. This file states the questions that header has to answer and refuses the build, by name,
  * for any it did not.
  *
  * Two kinds of thing live here:
@@ -31,13 +31,13 @@
 // linkage comes first.
 #include "config/platform/compiler_directives.h"
 // The vendor axis, then the one vendor header that answers the capability questions below.
-#include "vendor/vendor_detect.h"
+#include "ports/port_detect.h"
 // What a namespace is: PROTOCORE_NS, PROTOCORE_NS_LAYOUT, PROTOCORE_CALL. They are beside the linkage, for the same
 // reason: every module writes its dispatch table with these. Thus they come before the parse of any table.
 #include "config/platform/ns_contract.h"
 // Per-variant default sizing (chip / PSRAM / flash profiles). It comes before the widths. Thus a board profile can
 // state PROTOCORE_HW_WORD_BITS. A -D override still wins (every default is #ifndef).
-#include "vendor/board_profiles/board_profile.h"
+#include "ports/board_profiles/board_profile.h"
 
 // ---------------------------------------------------------------------------
 // Platform widths
@@ -55,7 +55,7 @@
  * part in the target list. It costs the mask or sign-extend that keeps the unused half correct. Thus the library states
  * the register once, and narrows only at a boundary.
  */
-// The die states its register width in vendor/board_profiles/ (PROTOCORE_HW_WORD_BITS, floored at 32 for every part in
+// The die states its register width in ports/board_profiles/ (PROTOCORE_HW_WORD_BITS, floored at 32 for every part in
 // the target list); this only names it. The value does NOT come from the toolchain, because the host toolchain is
 // 64-bit. An inference would give the host build 8-byte lane math, an 8-byte move ladder and 64-bit index arithmetic.
 // No target executes that shape, and the machine that measures it does not ship. A -D override still wins, for a 64-bit
@@ -102,7 +102,7 @@
 
 // Every width and ordering rule the above had to satisfy.
 // The accelerator HALs the selected arm answers with, in the types settled above.
-#include "vendor/vendor_hal.h"
+#include "ports/port_hal.h"
 
 #include "config/platform/platform_error.h"
 

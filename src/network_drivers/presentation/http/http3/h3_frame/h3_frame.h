@@ -91,10 +91,10 @@ typedef struct
     embed_bool (*type_reserved)(const uint8_t *, uint64_t);
     void (*settings_defaults)(const uint8_t *, H3Settings *);
     embed_bool (*parse_settings)(const uint8_t *, const uint8_t *, size_t, H3Settings *);
-    size_t (*build_data)(uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
-    size_t (*build_headers)(uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
-    size_t (*build_settings)(uint8_t *, uint8_t *, size_t, const uint64_t *, const uint64_t *, size_t);
-    size_t (*build_goaway)(uint8_t *, uint8_t *, size_t, uint64_t);
+    size_t (*build_data)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
+    size_t (*build_headers)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
+    size_t (*build_settings)(const uint8_t *, uint8_t *, size_t, const uint64_t *, const uint64_t *, size_t);
+    size_t (*build_goaway)(const uint8_t *, uint8_t *, size_t, uint64_t);
 } H3FrameNs;
 PROTOCORE_NS_LAYOUT(H3FrameNs, parse_header, write_header, type_reserved, settings_defaults, parse_settings, build_data,
                     build_headers, build_settings, build_goaway);
@@ -149,7 +149,7 @@ embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t 
  * @param len Len
  * @return The size_t.
  */
-size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len);
+size_t protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len);
 /**
  * @brief HEADERS frame wrapping a QPACK-encoded field section block.
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -159,7 +159,8 @@ size_t protocore_h3_frame_build_data(uint8_t *work, uint8_t *out, size_t cap, co
  * @param len Len
  * @return The size_t.
  */
-size_t protocore_h3_frame_build_headers(uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block, size_t len);
+size_t protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block,
+                                        size_t len);
 /**
  * @brief SETTINGS frame from n (id, value) pairs.
  * @param work PROTOCORE_H3_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -170,7 +171,7 @@ size_t protocore_h3_frame_build_headers(uint8_t *work, uint8_t *out, size_t cap,
  * @param n N
  * @return The size_t.
  */
-size_t protocore_h3_frame_build_settings(uint8_t *work, uint8_t *out, size_t cap, const uint64_t *ids,
+size_t protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, size_t cap, const uint64_t *ids,
                                          const uint64_t *vals, size_t n);
 /**
  * @brief GOAWAY frame carrying stream_id (RFC 9114 sec 7.2.6).
@@ -180,7 +181,7 @@ size_t protocore_h3_frame_build_settings(uint8_t *work, uint8_t *out, size_t cap
  * @param stream_id Stream id
  * @return The size_t.
  */
-size_t protocore_h3_frame_build_goaway(uint8_t *work, uint8_t *out, size_t cap, uint64_t stream_id);
+size_t protocore_h3_frame_build_goaway(const uint8_t *work, uint8_t *out, size_t cap, uint64_t stream_id);
 
 /** @brief Module namespace. */
 PROTOCORE_NS H3FrameNs H3Frame PROTOCORE_UNUSED = {.parse_header = protocore_h3_frame_parse_header,

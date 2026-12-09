@@ -219,8 +219,8 @@ static void poly_frommsg(int16_t r[MK_N], const uint8_t msg[32])
     {
         for (unsigned j = 0; j < 8; j++)
         {
-            int16_t mask = (int16_t)(-(int16_t)((msg[i] >> j) & 1));
-            r[8 * i + j] = (int16_t)(mask & ((MK_Q + 1) / 2));
+            int16_t bit_mask = (int16_t)(-(int16_t)((msg[i] >> j) & 1));
+            r[8 * i + j] = (int16_t)(bit_mask & ((MK_Q + 1) / 2));
         }
     }
 }
@@ -272,7 +272,8 @@ static void gen_matrix_entry(uint8_t *work, int16_t out[MK_N], const uint8_t rho
     {
         uint8_t buf[KECCAK_RATE_SHAKE128]; // 168 = 56*3, no 3-octet group straddles a block
         mk_squeeze(work, buf, sizeof(buf));
-        for (unsigned p = 0; p + 3 <= sizeof(buf) && count < MK_N; p += 3)
+        unsigned p = 0;
+        while (p + 3 <= sizeof(buf) && count < MK_N)
         {
             uint16_t d1 = (uint16_t)(buf[p] | ((uint16_t)(buf[p + 1] & 0xF) << 8));
             uint16_t d2 = (uint16_t)((buf[p + 1] >> 4) | ((uint16_t)buf[p + 2] << 4));
@@ -284,6 +285,7 @@ static void gen_matrix_entry(uint8_t *work, int16_t out[MK_N], const uint8_t rho
             {
                 out[count++] = (int16_t)d2;
             }
+            p += 3;
         }
     }
 }

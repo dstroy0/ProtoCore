@@ -47,7 +47,7 @@ typedef struct
 static SignalOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(signaling_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SIGNALING_BORROW));
+PROTOCORE_POOL_STORAGE(signaling_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SIGNALING_BORROW));
 LocusCarcerum(signaling_span_site, MMGR_MINIMUM_SECURITY(signaling_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

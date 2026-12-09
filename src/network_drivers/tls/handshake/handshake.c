@@ -22,28 +22,37 @@
 #if PROTOCORE_ENABLE_X509
 #include "crypto/x509/x509/x509.h" // X509: the peer's certificate and the name it speaks for
 #endif
-#include "cellularum_laboro/cellularum_laboro.h"                         // The call cellul.len: the ALPN name lengths.
-#include "memoria_operor/memoria_operor.h"                               // The call memor.cpy: the key of the peer.
+#include "cellularum_laboro/cellularum_laboro.h"     // The call cellul.len: the ALPN name lengths.
+#include "memoria_operor/memoria_operor.h"           // The call memor.cpy: the key of the peer.
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h" // The RFC 7250 RawPublicKey credential.
-#include "proximus_operor/proximus_operor.h"                             // The call proxim.read.
-#include "server/core/worker/worker.h" // The borrow of this driver, and mmgr_zero_buf.
+#include "proximus_operor/proximus_operor.h"         // The call proxim.read.
+#include "server/core/worker/worker.h"               // The borrow of this driver, and mmgr_buf_zero.
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #include "crypto/aead/aesgcm/aesgcm.h" // AesGcm: the seal and the open of a session ticket
 #endif
+#if PROTOCORE_ENABLE_PQC_KEX
+#include "crypto/pqc/mlkem/mlkem.h" // MlKem.encaps: the ML-KEM-768 half of X25519MLKEM768
+#endif
 
-// The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. It is one borrow for each TLS
-// connection, from the persistent end, kept for the life of the connection.
+// The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. It is one borrow for each live TLS
+// connection, from the persistent end. The init takes it, and the release gives it back.
 #define PROTOCORE_TLS_CONN_BORROW                                                                                      \
     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + PROTOCORE_TLS_CONN_REC_CAP + PROTOCORE_TLS_CONN_TERMS_CAP +                  \
-     PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP)
+     PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP + PROTOCORE_TLS_CONN_KEM_CAP)
 static_assert(PROTOCORE_WORK_TLS_CONN >= (size_t)MAX_TLS_CONNS * PROTOCORE_TLS_CONN_BORROW,
               "PROTOCORE_WORK_TLS_CONN must cover one TX + RX + terms + state borrow per TLS connection: raise it in "
               "protocore_config.h");
+
+// The work bytes of the Ed25519 signature of the CertificateVerify and of each X25519 of the key share. The two take
+// the region in turn. Thus it has the size of the wider borrow.
+#define TLS_SIGN_WORK                                                                                                  \
+    ((size_t)PROTOCORE_ED25519_BORROW > (size_t)PROTOCORE_CURVE25519_BORROW ? (size_t)PROTOCORE_ED25519_BORROW         \
+                                                                            : (size_t)PROTOCORE_CURVE25519_BORROW)
 static_assert(PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PROTOCORE_TLS13_KS_BORROW +
-                      PROTOCORE_SHA512_BORROW <=
+                      TLS_SIGN_WORK <=
                   PROTOCORE_TLS_CONN_STATE_CAP,
               "PROTOCORE_TLS_CONN_STATE_CAP must cover the transcript's working bytes, the parsed ClientHello, the "
-              "key schedule and the Ed25519 signature's SHA-512: raise it in protocore_config.h");
+              "key schedule and the work bytes of Ed25519 and X25519: raise it in protocore_config.h");
 
 // Offsets into the one borrow.
 #define TLS_OFF_TX 0
@@ -53,7 +62,21 @@ static_assert(PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PRO
 #define TLS_OFF_HELLO (TLS_OFF_HASH + PROTOCORE_TLS13_TRANSCRIPT_BORROW)
 #define TLS_OFF_KS (TLS_OFF_HELLO + sizeof(Tls13ClientHello))
 #define TLS_OFF_SIGN (TLS_OFF_KS + PROTOCORE_TLS13_KS_BORROW)
-#define TLS_OFF_PEERKEY (TLS_OFF_SIGN + PROTOCORE_SHA512_BORROW)
+#define TLS_OFF_PEERKEY (TLS_OFF_SIGN + TLS_SIGN_WORK)
+#define TLS_OFF_KEM (TLS_OFF_PEERKEY + PROTOCORE_TLS_CONN_PEERKEY_CAP)
+
+#if PROTOCORE_ENABLE_PQC_KEX
+// The KEM region (draft-ietf-tls-ecdhe-mlkem sec 4.2). The share of the server is the ML-KEM-768 ciphertext, then the
+// X25519 key of this end. The secret is the ML-KEM secret, then the X25519 secret.
+#define TLS_KEM_SHARE 0u
+#define TLS_KEM_SHARE_LEN ((size_t)MLKEM768_CT_BYTES + TLS_X25519_SHARE_LEN)
+#define TLS_KEM_SECRET TLS_KEM_SHARE_LEN
+#define TLS_KEM_SECRET_LEN ((size_t)MLKEM768_SS_BYTES + TLS_X25519_SHARE_LEN)
+static_assert(TLS_KEM_SECRET + TLS_KEM_SECRET_LEN <= PROTOCORE_TLS_CONN_KEM_CAP,
+              "PROTOCORE_TLS_CONN_KEM_CAP must hold the share and the secret of X25519MLKEM768");
+static_assert(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
+              "the sign work of a connection must hold the work of ML-KEM-768 Encaps");
+#endif
 
 // The subjectPublicKey of the peer, which lives longer than the message buffer of its Certificate: the algorithm of the
 // key, its length, then the octets.
@@ -162,7 +185,7 @@ static size_t hs_body_len(const uint8_t *msg)
 }
 
 // Derive one direction's record keys from a traffic secret.
-static void keys_derive(uint8_t *work, TlsRecordKeys *keys, const uint8_t *secret)
+static void keys_derive(const uint8_t *work, TlsRecordKeys *keys, const uint8_t *secret)
 {
     TlsRecordV.key.keys = keys;
     TlsRecordV.key.cipher = TlsConnectionV.conn->cfg->cipher;
@@ -171,8 +194,8 @@ static void keys_derive(uint8_t *work, TlsRecordKeys *keys, const uint8_t *secre
 }
 
 // Seal one record under keys; bytes written to out, or 0.
-static size_t record_seal(uint8_t *work, TlsRecordKeys *keys, uint8_t content_type, const uint8_t *pt, size_t pt_len,
-                          uint8_t *out, size_t out_cap)
+static size_t record_seal(const uint8_t *work, TlsRecordKeys *keys, uint8_t content_type, const uint8_t *pt,
+                          size_t pt_len, uint8_t *out, size_t out_cap)
 {
     TlsRecordV.key.keys = keys;
     TlsRecordV.content_type = content_type;
@@ -185,8 +208,8 @@ static size_t record_seal(uint8_t *work, TlsRecordKeys *keys, uint8_t content_ty
 }
 
 // Open one received record under keys into out; false on an AEAD failure.
-static embed_bool record_open(uint8_t *work, TlsRecordKeys *keys, const uint8_t *rec, size_t rec_len, uint8_t *out,
-                              size_t out_cap, TlsCiphertext *info)
+static embed_bool record_open(const uint8_t *work, TlsRecordKeys *keys, const uint8_t *rec, size_t rec_len,
+                              uint8_t *out, size_t out_cap, TlsCiphertext *info)
 {
     TlsRecordV.key.keys = keys;
     TlsRecordV.sealed.rec = rec;
@@ -199,7 +222,7 @@ static embed_bool record_open(uint8_t *work, TlsRecordKeys *keys, const uint8_t 
 }
 
 // The Finished verify_data over base_secret and the transcript hash at off, into terms[TLS_TERM_MAC].
-static void finished_mac(uint8_t *work, const uint8_t *base_secret, size_t off)
+static void finished_mac(const uint8_t *work, const uint8_t *base_secret, size_t off)
 {
     Tls13KsV.bind.ks = &TlsConnectionV.conn->ks;
     Tls13KsV.finished_args.base_secret = base_secret;
@@ -209,7 +232,7 @@ static void finished_mac(uint8_t *work, const uint8_t *base_secret, size_t off)
 }
 
 // Fold the message in TX into the transcript, and seal it under the handshake write keys. Bytes written to out, or 0.
-static size_t emit_encrypted(uint8_t *work, size_t msg_len, uint8_t *out, size_t out_cap)
+static size_t emit_encrypted(const uint8_t *work, size_t msg_len, uint8_t *out, size_t out_cap)
 {
     if (msg_len == 0)
     {
@@ -222,7 +245,7 @@ static size_t emit_encrypted(uint8_t *work, size_t msg_len, uint8_t *out, size_t
 
 // Bind the schedule of this connection and run its early step (RFC 8446 sec 7.1). The suite that the
 // config states fixes the hash (sec 4.4.1, 7.1).
-static void early_bind(uint8_t *work)
+static void early_bind(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -235,7 +258,7 @@ static void early_bind(uint8_t *work)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 // One Derive-Secret of Hash.length bytes under the schedule of this connection (RFC 8446 sec 7.1). A
 // NULL p_context_length takes a context of Hash.length bytes.
-static void secret_derive(uint8_t *work, const uint8_t *secret, const char *label, const uint8_t *context,
+static void secret_derive(const uint8_t *work, const uint8_t *secret, const char *label, const uint8_t *context,
                           const size_t *p_context_length, uint8_t *out)
 {
     TlsConn *const conn = TlsConnectionV.conn;
@@ -254,7 +277,7 @@ static void secret_derive(uint8_t *work, const uint8_t *secret, const char *labe
 
 // The early secret from a PSK, then binder_key = Derive-Secret(early, "res binder", "") (RFC 8446 sec
 // 4.2.11.2, 7.1).
-static void binder_key_derive(uint8_t *work, const uint8_t *psk)
+static void binder_key_derive(const uint8_t *work, const uint8_t *psk)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13KsV.psk = psk;
@@ -265,7 +288,7 @@ static void binder_key_derive(uint8_t *work, const uint8_t *psk)
 
 // resumption_master_secret = Derive-Secret(master, "res master", CH..client Finished) (RFC 8446 sec
 // 7.1). The transcript ends at the client Finished when this step runs.
-static void resumption_master_derive(uint8_t *work)
+static void resumption_master_derive(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     transcript_peek(TLS_TERM_HASH);
@@ -276,7 +299,7 @@ static void resumption_master_derive(uint8_t *work)
 
 // The PSK of a ticket = HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce,
 // Hash.length) (RFC 8446 sec 4.6.1).
-static void ticket_psk_derive(uint8_t *work, const uint8_t *nonce, size_t nonce_length, uint8_t *out)
+static void ticket_psk_derive(const uint8_t *work, const uint8_t *nonce, size_t nonce_length, uint8_t *out)
 {
     secret_derive(work, TlsConnectionV.conn->terms + TLS_TERM_RESUMPTION_MASTER, "resumption", nonce, &nonce_length,
                   out);
@@ -303,26 +326,87 @@ static void uint32_big_endian_write(uint8_t *at, uint32_t value)
 // Server
 // ---------------------------------------------------------------------------
 
-// The whole server answer to a ClientHello: ServerHello in the clear, then the encrypted flight. Bytes written to out,
-// or a negative failure that carries an alert, in ns->i32.
-static void server_flight(uint8_t *work)
+// The key share of the server, and the secret that the key schedule takes (RFC 8446 sec 4.2.8, 7.1).
+typedef struct
+{
+    const uint8_t *share; ///< the key_exchange of the ServerHello
+    size_t share_len;     ///< its length
+    uint8_t *secret;      ///< the (EC)DHE input of the key schedule
+    size_t secret_len;    ///< its length
+    uint16_t group;       ///< the NamedGroup of the share
+} TlsServerShare;
+
+#if PROTOCORE_ENABLE_PQC_KEX
+// The server takes X25519MLKEM768 when the client offers that group and sends a share for it.
+static embed_bool server_hybrid_selected(const Tls13ClientHello *hello)
+{
+    return hello->offers_x25519mlkem768 && hello->has_hybrid_share;
+}
+#endif
+
+// The key share of this end, and the shared secret with the share of the client. The result is FALSE after a fail.
+static embed_bool server_share_make(TlsServerShare *made)
 {
     TlsConn *const conn = TlsConnectionV.conn;
-    uint8_t *const out = TlsConnectionV.out_args.out;
-    const size_t out_cap = TlsConnectionV.out_args.out_cap;
-
+    const uint8_t *client_x25519 = conn->hello->client_x25519;
+    made->share = conn->terms + TLS_TERM_SHARE;
+    made->share_len = TLS_X25519_SHARE_LEN;
+    made->secret = conn->terms + TLS_TERM_SECRET;
+    made->secret_len = TLS_X25519_SHARE_LEN;
+    made->group = TLS_GROUP_X25519;
+    uint8_t *x25519_share = conn->terms + TLS_TERM_SHARE;
+    uint8_t *x25519_secret = conn->terms + TLS_TERM_SECRET;
+#if PROTOCORE_ENABLE_PQC_KEX
+    if (server_hybrid_selected(conn->hello))
+    {
+        // TX is at offset 0 of the borrow. Thus the KEM region is at TLS_OFF_KEM from TX.
+        uint8_t *const kem = conn->tx + TLS_OFF_KEM;
+        // draft-ietf-tls-ecdhe-mlkem sec 4.2: an encapsulation key that fails the check of FIPS 203 sec 7.2 is an
+        // illegal_parameter.
+        if (!MlKem.encaps(conn->sign_work, conn->hello->client_mlkem_ek, conn->cfg->mlkem_m, kem + TLS_KEM_SHARE,
+                          kem + TLS_KEM_SECRET))
+        {
+            fail(TLS_ALERT_ILLEGAL_PARAMETER);
+            return EMBED_FALSE;
+        }
+        client_x25519 = conn->hello->client_hybrid_x25519;
+        made->share = kem + TLS_KEM_SHARE;
+        made->share_len = TLS_KEM_SHARE_LEN;
+        made->secret = kem + TLS_KEM_SECRET;
+        made->secret_len = TLS_KEM_SECRET_LEN;
+        made->group = TLS_GROUP_X25519MLKEM768;
+        x25519_share = kem + TLS_KEM_SHARE + MLKEM768_CT_BYTES;
+        x25519_secret = kem + TLS_KEM_SECRET + MLKEM768_SS_BYTES;
+    }
+#endif
     Curve25519V.x25519_base_args.scalar = conn->cfg->ephemeral_priv;
-    Curve25519V.x25519_base_args.out = conn->terms + TLS_TERM_SHARE;
+    Curve25519V.x25519_base_args.out = x25519_share;
     Curve25519.x25519_base(conn->sign_work);
     Curve25519V.x25519_args.scalar = conn->cfg->ephemeral_priv;
-    Curve25519V.x25519_args.point = conn->hello->client_x25519;
-    Curve25519V.x25519_args.out = conn->terms + TLS_TERM_SECRET;
+    Curve25519V.x25519_args.point = client_x25519;
+    Curve25519V.x25519_args.out = x25519_secret;
     Curve25519.x25519(conn->sign_work);
     if (!Curve25519V.ok)
     {
         // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was a
         // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
         fail(TLS_ALERT_ILLEGAL_PARAMETER);
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
+}
+
+// The whole server answer to a ClientHello: ServerHello in the clear, then the encrypted flight. Bytes written to out,
+// or a negative failure that carries an alert, in ns->i32.
+static void server_flight(const uint8_t *work)
+{
+    TlsConn *const conn = TlsConnectionV.conn;
+    uint8_t *const out = TlsConnectionV.out_args.out;
+    const size_t out_cap = TlsConnectionV.out_args.out_cap;
+
+    TlsServerShare made;
+    if (!server_share_make(&made))
+    {
         return;
     }
 
@@ -334,9 +418,9 @@ static void server_flight(uint8_t *work)
     Tls13MsgV.build_server_hello_args.random = conn->cfg->random;
     Tls13MsgV.build_server_hello_args.session_id = conn->hello->session_id;
     Tls13MsgV.build_server_hello_args.session_id_len = conn->hello->session_id_len;
-    Tls13MsgV.build_server_hello_args.share = conn->terms + TLS_TERM_SHARE;
-    Tls13MsgV.build_server_hello_args.share_len = TLS_X25519_SHARE_LEN;
-    Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
+    Tls13MsgV.build_server_hello_args.share = made.share;
+    Tls13MsgV.build_server_hello_args.share_len = made.share_len;
+    Tls13MsgV.build_server_hello_args.group = made.group;
     Tls13MsgV.build_server_hello_args.suite = protocore_tls_cipher_code(conn->cfg->cipher);
     Tls13MsgV.build_server_hello_args.dtls = EMBED_FALSE;
     Tls13MsgV.build_server_hello_args.conn_id = NULL;
@@ -375,10 +459,12 @@ static void server_flight(uint8_t *work)
     // The handshake traffic keys, from CH..SH, protect all data from here.
     transcript_peek(TLS_TERM_HASH);
     Tls13KsV.bind.ks = &conn->ks;
-    Tls13KsV.step.ecdhe = conn->terms + TLS_TERM_SECRET;
-    Tls13KsV.step.ecdhe_len = TLS_X25519_SHARE_LEN;
+    Tls13KsV.step.ecdhe = made.secret;
+    Tls13KsV.step.ecdhe_len = made.secret_len;
     Tls13KsV.step.ch_sh_hash = conn->terms + TLS_TERM_HASH;
     Tls13Ks.handshake(work);
+    // The handshake secret holds the shared secret now. Thus the shared secret has no other use.
+    mmgr_buf_zero(made.secret, made.secret_len);
     keys_derive(work, &conn->hs_tx, conn->ks.s + TLS13_KS_SERVER_HS);
     keys_derive(work, &conn->hs_rx, conn->ks.s + TLS13_KS_CLIENT_HS);
     conn->hs_keys_ready = EMBED_TRUE;
@@ -507,9 +593,9 @@ static const char *alpn_select(const TlsConnConfig *cfg, const uint8_t *list, si
 
 // RFC 8446 sec 4.1.4: the parameters are acceptable, but the ClientHello does not carry enough to continue. Thus the
 // answer is a HelloRetryRequest that names the group of the share that this end wants. Sec 4.4.1: ClientHello1 leaves
-// the transcript as a synthetic message_hash. Thus the live hash starts again over that substitute, before this end
-// folds in the HelloRetryRequest.
-static void server_hello_retry(uint8_t *work, const uint8_t *msg, size_t len)
+// the transcript as a synthetic message_hash. Thus the live hash starts again over that substitute. Then this end folds
+// in the HelloRetryRequest. @p group is the group of the share that this end wants.
+static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t len, uint16_t group)
 {
     TlsConn *c = TlsConnectionV.conn;
 
@@ -534,7 +620,7 @@ static void server_hello_retry(uint8_t *work, const uint8_t *msg, size_t len)
     Tls13MsgV.build_hello_retry_request_args.cap = PROTOCORE_TLS_CONN_MSG_CAP;
     Tls13MsgV.build_hello_retry_request_args.session_id = c->hello->session_id;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = c->hello->session_id_len;
-    Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
+    Tls13MsgV.build_hello_retry_request_args.selected_group = group;
     Tls13MsgV.build_hello_retry_request_args.suite = protocore_tls_cipher_code(c->cfg->cipher);
     Tls13MsgV.build_hello_retry_request_args.cookie = NULL;
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
@@ -613,7 +699,7 @@ static embed_bool ticket_open(const uint8_t *ticket, size_t ticket_length)
                               age_seconds <= PROTOCORE_TLS_TICKET_LIFETIME_S;
     if (!usable)
     {
-        mmgr_zero_buf(conn->tx, plain_length);
+        mmgr_buf_zero(conn->tx, plain_length);
     }
     return usable;
 }
@@ -622,7 +708,7 @@ static embed_bool ticket_open(const uint8_t *ticket, size_t ticket_length)
 // 4.2.11). The server takes psk_dhe_ke only. Thus the hello must list that mode. A ticket that does not
 // open leaves a full handshake. A binder that does not verify ends the handshake with decrypt_error
 // (sec 6.2). The result is FALSE when the connection failed.
-static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t len)
+static embed_bool server_psk_accept(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const Tls13ClientHello *const hello = conn->hello;
@@ -634,7 +720,7 @@ static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t le
         return EMBED_TRUE;
     }
     binder_key_derive(work, conn->tx + TLS_TICKET_PLAIN_HEAD);
-    mmgr_zero_buf(conn->tx, TLS_TICKET_PLAIN_HEAD + conn->ks.len);
+    mmgr_buf_zero(conn->tx, TLS_TICKET_PLAIN_HEAD + conn->ks.len);
     // sec 4.2.11.2: the binder covers the hello up to its binders list, after any earlier messages.
     transcript_add(msg, hello->psk_binders_offset);
     transcript_peek(TLS_TERM_HASH);
@@ -642,7 +728,7 @@ static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t le
     finished_mac(work, conn->terms + TLS_TERM_BINDER_KEY, TLS_TERM_HASH);
     const embed_bool binder_verified = hello->psk_binder_length == conn->ks.len &&
                                        protocore_ct_eq(conn->terms + TLS_TERM_MAC, hello->psk_binder, conn->ks.len);
-    mmgr_zero_buf(conn->terms + TLS_TERM_BINDER_KEY, TLS13_SECRET_MAX);
+    mmgr_buf_zero(conn->terms + TLS_TERM_BINDER_KEY, TLS13_SECRET_MAX);
     if (!binder_verified)
     {
         fail(TLS_ALERT_DECRYPT_ERROR);
@@ -654,7 +740,7 @@ static embed_bool server_psk_accept(uint8_t *work, const uint8_t *msg, size_t le
 #endif
 
 // A ClientHello arrived whole. Check it against the profile and answer it.
-static void server_on_client_hello(uint8_t *work, const uint8_t *msg, size_t len)
+static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13MsgV.parse_client_hello_args.msg = msg;
@@ -672,21 +758,35 @@ static void server_on_client_hello(uint8_t *work, const uint8_t *msg, size_t len
     // listed. Thus this end refuses a client that did not offer it, and does not answer with it.
     const embed_bool offered = protocore_tls_cipher_is384(conn->cfg->cipher) ? conn->hello->offers_aes256gcm_sha384
                                                                              : conn->hello->offers_aes128gcm_sha256;
-    if (!conn->hello->offers_tls13 || !conn->hello->offers_x25519 || !conn->hello->offers_ed25519 || !offered)
+    // The group this end wants, and whether the client sent a share for it. X25519 is the group of each build.
+    embed_bool group_offered = conn->hello->offers_x25519;
+    uint16_t group_wanted = TLS_GROUP_X25519;
+    embed_bool share_present = conn->hello->has_key_share;
+#if PROTOCORE_ENABLE_PQC_KEX
+    // draft-ietf-tls-ecdhe-mlkem: this end prefers X25519MLKEM768 to X25519. A client that offers the hybrid gets it.
+    // A client that offers it with no share for it gets a HelloRetryRequest for it.
+    if (conn->hello->offers_x25519mlkem768)
+    {
+        group_offered = EMBED_TRUE;
+        group_wanted = TLS_GROUP_X25519MLKEM768;
+        share_present = conn->hello->has_hybrid_share;
+    }
+#endif
+    if (!conn->hello->offers_tls13 || !group_offered || !conn->hello->offers_ed25519 || !offered)
     {
         fail(TLS_ALERT_HANDSHAKE_FAILURE);
         return;
     }
     // Sec 4.1.1: the group is acceptable and the share is absent. That is the HelloRetryRequest case, and not a
     // failure. Sec 4.1.4: a second one on the same connection never occurs.
-    if (!conn->hello->has_key_share)
+    if (!share_present)
     {
         if (conn->hrr_sent)
         {
             fail(TLS_ALERT_UNEXPECTED_MESSAGE);
             return;
         }
-        server_hello_retry(work, msg, len);
+        server_hello_retry(work, msg, len, group_wanted);
         return;
     }
     // ALPN (RFC 7301 sec 3.2): take the first configured protocol that the client also offers. If the client offered
@@ -713,7 +813,7 @@ static void server_on_client_hello(uint8_t *work, const uint8_t *msg, size_t len
 // write keys (RFC 8446 sec 4.6.1). It does not join the transcript. The client Finished opened out of
 // RX into TX, and the transcript holds it now. Thus RX takes the sealed ticket and TX takes the
 // message. The result is the bytes written to out, or 0 when the ticket did not build.
-static size_t server_ticket_issue(uint8_t *work)
+static size_t server_ticket_issue(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const TlsConnConfig *const cfg = conn->cfg;
@@ -730,7 +830,7 @@ static size_t server_ticket_issue(uint8_t *work)
     uint32_big_endian_write(plain + TLS_TICKET_AT_AGE_ADD, age_add);
     plain[TLS_TICKET_AT_PSK_LENGTH] = (uint8_t)conn->ks.len;
     ticket_psk_derive(work, s_ticket_nonce, sizeof(s_ticket_nonce), plain + TLS_TICKET_PLAIN_HEAD);
-    mmgr_zero_buf(conn->terms + TLS_TERM_RESUMPTION_MASTER, TLS13_SECRET_MAX);
+    mmgr_buf_zero(conn->terms + TLS_TERM_RESUMPTION_MASTER, TLS13_SECRET_MAX);
     conn->resumption_master_ready = EMBED_FALSE;
     // The seal writes the ciphertext over the plaintext. Thus the PSK does not stay in RX.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sealed, .src = cfg->ticket_random, .bytes = PROTOCORE_AESGCM_IV_LEN);
@@ -763,7 +863,7 @@ static size_t server_ticket_issue(uint8_t *work)
 #endif
 
 // The client Finished closes the handshake: its MAC covers the transcript through server Finished.
-static void server_on_finished(uint8_t *work, const uint8_t *msg, size_t len)
+static void server_on_finished(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     // Sec 4.4.4: verify_data is Hash.length octets. Thus the suite sets its width, and it is not a constant.
@@ -824,9 +924,35 @@ static embed_bool slot_storage(const uint8_t *work)
     return EMBED_TRUE;
 }
 
-void protocore_tls_connection_init(uint8_t *work)
+void protocore_tls_connection_release(const uint8_t *work)
+{
+    (void)work;
+    TlsConn *const conn = TlsConnectionV.conn;
+    // The release of the secure pool wipes the bytes before it gives them back. A connection that holds no borrow
+    // gives a NULL, and the release changes nothing.
+    protocore_secure_guard()->buf_release(conn->tx, protocore_secure_owner());
+    conn->tx = NULL;
+    conn->rx = NULL;
+    conn->terms = NULL;
+    conn->hash_work = NULL;
+    conn->sign_work = NULL;
+    conn->ks_work = NULL;
+    conn->hello = NULL;
+    conn->transcript = NULL;
+    mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
+}
+
+void protocore_tls_connection_init(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
+#if !PROTOCORE_ENABLE_TLS_CLIENT
+    // A build without the client role refuses a client before it takes the borrow.
+    if (TlsConnectionV.init_args.role == TLS_ROLE_CLIENT)
+    {
+        TlsConnectionV.ok = EMBED_FALSE;
+        return;
+    }
+#endif
     if (!slot_storage(work))
     {
         TlsConnectionV.ok = EMBED_FALSE;
@@ -834,12 +960,12 @@ void protocore_tls_connection_init(uint8_t *work)
     }
     // The bytes carry the previous tenant's key material. The pointers to them stay, or the next
     // init would ask the persistent end for a second borrow it never gives back.
-    mmgr_zero_buf(conn->tx, PROTOCORE_TLS_CONN_BORROW);
-    mmgr_zero_buf(&conn->ks, sizeof(conn->ks));
-    mmgr_zero_buf(&conn->hs_tx, sizeof(conn->hs_tx));
-    mmgr_zero_buf(&conn->hs_rx, sizeof(conn->hs_rx));
-    mmgr_zero_buf(&conn->ap_tx, sizeof(conn->ap_tx));
-    mmgr_zero_buf(&conn->ap_rx, sizeof(conn->ap_rx));
+    mmgr_buf_zero(conn->tx, PROTOCORE_TLS_CONN_BORROW);
+    mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
+    mmgr_buf_zero(&conn->hs_tx, sizeof(conn->hs_tx));
+    mmgr_buf_zero(&conn->hs_rx, sizeof(conn->hs_rx));
+    mmgr_buf_zero(&conn->ap_tx, sizeof(conn->ap_tx));
+    mmgr_buf_zero(&conn->ap_rx, sizeof(conn->ap_rx));
     // Each flag of the previous tenant goes back to its start. A HelloRetryRequest of an earlier
     // connection in this TlsConn does not refuse the one that the next connection needs.
     conn->hrr_sent = EMBED_FALSE;
@@ -868,6 +994,7 @@ void protocore_tls_connection_init(uint8_t *work)
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
+#if PROTOCORE_ENABLE_TLS_CLIENT
 
 // The ServerHello answers the offer: it fixes the group. Thus the ECDHE secret and the handshake
 // traffic keys both fall out here. This end writes with the client secret and reads with the
@@ -876,7 +1003,7 @@ void protocore_tls_connection_init(uint8_t *work)
 // sec 4.2.11: a server that selects a PSK selects one that this end offered. A server that selects
 // none gives a full handshake, and the early secret goes back to the one with no PSK (sec 7.1). The
 // result is FALSE when the connection failed.
-static embed_bool client_psk_settle(uint8_t *work, const Tls13ServerHello *server_hello)
+static embed_bool client_psk_settle(const uint8_t *work, const Tls13ServerHello *server_hello)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     if (server_hello->has_psk)
@@ -897,7 +1024,7 @@ static embed_bool client_psk_settle(uint8_t *work, const Tls13ServerHello *serve
 }
 #endif
 
-static void client_on_server_hello(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_server_hello(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13ServerHello server_hello;
@@ -979,7 +1106,7 @@ static embed_bool peer_key_keep(protocore_x509_key_alg alg, const uint8_t *key, 
 // The Certificate of the peer, by the credential that the configuration of this connection accepts. That is an X.509
 // chain to cfg->ca_der (RFC 5280 sec 6.1) plus the RFC 6125 name match, or the RFC 7250 raw public key. In both cases
 // this end keeps the key that it carries, because the CertificateVerify check uses it.
-static void client_on_certificate(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     const TlsConn *c = TlsConnectionV.conn;
     const uint8_t *entry = NULL;
@@ -1173,7 +1300,7 @@ static void client_on_cert_verify(const uint8_t *work, const uint8_t *msg, size_
 
 // The server Finished closes its flight. Its check fixes the transcript for the application keys. This end then answers
 // with its own Finished under the handshake write keys.
-static void client_on_server_finished(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_server_finished(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const uint8_t *verify_data = NULL;
@@ -1236,7 +1363,7 @@ static void client_on_server_finished(uint8_t *work, const uint8_t *msg, size_t 
 // CertificateVerify, Finished (sec 4); anything else here is out of order. A handshake from a PSK has
 // no Certificate and no CertificateVerify (sec 2.2). Any other handshake has both, and its Finished
 // comes only after a CertificateVerify that verified (sec 4.4.3).
-static void client_on_flight(uint8_t *work, const uint8_t *msg, size_t len)
+static void client_on_flight(const uint8_t *work, const uint8_t *msg, size_t len)
 {
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     const embed_bool certificate_expected = !TlsConnectionV.conn->psk_resumed;
@@ -1283,7 +1410,7 @@ static void client_on_flight(uint8_t *work, const uint8_t *msg, size_t len)
 // Offer TlsConnConfig::resume_ticket when its suite is the suite of this connection and its lifetime
 // has not ended (RFC 8446 sec 4.2.11, 4.6.1). The obfuscated_ticket_age is the age in milliseconds plus
 // the ticket_age_add, modulo 2^32 (sec 4.2.11.1).
-static void client_ticket_offer(uint8_t *work)
+static void client_ticket_offer(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     const TlsTicket *const ticket = conn->cfg->resume_ticket;
@@ -1312,7 +1439,7 @@ static void client_ticket_offer(uint8_t *work)
 // binder of a 1-byte length and Hash.length zero bytes. The binder is a Finished MAC over the
 // transcript up to that list, under the binder key (RFC 8446 sec 4.2.11.2). The step writes the binder
 // over the zero bytes, then folds the rest of the hello in.
-static void client_hello_transcript_add(uint8_t *work, size_t hello_length)
+static void client_hello_transcript_add(const uint8_t *work, size_t hello_length)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     if (!conn->psk_offered)
@@ -1328,14 +1455,14 @@ static void client_hello_transcript_add(uint8_t *work, size_t hello_length)
     finished_mac(work, conn->terms + TLS_TERM_BINDER_KEY, TLS_TERM_HASH);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = conn->tx + binder_at, .src = conn->terms + TLS_TERM_MAC,
                .bytes = conn->ks.len);
-    mmgr_zero_buf(conn->terms + TLS_TERM_BINDER_KEY, TLS13_SECRET_MAX);
+    mmgr_buf_zero(conn->terms + TLS_TERM_BINDER_KEY, TLS13_SECRET_MAX);
     transcript_add(conn->tx + binders_at, hello_length - binders_at);
 }
 #endif
 
 // The ClientHello opens the handshake: this end's key_share, the one suite and group it offers, and
 // the SNI and first ALPN name its configuration names. It travels as TLSPlaintext.
-void protocore_tls_connection_start(uint8_t *work)
+void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsConnNs table fixes it
 {
     TlsConn *const conn = TlsConnectionV.conn;
     TlsConnectionV.n = 0u;
@@ -1395,10 +1522,18 @@ void protocore_tls_connection_start(uint8_t *work)
     conn->state = TLS_CONN_WAIT_SH;
     TlsConnectionV.n = TlsRecordV.n;
 }
+#else
+// A build without the client role writes no ClientHello.
+void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsConnNs table fixes it
+{
+    (void)work;
+    TlsConnectionV.n = 0u;
+}
+#endif // PROTOCORE_ENABLE_TLS_CLIENT
 
 // The worker filled RX with one record, and tells the length. A ClientHello is in the clear. Thus this end reads it
 // where it is. Each record after it opens into TX, and TX builds nothing while a received message is in it.
-void protocore_tls_connection_process(uint8_t *work)
+void protocore_tls_connection_process(const uint8_t *work)
 {
     TlsConn *c = TlsConnectionV.conn;
     const size_t rx_len = TlsConnectionV.io.rx_len;
@@ -1453,6 +1588,7 @@ void protocore_tls_connection_process(uint8_t *work)
         fail(TLS_ALERT_DECODE_ERROR);
         return;
     }
+#if PROTOCORE_ENABLE_TLS_CLIENT
     if (c->role == TLS_ROLE_CLIENT)
     {
         if (c->state == TLS_CONN_WAIT_SH && msg[0] == TLS_HS_SERVER_HELLO)
@@ -1468,6 +1604,7 @@ void protocore_tls_connection_process(uint8_t *work)
         fail(TLS_ALERT_UNEXPECTED_MESSAGE);
         return;
     }
+#endif
     if (c->state == TLS_CONN_START && msg[0] == TLS_HS_CLIENT_HELLO)
     {
         server_on_client_hello(work, msg, len);
@@ -1494,7 +1631,7 @@ void protocore_tls_connection_alert(const uint8_t *work)
     TlsConnectionV.u8 = TlsConnectionV.conn->alert;
 }
 
-void protocore_tls_connection_seal_app(uint8_t *work)
+void protocore_tls_connection_seal_app(const uint8_t *work)
 {
     TlsConnectionV.n = 0;
     if (!TlsConnectionV.conn->ap_keys_ready)
@@ -1511,7 +1648,7 @@ void protocore_tls_connection_seal_app(uint8_t *work)
 // sec 4.6.1). A ticket past PROTOCORE_TLS_TICKET_MAX or with a lifetime of 0 stays out of the store.
 // The store keeps a lifetime past TLS_TICKET_LIFETIME_LIMIT as that limit. The result is FALSE when
 // the message does not parse.
-static embed_bool client_ticket_keep(uint8_t *work, const uint8_t *message, size_t message_length)
+static embed_bool client_ticket_keep(const uint8_t *work, const uint8_t *message, size_t message_length)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     Tls13NewSessionTicket new_ticket;
@@ -1546,7 +1683,8 @@ static embed_bool client_ticket_keep(uint8_t *work, const uint8_t *message, size
 // record can carry more than one. The client reads each one. This end supports no other handshake
 // message after the handshake. The result is FALSE when a message is not a NewSessionTicket, or when
 // it does not parse.
-static embed_bool client_tickets_read(uint8_t *work, const uint8_t *plain, size_t plain_length)
+static embed_bool client_tickets_read(const uint8_t *work, // NOSONAR(c:S995): the resumption arm writes through it
+                                      const uint8_t *plain, size_t plain_length)
 {
     size_t message_at = 0u;
     while (message_at < plain_length)
@@ -1576,7 +1714,7 @@ static embed_bool client_tickets_read(uint8_t *work, const uint8_t *plain, size_
     return EMBED_TRUE;
 }
 
-void protocore_tls_connection_open_app(uint8_t *work)
+void protocore_tls_connection_open_app(const uint8_t *work)
 {
     TlsConn *const conn = TlsConnectionV.conn;
     TlsConnectionV.ok = EMBED_FALSE;

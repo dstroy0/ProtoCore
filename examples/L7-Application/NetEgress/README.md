@@ -5,8 +5,8 @@
 ## What this example teaches
 
 A device with both WiFi and Ethernet has a "default route" that the OS selects for outbound traffic. That
-route can change when you pull the cable. `Physical.link->egress()` reports the live egress interface, and
-`protocore_physical_egress_ipv4()` reports its IP, when you ask. There is no manager and no poll loop.
+route can change when you pull the cable. `Physical.egress` reports the live egress interface, and
+`Physical.egress_ip` reports its IP, when you ask. There is no manager and no poll loop.
 
 The OS (`esp_netif`) does the failover. This only reports the current state. That is useful for a log, a
 telemetry tag, or an "online through Ethernet / WiFi" label in a UI.
@@ -14,8 +14,8 @@ telemetry tag, or an "online through Ethernet / WiFi" label in a UI.
 **Query on demand:**
 
 ```cpp
-protocore_if_kind i = Physical.link->egress();       // PROTOCORE_IF_ETH / PROTOCORE_IF_WIFI_STA / PROTOCORE_IF_WIFI_AP / none
-uint32_t ip = protocore_physical_egress_ipv4();   // current egress IP (network byte order)
+Physical.egress(protocore_physical_span());    // PhysicalV.if_kind: PROTOCORE_IF_ETH / _WIFI_STA / _WIFI_AP / none
+Physical.egress_ip(protocore_physical_span()); // current egress IP: octet n is PhysicalV.ip[n]
 ```
 
 The handler maps the `enum` to a name, and formats the IP as JSON. Wire an Ethernet
@@ -54,6 +54,7 @@ The complete sketch ([`NetEgress.ino`](NetEgress.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -87,18 +88,15 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     Serial.printf("egress interface: %s\n", iface_name(protocore_physical_egress_kind()));
 
     on_http("/net", HTTP_GET, [](uint8_t id, HttpReq *) {
-        uint32_t ip = protocore_physical_egress_ipv4(); // network byte order
+        Physical.egress_ip(protocore_physical_span()); // octet n of the egress IPv4 is PhysicalV.ip[n]
         char body[96];
-        snprintf(body, sizeof(body), "{\"egress\":\"%s\",\"ip\":\"%u.%u.%u.%u\"}", iface_name(protocore_physical_egress_kind()),
-                 (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF),
-                 (unsigned)((ip >> 24) & 0xFF));
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"egress\":\"") - 1u), "{\"egress\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"ip\":\"") - 1u), "\",\"ip\":\""}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(iface_name(protocore_physical_egress_kind()))), MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 5u); }());
         send_text(id, 200, "application/json", body);
     });
     begin_http(80, NULL);

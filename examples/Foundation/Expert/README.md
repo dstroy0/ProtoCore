@@ -56,7 +56,7 @@ header, and returns JSON or plaintext to match it. A real API does the same, whe
 representations:
 
 ```cpp
-const char *accept_header = http_get_header(req, "Accept");
+const char *accept_header = HttpParser.get_header(protocore_http_parser_span(), req, "Accept");
 bool wants_json = (accept_header && strstr(accept_header, "application/json") != nullptr);
 ```
 
@@ -106,6 +106,9 @@ The complete sketch ([`Expert.ino`](Expert.ino)), the same as the file:
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h" // ConnPool: the per-slot readers
 
@@ -190,17 +193,7 @@ void handle_diagnostics(uint8_t slot_id, HttpReq *req)
     UBaseType_t stack_high_water = uxTaskGetStackHighWaterMark(NULL);
 
     char response_buf[384];
-    snprintf(response_buf, sizeof(response_buf),
-             "{"
-             "\"uptime_ms\":%lu,"
-             "\"routed_requests\":%lu,"
-             "\"rate_limited_count\":%lu,"
-             "\"free_heap_bytes\":%u,"
-             "\"task_stack_headroom_words\":%u,"
-             "\"bucket_tokens_left\":%.2f"
-             "}",
-             millis(), total_routed_requests, total_rate_limited, ESP.getFreeHeap(), (unsigned int)stack_high_water,
-             bucket_tokens);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"routed_requests\":") - 1u), ",\"routed_requests\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rate_limited_count\":") - 1u), ",\"rate_limited_count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap_bytes\":") - 1u), ",\"free_heap_bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"task_stack_headroom_words\":") - 1u), ",\"task_stack_headroom_words\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bucket_tokens_left\":") - 1u), ",\"bucket_tokens_left\":"}, {MMGR_FK_FIX, 2u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(total_routed_requests)), MMGR_VU64((uint64_t)(total_rate_limited)), MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)((unsigned int)stack_high_water)), MMGR_VFIX((double)(bucket_tokens))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 6u); }());
 
     unsigned long duration_us = micros() - start_us;
     send_text(slot_id, 200, "application/json", response_buf);
@@ -230,7 +223,7 @@ void handle_compute(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[64];
-    snprintf(response_buf, sizeof(response_buf), "{\"result\":%u}", val);
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(val))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", response_buf);
 
     unsigned long duration_us = micros() - start_us;
@@ -247,19 +240,17 @@ void handle_expert_not_found(uint8_t slot_id, HttpReq *req)
     total_routed_requests++;
 
     const char *accept_header = HttpParser.get_header(protocore_http_parser_span(), req, "Accept");
-    bool wants_json = (accept_header && strstr(accept_header, "application/json") != nullptr);
+    bool wants_json = (accept_header && ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (accept_header), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) != nullptr);
 
     char error_buf[256];
     if (wants_json)
     {
-        snprintf(error_buf, sizeof(error_buf), "{\"error\":\"not_found\",\"requested_path\":\"%s\",\"uptime\":%lu}",
-                 req->path, millis());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":\"not_found\",\"requested_path\":\"") - 1u), "{\"error\":\"not_found\",\"requested_path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"uptime\":") - 1u), "\",\"uptime\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (size_t)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(slot_id, 404, "application/json", error_buf);
     }
     else
     {
-        snprintf(error_buf, sizeof(error_buf), "--- Error 404 ---\nPath: %s\nUptime: %lu ms\nESP32 node", req->path,
-                 millis());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--- Error 404 ---\nPath: ") - 1u), "--- Error 404 ---\nPath: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nUptime: ") - 1u), "\nUptime: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ms\nESP32 node") - 1u), " ms\nESP32 node"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (size_t)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(slot_id, 404, "text/plain", error_buf);
     }
 
@@ -282,9 +273,8 @@ void setup()
         Serial.print(".");
     }
     Serial.println("\nWiFi online!");
-    uint32_t ip = protocore_physical_egress_ipv4();
-    Serial.printf("Local IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("Local IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     last_refill_time_ms = millis();
 

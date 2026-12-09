@@ -151,6 +151,24 @@ def _take_span(src, name, module, mask, notes):
     return src[:at] + lead + src[at:]
 
 
+VOID_WORK = "(void)work;"
+VOID_WORK_END = re.compile(r"[ \t]*\r?\n")
+
+
+def void_work_line(body):
+    """(start, end) of the first `(void)work;` with the space and tabs before it and the line end after it, or None."""
+    at = body.find(VOID_WORK)
+    while at >= 0:
+        end = VOID_WORK_END.match(body, at + len(VOID_WORK))
+        if end:
+            start = at
+            while start > 0 and body[start - 1] in " \t":
+                start -= 1
+            return start, end.end()
+        at = body.find(VOID_WORK, at + 1)
+    return None
+
+
 def _drop_void_work(src, prefix, mask):
     """`(void)work;` marks a borrow the body never reads. The funnel just gave it one."""
     out, cut = src, []
@@ -159,9 +177,9 @@ def _drop_void_work(src, prefix, mask):
         body = src[a:b]
         if ("%s_CTX(work)" % prefix) not in body:
             continue
-        m = re.search(r"[ \t]*\(void\)work;[ \t]*\r?\n", body)
-        if m:
-            cut.append((a + m.start(), a + m.end()))
+        span = void_work_line(body)
+        if span:
+            cut.append((a + span[0], a + span[1]))
     for a, b in sorted(cut, reverse=True):
         out = out[:a] + out[b:]
     return out

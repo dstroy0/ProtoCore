@@ -15,9 +15,9 @@
 // The test derives the PASV tuple, and does not copy it. RFC 959 sec 4.1.2 defines the argument as the host address and
 // TCP port, broken into 8-bit fields. Thus p1 is the high octet of the port, and the case writes out the derivation.
 
-#include "services/file_transfer/ftp/ftp/ftp.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/file_transfer/ftp/ftp/ftp.h"
 
 #include <unity.h>
 

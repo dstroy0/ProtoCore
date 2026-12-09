@@ -21,21 +21,25 @@
 // reaching for it is a compile error and not a link-time surprise, and the owning module keys
 // its own refusing arm off the same macro.
 //
-// Every one is implemented once per arm - test/core_setup/hal/<vendor> on silicon,
-// test/core_setup/hal/portable on the host - so a test drives the real module against the mock rather
-// than compiling the module out. Plain int and uint32_t only: this header carries <stdint.h> and
-// nothing else, and it is reached before the library's own types exist.
+// Every one is implemented once per arm - ports/<port> on silicon,
+// ports/portable on the host - so a test drives the real module against the mock rather
+// than compiling the module out. A count of bytes is an embed_word: the word of the platform holds each count of
+// its memory. The other seams take int and the exact widths of <stdint.h>.
+
+#include "embed_types.h" // embed_word: the width of a count of bytes
+
+EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_VENDOR_MAC
 /** @brief The part's burned-in station address, six bytes. 0 when there was none to read. */
 int protocore_platform_mac_read(uint8_t mac[6]);
 #endif
 #if PROTOCORE_HAS_VENDOR_HEAP_INFO
-uint32_t protocore_platform_heap_free(void);      ///< bytes free in the allocator right now
-uint32_t protocore_platform_heap_min_free(void);  ///< its low-water mark since boot
-uint32_t protocore_platform_heap_size(void);      ///< its total size
-uint32_t protocore_platform_heap_max_alloc(void); ///< the largest single block it would hand out now
-uint32_t protocore_platform_stack_free(void);     ///< bytes never touched on the calling task's stack
+embed_word protocore_platform_heap_free(void);      ///< bytes free in the allocator right now
+embed_word protocore_platform_heap_min_free(void);  ///< its low-water mark since boot
+embed_word protocore_platform_heap_size(void);      ///< its total size
+embed_word protocore_platform_heap_max_alloc(void); ///< the largest single block it would hand out now
+embed_word protocore_platform_stack_free(void);     ///< bytes never touched on the calling task's stack
 #endif
 #if PROTOCORE_HAS_VENDOR_PM
 /** @brief The reset that started this boot was a brownout. Reads the cause; the caller latches it. */
@@ -139,5 +143,36 @@ int protocore_platform_can_recv(protocore_can_frame *out);
 /** @brief Stop the controller and release it. */
 void protocore_platform_can_close(void);
 #endif
+#if PROTOCORE_HAS_VENDOR_XMSS_SIGN
+// The hardware cryptographic module of NIST SP 800-208 sec 8.1. It holds each XMSS or XMSS^MT private key and its
+// index, and gives each key a number. It moves the index forward before it gives out a signature.
+
+/**
+ * @brief The public key of key number @p key: u32str(OID) || root || SEED.
+ * @param multi set to 1 for an XMSS^MT key, and to 0 for an XMSS key
+ * @return its length, or 0 when the module has no key @p key or @p cap is short
+ */
+embed_word protocore_platform_xmss_public_key(uint32_t key, uint8_t *pub, embed_word cap, uint8_t *multi);
+/**
+ * @brief Sign @p msg with key number @p key, in the format of RFC 8391 sec 4.1.8 or sec 4.2.4.
+ * @return the signature length, or 0 when the module has no key @p key, the key has no index left, or @p cap is short
+ */
+embed_word protocore_platform_xmss_sign(uint32_t key, const uint8_t *msg, embed_word msg_len, uint8_t *sig,
+                                        embed_word cap);
+/** @brief The signatures that key @p key can still make: 0 for a key that the module does not hold. */
+uint64_t protocore_platform_xmss_remaining(uint32_t key);
+#endif
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+/**
+ * @brief @p count raw samples of the physical noise source, one octet each, before any conditioning.
+ *
+ * The entropy source of crypto/entropy_source runs the health tests of SP 800-90B sec 4.4 on these samples. Thus the
+ * seam must not whiten, hash or mix them.
+ * @return EMBED_FALSE when the source cannot give the samples now. The octets of @p samples are then not samples.
+ */
+embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count);
+#endif
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_HW_CAPS_PROTOTYPES_H

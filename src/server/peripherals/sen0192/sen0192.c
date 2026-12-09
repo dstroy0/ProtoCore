@@ -14,8 +14,7 @@
 #include "server/peripherals/sen0192/sen0192.h"
 
 #if !PROTOCORE_HAS_GPIO
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_SEN0192 needs a GPIO seam. Provide one in test/core_setup/hal/<vendor>, or turn the driver\
+#error "ProtoCore: PROTOCORE_ENABLE_SEN0192 needs a GPIO seam. Provide one in ports/<port>, or turn the driver\
  off - there is no software stand-in for a part on the other end of a wire."
 #endif
 
@@ -38,7 +37,7 @@ typedef struct
 static Sen0192OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(sen0192_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SEN0192_BORROW));
+PROTOCORE_POOL_STORAGE(sen0192_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SEN0192_BORROW));
 LocusCarcerum(sen0192_span_site, MMGR_MINIMUM_SECURITY(sen0192_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

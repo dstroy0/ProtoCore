@@ -582,7 +582,7 @@ check(
 # LAST thing before the gate still matches. The `#include "protocore_config.h"` and the
 # `#if PROTOCORE_ENABLE_JSON` must stay below the guard.
 #
-# json.h writes its three accessors as `PROTOCORE_INLINE`, which is `static inline` behind the
+# json.h writes its three accessors as `EMBED_INLINE`, which is `static inline` behind the
 # always_inline attribute. A match of only the full form drops all three from the new header, and
 # call sites still use them.
 #
@@ -619,18 +619,18 @@ check("the namespace's own declaration is not data", module_externs("extern XNs 
 check("nor is it when spelled const", module_externs("extern const XNs X;\n", "XNs"), [])
 check("another module's namespace IS data here", module_externs("extern YNs Y;\n", "XNs"), ["extern YNs Y;"])
 
-print("\nmodule_inlines: PROTOCORE_INLINE is an inline too")
+print("\nmodule_inlines: EMBED_INLINE is an inline too")
 check(
-    "a PROTOCORE_INLINE helper is kept, with its comment",
-    module_inlines("/** @brief Ok. */\nPROTOCORE_INLINE proto_bool ok(const W *w)\n{\n    return w->ok;\n}\n"),
-    ["/** @brief Ok. */\nPROTOCORE_INLINE proto_bool ok(const W *w)\n{\n    return w->ok;\n}"],
+    "an EMBED_INLINE helper is kept, with its comment",
+    module_inlines("/** @brief Ok. */\nEMBED_INLINE embed_bool ok(const W *w)\n{\n    return w->ok;\n}\n"),
+    ["/** @brief Ok. */\nEMBED_INLINE embed_bool ok(const W *w)\n{\n    return w->ok;\n}"],
 )
 check(
     "a static inline helper is still kept",
     module_inlines("static inline int f(void)\n{\n    return 1;\n}\n"),
     ["static inline int f(void)\n{\n    return 1;\n}"],
 )
-check("a plain declaration is not an inline", module_inlines("proto_bool ok(const W *w);\n"), [])
+check("a plain declaration is not an inline", module_inlines("embed_bool ok(const W *w);\n"), [])
 
 print("\nshape_text: the guard wraps the gate, never the reverse")
 GATED_H = (

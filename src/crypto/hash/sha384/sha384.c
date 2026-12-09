@@ -114,12 +114,10 @@ static const uint64_t H0[8] = {
 // are addressed as 32-bit words. Thus the counts are 16 and 32.
 static void sha384_block(uint64_t h[8], const uint8_t blk[PROTOCORE_SHA384_BLOCK_LEN])
 {
-    // Another user of the part may gate the clock of the accelerator between two blocks. Thus each block
-    // sets the accelerator up and tears it down.
-    protocore_sha_hw_setup();
+    protocore_sha_hw_acquire();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_512, (uint32_t *)(void *)h, 16u, (const uint32_t *)(const void *)blk, 32u,
                            EMBED_FALSE);
-    protocore_sha_hw_teardown();
+    protocore_sha_hw_release();
 }
 #endif
 

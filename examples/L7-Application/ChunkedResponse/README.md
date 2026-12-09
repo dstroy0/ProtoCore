@@ -78,6 +78,7 @@ The complete sketch ([`ChunkedResponse.ino`](ChunkedResponse.ino)), the same as 
  */
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 
 static const char *SSID = "YOUR_SSID";
@@ -96,7 +97,7 @@ static size_t lines_source(uint8_t *buf, size_t cap, void *vctx)
     {
         return 0; // done
     }
-    int len = snprintf((char *)buf, cap, "line %d of %d\n", c->i + 1, c->n);
+    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("line ") - 1u), "line "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" of ") - 1u), " of "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(c->i + 1)), MMGR_VI64((int64_t)(c->n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 2u); }());
     c->i++;
     return (size_t)(len < (int)cap ? len : (int)cap);
 }
@@ -112,15 +113,15 @@ static size_t count_source(uint8_t *buf, size_t cap, void *vctx)
     int s = c->step++;
     if (s == 0)
     {
-        return (size_t)snprintf((char *)buf, cap, "counting up:\n");
+        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("counting up:\n") - 1u), "counting up:\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     if (s <= 11)
     {
-        return (size_t)snprintf((char *)buf, cap, "  %d\n", s - 1);
+        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  ") - 1u), "  "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(s - 1))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     if (s == 12)
     {
-        return (size_t)snprintf((char *)buf, cap, "done\n");
+        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("done\n") - 1u), "done\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     return 0; // done
 }
@@ -155,9 +156,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/stream", HTTP_GET, handle_stream);
     on_http("/count", HTTP_GET, handle_count);

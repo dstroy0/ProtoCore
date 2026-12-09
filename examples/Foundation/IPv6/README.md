@@ -19,7 +19,7 @@ while (!Physical.ip6->ready()) delay(250); // waits for a global (routable) v6 a
 
 `PROTOCORE_ENABLE_IPV6` controls the start. `Physical.ip6->init()` turns on IPv6 on the `netif`. SLAAC
 gives a `fe80::` link-local address, and also a global address when a router sends a prefix.
-`Physical.ip6->global_addr()` reads the global address directly from lwIP into a `protocore_ip`.
+`Physical.ip6->global_addr()` reads the global address directly from idemIP into a `protocore_ip`.
 
 ## The protocore_ip address core
 
@@ -52,5 +52,5 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/Foundation/IPv6/IPv6.ino
 ```
 
-Requires an lwIP built with `LWIP_IPV6=1` (the stock Arduino-ESP32 core ships it). In the
+In the
 Arduino IDE the `build_opt.h` beside this sketch sets the flag for you.

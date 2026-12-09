@@ -13,8 +13,8 @@
 // properties a CRC must have to be worth computing at all - a single flipped bit must change it, and
 // reordering the octets must change it.
 
-#include "shared/crc/crc.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/crc/crc.h"
 
 #include <unity.h>
 

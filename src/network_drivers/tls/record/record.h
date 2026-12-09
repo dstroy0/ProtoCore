@@ -6,9 +6,9 @@
  * @brief TLS 1.3 record layer over a reliable stream (RFC 8446 sec 5).
  *
  * The TCP counterpart to protocore_dtls_record: it protects and unprotects individual records on a byte
- * stream. TCP delivers them in order, exactly once. Thus this half of the protocol is the smaller
- * one - there is no epoch, no sequence number on the wire, no anti-replay window and no fragment
- * reassembly. What remains is the header, the AEAD, and a record counter each side keeps itself.
+ * stream. TCP delivers them in order, exactly once. Thus this half of the protocol is the smaller one.
+ * It has no epoch, no sequence number on the wire, no anti-replay window and no fragment reassembly.
+ * What stays is the header, the AEAD, and a record counter that each side keeps.
  *
  * Two record shapes (RFC 8446 sec 5.1, 5.2):
  *   - **TLSPlaintext** - the 5-byte header (type, legacy_record_version, length) followed by the
@@ -17,18 +17,18 @@
  *     body. The sealed plaintext is `content || real_type`. Thus the true content type travels inside
  *     the encryption; the header's type is a constant that reveals nothing.
  *
- * The record sequence number is never transmitted. It starts at zero when a key is installed and
- * counts records under that key (sec 5.3). Thus both ends derive the same nonce from their own count.
+ * The record sequence number never goes on the wire. It starts at zero with each new key, and counts
+ * the records under that key (sec 5.3). Thus both ends derive the same nonce from their own count.
  *
  * -- Reuse --
- *   The AEAD and the key/iv derivation follow the negotiated suite (@ref TlsCipher), and the
- *   derivation runs through ::Tls13Ks under the "tls13 " label prefix (@ref TLS13_KDF). Two suites:
+ *   The AEAD and the key/iv derivation follow the selected suite (@ref TlsCipher). The derivation
+ *   runs through ::Tls13Ks under the "tls13 " label prefix (@ref TLS13_KDF). Two suites:
  *   TLS_AES_128_GCM_SHA256 over AEAD_AES_128_GCM with a SHA-256 schedule, and TLS_AES_256_GCM_SHA384
- *   over AEAD_AES_256_GCM with a SHA-384 one. Which AEAD a record uses is read off the key it was
- *   derived into. Thus nothing below the key derivation branches on the suite.
+ *   over AEAD_AES_256_GCM with a SHA-384 one. The key of a record tells its AEAD. Thus nothing below
+ *   the key derivation branches on the suite.
  *
- * Pure, zero heap, host-tested. This is the portable record layer; a build whose vendor ships a TLS
- * compiles with PROTOCORE_ENABLE_TLS.
+ * Pure, zero heap, host-tested. This is the record layer of the TLS of ProtoCore. It compiles with
+ * PROTOCORE_ENABLE_TLS.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -48,7 +48,7 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/tls/tls13_msg/tls13_msg.h" // the suite code points TlsCipher takes its values from
 
 /** @name Record content types (RFC 8446 sec 5).
- *  Shared by the TLSPlaintext `type` field and the TLSInnerPlaintext trailing content type. */
+ *  The TLSPlaintext `type` field and the last content type of TLSInnerPlaintext share them. */
 ///@{
 #define PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC 20
 #define PROTOCORE_TLS_CT_ALERT 21
@@ -78,14 +78,14 @@ EMBED_BEGIN_DECLS
 
 /** @brief Record-layer AEAD suites, as the two RFC 8446 sec B.4 mandatory-to-implement code points
  *  name them. The suite fixes both the AEAD and the hash the key schedule under it runs. Zero is the
- *  sec 9.1 mandatory-to-implement suite. Thus a zero-initialised config names it. */
+ *  sec 9.1 mandatory-to-implement suite. Thus a config that starts at zero names it. */
 EMBED_ENUM_BYTE(TlsCipher,
                 TLS_CIPHER_AES_128_GCM_SHA256 = 0, ///< 0x1301: AEAD_AES_128_GCM, 16-byte key, SHA-256 schedule
                 TLS_CIPHER_AES_256_GCM_SHA384 = 1  ///< 0x1302: AEAD_AES_256_GCM, 32-byte key, SHA-384 schedule
 );
 
 /** @brief Whether @p c runs its key schedule and Transcript-Hash on SHA-384 (RFC 8446 sec 7.1).
- *  The one statement of which hash a suite binds. Thus a driver reads it here instead of restating it. */
+ *  This is the only statement of the hash of a suite. Thus a driver reads it here, and has no copy. */
 embed_bool protocore_tls_cipher_is384(TlsCipher c);
 
 /** @brief @p c as its IANA CipherSuite code point, the form a ClientHello or ServerHello carries. */
@@ -98,8 +98,8 @@ uint16_t protocore_tls_cipher_code(TlsCipher c);
 /**
  * @brief One direction's record-protection state (RFC 8446 sec 5.3).
  *
- * Derived from a TLS 1.3 traffic secret; holds the AEAD key plus write IV and the record counter the
- * nonce is built from. One instance per (direction, key generation).
+ * A TLS 1.3 traffic secret gives it. It holds the AEAD key, the write IV, and the record counter of
+ * the nonce. One instance for each (direction, key generation).
  */
 typedef struct
 {
@@ -165,8 +165,8 @@ typedef struct
 /**
  * @brief The record layer (RFC 8446 sec 5): the two record shapes and their keys.
  *
- * A caller sets the members a call takes, invokes it through ::TlsRecord, and reads the outcome off
- * the same handle. The keys are the caller's, named in @ref TlsRecordVars::key.
+ * A caller sets the members that a call takes, and calls it through ::TlsRecord. The caller then
+ * reads the outcome off the same handle. The keys belong to the caller, named in @ref TlsRecordVars::key.
  *
  * @var TlsRecordVars::content_type
  *                                   the record's true content type, on the way out or the way in
@@ -183,27 +183,28 @@ typedef struct
  * @var TlsRecordVars::n
  *                                   bytes written, or the record length consumed; 0 on refusal
  * @var TlsRecordNs::keys_derive
- *                                derive one direction's record keys from a 32-byte TLS 1.3 traffic
- *      secret. RFC 8446 sec 7.3: key and iv are each HKDF-Expand-Label of it under the "tls13 "
- *      prefix. Sets seq to zero, which is what starting a key generation means (sec 5.3).
+ *                                derive the record keys of one direction from a 32-byte TLS 1.3 traffic
+ *      secret. RFC 8446 sec 7.3: key and iv are each an HKDF-Expand-Label of it under the "tls13 "
+ *      prefix. It sets seq to zero, because a new key generation starts there (sec 5.3).
  * @var TlsRecordNs::plaintext_build
  *                                    build a TLSPlaintext record; bytes written, or 0 on overflow
  * @var TlsRecordNs::plaintext_parse
- *                                    parse one back, validating the length field; the record length
- *      consumed, or 0 if malformed or truncated
+ *                                    parse one back, and check the length field. @c n is the length of
+ *      the record, or 0 for a malformed or truncated record.
  * @var TlsRecordNs::protect
- *                            seal one record (sec 5.2): the inner plaintext is @c sealed.pt with the
- *      real content type appended, the header carries application_data(23) and the sealed length, and
- *      the nonce is iv XOR seq with the header as the associated data. Advances seq. Bytes written,
- *      or 0 on overflow or an over-long fragment.
+ *                            seal one record (sec 5.2). The inner plaintext is @c sealed.pt, with the
+ *      real content type after it. The header carries application_data(23) and the sealed length. The
+ *      nonce is iv XOR seq, with the header as the associated data. It moves seq on. @c n is the count
+ *      of written bytes, or 0 on overflow or an over-long fragment.
  * @var TlsRecordNs::unprotect
- *                              open a received record: verify and decrypt into @c out_args.out, then
- *      scan back past the zero padding for the real content type. Advances seq only on success. A
- *      record whose inner plaintext is all zeros has no content type and is refused (sec 5.4).
+ *                              open a received record. Verify and decrypt into @c out_args.out, then
+ *      scan back past the zero padding for the real content type. It moves seq on only on success.
+ *      The call refuses a record with an inner plaintext of all zeros, because it has no content type
+ *      (sec 5.4).
  * @var TlsRecordNs::keys_wipe
  *                              wipe the AEAD schedule and the IV; the storage stays the caller's
  *
- * No storage member: every call works in the caller's buffers and in the keys it was handed.
+ * No storage member: every call works in the buffers of the caller, and in the keys that it got.
  */
 typedef struct
 {
@@ -222,7 +223,7 @@ extern TlsRecordVars TlsRecordV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const keys_derive)(uint8_t *work);
+    void (*const keys_derive)(const uint8_t *work);
     void (*const plaintext_build)(const uint8_t *work);
     void (*const plaintext_parse)(const uint8_t *work);
     void (*const protect)(const uint8_t *work);
@@ -232,7 +233,7 @@ typedef struct
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TlsRecordV, or a region of the borrow at a fixed offset.
-void protocore_tls_record_keys_derive(uint8_t *work);
+void protocore_tls_record_keys_derive(const uint8_t *work);
 void protocore_tls_record_plaintext_build(const uint8_t *work);
 void protocore_tls_record_plaintext_parse(const uint8_t *work);
 void protocore_tls_record_protect(const uint8_t *work);

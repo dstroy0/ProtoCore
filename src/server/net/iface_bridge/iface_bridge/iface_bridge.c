@@ -55,7 +55,7 @@ typedef struct
 static IfaceBridgeOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(iface_bridge_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_BORROW));
+PROTOCORE_POOL_STORAGE(iface_bridge_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_BORROW));
 LocusCarcerum(iface_bridge_span_site, MMGR_MAXIMUM_SECURITY(iface_bridge_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

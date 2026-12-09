@@ -25,8 +25,8 @@
 // exactly one translation unit. Unity's runner generator copies every line matching "#include" at
 // the start of a line into the runner. The space after the '#' keeps this one out of that copy and
 // out of a duplicate-definition link error.
-#include "protocore_dma_host.h"
 #include "memoria_operor/memoria_operor.h"
+#include "protocore_dma_host.h"
 
 #include <unity.h>
 
@@ -72,7 +72,7 @@ static void on_dma(const void *item, void *ctx)
 
 static embed_bool lane_start(protocore_pq_lane lane, const protocore_pq_config *cfg)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueueV.cfg = cfg;
     PreemptQueue.start(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
@@ -80,7 +80,7 @@ static embed_bool lane_start(protocore_pq_lane lane, const protocore_pq_config *
 
 static embed_bool lane_post(protocore_pq_lane lane, const void *item)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueueV.post_args.item = item;
     PreemptQueueV.post_args.timeout_ticks = 0;
     PreemptQueue.post(protocore_preempt_queue_span());
@@ -89,7 +89,7 @@ static embed_bool lane_post(protocore_pq_lane lane, const void *item)
 
 static embed_bool lane_post_urgent(protocore_pq_lane lane, const void *item)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueueV.post_args.item = item;
     PreemptQueueV.post_args.timeout_ticks = 0;
     PreemptQueue.post_urgent(protocore_preempt_queue_span());
@@ -98,7 +98,7 @@ static embed_bool lane_post_urgent(protocore_pq_lane lane, const void *item)
 
 static embed_bool lane_post_isr(protocore_pq_lane lane, const void *item)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueueV.post_args.item = item;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
@@ -106,28 +106,28 @@ static embed_bool lane_post_isr(protocore_pq_lane lane, const void *item)
 
 static embed_bool lane_running(protocore_pq_lane lane)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueue.running(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
 }
 
 static size_t lane_high_water(protocore_pq_lane lane)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueue.high_water(protocore_preempt_queue_span());
     return PreemptQueueV.n;
 }
 
 static uint8_t lane_rank(protocore_pq_lane lane)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueue.priority(protocore_preempt_queue_span());
     return PreemptQueueV.u8;
 }
 
 static void lane_stop(protocore_pq_lane lane)
 {
-    PreemptQueueV.lane = lane;
+    PreemptQueueV.queue_lane = lane;
     PreemptQueue.stop(protocore_preempt_queue_span());
 }
 

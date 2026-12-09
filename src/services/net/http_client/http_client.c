@@ -26,10 +26,12 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/transport/tcp/client/client.h" // ::TcpClient, the shared outbound transport
 #include "server/clock/clock.h"                          // ::Clock and pcdelay
 #endif
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len / diff / starts / digit / to_long
-#include "memoria_operor/memoria_operor.h"       // memor.cpy / memor.move_down / memor.cmp / memor.chr
-#include "shared/mime/mime.h"          // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
-#include "verba_scribo/verba_scribo.h" // verba_scribo: the message builder
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // The value of a hex digit of a chunk-size (ascii.lower).
+// The text reads: cellul.len, diff, span, span_not, span_last, digit and to_ulong.
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h" // The octet moves and searches (memor.cpy, move_down, cmp, chr).
+#include "shared/mime/mime.h"              // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
+#include "verba_scribo/verba_scribo.h"     // verba_scribo: the message builder
 #ifdef PROTOCORE_HTTP_CLIENT_DEBUG
 #endif
 // ---------------------------------------------------------------------------
@@ -62,12 +64,10 @@ static const mmgr_field CL_LOG_MSG[] = {
 
 // --- the borrow, carved above the capability gate ---------------------------
 //
-// Above it, because the borrow is the MODULE's and not the network's: same size, same offset,
-// same alignment, stack or no stack. All of this used to sit inside `#if PROTOCORE_HAS_NET_STACK`
-// while http_client.h declares the span unconditionally. Thus with no stack the module published a
-// span nothing defined and a caller asking for its borrow failed to link. oauth2.c worked around
-// that by passing NULL in the other arm - a null borrow handed to an entry that dereferences it
-// when a stack IS present. Only the entries belong under the capability.
+// The borrow belongs to the MODULE, and the network does not own it. It has the same size, offset and
+// alignment with a stack or without one. The header http_client.h declares the span on each build. Thus
+// the storage that the span names must not go under `#if PROTOCORE_HAS_NET_STACK`, or a caller that asks
+// for the borrow does not link. Only the entries go under the capability.
 /**
  * @brief The user agent's compile-time storage: one exchange's buffers and its connection.
  *
@@ -79,7 +79,7 @@ struct HttpClientStorage
     char host[HTTP_CLIENT_HOST_CAP];            ///< the uri-host a split writes (RFC 9110 sec 4)
     char path[HTTP_CLIENT_PATH_CAP];            ///< the origin-form request target (RFC 9112 sec 3.2.1)
     char req[HTTP_CLIENT_REQ_CAP];              ///< the request message a build writes
-    int cid;                                    ///< the outbound connection slot, -1 when none
+    int cid;                                    ///< the outbound connection id, -1 when none
 };
 
 // ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ typedef struct
 static HttpClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(http_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLIENT_BORROW));
 LocusCarcerum(http_client_span_site, MMGR_MAXIMUM_SECURITY(http_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -309,57 +309,90 @@ void protocore_http_client_build_request(const uint8_t *work)
 // The response message (RFC 9112 sec 4, sec 5, sec 6.3, sec 7.1)
 // ---------------------------------------------------------------------------
 
+// The most hex digits of a chunk-size that the decode reads. A longer run names a chunk past each buffer, and its
+// value can wrap a size_t.
+#define HTTP_CLIENT_CHUNK_DIGITS (sizeof(size_t) * 2u - 1u)
+
+// The most digits of a Content-Length that the parse converts. A longer run is past each buffer. Thus the parse takes
+// it as the largest length, and to_ulong does not wrap it to a short one.
+#define HTTP_CLIENT_LENGTH_DIGITS 9u
+static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
+
+// The offset of the first LF in @p b[at..n), or @p n when there is none.
+static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
+{
+    if (at >= n)
+    {
+        return n;
+    }
+    const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    if (!lf)
+    {
+        return n;
+    }
+    return (size_t)(lf - b);
+}
+
+// The offset of the CR of the CRLFCRLF that ends the field section (RFC 9112 sec 2.1), or @p n when the section is not
+// whole.
+static size_t field_section_end(const uint8_t *b, size_t n)
+{
+    size_t at = 0u;
+    for (;;)
+    {
+        const size_t lf = line_feed_at(b, n, at);
+        if (lf + 2u >= n)
+        {
+            return n;
+        }
+        // Each LF that ends a line steps the search. Thus the search reads each byte at most once.
+        if (lf > 0u && b[lf - 1u] == '\r' && b[lf + 1u] == '\r' && b[lf + 2u] == '\n')
+        {
+            return lf - 1u;
+        }
+        at = lf + 1u;
+    }
+}
+
 // The field-line value for @p name in the field section [buf, end), past the colon and the leading
 // OWS, or NULL. RFC 9112 sec 5.1 allows no whitespace between field-name and colon. Thus the colon
 // must sit immediately after the name. Field names are case-insensitive (sec 5).
 static const char *field_value(const uint8_t *buf, const uint8_t *end, const char *name)
 {
-    size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = (size_t)(end - buf) + 1);
-    const uint8_t *p = buf;
-    while (p + nlen + 1 < end)
+    const size_t n = (size_t)(end - buf);
+    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = n + 1u);
+    size_t at = 0u;
+    while (at + nlen + 1u < n)
     {
-        if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (const char *)p, .other = name, .cap = nlen,
-                       .ci = EMBED_TRUE) == nlen &&
-            p[nlen] == ':')
+        // Explicit cast reads the octets of the field section as text
+        const char *const line = (const char *)(buf + at);
+        if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = line, .other = name, .cap = nlen, .ci = EMBED_TRUE) ==
+                nlen &&
+            line[nlen] == ':')
         {
-            const uint8_t *v = p + nlen + 1;
-            while (v < end && (*v == ' ' || *v == '\t'))
-            {
-                v++;
-            }
-            return (const char *)v;
+            const size_t ows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + nlen + 1u,
+                                          .cap = n - at - nlen - 1u, .other = " \t");
+            return line + nlen + 1u + ows;
         }
-        while (p < end && *p != '\n')
-        {
-            p++;
-        }
-        if (p < end)
-        {
-            p++;
-        }
+        at = line_feed_at(buf, n, at) + 1u;
     }
     return NULL;
 }
 
-// RFC 9112 sec 6.3 item 4: chunked frames the body only when it is the final transfer coding. Walks
-// the field value to its line end, back over the trailing OWS, and tests the last coding name.
+// RFC 9112 sec 6.3 item 4: chunked frames the body only when it is the final transfer coding. The test takes the
+// field value to its line end, drops the OWS at its end, and tests the last coding name.
 static embed_bool chunked_is_final(const char *value, const char *end)
 {
-    const char *v = value;
-    while (v < end && *v != '\r' && *v != '\n')
-    {
-        v++;
-    }
-    while (v > value && (v[-1] == ' ' || v[-1] == '\t'))
-    {
-        v--;
-    }
-    const size_t nlen = sizeof("chunked") - 1;
-    if ((size_t)(v - value) < nlen)
+    const size_t line =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = (size_t)(end - value), .other = "\r\n");
+    const size_t trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value, .cap = line, .other = " \t");
+    const size_t vlen = line - trail;
+    const size_t nlen = sizeof("chunked") - 1u;
+    if (vlen < nlen)
     {
         return EMBED_FALSE;
     }
-    const char *last = v - nlen;
+    const char *last = value + vlen - nlen;
     if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = last, .other = "chunked", .cap = nlen, .ci = EMBED_TRUE) !=
         nlen)
     {
@@ -368,73 +401,124 @@ static embed_bool chunked_is_final(const char *value, const char *end)
     return (last == value) || last[-1] == ',' || last[-1] == ' ' || last[-1] == '\t';
 }
 
-// RFC 9112 sec 7.1.3: decode the chunked coding in place from @p off, chunk-data after chunk-data,
-// until the last-chunk. Returns the decoded octet count. chunk-size is hex and a chunk-ext ends it
-// at ';' (sec 7.1.1); the running size is clamped to @p len so a large numeral cannot wrap (sec 7.1).
-static size_t decode_chunked(uint8_t *buf, size_t len, size_t off)
+// The value of the chunk-size of @p digits hex digits at @p text. The caller counts the run with cellul.span, and
+// bounds it by HTTP_CLIENT_CHUNK_DIGITS. Thus the value does not wrap.
+static size_t chunk_size_value(const uint8_t *text, size_t digits)
+{
+    size_t value = 0u;
+    for (size_t i = 0u; i < digits; i++)
+    {
+        // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
+        const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
+        size_t nibble = (size_t)lower - (size_t)'a' + 10u;
+        if (lower <= (uint8_t)'9')
+        {
+            nibble = (size_t)lower - (size_t)'0';
+        }
+        value = (value << 4) | nibble;
+    }
+    return value;
+}
+
+// The result of the decode of one chunk.
+typedef enum
+{
+    HTTP_CHUNK_NEXT, ///< the chunk and its CRLF are whole, and another chunk can follow
+    HTTP_CHUNK_END,  ///< the last-chunk, or the message ends inside the chunk
+    HTTP_CHUNK_BAD,  ///< the chunk breaks the grammar of RFC 9112 sec 7.1
+} HttpChunkStep;
+
+// RFC 9112 sec 7.1: decode the chunk at @p *in, and move its chunk-data down to @p *out. A chunk-size is 1*HEXDIG, and
+// a chunk-ext, BWS or the CR of the line follows it (sec 7.1.1). CRLF follows the chunk-data. On HTTP_CHUNK_NEXT the
+// call sets @p *in to the next chunk. A message that ends early keeps the octets that arrived, as a short
+// Content-Length body does.
+static HttpChunkStep decode_chunk(uint8_t *buf, size_t len, size_t *in, size_t *out)
+{
+    const size_t at = *in;
+    // Explicit cast reads the octets of the message as the text of the chunk-size line
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(buf + at), .cap = len - at,
+                                     .other = "0123456789abcdefABCDEF");
+    if (at + digits == len)
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-size
+    }
+    const uint8_t after = buf[at + digits];
+    if (digits == 0u || digits > HTTP_CLIENT_CHUNK_DIGITS ||
+        !(after == '\r' || after == ';' || after == ' ' || after == '\t'))
+    {
+        return HTTP_CHUNK_BAD;
+    }
+    size_t chunk_size = chunk_size_value(buf + at, digits);
+    const size_t lf = line_feed_at(buf, len, at + digits);
+    if (lf == len || chunk_size == 0u)
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-size line, or the line is the last-chunk
+    }
+    const size_t data = lf + 1u;
+    if (chunk_size > len - data)
+    {
+        chunk_size = len - data;
+    }
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = buf + *out, .src = buf + data, .bytes = chunk_size);
+    *out += chunk_size;
+    const size_t crlf = data + chunk_size;
+    const size_t rest = len - crlf;
+    if (rest == 0u || (rest == 1u && buf[crlf] == '\r'))
+    {
+        return HTTP_CHUNK_END; // the message ends in the chunk-data or its CRLF
+    }
+    if (buf[crlf] != '\r' || buf[crlf + 1u] != '\n')
+    {
+        return HTTP_CHUNK_BAD;
+    }
+    *in = crlf + 2u;
+    return HTTP_CHUNK_NEXT;
+}
+
+// RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk after chunk, until the last-chunk. It writes
+// the decoded octet count to @p decoded. A chunk that breaks the grammar gives FALSE, and the call writes nothing to
+// @p decoded.
+static embed_bool decode_chunked(uint8_t *buf, size_t len, size_t off, size_t *decoded)
 {
     size_t in = off;
     size_t out = off;
-    while (in < len)
+    HttpChunkStep step = HTTP_CHUNK_NEXT;
+    while (step == HTTP_CHUNK_NEXT && in < len)
     {
-        size_t chunk_size = 0;
-        embed_bool any = EMBED_FALSE;
-        while (in < len && buf[in] != '\r')
-        {
-            uint8_t c = buf[in++];
-            int d;
-            if (c >= '0' && c <= '9')
-            {
-                d = c - '0';
-            }
-            else if (c >= 'a' && c <= 'f')
-            {
-                d = c - 'a' + 10;
-            }
-            else if (c >= 'A' && c <= 'F')
-            {
-                d = c - 'A' + 10;
-            }
-            else
-            {
-                break;
-            }
-            chunk_size = chunk_size * 16 + (size_t)d;
-            if (chunk_size > len)
-            {
-                chunk_size = len;
-            }
-            any = EMBED_TRUE;
-        }
-        while (in < len && buf[in] != '\n')
-        {
-            in++;
-        }
-        if (in < len)
-        {
-            in++;
-        }
-        if (!any || chunk_size == 0)
-        {
-            break;
-        }
-        if (chunk_size > len - in)
-        {
-            chunk_size = len - in;
-        }
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = buf + out, .src = buf + in, .bytes = chunk_size);
-        out += chunk_size;
-        in += chunk_size;
-        while (in < len && (buf[in] == '\r' || buf[in] == '\n'))
-        {
-            in++;
-        }
+        step = decode_chunk(buf, len, &in, &out);
     }
-    return out - off;
+    if (step == HTTP_CHUNK_BAD)
+    {
+        return EMBED_FALSE;
+    }
+    *decoded = out - off;
+    return EMBED_TRUE;
 }
 
-// Read the status-line and frame the message body: chunked when it is the final coding, else
-// Content-Length, else the octets received before the close (RFC 9112 sec 6.3 items 4, 6 and 8).
+// RFC 9110 sec 8.6: Content-Length = 1*DIGIT, with OWS before the CR of its line. A value that breaks this gives FALSE.
+// A run of more than HTTP_CLIENT_LENGTH_DIGITS digits gives SIZE_MAX, which the caller clamps to the octets that came.
+static embed_bool content_length_read(const char *value, const char *end, size_t *want)
+{
+    const size_t room = (size_t)(end - value);
+    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0123456789");
+    const size_t ows =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value + digits, .cap = room - digits, .other = " \t");
+    if (digits == 0u || digits + ows == room || value[digits + ows] != '\r')
+    {
+        return EMBED_FALSE;
+    }
+    if (digits > HTTP_CLIENT_LENGTH_DIGITS)
+    {
+        *want = SIZE_MAX;
+        return EMBED_TRUE;
+    }
+    // Explicit cast puts the word, which holds a count of octets, into a size_t
+    *want = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = NULL);
+    return EMBED_TRUE;
+}
+
+// Read the status-line and frame the message body (RFC 9112 sec 6.3 items 4, 6 and 8). Chunked frames it when it is
+// the final coding. Else Content-Length frames it. Else it is the octets that came before the close.
 void protocore_http_client_parse_response(const uint8_t *work)
 {
     (void)work;
@@ -471,45 +555,50 @@ void protocore_http_client_parse_response(const uint8_t *work)
     }
 
     // The empty line that ends the field section (RFC 9112 sec 2.1).
-    const uint8_t *hdr_end = NULL;
-    for (size_t i = 0; i + 3 < len; i++)
-    {
-        if (buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n')
-        {
-            hdr_end = buf + i;
-            break;
-        }
-    }
-    if (!hdr_end)
+    const size_t section_end = field_section_end(buf, len);
+    if (section_end == len)
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
         return;
     }
+    const uint8_t *const hdr_end = buf + section_end;
 
-    const size_t off = (size_t)(hdr_end + 4 - buf);
+    const size_t off = section_end + 4u;
     const size_t avail = len - off;
     ns->body_off = off;
     ns->status = status;
 
+    // RFC 9112 sec 6.3 items 4 and 5: a body framing that does not parse is an unrecoverable error. The user agent
+    // discards the response.
     const char *te = field_value(buf, hdr_end, "Transfer-Encoding");
     if (te && chunked_is_final(te, (const char *)hdr_end))
     {
-        ns->body_len = decode_chunked(buf, len, off);
+        size_t decoded = 0u;
+        if (!decode_chunked(buf, len, off, &decoded))
+        {
+            ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+            return;
+        }
+        ns->body_len = decoded;
         return;
     }
 
     // Transfer-Encoding overrides Content-Length (RFC 9112 sec 6.3 item 3). Thus this reads only when
-    // the chunked branch did not take it. Content-Length = 1*DIGIT (RFC 9110 sec 8.6).
+    // the chunked branch did not take it.
     const char *cl = field_value(buf, hdr_end, "Content-Length");
     if (cl)
     {
-        long declared = EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = cl, .end = NULL);
-        if (declared < 0)
+        size_t want = 0u;
+        if (!content_length_read(cl, (const char *)hdr_end + 1, &want))
         {
-            declared = 0;
+            ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
+            return;
         }
-        size_t want = (size_t)declared;
-        ns->body_len = (want < avail) ? want : avail;
+        ns->body_len = avail;
+        if (want < avail)
+        {
+            ns->body_len = want;
+        }
         return;
     }
 
@@ -524,14 +613,14 @@ void protocore_http_client_parse_response(const uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
 
 // The library's monotonic millisecond count. Clock.ms is where the last reading landed, and every
-// loop below runs with no dispatch pass in it. Thus the reading is taken here.
+// loop below runs with no dispatch pass in it. Thus this call takes the reading.
 static uint32_t now_ms(void)
 {
     Clock.millis(Clock.internal);
     return Clock.ms;
 }
 
-// The peer closed and its wire ring is drained: no further octet can arrive (RFC 9112 sec 6.3
+// The peer closed and its wire ring has no octets: no further octet can arrive (RFC 9112 sec 6.3
 // item 8, the close-delimited body).
 static embed_bool peer_done(uint8_t *work)
 {
@@ -546,7 +635,7 @@ static embed_bool peer_done(uint8_t *work)
     return TcpClientV.n == 0;
 }
 
-// Tear the connection down and free the slot (RFC 9112 sec 9.6: the "close" connection option the
+// Tear the connection down and free its id (RFC 9112 sec 9.6: the "close" connection option the
 // request carried).
 static void close_conn(uint8_t *work)
 {
@@ -558,8 +647,8 @@ static void close_conn(uint8_t *work)
     }
 }
 
-// One exchange: split the target URI, build the request message, open the connection, send, and
-// read until the body is framed or the deadline passes. Fills status, body and body_len.
+// One exchange: split the target URI, build the request message, open the connection, and send. Then
+// read until the parse frames the body or the deadline passes. Fills status, body and body_len.
 static void exchange(uint8_t *work)
 {
     HttpClientVars *ns = &HttpClientV;
@@ -730,7 +819,7 @@ void protocore_http_client_post(uint8_t *work)
 
 #else // no network stack: the exchange refuses and the pure calls stand alone
 
-void protocore_http_client_get(uint8_t *work)
+void protocore_http_client_get(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
     HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
@@ -738,7 +827,7 @@ void protocore_http_client_get(uint8_t *work)
     HttpClientV.body_len = 0;
 }
 
-void protocore_http_client_post(uint8_t *work)
+void protocore_http_client_post(uint8_t *work) // NOSONAR(c:S995): the HttpClientNs table fixes it
 {
     (void)work;
     HttpClientV.status = (int32_t)HTTP_CLIENT_ERR_CONNECT;

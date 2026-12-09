@@ -67,7 +67,7 @@ typedef struct
 static SshNetworkOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_network_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_NETWORK_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_network_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_NETWORK_BORROW));
 LocusCarcerum(ssh_network_span_site, MMGR_MINIMUM_SECURITY(ssh_network_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -109,47 +109,6 @@ static embed_bool stream_live(uint8_t i)
     ConnPoolV.slot = h;
     ConnPool.active(protocore_conn_pool_span());
     return ConnPoolV.ok;
-}
-
-/** @brief Put @p len bytes of framed packet on the stream of connection @p i. */
-static embed_bool stream_write(uint8_t i, const uint8_t *buf, size_t len)
-{
-    if (!stream_live(i))
-    {
-        return EMBED_FALSE;
-    }
-    const uint8_t h = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
-#if PROTOCORE_ENABLE_TCP_CLIENT
-    if (SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_DIALED)
-    {
-        TcpClientV.cid = (int)h;
-        TcpClientV.io.data = buf;
-        TcpClientV.io.len = len;
-        TcpClient.send(protocore_tcp_client_span());
-        return TcpClientV.ok;
-    }
-#endif
-    ConnPoolV.slot = h;
-    ConnPoolV.io.data = buf;
-    ConnPoolV.io.len = (embed_u16)len;
-    ConnPool.send(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
-    {
-        // The frame took its sequence number when the cipher ran over it, and the peer reads the packets in that order
-        // (RFC 4253 sec 6.4). Thus a frame that the send storage cannot take now waits in the wire, and the drain or the
-        // next wire_clear puts it out before any later frame. Each caller frames into the wire, alone, from its start.
-        SshPacketState *const pkt = &ssh_pkt[i];
-        if (pkt->tx_wire != buf)
-        {
-            return EMBED_FALSE;
-        }
-        pkt->tx_off = 0u;
-        pkt->tx_len = len;
-        pkt->tx_ready = EMBED_TRUE;
-        return EMBED_TRUE;
-    }
-    ConnPool.flush(protocore_conn_pool_span());
-    return EMBED_TRUE;
 }
 
 // ssh_pkt_emit frames a packet into the wire of the connection, and the drain sends it on a later pass. A direct write
@@ -201,6 +160,20 @@ static embed_bool wire_clear(uint8_t i)
     pkt->tx_off = pkt->tx_len;
     pkt->tx_ready = EMBED_FALSE;
     return EMBED_TRUE;
+}
+
+// A direct write frames its packet into the wire, and the send sequence counts the packet. Thus the whole packet must
+// get to the peer. If not, the peer checks each later packet with the wrong number (RFC 4253 sec 6.4). The wire keeps
+// the packet as it keeps one of the emit path. The packet goes out now when the send window takes all of it. Else the
+// drain of a later pass sends it, and wire_clear holds each new packet back until then.
+static void wire_queue(uint8_t i, uint8_t *wire, size_t wlen)
+{
+    SshPacketState *const pkt = &ssh_pkt[i];
+    pkt->tx_wire = wire;
+    pkt->tx_len = wlen;
+    pkt->tx_off = 0u;
+    pkt->tx_ready = EMBED_TRUE;
+    (void)wire_clear(i);
 }
 
 static void ensure_init(void)
@@ -265,6 +238,15 @@ void protocore_ssh_network_tx_drain(const uint8_t *work)
     (void)work;
     const uint8_t conn_slot = SshNetworkV.conn_slot;
     const uint8_t j = SshNetworkV.ssh_slot;
+#if PROTOCORE_ENABLE_TCP_CLIENT
+    // A dialed stream has no entry in the connection pool, and its owner drains it from its own poll. The call
+    // wire_clear sends the packets that wait in its wire, all of them or none.
+    if (stream_live(j) && SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[j] == SSH_STREAM_DIALED)
+    {
+        (void)wire_clear(j);
+        return;
+    }
+#endif
     SshPacketState *pkt = &ssh_pkt[j];
     ConnPoolV.slot = conn_slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -330,7 +312,8 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
         SshNetworkV.i32 = -1;
         return;
     }
-    SshNetworkV.i32 = stream_write(ssh_slot, wire, wlen) ? 0 : -1;
+    wire_queue(ssh_slot, wire, wlen);
+    SshNetworkV.i32 = 0;
 }
 
 // The span where the caller can build a message, so that the framer wraps it and does not move it. Null when the
@@ -390,7 +373,8 @@ void protocore_ssh_network_write_msg_at(const uint8_t *work)
         return;
     }
     // ssh_pkt_send_at has already advanced the sequence number and the cipher for this packet.
-    SshNetworkV.i32 = stream_write(ssh_slot, wire, wlen) ? 0 : -1;
+    wire_queue(ssh_slot, wire, wlen);
+    SshNetworkV.i32 = 0;
 }
 
 void protocore_ssh_network_claim(const uint8_t *work)

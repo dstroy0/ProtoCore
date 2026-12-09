@@ -1,6 +1,6 @@
 # DnsResolver - DNS resolution with answer verification
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DNS_RESOLVER`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DNS_RESOLVER`, `PROTOCORE_ENABLE_UDP`
 
 ## What this example teaches
 
@@ -29,7 +29,7 @@ result in a cache. Thus a slow DNS server cannot stop the requests.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1" \
   --lib="." examples/L7-Application/DnsResolver/DnsResolver.ino
 ```
 
@@ -57,13 +57,15 @@ The complete sketch ([`DnsResolver.ino`](DnsResolver.ino)), the same as the file
  * app, resolve off the request hot path (e.g. from loop() / a setup step) and cache.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1
+ *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
+#define PROTOCORE_ENABLE_UDP 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 
@@ -81,9 +83,8 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/resolve", HTTP_GET, [](uint8_t id, HttpReq *req) {
         const char *host = HttpParser.get_query(protocore_http_parser_span(), req, "host");
@@ -105,14 +106,11 @@ void setup()
             send_text(id, 502, "application/json", "{\"error\":\"resolve failed\"}");
             return;
         }
-        const uint32_t ip = ResolverV.u32;
-        ResolverV.addr.ip = ip;
+        ResolverV.addr.ip = ResolverV.u32; // octet n of the answer is ResolverV.ip[n]
         Resolver.verify(protocore_dns_resolver_span());
         const bool verified = ResolverV.ok;
         char b[80];
-        snprintf(b, sizeof(b), "{\"ip\":\"%u.%u.%u.%u\",\"verified\":%s}", (unsigned)((ip >> 24) & 0xFF),
-                 (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 8) & 0xFF), (unsigned)(ip & 0xFF),
-                 verified ? "true" : "false");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"ip\":\"") - 1u), "{\"ip\":\""}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"verified\":") - 1u), "\",\"verified\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(ResolverV.ip[0])), MMGR_VU64((uint64_t)(ResolverV.ip[1])), MMGR_VU64((uint64_t)(ResolverV.ip[2])), MMGR_VU64((uint64_t)(ResolverV.ip[3])), MMGR_VSTR((const char *)(verified ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 5u); }());
         send_text(id, 200, "application/json", b);
     });
     begin_http(80, NULL);

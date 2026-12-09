@@ -39,6 +39,8 @@ typedef struct
     uint32_t deadline;                  ///< Clock.ms the reply in flight gives up at
     uint8_t step;                       ///< which FtpStep the sequence is resuming at
     size_t off;                         ///< payload bytes already sent
+    char data_host[48];                 ///< the host of the data connection, as text for the log
+    uint8_t pasv_ip[4];                 ///< the address that a PASV reply names
 } FtpSessionCtx;
 
 /** @brief The reply the sequence is waiting on, and so where the next call resumes. */
@@ -294,7 +296,7 @@ typedef struct
 static FtpSessionOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ftp_session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FTP_SESSION_BORROW));
+PROTOCORE_POOL_STORAGE(ftp_session_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FTP_SESSION_BORROW));
 LocusCarcerum(ftp_session_span_site, MMGR_MINIMUM_SECURITY(ftp_session_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -325,7 +327,11 @@ void protocore_ftp_session_store(uint8_t *work)
         return;
     }
 
-    const uint16_t ctrl_port = target->port ? target->port : 21;
+    uint16_t ctrl_port = 21u; // a port of zero takes the FTP control port (RFC 959 sec 3.2)
+    if (target->port != 0u)
+    {
+        ctrl_port = target->port;
+    }
     if ((FtpStep)FTP_SESSION_CTX(work)->step == FTP_STEP_IDLE)
     {
         FTP_SESSION_CTX(work)->rx_len = 0;
@@ -348,7 +354,11 @@ void protocore_ftp_session_store(uint8_t *work)
             FtpSessionV.value = PROTOCORE_FTP_BUSY;
             return;
         }
-        FTP_SESSION_CTX(work)->ctrl = (DialV.state == PROTOCORE_DNS_READY) ? DialV.i32 : -1;
+        FTP_SESSION_CTX(work)->ctrl = -1; // a name that did not resolve gives no connection
+        if (DialV.state == PROTOCORE_DNS_READY)
+        {
+            FTP_SESSION_CTX(work)->ctrl = DialV.i32;
+        }
         if (FTP_SESSION_CTX(work)->ctrl < 0)
         {
             PROTOCORE_LOGW(LOG_CTRL_CONNECT_FAILED,
@@ -364,12 +374,22 @@ void protocore_ftp_session_store(uint8_t *work)
 
     // Every arm either advances the sequence and continues, or reports what it is still waiting on.
     // A break leaves the switch for the failure tail.
+    const char *user = "anonymous"; // RFC 1635: a target with no user logs in as anonymous
+    if (target->user)
+    {
+        user = target->user;
+    }
+    const char *pass = ""; // a target with no password sends an empty one
+    if (target->pass)
+    {
+        pass = target->pass;
+    }
+    char *const host = FTP_SESSION_CTX(work)->data_host;
     for (;;)
     {
         int code = 0;
         size_t rlen = 0;
         uint16_t port = 0;
-        char host[48];
         protocore_ftp_state st;
 
         switch ((FtpStep)FTP_SESSION_CTX(work)->step)
@@ -386,7 +406,7 @@ void protocore_ftp_session_store(uint8_t *work)
                 break;
             }
             // USER answers 331 (password wanted) or 230 (already logged in, e.g. anonymous).
-            if (!ftp_send(work, "USER", target->user ? target->user : "anonymous"))
+            if (!ftp_send(work, "USER", user))
             {
                 break;
             }
@@ -404,12 +424,12 @@ void protocore_ftp_session_store(uint8_t *work)
             {
                 break;
             }
+            if (code == 331 && !ftp_send(work, "PASS", pass))
+            {
+                break;
+            }
             if (code == 331)
             {
-                if (!ftp_send(work, "PASS", target->pass ? target->pass : ""))
-                {
-                    break;
-                }
                 FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_PASS;
                 continue;
             }
@@ -477,12 +497,16 @@ void protocore_ftp_session_store(uint8_t *work)
             if (FtpV.ok)
             {
                 // Extended passive mode reuses the network address of the control connection (RFC 2428 sec 3).
-                EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = host, .src = target->host, .cap = sizeof(host));
-                if (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
-                    !ftp_send(work, "STOR", remote_path))
-                {
-                    break;
-                }
+                EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = host, .src = target->host,
+                           .cap = sizeof(FTP_SESSION_CTX(work)->data_host));
+            }
+            if (FtpV.ok && (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
+                            !ftp_send(work, "STOR", remote_path)))
+            {
+                break;
+            }
+            if (FtpV.ok)
+            {
                 FTP_SESSION_CTX(work)->step = (uint8_t)FTP_STEP_STOR;
                 continue;
             }
@@ -495,7 +519,8 @@ void protocore_ftp_session_store(uint8_t *work)
             continue;
 
         case FTP_STEP_PASV: {
-            uint8_t ip[4] = {0, 0, 0, 0};
+            uint8_t *const ip = FTP_SESSION_CTX(work)->pasv_ip;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = ip, .val = 0u, .bytes = sizeof(FTP_SESSION_CTX(work)->pasv_ip));
             st = ftp_await(work, &code, &rlen);
             if (st == PROTOCORE_FTP_BUSY)
             {
@@ -515,7 +540,7 @@ void protocore_ftp_session_store(uint8_t *work)
             {
                 break;
             }
-            ftp_pasv_host(ip, host, sizeof(host));
+            ftp_pasv_host(ip, host, sizeof(FTP_SESSION_CTX(work)->data_host));
             const uint32_t pasv_ipv4 =
                 ((uint32_t)ip[0] << 24) | ((uint32_t)ip[1] << 16) | ((uint32_t)ip[2] << 8) | (uint32_t)ip[3];
             if (!ftp_data_connect(work, host, pasv_ipv4, port) || !ftp_send(work, "STOR", remote_path))
@@ -543,22 +568,24 @@ void protocore_ftp_session_store(uint8_t *work)
 
         case FTP_STEP_STREAM: {
             embed_bool sent = EMBED_TRUE;
-            while (FTP_SESSION_CTX(work)->off < total)
+            while (sent && FTP_SESSION_CTX(work)->off < total)
             {
-                const size_t want = (total - FTP_SESSION_CTX(work)->off < sizeof(FTP_SESSION_CTX(work)->chunk))
-                                        ? total - FTP_SESSION_CTX(work)->off
-                                        : sizeof(FTP_SESSION_CTX(work)->chunk);
+                size_t want = sizeof(FTP_SESSION_CTX(work)->chunk);
+                if (total - FTP_SESSION_CTX(work)->off < want)
+                {
+                    want = total - FTP_SESSION_CTX(work)->off; // the last chunk of the payload
+                }
                 const size_t got = src(ctx, FTP_SESSION_CTX(work)->off, FTP_SESSION_CTX(work)->chunk, want);
                 TcpClientV.cid = FTP_SESSION_CTX(work)->data;
                 TcpClientV.io.data = FTP_SESSION_CTX(work)->chunk;
                 TcpClientV.io.len = got;
                 TcpClient.send(protocore_tcp_client_span());
-                if (got != want || !TcpClientV.ok)
+                // A short read or a failed send stops the stream, and the offset stays where it was.
+                sent = got == want && TcpClientV.ok;
+                if (sent)
                 {
-                    sent = EMBED_FALSE;
-                    break;
+                    FTP_SESSION_CTX(work)->off += got;
                 }
-                FTP_SESSION_CTX(work)->off += got;
             }
             // Closing the data connection is what marks end-of-file for a STOR. Thus it happens
             // before the completion reply is read - and on failure too. Thus the server stops waiting.

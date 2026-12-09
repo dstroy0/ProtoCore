@@ -21,10 +21,10 @@
 #ifndef PROTOCORE_TEST_THROWAWAY_KEY_H
 #define PROTOCORE_TEST_THROWAWAY_KEY_H
 
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <stdint.h>
 
 // Value of one hex digit, or -1 if the character is not one.
@@ -78,7 +78,14 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
     {
         // Reproduced from the caller-supplied seed - it is already known to them. Thus do not echo it
         // back (echoing getenv-sourced bytes to stdout is what a taint scan flags, and adds nothing).
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u), "[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_OUT,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (uint16_t)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u),
+                 "[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n"},
+                MMGR_END},
+            NULL, 0u);
         return;
     }
 
@@ -105,7 +112,17 @@ static inline void throwaway_ed25519_seed(uint8_t out[32])
         hex[2 * i + 1] = H[out[i] & 0x0f];
     }
     hex[64] = '\0';
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed=") - 1u), "[throwaway-key] ed25519 seed="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u), " (re-pin: PROTOCORE_TEST_KEY_SEED="}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(hex)), MMGR_VSTR((const char *)(hex))}, 2u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_OUT,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[throwaway-key] ed25519 seed=") - 1u),
+                              "[throwaway-key] ed25519 seed="},
+                             MMGR_STR,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u),
+                              " (re-pin: PROTOCORE_TEST_KEY_SEED="},
+                             MMGR_STR,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VSTR((const char *)(hex)), MMGR_VSTR((const char *)(hex))}, 2u);
 }
 
 #endif // PROTOCORE_TEST_THROWAWAY_KEY_H

@@ -78,7 +78,7 @@ build:
 
 ```bash
 pio ci examples/L5-Session/SSHSftp \
-  --board esp32dev \
+  --board esp32-s3-devkitc1-n8r8 \
   --lib "." \
   --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1"
 ```

@@ -78,8 +78,8 @@ def scan(hpath):
     # The gate is the enable still open where the namespace is declared. Thus the conditionals are
     # walked with their nesting and not taking the last one seen.
     gate, open_gates = None, []
-    for d in re.finditer(r"^#\s*(ifndef|ifdef|if|endif)\b(?:\s+(\w+))?[^\n]*$", h[: m.start()], re.M):
-        kind, name = d.group(1), d.group(2)
+    for d in re.finditer(r"^#\s*(ifndef|ifdef|if|endif)\b[ \t]*(\w*)", h[: m.start()], re.M):
+        kind, name = d.group(1), d.group(2) or None
         if kind in ("if", "ifdef", "ifndef"):
             open_gates.append(name if kind == "if" else None)
         elif kind == "endif" and open_gates:
@@ -199,7 +199,9 @@ def convert_source(s, spec):
     s = re.sub(r"^static\s+struct\s+%s\s+\w+\s*=\s*\{[^;]*;\s*\n" % internal, "", s, flags=re.M)
 
     # the namespace no longer carries a handle, and its entries are const
-    s = re.sub(r",?\s*\.internal\s*=\s*&\w+\s*", "", s)
+    # Each `.internal = &x` member goes, with the space and the one comma before it.
+    parts = re.split(r"\.internal\s*=\s*&\w+\s*", s)
+    s = "".join(p.rstrip().removesuffix(",") for p in parts[:-1]) + parts[-1]
 
     span = (
         "\n// Not an entry: an entry takes a borrow and this is where that borrow comes from.\n"

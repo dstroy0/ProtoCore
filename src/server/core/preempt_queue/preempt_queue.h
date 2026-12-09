@@ -92,7 +92,7 @@ typedef struct
  * A caller names the lane, sets the members a call takes, invokes it through ::PreemptQueue, and
  * reads the outcome off the same handle. The queue storage and the tasks are internal.
  *
- * @var PreemptQueueVars::lane
+ * @var PreemptQueueVars::queue_lane
  *                                       the lane every call names
  * @var PreemptQueueVars::cfg
  *                                       what starting a lane installs
@@ -125,7 +125,7 @@ typedef struct
  */
 typedef struct
 {
-    protocore_pq_lane lane;
+    protocore_pq_lane queue_lane;
     const protocore_pq_config *cfg;
     PqPostArgs post_args;
     embed_bool ok;
@@ -194,7 +194,7 @@ uint8_t *protocore_preempt_queue_span(void);
 /** @brief Start the USER lane. */
 EMBED_INLINE embed_bool protocore_pq_start(const protocore_pq_config *cfg)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.cfg = cfg;
     PreemptQueue.start(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
@@ -202,7 +202,7 @@ EMBED_INLINE embed_bool protocore_pq_start(const protocore_pq_config *cfg)
 /** @brief Post to the back of the USER lane. */
 EMBED_INLINE embed_bool protocore_pq_post(const void *item, uint32_t timeout_ticks)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.post_args.item = item;
     PreemptQueueV.post_args.timeout_ticks = timeout_ticks;
     PreemptQueue.post(protocore_preempt_queue_span());
@@ -211,7 +211,7 @@ EMBED_INLINE embed_bool protocore_pq_post(const void *item, uint32_t timeout_tic
 /** @brief Post to the front of the USER lane (urgent). */
 EMBED_INLINE embed_bool protocore_pq_post_urgent(const void *item, uint32_t timeout_ticks)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.post_args.item = item;
     PreemptQueueV.post_args.timeout_ticks = timeout_ticks;
     PreemptQueue.post_urgent(protocore_preempt_queue_span());
@@ -220,7 +220,7 @@ EMBED_INLINE embed_bool protocore_pq_post_urgent(const void *item, uint32_t time
 /** @brief Post to the USER lane from an ISR. */
 EMBED_INLINE embed_bool protocore_pq_post_from_isr(const void *item)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueueV.post_args.item = item;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
@@ -228,26 +228,26 @@ EMBED_INLINE embed_bool protocore_pq_post_from_isr(const void *item)
 /** @brief Drain the USER lane (host / inline drive). */
 EMBED_INLINE void protocore_pq_drain(void)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueue.drain(protocore_preempt_queue_span());
 }
 /** @brief Stop the USER lane's task. */
 EMBED_INLINE void protocore_pq_stop(void)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueue.stop(protocore_preempt_queue_span());
 }
 /** @brief True while the USER lane's task is running. */
 EMBED_INLINE embed_bool protocore_pq_running(void)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueue.running(protocore_preempt_queue_span());
     return PreemptQueueV.ok;
 }
 /** @brief Peak items ever queued on the USER lane. */
 EMBED_INLINE size_t protocore_pq_high_water(void)
 {
-    PreemptQueueV.lane = PROTOCORE_PQ_LANE_USER;
+    PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueue.high_water(protocore_preempt_queue_span());
     return PreemptQueueV.n;
 }

@@ -6,7 +6,7 @@
  * @brief SSH RSA host-key layer: NVS/fixture host key, host-key signing, "ssh-rsa" blob (see ssh_rsa.h).
  *
  * The RSASSA-PKCS1-v1.5 math lives in crypto/rsa; this file owns the SSH host key and calls into it.
- * The accelerated arm of that math is the RSA/MPI HAL under test/core_setup/hal. Thus no arm is named here.
+ * The accelerated arm of that math is the RSA/MPI HAL under test/core_setup/hal. Thus this file names no arm.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -17,8 +17,8 @@
 #include "crypto/asymmetric/rsa/rsa.h" // Rsa: the signer, and the key widths
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
+#include "ports/nvs.h" // the load reads the host key from non-volatile storage
 #include "server/core/worker/worker.h"
-#include "test/core_setup/hal/nvs.h" // the host key is read from non-volatile storage
 
 EMBED_BEGIN_DECLS
 
@@ -26,8 +26,8 @@ EMBED_BEGIN_DECLS
 SshRsaPubKey ssh_host_pubkey;
 
 // The private exponent, borrowed from the secure pool. n and e are public and live in
-// ssh_host_pubkey. Only d is secret. Thus only d comes from here. The persistent end is walked by no
-// mark and no release. Thus the key stays for the life of the program.
+// ssh_host_pubkey. Only d is secret. Thus only d comes from here. No mark and no release walks the
+// persistent end. Thus the key stays for the life of the program.
 typedef struct
 {
     mmgr_span d;      ///< private exponent, PROTOCORE_RSA_KEY_BYTES big-endian
@@ -66,11 +66,11 @@ typedef struct
 static SshRsaOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_rsa_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_RSA_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_rsa_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_RSA_BORROW));
 LocusCarcerum(ssh_rsa_span_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_span_cells));
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_rsa_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RSA_KEY_BYTES));
+PROTOCORE_POOL_STORAGE(ssh_rsa_text_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RSA_KEY_BYTES));
 LocusCarcerum(ssh_rsa_text_site, MMGR_MAXIMUM_SECURITY(ssh_rsa_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -115,8 +115,8 @@ static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *
             k -= 1;
         }
     }
-    // Against the bytes left and not p + n, which wraps where size_t is 32 bits wide and a
-    // 4-byte length can reach the top of the range.
+    // Compare with the bytes left, and not with p + n. The sum wraps where size_t is 32 bits wide,
+    // because a 4-byte length can reach the top of the range.
     if (n > len - p)
     {
         return EMBED_FALSE;
@@ -127,7 +127,7 @@ static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *
     return EMBED_TRUE;
 }
 
-// Enter the DER element at *off: the value becomes the region, the header is skipped.
+// Enter the DER element at *off: the value becomes the region, and the walk steps over the header.
 static embed_bool der_enter(const uint8_t *der, size_t len, size_t *off, size_t *end)
 {
     size_t val = 0;
@@ -141,8 +141,8 @@ static embed_bool der_enter(const uint8_t *der, size_t len, size_t *off, size_t 
     return EMBED_TRUE;
 }
 
-// Copy the DER INTEGER at *off into a width-byte big-endian field, left-padded with zeros. A
-// leading sign byte is dropped; a magnitude wider than the field fails.
+// Copy the DER INTEGER at *off into a width-byte big-endian field, left-padded with zeros. The copy
+// drops a leading sign byte. A magnitude wider than the field fails.
 static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *out, size_t width)
 {
     size_t val = 0;
@@ -151,11 +151,9 @@ static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *
     {
         return EMBED_FALSE;
     }
-    while (val_len != 0 && der[val] == 0)
-    {
-        val += 1;
-        val_len -= 1;
-    }
+    const size_t zeros = EMBED_CALL(memor.run, MemoriaCfg, .src = der + val, .bytes = val_len, .val = 0u);
+    val += zeros;
+    val_len -= zeros;
     if (val_len > width)
     {
         return EMBED_FALSE;
@@ -172,8 +170,9 @@ static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *
 //
 // PKCS#1 RSAPrivateKey is SEQUENCE { INTEGER version, n, e, d, p, q, dp, dq, qinv }. PKCS#8 wraps
 // it: SEQUENCE { INTEGER version, SEQUENCE algorithm, OCTET STRING privateKey }, the privateKey
-// holding that same RSAPrivateKey. After the outer SEQUENCE and its version the two are told apart
-// by what comes next - a SEQUENCE is PKCS#8's AlgorithmIdentifier, an INTEGER is PKCS#1's modulus.
+// holding that same RSAPrivateKey. After the outer SEQUENCE and its version, the next element
+// tells the two apart. A SEQUENCE is the AlgorithmIdentifier of PKCS#8. An INTEGER is the modulus
+// of PKCS#1.
 // The CRT factors after d go unread.
 static embed_bool rsa_key_parse(const uint8_t *der, size_t len, uint8_t *d)
 {
@@ -247,7 +246,7 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
         SSH_RSA_CTX(work)->ready = EMBED_TRUE;
         ssh_host_pubkey.loaded = EMBED_TRUE;
     }
-    protocore_secure_guard()->persistent_buf_release(der.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(der.buf, protocore_secure_owner());
     if (!SSH_RSA_CTX(work)->ready)
     {
         SshRsaV.n = -1;
@@ -264,9 +263,8 @@ void protocore_ssh_rsa_sign(uint8_t *work)
     protocore_rsa_hash hash = SshRsaV.sign_args.hash;
     uint8_t *sig = SshRsaV.sign_args.sig;
 
-    // Reuse the key parsed once at startup; lazy-load as a fallback if the sketch never did. The
-    // load is staged inside the guard: as the right operand of `&&` it must not run when the key is
-    // already parsed.
+    // Use the key that the startup parsed. Load it here if the sketch did not. The load sits inside
+    // the guard. As the right operand of `&&`, it must not run when the key has its parse.
     if (!SSH_RSA_CTX(work)->ready)
     {
         SshRsa.load_pubkey(work);
@@ -308,11 +306,7 @@ static uint8_t *put_u32(uint8_t *p, uint32_t v)
 // Write an SSH mpint (4-byte length + optional 0x00 prefix + data). data is big-endian, data_len bytes.
 static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, size_t data_len)
 {
-    size_t off = 0;
-    while (off < data_len && data[off] == 0)
-    {
-        off++;
-    }
+    const size_t off = EMBED_CALL(memor.run, MemoriaCfg, .src = data, .bytes = data_len, .val = 0u);
     const uint8_t *src = data + off;
     size_t src_len = data_len - off;
     embed_bool need_pad = (src_len > 0) && (src[0] & 0x80u);
@@ -359,8 +353,6 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
 }
 /** @brief The operands and the outcome. */
 SshRsaVars SshRsaV;
-
-EMBED_END_DECLS
 
 EMBED_END_DECLS
 

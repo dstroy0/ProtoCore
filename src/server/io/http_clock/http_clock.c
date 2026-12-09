@@ -47,7 +47,7 @@ typedef struct
 static HttpClockOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_clock_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLOCK_BORROW));
+PROTOCORE_POOL_STORAGE(http_clock_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_CLOCK_BORROW));
 LocusCarcerum(http_clock_span_site, MMGR_MINIMUM_SECURITY(http_clock_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -65,12 +65,12 @@ void protocore_http_clock_date(uint8_t *work)
 {
     // Zero is what both arms below produce before a sync. It is what HttpDate.format renders as
     // an empty string - so a clock-less boot emits no Date and not a wrong one.
-    time_t epoch = 0;
+    int64_t epoch = 0;
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
     // The registry answers from whichever of NTP / GPS / RTC / ... is registered and has valid
     // time, by priority. It subsumes the NTP-only arm. Thus it is asked first.
-    epoch = (time_t)protocore_time_now();
+    epoch = (int64_t)protocore_time_now();
 #elif PROTOCORE_ENABLE_NTP
     // NtpService.epoch DEREFERENCES the borrow it is handed - it reads the sync instant out of
     // NTP_SERVICE_CTX - so it gets that module's own span, not this one's.

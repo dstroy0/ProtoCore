@@ -3,25 +3,32 @@
 //
 // Host tests for the TI LDC1614 inductance-to-digital codec (server/peripherals/ldc1614/ldc1614.h).
 //
-// Every expected value is read out of TI datasheet SNOSCY9A (LDC1612/LDC1614, rev March 2018):
-// Figure 14 for the register list and the two ID reset values, Figures 15/16 and Tables 1/2 for the
-// DATA0_MSB / DATA0_LSB bit layout, equation 5 for the 28-bit combine and equation 4 for the sensor
-// frequency, Tables 27/28 for the reserved fields CONFIG and MUX_CONFIG must be written with.
+// Each expected value comes from TI datasheet SNOSCY9A (LDC1612/LDC1614, rev March 2018). Figure 14 gives the
+// register list and the two ID reset values. Figures 15/16 and Tables 1/2 give the DATA0_MSB / DATA0_LSB bit layout.
+// Equation 5 gives the 28-bit combine, and equation 4 gives the sensor frequency. Tables 27/28 give the reserved
+// fields that a write of CONFIG and MUX_CONFIG must carry.
 //
-// test_datasheet_register_ids_and_data_layout is the load-bearing case: it pins the split at bit 12
-// that separates the four error flags from DATA0[27:16]. A codec that takes the whole MSB register
-// as data reports a wildly wrong coil frequency the moment any error flag latches, and nothing else
-// in the system can tell.
+// test_datasheet_register_ids_and_data_layout is the most important case. It holds the split at bit 12 that
+// separates the four error flags from DATA0[27:16]. A codec that reads the whole MSB register as data reports a
+// very wrong coil frequency when an error flag latches. No other part of the system can see the error.
 
 #include "server/peripherals/ldc1614/ldc1614.h"
 
+#include "devices/ldc1614_device.h"
+
 #include <unity.h>
+
+static protocore_ldc1614_dev s_part;
 
 void setUp(void)
 {
+    protocore_bus_host_reset();
+    protocore_bus_host_detach_all();
+    protocore_ldc1614_dev_place(&s_part, (uint16_t)PROTOCORE_LDC1614_I2C_ADDR);
 }
 void tearDown(void)
 {
+    protocore_bus_host_detach_all();
 }
 
 // Figure 14 register list, and the two ID registers with their published reset values. 0x5449 is
@@ -82,14 +89,14 @@ void test_datasheet_register_ids_and_data_layout(void)
     Ldc1614V.error_args.msb_reg = 0x1000;
     Ldc1614.error(protocore_ldc1614_span());
     TEST_ASSERT_EQUAL_HEX8(0x01, Ldc1614V.flags); // ERR_AE0, bit 12
-    // bit 11 is the top data bit, not a flag.
+    // bit 11 is the top data bit. It is not a flag.
     Ldc1614V.error_args.msb_reg = 0x0800;
     Ldc1614.error(protocore_ldc1614_span());
     TEST_ASSERT_EQUAL_HEX8(0x00, Ldc1614V.flags);
 }
 
-// Table 37 notes: DATAx 0x000'0000 is the under-range condition and 0xFFF'FFFF the over-range one,
-// so both sentinels must survive the combine exactly.
+// Table 37 notes: DATAx 0x000'0000 is the under-range condition and 0xFFF'FFFF the over-range one.
+// Thus the two sentinels must come through the combine with no change.
 void test_range_sentinels_round_trip(void)
 {
     Ldc1614V.data_args.msb_reg = 0x0000;
@@ -107,11 +114,11 @@ void test_range_sentinels_round_trip(void)
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFu, Ldc1614V.value);
 }
 
-// Equation 4 with FREF_DIVIDER and FIN_DIVIDER at 1: f_SENSOR = f_REF * DATA / 2^28.
-//   DATA = 2^27      -> f_REF / 2       = 20 000 000 Hz at f_REF = 40 MHz
-//   DATA = 2^26      -> f_REF / 4       = 10 000 000 Hz
-//   DATA = 2^28 - 1  -> just under f_REF: (40e6 * (2^28-1)) >> 28 = 39 999 999 Hz
-//     since 40e6 * (2^28 - 1) = 40e6 * 2^28 - 40e6, and 40e6 / 2^28 < 1 so the shift takes one off.
+// Equation 4 with FREF_DIVIDER and FIN_DIVIDER at 1 gives these cases of f_SENSOR = f_REF * DATA / 2^28.
+//   DATA = 2^27      -> f_REF / 2       = 20 000 000 Hz at f_REF = 40 MHz.
+//   DATA = 2^26      -> f_REF / 4       = 10 000 000 Hz.
+//   DATA = 2^28 - 1  -> just under f_REF: (40e6 * (2^28-1)) >> 28 = 39 999 999 Hz.
+//     The shift takes one off, because 40e6 * (2^28 - 1) = 40e6 * 2^28 - 40e6, and 40e6 / 2^28 < 1.
 void test_equation4_sensor_frequency(void)
 {
     Ldc1614V.sensor_freq_hz_args.data28 = 1u << 27;
@@ -138,8 +145,8 @@ void test_equation4_sensor_frequency(void)
     TEST_ASSERT_EQUAL_UINT64(17500000ULL, Ldc1614V.hz);
 }
 
-// The bring-up writes each register Figure 14 names, at its own address, as (reg, msb, lsb) triples,
-// with CONFIG last because CONFIG.SLEEP_MODE_EN going to b0 is what starts converting.
+// The start sequence writes each register that Figure 14 names, at its own address, as (reg, msb, lsb) triples.
+// CONFIG is last, because the part starts its conversions when CONFIG.SLEEP_MODE_EN changes to b0.
 void test_build_config_writes_the_datasheet_registers_in_order(void)
 {
     uint8_t buf[LDC1614_CONFIG_MAX];
@@ -164,7 +171,7 @@ void test_build_config_writes_the_datasheet_registers_in_order(void)
         TEST_ASSERT_EQUAL_HEX8(ORDER[i], buf[i * 3]);
     }
 
-    // the two caller-supplied counts land big-endian, the way a 16-bit register write is framed.
+    // the two caller-supplied counts land big-endian, as in the frame of a 16-bit register write.
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x04, buf[4]);
@@ -203,7 +210,7 @@ void test_build_config_honors_the_reserved_fields(void)
     TEST_ASSERT_EQUAL_HEX16(0x01, config & 0x003Fu);
 }
 
-// A sequence is emitted whole or not at all: a partial bring-up would leave the part converting on
+// The codec writes a whole sequence or none of it. A partial start sequence would leave the part in conversion on
 // a half-written configuration.
 void test_build_config_refuses_a_short_buffer(void)
 {
@@ -232,4 +239,145 @@ void test_build_config_refuses_a_null_buffer(void)
     Ldc1614V.build_config_args.settlecount = 0x0400;
     Ldc1614.build_config(protocore_ldc1614_span());
     TEST_ASSERT_EQUAL_size_t(0, Ldc1614V.n);
+}
+
+// ---------------------------------------------------------------------------
+// The I2C binding, against a model of the part (test/core_setup/hal/host/devices/ldc1614_device.h)
+// ---------------------------------------------------------------------------
+
+static void begin_at(uint8_t addr)
+{
+    Ldc1614V.begin_args.addr = addr;
+    Ldc1614V.begin_args.rcount = 0xFFFFu;
+    Ldc1614V.begin_args.settlecount = 0x0400u;
+    Ldc1614.begin(protocore_ldc1614_span());
+}
+
+static uint32_t read_ch0(void)
+{
+    uint32_t out = 0xFFFFFFFFu;
+    Ldc1614V.read_ch0_args.out = &out;
+    Ldc1614.read_ch0(protocore_ldc1614_span());
+    return out;
+}
+
+// begin() reads DEVICE_ID first, and does not configure a part that does not answer 3055h.
+void test_begin_refuses_a_part_that_is_not_an_ldc1614(void)
+{
+    s_part.reg[0x7Fu] = 0x3054u; // the DEVICE_ID of a sibling part
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0080u, s_part.reg[0x08u]); // RCOUNT0 holds its reset value
+    TEST_ASSERT_FALSE(protocore_ldc1614_dev_awake(&s_part));
+}
+
+// begin() writes the bring-up sequence. Each register holds what build_config laid down, and CONFIG, written last,
+// takes the part out of Sleep Mode (7.4.1).
+void test_begin_leaves_the_part_configured_and_converting(void)
+{
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    TEST_ASSERT_TRUE(Ldc1614V.ok);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, s_part.reg[0x08u]); // RCOUNT0
+    TEST_ASSERT_EQUAL_HEX16(0x0400u, s_part.reg[0x10u]); // SETTLECOUNT0
+    TEST_ASSERT_EQUAL_HEX16(0x1001u, s_part.reg[0x14u]); // CLOCK_DIVIDERS0
+    TEST_ASSERT_EQUAL_HEX16(0x9000u, s_part.reg[0x1Eu]); // DRIVE_CURRENT0
+    TEST_ASSERT_EQUAL_HEX16(0x0000u, s_part.reg[0x19u]); // ERROR_CONFIG
+    TEST_ASSERT_EQUAL_HEX16(0x020Du, s_part.reg[0x1Bu]); // MUX_CONFIG
+    TEST_ASSERT_EQUAL_HEX16(0x1601u, s_part.reg[0x1Au]); // CONFIG
+    TEST_ASSERT_TRUE(protocore_ldc1614_dev_awake(&s_part));
+    // the last transfer of the sequence is the write of CONFIG
+    uint32_t len = 0u;
+    const uint8_t *last = protocore_bus_host_txn_bytes(protocore_bus_host_count() - 1u, &len);
+    TEST_ASSERT_EQUAL_UINT32(3u, len);
+    TEST_ASSERT_EQUAL_HEX8(0x1Au, last[0]);
+}
+
+// 7.6.2 and 7.6.3: the 28-bit result is DATA0[27:16] in bits 11:0 of DATA0_MSB, then DATA0[15:0] in DATA0_LSB. A
+// conversion with the four flags raised still reads back as its own value, and the read clears the flags.
+void test_a_conversion_reads_back_whole_and_the_flags_stay_out(void)
+{
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    static const uint32_t APPLIED[5] = {0u, 1u, 0x0ABC1234u, 0x08000000u, 0x0FFFFFFFu};
+    for (uint32_t i = 0; i < 5u; i++)
+    {
+        s_part.ch0 = APPLIED[i];
+        s_part.err = (uint8_t)(i & 0x0Fu);
+        TEST_ASSERT_EQUAL_HEX32(APPLIED[i], read_ch0());
+        TEST_ASSERT_TRUE(Ldc1614V.ok);
+    }
+
+    s_part.ch0 = 0x0ABC1234u;
+    s_part.err = 0x0Fu; // ERR_UR0, ERR_OR0, ERR_WD0 and ERR_AE0
+    TEST_ASSERT_EQUAL_HEX32(0x0ABC1234u, read_ch0());
+    Ldc1614V.error_args.msb_reg = s_part.reg[0x00u];
+    Ldc1614.error(protocore_ldc1614_span());
+    TEST_ASSERT_EQUAL_HEX8(0x0Fu, Ldc1614V.flags);
+    TEST_ASSERT_EQUAL_HEX32(0x0ABC1234u, read_ch0()); // "Cleared by reading the register"
+    Ldc1614V.error_args.msb_reg = s_part.reg[0x00u];
+    Ldc1614.error(protocore_ldc1614_span());
+    TEST_ASSERT_EQUAL_HEX8(0x00u, Ldc1614V.flags);
+}
+
+// 7.4.1: the part powers up in Sleep Mode. A read before begin() gives no conversion.
+void test_nothing_converts_while_the_part_is_asleep(void)
+{
+    s_part.ch0 = 0x0ABC1234u;
+    TEST_ASSERT_EQUAL_HEX32(0u, read_ch0());
+    TEST_ASSERT_TRUE(Ldc1614V.ok);
+}
+
+// 7.5.1: ADDR high puts the part at 0x2B. begin() sends later transfers to the address that the caller gives.
+// An address of zero takes the ADDR low default.
+void test_begin_sends_later_transfers_to_the_address_it_was_given(void)
+{
+    protocore_bus_host_detach_all();
+    protocore_ldc1614_dev_place(&s_part, 0x2Bu);
+    begin_at(0x2Bu);
+    TEST_ASSERT_TRUE(Ldc1614V.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x2Bu, protocore_bus_host_txn_at(protocore_bus_host_count() - 1u)->target);
+    begin_at(0u);
+    TEST_ASSERT_EQUAL_HEX16(PROTOCORE_LDC1614_I2C_ADDR,
+                            protocore_bus_host_txn_at(protocore_bus_host_count() - 1u)->target);
+}
+
+// A part that answers its DEVICE_ID and then does not acknowledge the next write. The model of the part answers the
+// read, and then fails the transfer after it.
+static uint32_t nack_after_one(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+{
+    const uint32_t n = protocore_ldc1614_dev_txn(ctx, w, wlen, r, rlen);
+    protocore_bus_host_fail_next(1u);
+    return n;
+}
+
+// A transfer that the part does not acknowledge fails begin, at the DEVICE_ID read or at a write of the sequence.
+void test_a_refused_transfer_fails_begin(void)
+{
+    protocore_bus_host_fail_next(1u);
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+
+    protocore_bus_host_detach_all();
+    protocore_ldc1614_dev_init(&s_part);
+    protocore_bus_host_attach(PROTOCORE_BUS_HOST_I2C, (uint16_t)PROTOCORE_LDC1614_I2C_ADDR, &s_part, nack_after_one);
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0080u, s_part.reg[0x08u]); // the write of RCOUNT0 did not land
+    TEST_ASSERT_FALSE(protocore_ldc1614_dev_awake(&s_part));
+    protocore_bus_host_fail_next(0u);
+}
+
+// A read of the channel that the part does not acknowledge fails. The call stops a null destination before anything
+// reaches the bus.
+void test_read_ch0_fails_closed(void)
+{
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    protocore_bus_host_fail_next(1u);
+    (void)read_ch0();
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+
+    protocore_bus_host_reset();
+    Ldc1614V.read_ch0_args.out = NULL;
+    Ldc1614.read_ch0(protocore_ldc1614_span());
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
 }

@@ -71,6 +71,7 @@ The complete sketch ([`TimeSourceFallback.ino`](TimeSourceFallback.ino)), the sa
 #define PROTOCORE_ENABLE_TIME_SOURCE 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
 #include "server/clock/time_source/time_source.h"
@@ -112,9 +113,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     NtpServiceV.begin_args.tz = NULL;        // start SNTP (GMT, pool.ntp.org)
     NtpServiceV.begin_args.server1 = NULL;
@@ -127,7 +127,7 @@ void setup()
         char body[96];
         uint32_t epoch = protocore_time_now();
         const char *src = protocore_time_source_active();
-        snprintf(body, sizeof(body), "{\"epoch\":%u,\"source\":\"%s\"}", (unsigned)epoch, src ? src : "none");
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"epoch\":") - 1u), "{\"epoch\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"source\":\"") - 1u), ",\"source\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)epoch)), MMGR_VSTR((const char *)(src ? src : "none"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", body);
     });
     begin_http(80, NULL);

@@ -21,7 +21,7 @@ static const uint8_t NS_DNS[16] = {0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd
                                    0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8};
 
 // The lowercase hex character for one nibble.
-static char hex_digit(uint8_t *work, uint8_t nibble)
+static char hex_digit(const uint8_t *work, uint8_t nibble)
 {
     HexV.args.nibble = nibble;
     HexV.args.upper = EMBED_FALSE;
@@ -29,7 +29,7 @@ static char hex_digit(uint8_t *work, uint8_t nibble)
     return HexV.ch;
 }
 
-void protocore_device_id_from_mac(uint8_t *work)
+void protocore_device_id_from_mac(const uint8_t *work)
 {
     (void)work;
     const uint8_t *mac = DeviceIdV.args.mac;
@@ -56,7 +56,7 @@ void protocore_device_id_from_mac(uint8_t *work)
         return;
     }
     Sha1.hash(w, input, sizeof(input), h);
-    guard->persistent_buf_release(w, protocore_secure_owner());
+    guard->buf_release(w, protocore_secure_owner());
     h[6] = (uint8_t)((h[6] & 0x0F) | 0x50); // version 5
     h[8] = (uint8_t)((h[8] & 0x3F) | 0x80); // RFC 4122 variant
 
@@ -81,7 +81,7 @@ void protocore_device_id_from_mac(uint8_t *work)
 }
 
 #if PROTOCORE_HAS_VENDOR_MAC
-void protocore_device_id_uuid(uint8_t *work)
+void protocore_device_id_uuid(const uint8_t *work)
 {
     uint8_t mac[6] = {0};
     (void)protocore_platform_mac_read(mac); // the stable factory address; leaves zeros when it has none

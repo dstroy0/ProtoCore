@@ -17,8 +17,7 @@
     "snmp",
     "async",
     "deterministic",
-    "rfc7230",
-    "lwip"
+    "rfc7230"
   ],
   "homepage": "https://dstroy0.github.io/ProtoCore/",
   "authors": [
@@ -89,6 +88,7 @@
       "+<include/MMgr/src/fractio/fractio.c>",
       "+<include/MMgr/src/verba_scribo/verba_scribo.c>",
       "+<include/MMgr/src/verba_scribo/verba_linea.c>",
+      "+<include/MMgr/src/verba_scribo/verba_forma.c>",
       "+<include/MMgr/src/numeros_scribo/numeros_scribo.c>",
       "+<include/idemIP/src/common.c>",
       "+<include/idemIP/src/checksum.c>",
@@ -149,11 +149,9 @@
       "+<include/idemIP/src/ip/pseudo.c>",
       "+<include/idemIP/src/ip/pseudo_v4.c>",
       "+<include/idemIP/src/ip/pseudo_v6.c>",
-      "+<test/core_setup/>",
-      "+<vendor/idemip/>",
-      "-<test/core_setup/idemIP/>",
-      "-<test/core_setup/boot/>"
+      "+<ports/>"
     ],
+    "extraScript": "tools/core_package/pio_bind_blob_format_calls.py",
     "unflags": ["-std=gnu99"],
     "flags": [
       "-std=gnu11",

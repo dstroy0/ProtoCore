@@ -18,8 +18,7 @@
 // way. Thus PMBUS on a vendor with no bus master is not a configuration - it is two requirements
 // that cannot both hold, and the failure belongs here and not three includes deep.
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_PMBUS needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_PMBUS needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
@@ -62,8 +61,10 @@ static void pmbus_vout_exponent(const uint8_t *work)
     uint8_t vout_mode = Pmbus.vout_exponent_args.vout_mode;
 
     uint8_t e = (uint8_t)(vout_mode & 0x1Fu);
-    // Sign-extend from 5 bits: bit 4 set means the value is negative.
-    Pmbus.exp = (int8_t)((e & 0x10u) != 0 ? (int8_t)(e | 0xE0u) : (int8_t)e);
+    // Sign-extend from 5 bits: bit 4 set means the value is negative. (e ^ 0x10) - 0x10 maps 0..15 to 0..15 and 16..31
+    // to -16..-1.
+    // Explicit casts move the 5-bit field to a signed int, and narrow the result, which -16..15 holds within 8 bits
+    Pmbus.exp = (int8_t)((int32_t)(e ^ 0x10u) - 0x10);
 }
 
 static void pmbus_l11_mantissa(const uint8_t *work)
@@ -72,8 +73,10 @@ static void pmbus_l11_mantissa(const uint8_t *work)
     uint16_t word = Pmbus.l11_mantissa_args.word;
 
     uint16_t y = (uint16_t)(word & 0x07FFu);
-    // Sign-extend from 11 bits: bit 10 set means the value is negative.
-    Pmbus.mantissa = (int16_t)((y & 0x0400u) != 0 ? (int16_t)(y | 0xF800u) : (int16_t)y);
+    // Sign-extend from 11 bits: bit 10 set means the value is negative. (y ^ 0x400) - 0x400 maps 0..1023 to 0..1023 and
+    // 1024..2047 to -1024..-1.
+    // Explicit casts move the 11-bit field to a signed int, and narrow the result, which -1024..1023 holds in 16 bits
+    Pmbus.mantissa = (int16_t)((int32_t)(y ^ 0x0400u) - 0x0400);
 }
 
 static void pmbus_l11_exponent(const uint8_t *work)
@@ -82,7 +85,9 @@ static void pmbus_l11_exponent(const uint8_t *work)
     uint16_t word = Pmbus.l11_exponent_args.word;
 
     uint8_t n = (uint8_t)((word >> 11) & 0x1Fu);
-    Pmbus.exp = (int8_t)((n & 0x10u) != 0 ? (int8_t)(n | 0xE0u) : (int8_t)n);
+    // Sign-extend from 5 bits, as for the exponent of VOUT_MODE.
+    // Explicit casts move the 5-bit field to a signed int, and narrow the result, which -16..15 holds within 8 bits
+    Pmbus.exp = (int8_t)((int32_t)(n ^ 0x10u) - 0x10);
 }
 
 // Scale @p mantissa by 2^@p exponent into micro-units, refusing anything that leaves an int32.
@@ -217,7 +222,13 @@ static void pmbus_linear16_encode(const uint8_t *work)
         v >>= exponent;
     }
     int64_t y = v / PROTOCORE_PMBUS_MICRO;
-    Pmbus.word = y > 0xFFFF ? 0xFFFFu : (uint16_t)y;
+    // A value past 16 bits takes the top of the range.
+    Pmbus.word = 0xFFFFu;
+    if (y <= 0xFFFF)
+    {
+        // Explicit cast narrows y, which the test above holds within 16 bits
+        Pmbus.word = (uint16_t)y;
+    }
 }
 
 static void pmbus_direct_micro(const uint8_t *work)

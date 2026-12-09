@@ -11,9 +11,9 @@
 // arithmetic derived from the closed form or a property (round trip, mean, spread) that must hold
 // whatever the implementation.
 
-#include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
 
 #include <unity.h>
 
@@ -316,7 +316,8 @@ void test_gga_folds_into_a_geodetic_fix(void)
 {
     static const char *const GGA = "$GNGGA,001043.00,4404.14036,N,12118.85961,W,1,12,0.98,1113.0,M,-21.3,M,,*47";
     Nmea0183 m;
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(GGA, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(
+        GGA, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX), &m));
 
     GnssGeodetic g;
     TEST_ASSERT_TRUE(protocore_gnss_gga_to_geodetic(&m, &g));
@@ -343,13 +344,15 @@ void test_gga_without_a_fix_is_refused(void)
     TEST_ASSERT_GREATER_THAN_UINT32(
         0, (uint32_t)protocore_nmea0183_build(buf, sizeof(buf),
                                               "GNGGA,001043.00,4404.14036,N,12118.85961,W,0,00,,,M,,M,,"));
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(
+        buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
     TEST_ASSERT_FALSE(protocore_gnss_survey_add_gga(&s, &m));
     TEST_ASSERT_EQUAL_UINT32(0, protocore_gnss_survey_count(&s));
 
     static const char *const RMC = "$GNRMC,001031.00,A,4404.13993,N,12118.86023,W,0.146,,100117,,,A*7B";
-    TEST_ASSERT_TRUE(protocore_nmea0183_parse(RMC, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RMC), .cap = MMGR_CARCER_MAX), &m));
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse(
+        RMC, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RMC), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
     TEST_ASSERT_FALSE(protocore_gnss_survey_add_gga(&s, &m));
 }

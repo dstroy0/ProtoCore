@@ -4,4 +4,9 @@
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
 # list of suites. Thus there is nothing else to keep in step.
 
+add_subdirectory(test_lms_vectors)
+add_subdirectory(test_mldsa_vectors)
 add_subdirectory(test_pqc_sntrup761)
+add_subdirectory(test_slhdsa_vectors)
+add_subdirectory(test_xmss_sign)
+add_subdirectory(test_xmss_vectors)

@@ -12,11 +12,11 @@
 // The OIDs, the PDU tags and the version field below all come from the registry assignments and
 // ASN.1 in RFC 3418, RFC 3416 sec 3 and RFC 1901 sec 3, with the arc arithmetic written out.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -113,7 +113,8 @@ static uint8_t walk_to_varbinds(const uint8_t *msg, size_t len, const char *comm
     TEST_ASSERT_EQUAL_INT(1, SnmpBerV.ival);
     TEST_ASSERT_TRUE(read_header()); // community OCTET STRING
     TEST_ASSERT_EQUAL_HEX8((uint8_t)SNMP_TAG_BER_OCTET_STRING, SnmpBerV.tag);
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (community), .cap = MMGR_CARCER_MAX), SnmpBerV.vlen);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (community), .cap = MMGR_CARCER_MAX),
+                             SnmpBerV.vlen);
     TEST_ASSERT_EQUAL_MEMORY(community, g_dec.buf + g_dec.pos, SnmpBerV.vlen);
     skip_value(SnmpBerV.vlen);
 

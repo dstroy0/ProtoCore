@@ -22,7 +22,7 @@
 #include <stdint.h>
 
 // sse.c's protocore_sse_write() (not exercised here) references the transport layer. The bench only calls
-// the pure protocore_sse_format(). Thus satisfy the linker with stubs and not pulling in transport + lwIP.
+// the pure protocore_sse_format(). Thus satisfy the linker with stubs and not pulling in the transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 const TcpNs Tcp = {0};
 

@@ -15,8 +15,7 @@
 #if PROTOCORE_ENABLE_MPR121
 
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_MPR121 needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_MPR121 needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
@@ -41,7 +40,7 @@ typedef struct
 static Mpr121OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mpr121_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MPR121_BORROW));
+PROTOCORE_POOL_STORAGE(mpr121_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MPR121_BORROW));
 LocusCarcerum(mpr121_span_site, MMGR_MINIMUM_SECURITY(mpr121_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -71,10 +70,10 @@ void protocore_mpr121_touched(const uint8_t *work)
 void protocore_mpr121_is_touched(const uint8_t *work)
 {
     (void)work;
-    uint16_t mask = Mpr121V.is_touched_args.mask;
+    uint16_t electrode_bits = Mpr121V.is_touched_args.electrode_bits;
     uint8_t e = Mpr121V.is_touched_args.e;
 
-    Mpr121V.ok = e < MPR121_ELECTRODES && (mask & (uint16_t)(1u << e)) != 0;
+    Mpr121V.ok = e < MPR121_ELECTRODES && (electrode_bits & (uint16_t)(1u << e)) != 0;
 }
 
 void protocore_mpr121_proximity(const uint8_t *work)

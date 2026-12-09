@@ -10,9 +10,9 @@
  *     IDENT (sec 4.2) -> KEXINIT (sec 7.1) -> DH_INIT (sec 8) -> NEWKEYS (sec 7.3)
  *       -> SERVICE (sec 10) -> AUTH (RFC 4252) -> OPEN (RFC 4254)
  *
- * and sec 9 sends an established connection back to KEXINIT for a re-exchange. The advance
- * functions are named for the RFC event that causes them and are the only writers of the phase;
- * the admits functions are the questions the dispatch asks before acting on a message.
+ * and sec 9 sends an established connection back to KEXINIT for a re-exchange. Each advance
+ * function has the name of the RFC event that causes it. Only the advance functions write the
+ * phase. The admits functions are the questions that the dispatch asks before it acts on a message.
  */
 
 #ifndef PROTOCORE_TRANSPORT_PHASE_MACHINE_H
@@ -29,11 +29,11 @@ EMBED_BEGIN_DECLS
 
 /** @brief SSH connection lifecycle phase. */
 EMBED_ENUM_BYTE(SshPhase,
-                SSH_PHASE_IDENT,   ///< Awaiting the peer identification string.
-                SSH_PHASE_KEXINIT, ///< Awaiting the peer KEXINIT.
-                SSH_PHASE_DH_INIT, ///< Awaiting SSH_MSG_KEXDH_INIT.
-                SSH_PHASE_NEWKEYS, ///< Awaiting SSH_MSG_NEWKEYS.
-                SSH_PHASE_SERVICE, ///< Awaiting SERVICE_REQUEST ("ssh-userauth").
+                SSH_PHASE_IDENT,   ///< Waits for the peer identification string.
+                SSH_PHASE_KEXINIT, ///< Waits for the peer KEXINIT.
+                SSH_PHASE_DH_INIT, ///< Waits for SSH_MSG_KEXDH_INIT.
+                SSH_PHASE_NEWKEYS, ///< Waits for SSH_MSG_NEWKEYS.
+                SSH_PHASE_SERVICE, ///< Waits for SERVICE_REQUEST ("ssh-userauth").
                 SSH_PHASE_AUTH,    ///< User authentication in progress (RFC 4252).
                 SSH_PHASE_OPEN     ///< Authenticated; connection/channel protocol active.
 );
@@ -162,8 +162,8 @@ typedef struct
 /**
  * @brief The handshake phase machine, RFC 4253 sec 4.2 through sec 10.
  *
- * A caller sets the members a call takes, invokes it through ::PhaseMachine with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::PhaseMachine with the bytes
+ * that it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   PhaseMachine.get_args.i = ...;
@@ -216,21 +216,21 @@ typedef struct
  * @var PhaseMachineVars::value
  *                               the value a call reports
  * @var PhaseMachineNs::get
- *                           the phase slot i is in
+ *                           the phase of connection i
  * @var PhaseMachineNs::is
- *                          true when slot i is in phase p
+ *                          true when connection i is in phase p
  * @var PhaseMachineNs::reset
  *                             start a connection at the identification exchange (RFC 4253 sec 4.2)
  * @var PhaseMachineNs::ident_done
- *                                  the peer identification string is whole: sec 4.2 is done, sec 7.1 ...
+ *                                  the peer identification string is whole (sec 4.2): await KEXINIT (sec 7.1)
  * @var PhaseMachineNs::kexinit_done
- *                                    algorithms are negotiated (sec 7.1): await the exchange of sec 8
+ *                                    the two ends agree on the algorithms (sec 7.1): await the exchange of sec 8
  * @var PhaseMachineNs::kex_done
  *                                the exchange produced K and H (sec 8): await NEWKEYS
  * @var PhaseMachineNs::newkeys_done
  *                                    NEWKEYS ended the exchange (sec 7.3): the keys are in use. A first ...
  * @var PhaseMachineNs::service_done
- *                                    the service request named "ssh-userauth" and was accepted (sec 10)
+ *                                    the service request named "ssh-userauth", and the server accepted it (sec 10)
  * @var PhaseMachineNs::auth_done
  *                                 authentication completed (RFC 4252 sec 5.1 SUCCESS): the channel ...
  * @var PhaseMachineNs::rekey_begin
@@ -238,11 +238,12 @@ typedef struct
  * @var PhaseMachineNs::admits_ident
  *                                    RFC 4253 sec 4.2: identification bytes are only read before the ...
  * @var PhaseMachineNs::admits_kexinit
- *                                      RFC 4253 sec 7.1: a KEXINIT starts an exchange, and one is refused ...
+ *                                      RFC 4253 sec 7.1: a KEXINIT starts an exchange. The machine refuses one while an
+ *                                      exchange runs, or before the identification strings.
  * @var PhaseMachineNs::kexinit_needs_reply
  *                                           RFC 4253 sec 7.1: does an inbound KEXINIT still need our own in ...
  * @var PhaseMachineNs::admits_kexdh_init
- *                                         RFC 4253 sec 8: KEXDH_INIT belongs to an exchange that has been ...
+ *                                         RFC 4253 sec 8: KEXDH_INIT is part of an exchange that a KEXINIT started
  * @var PhaseMachineNs::admits_newkeys
  *                                      RFC 4253 sec 7.3: "NEWKEYS ends a key exchange". Thus one outside an ...
  * @var PhaseMachineNs::admits_service_request
@@ -250,7 +251,7 @@ typedef struct
  * @var PhaseMachineNs::admits_userauth
  *                                       RFC 4252: a userauth request belongs to the authentication phase
  * @var PhaseMachineNs::auth_complete
- *                                     RFC 4252 sec 5.1: a request arriving after SUCCESS is ignored ...
+ *                                     RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS
  * @var PhaseMachineNs::admits_rekey
  *                                    RFC 4253 sec 9: a re-exchange starts only on an established ...
  * @var PhaseMachineNs::is_open

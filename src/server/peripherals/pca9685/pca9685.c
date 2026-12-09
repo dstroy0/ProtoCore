@@ -14,8 +14,7 @@
 #if PROTOCORE_ENABLE_PCA9685
 
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_PCA9685 needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_PCA9685 needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
@@ -43,7 +42,7 @@ typedef struct
 static Pca9685OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(pca9685_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+PROTOCORE_POOL_STORAGE(pca9685_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
 LocusCarcerum(pca9685_span_site, MMGR_MINIMUM_SECURITY(pca9685_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

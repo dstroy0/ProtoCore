@@ -1,19 +1,17 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Every feature flag, declared once, here.
+# Every feature flag, one time, here.
 #
-# A module is gated by NOT BEING BUILT - protocore_add_module() returns early when its GATE is
-# off - and not by compiling to an empty translation unit. The option is also passed to the
-# compiler, because a flag decides more than whether a module exists: it selects arms inside
-# modules that are built either way, and the Arduino shim has no source selection at all and
-# reaches these only as -D flags out of its build_opt.h.
+# When the GATE of a module is off, protocore_add_module() returns early, and the build has no
+# module. An empty translation unit is not the gate.
 #
-# GENERATED ONCE from the config headers' own defaults, then maintained here.
+# The compiler also gets each option as a -D flag. A flag selects arms inside modules that the
+# build has either way. The Arduino shim selects no source, and gets each flag from build_opt.h.
 
-# Hardware capabilities a module's gate can name. OFF by default: the host has none of
-# them, and a part that does states it. Declared so a compound gate resolves from a real
-# option and not from a variable that happens to be undefined.
+# The hardware abilities that the gate of a module can name. Each is OFF by default. The host has
+# none of them, and a part that has one states it. Thus a compound gate reads a real option, and
+# never a variable with no value.
 option(PROTOCORE_HAS_VENDOR_COREDUMP "" OFF)
 option(PROTOCORE_HAS_VENDOR_OTA "" OFF)
 
@@ -196,6 +194,7 @@ option(PROTOCORE_ENABLE_POLY1305 "" ON)
 option(PROTOCORE_ENABLE_POWERLINK "" OFF)
 option(PROTOCORE_ENABLE_POWER_MGMT "" OFF)
 option(PROTOCORE_ENABLE_PQC_KEX "" OFF)
+option(PROTOCORE_ENABLE_PQC_SIG "" OFF)
 option(PROTOCORE_ENABLE_PREEMPT_QUEUE "" OFF)
 option(PROTOCORE_ENABLE_PROFIBUS "" OFF)
 option(PROTOCORE_ENABLE_PROFINET "" OFF)
@@ -270,6 +269,7 @@ option(PROTOCORE_ENABLE_TLS_POLICY "" OFF)
 option(PROTOCORE_ENABLE_TLS_RESUMPTION "" OFF)
 option(PROTOCORE_ENABLE_TLS_RPK "" OFF)
 option(PROTOCORE_ENABLE_TOTP "" OFF)
+option(PROTOCORE_ENABLE_TPM "" OFF)
 option(PROTOCORE_ENABLE_TRACE_CAPTURE "" OFF)
 option(PROTOCORE_ENABLE_UBX "" OFF)
 option(PROTOCORE_ENABLE_UDP "" OFF)
@@ -297,9 +297,8 @@ option(PROTOCORE_ENABLE_XMPP "" OFF)
 option(PROTOCORE_ENABLE_ZIGBEE "" OFF)
 option(PROTOCORE_ENABLE_ZWAVE "" OFF)
 
-# What a feature needs. These were `#error` rules in feature_dependency_en.h; a build that
-# asks for a feature without what it rests on now fails at CONFIGURE, naming both, instead of
-# part way through a compile.
+# What a feature needs. A build that asks for a feature without its base fails at CONFIGURE,
+# and the message names both. Thus no build stops part way through.
 function(protocore_requires child parent)
   if(${child} AND NOT ${parent})
     message(FATAL_ERROR "${child} needs ${parent}")
@@ -337,8 +336,8 @@ protocore_requires(PROTOCORE_ENABLE_ROBOTICS PROTOCORE_ENABLE_OPCUA)
 protocore_requires(PROTOCORE_ENABLE_EUROMAP77 PROTOCORE_ENABLE_OPCUA)
 protocore_requires(PROTOCORE_ENABLE_CONFIG_IO PROTOCORE_ENABLE_CONFIG_STORE)
 
-# The compiler sees every flag. Thus a source that selects an arm on one - and the Arduino shim,
-# which selects nothing and compiles the lot - reads the same value the build decided.
+# The compiler gets every flag. Thus a source that selects an arm on a flag reads the value of
+# the build. The Arduino shim selects no source and builds all of them, and it reads the same value.
 foreach(_f IN ITEMS
     PROTOCORE_ENABLE_ACCEPT_THROTTLE
     PROTOCORE_ENABLE_AD9238
@@ -519,6 +518,7 @@ foreach(_f IN ITEMS
     PROTOCORE_ENABLE_POWERLINK
     PROTOCORE_ENABLE_POWER_MGMT
     PROTOCORE_ENABLE_PQC_KEX
+    PROTOCORE_ENABLE_PQC_SIG
     PROTOCORE_ENABLE_PREEMPT_QUEUE
     PROTOCORE_ENABLE_PROFIBUS
     PROTOCORE_ENABLE_PROFINET
@@ -593,6 +593,7 @@ foreach(_f IN ITEMS
     PROTOCORE_ENABLE_TLS_RESUMPTION
     PROTOCORE_ENABLE_TLS_RPK
     PROTOCORE_ENABLE_TOTP
+    PROTOCORE_ENABLE_TPM
     PROTOCORE_ENABLE_TRACE_CAPTURE
     PROTOCORE_ENABLE_UBX
     PROTOCORE_ENABLE_UDP

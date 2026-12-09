@@ -2,7 +2,7 @@
 //
 // The RMII path (example Ethernet) needs an ESP32 with an on-chip Ethernet MAC. The S3 has
 // no RMII MAC. Thus a wired link there uses an SPI Ethernet controller - the WIZnet W5500 - over
-// the HSPI bus. With PROTOCORE_ETH_W5500=1, Physical.eth->init() calls the arduino-esp32 3.x ETH SPI
+// the HSPI bus. With PROTOCORE_ETH_W5500=1, Physical.eth_init calls the arduino-esp32 3.x ETH SPI
 // API (ETH.begin(ETH_PHY_W5500, ...)); once the link has a DHCP IP the server accepts on it with
 // no other change (the egress reporting classifies the wired route as protocore_if_kind::PROTOCORE_IF_ETH).
 //
@@ -40,8 +40,8 @@ void setup()
 {
     Serial.begin(115200);
 
-    // Physical.eth->init() installs the W5500 driver (ETH.begin with the PROTOCORE_ETH_W5500_* pins). It
-    // returns false if the MAC never answered on SPI - check the return before polling for a link, or a
+    // Physical.eth_init installs the W5500 driver (ETH.begin with the PROTOCORE_ETH_W5500_* pins). It
+    // clears PhysicalV.ok if the MAC never answered on SPI - check it before polling for a link, or a
     // never-installed driver reboot-loops the poll below.
     Physical.eth_init(protocore_physical_span());
     if (!PhysicalV.ok)
@@ -62,9 +62,8 @@ void setup()
         Serial.println("\nW5500 link did not come up (check wiring / DHCP)");
         return;
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // Ethernet is the egress here
-    Serial.printf("\nETH_IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // Ethernet is the egress here: octet n is PhysicalV.ip[n]
+    Serial.printf("\nETH_IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
     on_http("/api/status", HTTP_GET, handle_status);

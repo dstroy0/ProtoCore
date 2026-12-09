@@ -21,7 +21,7 @@
 #include "server/core/worker/worker.h" // the two engines' byte spans
 
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the bound port datagrams arrive on
-#include "shared/ip/ip.h" // PROTOCORE_IP_STR_MAX: the text of an IPv6 peer
+#include "shared/ip/ip.h"                                // PROTOCORE_IP_STR_MAX: the text of an IPv6 peer
 
 EMBED_BEGIN_DECLS
 
@@ -29,7 +29,7 @@ EMBED_BEGIN_DECLS
 // be moved to external RAM (like the HTTP/2 pool). Default is internal DRAM; a build that overflows
 // sets PROTOCORE_QUIC_SERVER_IN_PSRAM=1 on a core built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY.
 #ifndef PROTOCORE_QUIC_SERVER_IN_PSRAM
-#define PROTOCORE_QUIC_SERVER_IN_PSRAM 0
+#define PROTOCORE_QUIC_SERVER_IN_PSRAM PROTOCORE_POOLS_IN_PSRAM
 #endif
 #ifndef PROTOCORE_QUIC_SERVER_ACK_DRAM
 #define PROTOCORE_QUIC_SERVER_ACK_DRAM 0 ///< consciously accept the pool in internal DRAM (roomy S3 / P4)
@@ -143,7 +143,7 @@ static_assert(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(quic_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_SERVER_BORROW));
+PROTOCORE_POOL_STORAGE(quic_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_SERVER_BORROW));
 LocusCarcerum(quic_server_span_site, MMGR_MINIMUM_SECURITY(quic_server_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

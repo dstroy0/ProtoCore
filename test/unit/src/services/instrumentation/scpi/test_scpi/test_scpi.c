@@ -13,9 +13,9 @@
 // response verbatim. Sec 21.8.9 through 21.8.12 give the number ranges, and the ESR bit that each class sets. The
 // special numeric values are Volume 1 sec 7.2.1.4 and 7.2.1.5.
 
-#include "services/instrumentation/scpi/scpi.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/instrumentation/scpi/scpi.h"
 
 #include <unity.h>
 
@@ -34,7 +34,11 @@ void test_scpi99_exact_short_or_long_form_only(void)
                                          "syst:err?", "SySt:ErR?"}; // sec 6.2.1: matching is case-insensitive
     for (size_t i = 0; i < sizeof(ACCEPT) / sizeof(ACCEPT[0]); i++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_match(ACCEPT[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ACCEPT[i]), .cap = MMGR_CARCER_MAX), "SYSTem:ERRor?"), ACCEPT[i]);
+        TEST_ASSERT_TRUE_MESSAGE(
+            protocore_scpi_match(ACCEPT[i],
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ACCEPT[i]), .cap = MMGR_CARCER_MAX),
+                                 "SYSTem:ERRor?"),
+            ACCEPT[i]);
     }
 
     static const char *const REJECT[] = {
@@ -49,7 +53,11 @@ void test_scpi99_exact_short_or_long_form_only(void)
     };
     for (size_t i = 0; i < sizeof(REJECT) / sizeof(REJECT[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_match(REJECT[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (REJECT[i]), .cap = MMGR_CARCER_MAX), "SYSTem:ERRor?"), REJECT[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_scpi_match(REJECT[i],
+                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (REJECT[i]), .cap = MMGR_CARCER_MAX),
+                                 "SYSTem:ERRor?"),
+            REJECT[i]);
     }
 }
 
@@ -164,7 +172,10 @@ void test_numeric_response_forms(void)
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         double v = 12345.0;
-        TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_parse_number(CASES[i].s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].s), .cap = MMGR_CARCER_MAX), &v), CASES[i].s);
+        TEST_ASSERT_TRUE_MESSAGE(
+            protocore_scpi_parse_number(
+                CASES[i].s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].s), .cap = MMGR_CARCER_MAX), &v),
+            CASES[i].s);
         TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(1e-9, CASES[i].want, v, CASES[i].s);
     }
 }
@@ -195,7 +206,10 @@ void test_malformed_numbers_are_refused(void)
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         double v = 0.0;
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_number(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_scpi_parse_number(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v),
+            BAD[i]);
     }
     double v = 0.0;
     TEST_ASSERT_FALSE(protocore_scpi_parse_number(NULL, 3, &v));
@@ -240,7 +254,10 @@ void test_boolean_responses(void)
     static const char *const BAD[] = {"", "2", "01", "TRUE", "FALSE", "ONN", "O"};
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_bool(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &b), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_scpi_parse_bool(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &b),
+            BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_scpi_parse_bool(NULL, 1, &b));
     TEST_ASSERT_FALSE(protocore_scpi_parse_bool("1", 1, NULL));
@@ -276,7 +293,11 @@ void test_string_responses(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, protocore_scpi_parse_string(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), out, sizeof(out)),
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
+                                       protocore_scpi_parse_string(BAD[i],
+                                                                   EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                              .src = (BAD[i]), .cap = MMGR_CARCER_MAX),
+                                                                   out, sizeof(out)),
                                        BAD[i]);
     }
     // a destination too small refuses and not truncating the reading

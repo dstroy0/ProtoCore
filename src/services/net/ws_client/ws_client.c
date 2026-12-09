@@ -129,7 +129,7 @@ typedef struct
 static WsClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(ws_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_WS_CLIENT_BORROW));
 LocusCarcerum(ws_client_span_site, MMGR_MAXIMUM_SECURITY(ws_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -189,7 +189,7 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
         return;
     }
     Sha1.hash(w.buf, (const uint8_t *)concat, klen + glen, digest);
-    protocore_secure_guard()->persistent_buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     Base64V.encode_args.src = digest;
     Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
     Base64V.encode_args.dst = accept;
@@ -662,14 +662,14 @@ static void ws_process_rx(uint8_t *work)
     }
 }
 
-void protocore_ws_client_on_message(const uint8_t *work)
+void protocore_ws_client_on_message(uint8_t *work)
 {
     WS_CLIENT_CTX(work)->on_message = WsClientV.msg.on_message;
 }
 
 // RFC 6455 sec 4.1: dial /host/ and /port/, raise TLS when /secure/ is set, send the client's
 // opening handshake and verify the server's. The connection is established when that verifies.
-void protocore_ws_client_connect(const uint8_t *work)
+void protocore_ws_client_connect(uint8_t *work)
 {
     const char *host = WsClientV.handshake.host;
     const char *resource_name = WsClientV.handshake.resource_name;
@@ -811,7 +811,7 @@ void protocore_ws_client_connect(const uint8_t *work)
     WsClientV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_client_send_text(const uint8_t *work)
+void protocore_ws_client_send_text(uint8_t *work)
 {
     const char *text = WsClientV.msg.text;
     const size_t len =
@@ -819,12 +819,12 @@ void protocore_ws_client_send_text(const uint8_t *work)
     WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_TEXT, (const uint8_t *)text, len);
 }
 
-void protocore_ws_client_send_binary(const uint8_t *work)
+void protocore_ws_client_send_binary(uint8_t *work)
 {
     WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_BINARY, WsClientV.msg.data, WsClientV.msg.len);
 }
 
-void protocore_ws_client_loop(const uint8_t *work)
+void protocore_ws_client_loop(uint8_t *work)
 {
     WsClientV.ok = EMBED_FALSE;
     if (!WS_CLIENT_CTX(work)->established)
@@ -840,13 +840,13 @@ void protocore_ws_client_loop(const uint8_t *work)
     WsClientV.ok = EMBED_TRUE;
 }
 
-void protocore_ws_client_connected(const uint8_t *work)
+void protocore_ws_client_connected(uint8_t *work)
 {
     WsClientV.ok = WS_CLIENT_CTX(work)->established;
 }
 
 // RFC 6455 sec 5.5.1 then sec 7.1.1: send a Close frame, then close the WebSocket connection.
-void protocore_ws_client_close(const uint8_t *work)
+void protocore_ws_client_close(uint8_t *work)
 {
     if (WS_CLIENT_CTX(work)->established)
     {
@@ -857,42 +857,42 @@ void protocore_ws_client_close(const uint8_t *work)
 
 #else // no network stack: the codec stands alone and the connection calls answer no
 
-void protocore_ws_client_on_message(const uint8_t *work)
+void protocore_ws_client_on_message(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }
 
-void protocore_ws_client_connect(const uint8_t *work)
-{
-    (void)work;
-    WsClientV.ok = EMBED_FALSE;
-}
-
-void protocore_ws_client_send_text(const uint8_t *work)
+void protocore_ws_client_connect(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_send_binary(const uint8_t *work)
+void protocore_ws_client_send_text(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_loop(const uint8_t *work)
+void protocore_ws_client_send_binary(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_connected(const uint8_t *work)
+void protocore_ws_client_loop(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
     WsClientV.ok = EMBED_FALSE;
 }
 
-void protocore_ws_client_close(const uint8_t *work)
+void protocore_ws_client_connected(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
+{
+    (void)work;
+    WsClientV.ok = EMBED_FALSE;
+}
+
+void protocore_ws_client_close(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     (void)work;
 }

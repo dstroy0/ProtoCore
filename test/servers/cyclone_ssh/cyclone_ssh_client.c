@@ -17,11 +17,11 @@
 //
 //   usage: cyclone_ssh_client <host> <port> <user> <password> [--echo]
 //          cyclone_ssh_client <host> <port> <user> --key <privkey_file> <pubkey_file>
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -60,7 +60,15 @@ static error_t host_key_verify_cb(SshConnection *connection, const uint8_t *host
 {
     (void)connection;
     (void)hostKey;
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] server host key presented (") - 1u), "[client] server host key presented ("}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes) -- accepted (interop)\n") - 1u), " bytes) -- accepted (interop)\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VU64((uint64_t)(hostKeyLen))}, 1u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] server host key presented (") - 1u),
+                              "[client] server host key presented ("},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes) -- accepted (interop)\n") - 1u),
+                              " bytes) -- accepted (interop)\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VU64((uint64_t)(hostKeyLen))}, 1u);
     return NO_ERROR;
 }
 
@@ -102,7 +110,7 @@ static error_t ssh_init_cb(ShellClientContext *context, SshContext *sshContext)
     else
     {
         // Public-key authentication: the client's key pair is loaded into the host-key store
-        // (slot 0), which the client-side "publickey" method signs with.
+        // (entry 0), which the client-side "publickey" method signs with.
         error = sshLoadHostKey(sshContext, 0, g_pubkey, g_pubkey_len, g_privkey, g_privkey_len, NULL);
         if (error)
         {
@@ -120,7 +128,12 @@ static int seed_prng(void)
 
     if (f == -1 || protocore_platform_file_read(f, seed, sizeof(seed)) != (int32_t)sizeof(seed))
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read /dev/urandom\n") - 1u), "cannot read /dev/urandom\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read /dev/urandom\n") - 1u), "cannot read /dev/urandom\n"},
+                MMGR_END},
+            NULL, 0u);
         if (f != -1)
         {
             protocore_platform_file_close(f);
@@ -131,7 +144,11 @@ static int seed_prng(void)
 
     if (hmacDrbgInit(&g_drbg, SHA256_HASH_ALGO) != NO_ERROR || hmacDrbgSeed(&g_drbg, seed, sizeof(seed)) != NO_ERROR)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PRNG seed failed\n") - 1u), "PRNG seed failed\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PRNG seed failed\n") - 1u), "PRNG seed failed\n"},
+                                 MMGR_END},
+            NULL, 0u);
         return -1;
     }
     return 0;
@@ -147,8 +164,7 @@ static char *read_file(const char *path, char *buf, size_t *len)
         return NULL;
     }
     const int64_t sz = protocore_platform_file_size(f);
-    if (sz < 0 || sz > (int64_t)KEY_FILE_MAX ||
-        protocore_platform_file_read(f, buf, (uint32_t)sz) != (int32_t)sz)
+    if (sz < 0 || sz > (int64_t)KEY_FILE_MAX || protocore_platform_file_read(f, buf, (uint32_t)sz) != (int32_t)sz)
     {
         protocore_platform_file_close(f);
         return NULL;
@@ -202,8 +218,23 @@ int main(int argc, char **argv)
 
     if (argc < 4)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <host> <port> <user> <password>\n") - 1u), " <host> <port> <user> <password>\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("       ") - 1u), "       "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <host> <port> <user> --key <privkey_file> <pubkey_file>\n") - 1u), " <host> <port> <user> --key <privkey_file> <pubkey_file>\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "},
+                                 MMGR_STR,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" <host> <port> <user> <password>\n") - 1u),
+                                  " <host> <port> <user> <password>\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("       ") - 1u), "       "},
+                                 MMGR_STR,
+                                 {MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof(" <host> <port> <user> --key <privkey_file> <pubkey_file>\n") - 1u),
+                                  " <host> <port> <user> --key <privkey_file> <pubkey_file>\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[0]))}, 1u);
         return 2;
     }
 
@@ -211,42 +242,78 @@ int main(int argc, char **argv)
     g_user = argv[3];
     for (int ai = 4; ai < argc; ai++)
     {
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[ai]), .other = ("--echo"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[ai]), .other = ("--echo"), .cap = MMGR_CARCER_MAX,
+                         .ci = EMBED_FALSE)) == 0)
         {
             g_echo_mode = 1;
         }
     }
 
-    if (argc >= 5 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[4]), .other = ("--key"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if (argc >= 5 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (argv[4]), .other = ("--key"),
+                                  .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
     {
         if (argc < 7)
         {
-            protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--key requires <privkey_file> <pubkey_file>\n") - 1u), "--key requires <privkey_file> <pubkey_file>\n"}, MMGR_END}, NULL, 0u);
+            protocore_console_put(
+                PROTOCORE_CONSOLE_ERR,
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                      (uint16_t)(sizeof("--key requires <privkey_file> <pubkey_file>\n") - 1u),
+                                      "--key requires <privkey_file> <pubkey_file>\n"},
+                                     MMGR_END},
+                NULL, 0u);
             return 2;
         }
         g_privkey = read_file(argv[5], g_privkey_text, &g_privkey_len);
         g_pubkey = read_file(argv[6], g_pubkey_text, &g_pubkey_len);
         if (g_privkey == NULL || g_pubkey == NULL)
         {
-            protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read key files\n") - 1u), "cannot read key files\n"}, MMGR_END}, NULL, 0u);
+            protocore_console_put(
+                PROTOCORE_CONSOLE_ERR,
+                (const mmgr_field[]){
+                    {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot read key files\n") - 1u), "cannot read key files\n"},
+                    MMGR_END},
+                NULL, 0u);
             return 2;
         }
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] auth method: public key (") - 1u), "[client] auth method: public key ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[6]))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] auth method: public key (") - 1u),
+                                  "[client] auth method: public key ("},
+                                 MMGR_STR,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")\n") - 1u), ")\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[6]))}, 1u);
     }
     else if (argc >= 5)
     {
         g_password = argv[4];
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] auth method: password\n") - 1u), "[client] auth method: password\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] auth method: password\n") - 1u),
+                                  "[client] auth method: password\n"},
+                                 MMGR_END},
+            NULL, 0u);
     }
     else
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("no password or key supplied\n") - 1u), "no password or key supplied\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("no password or key supplied\n") - 1u),
+                                  "no password or key supplied\n"},
+                                 MMGR_END},
+            NULL, 0u);
         return 2;
     }
 
     if (resolve_host(argv[1], &serverIp) != 0)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot resolve host ") - 1u), "cannot resolve host "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[1]))}, 1u);
+        protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot resolve host ") - 1u),
+                                                    "cannot resolve host "},
+                                                   MMGR_STR,
+                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                                   MMGR_END},
+                              (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[1]))}, 1u);
         return 2;
     }
 
@@ -259,49 +326,119 @@ int main(int argc, char **argv)
     error = shellClientInit(&ctx);
     if (error)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("shellClientInit failed: ") - 1u), "shellClientInit failed: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("shellClientInit failed: ") - 1u), "shellClientInit failed: "},
+                MMGR_I64,
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
         return 2;
     }
 
     error = shellClientRegisterSshInitCallback(&ctx, ssh_init_cb);
     if (error)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("shellClientRegisterSshInitCallback failed: ") - 1u), "shellClientRegisterSshInitCallback failed: "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof("shellClientRegisterSshInitCallback failed: ") - 1u),
+                                  "shellClientRegisterSshInitCallback failed: "},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
         return 2;
     }
 
     shellClientSetTimeout(&ctx, 15000);
 
     // --- connect: TCP connect + SSH KEX + user authentication ---
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] connecting to ") - 1u), "[client] connecting to "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" as '") - 1u), " as '"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("'\n") - 1u), "'\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[1])), MMGR_VI64((int64_t)(port)), MMGR_VSTR((const char *)(g_user))}, 3u);
+    protocore_console_put(PROTOCORE_CONSOLE_ERR,
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] connecting to ") - 1u),
+                                                "[client] connecting to "},
+                                               MMGR_STR,
+                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
+                                               MMGR_I64,
+                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" as '") - 1u), " as '"},
+                                               MMGR_STR,
+                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("'\n") - 1u), "'\n"},
+                                               MMGR_END},
+                          (const mmgr_fval[]){MMGR_VSTR((const char *)(argv[1])), MMGR_VI64((int64_t)(port)),
+                                              MMGR_VSTR((const char *)(g_user))},
+                          3u);
     error = shellClientConnect(&ctx, &serverIp, (uint16_t)port);
     if (error)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] shellClientConnect FAILED: error=") - 1u), "[client] shellClientConnect FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof("[client] shellClientConnect FAILED: error=") - 1u),
+                                  "[client] shellClientConnect FAILED: error="},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
         shellClientDeinit(&ctx);
         return 1;
     }
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] SSH connection established (KEX + auth OK)\n") - 1u), "[client] SSH connection established (KEX + auth OK)\n"}, MMGR_END}, NULL, 0u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                              (uint16_t)(sizeof("[client] SSH connection established (KEX + auth OK)\n") - 1u),
+                              "[client] SSH connection established (KEX + auth OK)\n"},
+                             MMGR_END},
+        NULL, 0u);
 
     // --- open a session channel and run the exchange (mode-dependent) ---
     // default: exec "echo <token>" and read the command stdout (an OpenSSH sshd runs the command).
     // --echo : exec, then WRITE the token and read it back (our test server echoes channel DATA and
     //          does not execute commands).
     char token[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(token), .cap = (size_t)(sizeof(token)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cyclone-interop-") - 1u), "cyclone-interop-"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)((long)getpid()))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(token), .cap = (size_t)(sizeof(token)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cyclone-interop-") - 1u), "cyclone-interop-"},
+                                     MMGR_I64,
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)((long)getpid()))}, .nvals = 1u));
     if (g_echo_mode)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo") - 1u), "echo"}, MMGR_END}, .vals = NULL, .nvals = 0u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo") - 1u), "echo"}, MMGR_END},
+                         .vals = NULL, .nvals = 0u));
     }
     else
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo ") - 1u), "echo "}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo ") - 1u), "echo "}, MMGR_STR, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
     }
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] exec: ") - 1u), "[client] exec: "}, MMGR_STR, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(cmd)), MMGR_VSTR((const char *)(g_echo_mode ? " (echo mode: will write the token)" : ""))}, 2u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] exec: ") - 1u), "[client] exec: "},
+                             MMGR_STR,
+                             MMGR_STR,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VSTR((const char *)(cmd)),
+                            MMGR_VSTR((const char *)(g_echo_mode ? " (echo mode: will write the token)" : ""))},
+        2u);
     error = shellClientExecuteCommand(&ctx, cmd);
     if (error)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] shellClientExecuteCommand FAILED: error=") - 1u), "[client] shellClientExecuteCommand FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof("[client] shellClientExecuteCommand FAILED: error=") - 1u),
+                                  "[client] shellClientExecuteCommand FAILED: error="},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
         shellClientDisconnect(&ctx);
         shellClientDeinit(&ctx);
         return 1;
@@ -311,11 +448,23 @@ int main(int argc, char **argv)
     {
         size_t written = 0;
         char line[80];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)), .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
-        error = shellClientWriteStream(&ctx, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), &written, 0);
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)),
+            .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
+        error = shellClientWriteStream(
+            &ctx, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), &written, 0);
         if (error)
         {
-            protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] shellClientWriteStream FAILED: error=") - 1u), "[client] shellClientWriteStream FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+            protocore_console_put(
+                PROTOCORE_CONSOLE_ERR,
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                      (uint16_t)(sizeof("[client] shellClientWriteStream FAILED: error=") - 1u),
+                                      "[client] shellClientWriteStream FAILED: error="},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                     MMGR_END},
+                (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
             shellClientDisconnect(&ctx);
             shellClientDeinit(&ctx);
             return 1;
@@ -328,7 +477,15 @@ int main(int argc, char **argv)
     error = shellClientReadStream(&ctx, out, sizeof(out) - 1, &total, 0);
     if (error != NO_ERROR && error != ERROR_END_OF_STREAM)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] shellClientReadStream FAILED: error=") - 1u), "[client] shellClientReadStream FAILED: error="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof("[client] shellClientReadStream FAILED: error=") - 1u),
+                                  "[client] shellClientReadStream FAILED: error="},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)(error))}, 1u);
         shellClientDisconnect(&ctx);
         shellClientDeinit(&ctx);
         return 1;
@@ -340,20 +497,41 @@ int main(int argc, char **argv)
     exitStatus = shellClientGetExitStatus(&ctx);
 
     // --- print the command output on stdout (the deliverable proof) ---
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){MMGR_STR, MMGR_END}, (const mmgr_fval[]){MMGR_VSTR((const char *)(out))}, 1u);
+    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){MMGR_STR, MMGR_END},
+                          (const mmgr_fval[]){MMGR_VSTR((const char *)(out))}, 1u);
 
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] command exit status = ") - 1u), "[client] command exit status = "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)((int)exitStatus))}, 1u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] command exit status = ") - 1u),
+                              "[client] command exit status = "},
+                             MMGR_I64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VI64((int64_t)((int)exitStatus))}, 1u);
 
     // --- graceful disconnect ---
     shellClientDisconnect(&ctx);
     shellClientDeinit(&ctx);
 
-    ok = (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("cyclone-interop-"), .other_cap = MMGR_CARCER_MAX)) != NULL);
+    ok = (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                      .other = ("cyclone-interop-"), .other_cap = MMGR_CARCER_MAX)) != NULL);
     if (!ok)
     {
-        protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] expected token NOT found in channel output\n") - 1u), "[client] expected token NOT found in channel output\n"}, MMGR_END}, NULL, 0u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_ERR,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof("[client] expected token NOT found in channel output\n") - 1u),
+                                  "[client] expected token NOT found in channel output\n"},
+                                 MMGR_END},
+            NULL, 0u);
         return 1;
     }
-    protocore_console_put(PROTOCORE_CONSOLE_ERR, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[client] interop OK: got expected token over the SSH channel\n") - 1u), "[client] interop OK: got expected token over the SSH channel\n"}, MMGR_END}, NULL, 0u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_ERR,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                              (uint16_t)(sizeof("[client] interop OK: got expected token over the SSH channel\n") - 1u),
+                              "[client] interop OK: got expected token over the SSH channel\n"},
+                             MMGR_END},
+        NULL, 0u);
     return 0;
 }

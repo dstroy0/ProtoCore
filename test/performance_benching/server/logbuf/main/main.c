@@ -21,8 +21,8 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "numeros_scribo/numeros_scribo.h"
 #include "device_bench.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "server/core/logbuf/logbuf.h"
 
 #include <stdbool.h>
@@ -81,7 +81,17 @@ static void fill_ring(void)
     char msg[64];
     for (int i = 0; i < PROTOCORE_LOG_LINES + 8; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("client 192.168.1.") - 1u), "client 192.168.1."}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" auth failed (attempt ") - 1u), " auth failed (attempt "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")") - 1u), ")"}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(40 + (i & 7))), MMGR_VI64((int64_t)(i))}, .nvals = 2u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)),
+            .spec =
+                (const mmgr_field[]){
+                    {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("client 192.168.1.") - 1u), "client 192.168.1."},
+                    MMGR_I64,
+                    {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" auth failed (attempt ") - 1u), " auth failed (attempt "},
+                    MMGR_I64,
+                    {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(")") - 1u), ")"},
+                    MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(40 + (i & 7))), MMGR_VI64((int64_t)(i))}, .nvals = 2u));
         log_put(PROTOCORE_LOG_INFO, msg);
     }
 }

@@ -27,11 +27,11 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "services/security/oidc/oidc.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -72,7 +72,15 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("oidc");
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u), " (0 would mean the verify blocks measure the fail path)\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VI64((int64_t)((int)key_ok))}, 1u);
+        protocore_console_put(
+            PROTOCORE_CONSOLE_OUT,
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="},
+                                 MMGR_I64,
+                                 {MMGR_FK_LIT, 0u,
+                                  (uint16_t)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u),
+                                  " (0 would mean the verify blocks measure the fail path)\n"},
+                                 MMGR_END},
+            (const mmgr_fval[]){MMGR_VI64((int64_t)((int)key_ok))}, 1u);
 
         volatile int sink = 0;
 

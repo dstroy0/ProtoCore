@@ -65,7 +65,8 @@ static embed_bool put_param(const uint8_t *work, uint8_t *out, size_t cap, size_
 }
 
 // Append a varint-valued parameter (Value is itself a varint).
-static embed_bool put_varint_param(uint8_t *work, uint8_t *out, size_t cap, size_t *p, uint64_t id, uint64_t value)
+static embed_bool put_varint_param(const uint8_t *work, uint8_t *out, size_t cap, size_t *p, uint64_t id,
+                                   uint64_t value)
 {
     uint8_t v[8];
     size_t quic_varint_n = QuicVarint.encode(work, v, sizeof(v), value);
@@ -77,7 +78,7 @@ static embed_bool put_varint_param(uint8_t *work, uint8_t *out, size_t cap, size
     return put_param(work, out, cap, p, id, v, vlen);
 }
 
-size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap)
+size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap)
 {
     size_t p = 0;
     embed_bool ok = EMBED_TRUE;
@@ -198,7 +199,8 @@ static embed_bool quic_tp_apply_varint(const uint8_t *work, uint64_t id, const u
 
 // Dispatch one parsed transport parameter to tp; false on a malformed / out-of-range value. Unknown
 // (GREASE) IDs are silently ignored, matching RFC 9000 §7.4.1.
-static embed_bool quic_tp_apply(uint8_t *work, uint64_t id, const uint8_t *val, size_t vlen, QuicTransportParams *tp)
+static embed_bool quic_tp_apply(const uint8_t *work, uint64_t id, const uint8_t *val, size_t vlen,
+                                QuicTransportParams *tp)
 {
     embed_bool handled = EMBED_FALSE;
     if (!quic_tp_apply_cid(id, val, vlen, tp, &handled))
@@ -228,7 +230,7 @@ static embed_bool quic_tp_apply(uint8_t *work, uint64_t id, const uint8_t *val, 
     return EMBED_TRUE; // unknown / GREASE: skip
 }
 
-embed_bool protocore_quic_tp_parse(uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp)
+embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp)
 {
     embed_bool ok = EMBED_FALSE;
     QuicTp.defaults(work, tp);

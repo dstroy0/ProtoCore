@@ -154,9 +154,9 @@ TC_BIN="$(ls -d "$TOOLS_DIR"/esp-x32/*/bin 2>/dev/null | sort -V | tail -1 || tr
 
 # (1) The rebuilt libs ship include/newlib/platform_include/errno.h - an #include_next wrapper
 #     that adds ESP-specific error codes. On arduino-cli's include ordering its #include_next
-#     resolves to the neighbouring lwip errno.h instead of newlib's. Thus <errno.h> never defines
-#     errno and FS/vfs_api.cpp fails to compile ("'errno' was not declared"). Stock libs do not
-#     ship this file; remove it so <errno.h> resolves to the toolchain's newlib header.
+#     resolves to the network-stack errno.h beside it in the core, and not to the errno.h of newlib.
+#     Thus <errno.h> never defines errno and FS/vfs_api.cpp fails to compile ("'errno' was not declared").
+#     Stock libs do not ship this file; remove it so <errno.h> resolves to the toolchain's newlib header.
 ERRNO_SHIM="$CORE_DIR/include/newlib/platform_include/errno.h"
 if [ -f "$ERRNO_SHIM" ]; then
     mv "$ERRNO_SHIM" "$ERRNO_SHIM.disabled"

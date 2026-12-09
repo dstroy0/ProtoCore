@@ -3,15 +3,16 @@
 //
 // Host tests for the Thread spinel / HDLC-lite framing codec (services/radio/thread/thread.h).
 //
-// RFC 1662 Appendix C states the FCS-16 was designed so that running it over a frame that already
-// carries its own FCS yields one fixed pattern, the "good FCS" 0xf0b8. test_rfc1662_good_fcs_residue
-// is the load-bearing case: it is the receiver's own acceptance test written from the RFC's number,
-// not from this CRC's output. Thus an FCS with the wrong init, the wrong reflection, or the wrong
-// final XOR cannot pass it. RFC 1662 sec 4.2 supplies the escape table verbatim, and the spinel
-// protocol reference supplies the packed-integer example and the header bit layout.
+// RFC 1662 Appendix C gives the design of the FCS-16. The FCS over a frame and its own FCS gives one
+// fixed pattern, the "good FCS" 0xf0b8. The case test_rfc1662_good_fcs_residue
+// is the receiver's own acceptance test, and it takes its number from the RFC and not from this CRC.
+// Thus an FCS with the wrong init, the wrong reflection, or the wrong final XOR cannot pass it.
+// RFC 1662 sec 4.2 supplies the escape table verbatim. The spinel protocol reference supplies the
+// packed-integer example, the header bit layout and the LAST_STATUS codes.
 
-#include "services/radio/thread/thread.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h"
+#include "services/radio/thread/thread.h"
 
 #include <unity.h>
 
@@ -24,10 +25,10 @@ void tearDown(void)
 {
 }
 
-// The nine ASCII octets every CRC catalogue entry publishes its check value over.
+// The nine ASCII octets of the check value of each CRC catalog entry.
 static const uint8_t CHECK9[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
-// CRC-16/X-25, the HDLC FCS: catalogue check value 0x906E over "123456789".
+// CRC-16/X-25, the HDLC FCS: catalog check value 0x906E over "123456789".
 void test_x25_catalog_check_value(void)
 {
     uint16_t thread_value = Thread.spinel_fcs(thread_work, CHECK9, sizeof(CHECK9));
@@ -35,8 +36,8 @@ void test_x25_catalog_check_value(void)
 }
 
 // RFC 1662 Appendix C: the receiver runs the FCS over the data AND the transmitted FCS field and
-// gets the "good FCS" 0xf0b8. RFC 1662 sec C.2 complements the FCS before transmitting it, which
-// CRC-16/X-25 folds in as its final XOR. Thus this module's fcs() over the same span returns the
+// gets the "good FCS" 0xf0b8. RFC 1662 sec C.2 complements the FCS before it sends it, and
+// CRC-16/X-25 folds this step in as its final XOR. Thus this module's fcs() over the same span returns the
 // complement of that constant: 0xf0b8 XOR 0xffff = 0x0f47.
 void test_rfc1662_good_fcs_residue(void)
 {
@@ -119,7 +120,7 @@ void test_decode_rejects_a_corrupted_frame(void)
     }
 }
 
-// Framing faults are told apart from "need more bytes": no flag yet is 0, a broken frame is -1.
+// The decode tells a frame fault from "need more bytes": no flag yet is 0, a broken frame is -1.
 void test_decode_framing_faults(void)
 {
     uint8_t back[64];
@@ -138,7 +139,7 @@ void test_decode_framing_faults(void)
         Thread.spinel_frame_decode(thread_work, TOO_SHORT, sizeof(TOO_SHORT), back, sizeof(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, thread_n3);
 
-    // A payload that does not fit the caller's buffer is refused and not truncated into it.
+    // The decode refuses a payload that does not fit the caller's buffer, and does not cut it to fit.
     static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t frame[32];
     uint16_t thread_value = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
@@ -156,7 +157,7 @@ void test_encode_bounds(void)
     uint16_t thread_value = Thread.spinel_frame_encode(thread_work, big, sizeof(big), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value);
 
-    // The frame is all-or-nothing: one octet short of the exact length writes nothing.
+    // The encode writes the full frame or no frame: one octet short of the exact length writes nothing.
     static const uint8_t SMALL[4] = {1, 2, 3, 4};
     uint16_t thread_value2 = Thread.spinel_frame_encode(thread_work, SMALL, sizeof(SMALL), out, sizeof(out));
     const uint16_t exact = thread_value2;
@@ -432,8 +433,8 @@ void test_spinel_value_round_trip(void)
     TEST_ASSERT_TRUE(thread_ok8);
 }
 
-// One read past the end latches err for the whole sequence, and one write past cap makes the
-// finished length 0: a caller checks once at the end and not after every field.
+// One read past the end latches err for the whole sequence. One write past cap makes the
+// finished length 0. Thus a caller checks once at the end and not after each field.
 void test_spinel_cursor_bounds_latch(void)
 {
     static const uint8_t VALUE[3] = {0x01, 0x02, 0x03};
@@ -523,8 +524,8 @@ void test_spinel_status_names(void)
     TEST_ASSERT_EQUAL_STRING("UNKNOWN", thread_text7);
 }
 
-// An unsolicited PROP_VALUE_IS(LAST_STATUS) is what an NCP sends after a reset: the whole path from
-// UART bytes to a status name, with the status a packed integer inside the value.
+// An NCP sends an unsolicited PROP_VALUE_IS(LAST_STATUS) after a reset. This case follows the path from
+// UART bytes to a status name. The status is a packed integer inside the value.
 void test_spinel_last_status_decode(void)
 {
     uint8_t value[5];
@@ -565,7 +566,7 @@ void test_spinel_last_status_decode(void)
     TEST_ASSERT_EQUAL_STRING("RESET", thread_text);
 }
 
-// Null buffers are reported, never written through or read from.
+// Each entry refuses a NULL buffer, and never writes through it or reads from it.
 void test_null_arguments_are_refused(void)
 {
     uint8_t out[16];
@@ -585,4 +586,396 @@ void test_null_arguments_are_refused(void)
     TEST_ASSERT_EQUAL_INT(-1, thread_n3);
     int thread_n4 = Thread.spinel_command_parse(thread_work, out, 0, NULL, NULL, NULL, NULL, NULL);
     TEST_ASSERT_EQUAL_INT(-1, thread_n4);
+}
+
+// A reserved octet needs two octets of room and a plain octet needs one. The frame is all or nothing: a cap that
+// stops in the payload or in the FCS writes no frame.
+void test_encode_refuses_each_short_room(void)
+{
+    static const uint8_t RESERVED[1] = {0x7E};
+    static const uint8_t PLAIN[1] = {0x01};
+    uint8_t out[16];
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, RESERVED, 1, out, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, PLAIN, 1, out, 0));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_frame_encode(thread_work, PLAIN, 1, out, 1));
+}
+
+// A command that does not fit its buffer gives 0: no room for the command, for the property, or for the value.
+void test_command_build_refuses_each_short_room(void)
+{
+    uint8_t out[8];
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_GET,
+                                                            SPINEL_PROP_LAST_STATUS, NULL, 0, out, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_GET,
+                                                            SPINEL_PROP_LAST_STATUS, NULL, 0, out, 2));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_SET,
+                                                            SPINEL_PROP_PHY_CHAN, (const uint8_t *)"\x0B", 1, out, 3));
+    TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_command_build(thread_work, 0x81, SPINEL_CMD_PROP_VALUE_SET,
+                                                            SPINEL_PROP_PHY_CHAN, (const uint8_t *)"\x0B", 1, out, 4));
+}
+
+// A command with a truncated command integer or a truncated property integer does not parse.
+void test_command_parse_refuses_a_truncated_integer(void)
+{
+    static const uint8_t NO_CMD[2] = {0x81, 0x80};
+    static const uint8_t NO_PROP[3] = {0x81, SPINEL_CMD_PROP_VALUE_GET, 0x80};
+    TEST_ASSERT_EQUAL_INT(
+        -1, Thread.spinel_command_parse(thread_work, NO_CMD, sizeof(NO_CMD), NULL, NULL, NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(
+        -1, Thread.spinel_command_parse(thread_work, NO_PROP, sizeof(NO_PROP), NULL, NULL, NULL, NULL, NULL));
+}
+
+// Each reader gives false on a value too short for it and latches the error. A NULL out reads the field and keeps
+// nothing.
+void test_each_reader_refuses_a_short_value(void)
+{
+    static const uint8_t SEVEN[15] = {7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7};
+    SpinelReader r;
+    Thread.spinel_reader_init(thread_work, NULL, SEVEN, 1);
+    Thread.spinel_reader_init(thread_work, &r, NULL, 4);
+    TEST_ASSERT_FALSE(Thread.spinel_reader_ok(thread_work, &r));
+    TEST_ASSERT_FALSE(Thread.spinel_reader_ok(thread_work, NULL));
+
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 0);
+    TEST_ASSERT_FALSE(Thread.spinel_get_bool(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 0);
+    TEST_ASSERT_FALSE(Thread.spinel_get_u8(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 0);
+    TEST_ASSERT_FALSE(Thread.spinel_get_i8(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 1);
+    TEST_ASSERT_FALSE(Thread.spinel_get_i16(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 3);
+    TEST_ASSERT_FALSE(Thread.spinel_get_i32(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 7);
+    TEST_ASSERT_FALSE(Thread.spinel_get_eui64(thread_work, &r, NULL));
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 15);
+    TEST_ASSERT_FALSE(Thread.spinel_get_ipv6(thread_work, &r, NULL));
+    TEST_ASSERT_FALSE(Thread.spinel_reader_ok(thread_work, &r));
+
+    // The reader of each fixed width takes its octets with a NULL out.
+    Thread.spinel_reader_init(thread_work, &r, SEVEN, 15);
+    TEST_ASSERT_TRUE(Thread.spinel_get_bool(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_u8(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_i8(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_u16(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_i16(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_u32(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_i32(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_reader_ok(thread_work, &r));
+}
+
+// A packed integer, a UTF-8 text and a data field each refuse a reader that already has its error. A truncated
+// packed integer latches the error.
+void test_variable_readers_refuse_a_latched_or_short_value(void)
+{
+    static const uint8_t TRUNCATED[1] = {0x80};
+    SpinelReader r;
+    uint32_t v = 0;
+    const char *s = NULL;
+    const uint8_t *d = NULL;
+    uint16_t n = 0;
+
+    TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, NULL, &v));
+    Thread.spinel_reader_init(thread_work, &r, TRUNCATED, sizeof(TRUNCATED));
+    TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, &r, &v));
+    TEST_ASSERT_FALSE(Thread.spinel_reader_ok(thread_work, &r));
+    TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, &r, &v));
+    TEST_ASSERT_FALSE(Thread.spinel_get_utf8(thread_work, &r, &s, &n));
+    TEST_ASSERT_FALSE(Thread.spinel_get_data(thread_work, &r, &d, &n));
+    TEST_ASSERT_FALSE(Thread.spinel_get_data_wlen(thread_work, &r, &d, &n));
+
+    // A UTF-8 text at the end of its value has no NUL.
+    Thread.spinel_reader_init(thread_work, &r, (const uint8_t *)"", 0);
+    TEST_ASSERT_FALSE(Thread.spinel_get_utf8(thread_work, &r, &s, &n));
+
+    // The length of a data field says 4 octets, and 1 follows it.
+    static const uint8_t SHORT_DATA[3] = {0x04, 0x00, 0xAA};
+    Thread.spinel_reader_init(thread_work, &r, SHORT_DATA, sizeof(SHORT_DATA));
+    TEST_ASSERT_FALSE(Thread.spinel_get_data_wlen(thread_work, &r, &d, &n));
+    Thread.spinel_reader_init(thread_work, &r, SHORT_DATA, 1);
+    TEST_ASSERT_FALSE(Thread.spinel_get_data_wlen(thread_work, &r, &d, &n));
+
+    // Each variable reader takes its field with NULL outs.
+    static const uint8_t FIELDS[8] = {0x81, 0x01, 'h', 'i', 0x00, 0x01, 0x00, 0x55};
+    Thread.spinel_reader_init(thread_work, &r, FIELDS, sizeof(FIELDS));
+    TEST_ASSERT_TRUE(Thread.spinel_get_uint(thread_work, &r, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_utf8(thread_work, &r, NULL, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_data_wlen(thread_work, &r, NULL, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_get_data(thread_work, &r, NULL, NULL));
+    TEST_ASSERT_TRUE(Thread.spinel_reader_ok(thread_work, &r));
+}
+
+// The datatype l is a signed 32-bit integer, little-endian on the wire.
+void test_spinel_i32_wire_layout(void)
+{
+    static const uint8_t WANT[4] = {0xFE, 0xFF, 0xFF, 0xFF};
+    uint8_t buf[4];
+    SpinelWriter w;
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_put_i32(thread_work, &w, -2);
+    TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));
+    TEST_ASSERT_EQUAL_MEMORY(WANT, buf, 4);
+
+    SpinelReader r;
+    int32_t v = 0;
+    Thread.spinel_reader_init(thread_work, &r, buf, 4);
+    TEST_ASSERT_TRUE(Thread.spinel_get_i32(thread_work, &r, &v));
+    TEST_ASSERT_EQUAL_INT32(-2, v);
+}
+
+// Each writer gives false with no room and latches the error. A NULL source with octets to write is a refusal.
+void test_each_writer_refuses_no_room(void)
+{
+    static const uint8_t EUI[8] = {0};
+    static const uint8_t IP6[16] = {0};
+    uint8_t buf[4];
+    SpinelWriter w;
+
+    Thread.spinel_writer_init(thread_work, NULL, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, NULL, 4);
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, NULL));
+
+    Thread.spinel_writer_init(thread_work, &w, buf, 0);
+    TEST_ASSERT_FALSE(Thread.spinel_put_bool(thread_work, &w, EMBED_TRUE));
+    Thread.spinel_writer_init(thread_work, &w, buf, 0);
+    TEST_ASSERT_FALSE(Thread.spinel_put_u8(thread_work, &w, 1));
+    Thread.spinel_writer_init(thread_work, &w, buf, 1);
+    TEST_ASSERT_FALSE(Thread.spinel_put_u16(thread_work, &w, 1));
+    Thread.spinel_writer_init(thread_work, &w, buf, 1);
+    TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, &w, 128u));
+    TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, &w, 1u));
+    TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, NULL, 1u));
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_eui64(thread_work, &w, EUI));
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_ipv6(thread_work, &w, IP6));
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, &w, "abcd"));
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_data(thread_work, &w, IP6, 5));
+    Thread.spinel_writer_init(thread_work, &w, buf, 1);
+    TEST_ASSERT_FALSE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 1));
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 3));
+
+    // A NULL source latches the error, also on a NULL writer.
+    TEST_ASSERT_FALSE(Thread.spinel_put_eui64(thread_work, NULL, NULL));
+    TEST_ASSERT_FALSE(Thread.spinel_put_ipv6(thread_work, NULL, NULL));
+    TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, NULL, NULL));
+    TEST_ASSERT_FALSE(Thread.spinel_put_data(thread_work, NULL, NULL, 1));
+    const uint8_t *const nothing[4] = {NULL, NULL, NULL, NULL};
+    for (size_t i = 0; i < 4; i++)
+    {
+        Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+        embed_bool written = EMBED_TRUE;
+        if (i == 0)
+        {
+            written = Thread.spinel_put_eui64(thread_work, &w, nothing[i]);
+        }
+        else if (i == 1)
+        {
+            written = Thread.spinel_put_ipv6(thread_work, &w, nothing[i]);
+        }
+        else if (i == 2)
+        {
+            written = Thread.spinel_put_utf8(thread_work, &w, (const char *)nothing[i]);
+        }
+        else
+        {
+            written = Thread.spinel_put_data(thread_work, &w, nothing[i], 1);
+        }
+        TEST_ASSERT_FALSE(written);
+        TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));
+    }
+
+    // A data field with its length gives true when it fits, and an empty data field writes nothing.
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_TRUE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 2));
+    TEST_ASSERT_TRUE(Thread.spinel_put_data(thread_work, &w, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));
+}
+
+// Each property of the registry gives its own name. An id in a gap of the registry is UNKNOWN.
+void test_each_property_names_itself(void)
+{
+    static const struct
+    {
+        uint32_t id;
+        const char *name;
+    } PROPS[] = {
+        {SPINEL_PROP_LAST_STATUS, "LAST_STATUS"},
+        {SPINEL_PROP_PROTOCOL_VERSION, "PROTOCOL_VERSION"},
+        {SPINEL_PROP_NCP_VERSION, "NCP_VERSION"},
+        {SPINEL_PROP_INTERFACE_TYPE, "INTERFACE_TYPE"},
+        {SPINEL_PROP_VENDOR_ID, "VENDOR_ID"},
+        {SPINEL_PROP_CAPS, "CAPS"},
+        {SPINEL_PROP_INTERFACE_COUNT, "INTERFACE_COUNT"},
+        {SPINEL_PROP_HWADDR, "HWADDR"},
+        {SPINEL_PROP_LOCK, "LOCK"},
+        {SPINEL_PROP_PHY_ENABLED, "PHY_ENABLED"},
+        {SPINEL_PROP_PHY_CHAN, "PHY_CHAN"},
+        {SPINEL_PROP_PHY_CHAN_SUPPORTED, "PHY_CHAN_SUPPORTED"},
+        {SPINEL_PROP_PHY_FREQ, "PHY_FREQ"},
+        {SPINEL_PROP_PHY_TX_POWER, "PHY_TX_POWER"},
+        {SPINEL_PROP_PHY_RSSI, "PHY_RSSI"},
+        {SPINEL_PROP_MAC_SCAN_STATE, "MAC_SCAN_STATE"},
+        {SPINEL_PROP_MAC_SCAN_MASK, "MAC_SCAN_MASK"},
+        {SPINEL_PROP_MAC_SCAN_PERIOD, "MAC_SCAN_PERIOD"},
+        {SPINEL_PROP_MAC_15_4_LADDR, "MAC_15_4_LADDR"},
+        {SPINEL_PROP_MAC_15_4_SADDR, "MAC_15_4_SADDR"},
+        {SPINEL_PROP_MAC_15_4_PANID, "MAC_15_4_PANID"},
+        {SPINEL_PROP_NET_SAVED, "NET_SAVED"},
+        {SPINEL_PROP_NET_IF_UP, "NET_IF_UP"},
+        {SPINEL_PROP_NET_STACK_UP, "NET_STACK_UP"},
+        {SPINEL_PROP_NET_ROLE, "NET_ROLE"},
+        {SPINEL_PROP_NET_NETWORK_NAME, "NET_NETWORK_NAME"},
+        {SPINEL_PROP_NET_XPANID, "NET_XPANID"},
+        {SPINEL_PROP_NET_NETWORK_KEY, "NET_NETWORK_KEY"},
+        {SPINEL_PROP_IPV6_LL_ADDR, "IPV6_LL_ADDR"},
+        {SPINEL_PROP_IPV6_ML_ADDR, "IPV6_ML_ADDR"},
+        {SPINEL_PROP_STREAM_DEBUG, "STREAM_DEBUG"},
+        {SPINEL_PROP_STREAM_RAW, "STREAM_RAW"},
+        {SPINEL_PROP_STREAM_NET, "STREAM_NET"},
+    };
+    for (size_t i = 0; i < sizeof(PROPS) / sizeof(PROPS[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_STRING(PROPS[i].name, Thread.spinel_prop_name(thread_work, PROPS[i].id));
+    }
+    static const uint32_t GAPS[6] = {7u, 0x24u, 0x33u, 0x47u, 0x62u, 0x73u};
+    for (size_t i = 0; i < sizeof(GAPS) / sizeof(GAPS[0]); i++)
+    {
+        TEST_ASSERT_NULL(Thread.spinel_prop_lookup(thread_work, GAPS[i]));
+    }
+}
+
+// The spinel protocol reference numbers the LAST_STATUS codes 0 to 15 in this order.
+void test_each_status_code_names_itself(void)
+{
+    static const char *const NAMES[16] = {
+        "OK",
+        "FAILURE",
+        "UNIMPLEMENTED",
+        "INVALID_ARGUMENT",
+        "INVALID_STATE",
+        "INVALID_COMMAND",
+        "INVALID_INTERFACE",
+        "INTERNAL_ERROR",
+        "SECURITY_ERROR",
+        "PARSE_ERROR",
+        "IN_PROGRESS",
+        "NOMEM",
+        "BUSY",
+        "PROP_NOT_FOUND",
+        "DROPPED",
+        "EMPTY",
+    };
+    for (uint32_t code = 0; code < 16u; code++)
+    {
+        TEST_ASSERT_EQUAL_STRING(NAMES[code], Thread.spinel_status_name(thread_work, code));
+    }
+    TEST_ASSERT_EQUAL_STRING("UNKNOWN", Thread.spinel_status_name(thread_work, 16u));
+}
+
+// The decode drops a frame longer than PROTOCORE_THREAD_MAX_DATA and its FCS. An escape with no room for its octet
+// drops the frame too.
+void test_decode_drops_a_frame_past_its_bound(void)
+{
+    uint8_t raw[PROTOCORE_THREAD_MAX_DATA + 8];
+    uint8_t back[PROTOCORE_THREAD_MAX_DATA + 8];
+    uint16_t back_len = 0;
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .val = 0x41u, .bytes = PROTOCORE_THREAD_MAX_DATA + 3u);
+    raw[PROTOCORE_THREAD_MAX_DATA + 3] = HDLC_FLAG;
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 4u, back,
+                                                         sizeof(back), &back_len));
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .val = 0x41u, .bytes = PROTOCORE_THREAD_MAX_DATA + 2u);
+    raw[PROTOCORE_THREAD_MAX_DATA + 2] = HDLC_ESCAPE;
+    raw[PROTOCORE_THREAD_MAX_DATA + 3] = 0x5E;
+    raw[PROTOCORE_THREAD_MAX_DATA + 4] = HDLC_FLAG;
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 5u, back,
+                                                         sizeof(back), &back_len));
+}
+
+// The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
+// bisection goes back at once.
+static size_t plain_room(void)
+{
+    size_t lo = 0;
+    size_t hi = protocore_plain_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// A decode with no room in the plaintext cellblock drops the frame with -1 and writes no payload. With the room back,
+// the same frame decodes.
+void test_decode_with_a_full_pool_drops_the_frame(void)
+{
+    static const uint8_t PAYLOAD[3] = {0x81, SPINEL_CMD_PROP_VALUE_GET, SPINEL_PROP_LAST_STATUS};
+    uint8_t frame[16];
+    const uint16_t n = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    TEST_ASSERT_TRUE(n > 0);
+
+    uint8_t back[16];
+    uint16_t back_len = 0xFFFFu;
+    void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, back_len);
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+
+    TEST_ASSERT_EQUAL_INT((int)n, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len));
+    TEST_ASSERT_EQUAL_UINT16(sizeof(PAYLOAD), back_len);
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, sizeof(PAYLOAD));
+}
+
+// A command of more than 256 octets parses: each packed integer reads from a window of at most 255 octets.
+void test_command_parse_reads_a_long_value(void)
+{
+    static uint8_t command[300];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = command, .val = 0x5Au, .bytes = sizeof(command));
+    command[0] = 0x81;
+    command[1] = SPINEL_CMD_PROP_VALUE_IS;
+    command[2] = SPINEL_PROP_STREAM_RAW;
+    uint32_t cmd = 0;
+    uint32_t prop = 0;
+    const uint8_t *value = NULL;
+    uint16_t value_len = 0;
+    TEST_ASSERT_EQUAL_INT(
+        3, Thread.spinel_command_parse(thread_work, command, sizeof(command), NULL, &cmd, &prop, &value, &value_len));
+    TEST_ASSERT_EQUAL_UINT32(SPINEL_PROP_STREAM_RAW, prop);
+    TEST_ASSERT_EQUAL_UINT16(sizeof(command) - 3u, value_len);
+
+    uint8_t u8 = 0;
+    SpinelReader r;
+    Thread.spinel_reader_init(thread_work, &r, value, value_len);
+    TEST_ASSERT_TRUE(Thread.spinel_get_u8(thread_work, &r, &u8));
+    TEST_ASSERT_EQUAL_HEX8(0x5A, u8);
+}
+
+// A text of 0xFFFF octets and its NUL does not fit a value of 0xFFFF octets. The writer refuses it.
+void test_put_utf8_refuses_a_text_past_a_value(void)
+{
+    static char text[0x10000];
+    static uint8_t buf[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (uint8_t)'a', .bytes = 0xFFFFu);
+    text[0xFFFF] = '\0';
+    SpinelWriter w;
+    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, &w, text));
+    TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));
 }

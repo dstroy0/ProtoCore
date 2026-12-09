@@ -73,8 +73,8 @@ void protocore_rtcm_bw_u(RtcmBitWriter *w, uint64_t val, uint8_t nbits)
 
 void protocore_rtcm_bw_s(RtcmBitWriter *w, int64_t val, uint8_t nbits)
 {
-    uint64_t mask = (nbits >= 64) ? ~0ULL : ((1ULL << nbits) - 1ULL);
-    protocore_rtcm_bw_u(w, (uint64_t)val & mask, nbits);
+    uint64_t field_mask = (nbits >= 64) ? ~0ULL : ((1ULL << nbits) - 1ULL);
+    protocore_rtcm_bw_u(w, (uint64_t)val & field_mask, nbits);
 }
 
 uint64_t protocore_rtcm_br_u(const uint8_t *buf, size_t *pos, uint8_t nbits)

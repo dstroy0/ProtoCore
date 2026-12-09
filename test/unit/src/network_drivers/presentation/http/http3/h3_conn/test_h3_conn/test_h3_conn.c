@@ -3,6 +3,9 @@
 //
 // Same reason as test_quic_conn: this suite reads the engine's stream table. Thus it compiles
 // h3_conn.c into itself and not widening h3_conn.h. The env's src list drops h3_conn.c.
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/h3_conn/h3_conn.c"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
@@ -10,9 +13,6 @@
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -115,7 +115,8 @@ static embed_bool protocore_resp_emit(void *, const char *name, size_t nlen, con
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_status), .src = (value), .bytes = (vlen));
         e_status[vlen] = '\0';
     }
-    else if (nlen == 12 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = ("content-type"), .bytes = (12))) == 0)
+    else if (nlen == 12 &&
+             ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = ("content-type"), .bytes = (12))) == 0)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e_ctype), .src = (value), .bytes = (vlen));
         e_ctype[vlen] = '\0';
@@ -429,7 +430,8 @@ void test_overlong_field_truncated()
     g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(1, g_requests);
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_H3_METHOD_LEN - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_method), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_H3_METHOD_LEN - 1,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_method), .cap = MMGR_CARCER_MAX));
 }
 
 void test_h3_pseudo_header_name_variants()

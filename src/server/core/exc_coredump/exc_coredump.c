@@ -5,9 +5,9 @@
  * @file exc_coredump.c
  * @brief Read the stored crash image and offload it (see exc_decoder.h).
  *
- * The panic text a device prints dies with the reboot; the crash image the part writes to flash does
- * not. This reads that image back on the next boot - as a summary for the live panel, and as raw
- * bytes for a durable copy - then erases it so the next crash gets the space.
+ * The panic text that a device prints dies with the reboot. The crash image that the part writes to flash does
+ * not. This module reads that image back on the next boot. It gives a summary for the live panel, and raw bytes for
+ * a durable copy. Then it erases the image. Thus the next crash gets the space.
  *
  * Where the image lives, and how a summary is laid out, are the platform's answer: this reaches both
  * through the protocore_platform_crashdump_* seam. Thus the module runs the same on a host with the
@@ -23,10 +23,20 @@
 
 EMBED_BEGIN_DECLS
 
+// The state of the module, owned by one instance with internal linkage. It is the chunk that a save streams the image
+// through. A dump can be tens of KB, and RAM never holds all of it. One save runs at a time, and so one chunk serves
+// each save.
+typedef struct
+{
+    uint8_t chunk[PROTOCORE_EXC_COREDUMP_CHUNK];
+} ExcCoredumpCtx;
+static ExcCoredumpCtx s_exc_coredump;
+
+// The entries do not read the borrow. The namespace is the only symbol of the module, and the borrow names nothing
+// else.
 void protocore_exc_present(const uint8_t *work)
 {
     (void)work;
-    (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
     ExcCoreDump *out = ExcV.dump.img;
 
     // The seam reports what is stored only once it verifies. Thus a torn write from a crash mid-dump
@@ -48,7 +58,6 @@ void protocore_exc_present(const uint8_t *work)
 void protocore_exc_summary(const uint8_t *work)
 {
     (void)work;
-    (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
     ExcInfo *out = ExcV.parse_args.info;
 
     ExcV.ok = EMBED_FALSE;
@@ -71,7 +80,7 @@ void protocore_exc_summary(const uint8_t *work)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = out->cause, .src = s.task, .cap = sizeof(out->cause));
 
     out->excvaddr = s.fault_addr;
-    out->has_excvaddr = s.has_fault_addr ? EMBED_TRUE : EMBED_FALSE;
+    out->has_excvaddr = s.has_fault_addr != 0;
 
     // A part that stores a stack dump and not a walkable backtrace reports no frames, and none
     // are invented here: unwinding one needs debug information that lives off the device.
@@ -92,7 +101,6 @@ void protocore_exc_summary(const uint8_t *work)
 void protocore_exc_read(const uint8_t *work)
 {
     (void)work;
-    (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
     void *buf = ExcV.dump.buf;
     const size_t len = ExcV.dump.len;
 
@@ -107,15 +115,12 @@ void protocore_exc_read(const uint8_t *work)
         return;
     }
     // The seam refuses a range that runs past the image and not returning whatever follows it.
-    ExcV.ok = protocore_platform_crashdump_read((uint32_t)ExcV.dump.offset, (uint8_t *)buf, (uint32_t)len)
-                  ? EMBED_TRUE
-                  : EMBED_FALSE;
+    ExcV.ok = protocore_platform_crashdump_read((uint32_t)ExcV.dump.offset, (uint8_t *)buf, (uint32_t)len) != 0;
 }
 
 void protocore_exc_save(const uint8_t *work)
 {
     (void)work;
-    (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
     const protocore_mnt_backend *file_sys = ExcV.dump.file_sys;
     const char *path = ExcV.dump.path;
 
@@ -137,14 +142,18 @@ void protocore_exc_save(const uint8_t *work)
         return;
     }
 
-    // Streamed in fixed chunks: a dump can be tens of KB and must never need to fit RAM at once.
-    uint8_t buf[PROTOCORE_EXC_COREDUMP_CHUNK];
     uint32_t off = 0;
     embed_bool ok = EMBED_TRUE;
     while (off < size)
     {
-        uint32_t n = (size - off < sizeof(buf)) ? size - off : (uint32_t)sizeof(buf);
-        if (!protocore_platform_crashdump_read(off, buf, n) || file_sys->write(fh, buf, n) != (int)n)
+        // Explicit cast narrows the chunk size, which PROTOCORE_EXC_COREDUMP_CHUNK holds within 32 bits
+        uint32_t n = (uint32_t)sizeof(s_exc_coredump.chunk);
+        if (size - off < n)
+        {
+            n = size - off;
+        }
+        if (!protocore_platform_crashdump_read(off, s_exc_coredump.chunk, n) ||
+            file_sys->write(fh, s_exc_coredump.chunk, n) != (int)n)
         {
             ok = EMBED_FALSE;
             break;
@@ -162,8 +171,7 @@ void protocore_exc_save(const uint8_t *work)
 void protocore_exc_erase(const uint8_t *work)
 {
     (void)work;
-    (void)work; // the namespace below IS the module's one symbol; the handle names nothing else
-    ExcV.ok = protocore_platform_crashdump_erase() ? EMBED_TRUE : EMBED_FALSE;
+    ExcV.ok = protocore_platform_crashdump_erase() != 0;
 }
 
 EMBED_END_DECLS

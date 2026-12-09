@@ -26,12 +26,13 @@
  * Null values (sec 2.9.1 to sec 2.9.5); comments (sec 2.1.4) and insignificant commas (sec 2.1.5).
  * Out of scope: mutations and subscriptions (sec 2.3), fragments (sec 2.8), variables (sec 2.10),
  * directives (sec 2.12), aliases (sec 2.7), list values (sec 2.9.7), input objects (sec 2.9.8),
- * block strings and `\uXXXX` escapes (sec 2.9.4), and lists of objects (sec 3.11). Each parses as a
- * request error.
+ * block strings (sec 2.9.4), and lists of objects (sec 3.11). Each parses as a request error.
  *
- * Two deviations from the released spec, both stated and not hidden: Int is carried as a 64-bit
+ * Three deviations from the released spec, each stated and not hidden: Int is carried as a 64-bit
  * value where sec 3.5.1 defines a signed 32-bit scalar, and a leaf that fails to resolve completes
- * as null with no `errors` entry, where sec 7.1.2 says a field error should be listed.
+ * as null with no `errors` entry, where sec 7.1.2 says a field error should be listed. A String holds
+ * UTF-8 text that a NUL ends. Thus a `\uXXXX` escape of a lone surrogate (RFC 3629 sec 3) or of U+0000
+ * is a request error, where sec 2.9.4 gives the code point.
  *
  * A malformed document raises a request error (sec 7.1.2): execution does not begin and the response
  * map carries `errors` and no `data`.

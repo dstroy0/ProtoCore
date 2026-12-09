@@ -19,12 +19,16 @@ int main(int argc, char **argv)
 
     size_t a = hot_opq(0, 256);
     size_t b = hot_pub(0, 256);
-    protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, 4u, "opq="}, MMGR_U64, {MMGR_FK_LIT, 0u, 5u, " pub="},
-                                               MMGR_U64, {MMGR_FK_LIT, 0u, 8u, " argv=0x"}, {MMGR_FK_HEX, 0u, 0u, NULL},
-                                               {MMGR_FK_LIT, 0u, 1u, "\n"}, MMGR_END},
-                          (const mmgr_fval[]){MMGR_VU64((uint64_t)a), MMGR_VU64((uint64_t)b),
-                                              MMGR_VHEX((uint64_t)(uintptr_t)argv)},
-                          3u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_OUT,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, 4u, "opq="},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, 5u, " pub="},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, 8u, " argv=0x"},
+                             {MMGR_FK_HEX, 0u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, 1u, "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){MMGR_VU64((uint64_t)a), MMGR_VU64((uint64_t)b), MMGR_VHEX((uint64_t)(uintptr_t)argv)}, 3u);
     return (a == b) ? 0 : 1;
 }

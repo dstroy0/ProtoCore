@@ -5,17 +5,17 @@
  * @file tls13_msg.h
  * @brief TLS 1.3 handshake messages (RFC 8446 sec 4), for the TLS, DTLS and QUIC handshakes.
  *
- * The wire formats of the handshake messages a QUIC server exchanges. It parses the client's
- * ClientHello and builds its own flight (ServerHello, then the encrypted EncryptedExtensions,
- * Certificate, CertificateVerify, and Finished). Every message is emitted whole, including the
- * 4-byte handshake header (msg_type + 24-bit length), because that is what both the CRYPTO stream
- * carries and the transcript hash covers.
+ * The wire formats of the handshake messages of a QUIC server. It parses the ClientHello of the
+ * client, and builds its own flight: ServerHello, then the encrypted EncryptedExtensions,
+ * Certificate, CertificateVerify and Finished. Each build writes the whole message, with the 4-byte
+ * handshake header (msg_type + 24-bit length). The CRYPTO stream carries that form, and the
+ * transcript hash covers it.
  *
- * This server is deliberately a single, spec-valid profile: cipher suite TLS_AES_128_GCM_SHA256,
- * key share X25519, and an Ed25519 certificate (the only signature scheme we produce - the in-tree
- * crypto has Ed25519 but no ECDSA P-256 or RSA-PSS). A ClientHello that offers none of these is a
- * handshake failure, decided by the state machine that drives this module. QUIC transport parameters
- * ride in the quic_transport_parameters extension (codepoint 0x39, RFC 9001 sec 8.2).
+ * This server has one spec-valid profile, by design. The cipher suite is TLS_AES_128_GCM_SHA256, the
+ * key share is X25519, and the certificate is Ed25519. Ed25519 is the only signature scheme of this
+ * end, because the in-tree crypto has no ECDSA P-256 or RSA-PSS. A ClientHello that offers none of
+ * these is a handshake failure. The state machine that drives this module makes that decision. QUIC transport
+ * parameters ride in the quic_transport_parameters extension (codepoint 0x39, RFC 9001 sec 8.2).
  *
  * Pure, zero heap, host-tested against the RFC 8448 sec 3 ServerHello / Certificate / Finished bytes
  * and by ClientHello field extraction + an Ed25519 CertificateVerify sign/verify round-trip.
@@ -33,11 +33,11 @@
 
 EMBED_BEGIN_DECLS
 
-// Shared by the HTTP/3 (QUIC) handshake and the DTLS 1.3 handshake: both carry the same TLS 1.3
-// messages. Thus this module compiles for either. The DTLS-specific additions (HelloRetryRequest, the
-// cookie extension, the sec 4.4.1 message_hash) are used by the DTLS handshake but are valid TLS 1.3.
-// The RFC 7250 RawPublicKey credential a Certificate may carry instead of an X.509 chain is
-// tls13_rpk's.
+// The HTTP/3 (QUIC) handshake and the DTLS 1.3 handshake share this module, because both carry the
+// same TLS 1.3 messages. Thus this module compiles for either. The DTLS handshake uses the DTLS
+// additions (HelloRetryRequest, the cookie extension, the sec 4.4.1 message_hash), and they are valid
+// TLS 1.3. A Certificate can carry an RFC 7250 RawPublicKey credential in place of an X.509 chain. That
+// credential belongs to tls13_rpk.
 //
 // This module holds nothing between calls. Thus it carves no borrow and states none. An entry takes one all the same,
 // and never reads it. Thus a caller calls each namespace in the tree in the same way.
@@ -60,8 +60,8 @@ EMBED_BEGIN_DECLS
 #define TLS_GROUP_X25519MLKEM768 0x11ec ///< PQ/T hybrid group (ML-KEM-768 + X25519), when PROTOCORE_ENABLE_PQC_KEX
 #define TLS_SIG_ED25519 0x0807          ///< the one signature scheme we produce
 
-// SignatureScheme code points a CertificateVerify may carry (RFC 8446 sec 4.2.3). The
-// RSASSA-PKCS1-v1_5 values are deliberately absent: sec 4.2.3 says they "refer solely to signatures
+// SignatureScheme code points that a CertificateVerify can carry (RFC 8446 sec 4.2.3). The
+// RSASSA-PKCS1-v1_5 values are not here, by design. Sec 4.2.3 says they "refer solely to signatures
 // which appear in certificates ... and are not defined for use in signed TLS handshake messages".
 #define TLS_SIG_ECDSA_SECP256R1_SHA256 0x0403 ///< ECDSA over P-256 with SHA-256
 #define TLS_SIG_RSA_PSS_RSAE_SHA256 0x0804    ///< RSASSA-PSS with an rsaEncryption key
@@ -78,12 +78,13 @@ typedef struct
 {
     const uint8_t *session_id; ///< legacy_session_id (echoed back in ServerHello)
     uint8_t session_id_len;
-    uint8_t client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share or has_hybrid_share)
+    uint8_t client_x25519[32]; ///< the client's X25519 key_share (valid iff has_key_share)
     embed_bool has_key_share;
 #if PROTOCORE_ENABLE_PQC_KEX
-    embed_bool offers_x25519mlkem768; ///< supported_groups contains X25519MLKEM768
-    embed_bool has_hybrid_share;      ///< key_share carried an X25519MLKEM768 entry
-    const uint8_t *client_mlkem_ek;   ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
+    embed_bool offers_x25519mlkem768;    ///< supported_groups contains X25519MLKEM768
+    embed_bool has_hybrid_share;         ///< key_share carried an X25519MLKEM768 entry
+    const uint8_t *client_mlkem_ek;      ///< the client's ML-KEM-768 encapsulation key (1184 B, aliases input)
+    const uint8_t *client_hybrid_x25519; ///< the X25519 key after that key (32 B, aliases input)
 #endif
     embed_bool offers_tls13;            ///< supported_versions contains 0x0304
     embed_bool offers_aes128gcm_sha256; ///< cipher_suites contains TLS_AES_128_GCM_SHA256
@@ -118,7 +119,7 @@ typedef struct
 #endif
 } Tls13ClientHello;
 
-/** @brief A parsed ServerHello (RFC 8446 sec 4.1.3). Pointer fields alias the input, not copied. */
+/** @brief A parsed ServerHello (RFC 8446 sec 4.1.3). Pointer fields alias the input, with no copy. */
 typedef struct
 {
     const uint8_t *random;     ///< the 32-byte Random (aliases input)
@@ -143,7 +144,7 @@ typedef struct
 } Tls13ServerHello;
 
 /** @brief The fixed HelloRetryRequest random - SHA-256("HelloRetryRequest"), RFC 8446 §4.1.3. A
- *  ServerHello carrying this random _is_ a HelloRetryRequest. 32 bytes. */
+ *  ServerHello with this random _is_ a HelloRetryRequest. 32 bytes. */
 extern const uint8_t protocore_tls13_hrr_random[32];
 
 /** @brief What parse_client_hello takes: msg, len, out, dtls. */
@@ -236,7 +237,7 @@ typedef struct
     uint16_t group;   ///< the selected named group (TLS_GROUP_X25519 or TLS_GROUP_X25519MLKEM768)
     uint16_t suite;   ///< the selected cipher suite, as its IANA code point
     embed_bool dtls;  ///< true to emit the DTLS 1.3 version codepoints (RFC 9147 §5.3), false for TLS 1.3
-    const uint8_t *conn_id; ///< when non-NULL, emit a connection_id extension (RFC 9146 / RFC 9147 §9) carrying the ...
+    const uint8_t *conn_id; ///< when non-NULL, emit a connection_id extension (RFC 9146 / RFC 9147 §9) with this id
     size_t conn_id_len;     ///< length of conn_id (0..255)
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // The build reads this member and then sets it to EMBED_FALSE. Thus a later build of another protocol
@@ -364,8 +365,8 @@ typedef struct
 /**
  * @brief TLS 1.3 handshake messages (RFC 8446 sec 4), for the TLS, DTLS and QUIC handshakes.
  *
- * A caller sets the members a call takes, invokes it through ::Tls13Msg with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::Tls13Msg with the bytes that
+ * it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   Tls13Msg.parse_client_hello_args.msg = ...;
@@ -407,39 +408,49 @@ typedef struct
  * @var Tls13MsgVars::build_message_hash_args
  *                                             what build_message_hash takes: out, cap, ch1_hash
  * @var Tls13MsgVars::ok
- *                        false if it is not a well-formed ClientHello. Missing/!supported ...
+ *                        false when a parse finds a malformed message, or a field that it does not
+ *                        support
  * @var Tls13MsgVars::n
  *                       bytes written, or 0 on overflow
  * @var Tls13MsgNs::parse_client_hello
- *                                      parse a ClientHello handshake message (msg includes the 4-byte ...
+ *                                      parse a ClientHello handshake message; msg starts with the 4-byte header
  * @var Tls13MsgNs::parse_server_hello
- *                                      parse a ServerHello handshake message (msg includes the 4-byte ...
+ *                                      parse a ServerHello handshake message; msg starts with the 4-byte header
  * @var Tls13MsgNs::build_client_hello
- *                                      build a ClientHello (RFC 8446 sec 4.1.2) offering TLS 1.3, suite, ...
+ *                                      build a ClientHello (RFC 8446 sec 4.1.2) that offers TLS 1.3, the suite,
+ *                                      the key share and the ALPN
  * @var Tls13MsgNs::parse_certificate
- *                                     the first CertificateEntry's cert_data in a Certificate message ...
+ *                                     the cert_data of the first CertificateEntry in a Certificate message
+ *                                     (RFC 8446 sec 4.4.2)
  * @var Tls13MsgNs::parse_cert_verify
- *                                     the algorithm and signature of a CertificateVerify (RFC 8446 sec ...
+ *                                     the algorithm and the signature of a CertificateVerify (RFC 8446 sec 4.4.3)
  * @var Tls13MsgNs::parse_finished
- *                                  the verify_data of a Finished (RFC 8446 sec 4.4.4). vd points into ...
+ *                                  the verify_data of a Finished (RFC 8446 sec 4.4.4). vd points into msg.
  * @var Tls13MsgNs::build_server_hello
- *                                      build a ServerHello (RFC 8446 sec 4.1.3) selecting TLS 1.3 / ...
+ *                                      build a ServerHello (RFC 8446 sec 4.1.3) that selects TLS 1.3 or DTLS 1.3,
+ *                                      the suite and the group
  * @var Tls13MsgNs::build_encrypted_extensions
- *                                              build EncryptedExtensions (RFC 8446 sec 4.3.1) carrying ALPN "h3" ...
+ *                                              build EncryptedExtensions (RFC 8446 sec 4.3.1) with ALPN "h3" and
+ *                                              the QUIC transport parameters
  * @var Tls13MsgNs::build_certificate
- *                                     build a Certificate message (RFC 8446 sec 4.4.2) with an empty ...
+ *                                     build a Certificate message (RFC 8446 sec 4.4.2) with an empty request
+ *                                     context and one CertificateEntry
  * @var Tls13MsgNs::build_cert_verify
- *                                     build a CertificateVerify (RFC 8446 sec 4.4.3) with an Ed25519 ...
+ *                                     build a CertificateVerify (RFC 8446 sec 4.4.3) with an Ed25519 signature
  * @var Tls13MsgNs::build_finished
- *                                  build a Finished message (RFC 8446 sec 4.4.4) carrying verify_data ...
+ *                                  build a Finished message (RFC 8446 sec 4.4.4) with its verify_data
  * @var Tls13MsgNs::cert_verify_content
- *                                       assemble the sec 4.4.3 signed content into out (64*0x20 || context ...
+ *                                       put the sec 4.4.3 signed content into out: 64 octets of 0x20, the
+ *                                       context string, a zero octet, and the transcript hash
  * @var Tls13MsgNs::build_hello_retry_request
- *                                             build a HelloRetryRequest (RFC 8446 §4.1.4): a ServerHello whose ...
+ *                                             build a HelloRetryRequest (RFC 8446 §4.1.4): a ServerHello with the
+ *                                             fixed HelloRetryRequest random
  * @var Tls13MsgNs::build_encrypted_extensions_empty
- *                                                    build an EncryptedExtensions (RFC 8446 §4.3.1) for the DTLS ...
+ *                                                    build an EncryptedExtensions (RFC 8446 §4.3.1) for DTLS and TLS,
+ *                                                    with no transport parameters
  * @var Tls13MsgNs::build_message_hash
- *                                      write the synthetic message_hash handshake message that replaces ...
+ *                                      write the synthetic message_hash handshake message (RFC 8446 §4.4.1). It
+ *                                      takes the place of the first ClientHello after a HelloRetryRequest.
  * @var Tls13MsgVars::parse_new_session_ticket_args
  *                                                   what parse_new_session_ticket takes: msg, len, out
  * @var Tls13MsgVars::build_new_session_ticket_args

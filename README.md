@@ -26,7 +26,7 @@
 [![Change Log](https://github.com/dstroy0/ProtoCore/actions/workflows/changelog.yml/badge.svg)](https://github.com/dstroy0/ProtoCore/actions/workflows/changelog.yml)
 [![Release Arduino Library](https://github.com/dstroy0/ProtoCore/actions/workflows/release.yml/badge.svg)](https://github.com/dstroy0/ProtoCore/actions/workflows/release.yml)
 
-A network server for a microcontroller, with many protocols, a fully deterministic memory footprint, RFC 7230 compliant request parsing, and an architecture in the layers of the OSI model. It serves HTTP/1.1/2/and 3 over QUIC, HTTPS/TLS/DTLS, SSH (full OpenSSH interoperability), Telnet, SNMP, and post quantum crypto.
+A network server for a microcontroller, with many protocols and a fully deterministic memory footprint. It has RFC 7230 compliant request parsing, and an architecture in the layers of the OSI model. It serves HTTP/1.1/2/and 3 over QUIC, HTTPS/TLS/DTLS, SSH (full OpenSSH interoperability), Telnet, SNMP, and post quantum crypto.
 
 **Supported today:** ESP32, each of its 13 variant profiles. The core is neutral C, with no code for one vendor. Arm and TI C2000 are in progress, and [`docs/ROADMAP.md`](docs/ROADMAP.md) records the work.
 
@@ -65,8 +65,8 @@ A network server for a microcontroller, with many protocols, a fully determinist
 
 | | |
 | --- | --- |
-| Host test suite | **6,625 tests** pass across 386 native environments |
-| Measured coverage | **82.4% line**, **73.8% branch** over 383 instrumented files |
+| Host test suite | **7,345 tests** pass across 418 native environments |
+| Measured coverage | **95.2% line**, **83.6% branch** over 389 instrumented files |
 | External audit | **none** - no third party has reviewed this library |
 
 CI measures the coverage over all of `src/`, and it excludes nothing. The numbers come from `test/coverage.xml` and `test/TEST_REPORT.md`, and CI writes both files.
@@ -139,14 +139,13 @@ void setup()
         delay(250);
     }
 
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/", HTTP_GET, handle_root);
 
     // begin() returns 1 on success and a negative value on failure (listener
-    // pool full or lwIP error). -1 is truthy. Thus test for "< 0", not "!result".
+    // pool full or a listen error). -1 is truthy. Thus test for "< 0", not "!result".
     int32_t result = begin_http(80, NULL);
     if (result < 0)
     {
@@ -190,7 +189,7 @@ The technical reference documentation is on a web page of its own. The local Mar
 
 <!-- prettier-ignore-start -->
 
-**261 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
+**264 features**, each one a `PROTOCORE_ENABLE_*` flag of the build that is off until you ask for it. Core HTTP/1.1 parsing, routing, middleware, JSON, templates and chunked responses are always on, and they are not flags.
 
 <a href="https://dstroy0.github.io/ProtoCore/features.html" title="Browse every feature">
   <img alt="Feature map: the OSI stack and the feature groups on each layer" src="docs/diagrams/features_map.svg" width="100%">
@@ -199,12 +198,12 @@ The technical reference documentation is on a web page of its own. The local Mar
 | Layer | Features | For example |
 | --- | --- | --- |
 | **Foundation** | 17 | Config IO, Config Store, Device ID, DMA Peripheral Ingest, … |
-| **Physical & Data Link (L1-L2)** | 31 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
+| **Physical & Data Link (L1-L2)** | 32 | ADS1115, BLE GATT, Bus Capture, CC1101, … |
 | **Network (L3)** | 7 | Dns Resolver, DNS Wire Codec, Happy Eyeballs, IPv6, … |
 | **Transport (L4)** | 8 | Accept Throttle, IP Allowlist, Keep-Alive, Per IP Throttle, … |
 | **Session (L5)** | 5 | SSH, SSH Compression, SSH SCP, SSH SFTP, … |
 | **Presentation (L6)** | 21 | Auth, Auth Lockout, CBOR, CloudEvents, … |
-| **Application (L7)** | 172 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
+| **Application (L7)** | 174 | AD9238, Adaptive mDNS, ADS (Beckhoff), AMQP, … |
 
 **[Browse all of them →](https://dstroy0.github.io/ProtoCore/features.html)**: a filter, a group for each layer and one line for each feature. The full descriptions are in [FEATURES.md](docs/FEATURES.md). Both pages come from it, and thus they cannot drift.
 
@@ -231,7 +230,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
   <img alt="Build-flag dependencies" src="docs/diagrams/flag_deps.svg">
 </a>
 
-> Not drawn (so the forest stays uncrossed): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_PROVISIONING`** also need `PROTOCORE_ENABLE_UDP`.
+> Not drawn (thus no two lines of the graph cross): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_HMAC_DRBG`** also need `PROTOCORE_ENABLE_HMAC_SHA512`; **`PROTOCORE_ENABLE_SSH_CLIENT`** also need `PROTOCORE_ENABLE_TCP_CLIENT`; **`PROTOCORE_ENABLE_PROVISIONING`** also need `PROTOCORE_ENABLE_UDP`.
 
 <details><summary><b>Auto-derived flags</b> - enabling the left flag turns the right one on for you; do not set it yourself.</summary>
 
@@ -250,7 +249,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
 | `PROTOCORE_ENABLE_TLS` | MAX_TLS_CONNS gt 1 |
 </details>
 
-_34 hard dependencies, 2 PSRAM gates, 3 derived flags._
+_39 hard dependencies, 2 PSRAM gates, 3 derived flags._
 
 <!-- prettier-ignore-end -->
 
@@ -258,7 +257,9 @@ _34 hard dependencies, 2 PSRAM gates, 3 derived flags._
 
 ## Build Footprint
 
-Most of the jump from a bare sketch to a running server comes from the WiFi/lwIP stack, and not from this library. An empty RTOS/Arduino sketch is already ~228 KB flash / ~21 KB RAM. The larger RAM of TLS is the fixed mbedTLS arena (`PROTOCORE_TLS_ARENA_SIZE`, 48 KB default). An outbound client links no code until a sketch calls it.
+Most of the jump from a bare sketch to a running server comes from the WiFi driver, and not from this library. An
+empty RTOS/Arduino sketch is already ~228 KB flash / ~21 KB RAM. The larger RAM of TLS is the fixed mbedTLS arena
+(`PROTOCORE_TLS_ARENA_SIZE`, 48 KB default). An outbound client links no code until a sketch calls it.
 
 <!-- BEGIN GENERATED FOOTPRINT BUDGET (tools/ci_tooling/generate/feature_budget.py) -->
 
@@ -268,7 +269,7 @@ Most of the jump from a bare sketch to a running server comes from the WiFi/lwIP
 
 Measured on `esp32dev` (Arduino core). The **default server** (HTTP + WebSocket + SSE + multipart + static files + Basic auth) is **735 KB flash / 64.6 KB RAM** on a chip with 1,280 KB flash / 320 KB RAM. Each feature past that is optional and links only what you name.
 
-**[Build footprint of each feature →](docs/FOOTPRINTS.md)**: 87 features that add measurable flash. Isolated builds measure each one as a range, from the best case to the worst case. In the best case, its dependencies are already in the link. In the worst case, the budget includes them. The absolute total of each example is there too.
+**[Build footprint of each feature →](docs/FOOTPRINTS.md)**: 93 features that add measurable flash. Isolated builds measure each one as a range, from the best case to the worst case. In the best case, its dependencies are already in the link. In the worst case, the budget includes them. The absolute total of each example is there too.
 
 <!-- prettier-ignore-end -->
 
@@ -280,10 +281,10 @@ The examples for each feature are under [`examples/`](examples/).
 
 - **Supported today**: ESP32, 13 variant profiles (classic, S2, S3, S31, C2, C3, C5, C6, C61,
   H2, H21, H4, P4). Each profile has its own flash and PSRAM default values in
-  [`vendor/board_profiles/esp/`](vendor/board_profiles/esp/).
-- **Superscalar hosts**: the same core builds and runs on a host machine, and the host test suite runs it there.
+  [`ports/board_profiles/esp/`](ports/board_profiles/esp/).
+- **Host machines**: the same core builds and runs on a host machine. The host test suite runs it there.
   embedded_types gives the scheduler the arm of a host. On Linux,
-  [`test/core_setup/hal/host/tap_link.c`](test/core_setup/hal/host/tap_link.c) is the network driver: each frame of
+  [`ports/host/tap_link.c`](ports/host/tap_link.c) is the network driver. Each frame of
   one TAP device goes to the stack, and each frame of the stack goes to the device. The program `host_tap_echo` serves
   Echo (RFC 862) on it.
 - **Frameworks**: Arduino Core (2.x and 3.x), PlatformIO, ESP-IDF (as an Arduino component of ESP-IDF)

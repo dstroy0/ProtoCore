@@ -66,7 +66,8 @@ embed_bool protocore_kdf_ctr_hmac_sha256(uint8_t *work, const uint8_t *ki, size_
     uint8_t *hw = KDF_MAC(work);
 
     size_t done = 0;
-    for (uint32_t counter = 1; done < out_len; counter++)
+    uint32_t counter = 1;
+    while (done < out_len)
     {
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = c->ctr, .val = counter, .width = MMGR_ENDIAN_32);
         HmacSha256.init(hw, ki, ki_len);
@@ -80,6 +81,7 @@ embed_bool protocore_kdf_ctr_hmac_sha256(uint8_t *work, const uint8_t *ki, size_
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + done, .src = c->block, .bytes = take);
         done += take;
+        counter++;
     }
     return EMBED_TRUE;
 }

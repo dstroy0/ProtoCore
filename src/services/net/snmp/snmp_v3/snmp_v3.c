@@ -127,7 +127,7 @@ typedef struct
 static SnmpV3OwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(snmp_v3_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_V3_BORROW));
+PROTOCORE_POOL_STORAGE(snmp_v3_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SNMP_V3_BORROW));
 LocusCarcerum(snmp_v3_span_site, MMGR_MAXIMUM_SECURITY(snmp_v3_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

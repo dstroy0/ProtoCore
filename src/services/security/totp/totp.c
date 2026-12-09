@@ -40,28 +40,23 @@ static uint32_t pow10u(uint8_t n)
     return v;
 }
 
-// One SHA-1 over the caller's bytes, out of a pool borrow taken and released per digest.
-static void sha1_of(const uint8_t *data, size_t len, uint8_t out[PROTOCORE_SHA1_DIGEST_LEN])
+// RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)), with the 8-byte counter C as the text. Zeros pad K to B bytes.
+// H(K) replaces a K longer than B. Each SHA-1 runs in one borrow of the secure pool. A full pool gives FALSE, and the
+// call writes nothing to @p out.
+static embed_bool hmac_sha1_counter(const uint8_t *key, size_t keylen, const uint8_t c[PROTOCORE_TOTP_C_LEN],
+                                    uint8_t out[PROTOCORE_SHA1_DIGEST_LEN])
 {
     const MaxSecurityGuard *const secure_guard = protocore_secure_guard();
-    uint8_t *w = (uint8_t *)secure_guard->temporary_buf_alloc(PROTOCORE_SHA1_BORROW, protocore_secure_owner());
-    if (w)
+    uint8_t *const w = (uint8_t *)secure_guard->temporary_buf_alloc(PROTOCORE_SHA1_BORROW, protocore_secure_owner());
+    if (w == NULL)
     {
-        Sha1.hash(w, data, len, out);
+        return EMBED_FALSE;
     }
-    secure_guard->persistent_buf_release(w, protocore_secure_owner());
-}
-
-// RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)) with text the 8-byte counter C: K is zero-padded
-// to B bytes, or replaced by H(K) when it is longer than B.
-static void hmac_sha1_counter(const uint8_t *key, size_t keylen, const uint8_t c[PROTOCORE_TOTP_C_LEN],
-                              uint8_t out[PROTOCORE_SHA1_DIGEST_LEN])
-{
     uint8_t k[PROTOCORE_TOTP_HMAC_B] = {0};
     if (keylen > PROTOCORE_TOTP_HMAC_B)
     {
         uint8_t kh[PROTOCORE_SHA1_DIGEST_LEN];
-        sha1_of(key, keylen, kh);
+        Sha1.hash(w, key, keylen, kh);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = k, .src = kh, .bytes = PROTOCORE_SHA1_DIGEST_LEN);
     }
     else
@@ -76,7 +71,7 @@ static void hmac_sha1_counter(const uint8_t *key, size_t keylen, const uint8_t c
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = inner_in + PROTOCORE_TOTP_HMAC_B, .src = c, .bytes = PROTOCORE_TOTP_C_LEN);
     uint8_t inner[PROTOCORE_SHA1_DIGEST_LEN];
-    sha1_of(inner_in, sizeof(inner_in), inner);
+    Sha1.hash(w, inner_in, sizeof(inner_in), inner);
 
     uint8_t outer_in[PROTOCORE_TOTP_HMAC_B + PROTOCORE_SHA1_DIGEST_LEN];
     for (int i = 0; i < PROTOCORE_TOTP_HMAC_B; i++)
@@ -85,13 +80,15 @@ static void hmac_sha1_counter(const uint8_t *key, size_t keylen, const uint8_t c
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = outer_in + PROTOCORE_TOTP_HMAC_B, .src = inner,
                .bytes = PROTOCORE_SHA1_DIGEST_LEN);
-    sha1_of(outer_in, sizeof(outer_in), out);
+    Sha1.hash(w, outer_in, sizeof(outer_in), out);
+    secure_guard->buf_release(w, protocore_secure_owner());
+    return EMBED_TRUE;
 }
 
-// RFC 4226 sec 5.2 HOTP(K,C) = Truncate(HMAC-SHA-1(K,C)): C goes in high-order byte first, DT takes
-// the low 4 bits of the last MAC byte as an offset, reads 4 bytes there and masks the top bit, and
-// the resulting 31-bit number reduces mod 10^Digit (RFC 4226 sec 5.3).
-static uint32_t hotp_value(const uint8_t *key, size_t keylen, uint64_t counter, uint8_t digit)
+// RFC 4226 sec 5.2 HOTP(K,C) = Truncate(HMAC-SHA-1(K,C)). C goes in high-order byte first. DT takes the low 4 bits
+// of the last MAC byte as an offset, reads 4 bytes there and masks the top bit. That 31-bit number reduces mod
+// 10^Digit (RFC 4226 sec 5.3). A MAC with no room gives FALSE, and the call writes nothing to @p value.
+static embed_bool hotp_value(const uint8_t *key, size_t keylen, uint64_t counter, uint8_t digit, uint32_t *value)
 {
     uint8_t c[PROTOCORE_TOTP_C_LEN];
     for (int i = PROTOCORE_TOTP_C_LEN - 1; i >= 0; i--)
@@ -100,15 +97,19 @@ static uint32_t hotp_value(const uint8_t *key, size_t keylen, uint64_t counter, 
         counter >>= 8;
     }
     uint8_t hs[PROTOCORE_SHA1_DIGEST_LEN];
-    hmac_sha1_counter(key, keylen, c, hs);
+    if (!hmac_sha1_counter(key, keylen, c, hs))
+    {
+        return EMBED_FALSE;
+    }
 
     int offset = hs[PROTOCORE_SHA1_DIGEST_LEN - 1] & 0x0F;
     uint32_t sbits = ((uint32_t)(hs[offset] & 0x7F) << 24) | ((uint32_t)hs[offset + 1] << 16) |
                      ((uint32_t)hs[offset + 2] << 8) | (uint32_t)hs[offset + 3];
-    return sbits % pow10u(digit);
+    *value = sbits % pow10u(digit);
+    return EMBED_TRUE;
 }
 
-// Digit, with 0 taking the RFC 4226 sec 5.3 minimum.
+// Digit. A Digit of 0 gives the minimum of RFC 4226 sec 5.3.
 static uint8_t otp_digit(const uint8_t *work)
 {
     (void)work;
@@ -132,21 +133,23 @@ static uint64_t time_step(const uint8_t *work)
     return (TotpV.step.unix_time - TotpV.step.t0) / x;
 }
 
-// HOTP(K,C) for the counter the caller set (RFC 4226 sec 5.3).
-void protocore_totp_hotp(uint8_t *work)
+// HOTP(K,C) for the counter the caller set (RFC 4226 sec 5.3). A MAC with no room gives ok FALSE and a u32 of 0.
+void protocore_totp_hotp(const uint8_t *work)
 {
-    TotpV.u32 = hotp_value(TotpV.k, TotpV.keylen, TotpV.step.counter, otp_digit(work));
+    TotpV.u32 = 0u;
+    TotpV.ok = hotp_value(TotpV.k, TotpV.keylen, TotpV.step.counter, otp_digit(work), &TotpV.u32);
 }
 
-// RFC 6238 sec 4.2 TOTP = HOTP(K, T).
-void protocore_totp_totp(uint8_t *work)
+// RFC 6238 sec 4.2 TOTP = HOTP(K, T). A MAC with no room gives ok FALSE and a u32 of 0.
+void protocore_totp_totp(const uint8_t *work)
 {
-    TotpV.u32 = hotp_value(TotpV.k, TotpV.keylen, time_step(work), otp_digit(work));
+    TotpV.u32 = 0u;
+    TotpV.ok = hotp_value(TotpV.k, TotpV.keylen, time_step(work), otp_digit(work), &TotpV.u32);
 }
 
 // RFC 6238 sec 6: match the submitted OTP against T and every step within the drift limit forward
-// and backward of it. Steps below the epoch are skipped; a negative drift matches nothing.
-void protocore_totp_verify(uint8_t *work)
+// and backward of it. The walk skips each step below the epoch. A negative drift matches nothing.
+void protocore_totp_verify(const uint8_t *work)
 {
     TotpV.ok = EMBED_FALSE;
     const int32_t drift = TotpV.check.drift;
@@ -163,7 +166,12 @@ void protocore_totp_verify(uint8_t *work)
         {
             continue;
         }
-        if (hotp_value(TotpV.k, TotpV.keylen, (uint64_t)c, digit) == TotpV.check.otp)
+        uint32_t value = 0u;
+        if (!hotp_value(TotpV.k, TotpV.keylen, (uint64_t)c, digit, &value))
+        {
+            return;
+        }
+        if (value == TotpV.check.otp)
         {
             TotpV.ok = EMBED_TRUE;
             return;
@@ -172,9 +180,8 @@ void protocore_totp_verify(uint8_t *work)
 }
 
 // RFC 4648 sec 6 base32 to bytes, 5 bits per character, most significant bit first. A-Z carry 0..25
-// and 2-7 carry 26..31; lowercase carries the same values as uppercase, and '=', ' ' and '-' are
-// skipped and not rejected under RFC 4648 sec 3.3. Any other character, or a byte past cap,
-// ends the decode at -1.
+// and 2-7 carry 26..31; lowercase carries the same values as uppercase. Under RFC 4648 sec 3.3 the decode
+// skips '=', ' ' and '-'. Any other character, or a byte past cap, ends the decode at -1.
 void protocore_totp_base32_decode(const uint8_t *work)
 {
     (void)work;

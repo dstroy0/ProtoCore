@@ -3,17 +3,26 @@
 //
 // Host tests for the 802.11 sniffer core (services/radio/wifi_sniffer/wifi_sniffer.h).
 //
-// IEEE Std 802.11 sec 9.2.4.1 lays the Frame Control field out as Protocol Version (B0-B1), Type
-// (B2-B3), Subtype (B4-B7), To DS (B8), From DS (B9), More Fragments (B10), Retry (B11), Power
-// Management (B12), More Data (B13), Protected Frame (B14), +HTC (B15), transmitted least
-// significant octet first. test_beacon_mac_header is the load-bearing case: a beacon's header is
-// built from that layout and from Table 9-1's Type/Subtype assignment (Management = 0, Beacon = 8),
-// so a decoder that shifts the wrong way or reads the flags out of the wrong octet cannot pass it.
-// The schedule and survey cases below are properties (wrap safety, ordering, bounds refusal) rather
-// than standard values, since no standard fixes a channel-hop dwell policy.
+// IEEE Std 802.11 sec 9.2.4.1 gives the layout of the Frame Control field, with the least significant octet first.
+// The fields are Protocol Version (B0-B1), Type (B2-B3), Subtype (B4-B7), To DS (B8) and From DS (B9). Then come
+// More Fragments (B10), Retry (B11), Power Management (B12), More Data (B13), Protected Frame (B14) and +HTC (B15).
+//
+// test_beacon_mac_header is the most important case. The case builds the header of a beacon from that layout and
+// from the Type/Subtype values of Table 9-1 (Management = 0, Beacon = 8). Thus a decoder that shifts the wrong way,
+// or reads the flags out of the wrong octet, fails it. The schedule and survey cases below test properties: wrap
+// safety, order and bounds. They do not test standard values, because no standard sets a dwell policy for a
+// channel hop.
+//
+// Two envs run this suite: one without PROTOCORE_ENABLE_PROMISC and one with it. Each case of the sniff holds the
+// contract of both arms. With capture, the radio of the physical layer delivers each frame to the sink. Without it,
+// nothing feeds the tables and the schedule stands still.
 
-#include "services/radio/wifi_sniffer/wifi_sniffer.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/clock/clock.h" // Clock.millis: the stamp that begin and tick read
+#include "services/radio/wifi_sniffer/wifi_sniffer.h"
+#if PROTOCORE_ENABLE_PROMISC
+#include "network_drivers/physical/physical/physical.h" // protocore_phy_mock_deliver: the receive path of the radio
+#endif
 
 #include <unity.h>
 
@@ -147,9 +156,9 @@ void test_frame_control_flag_bit_positions(void)
     }
 }
 
-// A capture can be cut short. Address1 starts at octet 4, Address2 at 10 and Address3 at 16. Thus the
-// count of decoded addresses follows from how many whole ones the capture holds, and any address
-// that was not present stays zeroed and not holding another frame's octets.
+// A capture can be short. Address1 starts at octet 4, Address2 at 10 and Address3 at 16. The count of decoded
+// addresses is the count of whole addresses in the capture. An address that is not in the capture stays zero, and
+// does not hold the octets of another frame.
 void test_truncated_capture_reports_how_many_addresses_it_held(void)
 {
     static const uint8_t ZERO6[6] = {0, 0, 0, 0, 0, 0};
@@ -205,7 +214,7 @@ void test_truncated_capture_reports_how_many_addresses_it_held(void)
     TEST_ASSERT_EQUAL_UINT8(3, f.naddr);
 }
 
-// Null arguments are reported, not written through.
+// The call reports a null argument, and does not write through it.
 void test_parse_null_arguments(void)
 {
     WifiFrame f;
@@ -258,16 +267,16 @@ void test_stats_tally(void)
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
     WifiSnifferV.stats_add_args.s = NULL;
     WifiSnifferV.stats_add_args.f = NULL;
-    WifiSniffer.stats_add(protocore_wifi_sniffer_span()); // neither argument is dereferenced
+    WifiSniffer.stats_add(protocore_wifi_sniffer_span()); // the call reads through neither argument
     WifiSnifferV.stats_add_args.s = &s;
     WifiSnifferV.stats_add_args.f = NULL;
     WifiSniffer.stats_add(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT32(0, s.total);
 }
 
-// RSSI is negative dBm. Thus stronger is closer to zero. The candidate must clear the current by MORE
-// than the hysteresis: exactly the hysteresis holds position, which is what stops a roam loop
-// between two APs that are equally far apart.
+// RSSI is negative dBm. Thus a stronger signal is closer to zero. The candidate must be better than the current
+// channel by MORE than the hysteresis. A difference equal to the hysteresis keeps the position. Thus there is no
+// roam loop between two APs at the same distance.
 void test_roam_needs_to_clear_the_hysteresis(void)
 {
     WifiSnifferV.should_roam_args.cur_rssi = -70;
@@ -399,12 +408,12 @@ void test_scan_init_clamps_the_range(void)
     WifiSnifferV.scan_init_args.now_ms = 0;
     WifiSniffer.scan_init(protocore_wifi_sniffer_span());
     TEST_ASSERT_EQUAL_UINT8(11, s.chan_first);
-    TEST_ASSERT_EQUAL_UINT8(11, s.chan_last); // last is pulled up to first, never below it
+    TEST_ASSERT_EQUAL_UINT8(11, s.chan_last); // the call moves last up to first, never below it
     TEST_ASSERT_EQUAL_UINT8(11, s.channel);
 }
 
-// The dwell is due once it has fully elapsed, and the comparison is unsigned so it stays correct
-// across the 32-bit millisecond counter's rollover.
+// The dwell is due when its full time elapses. The comparison has no sign. Thus it stays correct across the rollover
+// of the 32-bit millisecond counter.
 void test_scan_due_is_rollover_safe(void)
 {
     WifiScan s;
@@ -457,8 +466,8 @@ void test_scan_due_is_rollover_safe(void)
     TEST_ASSERT_FALSE(WifiSnifferV.ok);
 }
 
-// Build a frame whose transmitter address is the given octet repeated. Thus a survey entry can be
-// checked against the AP it heard.
+// Build a frame whose transmitter address is the given octet, six times. Thus the case can compare a survey entry
+// with the AP that it heard.
 static void frame_from(uint8_t tag, uint8_t *out24)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out24), .src = (BEACON), .bytes = (24));
@@ -562,7 +571,7 @@ void test_survey_keeps_the_strongest_per_channel(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS, s.count);
 }
 
-// The roam candidate is the strongest channel other than the one being dwelt on; a survey that
+// The roam candidate is the strongest channel other than the current dwell channel. A survey that
 // heard nothing has no candidate.
 void test_survey_best_excludes_the_current_channel(void)
 {
@@ -669,4 +678,130 @@ void test_null_state_is_refused(void)
     WifiSnifferV.survey_get_args.channel = 1;
     WifiSniffer.survey_get(protocore_wifi_sniffer_span());
     TEST_ASSERT_NULL(WifiSnifferV.ptr);
+}
+
+// ---- the sniff itself: begin, tick, end, and the three readers --------------------------------------------------
+//
+// With PROTOCORE_ENABLE_PROMISC the radio of the physical layer delivers each frame to the sink of the sniffer. Without
+// it, begin sets up the same tables and reports that the sniff did not start.
+
+static void clock_at(uint32_t ms)
+{
+    set_millis(ms);
+    Clock.millis(Clock.internal);
+}
+
+static const WifiStats *sniff_stats(void)
+{
+    WifiSniffer.stats(protocore_wifi_sniffer_span());
+    return WifiSnifferV.stats_out;
+}
+
+static const WifiSurvey *sniff_survey(void)
+{
+    WifiSniffer.survey(protocore_wifi_sniffer_span());
+    return WifiSnifferV.survey_out;
+}
+
+static const WifiScan *sniff_scan(void)
+{
+    WifiSniffer.scan(protocore_wifi_sniffer_span());
+    return WifiSnifferV.scan_out;
+}
+
+static void sniff_begin(uint8_t first, uint8_t last, uint16_t dwell_ms)
+{
+    WifiSnifferV.begin_args.first_chan = first;
+    WifiSnifferV.begin_args.last_chan = last;
+    WifiSnifferV.begin_args.dwell_ms = dwell_ms;
+    WifiSniffer.begin(protocore_wifi_sniffer_span());
+}
+
+// Begin clears the tally, starts the schedule on the first channel, and sizes the survey to the range.
+void test_begin_sets_up_the_tables_of_the_sniff(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_TRUE(WifiSnifferV.ok);
+#else
+    TEST_ASSERT_FALSE(WifiSnifferV.ok); // no source to put in promiscuous mode
+#endif
+    TEST_ASSERT_NOT_NULL(sniff_stats());
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+    TEST_ASSERT_NOT_NULL(sniff_scan());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+    TEST_ASSERT_EQUAL_UINT16(100u, sniff_scan()->dwell_ms);
+    TEST_ASSERT_NOT_NULL(sniff_survey());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_survey()->first);
+    TEST_ASSERT_EQUAL_UINT8(3u, sniff_survey()->count);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// With capture, a frame of the radio goes to the tally and to the survey of its channel. A frame too short to
+// decode goes to neither. With no capture, nothing feeds the tables.
+void test_a_frame_of_the_radio_reaches_the_tally_and_the_survey(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->mgmt);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_INT8(-40, sniff_survey()->ch[0].best_rssi);
+    TEST_ASSERT_EQUAL_MEMORY(BEACON + 10, sniff_survey()->ch[0].best_bssid, 6);
+
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, 1u, -30, 1));
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[0].frames);
+#else
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_INT8(PROTOCORE_WIFI_RSSI_NONE, sniff_survey()->ch[0].best_rssi);
+#endif
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// With capture, a tick before the dwell ends stays on the channel. A tick at the end of the dwell moves the radio
+// to the next channel. The next frame is on that channel. With no capture, the schedule stands still.
+void test_a_tick_hops_the_radio_at_the_end_of_the_dwell(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+
+    clock_at(1099u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+
+    clock_at(1100u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_EQUAL_UINT8(2u, sniff_scan()->channel);
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -50, 0)); // 0: the tuned channel
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_survey()->ch[0].frames);
+    TEST_ASSERT_EQUAL_UINT32(1u, sniff_survey()->ch[1].frames);
+#else
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+#endif
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+}
+
+// End stops the sniff. A tick then does not hop, and a second end does nothing. With capture, the radio delivers no
+// frame after the end.
+void test_end_stops_the_radio(void)
+{
+    clock_at(1000u);
+    sniff_begin(1u, 3u, 100u);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+#if PROTOCORE_ENABLE_PROMISC
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(BEACON, (uint16_t)sizeof(BEACON), -40, 1));
+#endif
+    TEST_ASSERT_EQUAL_UINT32(0u, sniff_stats()->total);
+
+    clock_at(5000u);
+    WifiSniffer.tick(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
+    WifiSniffer.end(protocore_wifi_sniffer_span());
+    TEST_ASSERT_EQUAL_UINT8(1u, sniff_scan()->channel);
 }

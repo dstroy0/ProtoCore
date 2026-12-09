@@ -10,12 +10,12 @@
 // RCV.WND to RCV.BUFF-RCV.USER. SHLD-14 says that a receiver SHOULD NOT shrink the window. For exactly that reason, the
 // client opens the window again on consume. Thus the test can assert the amount that it gives back.
 //
-// The client dials the peer of the host link, and the peer answers each SYN as a server does. The stack callbacks of the
-// client are static. A case that needs a segment the wire does not carry calls them through the block of the stack.
+// The client dials the peer of the host link, and the peer answers each SYN as a server does. The stack callbacks of
+// the client are static. A case that needs a segment the wire does not carry calls them through the block of the stack.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -411,7 +411,7 @@ void test_an_empty_read_reopens_no_window(void)
 
 // The client refuses a whole segment that does not fit the ring. Thus the stack keeps it, and delivers it again. That
 // is the same lossless backpressure as on the server side. No data drops. The window of the stack is smaller than the
-// ring, so the wire never fills the ring, and the segments go to the callback directly.
+// ring. Thus the wire never fills the ring, and the segments go to the callback directly.
 void test_a_segment_that_will_not_fit_is_refused_whole(void)
 {
     int cid = open_to(0x0A000005u, 80, 1000);
@@ -432,7 +432,7 @@ void test_a_segment_that_will_not_fit_is_refused_whole(void)
     TEST_ASSERT_EQUAL_UINT(filled, TcpClientV.n); // untouched
 }
 
-// A chained segment lands as one contiguous run. The receive path of the stack gives one buffer, so the chain goes to
+// A chained segment lands as one contiguous run. The receive path of the stack gives one buffer. Thus the chain goes to
 // the callback directly.
 void test_a_multi_buffer_segment_is_reassembled_in_order(void)
 {

@@ -62,7 +62,20 @@ REGION = dr.Region(README, "FLAG DEPS", dr.tool_id(__file__))
 ENABLE = re.compile(r"(!?)\s*PROTOCORE_ENABLE_(\w+)")  # positive (child) / negated (parent) enable flags
 # A declared dependency: `#define PROTOCORE_ENABLE_<CHILD>_NEEDS_<PARENT> PROTOCORE_ENABLE_<PARENT>`. The name
 # carries both ends. Thus the script reads the graph from the symbol, and not from the words of an #error.
-NEEDS = re.compile(r"^#define\s+PROTOCORE_ENABLE_([A-Z0-9_]+?)_NEEDS_([A-Z0-9_]+)\s", re.M)
+NEEDS = re.compile(r"^#define\s+PROTOCORE_ENABLE_([A-Z0-9_]+)\s", re.M)
+
+
+def needs_pairs(text):
+    """Each (child, parent) that a NEEDS symbol in text declares. The first `_NEEDS_` in the name splits it."""
+    pairs = []
+    for m in NEEDS.finditer(text):
+        name = m.group(1)
+        cut = name.find("_NEEDS_", 1)
+        if 0 < cut and cut + len("_NEEDS_") < len(name):
+            pairs.append((name[:cut], name[cut + len("_NEEDS_") :]))
+    return pairs
+
+
 NEG = re.compile(r"!\s*(PROTOCORE_\w+)")  # any negated PROTOCORE_* prerequisite (enable flag or resource knob)
 NUM = re.compile(r"([A-Z_][A-Z0-9_]*\s*[<>]=?\s*\d+)")  # a numeric side-condition, used as an edge label
 
@@ -93,8 +106,7 @@ def parse_guards(text):
     # Both sides are IN the name. Thus this reads the graph, and does not parse a sentence. A tool
     # can lose a dependency that only prose states. A new word in a message must not remove edges
     # from the graph with no report.
-    for m in NEEDS.finditer(text):
-        child, parent = m.group(1), m.group(2)
+    for child, parent in needs_pairs(text):
         if parent != child:
             hard.add((parent, child))
 
@@ -357,7 +369,7 @@ def build_block():
             f"**{', '.join('`PROTOCORE_ENABLE_' + c + '`' for c in cs)}** also need `PROTOCORE_ENABLE_{p}`"
             for p, cs in extra.items()
         )
-        lines += [f"> Not drawn (so the forest stays uncrossed): {notes}.", ""]
+        lines += [f"> Not drawn (thus no two lines of the graph cross): {notes}.", ""]
     if derived:
         lines += [
             "<details><summary><b>Auto-derived flags</b> - enabling the left flag turns the right one on"

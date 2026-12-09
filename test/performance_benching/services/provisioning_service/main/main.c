@@ -7,11 +7,11 @@
 // escapes into a caller buffer - pure, no heap, no I/O. This is the ONE non-trivial, always-compiled
 // piece of the service and the only part the host test suite (test/test_matrix.json) exercises.
 //
-// Deliberately OUT OF SCOPE: the captive portal proper - softAP, the lwIP/UDP catch-all DNS responder,
+// Deliberately OUT OF SCOPE: the captive portal proper - softAP, the UDP catch-all DNS responder,
 // and NVS credential persistence (Preferences). Those live behind `#if PROTOCORE_ENABLE_PROVISIONING &&
-// defined(ARDUINO)` and need WiFi/transport/flash peripherals this bare S3 devkit has nothing wired to,
-// so - exactly like the host test - we leave PROTOCORE_ENABLE_PROVISIONING at its default 0 and bench only
-// the parser (no stubbing required: the parser has no external dependency beyond the pure hex helper).
+// defined(ARDUINO)`. They need WiFi, transport and flash peripherals, and this bare S3 devkit has none of them.
+// Thus, as the host test does, the bench leaves PROTOCORE_ENABLE_PROVISIONING at its default 0, and times only
+// the parser. The parser needs no stub: its one dependency is the pure hex helper.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //

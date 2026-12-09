@@ -140,13 +140,13 @@ extern RespVars RespV;
 typedef struct
 {
     void (*const encode_command)(const uint8_t *work);
-    void (*const parse_reply)(uint8_t *work);
+    void (*const parse_reply)(const uint8_t *work);
 } RespNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in RespV, or a region of the borrow at a fixed offset.
 void protocore_resp_encode_command(const uint8_t *work);
-void protocore_resp_parse_reply(uint8_t *work);
+void protocore_resp_parse_reply(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Resp.encode_command(work)` resolves to a named

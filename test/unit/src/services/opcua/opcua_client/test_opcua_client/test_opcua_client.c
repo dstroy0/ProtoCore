@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -14,22 +14,27 @@ void tearDown()
 {
 }
 
-static int32_t srv_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
-    if (ns == 0 && id == 85 && max >= 2)
+    if (ns == 0 && id == 85)
     {
         const char *names[2] = {"Uptime", "Temperature"};
-        for (int i = 0; i < 2; i++)
+        for (uint32_t i = 0; i < 2u; i++)
         {
-            out[i].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-            out[i].is_forward = EMBED_TRUE;
-            out[i].target_ns = 1;
-            out[i].target_id = i + 1;
-            out[i].browse_name_ns = 1;
-            out[i].browse_name = names[i];
-            out[i].display_name = names[i];
-            out[i].node_class = OPCUA_NODECLASS_VARIABLE;
-            out[i].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+            OpcUaReference *const out = protocore_opcua_browse_entry(window, i);
+            if (!out)
+            {
+                continue;
+            }
+            out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+            out->is_forward = EMBED_TRUE;
+            out->target_ns = 1;
+            out->target_id = i + 1u;
+            out->browse_name_ns = 1;
+            out->browse_name = names[i];
+            out->display_name = names[i];
+            out->node_class = OPCUA_NODECLASS_VARIABLE;
+            out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
         }
         return 2;
     }
@@ -170,7 +175,7 @@ void test_browse_roundtrip()
     TEST_ASSERT_EQUAL_UINT32(85, br.items[0].id);
 
     uint8_t resp[512];
-    size_t sn = protocore_opcua_build_browse_response(&br, srv_browse, 4, 0, resp, sizeof(resp));
+    size_t sn = protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaClientRef refs[4];
@@ -939,7 +944,7 @@ void test_on_browse_limits_and_null_sink()
     TEST_ASSERT_TRUE(protocore_opcua_parse_browse(req, rn, &br));
 
     uint8_t resp[512];
-    size_t sn = protocore_opcua_build_browse_response(&br, srv_browse, 4, 0, resp, sizeof(resp));
+    size_t sn = protocore_opcua_build_browse_response(&br, srv_browse, NULL, 4, 0, resp, sizeof(resp));
     TEST_ASSERT_TRUE(sn > 0);
 
     OpcUaClientRef refs[2];

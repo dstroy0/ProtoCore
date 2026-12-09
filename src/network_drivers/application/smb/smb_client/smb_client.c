@@ -179,7 +179,7 @@ typedef struct
 static SmbClientOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(smb_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMB_CLIENT_BORROW));
+PROTOCORE_POOL_STORAGE(smb_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMB_CLIENT_BORROW));
 LocusCarcerum(smb_client_span_site, MMGR_MAXIMUM_SECURITY(smb_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -697,6 +697,25 @@ static SmbResult smb_create(uint8_t *work, const SmbConfig *cfg, SmbHandle *h, u
     return SMB_OK;
 }
 
+// Moves pref to the front of the cipher offer, and keeps the order of the others. An offer without pref stays as it is.
+static void cipher_to_front(uint16_t *offer, uint16_t pref)
+{
+    size_t i = 1;
+    while (i < PROTOCORE_SMB2_MAX_OFFER_CIPHERS && offer[i] != pref)
+    {
+        i++;
+    }
+    if (i == PROTOCORE_SMB2_MAX_OFFER_CIPHERS)
+    {
+        return;
+    }
+    for (size_t j = i; j > 0; j--)
+    {
+        offer[j] = offer[j - 1];
+    }
+    offer[0] = pref;
+}
+
 SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, SmbHandle *h, SmbSendFn send,
                                         SmbRecvFn recv, void *ctx)
 {
@@ -714,18 +733,7 @@ SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, Smb
                                                         SMB2_ENCRYPTION_AES128_CCM, SMB2_ENCRYPTION_AES256_CCM};
     if (cfg->cipher_pref != 0 && protocore_smb2_cipher_key_len(cfg->cipher_pref) != 0)
     {
-        for (size_t i = 1; i < PROTOCORE_SMB2_MAX_OFFER_CIPHERS; i++)
-        {
-            if (offer[i] == cfg->cipher_pref)
-            {
-                for (size_t j = i; j > 0; j--)
-                {
-                    offer[j] = offer[j - 1];
-                }
-                offer[0] = cfg->cipher_pref;
-                break;
-            }
-        }
+        cipher_to_front(offer, cfg->cipher_pref);
     }
 
     uint16_t sec_mode = 0;
@@ -817,7 +825,8 @@ SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t of
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crypt.s2c, .src = h->enc_s2c, .bytes = sizeof(crypt.s2c));
     const size_t chunk_max = PROTOCORE_SMB_BUF - 96; // room for the header + READ response body
     size_t total = 0;
-    while (total < cap)
+    embed_bool short_read = EMBED_FALSE;
+    while (total < cap && !short_read)
     {
         size_t want = cap - total;
         if (want > chunk_max)
@@ -860,16 +869,13 @@ SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t of
         {
             return SMB_ERR_PROTOCOL;
         }
-        if (r.data_len == 0)
+        if (r.data_len > 0)
         {
-            break;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + total, .src = r.data, .bytes = r.data_len);
+            total += r.data_len;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + total, .src = r.data, .bytes = r.data_len);
-        total += r.data_len;
-        if (r.data_len < want)
-        {
-            break; // a short read means we reached the end of the file
-        }
+        // A short read, an empty one among them, means the end of the file.
+        short_read = r.data_len < want;
     }
     *out_len = total;
     return SMB_OK;

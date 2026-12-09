@@ -35,8 +35,8 @@
 // the automation-networks PROFIBUS glossary, and the Gantner IDL 101 manual telegram-format table,
 // all printing LE 4..249 over a 1..246 octet PDU.
 
-#include "services/fieldbus/profibus/profibus.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/profibus/profibus.h"
 
 #include <unity.h>
 

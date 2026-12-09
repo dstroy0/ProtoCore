@@ -5,23 +5,25 @@
  * @file ssh_rsa.h
  * @brief SSH RSA host-key layer: NVS-backed host key, host-key signing, and "ssh-rsa" blob encoding.
  *
- * This is the SSH-specific wrapper around the shared RSA primitive (crypto/rsa): it owns the device's
- * RSA-2048 host key, loaded from NVS, signs handshake data with it, and serializes the public key
- * into the RFC 4253 / RFC 8332 "ssh-rsa" blob. The protocol-agnostic RSASSA-PKCS1-v1.5 math (verify,
- * sign, PKCS#1 encoding, modexp) is ::Rsa in crypto/rsa, whose modular multiply is the arm a part
- * with an RSA accelerator takes; peers' signatures are verified through the same namespace.
+ * This is the SSH-specific wrapper around the shared RSA primitive (crypto/rsa). It owns the RSA-2048
+ * host key of the device, which it loads from NVS. It signs handshake data with that key. It writes
+ * the public key as the RFC 4253 / RFC 8332 "ssh-rsa" blob.
+ *
+ * The protocol-agnostic RSASSA-PKCS1-v1.5 math (verify, sign, PKCS#1 encoding, modexp) is ::Rsa in
+ * crypto/rsa. A part with an RSA accelerator takes the arm of its modular multiply. The same
+ * namespace verifies the signatures of peers.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * SECURITY MODEL - PRIVATE KEY LIFETIME
  * ═══════════════════════════════════════════════════════════════════════════
  * The RSA-2048 private key MUST NEVER live in static or global memory. The private exponent is a
- * secure-pool borrow (mmgr/secure.h), the DER it was walked out of is released and wiped before the
- * load returns, and ::RsaNs::sign wipes its own temporaries. The signature scheme is PKCS#1 v1.5
+ * secure-pool borrow (mmgr/secure.h). The load wipes and releases its source DER before it returns,
+ * and ::RsaNs::sign wipes its own temporaries. The signature scheme is PKCS#1 v1.5
  * (RFC 8017 §8.2), "rsa-sha2-256" / "rsa-sha2-512" (RFC 8332) - only the hash and its DigestInfo OID
  * differ.
  *
- * NVS: the private key is a PKCS#8 DER in namespace "ssh_host_key" / key "priv_der"; n, e and d are
- * walked out of it here.
+ * NVS: the private key is a PKCS#8 DER in namespace "ssh_host_key" / key "priv_der". This module
+ * walks n, e and d out of it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -50,7 +52,7 @@ EMBED_BEGIN_DECLS
  *
  * Per RFC 8332 §3, the RSA *public-key blob* always carries the type string "ssh-rsa" - even when the
  * negotiated *signature* algorithm is "rsa-sha2-256" / "rsa-sha2-512". Only the signature and
- * authentication algorithm-name fields use "rsa-sha2-256"; the key blob format is unchanged from
+ * authentication algorithm-name fields use "rsa-sha2-256". The key blob format is the same as in
  * RFC 4253 §6.6.
  */
 #define SSH_RSA_PUBKEY_ALG "ssh-rsa"
@@ -98,8 +100,8 @@ typedef struct
 /**
  * @brief SSH RSA host-key layer: NVS-backed host key, host-key signing, and "ssh-rsa" blob encoding.
  *
- * A caller sets the members a call takes, invokes it through ::SshRsa with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and calls it through ::SshRsa with the bytes that
+ * it runs out of. The caller then reads the outcome off the same handle.
  *
  * @code{.c}
  *   SshRsa.load_pubkey(work);
@@ -121,8 +123,9 @@ typedef struct
  * @var SshRsaNs::encode_pubkey
  *                               encode ssh_host_pubkey as the RFC 4253 §6.6 "ssh-rsa" public-key ...
  *
- * @c work is PROTOCORE_SSH_RSA_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
- * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SSH_RSA_BORROW bytes that the CALLER took, at an address it knows. No call keeps it after it
+ * returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names
+ * it.
  */
 typedef struct
 {
@@ -160,11 +163,11 @@ static const SshRsaNs SshRsa __attribute__((unused)) = {
 };
 
 /**
- * @brief The RSA host key's public half: modulus and exponent, and whether they are loaded.
+ * @brief The public half of the RSA host key: modulus and exponent, and a flag for a completed load.
  *
- * Public by definition. Thus it is read directly and not through the namespace; only the private
- * exponent lives in the borrow. The transport reads @c loaded to decide whether an RSA host-key
- * algorithm can be offered at all.
+ * This half is public by definition. Thus a caller reads it directly, and not through the
+ * namespace. Only the private exponent lives in the borrow. The transport reads @c loaded to
+ * decide if it can offer an RSA host-key algorithm.
  */
 extern SshRsaPubKey ssh_host_pubkey;
 

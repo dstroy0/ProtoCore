@@ -89,6 +89,8 @@ The complete sketch ([`JWTAuth.ino`](JWTAuth.ino)), the same as the file:
 #define PROTOCORE_ENABLE_JWT 1
 
 #include "protocore.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/jwt/jwt.h"
 
@@ -107,7 +109,7 @@ static void protected_handler(uint8_t id, HttpReq *req)
     // MAX_VAL_LEN; the parser captures it whole when PROTOCORE_ENABLE_JWT is set).
     JwtV.token.credentials = req->authorization;
     JwtV.key.secret = (const uint8_t *)JWT_SECRET;
-    JwtV.key.secret_len = strlen(JWT_SECRET);
+    JwtV.key.secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (JWT_SECRET), .cap = MMGR_CARCER_MAX);
     Jwt.verify_bearer(jwt_work);
     if (!JwtV.ok)
     {
@@ -125,17 +127,18 @@ static void protected_handler(uint8_t id, HttpReq *req)
     }
     char role[16];
     JwtV.token.jws = tok;
-    JwtV.token.jws_len = strlen(tok);
+    JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "role";
     JwtV.claim.out = role;
     JwtV.claim.out_cap = sizeof(role);
     Jwt.claim_str(jwt_work);
-    if (!JwtV.ok || strcmp(role, "admin") != 0)
+    if (!JwtV.ok || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (role), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) != 0)
     {
         send_text(id, 403, "text/plain", "forbidden: admin role required");
         return;
     }
     // For OAuth2 space-separated scopes, gate on the "scope" claim instead:
+    //
     //   char scope[64];
     //   JwtV.claim.name = "scope"; JwtV.claim.out = scope; JwtV.claim.out_cap = sizeof(scope);
     //   Jwt.claim_str(jwt_work);
@@ -157,9 +160,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/protected", HTTP_GET, protected_handler);
     on_http("/", HTTP_GET, [](uint8_t id, HttpReq *) { send_text(id, 200, "text/plain", "public"); });

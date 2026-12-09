@@ -14,9 +14,9 @@
 // rows are not. Indefinite-length items (sec 3.2) and tags (major 6) are likewise outside what this
 // codec carries, and the cases below check that it refuses them and not misreading them.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "spatium/spatium.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

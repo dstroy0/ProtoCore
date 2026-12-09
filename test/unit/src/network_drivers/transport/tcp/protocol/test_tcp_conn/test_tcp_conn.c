@@ -27,13 +27,13 @@
 // window it opens again and when, and if a close drains before the release. It is also the signal
 // that the layer above gets for a normal close, and for an abort.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h" // conn_pool, listener_pool: the rows these cases read
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
 #include "server/clock/clock.h" // Clock.millis: what a dispatch pass stamps
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -87,8 +87,8 @@ static int drain_events(TcpEvt *out, int cap)
     return n;
 }
 
-// The worker consumed the last event of the connection on entry @p slot, EVT_DISCONNECT or EVT_ERROR, and ends it as the
-// session layer does. The entry goes free here, and not before.
+// The worker consumed the last event of the connection on entry @p slot, EVT_DISCONNECT or EVT_ERROR, and ends it as
+// the session layer does. The entry goes free here, and not before.
 static void end_after_last_event(uint8_t slot)
 {
     TEST_ASSERT_TRUE_MESSAGE(conn_pool[slot].end_queued, "no last event waits for the entry");
@@ -99,15 +99,15 @@ static void end_after_last_event(uint8_t slot)
 }
 
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
-// listener on port 80. The accept takes the lowest free entry, so each free entry below @p slot stays taken until
+// listener on port 80. The accept takes the lowest free entry. Thus each free entry below @p slot stays taken until
 // the accept ran. The accept posts EVT_CONNECT, and the drain takes it. Returns the connection of the peer.
 static int arm_slot(uint8_t slot)
 {
     embed_bool held[MAX_CONNS] = {0};
     for (uint8_t i = 0; i < slot; i++)
     {
-        held[i] = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) ==
-                  CONN_FREE;
+        held[i] =
+            EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state) == CONN_FREE;
         if (held[i])
         {
             ConnPoolV.slot = i;
@@ -139,8 +139,8 @@ static void send_from_peer(int conn, size_t off, size_t len)
 }
 
 // One segment of @p len octets of g_payload from @p off, given to the receive callback of entry @p slot directly. A
-// case takes this path for a segment that the wire does not carry: the window of the stack is the free room of the
-// ring, and so a peer never sends more than the ring takes.
+// case takes this path for a segment that the wire does not carry. The window of the stack is the free room of the
+// ring. Thus a peer never sends more than the ring takes.
 static protocore_net_err deliver(uint8_t slot, size_t off, uint16_t len)
 {
     protocore_pbuf p;
@@ -336,7 +336,7 @@ void test_oversized_segment_is_refused_whole_and_opens_no_window(void)
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, deliver(0, 0, 64));
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(occupancy, ConnPoolV.n);     // the ring took nothing
+    TEST_ASSERT_EQUAL_UINT(occupancy, ConnPoolV.n);       // the ring took nothing
     TEST_ASSERT_EQUAL_UINT32(10, host_peer_window(conn)); // and no window opened
 }
 
@@ -397,7 +397,7 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
 }
 
-// An ack of a slot past the pool opens no window, also while a live connection owes one.
+// An ack of an entry past the pool opens no window, also while a live connection owes one.
 void test_ack_consumed_rejects_an_out_of_range_slot(void)
 {
     const int conn = arm_slot(0);
@@ -619,6 +619,30 @@ void test_remote_fin_reports_a_normal_close(void)
     end_after_last_event(0);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
+}
+
+// The listener queue still holds the last event of entry 0 when a second peer connects. The allocator takes the lowest
+// free entry. Thus entry 0 must not read free until the worker consumes that event, or the event ends the second
+// connection.
+void test_a_connect_while_the_last_event_waits_takes_another_entry(void)
+{
+    const int first = arm_slot(0);
+    host_peer_close(first);
+
+    const int second = host_peer_connect(80u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, second);
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_NOT_NULL(conn_pool[1].pcb);
+
+    TcpEvt evts[4];
+    TEST_ASSERT_EQUAL_INT(2, drain_events(evts, 4));
+    TEST_ASSERT_EQUAL(EVT_DISCONNECT, evts[0].type);
+    TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);
+    TEST_ASSERT_EQUAL(EVT_CONNECT, evts[1].type);
+    TEST_ASSERT_EQUAL_UINT8(1, evts[1].slot_id);
+    end_after_last_event(0);
+    TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                                         .word = &conn_pool[1].state));
 }
 
 void test_stack_error_reports_an_abort(void)

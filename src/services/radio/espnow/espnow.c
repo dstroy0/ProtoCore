@@ -39,7 +39,7 @@ typedef struct
 static EspnowOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(espnow_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ESPNOW_BORROW));
+PROTOCORE_POOL_STORAGE(espnow_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ESPNOW_BORROW));
 LocusCarcerum(espnow_span_site, MMGR_MINIMUM_SECURITY(espnow_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -362,7 +362,7 @@ void protocore_espnow_broadcast(const uint8_t *work)
 
 #else // host build - no radio
 
-void protocore_espnow_begin(uint8_t *work)
+void protocore_espnow_begin(uint8_t *work) // NOSONAR(c:S995): the radio arm writes through it
 {
     (void)work;
     uint8_t channel = EspnowV.begin_args.channel;

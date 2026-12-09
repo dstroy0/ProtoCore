@@ -14,10 +14,10 @@
 // hand and is the load-bearing case, because a mode that survives the round trip but decodes to the
 // wrong number silently changes a file's permissions on the receiving side.
 
-#include "network_drivers/application/scp/scp/scp.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/scp/scp/scp.h"
 
 #include <unity.h>
 
@@ -32,13 +32,16 @@ void tearDown(void)
 
 static ScpMode parse_cmd(const char *cmd, char *path, size_t cap)
 {
-    ScpMode scp_value = Scp.parse_cmd(scp_work, cmd, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cmd), .cap = MMGR_CARCER_MAX), path, cap);
+    ScpMode scp_value = Scp.parse_cmd(
+        scp_work, cmd, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cmd), .cap = MMGR_CARCER_MAX), path, cap);
     return scp_value;
 }
 
 static embed_bool parse_cline(const char *line, uint32_t *mode, uint64_t *size, char *name, size_t cap)
 {
-    embed_bool scp_ok = Scp.parse_cline(scp_work, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), mode, size, name, cap);
+    embed_bool scp_ok =
+        Scp.parse_cline(scp_work, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX),
+                        mode, size, name, cap);
     return scp_ok;
 }
 
@@ -74,10 +77,12 @@ void test_mode_is_the_posix_permission_word_in_octal(void)
 
     char out[64];
     size_t scp_n = Scp.build_cline(scp_work, 420u, 0, "f", out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 0 f\n"), .cap = MMGR_CARCER_MAX), scp_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 0 f\n"), .cap = MMGR_CARCER_MAX),
+                             scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 0 f\n", out);
     scp_n = Scp.build_cline(scp_work, 493u, 0, "f", out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0755 0 f\n"), .cap = MMGR_CARCER_MAX), scp_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0755 0 f\n"), .cap = MMGR_CARCER_MAX),
+                             scp_n);
     TEST_ASSERT_EQUAL_STRING("C0755 0 f\n", out);
 }
 
@@ -116,7 +121,8 @@ void test_control_line_round_trip(void)
         char out[64];
         size_t scp_n = Scp.build_cline(scp_work, CASES[i].mode, CASES[i].size, CASES[i].name, out, sizeof(out));
         size_t n = scp_n;
-        TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].line), .cap = MMGR_CARCER_MAX), n);
+        TEST_ASSERT_EQUAL_size_t(
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].line), .cap = MMGR_CARCER_MAX), n);
         TEST_ASSERT_EQUAL_STRING(CASES[i].line, out);
 
         uint32_t mode = 0;
@@ -136,11 +142,13 @@ void test_build_masks_the_file_type_bits(void)
 {
     char out[64];
     size_t scp_n = Scp.build_cline(scp_work, 0100644u, 1, "f", out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 1 f\n"), .cap = MMGR_CARCER_MAX), scp_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 1 f\n"), .cap = MMGR_CARCER_MAX),
+                             scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 1 f\n", out);
     // The setuid bit is inside the twelve. Thus it survives as a fifth-column-free 4-digit mode.
     scp_n = Scp.build_cline(scp_work, 04755u, 1, "f", out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C4755 1 f\n"), .cap = MMGR_CARCER_MAX), scp_n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C4755 1 f\n"), .cap = MMGR_CARCER_MAX),
+                             scp_n);
     TEST_ASSERT_EQUAL_STRING("C4755 1 f\n", out);
 }
 

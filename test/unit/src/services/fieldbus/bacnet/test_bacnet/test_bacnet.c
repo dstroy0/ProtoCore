@@ -12,8 +12,8 @@
 // layout - tag number in bits 7..4, class in bit 3, length/value/type in bits 2..0 - and not
 // copied from the encoder.
 
-#include "services/fieldbus/bacnet/bacnet.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/bacnet/bacnet.h"
 
 #include <unity.h>
 

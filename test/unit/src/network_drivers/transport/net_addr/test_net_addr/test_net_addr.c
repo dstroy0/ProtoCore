@@ -7,9 +7,9 @@
 // The address of the stack is a protocore_ip, the form of idemIP. Thus each call copies it and checks the family.
 // The cases assert on the bytes, against a literal in each direction.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/net_addr/net_addr.h"
 #include "shared/ip/ip.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -99,7 +99,8 @@ void test_a_null_destination_reads_nothing(void)
 // The four octets go first, the twelve after them are zero, and the family is v4.
 void test_v4_writes_into_the_stack_address(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0xEE), .bytes = (sizeof(g_stack))); // something to overwrite
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (uint8_t)(0xEE),
+               .bytes = (sizeof(g_stack))); // something to overwrite
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
 
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &g_stack));
