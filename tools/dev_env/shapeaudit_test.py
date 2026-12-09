@@ -44,7 +44,7 @@ def one(design_, kind):
 
 print("the golden answers yes to every check")
 gid, gh, gc = S.golden_designs()
-for name, ans, _ in S.answers(gh, gc, gh, gc, gid):
+for name, ans in S.answers(gh, gc, gh, gc, gid):
     check(name, ans is True)
 print()
 
@@ -277,9 +277,9 @@ check(
 print()
 
 print("a check that cannot apply is n/a, never no")
-na = {n: a for n, a, _ in S.answers(gh, None, gh, gc, gid)}
+na = {n: a for n, a in S.answers(gh, None, gh, gc, gid)}
 check("a header with no .c answers nothing", all(v is None for v in na.values()))
-na = {n: a for n, a, _ in S.answers(gh, gc, gh, gc, dict(gid, borrow=""))}
+na = {n: a for n, a in S.answers(gh, gc, gh, gc, dict(gid, borrow=""))}
 check("no borrow means the borrow questions have no subject", na["borrow carved"] is None)
 check("and the offsets question with it", na["offsets chain"] is None)
 check("but the namespace question still applies", na["namespace"] is True)
@@ -406,7 +406,7 @@ def sized(names, extra_decl="", extra_def=""):
 
 
 def ask(name, th, tc, ident=None):
-    return {n: a for n, a, _ in S.answers(th, tc, gh, gc, ident or gid)}.get(name)
+    return {n: a for n, a in S.answers(th, tc, gh, gc, ident or gid)}.get(name)
 
 
 th, tc = sized(NAMES)
@@ -428,8 +428,8 @@ print()
 print("an accessor for the module's own borrow is not a flat declaration")
 # `uint8_t *protocore_<x>_span(void)` cannot be a table entry. An entry takes the borrow and
 # returns void. This returns the borrow, and takes nothing. Many modules publish one, for a caller
-# with no own borrow. The check must not read them as flat, because `convert gen` can do nothing
-# with them.
+# with no own borrow. The check must not read them as flat, because an accessor has the wrong shape
+# for a table entry.
 th, tc = sized(NAMES, "uint8_t *protocore_p_span(void);", "uint8_t *protocore_p_span(void) { return 0; }")
 check("the accessor is recognised", th["borrow_accessors"] == ["protocore_p_span"])
 check("so the header is not flat", ask(NO_FLAT_DECLS, th, tc) is True)
@@ -584,8 +584,8 @@ check(
     regions == {"cast_regions": ["A_WORDS->uint32_t@"], "cast_regions_unaligned": ["A_WORDS->uint32_t@"]},
 )
 saved = S.CHECKS
-S.CHECKS = [("boom", "q", lambda h, c, gh_, gc_: [][1], "fix")]
-check("a check that raises answers n/a", S.answers(gh, gc, gh, gc) == [("boom", None, "fix")])
+S.CHECKS = [("boom", "q", lambda h, c, gh_, gc_: [][1])]
+check("a check that raises answers n/a", S.answers(gh, gc, gh, gc) == [("boom", None)])
 S.CHECKS = saved
 print()
 
@@ -638,12 +638,12 @@ code, out = run("families", TREE, "--quiet")
 check("the tree has three families and an unreadable module", "6 modules in 3 families" in out and "UNREADABLE" in out)
 check("a quiet family lists three and counts the rest", "         ... and 1 more" in out)
 check("the copy of the golden answers yes to each check", "answers YES to every check" in out)
-code, out = run("route", TREE)
+code, out = run("families", TREE)
 check("a loud family lists each module", TREE + "/flat/d.h" in out and "... and" not in out)
 put_tree("pair/pair.h", "int pair_value(void);\n")
 put_tree("pair/pair.c", "int pair_value(void)\n{\n    return 1;\n}\n")
 code, out = run("families", TREE + "/pair")
-check("a module with a source says no to a check, with its verb", "      NO  " in out and "-> " in out)
+check("a module with a source says no to a check", "      NO  " in out)
 code, out = run("families", os.path.dirname(S.GOLDEN))
 check("the golden is not a module of its own census", "0 modules in 0 families" in out)
 saved = S.read_tree

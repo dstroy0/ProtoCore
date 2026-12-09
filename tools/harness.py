@@ -11,7 +11,7 @@ Everything under tools/ is reachable from here. Thus `harness.py help` is the wh
   help          every command's help in one call, or one command's
 
   ci            hand off to tools/ci_tooling/ci.py: gen, check, baseline, cov, fmt, sonar
-  convert       the module conversion family: scan, gen, shape, pimpl, funnel, nsmap
+  convert       the module conversion family: audit, nsmap
   edit          mechanical source edits: move, comments
   view          read-only readers: png, nodeset, tree, conform
   measure       includes, pid, and the three standing probes
@@ -100,8 +100,7 @@ A HWCAP IS NEVER REMOVED. NOT ONE TIME, AND NOT TO MAKE A LINK SUCCEED.
 
 THE TWO THINGS THAT COST THE MOST TIME
 
-  1. `--dry` FIRST, ALWAYS, on every subcommand that writes. `convert gen`, `convert pimpl`,
-     `convert funnel` and `convert nsmap` all take it. It prints the diff that it WOULD apply, and
+  1. `--dry` FIRST, ALWAYS, on every subcommand that writes. `convert nsmap` takes it. It prints the diff that it WOULD apply, and
      writes nothing.
   2. NEVER hand-edit a generated region. Every generator under ci_tooling/generate/ takes
      `--check`, and CI gates on it.
@@ -195,7 +194,7 @@ CONVERT = {
         "target is, so the reference is the file and editing the golden moves every target with it. "
         "`families` groups the tree by the set of checks a module fails, which is how a dry-run "
         "sample is chosen: one module per family stands for the family. `check <module.h>` is the "
-        "yes/no list for one module and names the verb each no routes to; `diff` is the trait-level "
+        "yes/no list for one module; `diff` is the trait-level "
         "detail behind it; `design` is the raw record. "
         "`selfcheck` asserts the GOLDEN answers yes to every check - run it after touching a check, "
         "because a check the golden fails marks all 400 modules divergent on a question the target "
@@ -584,8 +583,6 @@ HOOKS = {
 SELFTESTS = {
     "nsconv": "tools/dev_env/nsconv_test.py",
     "nsmap": "tools/dev_env/nsmap_test.py",
-    "pimpl": "tools/dev_env/pimpl_test.py",
-    "funnel": "tools/dev_env/funnel_test.py",
     "shapeaudit": "tools/dev_env/shapeaudit_test.py",
     "readclean": "tools/dev_env/readclean_test.py",
     "envmatrix": "test/harness_test.py",
@@ -955,7 +952,7 @@ DIRS = [
         "tools/dev_env",
         "dev_env/ - the conversion tools and the readers",
         "",
-        "`nsconv.py`, `codemask.py`, `uaspace.py`, `pimpl.py` and `funnel.py` are libraries. "
+        "`nsconv.py`, `codemask.py` and `uaspace.py` are libraries. "
         "`gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.",
     ),
     ("tools/dev_env/listener_queue", "dev_env/listener_queue/", "", ""),

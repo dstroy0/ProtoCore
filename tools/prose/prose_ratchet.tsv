@@ -1425,8 +1425,6 @@ tools/crypto/gen_ssh_host_key.py	4
 tools/dev_env/build_envs.sh	1
 tools/dev_env/capsweep.py	30
 tools/dev_env/commit.py	30
-tools/dev_env/funnel.py	15
-tools/dev_env/funnel_test.py	2
 tools/dev_env/gen_x509_fixture.py	4
 tools/dev_env/gen_x509_fixture.sh	8
 tools/dev_env/listener_queue/run.sh	1

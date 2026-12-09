@@ -29,9 +29,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from codemask import code_mask
 
-CONVERT_FUNNEL = "convert funnel"
-CONVERT_GEN = "convert gen"
-CONVERT_SHAPE = "convert shape"
 WHOLE_WORD_PATTERN = "\\b%s\\b"
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -816,8 +813,7 @@ def traits(design, which):
     # a borrow is never null, as `HttpClient.post( protocore_http_client_span())` does.
     #
     # The golden has none, because the caller of sha256 supplies the borrow. A module that owns an arena region has one.
-    # Such accessors must not count as flat declarations. If they do, `convert gen` tries to fold a function of the
-    # wrong shape into the table.
+    # Such accessors must not count as flat declarations, because an accessor has the wrong shape for a table entry.
     t["borrow_accessors"] = sorted(
         d["name"]
         for d in design
@@ -1155,9 +1151,6 @@ def read_tree(roots):
 # THE CHECKS. One question each, with a yes or no for any module. The own answer of the GOLDEN is what "yes" means.
 # Every predicate below takes the traits of the golden (gh, gc) beside those of the target. Thus no predicate states a
 # value. A check that the golden itself fails is a bug in the check, which `shapeaudit.py selfcheck` is there to catch.
-#
-# The verb column is the tool the surface already documents for that shape (`harness.py help
-# convert`). A check says which question a module answers no to; the verb says which tool answers it.
 CHECKS = [
     (
         "namespace",
@@ -1165,7 +1158,6 @@ CHECKS = [
         lambda h, c, gh, gc: len(h["ns_records"]) == len(gh["ns_records"])
         and len(h["externs"]) == len(gh["externs"])
         and len(c["ns_definition"]) == len(gc["ns_definition"]),
-        CONVERT_GEN,
     ),
     (
         # NOT a count against the four of the golden. The golden DECLARES four functions, and the table binds them by
@@ -1175,7 +1167,6 @@ CHECKS = [
         "no flat decls",
         "is every function the header declares one the table binds?",
         lambda h, c, gh, gc: len(h["unbound_prototypes"]) == len(gh["unbound_prototypes"]),
-        CONVERT_GEN,
     ),
     (
         # "Has at least one Args record" is not the same question. A module whose entries take no operands has nothing
@@ -1189,32 +1180,27 @@ CHECKS = [
         "is every operand an args member rather than a parameter?",
         lambda h, c, gh, gc: h["entry_param_shapes"] == gh["entry_param_shapes"]
         or (not h["entry_param_shapes"] and not h["args_records"]),
-        CONVERT_GEN,
     ),
     (
         "entries take borrow",
         "does every entry take exactly the borrow and nothing else?",
         lambda h, c, gh, gc: h["ns_entry_types"] == gh["ns_entry_types"],
-        CONVERT_GEN,
     ),
     (
         "depth one",
         "is every namespace reached in one hop rather than through another module's Vars?",
         lambda h, c, gh, gc: h["deep_ns_accesses"] == gh["deep_ns_accesses"]
         and c["deep_ns_accesses"] == gc["deep_ns_accesses"],
-        "convert handle",
     ),
     (
         "table bound",
         "does the table bind every entry the Ns struct declares?",
         lambda h, c, gh, gc: h["unbound_entries"] == gh["unbound_entries"],
-        "convert handle",
     ),
     (
         "ctx private",
         "is the state record kept out of the header?",
         lambda h, c, gh, gc: len(h["state_records"]) == len(gh["state_records"]),
-        "convert pimpl",
     ),
     (
         "no internal handle",
@@ -1222,13 +1208,11 @@ CHECKS = [
         lambda h, c, gh, gc: not any(
             n.endswith(("Internal", "Handle")) for n in h["state_records"] + c["state_records"]
         ),
-        "convert pimpl",
     ),
     (
         "no file statics",
         "is the .c free of file-scope mutable state?",
         lambda h, c, gh, gc: len(c["file_statics"]) == len(gc["file_statics"]),
-        CONVERT_FUNNEL,
     ),
     (
         "borrow carved",
@@ -1236,7 +1220,6 @@ CHECKS = [
         lambda h, c, gh, gc: bool(c["offset_defines"]) == bool(gc["offset_defines"])
         and c["static_asserts_citing_borrow"] == gc["static_asserts_citing_borrow"]
         and bool(c["region_macros"]) == bool(gc["region_macros"]),
-        CONVERT_FUNNEL,
     ),
     (
         "no local arrays",
@@ -1245,19 +1228,16 @@ CHECKS = [
         # region at an offset in the borrow. A const local counts too. The compiler decides if such a local with a
         # literal extent goes to .rodata or onto the stack on each call. The source does not decide.
         lambda h, c, gh, gc: len(c["local_arrays"]) == len(gc["local_arrays"]),
-        CONVERT_FUNNEL,
     ),
     (
         "offsets chain",
         "does each region offset build on the one before it, starting at zero?",
         lambda h, c, gh, gc: c["offset_chain_intact"] == gc["offset_chain_intact"],
-        CONVERT_FUNNEL,
     ),
     (
         "assert covers last",
         "does the static_assert size the borrow against the LAST region?",
         lambda h, c, gh, gc: c["offset_assert_covers_last"] == gc["offset_assert_covers_last"],
-        CONVERT_FUNNEL,
     ),
     (
         "offsets aligned",
@@ -1267,7 +1247,6 @@ CHECKS = [
         # file sha256.c asserts SHA256_OFF_CTX against alignof(Sha256Ctx), and SHA256_OFF_STATE against
         # alignof(uint32_t).
         lambda h, c, gh, gc: len(c["cast_regions_unaligned"]) == len(gc["cast_regions_unaligned"]),
-        CONVERT_FUNNEL,
     ),
     (
         "no null-borrow test",
@@ -1276,20 +1255,17 @@ CHECKS = [
         # sha256.c has no such branch. A test that asserts the refusal of a null borrow is stale. Delete the test, and
         # never restore the branch.
         lambda h, c, gh, gc: c["null_borrow_tests"] == gc["null_borrow_tests"],
-        "convert unnull",
     ),
     (
         "no null borrow passed",
         "is the file free of calls handing null where a borrow goes?",
         lambda h, c, gh, gc: h["null_borrow_args"] == gh["null_borrow_args"]
         and c["null_borrow_args"] == gc["null_borrow_args"],
-        "convert unnull",
     ),
     (
         "guarded",
         "is the file wrapped in its include guard and its enable gate?",
         lambda h, c, gh, gc: h["gate_present"] == gh["gate_present"] and c["gate_present"] == gc["gate_present"],
-        CONVERT_SHAPE,
     ),
     (
         # The gate exists so that a disabled module costs nothing. An include above it comes in, if the build has the
@@ -1306,7 +1282,6 @@ CHECKS = [
         "does only the config include sit above the gate, and everything else below?",
         lambda h, c, gh, gc: (not h["gate_present"] or h["includes_above_gate"] == gh["includes_above_gate"])
         and (not c["gate_present"] or c["includes_above_gate"] == gc["includes_above_gate"]),
-        CONVERT_SHAPE,
     ),
     (
         # Same correction as `no flat decls`, from the other side. The .c of the golden defines four functions with
@@ -1318,14 +1293,12 @@ CHECKS = [
         lambda h, c, gh, gc: len(c["unbound_functions"]) == len(gc["unbound_functions"])
         and len(h["nonstatic_functions"]) == len(gh["nonstatic_functions"])
         and c["constructs_above_gate"] == gc["constructs_above_gate"],
-        CONVERT_SHAPE,
     ),
     (
         "decls wrapped",
         "are the declarations inside EMBED_BEGIN_DECLS / END_DECLS?",
         lambda h, c, gh, gc: h["counts"].get("decls_open", 0) == gh["counts"].get("decls_open", 0)
         and c["counts"].get("decls_open", 0) == gc["counts"].get("decls_open", 0),
-        CONVERT_SHAPE,
     ),
 ]
 
@@ -1337,8 +1310,7 @@ CHECKS = [
 #
 # No borrow: a module that names no PROTOCORE_<X>_BORROW carves none. Thus the three questions about
 # the carve of the borrow have no subject. Such a module does NOT pass. The report gives n/a, and counts it
-# separately. A module that SHOULD own state, and does not name a borrow, is the case for `convert gen`.
-# The namespace and operand checks above already catch it.
+# separately. The namespace and operand checks above catch a module that SHOULD own state and does not name a borrow.
 BORROW_CHECKS = ("borrow carved", "offsets chain", "assert covers last", "no local arrays")
 
 # No gate: with no gate, `includes_above_gate` is the whole file. Thus a module with no gate answers no
@@ -1366,7 +1338,7 @@ FLAG_CHECKS = ("guarded",)
 def answers(h, c, gh, gc, ident=None):
     """Every check's answer for one module, in order: True yes, False no, None not applicable."""
     out = []
-    for name, q, test, verb in CHECKS:
+    for name, q, test in CHECKS:
         if (
             c is None
             or (name in BORROW_CHECKS and ident is not None and not ident.get("borrow"))
@@ -1379,12 +1351,12 @@ def answers(h, c, gh, gc, ident=None):
             )
             or (name in GATE_CHECKS and not h.get("gate_present") and not c.get("gate_present"))
         ):
-            out.append((name, None, verb))
+            out.append((name, None))
             continue
         try:
-            out.append((name, bool(test(h, c, gh, gc)), verb))
+            out.append((name, bool(test(h, c, gh, gc))))
         except (TypeError, KeyError, IndexError):
-            out.append((name, None, verb))
+            out.append((name, None))
     return out
 
 
@@ -1415,7 +1387,7 @@ def main(argv):
         # question that the target of the conversion does not answer yes to.
         gid, gh, gc = golden_designs()
         bad = 0
-        for (name, ans, _), (_, q, _, _) in zip(answers(gh, gc, gh, gc), CHECKS):
+        for (name, ans), (_, q, _) in zip(answers(gh, gc, gh, gc), CHECKS):
             bad += ans is not True
             print("   %-3s %-22s %s" % ("yes" if ans else "NO", name, q))
         print("\n%s: %d checks, %d the golden itself fails" % (GOLDEN, len(CHECKS), bad))
@@ -1426,12 +1398,12 @@ def main(argv):
         for rel in rest:
             ident, h, c = design_of(rel)
             print("%s  [%s]" % (rel, ident["module"]))
-            for name, ans, verb in answers(h, c, gh, gc):
+            for name, ans in answers(h, c, gh, gc):
                 mark = "yes" if ans else ("---" if ans is None else "NO ")
-                print("   %-3s %-22s %s" % (mark, name, "" if ans else "-> " + verb))
+                print("   %-3s %s" % (mark, name))
         return 0
 
-    if cmd in ("families", "route"):
+    if cmd == "families":
         roots = [a for a in rest if not a.startswith("-")] or ["src"]
         quiet = "--quiet" in rest
         gid, gh, gc = golden_designs()
@@ -1439,7 +1411,7 @@ def main(argv):
 
         # A family is the ANSWER VECTOR: the questions that this module says no to. Two modules in one family fail the
         # same set of checks. Thus one dry run stands for both, and the sample is then a true sample, and not a guess.
-        fam, verbs = {}, {}
+        fam = {}
         na = {}
         for rel, ds, err, ident, h, c in seen:
             if err:
@@ -1449,13 +1421,11 @@ def main(argv):
             # n/a is NOT yes. A signature from the no-set alone puts a header with no .c in the same family as a module
             # that answers yes to every question. A header with no .c answers nothing about an implementation. The
             # census then reports it as already golden.
-            sig = tuple(n for n, ok, _ in a if ok is False)
-            sig += tuple("%s (n/a)" % n for n, ok, _ in a if ok is None)
+            sig = tuple(n for n, ok in a if ok is False)
+            sig += tuple("%s (n/a)" % n for n, ok in a if ok is None)
             fam.setdefault(sig, []).append(rel)
-            for n, ok, v in a:
-                if ok is False:
-                    verbs.setdefault(n, v)
-                elif ok is None:
+            for n, ok in a:
+                if ok is None:
                     na[n] = na.get(n, 0) + 1
 
         for sig, rels in sorted(fam.items(), key=lambda p: (-len(p[1]), p[0])):
@@ -1467,7 +1437,7 @@ def main(argv):
                 else "%3d modules   answers YES to every check" % len(rels)
             )
             for n in no:
-                print("      NO  %-22s -> %s" % (n, verbs.get(n, "")))
+                print("      NO  %s" % n)
             for n in sig:
                 if n.endswith("(n/a)"):
                     print("      n/a %s" % n[: -len(" (n/a)")])
@@ -1482,9 +1452,9 @@ def main(argv):
         for sig, rels in fam.items():
             for n in sig:
                 tally[n] = tally.get(n, 0) + len(rels)
-        print("%-24s %-16s %8s %8s" % ("check", "verb", "no", "n/a"))
-        for name, q, _, verb in CHECKS:
-            print("%-24s %-16s %8d %8d" % (name, verb, tally.get(name, 0), na.get(name, 0)))
+        print("%-24s %8s %8s" % ("check", "no", "n/a"))
+        for name, _, _ in CHECKS:
+            print("%-24s %8d %8d" % (name, tally.get(name, 0), na.get(name, 0)))
         return 0
 
     print(__doc__)
