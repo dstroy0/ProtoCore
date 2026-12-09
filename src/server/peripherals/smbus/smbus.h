@@ -12,22 +12,22 @@ EMBED_BEGIN_DECLS
  * @file smbus.h
  * @brief SMBus 3.1 transaction shapes over the shared I2C bus.
  *
- * SMBus is I2C with the transaction shapes named and a checksum defined. A part that speaks it
- * (a battery gauge, a fan controller, a power sequencer, a temperature sensor) answers a fixed
- * set of forms and not whatever register layout its datasheet invents. Thus one driver reaches
- * all of them: quick command, send / receive byte, write / read byte and word, block write and
- * read, and the two process calls.
+ * SMBus is I2C with named transaction shapes and a defined checksum. A battery gauge, a fan controller, a power
+ * sequencer and a temperature sensor can each speak it. Such a part answers a fixed set of forms, and not a
+ * register layout of its own. Thus one driver reaches all of them. The forms are quick command, send and receive
+ * byte, write and read byte and word, block write and read, and the two process calls.
  *
  * The Packet Error Code is a CRC-8 over every byte of the transaction, the address bytes and
- * their R/W bits included. It is the catalogue's CRC-8/SMBUS. Thus it comes from the shared engine
+ * their R/W bits included. It is the CRC-8/SMBUS of the catalog. Thus it comes from the shared engine
  * (::PROTOCORE_CRC8_SMBUS in shared/crc/crc.h) and not a loop written here. Turn it on with
  * ::protocore_smbus_set_pec; a part that does not implement PEC NACKs the extra byte.
  *
  * The PEC computation is pure and host-tested. The transfers are I2C. Thus a build with no bus seam
  * refuses them.
  *
- * @c work is PROTOCORE_SMBUS_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
- * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SMBUS_BORROW bytes the CALLER took, at an address it knows. No call keeps it after it
+ * returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -82,17 +82,21 @@ uint8_t protocore_smbus_addr_byte(const uint8_t *work, uint8_t addr, uint8_t rw)
  */
 uint8_t protocore_smbus_pec_write(const uint8_t *work, uint8_t addr, const uint8_t *payload, size_t len);
 /**
- * @brief PEC over a read transaction, which covers both halves and the repeated-start address.
- * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param addr Addr
- * @param sent Sent
- * @param slen Slen
- * @param got Got
- * @param glen Glen
- * @return The uint8_t.
+ * @brief PEC over a read transaction: the write address byte and the bytes sent, then the read address byte and the
+ * bytes that came back.
+ *
+ * SMBus 3.1 section 6.4 puts each address byte of the message in the PEC. A read with no write half, as Receive Byte
+ * in section 6.5.4, has no write address byte. Thus the write address byte goes in only when @p sent_len is not zero.
+ * @param work     PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param addr     7-bit device address
+ * @param sent     the bytes of the write half, or NULL when there is no write half
+ * @param sent_len the count of bytes in @p sent
+ * @param got      the bytes that came back, without the PEC byte
+ * @param got_len  the count of bytes in @p got
+ * @return         The PEC byte.
  */
-uint8_t protocore_smbus_pec_read(const uint8_t *work, uint8_t addr, const uint8_t *sent, size_t slen,
-                                 const uint8_t *got, size_t glen);
+uint8_t protocore_smbus_pec_read(const uint8_t *work, uint8_t addr, const uint8_t *sent, size_t sent_len,
+                                 const uint8_t *got, size_t got_len);
 /**
  * @brief Turn the Packet Error Code on or off for every transaction that follows.
  * @param work PROTOCORE_SMBUS_BORROW bytes the caller took. The call does not keep it after it returns.

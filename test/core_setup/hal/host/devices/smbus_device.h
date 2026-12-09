@@ -3,11 +3,11 @@
 //
 // Host device model: an SMBus slave.
 //
-// Not a part but a protocol. Thus this models a conformant device and not a particular chip: it
-// answers the transaction shapes, keeps a word per command code and one block, and checks the
-// Packet Error Code the way a slave that implements it must.
+// Not a part but a protocol. Thus this models a conformant device and not a particular chip. It
+// answers the transaction shapes, and keeps a word per command code and one block. It checks the
+// Packet Error Code as a slave that implements it must.
 //
-// The governing document is the SMBus specification version 3.1 (19 March 2018), cached at
+// The rules come from the SMBus specification version 3.1 (19 March 2018), cached at
 // docs/learn/datasheets/smbus31.pdf. Every rule below carries the section it came from:
 //
 // ```
@@ -23,10 +23,10 @@
 //          PEC; Block Read repeats START and the count comes back from the slave
 // ```
 //
-// The address inclusion is what this model is for. A PEC taken over the payload alone still
-// produces a byte, and a suite that asserts a hand-computed expected value can agree with a driver
-// that computed the same wrong thing. Here the slave recomputes it independently over the whole
-// message. Thus a checksum that skips the address byte is rejected.
+// This model exists for the address bytes in the PEC. A PEC over the payload alone still gives a
+// byte. A suite that asserts a value computed by hand can agree with a driver that computes the same
+// wrong value. Here the slave computes the PEC again, on its own, over the whole message. Thus the
+// slave refuses a checksum that skips the address byte.
 //
 // test/ style: plain host C, like the rest of the host HAL.
 
@@ -48,14 +48,14 @@ typedef struct
     uint8_t pec;       /**< the master and this slave agreed to use a Packet Error Code */
     uint8_t rejected;  /**< messages refused for a wrong PEC, per 6.4.1 */
     uint8_t last_cmd;  /**< the command code of the last transaction */
-    uint8_t block_cmd; /**< the command code that carries a block; every other one is a byte or a word */
-    // 6.5.6 Process Call: the master sends a word and the slave answers with one it computed, which
-    // is a different value from the one it was sent. A slave knows which command code does that
-    // from its own datasheet. Thus the suite states it here.
+    uint8_t block_cmd; /**< the command code of a block. Each other command code is a byte or a word. */
+    // 6.5.6 Process Call: the master sends a word, and the slave answers with a word that it computes.
+    // The answer differs from the word that the master sends. A slave knows that command code from
+    // its own datasheet. Thus the suite states it here.
     uint8_t process_cmd;
     uint16_t process_reply;
-    // Corrupt the PEC this slave supplies, which is the line noise 6.4 exists to catch. A slave
-    // does not do this on purpose; it is how a suite reaches the master's verify path.
+    // Corrupt the PEC that this slave supplies, as line noise does. 6.4 exists to catch that noise. A
+    // real slave never does this. It is how a suite reaches the verify path of the master.
     uint8_t corrupt_pec;
 } protocore_smbus_dev;
 
@@ -96,8 +96,8 @@ static inline void protocore_smbus_dev_init(protocore_smbus_dev *d, uint8_t addr
 }
 
 // One transfer. The seam hands over a whole transaction: what the master wrote, and how many bytes
-// it then wants back. 6.4 puts the address bytes inside the checksum. Thus the write half is folded
-// in behind the write address and the read half behind the read address.
+// it then wants back. 6.4 puts the address bytes inside the checksum. Thus the model folds the write
+// half in behind the write address, and the read half behind the read address.
 static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
 {
     protocore_smbus_dev *d = (protocore_smbus_dev *)ctx;
@@ -109,7 +109,7 @@ static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint
         uint32_t body = wlen;
         if (d->pec && rlen == 0u)
         {
-            // 6.4.1: a write carrying a PEC is only processed when the PEC is correct.
+            // 6.4.1: the slave processes a write with a PEC only when the PEC is correct.
             body = wlen - 1u;
             uint8_t crc = protocore_smbus_dev_crc(0u, &wr_addr, 1u);
             crc = protocore_smbus_dev_crc(crc, w, body);
@@ -143,9 +143,9 @@ static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint
         return 0u;
     }
 
-    // The read half. 6.5.7 puts the count in front of a block, and the master reads it on its own
-    // first to learn the length - so which shape this is comes from the command code, the way a
-    // real slave knows it from its own datasheet, not from how many bytes were asked for.
+    // The read half. 6.5.7 puts the count in front of a block, and the master reads the count on its
+    // own first to learn the length. Thus the command code tells the shape, as the datasheet tells a
+    // real slave. The count of bytes that the master asks for does not tell it.
     uint8_t out[PROTOCORE_SMBUS_DEV_BLOCK_MAX + 2u];
     uint32_t n = 0;
     const uint32_t want = d->pec ? rlen - 1u : rlen;
@@ -159,7 +159,7 @@ static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint
     }
     else
     {
-        // 6.5.6: a process call answers with the word the slave computed, not the one it was sent.
+        // 6.5.6: a process call answers with the word that the slave computes, and not the word that it gets.
         const uint16_t v = (d->last_cmd == d->process_cmd) ? d->process_reply : d->reg[d->last_cmd];
         out[n++] = (uint8_t)(v & 0xFFu);
         if (want > 1u)
@@ -169,11 +169,13 @@ static inline uint32_t protocore_smbus_dev_txn(void *ctx, const uint8_t *w, uint
     }
     if (d->pec)
     {
-        // 6.4: the checksum spans the whole message - the write address and what was written, then
-        // the read address and what is coming back.
-        uint8_t crc = protocore_smbus_dev_crc(0u, &wr_addr, 1u);
+        // 6.4: the checksum spans the whole message. That is the write address and the bytes that the master writes,
+        // then the read address and what comes back. 6.5.4 Receive Byte has no write half. Thus it has no write address
+        // byte.
+        uint8_t crc = 0u;
         if (w && wlen)
         {
+            crc = protocore_smbus_dev_crc(crc, &wr_addr, 1u);
             crc = protocore_smbus_dev_crc(crc, w, wlen);
         }
         crc = protocore_smbus_dev_crc(crc, &rd_addr, 1u);

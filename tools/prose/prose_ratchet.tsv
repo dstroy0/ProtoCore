@@ -348,8 +348,6 @@ src/server/peripherals/sen0192/sen0192.c	1
 src/server/peripherals/sen0192/sen0192.h	14
 src/server/peripherals/sht3x/sht3x.c	7
 src/server/peripherals/sht3x/sht3x.h	4
-src/server/peripherals/smbus/smbus.c	16
-src/server/peripherals/smbus/smbus.h	5
 src/server/peripherals/spi/spi.h	12
 src/server/peripherals/uart/uart.h	6
 src/server/peripherals/vl53l0x/vl53l0x.c	7
@@ -670,7 +668,6 @@ test/core_setup/hal/host/devices/fdc2214_device.h	16
 test/core_setup/hal/host/devices/ina219_device.h	5
 test/core_setup/hal/host/devices/mpr121_device.h	15
 test/core_setup/hal/host/devices/pca9685_device.h	7
-test/core_setup/hal/host/devices/smbus_device.h	17
 test/core_setup/hal/host/devices/vl53l0x_device.h	17
 test/core_setup/hal/host/freertos/queue.h	2
 test/core_setup/hal/host/freertos/task.h	6
