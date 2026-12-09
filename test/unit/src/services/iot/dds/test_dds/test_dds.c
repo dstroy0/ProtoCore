@@ -163,6 +163,18 @@ void test_header_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(20u, build_header(buf, RTPS_HEADER_LEN));
 
     TEST_ASSERT_EQUAL_UINT(0u, build_header(NULL, RTPS_HEADER_LEN));
+
+    // The header needs the GUID prefix and the vendor id.
+    RtpsV.hdr.guid_prefix = NULL;
+    RtpsV.hdr.vendor_id = VENDOR;
+    RtpsV.out.buf = buf;
+    RtpsV.out.cap = sizeof(buf);
+    Rtps.header(dds_work);
+    TEST_ASSERT_EQUAL_UINT(0u, RtpsV.n);
+    RtpsV.hdr.guid_prefix = GUID;
+    RtpsV.hdr.vendor_id = NULL;
+    Rtps.header(dds_work);
+    TEST_ASSERT_EQUAL_UINT(0u, RtpsV.n);
 }
 
 // Sec 9.4.5.1 maps the SubmessageHeader to this struct, and the contents of the Submessage follow:
@@ -468,6 +480,13 @@ void test_submessage_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, NULL, 4));
 
     TEST_ASSERT_EQUAL_UINT(0u, build_submessage(NULL, 64, RTPS_SM_DATA, 0x00, BODY, 4));
+
+    // A submessage with no contents is its four-octet header alone, and needs no contents pointer.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xAA), .bytes = (sizeof(buf)));
+    TEST_ASSERT_EQUAL_UINT(4u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, NULL, 0));
+    TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, buf[4]);
 }
 
 // The verdict does not depend on the sink. The same Message reads valid with no callback. One octet short of its

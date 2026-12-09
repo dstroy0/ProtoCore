@@ -3,12 +3,13 @@
 //
 // Host tests for the Omron FINS frame codec (services/fieldbus/fins/fins.h).
 //
-// The governing text is Omron's FINS command reference (W342, section 5): a 10-octet routing header
-// ICF RSV GCT DNA DA1 DA2 SNA SA1 SA2 SID, then MRC/SRC, then big-endian command parameters.
-// test_memory_area_read_octets is the load-bearing case: MEMORY AREA READ (command code 0101) is
-// the message every FINS master sends, and its parameter block is published as memory-area code(1)
-// + beginning address(3, a 2-octet word address then a bit) + number of items(2, big-endian). Each
-// expected octet below is placed from that table, and the address arithmetic is shown in-line.
+// The source is the FINS command reference of Omron (W342, section 5). A frame is a 10-octet routing
+// header ICF RSV GCT DNA DA1 DA2 SNA SA1 SA2 SID, then MRC/SRC, then big-endian command parameters.
+//
+// The main case is test_memory_area_read_octets. Each FINS master sends MEMORY AREA READ (command
+// code 0101). The reference gives its parameter block as memory-area code(1) + start address(3, a
+// 2-octet word address then a bit) + number of items(2, big-endian). Each expected octet below comes
+// from that table, and its comment shows the address arithmetic.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/fins/fins.h"
@@ -26,7 +27,7 @@ void tearDown(void)
 
 #define FINS_AREA_DM_WORD 0x82u ///< DM Area, word access - the memory-area code from W342 section 5-2
 
-// A master addressing node 1 unit 0 on the local network from node 2, service id 0.
+// A master at node 2 that sends to node 1 unit 0 on the local network, service id 0.
 static FinsHeader master_header(void)
 {
     FinsHeader h;
@@ -44,8 +45,8 @@ static FinsHeader master_header(void)
     return h;
 }
 
-// The header is exactly ten octets, the ICF bit assignments are published, and the gateway count
-// octet is fixed at 0x02.
+// The header is exactly ten octets. The reference publishes the ICF bit assignments, and the gateway
+// count octet is always 0x02.
 void test_published_header_constants(void)
 {
     TEST_ASSERT_EQUAL_size_t(10u, (size_t)FINS_HEADER_SIZE);
@@ -53,7 +54,7 @@ void test_published_header_constants(void)
     TEST_ASSERT_EQUAL_HEX8(0x80u, FINS_ICF_COMMAND);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, FINS_ICF_RESPONSE);
     TEST_ASSERT_EQUAL_HEX8(0x40u, (uint8_t)(FINS_ICF_RESPONSE ^ FINS_ICF_COMMAND));
-    // ICF bit 0 set means no response is required.
+    // ICF bit 0 set means that the command needs no response.
     TEST_ASSERT_EQUAL_HEX8(0x01u, FINS_ICF_NO_RESPONSE);
 
     TEST_ASSERT_EQUAL_HEX8(0x01u, FINS_MRC_MEMORY_AREA);
@@ -159,8 +160,8 @@ void test_operating_mode_commands(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(STOP, buf + FINS_HEADER_SIZE, sizeof(STOP));
 }
 
-// Every routing octet survives build then parse, in its own position. A header whose fields are
-// transposed still round-trips through a codec that swapped two of them. Thus each value here is
+// Each routing octet survives build then parse, in its own position. A codec that swaps two fields
+// still gives a round trip of a header with those two fields swapped. Thus each value here is
 // distinct.
 void test_header_round_trip(void)
 {
@@ -254,7 +255,8 @@ void test_response_end_code(void)
 }
 
 // A response is at least header + MRC + SRC + MRES + SRES = 14 octets, and a command at least
-// header + MRC + SRC = 12. One octet short of either is refused and not read past.
+// header + MRC + SRC = 12. The parse refuses a frame one octet short of either, and reads nothing
+// past it.
 void test_parsers_refuse_short_frames(void)
 {
     uint8_t buf[32];
@@ -356,6 +358,32 @@ void test_builders_refuse_a_short_buffer(void)
     FinsV.build_memory_area_write_args.data_len = 4;
     Fins.build_memory_area_write(fins_work);
     TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
+
+    // The header and the prefix take 18 octets. Thus a capacity of 17 refuses the write before its data.
+    FinsV.build_memory_area_write_args.buf = buf;
+    FinsV.build_memory_area_write_args.cap = 17;
+    FinsV.build_memory_area_write_args.h = &h;
+    FinsV.build_memory_area_write_args.area = FINS_AREA_DM_WORD;
+    FinsV.build_memory_area_write_args.address = 100;
+    FinsV.build_memory_area_write_args.bit = 0;
+    FinsV.build_memory_area_write_args.count = 2;
+    FinsV.build_memory_area_write_args.data = DATA;
+    FinsV.build_memory_area_write_args.data_len = sizeof(DATA);
+    Fins.build_memory_area_write(fins_work);
+    TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);
+
+    // A write with no data is the header and the prefix alone.
+    FinsV.build_memory_area_write_args.buf = buf;
+    FinsV.build_memory_area_write_args.cap = 18;
+    FinsV.build_memory_area_write_args.h = &h;
+    FinsV.build_memory_area_write_args.area = FINS_AREA_DM_WORD;
+    FinsV.build_memory_area_write_args.address = 100;
+    FinsV.build_memory_area_write_args.bit = 0;
+    FinsV.build_memory_area_write_args.count = 0;
+    FinsV.build_memory_area_write_args.data = NULL;
+    FinsV.build_memory_area_write_args.data_len = 0;
+    Fins.build_memory_area_write(fins_work);
+    TEST_ASSERT_EQUAL_size_t(18u, FinsV.n);
 
     FinsV.build_stop_args.buf = buf;
     FinsV.build_stop_args.cap = 11;

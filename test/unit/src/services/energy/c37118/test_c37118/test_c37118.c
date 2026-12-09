@@ -3,15 +3,15 @@
 //
 // Host tests for the IEEE C37.118.2 synchrophasor frame codec (services/energy/c37118/c37118.h).
 //
-// The load-bearing case is test_crc_ccitt_published_check_value. C37.118.2 checks every frame with
-// CRC-CCITT (poly 0x1021, init 0xFFFF, unreflected, no final mask), whose catalogued check value -
-// the CRC of the nine ASCII octets "123456789" - is 0x29B1. Pinning that one number is what makes
-// every CHK assertion below meaningful: a frame whose CHK is merely self-consistent proves nothing
-// to a PDC on the other end of the wire, and no wrong polynomial reproduces 0x29B1 by accident.
+// The main case is test_crc_ccitt_published_check_value. C37.118.2 checks each frame with CRC-CCITT
+// (poly 0x1021, init 0xFFFF, unreflected, no final mask). The published check value of this CRC is
+// 0x29B1, the CRC of the nine ASCII octets "123456789". Each CHK assertion below depends on that
+// one number. A CHK that agrees only with itself proves nothing to a PDC on the other end of
+// the wire. No wrong polynomial gives 0x29B1 by accident.
 //
-// The frame field positions come from the standard's frame layout: SYNC(2) FRAMESIZE(2) IDCODE(2)
-// SOC(4) FRACSEC(4) DATA(n) CHK(2), every multi-octet field in network order, with SYNC byte 0 =
-// 0xAA and byte 1 = (type << 4) | version. The STAT bit assignments are Table 6 of C37.118.2-2011.
+// The frame layout of the standard gives the field positions: SYNC(2) FRAMESIZE(2) IDCODE(2) SOC(4)
+// FRACSEC(4) DATA(n) CHK(2). Each multi-octet field is in network order. SYNC byte 0 is 0xAA, and
+// byte 1 is (type << 4) | version. Table 6 of C37.118.2-2011 gives the STAT bit assignments.
 
 #include "services/energy/c37118/c37118.h"
 
@@ -24,17 +24,17 @@ void tearDown(void)
 {
 }
 
-// The catalogued check value for CRC-16/IBM-3740, the parameterization C37.118 calls CRC-CCITT.
+// The published check value for CRC-16/IBM-3740, the parameter set that C37.118 calls CRC-CCITT.
 void test_crc_ccitt_published_check_value(void)
 {
     static const uint8_t CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, protocore_c37118_crc(CHECK, sizeof(CHECK)));
-    // init 0xFFFF. Thus the empty message is the initial register, not 0.
+    // init 0xFFFF. Thus the CRC of the empty message is the initial register, and not 0.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_c37118_crc(CHECK, 0));
 }
 
-// A Command frame is the shortest complete frame the standard defines: the 14-octet header, a
-// 2-octet DATA word, and the CHK. Every octet position below is read off the frame layout.
+// A Command frame is the shortest complete frame that the standard defines: the 14-octet header, a
+// 2-octet DATA word, and the CHK. Each octet position below comes from the frame layout.
 void test_command_frame_field_layout(void)
 {
     uint8_t buf[64];
@@ -58,7 +58,7 @@ void test_command_frame_field_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[14]); // DATA: the command word
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[15]);
 
-    // CHK covers every octet up to but excluding itself, and is written big-endian.
+    // CHK covers each octet before it, and the build writes it big-endian.
     uint16_t chk = protocore_c37118_crc(buf, 16);
     TEST_ASSERT_EQUAL_HEX8((uint8_t)(chk >> 8), buf[16]);
     TEST_ASSERT_EQUAL_HEX8((uint8_t)chk, buf[17]);
@@ -89,7 +89,7 @@ void test_frame_round_trip(void)
         TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, f.data, sizeof(PAYLOAD));
     }
 
-    // The version nibble is carried independently of the type field.
+    // The version nibble goes through independently of the type field.
     uint8_t buf[32];
     C37118Frame f;
     size_t n =
@@ -126,7 +126,7 @@ void test_command_word_round_trip(void)
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&df, &cmd));
 }
 
-// A single flipped bit anywhere in the frame fails the CHK, which is the whole point of carrying it.
+// A single flipped bit anywhere in the frame fails the CHK. The CHK is in the frame for this purpose.
 void test_parse_rejects_a_corrupted_frame(void)
 {
     uint8_t buf[32];
@@ -140,7 +140,7 @@ void test_parse_rejects_a_corrupted_frame(void)
         buf[i] = (uint8_t)(saved ^ 0x01u);
         if (i == 2 || i == 3)
         {
-            buf[i] = saved; // FRAMESIZE is length, not payload: a flip there is a truncation case
+            buf[i] = saved; // FRAMESIZE is a length. Thus a flip there is a case of a short frame
             continue;
         }
         TEST_ASSERT_FALSE_MESSAGE(protocore_c37118_parse_frame(buf, n, &f), "flipped octet parsed as valid");
@@ -149,8 +149,8 @@ void test_parse_rejects_a_corrupted_frame(void)
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f)); // restored
 }
 
-// A frame is refused before its CHK is even reached when the SYNC leader, the buffered length, or the
-// declared FRAMESIZE cannot describe a complete frame.
+// The parse refuses a frame before its CHK when the SYNC leader cannot describe a complete frame. It
+// does the same for the length in the buffer and for the FRAMESIZE field.
 void test_parse_rejects_malformed_framing(void)
 {
     uint8_t buf[32];
@@ -170,7 +170,7 @@ void test_parse_rejects_malformed_framing(void)
     buf[2] = 0x00; // FRAMESIZE below the 16-octet minimum
     buf[3] = 0x0Fu;
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n, &f));
-    buf[2] = 0xFFu; // FRAMESIZE beyond what is buffered
+    buf[2] = 0xFFu; // FRAMESIZE past the end of the buffer
     buf[3] = 0xFFu;
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n, &f));
 }
@@ -184,10 +184,39 @@ void test_build_refuses_an_undersized_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_command(buf, 17u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(NULL, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011,
                                                             1u, 0u, 0u, NULL, 0));
-    // A payload pointer is required whenever a payload length is given.
+    // A payload length needs a payload pointer.
     TEST_ASSERT_EQUAL_UINT(
         0u, protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u, NULL, 4));
     TEST_ASSERT_EQUAL_UINT(18u, protocore_c37118_build_command(buf, 18u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
+}
+
+// FRAMESIZE is a 16-bit field. Thus a frame over 65535 octets is a refusal, whatever room the caller has. The build
+// refuses on the size alone and never reads the payload.
+void test_build_refuses_a_frame_over_the_size_field(void)
+{
+    uint8_t buf[C37118_MIN_FRAME];
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, (size_t)-1, C37118_TYPE_DATA, C37118_VERSION_2011, 1u,
+                                                            0u, 0u, buf, 0x10000u));
+}
+
+// A command needs a frame, the command type and the two octets of its word. The word goes out only to a caller that
+// gives a place for it.
+void test_parse_command_needs_a_whole_command_frame(void)
+{
+    uint8_t buf[32];
+    C37118Frame f;
+    uint16_t cmd = 0xEEEEu;
+    TEST_ASSERT_FALSE(protocore_c37118_parse_command(NULL, &cmd));
+
+    size_t n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u, 0u,
+                                            (const uint8_t *)"\x00", 1);
+    TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
+    TEST_ASSERT_FALSE(protocore_c37118_parse_command(&f, &cmd));
+    TEST_ASSERT_EQUAL_HEX16(0xEEEEu, cmd);
+
+    n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
+    TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
+    TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, NULL));
 }
 
 // --- the DATA frame STAT word (C37.118.2-2011 Table 6) --------------------------------------------
@@ -207,8 +236,8 @@ static void decode_stat(uint16_t stat, C37118Stat *out)
     TEST_ASSERT_EQUAL_HEX16(stat, out->raw);
 }
 
-// Table 6 assigns bit 15 "data invalid", bit 14 "PMU error", and bit 13 "PMU sync" - so an all-zero
-// STAT is the healthy PMU, and each of those three reads inverted from its raw bit.
+// Table 6 gives bit 15 to "data invalid", bit 14 to "PMU error", and bit 13 to "PMU sync". Thus an
+// all-zero STAT is the healthy PMU, and each of those three reads inverted from its raw bit.
 void test_stat_all_zero_is_a_healthy_pmu(void)
 {
     C37118Stat s;

@@ -244,6 +244,26 @@ void test_init_empty_server_ip_not_ready()
     TEST_ASSERT_EQUAL_UINT(0, udp_cap_len());
 }
 
+// An empty hostname and an absent app name each go out as the NILVALUE.
+void test_init_with_absent_header_fields()
+{
+    protocore_net_host_udp_reset();
+    SyslogV.collector.addr = "192.168.1.1";
+    SyslogV.collector.port = 514;
+    SyslogV.header.hostname = "";
+    SyslogV.header.app_name = NULL;
+    SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
+    Syslog.init(protocore_syslog_span());
+    SyslogV.record.severity = SYSLOG_INFO;
+    SyslogV.record.msg = "hello";
+    Syslog.log(protocore_syslog_span());
+    TEST_ASSERT_TRUE(SyslogV.ok);
+    const char *expect = "<134>1 - - - - - - hello";
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX),
+                           udp_cap_len());
+    TEST_ASSERT_EQUAL_MEMORY(expect, udp_cap(), udp_cap_len());
+}
+
 void test_format_hostname_empty_appname_null()
 {
     char buf[64];

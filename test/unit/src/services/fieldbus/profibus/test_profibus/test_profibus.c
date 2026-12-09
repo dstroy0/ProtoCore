@@ -3,9 +3,9 @@
 //
 // Host tests for the PROFIBUS-DP FDL telegram codec (services/fieldbus/profibus/profibus.h).
 //
-// The governing text is EN 50170 volume 2 / IEC 61158-4-3, which PROFIBUS International sells and
-// which is not in this tree. Every published value below therefore comes from a secondary source
-// that prints the field layout, named in the case that uses it:
+// The source text is EN 50170 volume 2 / IEC 61158-4-3. PROFIBUS International sells it, and it is not
+// in this tree. Thus each published value below comes from a secondary source that prints the field
+// layout. The case that uses a value names its source:
 //
 // ```
 //   [PBM]  PBMaster wiki, "profibus-fdl" - the FC octet bit table:
@@ -14,7 +14,7 @@
 //   [FC]   felser.ch PROFIBUS Manual, "Function code" - the request function code numbers:
 //          3 SDA_LOW, 4 SDN_LOW, 5 SDA_HIGH, 6 SDN_HIGH, 7 MSRD, 9 Request FDL Status,
 //          12 SRD low, 13 SRD high, 14 Request Ident, 15 Request LSAP Status.
-//          Corroborated by Beckhoff EL6731 "FDL interface", which prints SRD LOW 0x0C, SRD HIGH 0x0D.
+//          Beckhoff EL6731 "FDL interface" agrees, and prints SRD LOW 0x0C, SRD HIGH 0x0D.
 //   [TF]   felser.ch PROFIBUS Manual, "Telegram formats" - SD1 0x10, SD2 0x68, SD3 0xA2, SD4 0xDC,
 //          ED 0x16, SC 0xE5; "SC, SD1, SD2, SD3, SD4 and ED have a Hamming distance from each other
 //          of 4 (HD=4)"; and the four telegram byte sequences.
@@ -26,14 +26,14 @@
 //          and a data byte"; "The longest telegram therefore comprises 255 bytes overall".
 // ```
 //
-// Every golden telegram passes its FC as a literal derived in-comment from [PBM] + [FC], not as the
-// module's own macro, and every FCS is added up in the comment beside it.
+// Each golden telegram gives its FC as a literal, and not as the macro of the module. Its comment
+// derives the literal from [PBM] + [FC]. The comment beside each FCS shows its sum.
 //
-// [LI] forbids LE < 4. The builder refuses a zero-octet data unit and the parser refuses LE < 4,
-// so test_sd2_length_field_minimum_is_four passes; it failed against the shipped code until
-// 2026-08-18. Corroborating [LI] on the range: embien.com "Profibus Fieldbus Data Link Layer",
-// the automation-networks PROFIBUS glossary, and the Gantner IDL 101 manual telegram-format table,
-// all printing LE 4..249 over a 1..246 octet PDU.
+// [LI] forbids LE < 4. The builder must refuse a zero-octet data unit, and the parser must refuse
+// LE < 4. test_sd2_length_field_minimum_is_four tests both. Three more sources agree with [LI] on
+// the range: embien.com "Profibus Fieldbus Data Link Layer", the automation-networks PROFIBUS
+// glossary, and the telegram-format table of the Gantner IDL 101 manual. Each prints LE 4..249 over
+// a 1..246 octet PDU.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/profibus/profibus.h"
@@ -60,7 +60,7 @@ static int popcount8(uint8_t v)
 }
 
 // Flip each bit of each octet in turn; a telegram with one corrupted bit must never parse. PROFIBUS
-// FDL is specified for a Hamming distance of 4 [TF]. Thus a single-bit error is always detectable.
+// FDL has a Hamming distance of 4 [TF]. Thus the check always detects a single-bit error.
 static void every_single_bit_flip_is_refused(const uint8_t *frame, size_t len)
 {
     uint8_t f[16];
@@ -101,8 +101,13 @@ void test_delimiters_and_their_hamming_distance(void)
     }
 }
 
-// [PBM] splits the FC octet into b7 Res = 0, b6 Frame Type = 1 for a request, b5 FCB, b4 FCV,
-// b3..b0 Function. [FC] numbers the functions this module names:
+// [PBM] splits the FC octet into fields:
+//
+// ```
+//   b7 Res = 0, b6 Frame Type = 1 for a request, b5 FCB, b4 FCV, b3..b0 Function
+// ```
+//
+// [FC] gives the numbers of the functions that this module names:
 //
 // ```
 //   Request FDL Status = 9  -> b3..b0 = 0x9
@@ -110,8 +115,8 @@ void test_delimiters_and_their_hamming_distance(void)
 //   SRD high           = 13 -> b3..b0 = 0xD
 // ```
 //
-// FCB and FCV are per-transaction state. Thus only the reserved bit, the frame-type bit and the
-// function nibble are fixed.
+// FCB and FCV are state of each transaction. Thus only the reserved bit, the frame-type bit and the
+// function nibble keep one value.
 void test_frame_control_function_codes(void)
 {
     static const uint8_t REQUESTS[3] = {PB_FC_REQUEST_FDL_STATUS, PB_FC_SRD_LOW, PB_FC_SRD_HIGH};
@@ -159,11 +164,13 @@ void test_fcs_is_the_arithmetic_sum_with_carries_discarded(void)
 
 // [TF] telegram without data field: SD1 DA SA FC FCS ED, six octets.
 //
+// ```
 //   SD1 = 0x10 [TF]
 //   DA  = 0x03, SA = 0x02
 //   FC  = Request FDL Status: b6 request + function 9 = 0x40 | 0x09 = 0x49 [PBM][FC]
 //   FCS = 0x03 + 0x02 + 0x49 = 3 + 2 + 73 = 78 = 0x4E [CS]
 //   ED  = 0x16 [TF]
+// ```
 void test_sd1_telegram(void)
 {
     uint8_t out[32];
@@ -196,7 +203,8 @@ void test_sd1_telegram(void)
 
 // [TF] telegram with variable data length: SD2 LE LEr SD2 DA SA FC PDU FCS ED.
 //
-//   SD2 = 0x68, repeated after LEr [TF]
+// ```
+//   SD2 = 0x68, again after LEr [TF]
 //   LE  = DA + SA + FC + PDU = 3 + 4 = 7, and LEr repeats it [LI]
 //   DA  = 0x05, SA = 0x02
 //   FC  = SRD low: b6 request + b5 FCB + function 12 = 0x40 | 0x20 | 0x0C = 0x6C [PBM][FC]
@@ -205,6 +213,7 @@ void test_sd1_telegram(void)
 //       = 5 + 2 + 108 + 17 + 34 + 51 + 68 = 285, - 256 = 29 = 0x1D [CS]
 //   ED  = 0x16 [TF]
 //   total = 4 header + LE 7 + FCS + ED = 13 octets
+// ```
 void test_sd2_telegram(void)
 {
     uint8_t out[32];
@@ -240,6 +249,7 @@ void test_sd2_telegram(void)
 
 // [TF] telegram with fixed data length: SD3 DA SA FC PDU FCS ED, the PDU exactly 8 octets.
 //
+// ```
 //   SD3 = 0xA2 [TF]
 //   DA  = 0x05, SA = 0x02
 //   FC  = SRD high: b6 request + b5 FCB + b4 FCV + function 13
@@ -248,6 +258,7 @@ void test_sd2_telegram(void)
 //   FCS = 0x05 + 0x02 + 0x7D + 0x24 = 5 + 2 + 125 + 36 = 168 = 0xA8 [CS]
 //   ED  = 0x16 [TF]
 //   total = SD3 + DA + SA + FC + 8 + FCS + ED = 14 octets
+// ```
 void test_sd3_telegram(void)
 {
     uint8_t out[32];
@@ -402,8 +413,8 @@ void test_sd2_length_field_across_the_range(void)
 }
 
 // [LI]: "No value <4 is allowed, because a telegram must comprise at least one DA, SA, FC and a data
-// byte." An SD2 with an empty data unit has LE = 3. Thus it must neither be built nor accepted; SD1 is
-// the format [TF] gives for a telegram without a data field.
+// byte." An SD2 with an empty data unit has LE = 3. Thus the builder must not make it. The parser must
+// not accept it. [TF] gives SD1 as the format for a telegram without a data field.
 void test_sd2_length_field_minimum_is_four(void)
 {
     uint8_t out[16];
@@ -427,9 +438,9 @@ void test_sd2_length_field_minimum_is_four(void)
     TEST_ASSERT_FALSE(ProfibusV.ok);
 }
 
-// Structural refusals that do not depend on the FCS: LEr must repeat LE, the SD2 octet is repeated
-// after LEr, and the parser handles only the three data telegrams. SD4 is the token telegram, whose
-// format [TF] is SD4 DA SA with no FC, no FCS and no ED, and 0x11 is not a delimiter at all.
+// Refusals of structure that do not depend on the FCS. LEr must repeat LE, and the SD2 octet comes
+// again after LEr. The parser takes only the three data telegrams. SD4 is the token telegram. Its
+// format [TF] is SD4 DA SA, without an FC, an FCS or an ED. 0x11 is not a delimiter.
 void test_parse_refuses_a_malformed_frame(void)
 {
     PbTelegram t;
@@ -467,7 +478,7 @@ void test_parse_refuses_a_malformed_frame(void)
     TEST_ASSERT_FALSE(ProfibusV.ok);
 }
 
-// A telegram is only a telegram once its end delimiter arrived. Thus every prefix is refused.
+// A telegram is complete only with its end delimiter. Thus the parse refuses each prefix.
 void test_parse_refuses_a_truncated_telegram(void)
 {
     PbTelegram t;
@@ -564,6 +575,25 @@ void test_builders_refuse_a_short_buffer(void)
     ProfibusV.build_sd3_args.fc = 0x7D;
     ProfibusV.build_sd3_args.data = NULL;
     ProfibusV.build_sd3_args.out = out;
+    ProfibusV.build_sd3_args.cap = sizeof(out);
+    Profibus.build_sd3(profibus_work);
+    TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);
+
+    // Each builder refuses a telegram with no place to go.
+    ProfibusV.build_sd2_args.da = 0x05;
+    ProfibusV.build_sd2_args.sa = 0x02;
+    ProfibusV.build_sd2_args.fc = 0x6C;
+    ProfibusV.build_sd2_args.data = PDU;
+    ProfibusV.build_sd2_args.data_len = sizeof(PDU);
+    ProfibusV.build_sd2_args.out = NULL;
+    ProfibusV.build_sd2_args.cap = sizeof(out);
+    Profibus.build_sd2(profibus_work);
+    TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);
+    ProfibusV.build_sd3_args.da = 0x05;
+    ProfibusV.build_sd3_args.sa = 0x02;
+    ProfibusV.build_sd3_args.fc = 0x7D;
+    ProfibusV.build_sd3_args.data = EIGHT;
+    ProfibusV.build_sd3_args.out = NULL;
     ProfibusV.build_sd3_args.cap = sizeof(out);
     Profibus.build_sd3(profibus_work);
     TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);

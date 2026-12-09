@@ -96,11 +96,8 @@ void protocore_profibus_build_sd2(const uint8_t *work)
     out[i++] = da;
     out[i++] = sa;
     out[i++] = fc;
-    if (data_len)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = data, .bytes = data_len);
-        i += data_len;
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = data, .bytes = data_len);
+    i += data_len;
     // FCS over DA+SA+FC+data (out[4 .. 4+le-1]).
     ProfibusV.fcs_args.bytes = out + 4;
     ProfibusV.fcs_args.len = le;
@@ -232,9 +229,10 @@ static void pb_parse_sd2(const uint8_t *work)
     out->da = frame[4];
     out->sa = frame[5];
     out->fc = frame[6];
-    size_t dl = le - 3;
-    out->data = dl ? (frame + 7) : NULL;
-    out->data_len = dl;
+    // The check above holds le at 4 or more. Thus the PDU has 1 octet or more, and the widening keeps the value.
+    out->data = frame + 7;
+    out->data_len = (size_t)le - 3u;
+
     ProfibusV.ok = EMBED_TRUE;
 }
 

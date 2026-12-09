@@ -3,13 +3,17 @@
 //
 // Host tests for the HiSLIP message codec (services/instrumentation/hislip/hislip.h).
 //
-// The load-bearing case is test_ivi61_table2_header_layout. IVI-6.1 (HiSLIP 2.0, 2020-04-23) sec
-// 2.3 Table 2 publishes the header as five fields at fixed octet offsets - Prologue 2 at 0, Message
-// Type 1 at 2, Control Code 1 at 3, Message Parameter 4 at 4, Payload Length 8 at 8 - and states
-// "All HiSLIP fields are marshaled onto the network in network order (big endian), most significant
-// byte first", with the prologue "ASCII 'HS' encoded as a 16 bit value. 'H' is in the most
-// significant network order position". A codec that puts any field at the wrong offset or in the
-// wrong order desynchronizes the stream, which is precisely what the prologue exists to detect.
+// The main case is test_ivi61_table2_header_layout. IVI-6.1 (HiSLIP 2.0, 2020-04-23) sec 2.3
+// Table 2 gives the header as five fields at fixed octet offsets:
+//
+// ```
+//   Prologue 2 at 0, Message Type 1 at 2, Control Code 1 at 3, Message Parameter 4 at 4,
+//   Payload Length 8 at 8
+// ```
+//
+// Each field goes on the network in network order (big endian), most significant byte first. The
+// prologue is ASCII 'HS' as a 16-bit value, with 'H' first. A field at the wrong offset or in the
+// wrong order puts the stream out of sync. The prologue is there to detect that.
 //
 // The message type numbers are Table 4, "Message Type Value Definitions", transcribed. The
 // MessageID rule is sec 6.2: "Clients shall maintain a MessageID count that is initially set to
@@ -27,8 +31,8 @@ void tearDown(void)
 {
 }
 
-// IVI-6.1 sec 2.3 Table 2, field by field. The parameter and length below are chosen so every octet
-// of both is distinct, which is what makes a swapped byte order visible.
+// IVI-6.1 sec 2.3 Table 2, field by field. Each octet of the parameter and the length below is
+// different from the others. Thus a swapped byte order shows.
 void test_ivi61_table2_header_layout(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
@@ -50,7 +54,7 @@ void test_ivi61_table2_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LEN, buf + 8, 8);
 }
 
-// The same header read back: every field returns the value it was built from, at full width.
+// The same header read back: each field gives back the value of the build, at full width.
 void test_header_round_trip(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
@@ -64,8 +68,8 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_HEX64(0xFFFFFFFFFFFFFFFFull, h.payload_len);
 }
 
-// IVI-6.1 sec 2.3: the prologue exists "to facilitate HiSLIP devices detecting when they receive an
-// ill-formed message or are out of sync". Thus anything but "HS" is refused, as is a short buffer.
+// IVI-6.1 sec 2.3: the prologue lets a HiSLIP device detect a bad message, or a stream out of sync.
+// Thus the parse refuses a prologue other than "HS", and a short buffer.
 void test_prologue_is_checked(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
@@ -90,7 +94,7 @@ void test_prologue_is_checked(void)
 }
 
 // IVI-6.1 Table 4, "Message Type Value Definitions": the decimal value of every message type, 0
-// through 38. Codes 26 and above were added in HiSLIP 2.0.
+// through 38. Codes 26 and above belong to HiSLIP 2.0.
 void test_ivi61_table4_message_type_values(void)
 {
     TEST_ASSERT_EQUAL_INT(0, HISLIP_MSG_INITIALIZE);
@@ -220,9 +224,18 @@ void test_typed_parsers_reject_the_wrong_type(void)
 
     protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, NULL);
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, &r));
+
+    // A typed parser needs a place for its result, and a header that parses.
+    TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, 16, &init));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, NULL));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 4, &init));
+    protocore_hislip_build_initialize_response(buf, sizeof(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
+    TEST_ASSERT_TRUE(protocore_hislip_parse_initialize_response(buf, 16, &r));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, NULL));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 4, &r));
 }
 
-// A declared payload longer than the octets present is refused and not read past.
+// The parse refuses a payload length larger than the octets present, and reads nothing past them.
 void test_initialize_refuses_a_short_payload(void)
 {
     uint8_t buf[64];
@@ -255,7 +268,7 @@ void test_async_initialize_pair(void)
 }
 
 // IVI-6.1 Table 3, Data / DataEnd rows: the MessageParameter is the MessageID and ControlCode bit 0
-// reports whether a Response Message Terminator was delivered. DataEND is type 7, Data type 6.
+// tells whether the message ends with a Response Message Terminator. DataEND is type 7, Data type 6.
 void test_data_and_data_end(void)
 {
     static const uint8_t SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
@@ -304,8 +317,8 @@ void test_message_id_increments_by_two_and_wraps(void)
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFEFEu, PROTOCORE_HISLIP_MESSAGE_ID_INIT - 2u);
 }
 
-// Builders refuse and not truncating: one octet short of the exact need reports 0. A truncated
-// header is exactly the out-of-sync condition the prologue is meant to catch.
+// Builders refuse, and write no part of a message: one octet short of the need reports 0. A short
+// header puts the stream out of sync, and the prologue is there to catch that.
 void test_builders_refuse_a_short_buffer(void)
 {
     static const uint8_t P[] = {1, 2, 3, 4};
@@ -325,9 +338,9 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_async_initialize_response(buf, 15, 0, 0));
 }
 
-// Sec 2.3 note: "The message type is copied through even if beyond 38" is the codec's forward-
-// compatibility contract - Table 4 reserves 39-127 and 128-255 for vendor use. Thus a parser must
-// hand an unknown type up and not dropping the message.
+// Sec 2.3 note: the codec passes a message type above 38 through unchanged. That is its contract
+// with later versions. Table 4 keeps 39-127 and 128-255 for vendor use. Thus a parser must give an
+// unknown type up, and must not drop the message.
 void test_unknown_message_type_is_carried_through(void)
 {
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
