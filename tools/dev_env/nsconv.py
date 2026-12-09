@@ -71,31 +71,6 @@ def split_args(txt):
     return out
 
 
-def has_statement_separator(txt):
-    """True when txt holds a ';' that is real syntax and not text inside a literal.
-
-    An HTML entity in a string ("a&lt;b") carries a ';' that is not a statement separator. Thus this steps over
-    literals, and does not search the raw text.
-    """
-    i = 0
-    while i < len(txt):
-        c = txt[i]
-        if c in "\"'":
-            i = _skip_literal(txt, i)
-            continue
-        if c == ";":
-            return True
-        i += 1
-    return False
-
-
-def _prev_significant(s, i):
-    """Walk back from i over whitespace and literals; returns the index of the previous char."""
-    while i > 0 and s[i - 1] in " \t\r\n":
-        i -= 1
-    return i
-
-
 def _brace_is_compound_literal(s, brace, mask):
     """True when s[brace] == '{' opens a compound literal and not a block.
 
@@ -200,9 +175,6 @@ def statement_start(s, pos, mask=None):
     return i
 
 
-LOOP = re.compile(r"\b(while|for)\s*\($")
-
-
 def after_short_circuit(s, pos, mask=None):
     """True when the call at pos sits to the right of an `&&`, `||`, `?` or `:` in the same statement.
 
@@ -293,13 +265,11 @@ def in_repeating_macro(s, pos, mask=None):
 
 
 def in_loop_condition(s, pos, mask=None):
-    """True when the call at pos is inside the control expression of a while/for."""
-    st = statement_start(s, pos, mask)
-    head = s[st:pos]
-    if re.match(r"\s*(while|for)\s*\(", head):
-        return True
-    # `do { ... } while (f(x));` - the statement starts at the 'while'
-    return bool(re.match(r"\s*while\s*\(", head))
+    """True when the call at pos is inside the control expression of a while/for.
+
+    In `do { ... } while (f(x));` the statement starts at the `while`. Thus one test covers it too.
+    """
+    return bool(re.match(r"\s*(while|for)\s*\(", s[statement_start(s, pos, mask) : pos]))
 
 
 def unbraced_body_head(s, st, mask=None):
@@ -424,10 +394,6 @@ def _open_paren(s, close, mask):
 
 def line_start(s, pos):
     return s.rfind("\n", 0, pos) + 1
-
-
-def indent_of(s, pos):
-    return re.match(r"[ \t]*", s[line_start(s, pos) :]).group(0)
 
 
 def calls_in_statement(s, pos, pattern, mask=None):

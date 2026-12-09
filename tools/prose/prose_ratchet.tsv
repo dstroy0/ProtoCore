@@ -1432,7 +1432,6 @@ tools/dev_env/gen_x509_fixture.sh	8
 tools/dev_env/listener_queue/run.sh	1
 tools/dev_env/move_code.py	8
 tools/dev_env/nodeset.py	5
-tools/dev_env/nsconv_test.py	17
 tools/dev_env/nsmap.py	12
 tools/dev_env/opcua_conform.py	24
 tools/dev_env/pimpl_bench/README.md	4
