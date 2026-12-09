@@ -3,14 +3,14 @@
 //
 // Host tests for the RFC 1951 code tables (network_drivers/presentation/codec/deflate/rfc1951.h).
 //
-// test_length_table_matches_rfc and test_distance_table_matches_rfc are the load-bearing cases:
-// RFC 1951 sec 3.2.5 prints the base length and extra-bit count for every length code 257..285 and
-// every distance code 0..29, and the arrays below are transcribed from that printed table rather
-// than from the implementation. Thus the tables are grounded in the standard and not in themselves.
-// One wrong entry silently shifts every back-reference a compressor emits.
+// The main cases are test_length_table_matches_rfc and test_distance_table_matches_rfc. RFC 1951 sec
+// 3.2.5 prints the base length and the count of extra bits for each length code 257..285. It does
+// the same for each distance code 0..29. The arrays below come from that printed table, and not from
+// the implementation. Thus the standard is the source of the tables. One wrong entry shifts each
+// back-reference of a compressor, with no error.
 //
-// The fixed-Huffman construction is checked against the sec 3.2.6 code lengths and against the four
-// boundary codes that section prints in full.
+// The cases test the fixed-Huffman construction against the code lengths of sec 3.2.6. They also
+// test it against the four boundary codes that the section prints in full.
 
 #include "bitorum_introitus_exitus/bitorum_introitus_exitus.h"
 #include "memoria_operor/memoria_operor.h"
@@ -42,7 +42,7 @@ void tearDown(void)
 
 static uint8_t rfc1951_work[16]; // the borrow an entry takes; Rfc1951 never reads it
 
-// Thin wrappers so a case reads as the operation it is checking and not four assignments.
+// Thin wrappers. Thus a case reads as the operation that it tests, and not as four assignments.
 static void build_fixed(uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
 {
     Rfc1951V.build_fixed_args.ll_code = ll_code;
@@ -100,9 +100,9 @@ void test_distance_table_matches_rfc(void)
     }
 }
 
-// The printed ranges tile the number line without a gap or an overlap: each code's base is the
-// previous base plus 2^(previous extra bits), which is what makes a (base, extra) pair name a whole
-// span. Code 285 breaks the run by design, being the single length 258.
+// The printed ranges cover the number line without a gap or an overlap. The base of each code is the
+// previous base plus 2^(previous extra bits). Thus a (base, extra) pair names a whole span. Code 285
+// breaks the run by design, because it is the single length 258.
 void test_length_spans_are_contiguous(void)
 {
     for (int i = 0; i < 27; i++)
@@ -125,8 +125,8 @@ void test_distance_spans_are_contiguous(void)
     TEST_ASSERT_EQUAL_INT32(32768, Rfc1951V.dist_base[29] + (1 << Rfc1951V.dist_extra[29]) - 1);
 }
 
-// One namespace holds all four tables, which is what lets the encoder and the decoder read the same
-// table and not two copies that can drift. Four distinct arrays, every one of them bound.
+// One namespace holds all four tables. Thus the encoder and the decoder read the same table, and not
+// two copies that can differ. The case expects four different arrays, each of them bound.
 void test_namespace_holds_all_four_tables(void)
 {
     TEST_ASSERT_NOT_NULL(Rfc1951V.len_base);
@@ -172,8 +172,8 @@ void test_build_fixed_lengths_match_rfc(void)
 
 // sec 3.2.6 prints the codes at each range boundary: 0 is 00110000, 143 is 10111111, 144 is
 // 110010000, 255 is 111111111, 256 is 0000000, 279 is 0010111, 280 is 11000000 and 287 is 11000111.
-// They are stored bit-reversed because sec 3.1.1 puts a Huffman code on the wire starting from its
-// most significant bit while the bit writer packs LSB-first.
+// The table keeps them with the bits reversed. Sec 3.1.1 puts a Huffman code on the wire from its
+// most significant bit, and the bit writer packs LSB-first.
 void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
 {
     uint16_t ll_code[288];
@@ -203,7 +203,8 @@ void test_build_fixed_codes_are_the_rfc_codes_reversed(void)
     }
 }
 
-// Reversing the same width twice is the identity. Thus a code written out and read back is the code.
+// Two reversals of the same width give the input. Thus a code that goes out and comes back is the
+// same code.
 void test_reverse_bits_is_its_own_inverse(void)
 {
     TEST_ASSERT_EQUAL_UINT16(0x0C, rev(0x30, 8)); // 00110000 -> 00001100
@@ -217,9 +218,13 @@ void test_reverse_bits_is_its_own_inverse(void)
 }
 
 // One literal through the fixed code, straight onto the wire. 'A' is 65. Thus sec 3.2.6 gives it the
-// 8-bit code 00110000 + 65 = 01110001, and sec 3.1.1 puts those bits out MSB-first while the writer
-// packs LSB-first: bit0 = 0, bit1 = 1, bit2 = 1, bit3 = 1, bit4 = 0, bit5 = 0, bit6 = 0, bit7 = 1,
-// which is the octet 10001110 = 0x8E.
+// 8-bit code 00110000 + 65 = 01110001. Sec 3.1.1 puts those bits out MSB-first, and the writer packs
+// LSB-first:
+//
+// ```
+//   bit0 = 0, bit1 = 1, bit2 = 1, bit3 = 1, bit4 = 0, bit5 = 0, bit6 = 0, bit7 = 1
+//   octet 10001110 = 0x8E
+// ```
 void test_emit_literal_puts_the_code_on_the_wire(void)
 {
     uint16_t ll_code[288];
@@ -266,7 +271,7 @@ void test_emit_match_selects_the_code_for_the_span(void)
 }
 
 // The longest match, sec 3.2.5's code 285: length 258 carries no extra bits. Thus a length-258 match
-// costs exactly the 8-bit code 11000001 plus the distance code and nothing more. Written LSB-first
+// costs exactly the 8-bit code 11000001 and the distance code. Written LSB-first
 // that is 10000011 = 0x83 for the first octet.
 void test_emit_match_uses_the_single_length_code_for_258(void)
 {
@@ -318,6 +323,28 @@ void test_emit_match_writes_the_offset_in_the_extra_bits(void)
     TEST_ASSERT_FALSE(w.overflow);
     // 7 bits of code 265, 1 extra bit, 5 bits of distance code 4, 1 extra bit = 14 bits, two octets.
     TEST_ASSERT_EQUAL_size_t(2, w.bytes_written);
+}
+
+// The largest distance, 32768, is in the last code, 29. The table search stops at the end of the table and not past
+// it. Sec 3.2.5 gives code 29 a base of 24577 and 13 extra bits.
+void test_emit_match_at_the_largest_distance_uses_the_last_code(void)
+{
+    uint16_t ll_code[288];
+    uint8_t ll_len[288];
+    uint16_t d_code[30];
+    uint8_t d_len[30];
+    build_fixed(ll_code, ll_len, d_code, d_len);
+
+    uint8_t out[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof(out)));
+    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+
+    emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 32768);
+    EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
+
+    TEST_ASSERT_FALSE(w.overflow);
+    // 7 bits of code 257, 5 bits of distance code 29 and 13 extra bits = 25 bits, four octets.
+    TEST_ASSERT_EQUAL_size_t(4, w.bytes_written);
 }
 
 // A writer whose buffer is already full latches overflow instead of writing past it.

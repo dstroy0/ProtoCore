@@ -72,14 +72,10 @@ uint8_t *protocore_southbound_span(void)
 
 // The registered driver of that name, or null.
 //
-// Only the first && arm's false side is structurally unreachable: store->drivers[i] can never be
-// null for i < count, because add() only ever stores a drv already proven non-null (its own !drv
-// check) in the same statement that increments count, and clear() resets the whole array and count
-// together - no public-API path leaves a live index holding a null pointer. The second arm
-// (drivers[i]->name) is NOT similarly guaranteed: the registry stores a *borrowed* pointer. Thus a
-// caller can null out a registered driver's name field after registration (see
-// test_find_skips_driver_mutated_name_null) - that guard is live, tested defensive code, not dead
-// code; the exclusion below covers only the first arm's genuinely dead branch.
+// add() stores only a driver that is not null, and it increments count in the same statement.
+// clear() resets the array and count together. Thus drivers[i] is never null below count. The name
+// of a driver can become null after add(), because the registry borrows the driver. Thus the lookup
+// tests the name (test_find_skips_driver_mutated_name_null).
 static const SouthboundDriver *lookup(const struct SouthboundStorage *store, const char *name)
 {
     if (!name)
@@ -88,9 +84,8 @@ static const SouthboundDriver *lookup(const struct SouthboundStorage *store, con
     }
     for (size_t i = 0; i < store->count; i++)
     {
-        if (store->drivers[i] && store->drivers[i]->name &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->drivers[i]->name, .other = name, .cap = MAX_KEY_LEN,
-                       .ci = EMBED_FALSE))
+        if (store->drivers[i]->name && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->drivers[i]->name,
+                                                  .other = name, .cap = MAX_KEY_LEN, .ci = EMBED_FALSE))
         {
             return store->drivers[i];
         }

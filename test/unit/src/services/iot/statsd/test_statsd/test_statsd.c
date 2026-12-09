@@ -275,6 +275,20 @@ void test_emit_global_tags()
     TEST_ASSERT_EQUAL_STRING("x:1|c|#env:prod,region:us", captured());
 }
 
+// An empty tag list is the same as no tag list. Thus a line carries no tag section.
+void test_empty_global_tags_add_nothing()
+{
+    StatsdV.server.addr = "192.0.2.10";
+    StatsdV.server.port = 8125;
+    StatsdV.tags.global = "";
+    Statsd.init(protocore_statsd_span());
+    StatsdV.metric.name = "x";
+    StatsdV.value.i64 = 1;
+    StatsdV.metric.rate = 1.0f;
+    Statsd.count(protocore_statsd_span());
+    TEST_ASSERT_EQUAL_STRING("x:1|c", captured());
+}
+
 void test_emit_noop_until_begin()
 {
     StatsdV.server.addr = NULL;

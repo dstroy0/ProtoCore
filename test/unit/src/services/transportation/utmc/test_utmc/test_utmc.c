@@ -3,14 +3,14 @@
 //
 // Host tests for the UTMC common-database codec (services/transportation/utmc/utmc.h).
 //
-// The UTMC technical specifications are UK DfT documents and are not obtainable here. Thus the two
-// document shapes are asserted as the module documents them, not against a spec clause.
+// The UTMC technical specifications are UK DfT documents, and this tree does not have them. Thus the
+// cases test the two document shapes as the module documents them, and cite no spec clause.
 //
-// The load-bearing case is test_attribute_values_use_the_xml_predefined_entities, and that one IS
-// standard-anchored: XML 1.0 sec 4.6 defines exactly five predefined entities, and sec 2.4 requires
-// `&` and `<` to be escaped everywhere while `"` must be escaped inside a double-quoted attribute
-// value and `'` need not be. A detector id or a sign message carrying an ampersand would otherwise
-// produce a document no XML parser will accept, which is the whole reason the escaper exists.
+// The main case is test_attribute_values_use_the_xml_predefined_entities, and a standard IS its
+// anchor. XML 1.0 sec 4.6 defines exactly five predefined entities. Sec 2.4 requires an escape for
+// `&` and `<` in all places. It requires an escape for `"` inside an attribute value between double
+// quotes, and not for `'`. Without the escape, a detector id or a sign message with an ampersand
+// gives a document that no XML parser accepts. The escaper is there to stop that.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -66,7 +66,7 @@ void test_attribute_values_use_the_xml_predefined_entities(void)
     TEST_ASSERT_EQUAL_STRING(WANT_R, out);
 }
 
-// Each quality flag renders as its own decimal. Thus a suspect reading cannot be read as a good one.
+// Each quality flag renders as its own decimal. Thus a suspect reading never looks like a good one.
 void test_quality_flag_renders_as_a_decimal(void)
 {
     char out[256];
@@ -103,7 +103,7 @@ void test_request_round_trip(void)
 }
 
 // The parser copies the raw attribute text and stops at the closing quote. It does not unescape. Thus
-// an id that needed escaping comes back in its escaped form - the caller's XML layer owns that.
+// an id with an escape comes back in its escaped form. The XML layer of the caller owns the unescape.
 void test_parse_returns_the_raw_attribute_text(void)
 {
     static const char DOC[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"a&amp;b\"/></UTMCRequest>";
@@ -113,7 +113,7 @@ void test_parse_returns_the_raw_attribute_text(void)
     TEST_ASSERT_EQUAL_STRING("a&amp;b", id);
 }
 
-// An empty attribute is a legal find of length zero, not a failure.
+// An empty attribute is a legal find of length zero, and the parse does not fail.
 void test_parse_accepts_an_empty_id(void)
 {
     static const char DOC[] = "<UTMCRequest><object id=\"\"/></UTMCRequest>";
@@ -141,8 +141,8 @@ void test_parse_refuses_malformed_documents(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, id, 0));
 }
 
-// An id longer than the caller's buffer is refused whole: half an object name addresses a different
-// object.
+// The parse refuses an id longer than the buffer of the caller, and copies none of it. Half an object
+// name names a different object.
 void test_parse_refuses_an_oversized_id(void)
 {
     static const char DOC[] = "<UTMCRequest><object id=\"D1234\"/></UTMCRequest>";
@@ -168,6 +168,7 @@ void test_build_overflow_is_refused_whole(void)
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 16));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 0));
 }
 
 // A null id renders as an empty attribute and not as a crash or the text "(null)".

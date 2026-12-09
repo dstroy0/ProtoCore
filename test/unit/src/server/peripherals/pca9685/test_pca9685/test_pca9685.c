@@ -342,6 +342,23 @@ void test_rev4_begin_leaves_the_part_at_the_frequency_it_was_given(void)
     TEST_ASSERT_EQUAL_HEX8(0x04u, s_part.reg[0x01u]);                    // MODE2 OUTDRV
 }
 
+// An address of 0 and a frequency of 0 take the defaults. Thus the prescale is the prescale of the default frequency.
+void test_begin_with_zero_arguments_takes_the_defaults(void)
+{
+    Pca9685V.begin_args.addr = (uint8_t)PROTOCORE_PCA9685_I2C_ADDR;
+    Pca9685V.begin_args.freq_hz = (uint32_t)PROTOCORE_PCA9685_FREQ;
+    Pca9685.begin(protocore_pca9685_span());
+    TEST_ASSERT_TRUE(Pca9685V.ok);
+    const uint8_t want = s_part.reg[0xFEu];
+
+    s_part.reg[0xFEu] = 0u;
+    Pca9685V.begin_args.addr = 0u;
+    Pca9685V.begin_args.freq_hz = 0u;
+    Pca9685.begin(protocore_pca9685_span());
+    TEST_ASSERT_TRUE(Pca9685V.ok);
+    TEST_ASSERT_EQUAL_HEX8(want, s_part.reg[0xFEu]);
+}
+
 // The own 200 Hz example of the datasheet, end to end. Eq 2 gives prescale 30, which is also the reset value of
 // PRE_SCALE. Thus the part ends where it started.
 //

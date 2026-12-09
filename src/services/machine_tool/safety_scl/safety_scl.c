@@ -6,9 +6,8 @@
  * @brief IEC 61784-3 black-channel SCL shared primitives - implementation. See safety_scl.h.
  *
  * The whole module is one small state machine, and every transition out of RUNNING is one-way. The
- * elapsed-time test is an unsigned difference (`now - stamp >= limit`), which is what makes the
- * watchdog wrap-safe: at a millis() rollover the subtraction wraps with it and still yields the true
- * interval.
+ * elapsed-time test is an unsigned difference (`now - stamp >= limit`). Thus the watchdog is safe at a
+ * wrap. At a millis() rollover the subtraction wraps with it, and still gives the true interval.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -19,17 +18,12 @@
 
 EMBED_BEGIN_DECLS
 
-// Latch the first fault: once fail-safe, later failures do not overwrite the diagnostically
-// interesting one that actually broke the connection.
+// Latch the first fault. Both callers, protocore_scl_on_frame and protocore_scl_poll, return before this call when
+// the state is FAILSAFE. Thus a later failure never writes over the fault that broke the connection.
 static void trip(SclConn *c, SclFault why)
 {
-    // Both callers (protocore_scl_on_frame, protocore_scl_poll) already early-return when state == FAILSAFE. Thus
-    // trip() is never entered in that state; the guard latches the first fault as belt-and-suspenders.
-    if (c->state != SCL_STATE_FAILSAFE)
-    {
-        c->state = SCL_STATE_FAILSAFE;
-        c->fault = why;
-    }
+    c->state = SCL_STATE_FAILSAFE;
+    c->fault = why;
 }
 
 static uint32_t wrap(uint32_t v, uint32_t mod)
@@ -65,8 +59,8 @@ embed_bool protocore_scl_on_frame(SclConn *c, embed_bool signature_ok, uint32_t 
         return EMBED_FALSE;
     }
 
-    // Corruption is checked first: a frame whose signature failed cannot be trusted to carry a
-    // meaningful counter either. Thus reporting SIGNATURE is the honest diagnosis.
+    // The signature test comes first. A frame with a failed signature cannot carry a counter that we
+    // can trust. Thus SIGNATURE is the correct fault.
     if (!signature_ok)
     {
         c->rejected++;
@@ -97,8 +91,8 @@ embed_bool protocore_scl_poll(SclConn *c, uint32_t now)
     {
         return EMBED_FALSE;
     }
-    // Only a connection that has actually run can time out; one still in INIT is starting up, not
-    // silent. A zero watchdog disables the check entirely.
+    // Only a connection in RUNNING can time out. A connection in INIT has not started, and is not
+    // silent. A zero watchdog disables the check.
     if (c->state == SCL_STATE_RUNNING && c->watchdog_ms && (now - c->last_ok_ms) >= c->watchdog_ms)
     {
         trip(c, SCL_FAULT_TIMEOUT);
@@ -117,8 +111,8 @@ void protocore_scl_reset(SclConn *c, uint32_t first_counter, uint32_t now)
     c->fault = SCL_FAULT_PROTOCORE_NONE;
     c->expected = wrap(first_counter, c->counter_mod);
     c->last_ok_ms = now;
-    // accepted / rejected deliberately preserved: they tally the whole session, not one connection
-    // attempt. Thus a flapping link is visible and not reset away.
+    // The reset keeps accepted and rejected. They count the whole session, and not one connection
+    // attempt. Thus a link that fails again and again stays visible.
 }
 
 embed_bool protocore_scl_ok(const SclConn *c)
@@ -128,7 +122,7 @@ embed_bool protocore_scl_ok(const SclConn *c)
 
 SclState protocore_scl_state(const SclConn *c)
 {
-    return c ? c->state : SCL_STATE_FAILSAFE; // a missing connection is not a usable one
+    return c ? c->state : SCL_STATE_FAILSAFE; // no connection is not a usable connection
 }
 
 SclFault protocore_scl_fault(const SclConn *c)
@@ -138,7 +132,7 @@ SclFault protocore_scl_fault(const SclConn *c)
 
 uint32_t protocore_scl_next_counter(uint32_t counter, uint32_t counter_mod)
 {
-    uint32_t n = counter + 1u; // wraps naturally at 2^32 when no modulus is set
+    uint32_t n = counter + 1u; // wraps at 2^32 when the connection has no modulus
     return counter_mod ? (n % counter_mod) : n;
 }
 

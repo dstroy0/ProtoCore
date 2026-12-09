@@ -310,7 +310,6 @@ src/server/net/iface_bridge/iface_bridge/iface_bridge.h	7
 src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.c	19
 src/server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.h	7
 src/server/net/netadapt/netadapt.h	6
-src/server/net/relay/relay/relay.c	11
 src/server/net/relay/relay_listener/relay_listener.c	23
 src/server/net/relay/relay_listener/relay_listener.h	9
 src/server/net/sockpool/sockpool.c	5
@@ -532,7 +531,6 @@ src/services/machine_tool/lsv2/lsv2.h	16
 src/services/machine_tool/mtconnect/mtconnect.c	26
 src/services/machine_tool/mtconnect/mtconnect.h	16
 src/services/machine_tool/packml/packml.c	10
-src/services/machine_tool/safety_scl/safety_scl.c	13
 src/services/net/flow_export/flow_export.c	5
 src/services/net/flow_export/flow_export.h	7
 src/services/net/http_client/http_client.h	11
@@ -548,7 +546,6 @@ src/services/net/snmp/snmp_v3/snmp_v3.c	28
 src/services/net/snmp/snmp_v3/snmp_v3.h	13
 src/services/net/syslog/syslog.c	13
 src/services/net/syslog/syslog.h	6
-src/services/net/webhook/webhook.c	8
 src/services/net/webhook/webhook.h	13
 src/services/net/ws_client/ws_client.c	25
 src/services/net/ws_client/ws_client.h	13
@@ -567,7 +564,6 @@ src/services/radio/lora/lora.h	7
 src/services/radio/nrf24/nrf24.c	2
 src/services/radio/nrf24/nrf24.h	7
 src/services/radio/radio_sniff/radio_sniff.h	7
-src/services/radio/sigfox/sigfox.c	1
 src/services/radio/sigfox/sigfox.h	5
 src/services/radio/thread/thread.h	8
 src/services/radio/wifi_sniffer/wifi_sniffer.c	5
@@ -585,7 +581,6 @@ src/services/security/oauth2/oauth2.h	10
 src/services/security/oidc/oidc.h	17
 src/services/southbound/sb_modbus/sb_modbus.c	2
 src/services/southbound/sb_modbus/sb_modbus.h	6
-src/services/southbound/southbound/southbound.c	3
 src/services/southbound/southbound/southbound.h	10
 src/services/storage/dbm/dbm.c	9
 src/services/storage/dbm/dbm.h	21
@@ -1223,7 +1218,6 @@ test/unit/src/network_drivers/physical/test_radio_power/test_radio_power.c	16
 test/unit/src/network_drivers/presentation/codec/base64/test_base64/test_base64.c	18
 test/unit/src/network_drivers/presentation/codec/cbor/test_cbor/test_cbor.c	25
 test/unit/src/network_drivers/presentation/codec/deflate/test_deflate/test_deflate.c	25
-test/unit/src/network_drivers/presentation/codec/deflate/test_rfc1951/test_rfc1951.c	21
 test/unit/src/network_drivers/presentation/codec/inflate/test_inflate/test_inflate.c	23
 test/unit/src/network_drivers/presentation/codec/json/test_json/test_json.c	20
 test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_multipart.c	1
@@ -1315,7 +1309,6 @@ test/unit/src/services/fieldbus/iolink/test_iolink/test_iolink.c	21
 test/unit/src/services/fieldbus/j1939/test_j1939/test_j1939.c	27
 test/unit/src/services/fieldbus/mbplus/test_mbplus/test_mbplus.c	11
 test/unit/src/services/fieldbus/mbus/test_mbus/test_mbus.c	20
-test/unit/src/services/fieldbus/melsec/test_melsec/test_melsec.c	21
 test/unit/src/services/fieldbus/powerlink/test_powerlink/test_powerlink.c	16
 test/unit/src/services/fieldbus/profinet/test_profinet/test_profinet.c	15
 test/unit/src/services/fieldbus/rawl2/test_rawl2/test_rawl2.c	14
@@ -1346,7 +1339,6 @@ test/unit/src/services/net/snmp/test_snmp_trap/test_snmp_trap.c	20
 test/unit/src/services/net/webhook/test_webhook/test_webhook.c	18
 test/unit/src/services/net/ws_client/test_ws_client/test_ws_client.c	20
 test/unit/src/services/radio/ble_gatt/test_ble_gatt/test_ble_gatt.c	17
-test/unit/src/services/radio/enocean/test_enocean/test_enocean.c	20
 test/unit/src/services/radio/espnow/test_espnow/test_espnow.c	19
 test/unit/src/services/radio/radio_sniff/test_radio_sniff/test_radio_sniff.c	15
 test/unit/src/services/radio/sigfox/test_sigfox/test_sigfox.c	13
@@ -1367,8 +1359,6 @@ test/unit/src/services/timing_position/nmea2000/test_nmea2000/test_nmea2000.c	22
 test/unit/src/services/timing_position/ubx/test_ubx/test_ubx.c	19
 test/unit/src/services/transportation/nema_ts2/test_nema_ts2/test_nema_ts2.c	10
 test/unit/src/services/transportation/ntcip/test_ntcip/test_ntcip.c	12
-test/unit/src/services/transportation/ocit/test_ocit/test_ocit.c	11
-test/unit/src/services/transportation/utmc/test_utmc/test_utmc.c	16
 test/unit/src/services/transportation/wave/test_wave/test_wave.c	18
 test/unit/src/shared/crc/test_crc/test_crc.c	21
 test/unit/src/shared/hex/test_hex/test_hex.c	12
