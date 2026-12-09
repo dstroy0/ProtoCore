@@ -968,3 +968,16 @@ void test_a_missing_table_is_walked_zero_times(void)
     GpioMapV.args.count = 3;
     GpioMap.sample(gpio_map_work);
 }
+
+// A build without the route installer has no HTTP surface. Thus begin installs nothing and changes no operand.
+// MinGW does not resolve a reference to a definition that is only weak. Thus the case runs only off Windows.
+void test_begin_without_the_route_installer_changes_nothing(void)
+{
+#if !defined(_WIN32)
+    GpioMapV.args.pin = 7u;
+    GpioMap.begin(gpio_map_work);
+    TEST_ASSERT_EQUAL_UINT8(7u, GpioMapV.args.pin);
+#else
+    TEST_IGNORE_MESSAGE("MinGW does not resolve a reference to a definition that is only weak");
+#endif
+}

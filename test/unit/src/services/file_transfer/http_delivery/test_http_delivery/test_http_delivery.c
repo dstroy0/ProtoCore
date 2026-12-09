@@ -549,3 +549,20 @@ void test_manifest_refuses_bad_arguments(void)
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"\",\"precache\":[\"/a\"]}", out);
 }
+
+// A build without the route installer has no HTTP surface. Thus the installer answers no and registers nothing.
+// MinGW does not resolve a reference to a definition that is only weak. Thus the case runs only off Windows.
+void test_serve_without_the_route_installer_registers_nothing(void)
+{
+#if !defined(_WIN32)
+    static const char *const PATHS[] = {"/a"};
+    HttpDeliveryV.serve_sw_args.paths = PATHS;
+    HttpDeliveryV.serve_sw_args.n = 1u;
+    HttpDeliveryV.serve_sw_args.version = "v1";
+    HttpDeliveryV.ok = EMBED_TRUE;
+    HttpDelivery.serve_sw(http_delivery_work);
+    TEST_ASSERT_FALSE(HttpDeliveryV.ok);
+#else
+    TEST_IGNORE_MESSAGE("MinGW does not resolve a reference to a definition that is only weak");
+#endif
+}
