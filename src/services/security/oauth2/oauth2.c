@@ -65,7 +65,7 @@ typedef struct
 static Oauth2OwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OAUTH2_BORROW));
+PROTOCORE_POOL_STORAGE(oauth2_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_OAUTH2_BORROW));
 LocusCarcerum(oauth2_span_site, MMGR_MAXIMUM_SECURITY(oauth2_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -90,7 +90,7 @@ static embed_bool unreserved(char c)
 
 // Append one form value: an unreserved octet passes, every other one becomes "%" HEXDIG HEXDIG in
 // the uppercase digits RFC 3986 sec 2.1 asks a producer for.
-static size_t put_form_value(uint8_t *work, char *out, size_t cap, size_t at, const char *s)
+static size_t put_form_value(const uint8_t *work, char *out, size_t cap, size_t at, const char *s)
 {
     for (; *s; s++)
     {
@@ -113,7 +113,7 @@ static size_t put_form_value(uint8_t *work, char *out, size_t cap, size_t at, co
 }
 
 // Append "&<name>=<encoded value>": one more parameter of the form body.
-static size_t put_param(uint8_t *work, char *out, size_t cap, size_t at, const char *name, const char *value)
+static size_t put_param(const uint8_t *work, char *out, size_t cap, size_t at, const char *name, const char *value)
 {
     at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = '&');
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = name);
@@ -124,7 +124,7 @@ static size_t put_param(uint8_t *work, char *out, size_t cap, size_t at, const c
 // RFC 6749 sec 4.1.3: grant_type=authorization_code, code, redirect_uri, client_id, the sec 2.3.1
 // client password where the client authenticates, and the RFC 7636 sec 4.5 code_verifier where it
 // does not. i32 takes the encoded length, or 0 when the body did not fit.
-void protocore_oauth2_build_code_request(uint8_t *work)
+void protocore_oauth2_build_code_request(const uint8_t *work)
 {
     (void)work;
     Oauth2V.i32 = 0;
@@ -154,7 +154,7 @@ void protocore_oauth2_build_code_request(uint8_t *work)
 
 // RFC 6749 sec 6: grant_type=refresh_token, refresh_token, client_id, and the sec 2.3.1 client
 // password where the client authenticates. i32 takes the encoded length, or 0 when it did not fit.
-void protocore_oauth2_build_refresh_request(uint8_t *work)
+void protocore_oauth2_build_refresh_request(const uint8_t *work)
 {
     (void)work;
     Oauth2V.i32 = 0;

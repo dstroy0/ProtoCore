@@ -13,13 +13,12 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Status:** FIXED 2026-08-11. A read of `protocore_ssh_conn_accept` against the `begin()` of `ssh_client.c` found it,
   during a trace of the owner of an entry.
 - **What happens:** `protocore_ssh_conn_accept` (`ssh_conn.c:363`) allocates by a scan of `s_sshc.conn_for_ssh[]` from 0
-  for the first entry equal to `0xFF`. Then it calls `ssh_transport_init(j)`, whose first act is `mem.set(s, 0,
-  sizeof(*s))`. The client takes `SSH_CLI_SLOT 0` in `begin()`, and gets to its remote server through `Tcp.client`. Thus
+  for the first entry equal to `0xFF`. Then it calls `ssh_transport_init(j)`, whose first act is `mem.set(s,0,sizeof(*s))`. The client takes `SSH_CLI_SLOT 0` in `begin()`, and gets to its remote server through `Tcp.client`. Thus
   nothing ever writes `conn_for_ssh[0]`, and the entry reads as free for the whole life of the tunnel.
 - **Consequence:** take a build with both `PROTOCORE_ENABLE_SSH` and `PROTOCORE_ENABLE_SSH_CLIENT`. The first inbound
   SSH connection takes entry 0, and sets the session of the live tunnel to zero. That removes its keys, its phase and
-  its V_C / V_S / I_C / I_S. Twelve ESP board profiles carry `MAX_SSH_CONNS` under the comment `SSH server + reverse-SSH
-  client`. Thus the tree expects both roles in one image.
+  its V_C / V_S / I_C / I_S. Twelve ESP board profiles carry `MAX_SSH_CONNS` under a comment that names an SSH server
+  and a reverse SSH client. Thus the tree expects both roles in one image.
 - **Not measured:** no one built or ran a binary with both roles and a live inbound accept. This comes from the source.
   `native_ssh_client` sets both flags, but starts no listener. Thus no test of the matrix drives an accept against a
   claimed entry.
@@ -54,7 +53,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   the server: I_C is what a real client sends, and I_S is our own. The client role turns it around: I_C is ours, and I_S
   comes from the remote server, but the positions stay fixed at compile time. `ssh_kexinit_parse`
   (`ssh_transport.c:726-735`) picks `peer_cap = PROTOCORE_SSH_KEXINIT_S_MAX` when `as_client`, then `if (len > peer_cap)
-  return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes, and refuses a longer one. Our own
+return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes, and refuses a longer one. Our own
   704-byte list sits in a 2048-byte buffer.
 - **Consequence:** `PROTOCORE_ENABLE_SSH_CLIENT` fails key exchange against each remote server whose KEXINIT is larger
   than 704 bytes. By the two comments above, a current OpenSSH sends such a KEXINIT.
@@ -315,7 +314,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   emit sends `CHANNEL_EOF` + `CHANNEL_CLOSE` at `ssh_server.c:356-360`. There, the peer also does not
   get the second packet, and it holds a half-open channel.
 - **Why the suite passes:** `test_ssh_server.c:186-190` asserts exactly this, and it passes: `emt_n == 2`, `emt_type[0]
-  == KEXDH_REPLY`, `emt_type[1] == NEWKEYS`. It puts its own callback in through `protocore_ssh_server_set_emit_cb`.
+== KEXDH_REPLY`, `emt_type[1] == NEWKEYS`. It puts its own callback in through `protocore_ssh_server_set_emit_cb`.
   Thus it proves that `protocore_ssh_server_dispatch` _calls_ emit two times, and it never runs `ssh_emit` or
   `ssh_pkt_emit`. The rule of one packet for each entry is on the other side of the interface that the test replaces. No
   native environment covers the real emit path.
@@ -547,7 +546,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
       discards the seal result.
     - `services/system/esp/esp.c:78,113` do the same.
 
-    The AEAD backends make it worse: `test/core_setup/hal/portable/portable_aes128gcm.c:209-213`
+    The AEAD backends make it worse: `ports/portable/portable_aes128gcm.c:209-213`
     writes through `storage` in each case. Thus a NULL arrives as a store, and not as a check.
 
 - **Root cause:** `mmgr/secure.h:99-105` states the contract. A request that does not fit returns
@@ -1580,7 +1579,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 - **Status:** FIXED. One definition in `buffer_sizing.h` is the sum of each `PROTOCORE_PLAINTEXT_WORK_*` term, and no board profile sets it. Before the fix: a comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
 - **Symptom:** the arena size is an `#ifndef` default in `protocore_config.h:6469` (8192). It is also a
-  default in all eleven `vendor/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
+  default in all eleven `ports/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
   c2/c61/h2/h21/s2 8192, c3/c5/c6/h4 10240, s3/s31 12288 and p4 16384.
 - **Root cause:** the scale axis is wrong. The features in the build set the requirement, and not the
   chip that runs them. A C2 with SSH and WebSocket takes exactly the same borrow as a P4 with SSH and
@@ -1619,7 +1618,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **How the fix holds the reply path open:** the code marks busy on the TX side only. Thus RX stays
   open, and the reply handler always runs. `resolve()` becomes one entry point that returns READY /
   BUSY / FAILED. `ntp_service.h` already states that shape: the call returns at once, and the first
-  time synchronization arrives later. The `ERR_INPROGRESS` of lwIP uses the same shape.
+  time synchronization arrives later.
 - **Scope of the change:** one contract change across `dns_resolver.{h,c}` (both arms),
   `tcp_client.c` (`protocore_client_open` waits on DNS and then on the connect),
   `edge_cache_proxy.c:163/211/229`, the AdsClient example, and `test_dns_resolver` / `test_client`.
@@ -1661,7 +1660,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   environment builds each file under `src/`. With no flags, each `PROTOCORE_ENABLE_*` takes its
   default. Thus SSH is on, and `ssh_conn.c` / `ssh_dh.c` / `ssh_packet.c` compile for real.
 - **Why the link fails:** the AEAD and bignum backend code that they call lives under
-  `test/core_setup/hal/portable`. That is outside `src/`, and thus in the default filter of no
+  `ports/portable`. That is outside `src/`, and thus in the default filter of no
   environment. This is in the same class as the `native_quic_server` entry below: an environment whose
   source set does not hold all that its sources call.
 - **Scope:** 25 of the 328 environments carry `"src": []` (`native_application`, `native_auth`,
@@ -1903,8 +1902,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   outside. SRC_LAW rule 11 does not permit `#undef`. Thus no arrangement in the header could recover.
 - **Scope:** each of the 310 native environments carried the flag. The whole `PROTOCORE_HOT` half of
   the tree had no test environment. `test/core_setup/*/mock/` exists to take the place of the silicon,
-  and no build compiled against it. For this reason, the `protocore_lwip_to_ip` bug above stayed in
-  the tree: the suite could not reach its arm.
+  and no build compiled against it.
 - **Fix:** remove `-DPROTOCORE_HOST=1` from `native_base`. It did nothing new, because no native build
   matches a vendor, and thus the else arm defines it anyway. Without it, the vendor axis is the only
   decision. A new `native_hot_base` extends the base with `-DPROTOCORE_HOT_FORCE`, and an environment
@@ -1913,39 +1911,6 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   its first 40 lines. Nothing in `test/mocks` or `test/support` reads it. The first environment on the
   new base (`native_udp_hot`) has `#error` on `!PROTOCORE_HOT`. Thus the fallback cannot come back with
   no signal.
-
----
-
-## protocore_lwip_to_ip reverses the octets on the mock arm
-
-- **Status:** FIXED (2026-08-05). The work to give UDP a wire layout on `protocore_ip` found it.
-- **Symptom:** `protocore_conn_remote_addr()` and the address of the accept callback both report
-  `5.0.0.10`, where the peer is `10.0.0.5`. This occurs on each build that selects
-  `PROTOCORE_VENDOR_MOCK` (`-DPROTOCORE_HOT_FORCE`). No host suite finds it, because the arm that is not
-  hot returns `PROTOCORE_IP_NONE` and never reaches the map.
-- **Root cause:** the two backend arms disagree on the value of `protocore_net_ip4_u32`. The
-  `ip4_addr_get_u32` of lwIP gives back the stored `u32_t`, whose **memory bytes** are the network
-  bytes. The mock (`test/mocks/protocore_net_host.h:730`) calculates a **numeric** value,
-  `bytes[0]<<24 | bytes[1]<<16 | bytes[2]<<8 | bytes[3]`. On a little-endian host, those bytes are in
-  the reverse order. `protocore_lwip_to_ip` (`src/network_drivers/transport/tcp.c:915`) takes the bytes
-  out with `(uint8_t)be, (uint8_t)(be >> 8), ...`. That is correct for lwIP on a little-endian target,
-  and backwards for the mock.
-- **Second defect in the same three lines:** that extraction itself depends on the byte order. The
-  value of lwIP is in network order in memory. Thus on a big-endian target, the first octet is the
-  high byte, and the same code reverses the order there too. The portable read is of the bytes of the
-  u32, and not of its value.
-- **Scope:** `protocore_net_ip4_u32` has two other call sites that compare or return the value as an
-  opaque word: `listener.c:486` (interface tags) and `tcp.c:890` (`protocore_conn_remote_ip`). Thus a
-  change of the mock to match lwIP moves those too, and that needs its own verification pass.
-- **Fix:** the mock returns the u32 that lwIP returns: the four bytes copied, and not calculated. The map moved out of
-  `tcp.c` into `network_drivers/transport/net_addr.c` as `NetAddr.to_ip()`. There, it reads the bytes of the word, and
-  does not shift its value. Thus it is correct for each byte order. TCP needed it on accept and in the get function of
-  each connection, and UDP needs it for each received datagram. Thus one owner sits beside both, and not inside either.
-- **Verified:** `10.0.0.5`, `192.168.4.1`, `224.0.0.251` and `255.254.253.252` go through
-  `NetAddr.to_ip()` and back out of `Ip.format()` with no change on the mock arm. A null source leaves
-  the output parameter at `PROTOCORE_IP_NONE`, and not at an old value. Still to run again:
-  `native_tcp`, each listener suite and `test_iface`. `test_iface` asserts on `protocore_ap_ip`, the
-  value that `listener.c` compares against.
 
 ---
 
@@ -2037,7 +2002,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   environments cannot see any of it. The search found these:
     - `namespace fs { class FS; }` and `fs::FS &` parameters in `server/core/exc_decoder.h` /
       `server/core/exc_coredump.c`;
-    - `namespace fs` and `fs::FS *` / `fs::File &` in `test/core_setup/hal/esp/esp_mnt_fs.{h,c}`;
+    - `namespace fs` and `fs::FS *` / `fs::File &` in `ports/esp/esp_mnt_fs.{h,c}`;
     - a whole `namespace protocore_wal_fs_detail` over `fs::File` in `services/storage/wal/wal_fs.h`.
 
     A target build of each of them is a hard C error.
@@ -2053,7 +2018,7 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
   into one that only looks safe. A `sync` entry in the function table touches each backend (RAM disk, the ESP
   adapter, the `lfs` mock). Thus the owner decides it, and it is not a mechanical fix.
 - **Also open:** `esp_mnt_fs.{h,c}` correctly names the `fs::FS` of Arduino, because the purpose of the
-  adapter is to wrap it. The fix is to compile `test/core_setup/hal/esp/` as C++, and the owner decides
+  adapter is to wrap it. The fix is to compile `ports/esp/` as C++, and the owner decides
   that. It needs the build rule and a change to `SYMBOLS.md` that records the exemption.
 
 ## A board profile's PROTOCORE_GPIO_OUT macro rewrote the protocore_gpio_dir enum member of the same name
@@ -2203,12 +2168,12 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **Root cause:** `enum class X : uint8_t` states the width in the declaration. A plain `typedef enum`
   has no such clause. A C `enum` with no attribute gets the type that the implementation selects, and
   that is `int` on each target here. Six declaration lines lost it: `ConnState`, `EvtType` and
-  `protocore_conn_reason` in `transport/tcp.h`, `protocore_ip_family` and `protocore_ip_scope` in
+  `protocore_conn_reason` in `transport/tcp.h`, `IpFamily` and `protocore_ip_scope` in
   `network/ip.h`, and `protocore_tcp_op` in `transport/tcp.c`.
 - **How the growth multiplies:** three of them are in stored fields, and not only passed, and thus each one
   multiplies. `TcpConn` holds `_Atomic ConnState state`, and `conn_pool` is `TcpConn[CONN_POOL_SLOTS]`.
   `TcpEvt` holds `EvtType type`, and each listener carries `_queue_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)]`.
-  `protocore_ip` holds `protocore_ip_family family`, and the code puts it in each stored address. Each
+  `protocore_ip` holds `IpFamily family`, and the code puts it in each stored address. Each
   instance goes from one byte to four, in each pool whose total the build must know before the flash
   step.
 - **Why no check found it:** no assert ever checked the width. It existed only in the declaration.

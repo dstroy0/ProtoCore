@@ -5,11 +5,11 @@
  * @file ssh_kexhash.h
  * @brief One key-exchange digest that dispatches SHA-256 or SHA-512 by the negotiated method.
  *
- * RFC 4253 sec 8 ties the exchange hash H (and the sec 7.2 key derivation) to the KEX method's hash:
- * the `-sha256` methods (curve25519-sha256, ecdh-sha2-nistp256, dh-group14-sha256,
- * mlkem768x25519-sha256) use SHA-256; `-sha512` methods (sntrup761x25519-sha512@openssh.com) use
- * SHA-512. Rather than fork every hash site, the exchange hash and the KDF run through this one
- * namespace. Thus adding a KEX with a different hash is a one-line change and not a new code path.
+ * RFC 4253 sec 8 ties the exchange hash H (and the sec 7.2 key derivation) to the hash of the KEX
+ * method. The `-sha256` methods (curve25519-sha256, ecdh-sha2-nistp256, dh-group14-sha256,
+ * mlkem768x25519-sha256) use SHA-256. The `-sha512` methods (sntrup761x25519-sha512@openssh.com)
+ * use SHA-512. The exchange hash and the KDF run through this one namespace, and no hash site has a
+ * fork. Thus a new KEX with a different hash is a one-line change, and not a new code path.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -25,8 +25,8 @@ EMBED_BEGIN_DECLS
 /** @brief Longest exchange hash / session_id the two KEX hashes produce (SHA-512). */
 #define SSH_KEXHASH_MAX_LEN 64
 
-// PROTOCORE_SSH_KEXHASH_BORROW - the bytes one digest runs out of - is stated in protocore_config.h,
-// which sums it into the secure arena. A caller takes them once and passes the pointer to every call.
+// PROTOCORE_SSH_KEXHASH_BORROW - the bytes one digest runs out of - has its value in
+// protocore_config.h, which adds it to the secure arena. A caller takes them once and passes the pointer to every call.
 
 /** @brief Which of the two KEX hashes the negotiated method binds a digest to. */
 typedef struct
@@ -50,9 +50,9 @@ typedef struct
 /**
  * @brief The SSH key-exchange digest (RFC 4253 sec 8), bound to the KEX method's hash.
  *
- * A caller sets the members a call takes, invokes it through ::SshKexHash with the bytes it runs out
- * of, and reads the outcome off the same handle. This module alone sets the layout of those bytes, and this file never
- * names it.
+ * A caller sets the members that a call takes, and calls it through ::SshKexHash with the bytes that
+ * it runs out of. The caller then reads the outcome off the same handle. This module alone sets the layout of those
+ * bytes, and this file never names it.
  *
  * @code{.c}
  *   SshKexHash.init_args.is512 = is512;
@@ -82,11 +82,12 @@ typedef struct
  * @var SshKexHashNs::final
  *                                 write @ref SshKexHashVars::len octets of digest
  *
- * @c work is PROTOCORE_SSH_KEXHASH_BORROW secure bytes the CALLER took, at an address it knows. It
- * is not held past the call. Thus nothing here aliases it. The caller releases
- * it, and the pool wipes on release; this module neither takes it, holds it, releases it, nor wipes
- * it. The exchange hash and every key the sec 7.2 chain derives pass through those bytes. Thus they die
- * with the release and not on the stack. Two digests are two borrows and never collide.
+ * @c work is PROTOCORE_SSH_KEXHASH_BORROW secure bytes that the CALLER took, at an address it knows.
+ * No call keeps it after it returns. Thus nothing here aliases it. The caller releases it, and the
+ * pool wipes on release. This module does not take, keep, release or wipe it.
+ *
+ * The exchange hash and every key that the sec 7.2 chain derives go through those bytes. Thus they
+ * die with the release, and not on the stack. Two digests are two borrows and never collide.
  *
  * No storage member and no context: a caller sets operands and reads @ref SshKexHashVars::ok, and that
  * is all the surface there is.

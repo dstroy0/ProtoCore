@@ -60,10 +60,10 @@ null borrow is then stale. Delete that case, and do not restore the dead branche
 a build and a run of the whole matrix. The --debug, --coverage and --report-out flags imply it, because each
 reads the build or the Unity output of one env.
 
-A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a test/core_setup/hal/<vendor>/ arm defines means
-that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the hal/portable half, and do not drop
+A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a ports/<port>/ arm defines means
+that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the ports/portable half, and do not drop
 the hal source or the flag. If you do, the env passes, the tests of the hardware arm stop, and nothing reports
-it. A hw arm in src/ MOVES to core_setup, under a guard, and stays in the tree.
+it. A hw arm in src/ MOVES to ports/<port>/, under a guard, and stays in the tree.
 
 THE HOST DRIVES EVERYTHING, AND BOTH ARMS. The halves are mutually exclusive. Thus one env cannot hold both.
 Give each half its own env, with the same suite in both `tests` lists:
@@ -174,6 +174,7 @@ import argparse
 import concurrent.futures
 import errno
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -392,8 +393,8 @@ HWCAP_REFUSAL = """update of %s refused: this drops a capability arm and puts no
 
   %s
 
-A capability is two mutually exclusive arms: test/core_setup/hal/<vendor>/ under
-PROTOCORE_HAS_HW_<X>, and test/core_setup/hal/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
+A capability is two mutually exclusive arms: ports/<port>/ under
+PROTOCORE_HAS_HW_<X>, and ports/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
 the host drives BOTH. An env with neither arm still links and passes. But the arm that the hardware
 runs then has no test, and nothing reports it.
 
@@ -413,8 +414,8 @@ removal. The twin env above gets its arm in this way."""
 
 
 def hal_arm(path):
-    """The hal vendor directory a src entry names, or None. `+<test/core_setup/hal/host/x.c>` -> host."""
-    m = re.search(r"test/core_setup/hal/([^/]+)/", path.replace("\\", "/"))
+    """The arm a src entry names, or None. `+<ports/host/x.c>` -> host, `+<test/core_setup/hal/host/x.c>` -> host."""
+    m = re.search(r"(?:ports|test/core_setup/hal)/(host|portable|esp)/", path.replace("\\", "/"))
     return m.group(1) if m else None
 
 
@@ -833,7 +834,8 @@ FORCE_FULL_EXACT = {
 FORCE_FULL_PREFIX = (
     "tools/",
     ".github/workflows/",
-    # The host branch of the platform: every native env resolves its vendor stand-ins here.
+    # The ports, and the test doubles of the host: every native env resolves its platform here.
+    "ports/",
     "test/core_setup/",
     "test/support/",
     "test/fixtures/",
@@ -1161,6 +1163,7 @@ def _flag_split(flags):
 # The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them. Thus no env names them.
 MMGR_SOURCES = [
     "include/MMgr/src/clz/clz.c",
+    "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
     "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
     "include/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.c",
     "include/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.c",
@@ -1168,13 +1171,12 @@ MMGR_SOURCES = [
     "include/MMgr/src/proximus_operor/proximus_operor.c",
     "include/MMgr/src/verbum_scrutor/verbum_scrutor.c",
     "include/MMgr/src/memoria_operor/memoria_operor.c",
-    "include/MMgr/src/memoria_operor/memoria_linea.c",
     "include/MMgr/src/cellularum_laboro/cellularum_laboro.c",
-    "include/MMgr/src/cellularum_laboro/cellularum_linea.c",
     "include/MMgr/src/spatium/spatium.c",
     "include/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.c",
     "include/MMgr/src/locus_carcerum/locus_carcerum.c",
     "include/MMgr/src/memoria_anularis/memoria_anularis.c",
+    "include/MMgr/src/memoria_vector/memoria_vector.c",
     "include/MMgr/src/memoria_externa/memoria_externa.c",
     "include/MMgr/src/transformo/transformo.c",
     "include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c",
@@ -1209,8 +1211,8 @@ def idemip_sources():
 def _resolve_src(globs):
     """Expand an env's build_src_filter '+<glob>' entries into repo-relative .c paths.
 
-    The step reads an entry under src/ first, and then from the repo root, because test/core_setup/ is a root directory.
-    Thus the backends that an env names there ("test/core_setup/hal/portable/portable_bignum.c") resolve only from the
+    The step reads an entry under src/ first, and then from the repo root, because ports/ is a root directory.
+    Thus the backends that an env names there ("ports/portable/portable_bignum.c") resolve only from the
     root. The step reports an entry that matches neither, and does not drop it.
 
     The result has each path one time, for any count of entries that reach it. An env that extends a stack base gets the
@@ -1393,6 +1395,32 @@ def generate_runner(suite_dir, libdeps=None, envname=None):
             "  else - rename the helper, or mark it static." % (os.path.relpath(src, ROOT), ", ".join(over))
         )
     return out
+
+
+def refresh_stale_runners(dirs):
+    """Generate the runner again for each suite in @p dirs whose runner does not register each case of its source.
+
+    The CMake build compiles the unity_runner.c that is on disk. A case that the runner does not register does not run,
+    and the suite still passes. This step makes the runner agree with the source. It does not write a runner that
+    agrees already. Thus the build does not compile that runner again.
+    """
+    refreshed = []
+    for sd in dirs:
+        src = suite_source(sd)
+        if not src:
+            continue
+        with open(src, encoding="utf-8", errors="replace") as fh:
+            if "int main(" in fh.read():
+                continue
+        out = os.path.join(sd, GENERATED_RUNNER)
+        registered = set()
+        if os.path.isfile(out):
+            with open(out, encoding="utf-8", errors="replace") as fh:
+                registered = set(RUNNER_CASE.findall(fh.read()))
+        if registered != set(runner_cases(src)[0]):
+            generate_runner(sd)
+            refreshed.append(os.path.relpath(sd, ROOT).replace("\\", "/"))
+    return refreshed
 
 
 def cmd_runners_gen(a):
@@ -1738,6 +1766,14 @@ def cmd_libs(a):
     return subprocess.run(cmd, cwd=ROOT).returncode
 
 
+def cmd_vectors(a):
+    """Fetch the pinned ACVP and RFC vectors and convert them into build/acvp, where the PQC suites read them."""
+    cmd = [sys.executable, "-I", os.path.join(ROOT, "tools", "crypto", "acvp_vectors.py")]
+    if a.offline:
+        cmd.append("--offline")
+    return subprocess.run(cmd, cwd=ROOT).returncode
+
+
 def unity_src():
     """Unity's own sources, from any env's libdeps."""
     base = os.path.join(ROOT, ".pio", "libdeps")
@@ -1897,20 +1933,44 @@ def owed_includes(srcs):
     return out
 
 
-def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
+def _compile_each(cmds, jobs):
+    """Run each compile of @p cmds, at most @p jobs at a time. The first failure as (src, stderr), or None.
+
+    The objects of one env are independent of each other. Thus they compile in any order, and the link waits for all.
+    """
+    if not cmds:
+        return None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        done = list(pool.map(lambda sc: (sc[0], subprocess.run(sc[1], capture_output=True, text=True, cwd=ROOT)), cmds))
+    for src, p in done:
+        if p.returncode != 0:
+            return src, p.stderr.strip()
+    return None
+
+
+def host_compiler():
+    """The C compiler of the direct build, or None.
+
+    The ccache masquerade dir comes first. It keys on the preprocessed source and the flags. Thus the library and Unity
+    compiles that envs repeat hit the cache, and the compiler does not run again.
+    """
+    for c in ("/usr/lib/ccache/gcc", "/usr/lib/ccache/cc"):
+        if os.path.isfile(c):
+            return c
+    return shutil.which("gcc") or shutil.which("cc")
+
+
+def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, runners=None):
     """Compile an env's sources + its suite into one binary and run it. Returns (rc, output).
 
     Under coverage, each translation unit compiles to its own object under .pio_cov/<env>/. Thus gcovr can find the
-    .gcno files, and the .gcda files of the run go beside them. The plain path stays one compile-and-link command.
+    .gcno files, and the .gcda files of the run go beside them. The objects compile @p jobs at a time. The plain path
+    stays one compile-and-link command.
+
+    @p runners maps a suite directory to its generated runner, or to None where the suite has its own main(). Where the
+    caller gives it, this call does not write a runner. Thus envs that share a suite can build at the same time.
     """
-    # The ccache masquerade dir first: it keys on the preprocessed source and flags. Thus the library
-    # and Unity compiles repeated across envs hit the cache instead of running the compiler again.
-    cc = None
-    for c in ("/usr/lib/ccache/gcc", "/usr/lib/ccache/cc"):
-        if os.path.isfile(c):
-            cc = c
-            break
-    cc = cc or shutil.which("gcc") or shutil.which("cc")
+    cc = host_compiler()
     if not cc:
         return 1, "no gcc on PATH"
     usrc = unity_src()
@@ -1942,19 +2002,25 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
             if reached & set(heads):
                 srcs += [os.path.relpath(s, ROOT).replace("\\", "/") for s in lib_srcs]
         # The generator of Unity registers a suite with no main() of its own, as the PlatformIO hook does.
-        has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
-        if not has_main:
-            gen = generate_runner(sd)
-            if gen:
-                srcs.append(os.path.relpath(gen, ROOT).replace("\\", "/"))
+        if runners is not None:
+            gen = runners.get(sd)
+        else:
+            has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
+            gen = None if has_main else generate_runner(sd)
+        if gen:
+            srcs.append(os.path.relpath(gen, ROOT).replace("\\", "/"))
         exe = os.path.join(ROOT, ".pio", "native", name + ".exe")
         os.makedirs(os.path.dirname(exe), exist_ok=True)
         opt = ["-g", "-O0"] if debug else ["-O1"]
         # The coverage counters are the measurement. Thus the optimizer stays out of the way. The worker tests run
         # threads, and a plain counter update from two threads loses counts. gcovr then reads negative hits and ignores
-        # the lines. An atomic update keeps every count.
+        # the lines. An atomic update keeps every count. The .gcno files keep the absolute path of each source. Thus gcov
+        # finds the sources from the object directory of the env, where cov_one runs it.
+        #
+        # -MMD writes a depfile beside each object. The kept measurement of an env names each file that the depfiles
+        # list, and env_inputs reads them.
         if coverage:
-            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic"]
+            opt = ["-g", "-O0", "--coverage", "-fprofile-update=atomic", "-fprofile-abs-path", "-MMD"]
         # -O0 writes the unused static dispatch table of each header. A table names the entries of its module, whether
         # the env gates that module in or not. Section GC drops the unreferenced tables at link, the way -O1 drops them
         # at compile. Thus their relocations are never resolved.
@@ -1975,20 +2041,18 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False):
             objdir = os.path.join(ROOT, COV_BUILD, name)
             os.makedirs(objdir, exist_ok=True)
             objs = []
-            failed = None
+            compiles = []
             for src in srcs:
                 obj = _obj_for(objdir, src)
                 skipped = src in COV_SKIP.get(name, ())
                 c = [flag for flag in base if not (skipped and flag == "--coverage")] + ["-c", src, "-o", obj]
                 if verbose:
                     out_lines.append(" ".join(c))
-                p = subprocess.run(c, capture_output=True, text=True, cwd=ROOT)
-                if p.returncode != 0:
-                    failed = "BUILD FAILED %s (%s)\n%s" % (name, src, p.stderr.strip())
-                    break
+                compiles.append((src, c))
                 objs.append(obj)
+            failed = _compile_each(compiles, jobs)
             if failed:
-                out_lines.append(failed)
+                out_lines.append("BUILD FAILED %s (%s)\n%s" % (name, failed[0], failed[1]))
                 rc_total = 1
                 continue
             cmd = [cc, "--coverage"] + gc + objs + ["-o", exe] + MMGR_HOST_LIBS
@@ -2109,9 +2173,13 @@ def cov_one(gc, name):
     JSON, and not the SonarQube format, because that format keeps only a per-line (branchesToCover, coveredBranches)
     aggregate. Thus the step cannot union two envs that cover different branches of one condition. The JSON of gcovr
     keeps the per-branch counts that --add-tracefile needs.
+
+    gcov writes a .gcov file for each source into its working directory, with a name that the path of the source sets.
+    Envs that measure in parallel thus write the same names. Thus each env runs gcov in its own object directory.
     """
     os.makedirs(os.path.join(ROOT, COV_REPORTS), exist_ok=True)
     js = "%s/%s.json" % (COV_REPORTS, name)
+    objdir = "%s/%s" % (COV_BUILD, name)
     p = subprocess.run(
         gc
         + [
@@ -2120,9 +2188,11 @@ def cov_one(gc, name):
             "--filter",
             "src/.*",
             "--gcov-ignore-parse-errors",
+            "--gcov-object-directory",
+            objdir,
             "--json",
             js,
-            "%s/%s" % (COV_BUILD, name),
+            objdir,
         ],
         capture_output=True,
         text=True,
@@ -2169,6 +2239,154 @@ def cov_merge(gc, out_rel):
 
     dedupe_sonar_cov.dedupe(out)
     return True
+
+
+# The files that set each build and each run of the harness. A change to one of them makes each kept measurement stale.
+COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json", "tools/crypto/acvp_vectors.py")
+
+# The target of a depfile, up to the colon after the object. An absolute target on Windows has a colon of its own.
+DEP_TARGET = re.compile(r"^.*?\.o:\s", re.S)
+
+
+def file_digest(path, memo):
+    """The SHA-256 of a file under ROOT as hex, or a fixed mark when the file is not there. @p memo keeps each digest."""
+    if path not in memo:
+        try:
+            with open(os.path.join(ROOT, path), "rb") as fh:
+                memo[path] = hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            memo[path] = "missing"
+    return memo[path]
+
+
+def toolchain_id(gc):
+    """The versions of the compiler and of gcovr, and the digest of each file of COV_KEEP_FILES, as one text."""
+    lines = []
+    for cmd in ([host_compiler() or "gcc", "--version"], gc + ["--version"]):
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        lines.append((p.stdout.strip().splitlines() or [""])[0])
+    memo = {}
+    lines += ["%s %s" % (path, file_digest(path, memo)) for path in COV_KEEP_FILES]
+    return "\n".join(lines)
+
+
+def env_stamp(toolchain, entry, inputs, memo):
+    """One digest over the toolchain, the matrix entry of an env, and the content of each input of the env."""
+    h = hashlib.sha256(toolchain.encode())
+    h.update(json.dumps(entry, sort_keys=True).encode())
+    for path in sorted(inputs):
+        h.update(("\n%s %s" % (path, file_digest(path, memo))).encode())
+    return h.hexdigest()
+
+
+def env_inputs(name, e):
+    """Each file under ROOT that the last coverage build of an env read, as a path from ROOT.
+
+    The list is the union of the depfiles of the objects of the env, and of each file in its suite directories. The
+    suite directories hold the data files that a suite reads when it runs. The generated runner is not in the list.
+    The suite files and the harness give its content.
+    """
+    found = set()
+    objdir = os.path.join(ROOT, COV_BUILD, name)
+    for entry in sorted(os.listdir(objdir)) if os.path.isdir(objdir) else []:
+        if not entry.endswith(".d"):
+            continue
+        with open(os.path.join(objdir, entry), encoding="utf-8", errors="replace") as fh:
+            listed = DEP_TARGET.sub("", fh.read().replace("\\\n", " "), count=1).split()
+        found.update(listed)
+    for sd in suite_dirs(e):
+        if os.path.isdir(sd):
+            found.update(os.path.join(sd, f) for f in os.listdir(sd) if os.path.isfile(os.path.join(sd, f)))
+    inputs = set()
+    for path in found:
+        rel = os.path.relpath(os.path.join(ROOT, path), ROOT).replace("\\", "/")
+        if not rel.startswith("../") and os.path.basename(rel) != GENERATED_RUNNER:
+            inputs.add(rel)
+    return sorted(inputs)
+
+
+def kept_run(keep_dir, name, e, toolchain, memo):
+    """The Unity output of the kept measurement of an env, when its stamp still holds. Else None.
+
+    The stamp holds when the toolchain, the matrix entry, and each input that the kept build read are the same. Then a
+    new build compiles the same text with the same compiler, and the kept tracefile is that measurement.
+    """
+    base = os.path.join(keep_dir, name)
+    try:
+        with open(base + ".stamp", encoding="utf-8") as fh:
+            stamp = json.load(fh)
+        with open(base + ".out", encoding="utf-8") as fh:
+            out = fh.read()
+    except (OSError, ValueError):
+        return None
+    if not os.path.isfile(base + ".json") or env_stamp(toolchain, e, stamp["inputs"], memo) != stamp["stamp"]:
+        return None
+    return out
+
+
+def keep_run(keep_dir, name, e, out, toolchain, memo):
+    """Keep the tracefile, the Unity output and the stamp of the env that has just passed, for the next run."""
+    os.makedirs(keep_dir, exist_ok=True)
+    base = os.path.join(keep_dir, name)
+    inputs = env_inputs(name, e)
+    shutil.copyfile(os.path.join(ROOT, COV_REPORTS, name + ".json"), base + ".json")
+    with open(base + ".out", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(out)
+    with open(base + ".stamp", "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"stamp": env_stamp(toolchain, e, inputs, memo), "inputs": inputs}, fh)
+
+
+def prune_kept(keep_dir, names):
+    """Remove each kept measurement of an env that is not in @p names."""
+    for entry in os.listdir(keep_dir) if os.path.isdir(keep_dir) else []:
+        stem, ext = os.path.splitext(entry)
+        if ext in (".json", ".out", ".stamp") and stem not in names:
+            os.unlink(os.path.join(keep_dir, entry))
+
+
+HOST_COV = "build/host_cov"  # the instrumented host examples and their tracefiles
+
+
+def cmd_host_coverage(a):
+    """Build each named host example for gcov, run its checks, and write its tracefile to build/host_cov/<name>.json.
+
+    The checks of examples/host/check_host_example.py run the real peers, such as the OpenSSH client, against the
+    example. They need the TAP device of examples/host/README.md. The exit is 3 when an example gives no tracefile,
+    1 when a check fails, and 0 when each check passes. A tracefile from a run with a failed check is still written.
+    """
+    gc = gcovr_cmd()
+    if not gc:
+        print("error: no gcovr (tried `-m gcovr` on this interpreter, python3, python, and PATH)")
+        return 3
+    rc = 0
+    for name in a.example:
+        build = "%s/%s" % (HOST_COV, name)
+        shutil.rmtree(os.path.join(ROOT, build), ignore_errors=True)
+        steps = (
+            ["cmake", "-S", "examples/host/" + name, "-B", build, "-G", "Ninja", "-DPROTOCORE_HOST_COVERAGE=ON"],
+            ["cmake", "--build", build, "-j", str(a.jobs)],
+        )
+        for step in steps:
+            if subprocess.run(step, cwd=ROOT).returncode != 0:
+                print("error: %s did not build" % name, file=sys.stderr)
+                return 3
+        program = os.path.join(ROOT, build, name)
+        check = subprocess.run([sys.executable, "examples/host/check_host_example.py", name, program], cwd=ROOT)
+        if check.returncode != 0:
+            rc = 1
+        js = "%s/%s.json" % (HOST_COV, name)
+        p = subprocess.run(
+            gc + ["--root", ".", "--filter", "src/.*", "--gcov-ignore-parse-errors", "--json", js, build],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+        )
+        full = os.path.join(ROOT, js)
+        if p.returncode != 0 or not os.path.isfile(full) or os.path.getsize(full) == 0:
+            print("  gcovr exit %d for %s:\n%s" % (p.returncode, name, p.stderr[-12000:]), file=sys.stderr)
+            return 3
+        print("Coverage of %s written: %s" % (name, js))
+    return rc
 
 
 def find_pio():
@@ -2286,6 +2504,12 @@ def run_cmake(a):
         return r.returncode
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "test/CMakeLists.txt regenerated")
 
+    # The build compiles every target of the matrix. Thus each suite of the matrix gets a runner that agrees with its
+    # source.
+    dirs = sorted({sd for e in matrix_envs(TABLE).values() for sd in suite_dirs(e) if os.path.isdir(sd)})
+    for sd in refresh_stale_runners(dirs):
+        print("runner generated again: " + sd)
+
     if not os.path.exists(os.path.join(build, "CMakeCache.txt")):
         # Name the generator when ninja is here. Without a name, CMake on Windows picks NMake Makefiles, also on a
         # machine with no Visual Studio and no nmake. The configure then fails with "CMAKE_C_COMPILER not set". Thus a
@@ -2330,6 +2554,12 @@ def run_cmake(a):
 
 
 def cmd_run(a):
+    if a.add_tracefile and not a.coverage:
+        print("error: --add-tracefile adds to the coverage report, and so it needs --coverage")
+        return 2
+    if a.keep_dir and not a.coverage:
+        print("error: --keep-dir keeps the coverage of each env, and so it needs --coverage")
+        return 2
     if a.pio:
         return run_pio(a)
     # --debug, --coverage and --report-out each read one env's own build or its own Unity output,
@@ -2355,22 +2585,77 @@ def cmd_run(a):
     n_pass = n_fail = 0
     t0 = time.time()
     total = len(names)
-    for i, name in enumerate(names, 1):
-        e = envs.get(name)
-        if not e:
-            print("unknown env: %s" % name)
-            failed.append(name)
-            continue
-        rc, out = build_and_run(name, e, a.jobs, a.keep or a.debug, a.verbose, a.debug, a.coverage)
-        status = "PASS" if rc == 0 else "FAIL"
-        print("[%d/%d] %-34s %s" % (i, total, name, status))
-        if rc != 0 or a.verbose:
-            print(out)
+    unknown = [name for name in names if name not in envs]
+    for name in unknown:
+        print("unknown env: %s" % name)
+        failed.append(name)
+    known = [name for name in names if name in envs]
+    # The harness writes each runner once, before any env builds. Envs share suites, and a runner that one env rewrites
+    # while another compiles it is a torn file. Each suite directory has its own runner. Thus the harness writes the
+    # runners in parallel.
+    dirs = []
+    for name in known:
+        for sd in suite_dirs(envs[name]):
+            if sd not in dirs and os.path.isdir(sd):
+                dirs.append(sd)
+
+    def runner_of(sd):
+        cases = [f for f in sorted(os.listdir(sd)) if f.endswith(".c") and f != GENERATED_RUNNER]
+        has_main = any("int main(" in open(os.path.join(sd, f), encoding="utf-8").read() for f in cases)
+        return None if has_main else generate_runner(sd)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        runners = dict(zip(dirs, pool.map(runner_of, dirs)))
+    # The envs build, run and measure in parallel, as ctest runs the CMake build. Each env has its own objects, .gcda
+    # files, binary and tracefile. The workers share the -j count. Thus a run of few envs compiles each env wide.
+    workers = max(1, min(a.jobs, len(known)))
+    per_env = max(1, a.jobs // workers)
+    keep_dir = os.path.join(ROOT, a.keep_dir) if a.keep_dir else None
+    toolchain = toolchain_id(gc) if keep_dir else ""
+    memo = {}
+    kept = set()
+
+    def one(name):
+        # An env whose stamp holds compiles the same text as the kept build. Thus its kept tracefile and its kept
+        # Unity output are this run's measurement, and the env does not build again.
+        out = kept_run(keep_dir, name, envs[name], toolchain, memo) if keep_dir else None
+        if out is not None:
+            os.makedirs(os.path.join(ROOT, COV_REPORTS), exist_ok=True)
+            shutil.copyfile(os.path.join(keep_dir, name + ".json"), os.path.join(ROOT, COV_REPORTS, name + ".json"))
+            kept.add(name)
+            return 0, out, True, True
+        rc, out = build_and_run(name, envs[name], per_env, a.keep or a.debug, a.verbose, a.debug, a.coverage, runners)
+        built = "BUILD FAILED" not in out
+        # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message
+        # that gcovr gives for an empty build.
+        measured = not a.coverage or (built and cov_one(gc, name))
+        # Only a pass is kept. An env that fails builds again at each run, until it passes.
+        if keep_dir and rc == 0 and built and measured:
+            keep_run(keep_dir, name, envs[name], out, toolchain, memo)
+        return rc, out, built, measured
+
+    outcome = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(one, name): name for name in known}
+        for i, fut in enumerate(concurrent.futures.as_completed(futures), 1):
+            name = futures[fut]
+            rc, out, built, measured = fut.result()
+            outcome[name] = (rc, out, built, measured)
+            state = ("PASS" if rc == 0 else "FAIL") + (" (kept)" if name in kept else "")
+            print("[%d/%d] %-34s %s" % (i, len(known), name, state), flush=True)
+            if rc != 0 or a.verbose:
+                print(out, flush=True)
+            if not measured:
+                print("  ERROR: gcovr produced no coverage report for %s" % name, file=sys.stderr)
+    # The record keeps the order of the matrix, whatever order the envs finished in.
+    for name in known:
+        rc, out, built, measured = outcome[name]
         if rc != 0:
             failed.append(name)
-        built = "BUILD FAILED" not in out
         if not built:
             unbuilt.append(name)
+        if not measured:
+            cov_failed.append(name)
         if a.report_out:
             by_suite = {}
             for suite, test, st in parse_unity(out):
@@ -2379,12 +2664,10 @@ def cmd_run(a):
                 n_fail += st == "FAIL"
             for suite, cases in by_suite.items():
                 results.append((name, suite, cases))
-        # An env that did not build measured nothing. That is the same as no tracefile from gcovr, for each message that
-        # gcovr gives for an empty build.
-        if a.coverage and (not built or not cov_one(gc, name)):
-            print("  ERROR: gcovr produced no coverage report for %s" % name, file=sys.stderr)
-            cov_failed.append(name)
     print("\n%d/%d envs passed" % (total - len(failed), total))
+    if keep_dir:
+        print("%d envs used their kept measurement, and %d built" % (len(kept), len(known) - len(kept)))
+        prune_kept(keep_dir, set(envs))
     if failed:
         print("failed: " + " ".join(failed))
     if a.report_out:
@@ -2402,6 +2685,14 @@ def cmd_run(a):
             print("Refusing to merge - a partial merge would silently freeze those files' coverage.", file=sys.stderr)
             shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
             return 3  # distinct from a test failure: the caller may commit a report but not this
+        # A named tracefile that is not there is a measurement that did not happen. Thus refuse the merge for it too.
+        for extra in a.add_tracefile:
+            source = os.path.join(ROOT, extra)
+            if not os.path.isfile(source) or os.path.getsize(source) == 0:
+                print("ERROR: the tracefile %s is not there - refusing to merge" % extra, file=sys.stderr)
+                shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
+                return 3
+            shutil.copyfile(source, os.path.join(ROOT, COV_REPORTS, "added_" + os.path.basename(extra)))
         if not cov_merge(gc, a.coverage_out):
             return 3
         shutil.rmtree(os.path.join(ROOT, COV_REPORTS), ignore_errors=True)
@@ -2685,6 +2976,18 @@ def build_parser():
         default="test/coverage.xml",
         help="where --coverage writes the report (default test/coverage.xml)",
     )
+    p.add_argument(
+        "--add-tracefile",
+        action="append",
+        default=[],
+        metavar="JSON",
+        help="with --coverage: a gcovr JSON tracefile to union with the envs, such as one of host-coverage",
+    )
+    p.add_argument(
+        "--keep-dir",
+        metavar="DIR",
+        help="with --coverage: keep each env's measurement here, and use it again while its inputs are the same",
+    )
     p.add_argument("--report-out", metavar="PATH", help="write the run's TEST_REPORT.md here")
     p.add_argument("--pio", action="store_true", help="run the envs through `pio test` instead")
     p.add_argument(
@@ -2714,6 +3017,21 @@ def build_parser():
         help="install the host build's libraries (Unity, littlefs) into .pio/libdeps/host",
     )
     p.set_defaults(fn=cmd_libs)
+
+    p = sub.add_parser(
+        "vectors",
+        help="fetch the pinned ACVP and RFC vectors of the PQC suites into build/acvp",
+    )
+    p.add_argument("--offline", action="store_true", help="use the local copies, and fail when one is wrong")
+    p.set_defaults(fn=cmd_vectors)
+
+    p = sub.add_parser(
+        "host-coverage",
+        help="build host examples for gcov, run their checks on the TAP device, and write their tracefiles",
+    )
+    p.add_argument("example", nargs="+", help="the directory names under examples/host, such as SSH")
+    p.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
+    p.set_defaults(fn=cmd_host_coverage)
 
     keys = sub.add_parser("keys", help="test key provisioning").add_subparsers(dest="cmd", required=True)
     p = keys.add_parser("ensure")

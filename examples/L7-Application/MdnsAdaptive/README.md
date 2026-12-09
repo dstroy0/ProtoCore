@@ -22,7 +22,7 @@ When it binds after the ESP-IDF mdns responder, the join fails. When it binds be
 responder only announces. Its service still comes into view in `avahi-browse`, but each SRV/TXT/A query
 has a timeout. Thus other devices cannot find the device, and there is no signal.
 
-lwIP gives a datagram to the first PCB that matches. A raw PCB on the same port as the socket layer PCB
+The stack gives a datagram to the first block that matches. A second block on the same port as the block
 of the responder does not get a copy.
 
 Promiscuous mode is a **callback of the radio layer**, and not a socket. It never touches the sockets of
@@ -113,6 +113,6 @@ The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MDNS=1 -DPROTOCORE_ENABLE_PROMISC=1 -DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_MDNS_ADAPTIVE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MDNS=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_PROMISC=1 -DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_MDNS_ADAPTIVE=1" \
   --lib="." examples/L7-Application/MdnsAdaptive/MdnsAdaptive.ino
 ```

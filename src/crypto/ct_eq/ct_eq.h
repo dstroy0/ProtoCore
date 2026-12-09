@@ -9,7 +9,7 @@
  * way. A second copy is a second chance to write the early-out version by accident, and an early-out
  * compare is a timing oracle no test catches.
  *
- * Zeroing storage is not here: mmgr_zero_buf() is a memory-manager operation and lives in
+ * Zeroing storage is not here: mmgr_buf_zero() is a memory-manager operation and lives in
  * locus_carcerum/locus_carcerum.h, beside the cellblock that zeroes on release.
  *
  * The compare is `static inline` here. So it inlines into the caller's loop. ::CtEq is the same

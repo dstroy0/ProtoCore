@@ -36,6 +36,18 @@
 #endif
 
 /**
+ * @brief The SSH key exchange offers and accepts only the PQ/T hybrids (default 0).
+ *
+ * At 1, the kex_algorithms list of each KEXINIT holds mlkem768x25519-sha256, and sntrup761x25519-sha512@openssh.com
+ * when ::PROTOCORE_ENABLE_SSH_SNTRUP761 is on. The negotiation refuses curve25519-sha256, ecdh-sha2-nistp256 and
+ * diffie-hellman-group14-sha256. Thus a peer with no hybrid gets no session (RFC 4253 sec 7.1). Requires
+ * ::PROTOCORE_ENABLE_PQC_KEX.
+ */
+#ifndef PROTOCORE_SSH_KEX_HYBRID_ONLY
+#define PROTOCORE_SSH_KEX_HYBRID_ONLY 0
+#endif
+
+/**
  * @brief Modbus RTU framing (serial / RS-485) over the same data model + PDU dispatch.
  *
  * Default off; implies PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec `Modbus.rtu_process_adu`. That is a `[slave
@@ -172,8 +184,8 @@
  * origin).
  *
  * Several clients share one body of code. They are the outbound HTTP client (one-shot exchange), the MQTT / WebSocket
- * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client mbedTLS code in
- * protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
+ * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client code of the TLS of
+ * ProtoCore in protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
  */
 // Derived: each flag below is an expression of the features that use it.
 #ifndef PROTOCORE_ENABLE_AES128GCM
@@ -192,7 +204,8 @@
 #define PROTOCORE_ENABLE_HPACK_PRIM (PROTOCORE_ENABLE_HTTP2 || PROTOCORE_ENABLE_HTTP3)
 #endif
 #ifndef PROTOCORE_ENABLE_SHA384
-#define PROTOCORE_ENABLE_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
+#define PROTOCORE_ENABLE_SHA384                                                                                        \
+    (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS || PROTOCORE_ENABLE_PQC_PREHASH)
 #endif
 #ifndef PROTOCORE_ENABLE_HMAC_SHA384
 #define PROTOCORE_ENABLE_HMAC_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
@@ -200,8 +213,41 @@
 #ifndef PROTOCORE_ENABLE_HKDF_SHA384
 #define PROTOCORE_ENABLE_HKDF_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
 #endif
+/**
+ * @brief The post-quantum signature modules (default: each follows ::PROTOCORE_ENABLE_PQC_SIG).
+ *
+ * LMS and HSS (RFC 8554, RFC 9858) and XMSS and XMSS^MT (RFC 8391) verify only. SP 800-208 sec 8.1 puts the signer of
+ * a stateful scheme in a hardware cryptographic module. ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) generate keys, sign
+ * and verify. A build can take one of them and leave the others out.
+ */
+#ifndef PROTOCORE_ENABLE_LMS
+#define PROTOCORE_ENABLE_LMS PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_XMSS
+#define PROTOCORE_ENABLE_XMSS PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_MLDSA
+#define PROTOCORE_ENABLE_MLDSA PROTOCORE_ENABLE_PQC_SIG
+#endif
+#ifndef PROTOCORE_ENABLE_SLHDSA
+#define PROTOCORE_ENABLE_SLHDSA PROTOCORE_ENABLE_PQC_SIG
+#endif
+// The pre-hash of HashML-DSA and HashSLH-DSA. It reaches SHA-224 to SHA-512, SHA-512/t and SHA-3, and thus SHA-384.
+#ifndef PROTOCORE_ENABLE_PQC_PREHASH
+#define PROTOCORE_ENABLE_PQC_PREHASH (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
+#endif
+// The approved generator of SP 800-90A. ML-DSA and SLH-DSA draw their key seeds and their signature randomness from it.
+#ifndef PROTOCORE_ENABLE_HMAC_DRBG
+#define PROTOCORE_ENABLE_HMAC_DRBG (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
+#endif
+// The entropy source of SP 800-90B. It seeds and reseeds the approved generator (SP 800-90C sec 5).
+#ifndef PROTOCORE_ENABLE_ENTROPY_SOURCE
+#define PROTOCORE_ENABLE_ENTROPY_SOURCE PROTOCORE_ENABLE_HMAC_DRBG
+#endif
 #ifndef PROTOCORE_ENABLE_SHA3
-#define PROTOCORE_ENABLE_SHA3 PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_ENABLE_SHA3                                                                                          \
+    (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS || PROTOCORE_ENABLE_MLDSA ||            \
+     PROTOCORE_ENABLE_SLHDSA)
 #endif
 #ifndef PROTOCORE_ENABLE_MLKEM
 #define PROTOCORE_ENABLE_MLKEM PROTOCORE_ENABLE_PQC_KEX

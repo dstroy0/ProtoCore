@@ -21,7 +21,7 @@ w = spat.from(&w_args);
 Cbor.put_map(&w, 3);                    // a 3-entry map
 Cbor.put_str(&w, "heap"); Cbor.put_uint(&w, ESP.getFreeHeap());
 Cbor.put_str(&w, "uptime"); Cbor.put_uint(&w, millis() / 1000);
-Cbor.put_str(&w, "rssi"); Cbor.put_int(&w, Physical.wifi->rssi());   // signed
+Cbor.put_str(&w, "rssi"); Cbor.put_int(&w, protocore_physical_rssi());   // signed
 ctx.len = w.overflow ? 0 : w.pos;           // page these bytes out below
 ```
 
@@ -86,6 +86,7 @@ The complete sketch ([`Cbor.ino`](Cbor.ino)), the same as the file:
 #define PROTOCORE_ENABLE_CBOR 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 
@@ -113,7 +114,7 @@ static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx)
     {
         n = cap;
     }
-    memcpy(out, c->buf + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (c->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
 }
@@ -130,9 +131,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/telemetry.cbor", HTTP_GET, [](uint8_t id, HttpReq *) {
         static CborCtx ctx; // static: must outlive send_chunked

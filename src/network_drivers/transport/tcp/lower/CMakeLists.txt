@@ -10,5 +10,5 @@ protocore_add_module(network_drivers/transport/tcp/lower
     mmgr
     network_drivers/transport/diffserv
     network_drivers/transport/tcp/protocol
-    vendor/idemip
+    ports/idemip
 )

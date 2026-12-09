@@ -50,7 +50,7 @@ typedef struct
 /** @brief What set_test_epoch takes: epoch. */
 typedef struct
 {
-    time_t epoch;
+    int64_t epoch;
 } NtpServiceSetTestEpochArgs;
 
 /**
@@ -97,7 +97,7 @@ typedef struct
     NtpServiceBeginArgs begin_args;
     NtpServiceSetTestEpochArgs set_test_epoch_args;
     embed_bool ok;
-    time_t value;
+    int64_t value;
     uint32_t ms;
 } NtpServiceVars;
 

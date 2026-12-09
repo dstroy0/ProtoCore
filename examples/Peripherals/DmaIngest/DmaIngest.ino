@@ -76,7 +76,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     item.msg.channel = ev->channel;
     uint16_t n = (ev->bytes < sizeof(item.msg.bytes)) ? ev->bytes : sizeof(item.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n));
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.post_args.item = &item;
     PreemptQueue.post_from_isr(protocore_preempt_queue_span());
 }
@@ -95,7 +95,7 @@ void setup()
     pq.priority = 0; // 0 -> protocore_pq_lane::PROTOCORE_PQ_LANE_DMA's default priority (internal > user)
     pq.core = 1;
     pq.name = "dma_rx";
-    PreemptQueueV.lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+    PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.cfg = &pq;
     PreemptQueue.start(protocore_preempt_queue_span());
     if (!PreemptQueueV.ok)

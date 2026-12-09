@@ -10,8 +10,8 @@
 // meaning and the checksum's span at once, and the checksum octet is derived here from the XOR
 // definition and not copied from this codec.
 
-#include "services/radio/zwave/zwave.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/zwave/zwave.h"
 
 #include <unity.h>
 

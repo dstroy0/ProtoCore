@@ -49,7 +49,31 @@ DESCENT = HEADER + """#
 
 """
 
-DECL = re.compile(r"protocore_add_suite\(\s*(?P<path>\S+)(?P<body>.*?)\n\s*\)", re.S)
+DECL_OPEN = "protocore_add_suite("
+DECL_PATH = re.compile(r"\s*(\S+)")
+DECL_CLOSE = re.compile(r"\s*\)")
+
+
+def decl_calls(text):
+    """Each protocore_add_suite() call in text, as (path, body).
+
+    The path is the first token after the open parenthesis. The body runs from the path to the end of the last line
+    before the first line after it that opens on the close parenthesis.
+    """
+    calls = []
+    at = text.find(DECL_OPEN)
+    while at >= 0:
+        path = DECL_PATH.match(text, at + len(DECL_OPEN))
+        nl = text.find("\n", path.end()) if path else -1
+        while nl >= 0 and not DECL_CLOSE.match(text, nl + 1):
+            nl = text.find("\n", nl + 1)
+        if nl < 0:
+            return calls
+        calls.append((path.group(1), text[path.end() : nl]))
+        at = text.find(DECL_OPEN, DECL_CLOSE.match(text, nl + 1).end())
+    return calls
+
+
 DESC = re.compile(r"^\s*add_subdirectory\(\s*([^)\s]+)\s*\)", re.M)
 
 
@@ -152,11 +176,10 @@ def declared():
             if CMAKELISTS_TXT not in files:
                 continue
             text = read(os.path.join(dirpath, CMAKELISTS_TXT))
-            for m in DECL.finditer(text):
-                body = m.group("body")
+            for path, body in decl_calls(text):
                 s = re.search(r"\bSOURCES\b((?:\s+[\w./-]+)+)", body)
                 srcs = [t for t in (s.group(1).split() if s else []) if t != "OWN_MAIN"]
-                decls[m.group("path")] = {
+                decls[path] = {
                     "sources": sorted(srcs),
                     "own_main": "OWN_MAIN" in body,
                     "dir": rel(dirpath),

@@ -11,8 +11,8 @@
 // The cases that accept come from the encodings that the RFCs print, and this file does not compose them. They are the
 // Certificate SEQUENCE of RFC 5280 sec 4.1, and the times that sec 4.1.2.5 gives.
 
-#include "shared/der/der.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/der/der.h"
 
 #include <unity.h>
 

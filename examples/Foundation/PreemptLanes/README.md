@@ -15,10 +15,9 @@ queue. It has a named **lane** for each kind of work, each with its own task at 
 | `PROTOCORE_PQ_LANE_USER`    | **exposed to your app** (no-arg `protocore_pq_*`) | lowest   |
 
 Each internal lane runs **above** the user lane (base `PROTOCORE_PQ_INTERNAL_PRIORITY`, with DMA the
-highest), and below the lwIP `tcpip` / WiFi tasks. Thus the real time input of the library itself can always
-preempt the "process now" work of the user. That input is a DMA transfer, a forwarded frame or a device
-event. And
-neither of them stops the network tasks.
+highest), and below the stack task of idemIP and the WiFi tasks. Thus the real time input of the library
+itself can always preempt the "process now" work of the user. That input is a DMA transfer, a forwarded
+frame or a device event. And neither of them stops the network tasks.
 
 ```cpp
 // internal lane (priority 0 -> the lane default, above the user lane):

@@ -11,8 +11,8 @@
 
 #if PROTOCORE_ENABLE_THEMES
 
-// One past the longest embedded name. A name that reaches it is longer than every theme, so
-// the length scan stops there and nothing matches.
+// One past the longest embedded name. A name that reaches it is longer than each theme. The
+// length scan stops there, and nothing matches.
 #define THEME_NAME_CAP 21u
 
 EMBED_BEGIN_DECLS
@@ -2151,7 +2151,7 @@ const protocore_theme_blob PROTOCORE_THEME_BLOBS[] = {
 };
 const size_t PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);
 
-const char *protocore_binary_asset_blobs_css(uint8_t *work, const char *name)
+const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name)
 {
     (void)work;
 
@@ -2159,8 +2159,8 @@ const char *protocore_binary_asset_blobs_css(uint8_t *work, const char *name)
     {
         return NULL;
     }
-    // cellul.eq reads cap bytes of both operands, so the lengths are matched first: two
-    // strings of length n each hold n + 1 readable bytes, the terminator included.
+    // cellul.eq reads cap bytes of both operands. Thus the loop compares the lengths first. Two
+    // strings of length n each hold n + 1 readable bytes, with the terminator.
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = THEME_NAME_CAP);
     for (size_t i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)
     {

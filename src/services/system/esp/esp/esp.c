@@ -80,24 +80,35 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
     // Encrypt in place: AAD = SPI | Seq (the first 8 octets), plaintext -> ciphertext || ICV at PROTOCORE_ESP_CT_OFF.
     uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
     esp_nonce(nonce, salt, iv);
+    // The context comes from the secure pool for this one call. The cost is the lifecycle of about 9,200 cycles that
+    // aesgcm.h gives. A full pool, a key that does not load or a seal that fails gives 0, with no plaintext in @p out.
+    embed_bool ok = EMBED_FALSE;
+    uint8_t *const gcm =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+    if (gcm != NULL)
     {
-        // Per-call context: this path is not hot enough to justify a per-session one. The cost is the
-        // ~9,200-cycle lifecycle documented in aesgcm.h - hoist the context into session state if it
-        // ever shows up in a profile.
-        uint8_t *gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
         AesGcmV.key_args.key = key;
         AesGcm.key_init(gcm);
-        AesGcmV.seal_args.nonce = nonce;
-        AesGcmV.seal_args.aad = out;
-        AesGcmV.seal_args.aad_len = PROTOCORE_ESP_HDR_LEN;
-        AesGcmV.seal_args.pt = pt;
-        AesGcmV.seal_args.pt_len = pt_len;
-        AesGcmV.seal_args.ct_out = pt;
-        AesGcmV.seal_args.tag_out = pt + pt_len;
-        AesGcm.seal(gcm);
+        ok = AesGcmV.ok;
+        if (ok)
+        {
+            AesGcmV.seal_args.nonce = nonce;
+            AesGcmV.seal_args.aad = out;
+            AesGcmV.seal_args.aad_len = PROTOCORE_ESP_HDR_LEN;
+            AesGcmV.seal_args.pt = pt;
+            AesGcmV.seal_args.pt_len = pt_len;
+            AesGcmV.seal_args.ct_out = pt;
+            AesGcmV.seal_args.tag_out = pt + pt_len;
+            AesGcm.seal(gcm);
+            ok = AesGcmV.ok;
+        }
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
+    }
+    if (!ok)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = total);
+        return 0;
     }
     return total;
 }
@@ -125,26 +136,30 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
 
     uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
     esp_nonce(nonce, salt, iv);
+    // The context comes from the secure pool for this one call. A full pool, a key that does not load or a tag that
+    // does not match leaves ok FALSE.
     embed_bool ok = EMBED_FALSE;
+    uint8_t *const gcm =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+    if (gcm != NULL)
     {
-        // Per-call context: this path is not hot enough to justify a per-session one. The cost is the
-        // ~9,200-cycle lifecycle documented in aesgcm.h - hoist the context into session state if it
-        // ever shows up in a profile.
-        uint8_t *gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
         AesGcmV.key_args.key = key;
         AesGcm.key_init(gcm);
-        AesGcmV.open_args.nonce = nonce;
-        AesGcmV.open_args.aad = packet; // AAD = SPI | Seq
-        AesGcmV.open_args.aad_len = PROTOCORE_ESP_HDR_LEN;
-        AesGcmV.open_args.ct = ct;
-        AesGcmV.open_args.ct_len = ct_len;
-        AesGcmV.open_args.tag = tag;
-        AesGcmV.open_args.out = ct;
-        AesGcm.open(gcm);
         ok = AesGcmV.ok;
+        if (ok)
+        {
+            AesGcmV.open_args.nonce = nonce;
+            AesGcmV.open_args.aad = packet; // AAD = SPI | Seq
+            AesGcmV.open_args.aad_len = PROTOCORE_ESP_HDR_LEN;
+            AesGcmV.open_args.ct = ct;
+            AesGcmV.open_args.ct_len = ct_len;
+            AesGcmV.open_args.tag = tag;
+            AesGcmV.open_args.out = ct;
+            AesGcm.open(gcm);
+            ok = AesGcmV.ok;
+        }
         AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->persistent_buf_release(gcm, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)
     {
@@ -223,12 +238,12 @@ embed_bool protocore_esp_replay_check(const uint8_t *work, EspReplay *r, uint32_
     {
         return EMBED_FALSE;
     }
-    uint64_t mask = (uint64_t)1 << offset;
-    if (r->bitmap & mask) // already accepted -> replay
+    uint64_t bit_mask = (uint64_t)1 << offset;
+    if (r->bitmap & bit_mask) // already accepted -> replay
     {
         return EMBED_FALSE;
     }
-    r->bitmap |= mask;
+    r->bitmap |= bit_mask;
     return EMBED_TRUE;
 }
 

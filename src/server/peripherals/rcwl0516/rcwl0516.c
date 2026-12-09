@@ -21,8 +21,7 @@
 #include "server/peripherals/rcwl0516/rcwl0516.h"
 
 #if !PROTOCORE_HAS_GPIO
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_RCWL0516 needs a GPIO seam. Provide one in test/core_setup/hal/<vendor>, or turn the driver\
+#error "ProtoCore: PROTOCORE_ENABLE_RCWL0516 needs a GPIO seam. Provide one in ports/<port>, or turn the driver\
  off - there is no software stand-in for a part on the other end of a wire."
 #endif
 
@@ -46,7 +45,7 @@ typedef struct
 static Rcwl0516OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(rcwl0516_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RCWL0516_BORROW));
+PROTOCORE_POOL_STORAGE(rcwl0516_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_RCWL0516_BORROW));
 LocusCarcerum(rcwl0516_span_site, MMGR_MINIMUM_SECURITY(rcwl0516_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

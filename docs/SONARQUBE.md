@@ -70,7 +70,7 @@ environment on top of the build of the compilation database.
 
 SonarCloud reports ~68% line coverage. That is lower than the ~84% of gcovr over the files of the native
 build. The reason is that SonarCloud also counts the files for the ESP32 or the platform only, which the
-native tests cannot build. They are TLS, mDNS, OTA, the lwIP adapter layers and the route registration
+native tests cannot build. They are TLS, mDNS, OTA, the WiFi link adapter and the route registration
 functions, and they count as files with no coverage. A coverage part from the ESP32 cross toolchain would make the number
 higher.
 
@@ -78,7 +78,7 @@ higher.
 
 The combined database covers each source file that the host (native) toolchain builds. The small number
 of files that it does not cover are for the ESP32 or the platform only, and no native build includes them.
-They are the TLS engine (`tls.c`), the lwIP data link and network adapter layers, and the ESP-IDF mDNS/OTA
+They are the TLS engine (`tls.c`), the WiFi link adapter, and the ESP-IDF mDNS/OTA
 services. They also include the TCP client, and the route registration functions of the dashboard, gpio
 and partition features.
 

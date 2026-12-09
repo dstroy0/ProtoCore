@@ -11,8 +11,8 @@
 // self-inclusive length, and the DT header width all at once; a length that forgot to count its own
 // header would read 3 and the peer would resynchronize on garbage.
 
-#include "services/fieldbus/cotp/cotp.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/cotp/cotp.h"
 
 #include <unity.h>
 

@@ -16,8 +16,7 @@
  *   exception-free complete formulas (Renes-Costello-Batina 2016, EFD add/dbl-2015-rcb, a = -3) driven by
  *   a constant-time 4-bit fixed-window scalar multiply (uniform op sequence, full-table masked select, no
  *   input-dependent branches). Signing is RFC 6979 deterministic. Thus the on-device output is byte-exact to
- *   the published vectors (same KATs as native). This is the production path (PROTOCORE_ECDSA_MPI_HW); sign /
- *   verify / ecdh run ~2.7-2.9x faster than the mbedTLS ECP path it replaces on non-S3 targets.
+ *   the published vectors (same KATs as native). This is the production path (PROTOCORE_ECDSA_MPI_HW).
  *
  * Native: the identical complete-formula / RFC 6979 code, but each field multiply is a software
  *   schoolbook product reduced bit-serially. Only fp_mul differs from the S3 path. Thus the native KATs
@@ -185,10 +184,10 @@ static void fp_add(uint32_t r[8], const uint32_t a[8], const uint32_t b[8], cons
     }
     // keep s if (s - m) borrowed and there was no carry out of the add; else take s - m.
     uint32_t take_t = carry | (uint32_t)(1u - b2); // 1 -> s>=m, use t
-    uint32_t mask = (uint32_t)(-(int32_t)take_t);
+    uint32_t select_mask = (uint32_t)(-(int32_t)take_t);
     for (int i = 0; i < 8; i++)
     {
-        r[i] = (t[i] & mask) | (s[i] & ~mask);
+        r[i] = (t[i] & select_mask) | (s[i] & ~select_mask);
     }
 }
 // r = a - b (mod m); a,b < m -> conditional add of m on borrow. Constant-time.
@@ -196,11 +195,11 @@ static void fp_sub(uint32_t r[8], const uint32_t a[8], const uint32_t b[8], cons
 {
     uint32_t t[8];
     uint32_t borrow = sub_raw(t, a, b); // 1 if a < b
-    uint32_t mask = (uint32_t)(-(int32_t)borrow);
+    uint32_t select_mask = (uint32_t)(-(int32_t)borrow);
     uint64_t c = 0;
     for (int i = 0; i < 8; i++)
     {
-        c += (uint64_t)t[i] + (F->m[i] & mask);
+        c += (uint64_t)t[i] + (F->m[i] & select_mask);
         r[i] = (uint32_t)c;
         c >>= 32;
     }
@@ -210,10 +209,10 @@ static void fp_reduce_once(uint32_t r[8], const uint32_t a[8], const uint32_t m[
 {
     uint32_t t[8];
     uint32_t borrow = sub_raw(t, a, m); // 1 -> a < m, keep a
-    uint32_t mask = (uint32_t)(-(int32_t)borrow);
+    uint32_t select_mask = (uint32_t)(-(int32_t)borrow);
     for (int i = 0; i < 8; i++)
     {
-        r[i] = (a[i] & mask) | (t[i] & ~mask);
+        r[i] = (a[i] & select_mask) | (t[i] & ~select_mask);
     }
 }
 
@@ -546,13 +545,13 @@ static void pt_table_select(Pt *dst, const Pt table[16], uint32_t idx)
     for (uint32_t e = 0; e < 16; e++)
     {
         uint32_t x = e ^ idx;
-        uint32_t nz = (x | (0u - x)) >> 31;  // 1 if e != idx, else 0
-        uint32_t mask = (uint32_t)(nz - 1u); // 0xffffffff if e == idx, else 0
+        uint32_t nz = (x | (0u - x)) >> 31;         // 1 if e != idx, else 0
+        uint32_t select_mask = (uint32_t)(nz - 1u); // 0xffffffff if e == idx, else 0
         for (int i = 0; i < 8; i++)
         {
-            dst->X[i] |= table[e].X[i] & mask;
-            dst->Y[i] |= table[e].Y[i] & mask;
-            dst->Z[i] |= table[e].Z[i] & mask;
+            dst->X[i] |= table[e].X[i] & select_mask;
+            dst->Y[i] |= table[e].Y[i] & select_mask;
+            dst->Z[i] |= table[e].Z[i] & select_mask;
         }
     }
 }

@@ -12,8 +12,8 @@
 // its checksum 0x066A. An exact copy of those 27 octets makes the builder trustworthy. A wrong field offset, a wrong
 // endianness, or a checksum over the wrong span all move that number.
 
-#include "server/peripherals/dmx/dmx.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/peripherals/dmx/dmx.h"
 
 #include <unity.h>
 

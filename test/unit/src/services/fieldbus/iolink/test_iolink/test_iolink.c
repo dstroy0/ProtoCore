@@ -17,8 +17,8 @@
 // equations in the comment and asserts the octet that falls out. Thus a codec with the wrong seed,
 // the wrong span or a transposed compression bit cannot reproduce it.
 
-#include "services/fieldbus/iolink/iolink.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/iolink/iolink.h"
 
 #include <unity.h>
 

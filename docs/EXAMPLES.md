@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 151 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 156 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -96,13 +96,14 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L4 · Transport · 7 examples</summary>
+<summary>L4 · Transport · 8 examples</summary>
 
 <p class="pc-desc">Connections, encryption and flood defense:</p>
 
 - @subpage md_examples_2L4-Transport_2AcceptThrottle_2README "AcceptThrottle"
 - @subpage md_examples_2L4-Transport_2DiffServ_2README "DiffServ"
 - @subpage md_examples_2L4-Transport_2HTTPS_2README "HTTPS"
+- @subpage md_examples_2L4-Transport_2HTTPSPostQuantum_2README "HTTPSPostQuantum"
 - @subpage md_examples_2L4-Transport_2IpAllowlist_2README "IpAllowlist"
 - @subpage md_examples_2L4-Transport_2KeepAlive_2README "KeepAlive"
 - @subpage md_examples_2L4-Transport_2PerIpThrottle_2README "PerIpThrottle"
@@ -111,7 +112,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L5 · Session · 7 examples</summary>
+<summary>L5 · Session · 8 examples</summary>
 
 <p class="pc-desc">Interactive consoles:</p>
 
@@ -119,6 +120,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L5-Session_2SSH_2README "SSH"
 - @subpage md_examples_2L5-Session_2SSHCryptoSelfTest_2README "SSHCryptoSelfTest"
 - @subpage md_examples_2L5-Session_2SSHHostKey_2README "SSHHostKey"
+- @subpage md_examples_2L5-Session_2SSHPostQuantum_2README "SSHPostQuantum"
 - @subpage md_examples_2L5-Session_2SSHReverseTunnel_2README "SSHReverseTunnel"
 - @subpage md_examples_2L5-Session_2SSHSftp_2README "SSHSftp"
 - @subpage md_examples_2L5-Session_2Telnet_2README "Telnet"
@@ -149,7 +151,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L7 · Application · 89 examples</summary>
+<summary>L7 · Application · 92 examples</summary>
 
 <p class="pc-desc">Routes, protocols, services and clients:</p>
 
@@ -212,6 +214,8 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2PathParams_2README "PathParams"
 - @subpage md_examples_2L7-Application_2PidTuning_2README "PidTuning"
 - @subpage md_examples_2L7-Application_2PortForward_2README "PortForward"
+- @subpage md_examples_2L7-Application_2PostQuantumSigner_2README "PostQuantumSigner"
+- @subpage md_examples_2L7-Application_2PostQuantumUpdateCheck_2README "PostQuantumUpdateCheck"
 - @subpage md_examples_2L7-Application_2PowerGovernor_2README "PowerGovernor"
 - @subpage md_examples_2L7-Application_2PrometheusMetrics_2README "PrometheusMetrics"
 - @subpage md_examples_2L7-Application_2Provisioning_2README "Provisioning"
@@ -236,6 +240,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2Templating_2README "Templates"
 - @subpage md_examples_2L7-Application_2TimeSourceFallback_2README "TimeSourceFallback"
 - @subpage md_examples_2L7-Application_2Totp_2README "TOTP"
+- @subpage md_examples_2L7-Application_2TpmSigner_2README "TpmSigner"
 - @subpage md_examples_2L7-Application_2UdpTelemetry_2README "UdpTelemetry"
 - @subpage md_examples_2L7-Application_2Umati_2README "UMATI"
 - @subpage md_examples_2L7-Application_2Vxi11_2README "Vxi11"

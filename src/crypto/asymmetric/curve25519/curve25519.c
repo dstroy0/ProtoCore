@@ -361,10 +361,10 @@ void protocore_gf_inv(protocore_gf out, const protocore_gf a)
 // Constant-time conditional swap of p and q when b == 1 (b must be 0 or 1).
 void protocore_gf_cswap(protocore_gf p, protocore_gf q, int b)
 {
-    int64_t mask = ~((int64_t)b - 1); // all ones when b==1, zero when b==0
+    int64_t swap_mask = ~((int64_t)b - 1); // all ones when b==1, zero when b==0
     for (int i = 0; i < 16; i++)
     {
-        int64_t t = mask & (p[i] ^ q[i]);
+        int64_t t = swap_mask & (p[i] ^ q[i]);
         p[i] ^= t;
         q[i] ^= t;
     }

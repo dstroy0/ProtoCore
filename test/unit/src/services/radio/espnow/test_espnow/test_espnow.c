@@ -16,8 +16,8 @@
 // exists so a receiver can reject a truncated frame, and a decoder that accepted a short or padded
 // one would hand the application a payload whose length it never verified.
 
-#include "services/radio/espnow/espnow.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/radio/espnow/espnow.h"
 
 #include <unity.h>
 

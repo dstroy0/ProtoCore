@@ -319,7 +319,7 @@ void protocore_edge_cache_sd_get(const uint8_t *work)
 {
     (void)work;
     uint8_t *entry_buf = EdgeCacheSdV.get_args.entry_buf;
-    struct protocore_dbm *db = EdgeCacheSdV.get_args.db;
+    const struct protocore_dbm *db = EdgeCacheSdV.get_args.db;
     const uint8_t *digest = EdgeCacheSdV.get_args.digest;
     EdgeEntry *e = EdgeCacheSdV.get_args.e;
     uint8_t *scratch = EdgeCacheSdV.get_args.scratch;

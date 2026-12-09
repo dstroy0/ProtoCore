@@ -1,9 +1,9 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "memoria_operor/memoria_operor.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -247,7 +247,8 @@ void test_ab_superblock_fallback(void)
     uint64_t committed = 2 * (REC + 3);
     TEST_ASSERT_EQUAL_INT(0, s.ab);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + 0 * WAL_SUPER_SIZE), .val = (uint8_t)(0xFF), .bytes = (WAL_SUPER_SIZE));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + 0 * WAL_SUPER_SIZE), .val = (uint8_t)(0xFF),
+               .bytes = (WAL_SUPER_SIZE));
 
     WalStore m;
     TEST_ASSERT_TRUE(protocore_wal_store_mount(&m, &dev));

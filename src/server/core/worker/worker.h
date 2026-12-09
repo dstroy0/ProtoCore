@@ -218,7 +218,7 @@ typedef struct
     void (*const running)(uint8_t *work);
     void (*const start)(uint8_t *work);
     void (*const stop)(uint8_t *work);
-    void (*const wake)(uint8_t *work);
+    void (*const wake)(const uint8_t *work);
     void (*const defer)(uint8_t *work);
 } WorkerNs;
 
@@ -228,7 +228,7 @@ void protocore_workers_run_deferred(uint8_t *work);
 void protocore_workers_running(uint8_t *work);
 void protocore_workers_start(uint8_t *work);
 void protocore_workers_stop(uint8_t *work);
-void protocore_workers_wake(uint8_t *work);
+void protocore_workers_wake(const uint8_t *work);
 
 /**
  * @brief Wake worker @p worker_id, from any task. The stack task wakes the owner of a connection from its callbacks

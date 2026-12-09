@@ -13,8 +13,8 @@
 // while still reporting success. The kinds themselves are the vocabulary of protocore_config.h,
 // which separates a wired route (RFC 894 framing) from an IEEE 802 wireless one (RFC 1042).
 
-#include "network_drivers/physical/physical/physical.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/physical/physical/physical.h"
 
 #include <unity.h>
 

@@ -17,14 +17,14 @@
 //   /tmp/bd
 // ```
 
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "host_bench.h"
 #include <stdint.h>
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never reads it
 
@@ -94,6 +94,25 @@ int main(void)
         (void)sink;
     }
 
-    protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("compressed ") - 1u), "compressed "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes (") - 1u), " bytes ("}, {MMGR_FK_FIX, 0u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("%); round-trip ") - 1u), "%); round-trip "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}, (const mmgr_fval[]){MMGR_VU64((uint64_t)(n)), MMGR_VU64((uint64_t)(clen)), MMGR_VFIX((double)(100.0 * (double)clen / (double)n)), MMGR_VSTR((const char *)((plen == n && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain), .other = (MSG), .bytes = (n))) == 0) ? "OK" : "MISMATCH"))}, 4u);
+    protocore_console_put(
+        PROTOCORE_CONSOLE_OUT,
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("compressed ") - 1u), "compressed "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes (") - 1u), " bytes ("},
+                             {MMGR_FK_FIX, 0u, 0u, NULL},
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("%); round-trip ") - 1u), "%); round-trip "},
+                             MMGR_STR,
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
+                             MMGR_END},
+        (const mmgr_fval[]){
+            MMGR_VU64((uint64_t)(n)), MMGR_VU64((uint64_t)(clen)),
+            MMGR_VFIX((double)(100.0 * (double)clen / (double)n)),
+            MMGR_VSTR((const char *)((plen == n && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain),
+                                                                    .other = (MSG), .bytes = (n))) == 0)
+                                         ? "OK"
+                                         : "MISMATCH"))},
+        4u);
     return 0;
 }

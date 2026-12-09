@@ -6,8 +6,8 @@
  * @brief The dashboard's route callbacks: the page, the layout JSON, the value stream, and the
  *        inbound control socket. See dashboard.h.
  *
- * Only the callbacks live here. They have fixed signatures set by whoever dispatches them. Thus they
- * hold no state and reach the module through its namespace. The entries that register them are in
+ * Only the callbacks live here. The dispatcher sets their signatures. Thus they hold no state, and they reach the
+ * module through its namespace. The entries that register them are in
  * dashboard.c with the rest of the surface. Thus the whole namespace is one initializer.
  */
 
@@ -15,10 +15,11 @@
 
 #if PROTOCORE_ENABLE_DASHBOARD
 
-// Dependency (DASHBOARD requires SSE) is enforced centrally in protocore_config.h.
+// The dashboard needs SSE. The check of that need is in protocore_config.h.
 
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_DASHBOARD_PAGE
 #include "protocore.h"
+#include "server/core/worker/worker.h" // the temporary cells of the plaintext cellblock
 #include "shared/mime/mime.h"
 EMBED_BEGIN_DECLS
 
@@ -33,26 +34,52 @@ void dash_page_handler(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_HTML, PROTOCORE_DASHBOARD_PAGE);
 }
 
+// The layout JSON goes into a temporary cell, and the handler gives the cell back before it returns. A pool with no
+// room answers 503 (RFC 9110 sec 15.6.4). A layout that does not fit the cell answers 500 (RFC 9110 sec 15.6.1).
 void dash_layout_handler(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
-    char buf[PROTOCORE_DASHBOARD_JSON_BUF];
+    char *const buf =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_DASHBOARD_JSON_BUF, protocore_plain_owner());
+    if (!buf)
+    {
+        send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "Service Unavailable");
+        return;
+    }
     DashboardV.layout_json_args.out = buf;
-    DashboardV.layout_json_args.cap = sizeof(buf);
+    DashboardV.layout_json_args.cap = PROTOCORE_DASHBOARD_JSON_BUF;
     Dashboard.layout_json(protocore_dashboard_span());
-    send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
-}
-
-void dash_sse_connect(uint8_t protocore_sse_id)
-{
-    char buf[PROTOCORE_DASHBOARD_JSON_BUF];
-    DashboardV.values_json_args.out = buf;
-    DashboardV.values_json_args.cap = sizeof(buf);
-    Dashboard.values_json(protocore_dashboard_span());
+    DashboardV.layout_json_args.out = NULL;
     if (DashboardV.value > 0)
     {
-        protocore_sse_send(protocore_sse_id, buf, NULL, NULL); // seed the new client with the latest values
+        send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
     }
+    else
+    {
+        send_text(slot_id, 500, PROTOCORE_MIME_TEXT_PLAIN, "Internal Server Error");
+    }
+    protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
+}
+
+// Seed a new subscriber with the latest readings. The JSON goes into a temporary cell, and the call gives the cell
+// back before it returns. With a pool that has no room, the subscriber gets the next publish and no seed.
+void dash_sse_connect(uint8_t protocore_sse_id)
+{
+    char *const buf =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_DASHBOARD_JSON_BUF, protocore_plain_owner());
+    if (!buf)
+    {
+        return;
+    }
+    DashboardV.values_json_args.out = buf;
+    DashboardV.values_json_args.cap = PROTOCORE_DASHBOARD_JSON_BUF;
+    Dashboard.values_json(protocore_dashboard_span());
+    DashboardV.values_json_args.out = NULL;
+    if (DashboardV.value > 0)
+    {
+        protocore_sse_send(protocore_sse_id, buf, NULL, NULL);
+    }
+    protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
 }
 
 #if PROTOCORE_ENABLE_WEBSOCKET

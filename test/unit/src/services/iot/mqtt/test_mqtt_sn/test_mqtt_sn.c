@@ -14,8 +14,8 @@
 // separates the messages of one datagram. It is the only field whose width changes with the message. Thus a codec goes
 // out of step at its boundary, with no report.
 
-#include "services/iot/mqtt/mqtt_sn/mqtt_sn.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/iot/mqtt/mqtt_sn/mqtt_sn.h"
 
 #include <unity.h>
 

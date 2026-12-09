@@ -6,8 +6,8 @@
 // the promiscuous rx callback runs. The channel-hop scan and the radio are out of scope.
 //
 // Build/flash:  idf.py -C test/performance_benching/wifi_sniffer -t upload --upload-port COM7
-#include "memoria_operor/memoria_operor.h"
 #include "device_bench.h"
+#include "memoria_operor/memoria_operor.h"
 #include "services/radio/wifi_sniffer/wifi_sniffer.h"
 
 #include <stdbool.h>

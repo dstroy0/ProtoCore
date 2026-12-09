@@ -1,21 +1,21 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// network/network.c (RFC 4253 sec 4): the binding between an SSH slot and the byte stream under it.
+// network/network.c (RFC 4253 sec 4): the binding between an SSH entry and the byte stream under it.
 //
 // "SSH works over any 8-bit clean, binary-transparent transport." Nothing here is one of the three
 // components of RFC 4251 sec 1 - this is the stream they run on. The two roles get their streams
 // from different places. Thus a handle alone does not say which pool it indexes, and every outbound
 // path has to ask before it writes.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/ssh.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "memoria_operor/memoria_operor.h"
 #include "test/core_setup/hal/host/host_peer.h"
 #include <stdint.h>
 

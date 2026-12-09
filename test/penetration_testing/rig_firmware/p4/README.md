@@ -1,22 +1,18 @@
 # ESP32-P4 HTTPS rig (arduino-cli)
 
-The `rig_s3_tls` firmware for wired Ethernet, for the **Waveshare ESP32-P4-POE-ETH**. It measures the TLS
-handshake on a board with a **hardware ECC accelerator** (P-256 through the mbedTLS `ecc_alt`). It compares
-that to the S3, which does the curve math in software. See `docs/FEATURE_PERFORMANCE.md`, "Device-CPU
-breakdown + the ESP32-P4 (HW ECC)".
+The `rig_s3_tls` firmware for wired Ethernet, for the **Waveshare ESP32-P4-POE-ETH**.
 
 The P4 is not an S3. Thus it does not use the PlatformIO environments of `penetration_testing/rig_firmware`,
 which fix the S3 arduino 2.x core. It builds with **`arduino-cli` and the arduino-esp32 3.x core**
-(`esp32:esp32`). It has no radio, and thus it starts the **wired PHY** (`Physical.eth->init`) in place of
+(`esp32:esp32`). It has no radio, and thus it starts the **wired PHY** (`Physical.eth_init`) in place of
 WiFi.
 
 ## What it exposes
 
-The same as `rig_s3_tls`: HTTP/80 (`/`, `/health`, `/status`, `/diag`) and **HTTPS/443**, with the same
-self-signed ECDSA-P256 test certificate. `GET /bench/tls` gives the CCOUNT parts of the handshake ECC cost.
-Those are the ECDHE key generation and shared secret for x25519 / P-256 / P-521, and one ECDSA-P256 sign.
-The unit is `us/op` at the reported `cpu_mhz`. The build has `PROTOCORE_TLS_HS_BENCH`, and thus it also
-writes `TLSHSBENCH cpu_us=.. wall_us=..` for each handshake.
+The same as `rig_s3_tls`: HTTP/80 (`/`, `/health`, `/status`, `/diag`) and **HTTPS/443**. The TLS 1.3
+engine presents an RFC 7250 raw public key, the Ed25519 test key of RFC 8032 section 7.1, TEST 1.
+`GET /bench/tls` gives the CCOUNT parts of the handshake ECC cost that the engine runs: the X25519 share
+and shared secret, and one Ed25519 sign. The unit is `us/op` at the reported `cpu_mhz`.
 
 ## Build + flash
 

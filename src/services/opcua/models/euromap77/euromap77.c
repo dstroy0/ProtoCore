@@ -5,11 +5,11 @@
  * @file euromap77.c
  * @brief EUROMAP 77 (OPC 40077) IMM_MES_Interface model - resolver implementation.
  *
- * A fixed node table (no heap): each container node (IMM_MES_Interface, MachineInformation,
- * MachineStatus, Jobs, ActiveJob, ActiveJobValues) answers a Browse with its child ReferenceDescriptions,
- * and each leaf Variable answers a Read out of the bound EmImm struct. The Objects folder (ns0 i=85)
- * organizes the IMM_MES_Interface so a client discovers it from the root. Production counters are served
- * as faithful UInt64 (EUROMAP 77 defines them 64-bit).
+ * A fixed node table, with no heap. Each container node answers a Browse with the ReferenceDescriptions of its
+ * children: IMM_MES_Interface, MachineInformation, MachineStatus, Jobs, ActiveJob and ActiveJobValues. Each leaf
+ * Variable answers a Read from the bound EmImm struct. The Objects folder (ns0 i=85) organizes the
+ * IMM_MES_Interface. Thus a client finds it from the root. The production counters are UInt64, because EUROMAP 77
+ * gives them 64 bits.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -24,10 +24,12 @@
 EMBED_BEGIN_DECLS
 
 // ---------------------------------------------------------------------------
-// Node identifiers (namespace PROTOCORE_EM77_NS). Objects end in 0; their variables count up from it.
+// Node identifiers
 // ---------------------------------------------------------------------------
-enum : uint32_t // NOSONAR(cpp:S3642): anonymous table of OPC-UA node ids used as bare uint32_t (arithmetic +
-                // wire compares); enum class would force a cast at every use
+// The nodes are in namespace PROTOCORE_EM77_NS. The id of an Object ends in 0, and the ids of its variables count
+// up from it.
+enum : uint32_t // NOSONAR(cpp:S3642): the node ids are bare uint32_t values in arithmetic and in wire compares.
+                // An enum class would force a cast at each use.
 {
     IMM_MES_INTERFACE = 7000,
 
@@ -141,18 +143,19 @@ static void set_bool(OpcUaVariant *o, embed_bool v)
 }
 
 // --- Browse helpers --------------------------------------------------------
-// Append one ReferenceDescription (bounded by @p max). BrowseName + DisplayName share @p name; @p ref_type
-// and @p type_def are the pair the NodeSet publishes for the link, which is one of three: Organizes to
-// BaseObjectType for the Objects->IMM link, HasComponent to BaseObjectType or BaseDataVariableType for a
-// containment, HasProperty to PropertyType for a property.
-static int32_t add_ref(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t target_id,
+// Lists the ReferenceDescription at index @p n in @p window when the index is inside it, and gives the next index.
+// BrowseName and DisplayName share @p name. @p ref_type and @p type_def are the pair that the NodeSet publishes for the
+// link. Organizes goes to BaseObjectType for the link from Objects to the IMM. HasComponent goes to BaseObjectType or
+// BaseDataVariableType for a containment. HasProperty goes to PropertyType for a property.
+static int32_t add_ref(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t target_id,
                        const char *name, uint32_t node_class, uint32_t ref_type, uint16_t type_ns, uint32_t type_def)
 {
-    if ((uint32_t)n >= max)
+    // Explicit cast: the index of a reference is not negative
+    OpcUaReference *const r = protocore_opcua_browse_entry(window, (uint32_t)n);
+    if (!r)
     {
-        return n;
+        return n + 1;
     }
-    OpcUaReference *r = &out[n];
     r->ref_type_id = ref_type;
     r->is_forward = EMBED_TRUE;
     r->target_ns = c->ns;
@@ -166,31 +169,29 @@ static int32_t add_ref(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, ui
     return n + 1;
 }
 // A container the NodeSet gives no type of its own: BaseObjectType in the core namespace.
-static int32_t add_obj(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
-                       const char *name)
+static int32_t add_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_OBJECT);
 }
 // A container the GeneralTypes NodeSet types: the two job objects, whose types live in that model's
 // namespace and not the core one.
-static int32_t add_gt_obj(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
+static int32_t add_gt_obj(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
                           const char *name, uint32_t type_id)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns_gt, type_id);
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_HAS_COMPONENT, c->ns_gt, type_id);
 }
 // A leaf the NodeSet reaches by HasComponent: the seven ActiveJobValues counters and cycle times.
-static int32_t add_var(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
-                       const char *name)
+static int32_t add_var(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id, const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_COMPONENT, 0,
                    OPCUA_TYPEDEF_BASE_DATA_VARIABLE);
 }
 // A leaf the NodeSet reaches by HasProperty: the other nineteen.
-static int32_t add_prop(const EuroMap77Ctx *c, OpcUaReference *out, int32_t n, uint32_t max, uint32_t id,
+static int32_t add_prop(const EuroMap77Ctx *c, const OpcUaBrowseWindow *window, int32_t n, uint32_t id,
                         const char *name)
 {
-    return add_ref(c, out, n, max, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
+    return add_ref(c, window, n, id, name, OPCUA_NODECLASS_VARIABLE, OPCUA_REFTYPE_HAS_PROPERTY, 0,
                    OPCUA_TYPEDEF_PROPERTY);
 }
 
@@ -210,7 +211,7 @@ typedef struct
 static Euromap77OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EUROMAP77_BORROW));
+PROTOCORE_POOL_STORAGE(euromap77_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EUROMAP77_BORROW));
 LocusCarcerum(euromap77_span_site, MMGR_MINIMUM_SECURITY(euromap77_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -232,8 +233,8 @@ void protocore_euromap77_bind(uint8_t *work)
 
     EuroMap77Ctx *c = EUROMAP77_CTX(work);
     c->imm = imm;
-    // The NamespaceArray is the server's (Part 3 sec 8.2.2). Thus the indices these nodes are served
-    // at are whatever it gave these two URIs and not a number this model picked.
+    // The server owns the NamespaceArray (Part 3 sec 8.2.2). Thus the nodes of this model use the indexes that the
+    // server gave to these two URIs, and not a number that the model chose.
     c->ns = protocore_opcua_namespace_index(EUROMAP77_NS_URI);
     c->ns_gt = protocore_opcua_namespace_index(EUROMAP83_NS_URI);
     Euromap77V.ns = c->ns;
@@ -345,7 +346,7 @@ static embed_bool em77_read(uint16_t ns, uint32_t id, uint32_t attribute, OpcUaV
 
 // OPC UA Part 4 sec 5.9.2: Browse is a Server service that discovers a Node's References. Thus this is
 // the server's OpcUaBrowseHandler contract and not an entry of this module's own.
-static int32_t em77_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max)
+static int32_t em77_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -358,10 +359,10 @@ static int32_t em77_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32
         return -1;
     }
 
-    // The Objects folder (ns0 i=85) organizes the IMM_MES_Interface so a client finds it from the root.
+    // The Objects folder (ns0 i=85) organizes the IMM_MES_Interface. Thus a client finds it from the root.
     if (ns == 0 && id == 85)
     {
-        return add_ref(c, out, 0, max, IMM_MES_INTERFACE, imm->name ? imm->name : "IMM_MES_Interface",
+        return add_ref(c, window, 0, IMM_MES_INTERFACE, imm->name ? imm->name : "IMM_MES_Interface",
                        OPCUA_NODECLASS_OBJECT, OPCUA_REFTYPE_ORGANIZES, 0, OPCUA_TYPEDEF_BASE_OBJECT);
     }
 
@@ -374,47 +375,47 @@ static int32_t em77_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32
     switch (id)
     {
     case IMM_MES_INTERFACE:
-        n = add_obj(c, out, n, max, MACHINEINFORMATION, "MachineInformation");
-        n = add_obj(c, out, n, max, MACHINESTATUS, "MachineStatus");
-        n = add_obj(c, out, n, max, JOBS, "Jobs");
+        n = add_obj(c, window, n, MACHINEINFORMATION, "MachineInformation");
+        n = add_obj(c, window, n, MACHINESTATUS, "MachineStatus");
+        n = add_obj(c, window, n, JOBS, "Jobs");
         return n;
     case MACHINEINFORMATION:
-        n = add_prop(c, out, n, max, MI_MANUFACTURER, "Manufacturer");
-        n = add_prop(c, out, n, max, MI_MODEL, "Model");
-        n = add_prop(c, out, n, max, MI_SERIAL, "SerialNumber");
-        n = add_prop(c, out, n, max, MI_PRODUCTCODE, "ProductCode");
-        n = add_prop(c, out, n, max, MI_HWREV, "HardwareRevision");
-        n = add_prop(c, out, n, max, MI_SWREV, "SoftwareRevision");
-        n = add_prop(c, out, n, max, MI_DEVREV, "DeviceRevision");
-        n = add_prop(c, out, n, max, MI_MANUFACTURERURI, "ManufacturerUri");
+        n = add_prop(c, window, n, MI_MANUFACTURER, "Manufacturer");
+        n = add_prop(c, window, n, MI_MODEL, "Model");
+        n = add_prop(c, window, n, MI_SERIAL, "SerialNumber");
+        n = add_prop(c, window, n, MI_PRODUCTCODE, "ProductCode");
+        n = add_prop(c, window, n, MI_HWREV, "HardwareRevision");
+        n = add_prop(c, window, n, MI_SWREV, "SoftwareRevision");
+        n = add_prop(c, window, n, MI_DEVREV, "DeviceRevision");
+        n = add_prop(c, window, n, MI_MANUFACTURERURI, "ManufacturerUri");
         return n;
     case MACHINESTATUS:
-        n = add_prop(c, out, n, max, MS_ISPRESENT, "IsPresent");
-        n = add_prop(c, out, n, max, MS_MACHINEMODE, "MachineMode");
+        n = add_prop(c, window, n, MS_ISPRESENT, "IsPresent");
+        n = add_prop(c, window, n, MS_MACHINEMODE, "MachineMode");
         return n;
     case JOBS:
-        n = add_gt_obj(c, out, n, max, ACTIVEJOB, "ActiveJob", GT_CYCLIC_JOB_INFORMATION_TYPE);
-        n = add_gt_obj(c, out, n, max, ACTIVEJOBVALUES, "ActiveJobValues", GT_ACTIVE_CYCLIC_JOB_VALUES_TYPE);
+        n = add_gt_obj(c, window, n, ACTIVEJOB, "ActiveJob", GT_CYCLIC_JOB_INFORMATION_TYPE);
+        n = add_gt_obj(c, window, n, ACTIVEJOBVALUES, "ActiveJobValues", GT_ACTIVE_CYCLIC_JOB_VALUES_TYPE);
         return n;
     case ACTIVEJOB:
-        n = add_prop(c, out, n, max, AJ_JOBNAME, "JobName");
-        n = add_prop(c, out, n, max, AJ_JOBDESC, "JobDescription");
-        n = add_prop(c, out, n, max, AJ_MATERIAL, "Material");
-        n = add_prop(c, out, n, max, AJ_PRODUCTNAME, "ProductName");
-        n = add_prop(c, out, n, max, AJ_MOULDID, "MouldId");
-        n = add_prop(c, out, n, max, AJ_EXPECTEDCYCLE, "ExpectedCycleTime");
-        n = add_prop(c, out, n, max, AJ_NUMCAVITIES, "NumCavities");
-        n = add_prop(c, out, n, max, AJ_NOMINALPARTS, "NominalParts");
+        n = add_prop(c, window, n, AJ_JOBNAME, "JobName");
+        n = add_prop(c, window, n, AJ_JOBDESC, "JobDescription");
+        n = add_prop(c, window, n, AJ_MATERIAL, "Material");
+        n = add_prop(c, window, n, AJ_PRODUCTNAME, "ProductName");
+        n = add_prop(c, window, n, AJ_MOULDID, "MouldId");
+        n = add_prop(c, window, n, AJ_EXPECTEDCYCLE, "ExpectedCycleTime");
+        n = add_prop(c, window, n, AJ_NUMCAVITIES, "NumCavities");
+        n = add_prop(c, window, n, AJ_NOMINALPARTS, "NominalParts");
         return n;
     case ACTIVEJOBVALUES:
-        n = add_var(c, out, n, max, AJV_JOBCYCLECOUNTER, "JobCycleCounter");
-        n = add_var(c, out, n, max, AJV_MACHINECYCLECOUNTER, "MachineCycleCounter");
-        n = add_var(c, out, n, max, AJV_LASTCYCLETIME, "LastCycleTime");
-        n = add_var(c, out, n, max, AJV_AVERAGECYCLETIME, "AverageCycleTime");
-        n = add_var(c, out, n, max, AJV_JOBPARTSCOUNTER, "JobPartsCounter");
-        n = add_var(c, out, n, max, AJV_JOBGOODPARTSCOUNTER, "JobGoodPartsCounter");
-        n = add_var(c, out, n, max, AJV_JOBBADPARTSCOUNTER, "JobBadPartsCounter");
-        n = add_prop(c, out, n, max, AJV_JOBSTATUS, "JobStatus");
+        n = add_var(c, window, n, AJV_JOBCYCLECOUNTER, "JobCycleCounter");
+        n = add_var(c, window, n, AJV_MACHINECYCLECOUNTER, "MachineCycleCounter");
+        n = add_var(c, window, n, AJV_LASTCYCLETIME, "LastCycleTime");
+        n = add_var(c, window, n, AJV_AVERAGECYCLETIME, "AverageCycleTime");
+        n = add_var(c, window, n, AJV_JOBPARTSCOUNTER, "JobPartsCounter");
+        n = add_var(c, window, n, AJV_JOBGOODPARTSCOUNTER, "JobGoodPartsCounter");
+        n = add_var(c, window, n, AJV_JOBBADPARTSCOUNTER, "JobBadPartsCounter");
+        n = add_prop(c, window, n, AJV_JOBSTATUS, "JobStatus");
         return n;
     default:
         return -1; // a leaf Variable (no children) or an unknown node

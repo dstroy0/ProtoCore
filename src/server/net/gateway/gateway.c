@@ -153,7 +153,7 @@ typedef struct
 static GatewayOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(gateway_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GATEWAY_BORROW));
+PROTOCORE_POOL_STORAGE(gateway_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_GATEWAY_BORROW));
 LocusCarcerum(gateway_span_site, MMGR_MAXIMUM_SECURITY(gateway_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -83,8 +83,8 @@ typedef struct
 typedef struct
 {
     void (*defaults)(const uint8_t *, QuicTransportParams *);
-    size_t (*encode)(uint8_t *, const QuicTransportParams *, uint8_t *, size_t);
-    embed_bool (*parse)(uint8_t *, const uint8_t *, size_t, QuicTransportParams *);
+    size_t (*encode)(const uint8_t *, const QuicTransportParams *, uint8_t *, size_t);
+    embed_bool (*parse)(const uint8_t *, const uint8_t *, size_t, QuicTransportParams *);
 } QuicTpNs;
 PROTOCORE_NS_LAYOUT(QuicTpNs, defaults, encode, parse);
 
@@ -102,7 +102,7 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
  * @param cap Cap
  * @return The size_t.
  */
-size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap);
+size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap);
 /**
  * @brief Parse a peer's transport parameters (starting from the spec defaults).
  * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -111,7 +111,7 @@ size_t protocore_quic_tp_encode(uint8_t *work, const QuicTransportParams *tp, ui
  * @param tp Tp
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_quic_tp_parse(uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp);
+embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicTpNs QuicTp PROTOCORE_UNUSED = {

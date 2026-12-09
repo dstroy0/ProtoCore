@@ -8,14 +8,14 @@
 //
 // Two arms. On silicon the counter is CCOUNT (JTAG-observable), the bench runs on its own FreeRTOS
 // task and never returns, and the lines go out over USB-Serial/JTAG. On host the counter is the
-// stand-in in test/core_setup/hal/host, the bench is a plain main(), and it runs one pass and exits so a
+// stand-in in test/core_setup/hal/host, and the bench is a plain main(). It runs one pass and exits. Thus a
 // runner can collect it.
 
 #ifndef PROTOCORE_PERF_DEVICE_BENCH_H
 #define PROTOCORE_PERF_DEVICE_BENCH_H
 
-#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include "server/clock/clock.h"
+#include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
 #include <stdint.h>
 
@@ -24,7 +24,7 @@
 #include "freertos/task.h"
 #endif
 
-/// The clock the cycle counts are taken against, in MHz.
+/// The clock that the cycle counts measure against, in MHz.
 ///
 /// On silicon that is the rig's pinned CPU clock, a compile-time fact. On host there is no pinned
 /// clock and nothing throttles the CPU to one. Thus it is the host's own measured rate and the bench
@@ -151,38 +151,45 @@ void dbench_run(void);
 #define DBENCH_COUNTER "host cycles"
 #endif
 
-/// Start-of-cycle line, naming the feature and the clock the cycle counts are taken against.
+/// Start-of-cycle line. It names the feature and the clock that the cycle counts measure against.
 #define DBENCH_BANNER(label)                                                                                           \
-    protocore_console_put(PROTOCORE_CONSOLE_OUT,                                                                       \
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u,                                                       \
-                                                (uint16_t)(sizeof("DB ==== " label " microbench start (" DBENCH_COUNTER \
-                                                                  " @ ") -                                             \
-                                                           1u),                                                        \
-                                                "DB ==== " label " microbench start (" DBENCH_COUNTER " @ "},          \
-                                               MMGR_U32,                                                       \
-                                               {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" MHz) ====\n") - 1u), " MHz) ====\n"}, \
-                                               MMGR_END},                                                      \
-                          (const mmgr_fval[]){MMGR_VU32((uint32_t)DBENCH_CPU_MHZ)}, 1u)
+    protocore_console_put(                                                                                             \
+        PROTOCORE_CONSOLE_OUT,                                                                                         \
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u,                                                                         \
+                              (uint16_t)(sizeof("DB ==== " label " microbench start (" DBENCH_COUNTER " @ ") - 1u),    \
+                              "DB ==== " label " microbench start (" DBENCH_COUNTER " @ "},                            \
+                             MMGR_U32,                                                                                 \
+                             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" MHz) ====\n") - 1u), " MHz) ====\n"},               \
+                             MMGR_END},                                                                                \
+        (const mmgr_fval[]){MMGR_VU32((uint32_t)DBENCH_CPU_MHZ)}, 1u)
 
 /// End-of-cycle marker. On silicon it pauses and the caller's loop starts the next pass. On host it
-/// ends the process. Thus the one pass a runner asked for is the one it gets.
+/// ends the process. Thus a runner gets only the one pass that it asked for.
 #if PROTOCORE_VENDOR_SILICON
 #define DBENCH_DONE()                                                                                                  \
     do                                                                                                                 \
     {                                                                                                                  \
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END}, NULL, 0u);                                                                                 \
+        protocore_console_put(                                                                                         \
+            PROTOCORE_CONSOLE_OUT,                                                                                     \
+            (const mmgr_field[]){                                                                                      \
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},   \
+            NULL, 0u);                                                                                                 \
         vTaskDelay(5000 / portTICK_PERIOD_MS);                                                                         \
     } while (0)
 #else
 #define DBENCH_DONE()                                                                                                  \
     do                                                                                                                 \
     {                                                                                                                  \
-        protocore_console_put(PROTOCORE_CONSOLE_OUT, (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END}, NULL, 0u);                                                                                 \
+        protocore_console_put(                                                                                         \
+            PROTOCORE_CONSOLE_OUT,                                                                                     \
+            (const mmgr_field[]){                                                                                      \
+                {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},   \
+            NULL, 0u);                                                                                                 \
         protocore_platform_exit(0);                                                                                    \
     } while (0)
 #endif
 
-/// One literal text to the console. The text is a string literal, so its length is known at compile time.
+/// One literal text to the console. The text is a string literal. Thus the compiler knows its length.
 #define DBENCH_SAY(text_) protocore_console_write(PROTOCORE_CONSOLE_OUT, (text_), sizeof(text_) - 1u)
 
 /// The entry every bench shares: a boot line, then dbench_run() - pinned to core 1 at priority 24

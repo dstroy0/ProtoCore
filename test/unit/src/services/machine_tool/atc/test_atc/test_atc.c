@@ -11,10 +11,10 @@
 // that an engine reads sensors from "inputs" and drivers from "outputs". Thus a point landing in the
 // wrong array, or in both, is the failure that matters.
 
-#include "services/machine_tool/atc/atc.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/atc/atc.h"
 
 #include <unity.h>
 
@@ -127,14 +127,16 @@ void test_value_range(void)
         } while (v);
         size_t w = 0;
         const char *head = "{\"inputs\":[{\"name\":\"v\",\"value\":";
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = (head), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = (head),
+                   .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX)));
         w = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX);
         while (d)
         {
             want[w++] = digits[--d];
         }
         const char *tail = "}],\"outputs\":[]}";
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + w), .src = (tail), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tail), .cap = MMGR_CARCER_MAX) + 1));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + w), .src = (tail),
+                   .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tail), .cap = MMGR_CARCER_MAX) + 1));
         TEST_ASSERT_EQUAL_STRING(want, g_out);
     }
 }
@@ -184,7 +186,9 @@ void test_set_output_then_get(void)
 
     // The set is visible in the snapshot the engine reads back.
     (void)protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX, .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // An input is a sensor, not a driver: a command naming one changes nothing.

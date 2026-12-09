@@ -14,8 +14,8 @@
 
 #include "services/security/oauth2/oauth2.c"
 
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 
 #include <unity.h>
 
@@ -151,7 +151,9 @@ void test_the_exchange_posts_the_body_it_built(void)
     seat_code_grant();
     Oauth2.exchange_code(work);
     TEST_ASSERT_EQUAL_PTR(OAUTH2_CTX(work)->body, (const char *)HttpClientV.request.body);
-    TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (OAUTH2_CTX(work)->body), .cap = MMGR_CARCER_MAX), HttpClientV.request.body_len);
+    TEST_ASSERT_EQUAL_size_t(
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (OAUTH2_CTX(work)->body), .cap = MMGR_CARCER_MAX),
+        HttpClientV.request.body_len);
     TEST_ASSERT_EQUAL_STRING("application/x-www-form-urlencoded", HttpClientV.request.content_type);
     TEST_ASSERT_EQUAL_STRING("http://10.0.0.5:8080/token", HttpClientV.target.url);
 }

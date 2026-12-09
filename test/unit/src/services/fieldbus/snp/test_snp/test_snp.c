@@ -15,8 +15,8 @@
 // The [control][length][data][BCC] framing itself is this library's own carrier and not a form
 // GFK-0582D publishes. Thus those cases are category-3 properties: round trip, fail-closed refusal.
 
-#include "services/fieldbus/snp/snp.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/snp/snp.h"
 
 #include <unity.h>
 

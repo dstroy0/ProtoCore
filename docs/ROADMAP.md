@@ -95,9 +95,9 @@ Wanted, with no defined scope yet.
      item, at mixed indent widths. Each pass of prettier changes the indent again. Thus --check cannot
      pass after a format. The generated regions use the same mechanism. -->
 
-- [ ] **Our own radio start and idemIP, our TCP/IP stack, on ESP32** (XL, replaces the vendor blobs and lwIP) -
-      precompiled Espressif libraries drive the WiFi MAC and PHY, and the IP stack above them is lwIP.
-      You cannot see into either. Their pools, their locks and their worst case paths are exactly the
+- [ ] **Our own radio start and idemIP, our TCP/IP stack, on ESP32** (XL, replaces the vendor blobs) -
+      precompiled Espressif libraries drive the WiFi MAC and PHY.
+      You cannot see into them. Their pools, their locks and their worst case paths are exactly the
       values that this library gives as numbers in each other place, and a read of them cannot give those
       values. The target is a `test/core_setup/` radio driver and a clean stack above it, which obey the
       same law as the rest of `src/`.
@@ -141,9 +141,8 @@ Wanted, with no defined scope yet.
             is. An application selects its own balance of latency and throughput, and does not get ours.
 
           `network_drivers/` stays in sections by OSI layer, and uses idemIP. Thus the layers that a reader
-          follows do not change: the stack is the base of the layers, and not a peer of them. It takes the
-          place of lwIP behind the current `network_drivers/transport` interface, which already hides the
-          stack from each layer above.
+          follows do not change: the stack is the base of the layers, and not a peer of them. It sits
+          behind the `network_drivers/transport` interface, which hides the stack from each layer above.
 
 <!-- prettier-ignore-end -->
 
@@ -660,7 +659,7 @@ Each item has a working part in the tree and an explicit _Not done_ note.
 
 ### Default sizes for each variant (do not limit the larger boards)
 
-- [~] **Default profiles for each variant** (M) - `vendor/board_profiles/board_profile.h` selects default files
+- [~] **Default profiles for each variant** (M) - `ports/board_profiles/board_profile.h` selects default files
   for each variant along three separate axes. An `#ifndef` guards each value. A `-D` / `build_opt.h` value
   always has priority.
     - **Chip:** `esp/esp32_defaults.h`, `esp/s3_defaults.h`, `esp/c6_defaults.h`, `esp/p4_defaults.h` and the
@@ -875,7 +874,7 @@ Radio on the chip:
     - It also detects a change. Thus the application sets the netif again only on a real transition. It is
       pure, and the host test `native_link_manager` covers it.
     - _Delivered:_ the PHY init has a hardware verification on a Waveshare ESP32-P4-POE-ETH (the IP101 RMII
-      PHY on the board, arduino-esp32 3.x). `Physical.eth->init()` brought the link up (100M full duplex and
+      PHY on the board, arduino-esp32 3.x). `Physical.eth_init` brought the link up (100M full duplex and
       DHCP), and the PC server answered real HTTP over wired Ethernet only.
     - _Not done:_ the bridge of more than one interface, and the packet forward between interfaces.
 - [~] **IPv6 dual stack and fallback, VPN tunnels, and a reverse SSH tunnel to a remote server** (L).

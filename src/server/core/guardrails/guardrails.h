@@ -31,10 +31,10 @@ EMBED_BEGIN_DECLS
 /** @brief A health snapshot. */
 typedef struct
 {
-    uint32_t free_heap;          ///< current free heap (bytes).
-    uint32_t min_free_heap;      ///< lowest free heap since boot (bytes).
-    uint32_t largest_free_block; ///< largest allocatable block (fragmentation, bytes).
-    uint32_t stack_free;         ///< calling task's remaining stack (bytes).
+    embed_word free_heap;          ///< current free heap (bytes).
+    embed_word min_free_heap;      ///< lowest free heap since boot (bytes).
+    embed_word largest_free_block; ///< largest allocatable block (fragmentation, bytes).
+    embed_word stack_free;         ///< calling task's remaining stack (bytes).
 } protocore_health;
 
 /** @brief Guardrail breach flags: a bitmask OR'd together. Thus integer constants in a namespacing
@@ -50,9 +50,9 @@ typedef void (*protocore_breach_fn)(uint8_t breaches, const protocore_health *h)
 /** @brief The floors an evaluation judges a snapshot against. */
 typedef struct
 {
-    uint32_t heap_min;       ///< free heap under this trips PROTOCORE_BREACH_HEAP
-    uint32_t frag_min_block; ///< largest block under this trips PROTOCORE_BREACH_FRAG
-    uint32_t stack_min;      ///< stack remaining under this trips PROTOCORE_BREACH_STACK
+    embed_word heap_min;       ///< free heap under this trips PROTOCORE_BREACH_HEAP
+    embed_word frag_min_block; ///< largest block under this trips PROTOCORE_BREACH_FRAG
+    embed_word stack_min;      ///< stack remaining under this trips PROTOCORE_BREACH_STACK
 } GuardrailFloorArgs;
 
 /** @brief Where a serialize writes. */

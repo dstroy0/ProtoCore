@@ -223,7 +223,7 @@ def classify(name: str, type_str: str, in_anon_ns: bool) -> bool:
 # `extern <Something>Ctx name;` in a header - the declaration that makes a context reachable from
 # another TU. The definition-side check cannot see this on its own. It is the half that does the
 # damage: it is what turns an owned context into shared state.
-EXTERN_CTX_RE = re.compile(r"^\s*extern\s+(?P<type>[A-Za-z_]\w*)\s+(?P<name>[A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*;")
+EXTERN_CTX_RE = re.compile(r"^\s*extern\s+(?P<type>[A-Za-z_]\w*)\s+(?P<name>[A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)?;")
 
 
 def scan_extern_ctx():

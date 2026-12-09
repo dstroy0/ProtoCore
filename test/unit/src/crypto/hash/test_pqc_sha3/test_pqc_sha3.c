@@ -1,8 +1,8 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the Keccak-f[1600] sponge (crypto/hash/sha3.h): SHA3-256, SHA3-512, SHAKE128 and
-// SHAKE256, the symmetric core ML-KEM is built on.
+// Host tests for the Keccak-f[1600] sponge (crypto/hash/sha3.h): SHA3-224, SHA3-256, SHA3-384, SHA3-512, SHAKE128 and
+// SHAKE256, the symmetric core ML-KEM is built on, and the stream that absorbs a message in parts.
 //
 // The load-bearing cases are the NIST CAVP FIPS 202 byte-oriented known-answer vectors below, taken
 // verbatim from SHA3_256ShortMsg.rsp, SHA3_512ShortMsg.rsp, SHAKE128ShortMsg.rsp and
@@ -250,9 +250,9 @@ void test_domain_separation_splits_sha3_from_shake(void)
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sha3), .other = (shake), .bytes = (32))) != 0);
 }
 
-// The XOF squeezes an arbitrary run. Thus pulling it in pieces must give the same octets as pulling it
-// whole - including across the rate boundary, which is where ML-KEM's rejection sampler lands when
-// it takes three octets at a time.
+// The XOF squeezes an output of any length. Thus a squeeze in pieces must give the same octets as one squeeze of the
+// whole. This also applies across the rate boundary. ML-KEM's rejection sampler crosses it when it takes three octets
+// at a time.
 void test_incremental_squeeze_matches_one_shot(void)
 {
     static const uint8_t MSG[3] = {'a', 'b', 'c'};
@@ -274,8 +274,8 @@ void test_incremental_squeeze_matches_one_shot(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, split, sizeof(whole));
 }
 
-// A SHAKE output of n octets is a prefix of any longer output of the same input: the sponge keeps
-// squeezing the same stream and not restarting it.
+// A SHAKE output of n octets is a prefix of any longer output of the same input. The sponge continues the same stream
+// and does not start it again.
 void test_shake_output_is_a_prefix_stream(void)
 {
     static const uint8_t MSG[3] = {'a', 'b', 'c'};
@@ -289,8 +289,8 @@ void test_shake_output_is_a_prefix_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(shortr, longr, sizeof(shortr));
 }
 
-// The absorb walks the whole message: a one-octet change anywhere, including in the last block and
-// in the first, changes the digest.
+// The absorb walks the whole message. A one-octet change anywhere, also in the first block and in the last, changes
+// the digest.
 void test_every_message_octet_reaches_the_digest(void)
 {
     uint8_t base[32], moved[32];
@@ -304,4 +304,129 @@ void test_every_message_octet_reaches_the_digest(void)
         TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (moved), .bytes = (32))) != 0);
         g_msg[POS[i]] ^= 0x01;
     }
+}
+
+// ---- SHA3-224 and SHA3-384 (FIPS 202 sec 6.1) -----------------------------
+// The NIST example values for the empty message, "abc", and the 448-bit message
+// "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".
+static const char *const S3_MSG[3] = {
+    "", "616263",
+    "6162636462636465636465666465666765666768666768696768696a68696a6b696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071"};
+static const char *const S224_MD[3] = {"6b4e03423667dbb73b6e15454f0eb1abd4597f9a1b078e3f5b5a6bc7",
+                                       "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf",
+                                       "8a24108b154ada21c9fd5574494479ba5c7e7ab76ef264ead0fcce33"};
+static const char *const S384_MD[3] = {
+    "0c63a75b845e4f7d01107d852e4c2485c51a50aaaa94fc61995e71bbee983a2ac3713831264adb47fb6bd1e058d5f004",
+    "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b298d88cea927ac7f539f1edf228376d25",
+    "991c665755eb3a4b6bbdfb75c78a492e8c56a22c5c4d7e429bfdbc32b9d4ad5aa04a1f076e62fea19eef51acd0657c22"};
+
+void test_fips202_sha3_224_and_384(void)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        const size_t n = unhex(S3_MSG[i], g_msg);
+        Sha3V.digest_args.out = g_got;
+        Sha3V.digest_args.in = g_msg;
+        Sha3V.digest_args.inlen = n;
+        Sha3.sha3_224(g_ws);
+        TEST_ASSERT_TRUE(Sha3V.ok);
+        unhex(S224_MD[i], g_want);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 28, S224_MD[i]);
+        Sha3.sha3_384(g_ws);
+        TEST_ASSERT_TRUE(Sha3V.ok);
+        unhex(S384_MD[i], g_want);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 48, S384_MD[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT(144u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_224);
+    TEST_ASSERT_EQUAL_UINT(104u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_384);
+}
+
+// ---- the stream ------------------------------------------------------------
+
+static void stream_begin(uint32_t rate, uint8_t domain)
+{
+    Sha3V.stream_args.rate = rate;
+    Sha3V.stream_args.domain = domain;
+    Sha3.stream_begin(g_ws);
+}
+
+static void stream_feed(const uint8_t *in, size_t inlen)
+{
+    Sha3V.feed_args.in = in;
+    Sha3V.feed_args.inlen = inlen;
+    Sha3.stream_feed(g_ws);
+}
+
+// The three-block LongMsg row through the stream, in parts that end before, on and past each rate boundary. A part of
+// zero octets absorbs nothing. The digest is the CAVP one.
+void test_stream_in_parts_matches_the_cavp_digest(void)
+{
+    const size_t n = unhex(S256_LONG_MSG, g_msg);
+    static const size_t PARTS[] = {1u, 0u, 134u, 1u, 100u, 36u, 1u};
+    stream_begin(KECCAK_RATE_SHA3_256, PROTOCORE_KECCAK_DOMAIN_SHA3);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    size_t at = 0u;
+    for (size_t i = 0u; i < sizeof(PARTS) / sizeof(PARTS[0]); i++)
+    {
+        stream_feed(g_msg + at, PARTS[i]);
+        TEST_ASSERT_TRUE(Sha3V.ok);
+        at += PARTS[i];
+    }
+    TEST_ASSERT_EQUAL_UINT(n, at);
+    Sha3.stream_close(g_ws);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    keccak_squeeze(g_got, 32);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    unhex(S256_LONG_MD, g_want);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);
+}
+
+// SHAKE256 of exactly one rate, fed one octet at a time. The pad then opens a block of its own, as the CAVP row needs.
+void test_stream_one_octet_at_a_time_matches_shake256(void)
+{
+    const size_t n = unhex(K256_MSG[3], g_msg);
+    stream_begin(KECCAK_RATE_SHAKE256, PROTOCORE_KECCAK_DOMAIN_SHAKE);
+    for (size_t i = 0u; i < n; i++)
+    {
+        stream_feed(g_msg + i, 1u);
+    }
+    Sha3.stream_close(g_ws);
+    keccak_squeeze(g_got, 32);
+    unhex(K256_OUT[3], g_want);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);
+}
+
+// A rate that is zero, not below the 200-octet state, or not whole lanes does not begin a stream. A feed or a close
+// after the pad does not reach the state, and a squeeze before the pad has nothing to give.
+void test_stream_refuses_a_bad_rate_and_a_late_part(void)
+{
+    stream_begin(0u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+    stream_begin(200u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+    stream_begin(135u, PROTOCORE_KECCAK_DOMAIN_SHAKE);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+
+    static const uint8_t MSG[3] = {'a', 'b', 'c'};
+    stream_begin(KECCAK_RATE_SHAKE256, PROTOCORE_KECCAK_DOMAIN_SHAKE);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    keccak_squeeze(g_got, 8);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+    stream_feed(NULL, 3u);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+    stream_feed(MSG, sizeof(MSG));
+    Sha3.stream_close(g_ws);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    stream_feed(MSG, sizeof(MSG));
+    TEST_ASSERT_FALSE(Sha3V.ok);
+    Sha3.stream_close(g_ws);
+    TEST_ASSERT_FALSE(Sha3V.ok);
+
+    // The refused calls left the stream as it was. Thus it squeezes the SHAKE256 of "abc". The one-shot runs in the
+    // same borrow. Thus it runs after the squeeze.
+    keccak_squeeze(g_got, 32);
+    TEST_ASSERT_TRUE(Sha3V.ok);
+    uint8_t whole[32];
+    shake256(whole, sizeof(whole), MSG, sizeof(MSG));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, g_got, 32);
 }

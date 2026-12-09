@@ -13,17 +13,19 @@ EMBED_BEGIN_DECLS
  * @file mnt_ram.h
  * @brief The built-in RAM filesystem backend (PROTOCORE_ENABLE_MNT).
  *
- * A fixed pool of named in-BSS files and a fixed handle table: bounded, zero-heap, and
- * host-identical, which is what lets the file-transfer servers run under a native test. It
- * implements the @ref protocore_mnt_backend contract that server/storage/mnt registers, and it is
- * one of several things that can - a board layer wraps a real fs::FS the same way.
+ * A fixed pool of named in-BSS files and a fixed handle table. It has a fixed size, takes no heap, and is the same on
+ * the host. Thus the file-transfer servers run under a native test. It implements the @ref protocore_mnt_backend
+ * contract that server/storage/mnt registers. A board layer wraps a real fs::FS with the same contract.
  *
  * Directories are a flag on a name-table entry and not a tree: the table already holds whole
  * paths. Thus "what is in this directory" is a prefix scan of names that are already there. A tree
- * would add nodes, links, and a second lifetime to maintain in order to answer a question the flat
- * table already answers.
+ * adds nodes, links, and a second lifetime, to answer a question that the flat table already answers.
  *
- * The module publishes its vtable and not mounting itself. Thus the mount stays one decision in
+ * The table keeps the rules of a filesystem, as LittleFS and POSIX do. A file or a directory needs a directory above
+ * it that exists, and the root always exists. A rename of a directory moves each entry below it. A rename replaces only
+ * an entry of its own kind, and a directory only while it is empty.
+ *
+ * The module publishes its vtable, and does not mount itself. Thus the mount stays one decision in
  * one place:
  *
  * MntRam.backend(work);
@@ -37,9 +39,9 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-// PROTOCORE_MNT_RAM_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// protocore_config.h states PROTOCORE_MNT_RAM_BORROW, the bytes of this module, and adds it to its arena. Its size
+// and its offset are each a static_assert. Thus a feature combination that does not fit fails to compile, and
+// does not overrun at run time.
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct

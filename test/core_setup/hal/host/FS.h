@@ -3,10 +3,10 @@
 // Mimics the subset of the ESP32 Arduino fs::FS / fs::File API used by
 // PC::serve_file().
 
-#include "numeros_scribo/numeros_scribo.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -59,7 +59,8 @@ inline MockNode *_tree_find(const char *path)
     MockNode *n = _tree_nodes();
     for (int i = 0; i < 64; i++)
     {
-        if (n[i].used && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (n[i].path), .cap = MMGR_CARCER_MAX, .other = (path), .ci = EMBED_FALSE)) == 0)
+        if (n[i].used && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (n[i].path), .cap = MMGR_CARCER_MAX,
+                                      .other = (path), .ci = EMBED_FALSE)) == 0)
         {
             return &n[i];
         }
@@ -81,7 +82,12 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
             n[i].used = EMBED_TRUE;
             n[i].is_dir = is_dir;
             n[i].len = 0;
-            ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(n[i].path), .cap = (size_t)(sizeof(n[i].path)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int {
+                static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
+                const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))};
+                return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(n[i].path),
+                                       .cap = (size_t)(sizeof(n[i].path)), .spec = spec, .vals = values, .nvals = 1u);
+            }());
             return &n[i];
         }
     }
@@ -91,11 +97,14 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
 inline embed_bool _tree_is_child(const char *dir, const char *path)
 {
     size_t dl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (dir), .cap = MMGR_CARCER_MAX);
-    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (path), .cap = (dl), .other = (dir), .ci = EMBED_FALSE) < (size_t)(dl)) != 0 || path[dl] != '/')
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (path), .cap = (dl), .other = (dir), .ci = EMBED_FALSE) <
+         (size_t)(dl)) != 0 ||
+        path[dl] != '/')
     {
         return EMBED_FALSE;
     }
-    return ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (path + dl + 1), .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/'))) == NULL; // no further separator -> direct child
+    return ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (path + dl + 1), .cap = MMGR_CARCER_MAX,
+                                       .byte = (uint8_t)('/'))) == NULL; // no further separator -> direct child
 }
 inline void mock_fs_tree_enable()
 {
@@ -231,7 +240,12 @@ class File
         : _data(node ? node->data : NULL), _size(node ? node->len : 0), _pos(0), _open(node != NULL), _mtime(0),
           _wnode(writing ? node : NULL), _is_dir(node ? node->is_dir : EMBED_FALSE), _cursor(0)
     {
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(node ? node->path : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (size_t)(sizeof(_dir)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int {
+            static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
+            const mmgr_fval values[] = {MMGR_VSTR((const char *)(node ? node->path : ""))};
+            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (size_t)(sizeof(_dir)),
+                                   .spec = spec, .vals = values, .nvals = 1u);
+        }());
     }
 
     size_t write(const uint8_t *src, size_t sz)
@@ -380,7 +394,8 @@ inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, time
 }
 inline void mock_fs_add(const char *path, const char *text, time_t mtime = 0)
 {
-    mock_fs_add(path, (const uint8_t *)(text), EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
+    mock_fs_add(path, (const uint8_t *)(text),
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);
 }
 inline void mock_fs_reset()
 {
@@ -393,7 +408,8 @@ inline const MockFsEntry *_mock_find(const char *path)
 {
     for (int i = 0; i < _mock_entry_count(); i++)
     {
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (_mock_entries()[i].path), .cap = MMGR_CARCER_MAX, .other = (path), .ci = EMBED_FALSE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (_mock_entries()[i].path), .cap = MMGR_CARCER_MAX,
+                         .other = (path), .ci = EMBED_FALSE)) == 0)
         {
             return &_mock_entries()[i];
         }
@@ -410,7 +426,8 @@ class FS
   public:
     File open(const char *path, const char *mode = "r")
     {
-        if (_mock_open_fail_path()[0] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = (_mock_open_fail_path()), .ci = EMBED_FALSE)) == 0)
+        if (_mock_open_fail_path()[0] && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX,
+                                                      .other = (_mock_open_fail_path()), .ci = EMBED_FALSE)) == 0)
         {
             return File(); // test hook: exists() but open() fails (TOCTOU / FS error)
         }
@@ -516,11 +533,25 @@ class FS
             {
                 continue;
             }
-            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (c->path), .cap = MMGR_CARCER_MAX, .other = (from), .ci = EMBED_FALSE)) == 0 || ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (c->path), .cap = (fl), .other = (from), .ci = EMBED_FALSE) < (size_t)(fl)) == 0 && c->path[fl] == '/'))
+            if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (c->path), .cap = MMGR_CARCER_MAX, .other = (from),
+                             .ci = EMBED_FALSE)) == 0 ||
+                ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (c->path), .cap = (fl), .other = (from),
+                             .ci = EMBED_FALSE) < (size_t)(fl)) == 0 &&
+                 c->path[fl] == '/'))
             {
                 char np[160];
-                ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(to)), MMGR_VSTR((const char *)(c->path + fl))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np), .cap = (size_t)(sizeof(np)), .spec = spec, .vals = values, .nvals = 2u); }());
-                ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(np))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(c->path), .cap = (size_t)(sizeof(c->path)), .spec = spec, .vals = values, .nvals = 1u); }());
+                ([&]() -> int {
+                    static const mmgr_field spec[] = {MMGR_STR, MMGR_STR, MMGR_END};
+                    const mmgr_fval values[] = {MMGR_VSTR((const char *)(to)), MMGR_VSTR((const char *)(c->path + fl))};
+                    return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np), .cap = (size_t)(sizeof(np)),
+                                           .spec = spec, .vals = values, .nvals = 2u);
+                }());
+                ([&]() -> int {
+                    static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
+                    const mmgr_fval values[] = {MMGR_VSTR((const char *)(np))};
+                    return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(c->path),
+                                           .cap = (size_t)(sizeof(c->path)), .spec = spec, .vals = values, .nvals = 1u);
+                }());
             }
         }
         return EMBED_TRUE;

@@ -5,7 +5,7 @@
 // protocore_config_export() serializes a schema's current values from the config store into `key=value`
 // lines; protocore_config_import() parses such a blob back into the store. Both functions call through to
 // server/storage/config_store, and both call protocore_config_begin() internally on *every* invocation - on
-// ESP32 that is the real Arduino `Preferences` NVS wrapper. Thus (unlike modbus's pure protocol codec)
+// ESP32 that is the real `nvs_*` calls of ESP-IDF. Thus (unlike modbus's pure protocol codec)
 // each iteration here really does close/reopen the NVS namespace handle, and import performs a real
 // flash write per field. There is no missing/unattached peripheral to work around here (contrast
 // with performance_benching/device/ads1115, where the I2C bus is skipped entirely because no ADS1115 breakout is

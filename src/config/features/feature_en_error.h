@@ -323,12 +323,13 @@
 #endif
 
 // The Modbus data model: one bit for each coil and each discrete input, and one 16-bit word for each holding register
-// and each input register. Also the write callback, and the alignment between them. Scales with the four table sizes
-// above. No key material. Thus the plaintext end. Proved against sizeof(ModbusCtx) by a static_assert in modbus.c.
+// and each input register. Also the write callback, the alignment between them, and the request and the response of
+// one Modbus TCP ADU, 260 bytes each. Scales with the four table sizes above. No key material. Thus the plaintext end.
+// A static_assert in modbus.c proves this size against sizeof(ModbusCtx).
 #ifndef PROTOCORE_MODBUS_BORROW
 #define PROTOCORE_MODBUS_BORROW                                                                                        \
     ((size_t)((PROTOCORE_MODBUS_COILS + 7) / 8) + (size_t)((PROTOCORE_MODBUS_DISCRETE_INPUTS + 7) / 8) +               \
-     (size_t)PROTOCORE_MODBUS_HOLDING_REGS * 2u + (size_t)PROTOCORE_MODBUS_INPUT_REGS * 2u + 32u)
+     (size_t)PROTOCORE_MODBUS_HOLDING_REGS * 2u + (size_t)PROTOCORE_MODBUS_INPUT_REGS * 2u + 2u * 260u + 32u)
 #endif
 
 // The ESP-NOW peer registry: a MAC and a used flag for each peer. On the vendor arm, also the receive callback, and the
@@ -416,7 +417,7 @@
      (size_t)PROTOCORE_UDP_RX_BUF_SIZE + 256u)
 #endif
 
-// The TCP/lower-level seam: one marshal record per connection slot, plus the stack thread it
+// The TCP/lower-level seam: one marshal record per connection entry. It also holds the stack thread it
 // captured on its first op and the TTL it stamps outbound segments with. No key material - the
 // record carries a pointer to the caller's bytes, never a copy - so the plaintext end. Proved
 // against sizeof(struct TcpLowerStorage) by a static_assert in tcp/lower/lower.c.
@@ -500,8 +501,8 @@
 
 // The SHA-1 borrow, split by offset in sha1.c. First the running state (uint32_t h[5], 20 bytes). Then the two padded
 // final blocks (128 bytes) of a message whose tail gets to 56 bytes. 148 bytes, rounded up to the next 32-byte
-// multiple. One figure, both arms: the accelerated arm digests through mbedtls and takes none of it. Proved against the
-// real split by a static_assert in sha1.c.
+// multiple. One figure, both arms: the accelerated arm keeps the same state and blocks, and the accelerator runs only
+// the compression. Proved against the real split by a static_assert in sha1.c.
 #ifndef PROTOCORE_SHA1_BORROW
 #define PROTOCORE_SHA1_BORROW 160
 #endif
@@ -547,10 +548,10 @@
 #define PROTOCORE_HMAC_SHA256_BORROW (2 * PROTOCORE_SHA256_BORROW + 384)
 #endif
 
-// The accelerated modexp backend: four 256-octet big-endian buffers handed to the vendor, then the
-// region the Bignum conversions that fill and drain them run in.
+// The accelerated modexp backend: the base, the result and the ladder's product, one protocore_bignum each. Proved by
+// a static_assert in ports/esp/esp_bignum.c and ports/host/host_bignum.c.
 #ifndef PROTOCORE_WORK_BIGNUM_HW
-#define PROTOCORE_WORK_BIGNUM_HW 1328
+#define PROTOCORE_WORK_BIGNUM_HW 768
 #endif
 #ifndef PROTOCORE_WORK_BIGNUM_SW
 #define PROTOCORE_WORK_BIGNUM_SW 1408
@@ -562,7 +563,7 @@
 // Thus one flat size for the largest backend is RAM that every target pays, and only one target uses. The static_assert
 // in each backend keeps these correct against a vendor header that the project does not own.
 #ifndef PROTOCORE_AESGCM_BORROW_HW
-#define PROTOCORE_AESGCM_BORROW_HW 416 // mbedtls_gcm_context measures 392 on the S3
+#define PROTOCORE_AESGCM_BORROW_HW 416 // GcmWork with the key the accelerator takes, then the nested GHASH borrow
 #endif
 #ifndef PROTOCORE_AESGCM_BORROW_SW
 #define PROTOCORE_AESGCM_BORROW_SW 640 // GcmWork is 608: AES-256 round keys + the 4-bit GHASH table
@@ -582,7 +583,7 @@
 // plus a pool borrow and wipe. The ECB block that it protects costs ~7,842 cycles alone, which is one HW-AES operation.
 // That block is the larger per-packet cost in QUIC and DTLS.
 #ifndef PROTOCORE_WORK_AES128_HW
-#define PROTOCORE_WORK_AES128_HW 288 // mbedtls_aes_context: nr + rk + buf[68]
+#define PROTOCORE_WORK_AES128_HW 288 // the block context of the accelerator arm: the key that it takes
 #endif
 #ifndef PROTOCORE_WORK_AES128_SW
 #define PROTOCORE_WORK_AES128_SW 176 // uint32_t rk[44]
@@ -599,7 +600,7 @@
 // compiles one backend. A consumer with a context for each direction must not hold storage for the backend that it does
 // not build.
 #ifndef PROTOCORE_WORK_AES128GCM_HW
-#define PROTOCORE_WORK_AES128GCM_HW 416 // mbedtls_gcm_context measures 392 on the S3
+#define PROTOCORE_WORK_AES128GCM_HW 416 // Aes128GcmWork with the key that the accelerator takes
 #endif
 #ifndef PROTOCORE_WORK_AES128GCM_SW
 #define PROTOCORE_WORK_AES128GCM_SW 576 // Aes128GcmWork is 560: AES-128 round keys + the 4-bit GHASH table
@@ -647,9 +648,9 @@
 #ifndef PROTOCORE_MD_BORROW
 #define PROTOCORE_MD_BORROW 448
 #endif
-// The Keccak borrow, split by offset in sha3.c. First the sponge that the streaming XOF carries across calls. Then the
-// sponge of the one-shot digests and XOFs. One KeccakCtx is 25 lanes plus the rate and the squeeze position, 208
-// octets, and the split holds two of them. Proved against the real split by a static_assert in sha3.c.
+// The Keccak borrow: one sponge, at offset 0 in sha3.c. A KeccakCtx is 25 lanes, the rate, the absorb and squeeze
+// positions, the domain byte and the padded flag, 216 octets. The borrow IS the sponge. Thus a stream and a one-shot
+// run in two borrows. Proved by a static_assert in sha3.c.
 #ifndef PROTOCORE_SHA3_BORROW
 #define PROTOCORE_SHA3_BORROW 224
 #endif
@@ -671,9 +672,8 @@
 #define PROTOCORE_BIGNUM_BORROW 304
 #endif
 // The AES-CCM borrow: the keyed context one record runs out of. The software arm holds the AES key schedule, the round
-// count, the CBC-MAC accumulator, the format block, the counter block and the keystream, 308 octets. The
-// mbedtls_ccm_context of the accelerator is the larger arm, at the figure of this file for it. Proved by a
-// static_assert in aesccm.c.
+// count, the CBC-MAC accumulator, the format block, the counter block and the keystream, 308 octets. The accelerator
+// arm holds the key that the accelerator takes in place of the key schedule. Proved by a static_assert in aesccm.c.
 #ifndef PROTOCORE_AESCCM_BORROW
 #define PROTOCORE_AESCCM_BORROW PROTOCORE_WORK_AESCCM
 #endif
@@ -717,10 +717,10 @@
 #define PROTOCORE_RSA_KEY_BYTES 256
 #endif
 // The RSA borrow, split by offset in rsa.c. First the regions of SHA-256, SHA-512 and the bignum conversions. Then the
-// working set of the ladder, 2,432 octets. It has the staged multiply, the digest, the encoded block, the recovered
-// block, the five 256-octet bignums, and the double-width product. Proved by a static_assert in rsa.c.
+// working set of the ladder, 2,688 octets. It has the staged multiply, the digest, the encoded block, the recovered
+// block, the six 256-octet bignums, and the double-width product. Proved by a static_assert in rsa.c.
 #ifndef PROTOCORE_RSA_BORROW
-#define PROTOCORE_RSA_BORROW (PROTOCORE_SHA256_BORROW + PROTOCORE_SHA512_BORROW + PROTOCORE_BIGNUM_BORROW + 2432)
+#define PROTOCORE_RSA_BORROW (PROTOCORE_SHA256_BORROW + PROTOCORE_SHA512_BORROW + PROTOCORE_BIGNUM_BORROW + 2688)
 #endif
 // The ML-KEM-768 borrow: the region SHA-3 runs in. The module carries nothing across its entries. Thus
 // the sponge is the whole working set. Proved by a static_assert in mlkem.c.
@@ -732,6 +732,70 @@
 #ifndef PROTOCORE_SNTRUP761_BORROW
 #define PROTOCORE_SNTRUP761_BORROW PROTOCORE_SHA512_BORROW
 #endif
+// The hash state of a hash-based signature: the wider of a SHA-256 context and a sponge.
+#if PROTOCORE_SHA256_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_HBS_HASH_STATE PROTOCORE_SHA256_BORROW
+#else
+#define PROTOCORE_HBS_HASH_STATE PROTOCORE_SHA3_BORROW
+#endif
+// The LMS and HSS verifier borrow, split by offset in lms.c. First two hash regions, each the hash state and a digest
+// of 32 octets. Then the input of one chain step, Q with its checksum, the candidate key, one tree node and the hash
+// prefix, 175 octets. Proved by a static_assert in lms.c.
+#ifndef PROTOCORE_LMS_BORROW
+#define PROTOCORE_LMS_BORROW (2 * PROTOCORE_HBS_HASH_STATE + 240)
+#endif
+// The XMSS and XMSS^MT borrow, split by offset in xmss.h. First one hash region, the hash state and a digest of 32
+// octets. Then the address, the pad, the input of F or H, the bitmask and two tree nodes. Last, the WOTS+ key of 67
+// values of 32 octets and the public key of a sign call. The parts after the region are 2,576 octets. Proved by a
+// static_assert in xmss.h.
+#ifndef PROTOCORE_XMSS_BORROW
+#define PROTOCORE_XMSS_BORROW (PROTOCORE_HBS_HASH_STATE + 2608)
+#endif
+// The pre-hash borrow of HashML-DSA and HashSLH-DSA: the wider of the SHA-512 and SHA-3 borrows. One hash runs at a
+// time. A static_assert in pqc_prehash.c proves that the SHA-256 and SHA-384 borrows fit in it too.
+#ifndef PROTOCORE_PQC_PREHASH_BORROW
+#if PROTOCORE_SHA512_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_PQC_PREHASH_BORROW PROTOCORE_SHA512_BORROW
+#else
+#define PROTOCORE_PQC_PREHASH_BORROW PROTOCORE_SHA3_BORROW
+#endif
+#endif
+// The ML-DSA borrows, split by offset in mldsa.c. First two sponges: one samples, and one hashes the message and the
+// commitment. Then 1,120 octets of seeds, digests, and one buffer for a squeeze or a packed field. Last, the
+// polynomials of 1,024 octets each.
+//
+// A verification needs 4 polynomials. A key generation or a signature needs k + 3, at most 11. The pre-hash runs in
+// the first polynomials, before they hold a value. Proved by static_asserts in mldsa.c.
+#ifndef PROTOCORE_MLDSA_VERIFY_BORROW
+#define PROTOCORE_MLDSA_VERIFY_BORROW (2 * PROTOCORE_SHA3_BORROW + 1120 + 4 * 1024)
+#endif
+#ifndef PROTOCORE_MLDSA_BORROW
+#define PROTOCORE_MLDSA_BORROW (2 * PROTOCORE_SHA3_BORROW + 1120 + 11 * 1024)
+#endif
+// The SLH-DSA borrow, split by offset in slhdsa.c. First the two seeded states of SHA-256 and SHA-512. Then two hash
+// regions, each the widest hash state and a digest of 64 octets. Then the region of the message, the widest of an
+// HMAC, a pre-hash and a hash region. Last, 1,152 octets of addresses, nodes, the treehash stack and the digest.
+// Proved by static_asserts in slhdsa.c.
+#if PROTOCORE_SHA512_BORROW > PROTOCORE_SHA3_BORROW
+#define PROTOCORE_SLHDSA_HASH_STATE PROTOCORE_SHA512_BORROW
+#else
+#define PROTOCORE_SLHDSA_HASH_STATE PROTOCORE_SHA3_BORROW
+#endif
+#define PROTOCORE_SLHDSA_HASH_REGION (PROTOCORE_SLHDSA_HASH_STATE + 64)
+#if PROTOCORE_HMAC_SHA512_BORROW > PROTOCORE_SLHDSA_HASH_REGION
+#define PROTOCORE_SLHDSA_MSG_REGION PROTOCORE_HMAC_SHA512_BORROW
+#else
+#define PROTOCORE_SLHDSA_MSG_REGION PROTOCORE_SLHDSA_HASH_REGION
+#endif
+#ifndef PROTOCORE_SLHDSA_BORROW
+#define PROTOCORE_SLHDSA_BORROW                                                                                        \
+    (PROTOCORE_SHA256_BORROW + PROTOCORE_SHA512_BORROW + 2 * PROTOCORE_SLHDSA_HASH_REGION +                            \
+     PROTOCORE_SLHDSA_MSG_REGION + 1152)
+#endif
+#if PROTOCORE_ENABLE_SLHDSA &&                                                                                         \
+    !(PROTOCORE_ENABLE_SHA512 && PROTOCORE_ENABLE_HMAC_SHA256 && PROTOCORE_ENABLE_HMAC_SHA512)
+#error "ProtoCore: PROTOCORE_ENABLE_SLHDSA requires SHA-512, HMAC-SHA-256 and HMAC-SHA-512"
+#endif
 // The borrow of the generator, split by offset in rng.c. First the draw counter, the seeded flag, the seed, the nonce,
 // and the next seed of the ratchet. Then the region of ChaCha20. 88 octets over the own borrow of the cipher.
 //
@@ -739,6 +803,39 @@
 // across calls and a reseed lands in the same bytes. Proved by a static_assert in rng.c.
 #ifndef PROTOCORE_RNG_BORROW
 #define PROTOCORE_RNG_BORROW (88 + PROTOCORE_CHACHA20_BORROW)
+#endif
+// The min-entropy of one noise sample in eighths of a bit: the stated one, or 64 where the vendor has no noise source.
+// Then the octet samples that carry @p bits of min-entropy (SP 800-90B sec 3.1, SP 800-90C sec 3.1).
+#if PROTOCORE_HAS_VENDOR_NOISE_SOURCE
+#define PROTOCORE_ENTROPY_MIN_ENTROPY PROTOCORE_NOISE_SOURCE_MIN_ENTROPY
+#else
+#define PROTOCORE_ENTROPY_MIN_ENTROPY 64
+#endif
+#define PROTOCORE_ENTROPY_SAMPLES(bits)                                                                                \
+    ((8u * (bits) + PROTOCORE_ENTROPY_MIN_ENTROPY - 1u) / PROTOCORE_ENTROPY_MIN_ENTROPY)
+// The place of one entropy request in the borrow of HMAC_DRBG: the 3s/2 = 384 bits of an instantiate (SP 800-90C sec
+// 5.2.1). The known-answer test needs 256 octets of it. The place is a multiple of 8 octets.
+#if PROTOCORE_ENTROPY_SAMPLES(384u) > 256u
+#define PROTOCORE_HMAC_DRBG_SEED_BYTES ((PROTOCORE_ENTROPY_SAMPLES(384u) + 7u) / 8u * 8u)
+#else
+#define PROTOCORE_HMAC_DRBG_SEED_BYTES 256u
+#endif
+// The borrow of HMAC_DRBG, split by offset in hmac_drbg.c. First the two counters and the flags, K and V: 152 octets.
+// Then the place of one entropy request, and the region of HMAC-SHA-512. The span of the program comes from the
+// persistent end of the pool, as the span of rng.c does. Proved by a static_assert in hmac_drbg.c.
+#ifndef PROTOCORE_HMAC_DRBG_BORROW
+#define PROTOCORE_HMAC_DRBG_BORROW (152 + PROTOCORE_HMAC_DRBG_SEED_BYTES + PROTOCORE_HMAC_SHA512_BORROW)
+#endif
+#if PROTOCORE_ENABLE_HMAC_DRBG && !PROTOCORE_ENABLE_HMAC_SHA512
+#error "ProtoCore: PROTOCORE_ENABLE_HMAC_DRBG requires PROTOCORE_ENABLE_HMAC_SHA512"
+#endif
+#if PROTOCORE_ENABLE_HMAC_DRBG && !PROTOCORE_ENABLE_ENTROPY_SOURCE
+#error "ProtoCore: PROTOCORE_ENABLE_HMAC_DRBG requires PROTOCORE_ENABLE_ENTROPY_SOURCE"
+#endif
+// The state of the entropy source, split by offset in entropy_source.c: the state of the health tests, then the
+// place of 64 startup samples. Proved by a static_assert in entropy_source.c.
+#ifndef PROTOCORE_ENTROPY_SOURCE_BORROW
+#define PROTOCORE_ENTROPY_SOURCE_BORROW 80
 #endif
 
 // SSH frames every outbound packet in the secure pool: the payload it carries is the session's own plaintext until the
@@ -759,11 +856,33 @@
 // Finished).
 //
 // Every offset is a multiple of 32. Thus the borrow stays aligned end to end.
+//
+// The X25519MLKEM768 hybrid (PROTOCORE_ENABLE_PQC_KEX) makes the two hellos larger. The key share of the client holds
+// the 1184-octet ML-KEM-768 key, and the key share of the server holds the 1088-octet ciphertext. TX then holds a
+// ServerHello near 1210 octets. RX holds the whole record of a ClientHello, near 1550 octets from OpenSSL 3.5.
 #ifndef PROTOCORE_TLS_CONN_MSG_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_MSG_CAP 1536
+#else
 #define PROTOCORE_TLS_CONN_MSG_CAP 1024
 #endif
+#endif
 #ifndef PROTOCORE_TLS_CONN_REC_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_REC_CAP 2048
+#else
 #define PROTOCORE_TLS_CONN_REC_CAP 1024
+#endif
+#endif
+// The share and the secret of the X25519MLKEM768 hybrid (draft-ietf-tls-ecdhe-mlkem sec 4). The share of the server is
+// the ML-KEM-768 ciphertext, then its X25519 key: 1120 octets. The secret is the ML-KEM secret, then the X25519 secret:
+// 64 octets. Neither fits a term. Thus the borrow has a region of 1184 octets for them, with no hybrid 0.
+#ifndef PROTOCORE_TLS_CONN_KEM_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_CONN_KEM_CAP 1184u
+#else
+#define PROTOCORE_TLS_CONN_KEM_CAP 0u
+#endif
 #endif
 // RFC 8446 sec 7.1 keys the schedule off the negotiated cipher suite's hash. Thus a term is 32 octets under a SHA-256
 // suite and 48 under a SHA-384 one. The layout has the width of the wider of the two. A connection reads back the
@@ -786,25 +905,34 @@
 #ifndef PROTOCORE_TLS_CONN_TERMS_CAP
 #define PROTOCORE_TLS_CONN_TERMS_CAP ((size_t)PROTOCORE_TLS_CONN_TERMS * PROTOCORE_TLS13_SECRET_MAX)
 #endif
-// The transcript's working bytes, the parsed ClientHello, the key schedule, and the SHA-512 an Ed25519 signature runs
-// through, which the driver reaches by pointer. This file states them in bytes, and a static_assert in handshake.c
-// proves them against their real sizes. The sum is 448 (TLS13_TRANSCRIPT_BORROW) + sizeof(Tls13ClientHello) + 2802
-// (TLS13_KS_BORROW) + 448 (SHA512_BORROW). That is 3842 with the PQC arm off, and 3850 with it on. Session resumption
-// adds the PSK fields of the parsed ClientHello, 56 bytes on a 64-bit host. Rounded up to a multiple of 32 so the
-// offsets after it stay aligned.
+// The state region holds the working bytes of the transcript, the parsed ClientHello and the key schedule. It also
+// holds the work bytes of the Ed25519 signature and of X25519. The driver reaches each of them by pointer. This file
+// states them in bytes, and a static_assert in handshake.c proves them against their real sizes.
+//
+// The sum is 448 (TLS13_TRANSCRIPT_BORROW) + sizeof(Tls13ClientHello) + 2802 (TLS13_KS_BORROW) + 1216
+// (ED25519_BORROW, the wider of it and CURVE25519_BORROW). That is 4610 with the PQC arm off, and 4618 with it on.
+// Session resumption adds the PSK fields of the parsed ClientHello, 56 bytes on a 64-bit host. The cap is the sum,
+// rounded up to a multiple of 32. Thus the offsets after it stay aligned.
 #ifndef PROTOCORE_TLS_CONN_STATE_CAP
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-#define PROTOCORE_TLS_CONN_STATE_CAP 3936u
+#define PROTOCORE_TLS_CONN_STATE_CAP 4704u
 #else
-#define PROTOCORE_TLS_CONN_STATE_CAP 3872u
+#define PROTOCORE_TLS_CONN_STATE_CAP 4640u
 #endif
 #endif
 // The subjectPublicKey of the peer, kept from its Certificate to the CertificateVerify that it checks. The next
-// handshake message uses the message buffer of the certificate again. Thus a view over that buffer dangles. An RSA-2048
+// handshake message uses the message buffer of the certificate again. Thus a view over that buffer dangles.
+//
+// An RSA-2048
 // RSAPublicKey SEQUENCE is a little over 256 octets, a P-256 point 65 and an Ed25519 key 32. Thus this covers the
-// widest and the header naming its algorithm and length.
+// widest and the header naming its algorithm and length. Only the client role checks a CertificateVerify. Thus a
+// build without it holds no such key.
 #ifndef PROTOCORE_TLS_CONN_PEERKEY_CAP
+#if PROTOCORE_ENABLE_TLS_CLIENT
 #define PROTOCORE_TLS_CONN_PEERKEY_CAP 320
+#else
+#define PROTOCORE_TLS_CONN_PEERKEY_CAP 0
+#endif
 #endif
 // The terms of one TLS 1.3 key schedule: early, handshake and master secrets. The four traffic secrets; the empty hash,
 // the derived salt, the finished key, the zero IKM, and the Finished verify_data. The connection that runs the schedule
@@ -831,9 +959,9 @@
 #endif
 #ifndef PROTOCORE_WORK_TLS_CONN
 #define PROTOCORE_WORK_TLS_CONN                                                                                        \
-    ((size_t)MAX_TLS_CONNS *                                                                                           \
-     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + (size_t)PROTOCORE_TLS_CONN_REC_CAP + (size_t)PROTOCORE_TLS_CONN_TERMS_CAP + \
-      (size_t)PROTOCORE_TLS_CONN_STATE_CAP + (size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP))
+    ((size_t)MAX_TLS_CONNS * ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + (size_t)PROTOCORE_TLS_CONN_REC_CAP +                \
+                              (size_t)PROTOCORE_TLS_CONN_TERMS_CAP + (size_t)PROTOCORE_TLS_CONN_STATE_CAP +            \
+                              (size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP + (size_t)PROTOCORE_TLS_CONN_KEM_CAP))
 #endif
 
 /**
@@ -930,13 +1058,14 @@
 #define PROTOCORE_IFACE_BRIDGE_BORROW ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 64u + 64u)
 #endif
 
-// The state of the bridge glue. It has the listener of each rule, and the state of the handler and the shared SPI bus.
-// It also has the one chunk that a STREAM target moves on each pump. It comes from the persistent end. Thus a published
-// bind lasts longer than the connections that it serves. Proved against sizeof(BridgeGlueCtx) by a static_assert in
-// iface_bridge_hw.c.
+// The state of the bridge glue has the listener of each rule, the state of the handler, and the shared SPI bus.
+// It also has the one chunk that a STREAM target moves on each pump, and the frame and the read bytes of one
+// TRANSACTION. It comes from the persistent end. Thus a published bind lasts longer than the connections that it
+// serves. The 64 bytes of slack hold the flags and the 4-byte frame header. A static_assert in iface_bridge_hw.c
+// proves this size against sizeof(BridgeGlueCtx).
 #ifndef PROTOCORE_IFACE_BRIDGE_HW_BORROW
 #define PROTOCORE_IFACE_BRIDGE_HW_BORROW                                                                               \
-    ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 16u + PROTOCORE_BRIDGE_STREAM_CHUNK + 64u)
+    ((size_t)PROTOCORE_BRIDGE_MAX_RULES * 16u + PROTOCORE_BRIDGE_STREAM_CHUNK + 2u * PROTOCORE_BRIDGE_TXN_MAX + 64u)
 #endif
 
 // The state of the WebDAV handler. It has the accessor root for each path, and the 207 Multi-Status build buffer
@@ -951,12 +1080,12 @@
 #define PROTOCORE_WEBDAV_BORROW 4096
 #endif
 
-// The provisioning service's state: the softAP address the captive-portal DNS answers with, stamped
-// by begin() from the interface the radio actually came up on. Taken from the persistent end so it
-// outlives the DNS callbacks that read it. Proved against sizeof(ProvCtx) by a static_assert in
-// provisioning_service.c.
+// The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The
+// call begin() stamps that address from the interface of the radio. It also holds the DNS reply of 300 octets, the SSID
+// of 33 octets and the passphrase of 64 octets. It comes from the persistent end. Thus it lasts longer than the DNS
+// callbacks that read it. A static_assert in provisioning_service.c proves it against sizeof(ProvCtx).
 #ifndef PROTOCORE_PROVISIONING_BORROW
-#define PROTOCORE_PROVISIONING_BORROW 32
+#define PROTOCORE_PROVISIONING_BORROW 416
 #endif
 
 // The hot-swap binding. It has the state machine: state, failure run and threshold, probe interval and stamp, mount and
@@ -1022,6 +1151,13 @@
 #define PROTOCORE_I2C_DEVICE_BORROW 32
 #endif
 
+// The TPM driver: the link, the response code, and the counts of the command and the response. It also holds one
+// block of 64 bytes and the frame of one bus transfer. The driver takes it from the persistent end, and thus the
+// link outlives the commands. A static_assert in tpm.c proves it against sizeof(TpmCtx).
+#ifndef PROTOCORE_TPM_BORROW
+#define PROTOCORE_TPM_BORROW 192u
+#endif
+
 // The bus capture's binding: the frame sink a capture delivers to, and whether one is running.
 // Taken from the persistent end so the binding outlives the poll ticks it spans. Proved against
 // sizeof(BusCaptureCtx) by a static_assert in bus_capture.c.
@@ -1041,9 +1177,8 @@
 #define PROTOCORE_QUIC_CONN_CTX_BORROW 13952
 #endif
 
-// The modexp is the largest term. A build compiles one backend or the other, and never both. The software backend also
-// walks the SSH host key in the pool and holds its private exponent there. The accelerated one hands the key to mbedtls
-// instead.
+// The modexp is the largest term. A build compiles one backend or the other, and never both. The software arm also
+// counts PROTOCORE_WORK_SSH_HOST_KEY.
 #if PROTOCORE_HAS_HW_BIGNUM
 #define PROTOCORE_SECURE_WORK_BIGNUM PROTOCORE_WORK_BIGNUM_HW
 #else
@@ -1105,12 +1240,14 @@
 #define PROTOCORE_SSH_RSA_BORROW 64u
 #endif
 
-// The SSH channel layer's remote-forward bindings (RFC 4254 sec 7.1), the application hooks it
-// calls back into, and the local-forward admission policy. Measured at 176 bytes with every SSH
-// capability on, and scales with PROTOCORE_SSH_RFWD_MAX. Carries the bound addresses a forward
-// names. Thus the secure end alongside the rest of the SSH state.
+// The SSH channel layer keeps the remote-forward bindings (RFC 4254 sec 7.1) and the accepted sockets they bridge
+// (sec 7.2). It also keeps the application hooks it calls back into, and the local-forward admission policy. The size
+// scales with PROTOCORE_SSH_RFWD_MAX and PROTOCORE_SSH_RFWD_BRIDGE_MAX. It carries the bound addresses that a forward
+// names. Thus it takes the secure end, with the rest of the SSH state.
 #ifndef PROTOCORE_SSH_CONNECTION_BORROW
-#define PROTOCORE_SSH_CONNECTION_BORROW ((size_t)PROTOCORE_SSH_RFWD_MAX * (PROTOCORE_SSH_FWD_HOST_MAX + 16u) + 128u)
+#define PROTOCORE_SSH_CONNECTION_BORROW                                                                                \
+    ((size_t)PROTOCORE_SSH_RFWD_MAX * (PROTOCORE_SSH_FWD_HOST_MAX + 16u) +                                             \
+     (size_t)PROTOCORE_SSH_RFWD_BRIDGE_MAX * 12u + 128u)
 #endif
 
 // The per-connection state of the SSH auth layer. It has failure counts, the sec 4 timeout stamps, and the user and
@@ -1202,6 +1339,23 @@
 #define PROTOCORE_SECURE_WORK_AES128GCM 0
 #endif
 
+// The TLS record layer derives each traffic key in the temporary tier (record.c). It takes the key of the suite, at
+// most 32 octets, and the work bytes of HKDF-SHA384. It releases both before it returns.
+#if PROTOCORE_ENABLE_TLS
+#define PROTOCORE_SECURE_WORK_TLS_RECORD (32u + (size_t)PROTOCORE_HKDF_SHA384_BORROW)
+#else
+#define PROTOCORE_SECURE_WORK_TLS_RECORD 0
+#endif
+
+// The DTLS record layer derives each epoch key in the temporary tier (dtls_record.c). It takes the AES-128 key and the
+// sequence number key, 16 octets each, and the work bytes of HKDF-SHA256. It releases all three before it returns. A
+// static_assert in dtls_record.c proves the key length.
+#if PROTOCORE_ENABLE_DTLS
+#define PROTOCORE_SECURE_WORK_DTLS_RECORD (32u + (size_t)PROTOCORE_HKDF_BORROW)
+#else
+#define PROTOCORE_SECURE_WORK_DTLS_RECORD 0
+#endif
+
 // The own state of the resolver. It has the span for the walk of the owner name of a record, the query in flight, and
 // the nameserver of that query. It also has the query ID (RFC 1035 sec 4.1.1), the deadline of the wait, and the busy
 // flag that a second host waits on.
@@ -1214,9 +1368,14 @@
 #endif
 
 // What one pump of a handshake owes the wire. The whole flight of the server fits in one build, and the seam sends it
-// in one raw write. Sized by the largest flight this engine produces.
+// in one raw write. Sized by the largest flight this engine produces. The X25519MLKEM768 hybrid adds 1088 octets of
+// ciphertext to the ServerHello.
 #ifndef PROTOCORE_TLS_SEAM_OUT_CAP
+#if PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_TLS_SEAM_OUT_CAP 3072
+#else
 #define PROTOCORE_TLS_SEAM_OUT_CAP 2048
+#endif
 #endif
 
 // The connection-indexed TLS surface. It has one TlsConn for each connection, and the per-connection configuration with
@@ -1253,7 +1412,8 @@
      PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_TLSCONN + PROTOCORE_SECURE_WORK_SHA1 +                      \
      PROTOCORE_SECURE_WORK_SHA3 + PROTOCORE_SECURE_WORK_SHA256 + PROTOCORE_SECURE_WORK_CURVE25519 +                    \
      PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM + PROTOCORE_SECURE_WORK_QUICCONN +                    \
-     PROTOCORE_SECURE_WORK_H2_SERVER + 256) // + 256: alignment round-up across the individual borrows
+     PROTOCORE_SECURE_WORK_H2_SERVER + PROTOCORE_SECURE_WORK_TLS_RECORD + PROTOCORE_SECURE_WORK_DTLS_RECORD +          \
+     256) // + 256: alignment round-up across the individual borrows
 #endif
 
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).
@@ -1269,7 +1429,7 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 // cryptic linker failure or silent misbehavior.
 
 #if EVT_QUEUE_DEPTH < MAX_CONNS * 4
-#error "ProtoCore: EVT_QUEUE_DEPTH must be >= MAX_CONNS * 4 to absorb event bursts without blocking lwIP"
+#error "ProtoCore: EVT_QUEUE_DEPTH must be >= MAX_CONNS * 4 to absorb event bursts without blocking the stack task"
 #endif
 
 #if MAX_CONNS < 1
@@ -1338,9 +1498,9 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #error "ProtoCore: RE_MAX_STEPS must be >= 64"
 #endif
 
-// RSA-2048 verification (OIDC / SSH host key / JWKS) runs on a worker task and consumes ~7 KB of stack via the mbedTLS
-// bignum modexp. Enforce the documented floor. Thus the build stops a worker stack that is too low, and the stack does
-// not overflow on the first verify.
+// RSA-2048 verification (OIDC / SSH host key / JWKS) runs on a worker task. Its call chain needs the documented floor
+// of worker stack. Enforce that floor. Thus the build stops a worker stack that is too low, and the stack does not
+// overflow on the first verify.
 #if PROTOCORE_ENABLE_OIDC && !PROTOCORE_ENABLE_SSH && (PROTOCORE_WORKER_TASK_STACK < PROTOCORE_WORKER_STACK_RSA_MIN)
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_WORKER_TASK_STACK is below PROTOCORE_WORKER_STACK_RSA_MIN; RSA-2048 verification (OIDC) needs ~7 KB of worker stack - raise PROTOCORE_WORKER_TASK_STACK (>= 8192) or marshal RSA verifies onto a dedicated larger-stack task"
@@ -1362,8 +1522,11 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #ifndef PROTOCORE_WORKER_STACK_PQC_MIN
 #define PROTOCORE_WORKER_STACK_PQC_MIN 16384
 #endif
-#if PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761 &&                                                     \
-    (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT || PROTOCORE_ENABLE_HTTP3) &&                                 \
+// TLS 1.3 over TCP and HTTP/3 run the ML-KEM hybrid with no sntrup761. SSH runs it here only with no sntrup761, because
+// the heavier floor below covers SSH with sntrup761.
+#if PROTOCORE_ENABLE_PQC_KEX &&                                                                                        \
+    (PROTOCORE_ENABLE_TLS || PROTOCORE_ENABLE_HTTP3 ||                                                                 \
+     ((PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT) && !PROTOCORE_ENABLE_SSH_SNTRUP761)) &&                    \
     (PROTOCORE_WORKER_TASK_STACK < PROTOCORE_WORKER_STACK_PQC_MIN)
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_WORKER_TASK_STACK is below PROTOCORE_WORKER_STACK_PQC_MIN; the ML-KEM-768 hybrid KEX (PROTOCORE_ENABLE_PQC_KEX) needs ~7 KB more worker stack - raise PROTOCORE_WORKER_TASK_STACK (>= 16384) or marshal the handshake onto a dedicated larger-stack task"
@@ -1388,6 +1551,11 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
     "ProtoCore: PROTOCORE_WORKER_TASK_STACK is below PROTOCORE_WORKER_STACK_SNTRUP_MIN; sntrup761x25519-sha512 needs ~32 KB worker stack for the server Encaps and ~40 KB for the reverse-SSH client KeyGen+Decaps - raise PROTOCORE_WORKER_TASK_STACK (>= 32768 server / 40960 client), set PROTOCORE_ENABLE_SSH_SNTRUP761 0 to keep ML-KEM only, or marshal the handshake onto a dedicated larger-stack task"
 #endif
 
+// A key exchange of hybrids only needs a hybrid. With no PQC KEX, the list holds no method, and no peer can connect.
+#if PROTOCORE_SSH_KEX_HYBRID_ONLY && !PROTOCORE_ENABLE_PQC_KEX
+#error "ProtoCore: PROTOCORE_SSH_KEX_HYBRID_ONLY requires PROTOCORE_ENABLE_PQC_KEX"
+#endif
+
 #if PROTOCORE_ENABLE_TLS
 #if MAX_TLS_CONNS < 1 || MAX_TLS_CONNS > MAX_CONNS
 #error "ProtoCore: MAX_TLS_CONNS must be between 1 and MAX_CONNS"
@@ -1395,14 +1563,16 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #if PROTOCORE_TLS_ARENA_SIZE < 8192
 #error "ProtoCore: PROTOCORE_TLS_ARENA_SIZE is far too small for a TLS handshake"
 #endif
-// Concurrent TLS guard: the whole arena is static .bss, and the ESP32 internal dram0_0_seg ceiling is only ~122 KB,
-// with ROM reserves at both ends. Thus the arena of a 2nd connection overflows the link. Reject MAX_TLS_CONNS > 1 with
-// a clear message, unless the arena moves to PSRAM, or the build acknowledges its size. That message is much clearer
-// than the raw "region `dram0_0_seg' overflowed" linker error.
+// Concurrent TLS guard: the TLS arena of ProtoCore is static .bss. The ESP32 internal dram0_0_seg ceiling is only
+// ~122 KB, with ROM reserves at both ends. Thus the arena of a 2nd connection overflows the link. Reject
+// MAX_TLS_CONNS > 1 with a clear message, unless the arena moves to PSRAM, or the build acknowledges its size. That
+// message is much clearer than the raw "region `dram0_0_seg' overflowed" linker error.
 #if PROTOCORE_HAS_BOUNDED_DRAM && (MAX_TLS_CONNS > 1) && !PROTOCORE_TLS_ARENA_IN_PSRAM &&                              \
     !PROTOCORE_TLS_ACK_MULTI_CONN_DRAM
-#error                                                                                                                 \
-    "ProtoCore: MAX_TLS_CONNS > 1 - the static TLS arena will not fit the ~122 KB internal dram0_0_seg. Pick a path (docs/KNOWN_LIMITATIONS.md): set PROTOCORE_TLS_ARENA_IN_PSRAM=1 on a PSRAM board, OR shrink records via a custom ESP-IDF build (CONFIG_MBEDTLS_SSL_IN/OUT_CONTENT_LEN + PROTOCORE_TLS_MAX_FRAG_LEN), OR reclaim internal DRAM; then set PROTOCORE_TLS_ACK_MULTI_CONN_DRAM=1 to confirm."
+#error "ProtoCore: MAX_TLS_CONNS > 1 - the static TLS arena will not fit the ~122 KB internal dram0_0_seg. "              \
+    "Pick a path (docs/KNOWN_LIMITATIONS.md): set PROTOCORE_TLS_ARENA_IN_PSRAM=1 on a PSRAM board, "                   \
+    "OR lower PROTOCORE_TLS_ARENA_SIZE and PROTOCORE_TLS_MAX_FRAG_LEN, OR reclaim internal DRAM; "                     \
+    "then set PROTOCORE_TLS_ACK_MULTI_CONN_DRAM=1 to confirm."
 #endif
 #endif
 
@@ -1532,6 +1702,12 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #if PROTOCORE_ENABLE_TLS_RPK && !(PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_TLS)
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_ENABLE_TLS_RPK requires PROTOCORE_ENABLE_DTLS, PROTOCORE_ENABLE_HTTP3 or the portable TLS arm (PROTOCORE_ENABLE_TLS without a vendor stack)"
+#endif
+
+// The client role of TLS 1.3 is a part of the portable TLS 1.3 arm. Without it, a TLS build is a server alone. Then
+// the checks of a certificate chain and of a CertificateVerify of a peer stay out of the image.
+#if PROTOCORE_ENABLE_TLS_CLIENT && !PROTOCORE_ENABLE_TLS
+#error "ProtoCore: PROTOCORE_ENABLE_TLS_CLIENT requires PROTOCORE_ENABLE_TLS"
 #endif
 
 // Session resumption (RFC 8446 sec 4.6.1) is a part of the portable TLS 1.3 arm, and AES-256-GCM seals its
@@ -1699,15 +1875,19 @@ static_assert((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS, "PROTO_MAX_HANDLERS must
 #ifndef PROTOCORE_OPCUA_REF_MAX
 #define PROTOCORE_OPCUA_REF_MAX 8 ///< max references returned per browsed node.
 #endif
+#ifndef PROTOCORE_OPCUA_BROWSE_POINTS
+#define PROTOCORE_OPCUA_BROWSE_POINTS 4 ///< ContinuationPoints of a Session (OPC UA Part 4 sec 5.8.2).
+#endif
+#if PROTOCORE_OPCUA_BROWSE_POINTS < 1
+#error "ProtoCore: PROTOCORE_OPCUA_BROWSE_POINTS must be >= 1 (OPC UA Part 4 sec 5.8.2: one per Session at least)"
+#endif
+#if PROTOCORE_OPCUA_REF_MAX < 1
+#error "ProtoCore: PROTOCORE_OPCUA_REF_MAX must be >= 1 (each BrowseResult of a long list holds a reference)"
+#endif
 #ifndef PROTOCORE_OPCUA_WRITE_MAX
 #define PROTOCORE_OPCUA_WRITE_MAX 8 ///< max NodesToWrite handled per WriteRequest.
 #endif
 
-// An Axes Browse returns one reference per axis. Thus the axis count must fit a single Browse response.
-#if PROTOCORE_ENABLE_ROBOTICS && (PROTOCORE_ROBOTICS_AXES > PROTOCORE_OPCUA_REF_MAX)
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ROBOTICS_AXES must be <= PROTOCORE_OPCUA_REF_MAX (an Axes Browse returns one reference per axis)"
-#endif
 // Advertised server identity (endpoint descriptions), overridable per deployment; the app may
 // also set these at runtime via protocore_opcua_set_endpoint_url() / the OpcUaServerInfo it passes.
 #ifndef PROTOCORE_OPCUA_DEFAULT_ENDPOINT

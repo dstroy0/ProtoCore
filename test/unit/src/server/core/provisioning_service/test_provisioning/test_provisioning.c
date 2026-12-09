@@ -18,10 +18,16 @@
 
 #include "network_drivers/physical/physical/physical.h"  // what begin() asked the radio for
 #include "network_drivers/transport/udp/server/server.h" // the port the catch-all DNS bound
-#include "test/core_setup/hal/nvs.h"                     // the store the save / load / clear paths use
+#include "ports/nvs.h"                                   // the store the save / load / clear paths use
 
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "network_drivers/transport/tcp/common/common.h" // conn_pool: the connection a portal request arrives on
+#include "network_drivers/transport/tcp/tcp.h"
+#include "protocore.h" // on_http, handle, HttpConn: the HTTP server the portal routes on
+#include "rx_feed.h"   // push_str: the request bytes, the way the wire gives them
+
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -254,4 +260,225 @@ void test_begin_binds_the_catch_all_dns_on_port_53(void)
     TEST_ASSERT_EQUAL_UINT16(53, UdpListenerV.port);
     TEST_ASSERT_NOT_NULL(UdpListenerV.bind.handler);
     TEST_ASSERT_NULL(UdpListenerV.bind.group_ip); // a catch-all, not a multicast join
+}
+
+// ---------------------------------------------------------------------------
+// The catch-all DNS, over the UDP path of the stack (RFC 1035 sec 4.1)
+// ---------------------------------------------------------------------------
+
+#define PROV_CLIENT_PORT 40000u
+
+// A query of one question for @p name, QTYPE A, QCLASS IN. @p rd sets RD.
+static size_t dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool rd)
+{
+    static const uint8_t HEAD[12] = {0, 0, 0, 0, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = HEAD, .bytes = sizeof(HEAD));
+    buf[0] = (uint8_t)(id >> 8);
+    buf[1] = (uint8_t)id;
+    if (rd)
+    {
+        buf[2] = 0x01;
+    }
+    size_t n = 12u;
+    const char *p = name;
+    while (*p)
+    {
+        const char *dot =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX, .byte = (uint8_t)'.');
+        size_t label = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX);
+        if (dot)
+        {
+            label = (size_t)(dot - p);
+        }
+        buf[n++] = (uint8_t)label;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = p, .bytes = label);
+        n += label;
+        p += label;
+        if (*p == '.')
+        {
+            p++;
+        }
+    }
+    buf[n++] = 0x00;
+    static const uint8_t TYPE_CLASS[4] = {0x00, 0x01, 0x00, 0x01};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = TYPE_CLASS, .bytes = sizeof(TYPE_CLASS));
+    return n + sizeof(TYPE_CLASS);
+}
+
+// The datagrams that the stack sent in reply to one query to port 53.
+static size_t dns_ask(const uint8_t *q, size_t qn)
+{
+    protocore_net_host_udp_reset();
+    protocore_net_host_udp_deliver(53u, "192.168.4.2", PROV_CLIENT_PORT, q, (uint16_t)qn);
+    UdpListener.poll(protocore_udp_listener_span());
+    return protocore_net_host_udp_count();
+}
+
+static void portal_up(void)
+{
+    UdpListenerV.port = 53;
+    UdpListener.close(protocore_udp_listener_span());
+    Prov.begin(protocore_provisioning_service_span(), "ProtoCore-Setup");
+}
+
+// Each name resolves to the softAP address. The reply carries the ID and the question of the query. It sets QR and
+// RA, and RD as the query set it. Its one answer has a pointer to the question name, TYPE A, CLASS IN, TTL 60 and the
+// four octets.
+void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
+{
+    static const uint8_t ANSWER[12] = {0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04};
+    portal_up();
+    uint8_t ap[4];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ap, .src = PhysicalV.ip, .bytes = 4u);
+
+    uint8_t q[128];
+    const size_t qn = dns_query(q, 0xBEEFu, "connectivitycheck.example", EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
+    const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    TEST_ASSERT_EQUAL_UINT16(PROV_CLIENT_PORT, d->dst_port);
+    TEST_ASSERT_EQUAL_UINT16(53u, d->src_port);
+    TEST_ASSERT_EQUAL_size_t(qn + 16u, d->len);
+    TEST_ASSERT_EQUAL_HEX8(0xBE, d->data[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xEF, d->data[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x81, d->data[2]); // QR, opcode 0, RD
+    TEST_ASSERT_EQUAL_HEX8(0x80, d->data[3]); // RA, RCODE 0
+    static const uint8_t COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(COUNTS, d->data + 4, sizeof(COUNTS));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(q + 12, d->data + 12, qn - 12u);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWER, d->data + qn, sizeof(ANSWER));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ap, d->data + qn + 12u, 4u);
+
+    // RFC 1035 sec 4.1.1: the response copies RD. A query without it gets a reply without it.
+    const size_t qn2 = dns_query(q, 0x0102u, "a.b", EMBED_FALSE);
+    TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn2));
+    TEST_ASSERT_EQUAL_HEX8(0x80, protocore_net_host_udp_at(0)->data[2]);
+}
+
+// Until begin() stamps the address of the interface, the answer is 192.168.4.1, the address a softAP comes up on. The
+// address sits at the head of the borrow, and a borrow arrives zeroed.
+void test_an_unstamped_portal_answers_with_the_softap_default(void)
+{
+    static const uint8_t DEFAULT_AP[4] = {192, 168, 4, 1};
+    portal_up();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = protocore_provisioning_service_span(), .val = 0u, .bytes = 4u);
+    uint8_t q[64];
+    const size_t qn = dns_query(q, 1u, "x.y", EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DEFAULT_AP, protocore_net_host_udp_at(0)->data + qn + 12u, 4u);
+}
+
+// Each of these gets no reply: a datagram shorter than a header, and a query of two questions. A question that runs
+// past the datagram, and a question too long for the reply, also get no reply.
+void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
+{
+    portal_up();
+    uint8_t q[512];
+
+    const size_t short_n = dns_query(q, 1u, "x.y", EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));
+
+    q[5] = 0x02; // QDCOUNT 2
+    TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));
+
+    const size_t cut_n = dns_query(q, 1u, "abcdefgh.example", EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, cut_n - 8u));
+
+    // A question of five labels of 55 octets has 285 octets. With the answer, the reply would pass 300 octets.
+    static char long_name[5u * 56u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (uint8_t)'a', .bytes = sizeof(long_name) - 1u);
+    for (size_t i = 1u; i < 5u; i++)
+    {
+        long_name[i * 56u - 1u] = '.';
+    }
+    long_name[sizeof(long_name) - 1u] = '\0';
+    const size_t long_n = dns_query(q, 1u, long_name, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(297u, long_n);
+    TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, long_n));
+
+    // Four labels of 63 octets fit, and get the reply.
+    static char fit_name[4u * 64u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (uint8_t)'b', .bytes = sizeof(fit_name) - 1u);
+    for (size_t i = 1u; i < 4u; i++)
+    {
+        fit_name[i * 64u - 1u] = '.';
+    }
+    fit_name[sizeof(fit_name) - 1u] = '\0';
+    TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, dns_query(q, 1u, fit_name, EMBED_TRUE)));
+}
+
+// ---------------------------------------------------------------------------
+// The form and the save route, over the HTTP server
+// ---------------------------------------------------------------------------
+
+static const char *http_request(const char *request)
+{
+    conn_pool[0] = (TcpConn){0};
+    conn_pool[0].id = 0;
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
+    conn_pool[0].proto = PROTO_HTTP;
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    HttpConnV.slot = 0;
+    HttpConn.reset(protocore_http_conn_span());
+    tcp_capture_reset();
+    push_str(0, request);
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    handle();
+    return tcp_captured();
+}
+
+static const char *found(const char *text, const char *part)
+{
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX, .other = part,
+                      .other_cap = MMGR_CARCER_MAX);
+}
+
+// Any path that a client asks for gets the form. Thus the portal is captive.
+void test_any_path_gets_the_form(void)
+{
+    protocore_server_reset();
+    portal_up();
+    const char *r = http_request("GET /generate_204 HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_NOT_NULL(found(r, "200 OK"));
+    TEST_ASSERT_NOT_NULL(found(r, "text/html"));
+    TEST_ASSERT_NOT_NULL(found(r, "action=\"/save\""));
+}
+
+// The save route decodes the form (the WHATWG URL Standard sec 5.1), stores both fields, answers 200 and asks for the
+// restart that applies them.
+void test_save_stores_the_credentials_and_restarts(void)
+{
+    protocore_server_reset();
+    Prov.clear(protocore_provisioning_service_span());
+    portal_up();
+    const uint32_t restarts = protocore_host_restart_count();
+    const char *r = http_request("POST /save HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+                                 "Content-Length: 28\r\n\r\nssid=Home+Net&psk=p%40ss+w0r");
+    TEST_ASSERT_NOT_NULL(found(r, "200 OK"));
+    TEST_ASSERT_NOT_NULL(found(r, "Saved."));
+    TEST_ASSERT_EQUAL_UINT32(restarts + 1u, protocore_host_restart_count());
+
+    char ssid[33] = {0};
+    char psk[64] = {0};
+    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)));
+    TEST_ASSERT_EQUAL_STRING("Home Net", ssid);
+    TEST_ASSERT_EQUAL_STRING("p@ss w0r", psk);
+}
+
+// The portal answers 400 to a form with no SSID, or with an empty one. It stores nothing, and the device does not
+// restart.
+void test_save_without_an_ssid_is_refused(void)
+{
+    protocore_server_reset();
+    Prov.clear(protocore_provisioning_service_span());
+    portal_up();
+    const uint32_t restarts = protocore_host_restart_count();
+    const char *r = http_request("POST /save HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\npsk=x");
+    TEST_ASSERT_NOT_NULL(found(r, "400"));
+    TEST_ASSERT_NOT_NULL(found(r, "SSID required"));
+    r = http_request("POST /save HTTP/1.1\r\nHost: x\r\nContent-Length: 11\r\n\r\nssid=&psk=x");
+    TEST_ASSERT_NOT_NULL(found(r, "400"));
+    TEST_ASSERT_EQUAL_UINT32(restarts, protocore_host_restart_count());
+    char ssid[33] = {0};
+    TEST_ASSERT_FALSE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), NULL, 0));
 }

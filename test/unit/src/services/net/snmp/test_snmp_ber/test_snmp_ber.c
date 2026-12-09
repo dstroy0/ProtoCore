@@ -13,8 +13,8 @@
 // The remaining expected octets are derived here from the definitions X.690 and RFC 3417 state,
 // with the derivation written beside each vector.
 
-#include "services/net/snmp/snmp_ber/snmp_ber.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/net/snmp/snmp_ber/snmp_ber.h"
 
 #include <unity.h>
 
@@ -52,7 +52,7 @@ static void put_integer(long v)
     SnmpBer.put_integer(snmp_ber_work);
 }
 
-static void put_uint(uint8_t tag, uint32_t v)
+static void put_uint(uint8_t tag, embed_u64 v)
 {
     SnmpBerV.tlv.tag = tag;
     SnmpBerV.tlv.uval = v;
@@ -261,6 +261,22 @@ void test_rfc2578_application_types_stay_non_negative(void)
     enc_open(buf, sizeof(buf));
     put_uint((uint8_t)SNMP_TAG_SNMP_TIMETICKS, 127u);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(T127, buf, sizeof(T127));
+
+    // Counter64 at its maximum 2^64-1 (RFC 2578 sec 7.1.10): eight octets and a sign octet -> 46 09 00 FF x8
+    static const uint8_t C64_MAX[] = {0x46, 0x09, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    enc_open(buf, sizeof(buf));
+    put_uint((uint8_t)SNMP_TAG_SNMP_COUNTER64, 0xFFFFFFFFFFFFFFFFull);
+    TEST_ASSERT_TRUE(g_enc.ok);
+    TEST_ASSERT_EQUAL_size_t(sizeof(C64_MAX), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_MAX, buf, sizeof(C64_MAX));
+
+    // Counter64 2^32: five octets, no sign octet -> 46 05 01 00 00 00 00
+    static const uint8_t C64_2_32[] = {0x46, 0x05, 0x01, 0x00, 0x00, 0x00, 0x00};
+    enc_open(buf, sizeof(buf));
+    put_uint((uint8_t)SNMP_TAG_SNMP_COUNTER64, 0x100000000ull);
+    TEST_ASSERT_TRUE(g_enc.ok);
+    TEST_ASSERT_EQUAL_size_t(sizeof(C64_2_32), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_2_32, buf, sizeof(C64_2_32));
 }
 
 // X.690 8.7 OCTET STRING and 8.8 NULL. The community "public" is 6 octets. Thus the short-form

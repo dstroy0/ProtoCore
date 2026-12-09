@@ -13,9 +13,9 @@
  * every die with a single-shot hardware MODMULT (S3 hw_ver1, P4 and newer hw_ver3 - see the gate below);
  * the radix-2^16 `protocore_gf` path is the native / classic-ESP32 fallback in both.
  *
- * The accelerator (and its lock) are shared with mbedTLS RSA/DH. Thus a scalar-mult brackets itself with
- * `protocore_fe_hw_enable()` / `protocore_fe_hw_disable()` (mbedTLS's own `esp_mpi_{enable,disable}_hardware_hw_op`,
- * i.e. acquire the MPI lock + clock/power the peripheral) and holds the lock for its whole run.
+ * The accelerator (and its lock) are shared with RSA and DH. Thus a scalar-mult brackets itself with
+ * `protocore_fe_hw_enable()` / `protocore_fe_hw_disable()` (acquire the RSA lock, and clock and power the
+ * peripheral) and holds the lock for its whole run.
  *
  * `static inline` on purpose: the cheap ops (add/sub/cswap) inline into the ladder in each translation
  * unit with no cross-TU call overhead, and the whole layer stays one source of truth.
@@ -153,10 +153,10 @@ static inline void fe_sub(fe o, const fe x, const fe y) // x,y < p -> o = x-y mo
 }
 static inline void fe_cswap(fe x, fe y, uint32_t swap) // constant-time swap of x,y when swap==1
 {
-    uint32_t mask = (uint32_t)(-(int32_t)swap);
+    uint32_t swap_mask = (uint32_t)(-(int32_t)swap);
     for (int i = 0; i < 8; i++)
     {
-        uint32_t t = mask & (x[i] ^ y[i]);
+        uint32_t t = swap_mask & (x[i] ^ y[i]);
         x[i] ^= t;
         y[i] ^= t;
     }
@@ -349,9 +349,9 @@ typedef struct
  *
  * @code{.c}
  *   Fe25519.hw_enable(work);
- *   Fe25519.mul_args.z = z;
- *   Fe25519.mul_args.x = x;
- *   Fe25519.mul_args.y = y;
+ *   Fe25519V.mul_args.z = z;
+ *   Fe25519V.mul_args.x = x;
+ *   Fe25519V.mul_args.y = y;
  *   Fe25519.mul(work);
  *   Fe25519.hw_disable(work);
  * @endcode

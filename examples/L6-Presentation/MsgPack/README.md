@@ -23,7 +23,7 @@ w = spat.from(&w_args);
 MsgPack.put_map(&w, 3);
 MsgPack.put_str(&w, "heap"); MsgPack.put_uint(&w, ESP.getFreeHeap());
 MsgPack.put_str(&w, "uptime"); MsgPack.put_uint(&w, millis() / 1000);
-MsgPack.put_str(&w, "rssi"); MsgPack.put_int(&w, Physical.wifi->rssi());
+MsgPack.put_str(&w, "rssi"); MsgPack.put_int(&w, protocore_physical_rssi());
 ctx.len = w.overflow ? 0 : w.pos;   // page these bytes out below
 ```
 
@@ -101,6 +101,8 @@ The complete sketch ([`MsgPack.ino`](MsgPack.ino)), the same as the file:
 #define PROTOCORE_ENABLE_MSGPACK 1
 
 #include "protocore.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_scribo.h" // verba: the counted key, the value, and the terminator of each line
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/codec/msgpack/msgpack.h"
 
@@ -128,7 +130,7 @@ static size_t protocore_msgpack_source(uint8_t *out, size_t cap, void *vctx)
     {
         n = cap;
     }
-    memcpy(out, c->buf + c->off, n);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (c->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
 }
@@ -158,8 +160,14 @@ static void on_decode(uint8_t id, HttpReq *req)
         {
             break;
         }
-        o += snprintf(out + o, sizeof(out) - o, "%.*s=%lld\n", (int)klen, key, (long long)val);
+        // The key has a length and no terminator. Thus it goes in as a counted run.
+        o = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = sizeof(out), .at = o, .text = key,
+                       .text_len = klen);
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '=');
+        o = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = sizeof(out), .at = o, .sval = val);
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '\n');
     }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = sizeof(out), .at = o);
     if (r.err)
     {
         send_text(id, 400, "text/plain", "malformed MessagePack");
@@ -180,9 +188,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/telemetry.msgpack", HTTP_GET, [](uint8_t id, HttpReq *) {
         static MpCtx ctx; // static: must outlive send_chunked

@@ -86,13 +86,13 @@ extern X509Vars X509V;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const parse)(uint8_t *work);
+    void (*const parse)(const uint8_t *work);
     void (*const name_match)(const uint8_t *work);
 } X509Ns;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in X509V, or a region of the borrow at a fixed offset.
-void protocore_x509_parse(uint8_t *work);
+void protocore_x509_parse(const uint8_t *work);
 void protocore_x509_name_match(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit

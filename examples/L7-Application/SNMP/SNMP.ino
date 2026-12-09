@@ -7,7 +7,7 @@
  *
  * Exposes the standard MIB-II system group plus a few private objects under an
  * enterprise subtree (1.3.6.1.4.1.49374): a read-only free-heap gauge and a
- * writable LED-state integer. The agent is a raw lwIP UDP socket - callback
+ * writable LED-state integer. The agent is a UDP socket - callback
  * driven, with no work on each loop. Each of its buffers is static (no heap). Thus
  * it keeps the determinism guarantee of the library.
  *
@@ -37,9 +37,7 @@
 //     build_flags = -DPROTOCORE_ENABLE_SNMP=1 -DPROTOCORE_ENABLE_SNMP_V3=1
 // then query with authPriv (HMAC-SHA-256 auth + AES-128 privacy), e.g.:
 //
-// ```
 //   snmpget -v3 -u pc -l authPriv -a SHA-256 -A authpass12 -x AES -X privpass12 <ip> sysDescr.0
-// ```
 #if PROTOCORE_ENABLE_SNMP_V3
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
 #endif
@@ -89,9 +87,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Build the MIB: standard system group + private objects.
     SnmpAgentV.community.ro = "public"; // read-only community
@@ -124,7 +121,7 @@ void setup()
     Serial.println("SNMPv3 user 'pc' enabled (authPriv: SHA-256 / AES-128)");
 #endif
 
-    // Bind the agent to UDP/161 (raw lwIP, callback-driven).
+    // Bind the agent to UDP/161 (callback-driven).
     SnmpAgentV.port = 161;
     SnmpAgent.listen(protocore_snmp_agent_span());
     Serial.println("SNMP agent listening on UDP/161 (try: snmpwalk -v2c -c public <ip> system)");
@@ -138,5 +135,5 @@ void setup()
 
 void loop()
 {
-    handle(); // SNMP is serviced by lwIP callbacks; this drives the TCP server.
+    handle(); // UDP callbacks serve SNMP; this drives the TCP server.
 }

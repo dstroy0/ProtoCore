@@ -1,17 +1,17 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-#include "numeros_scribo/numeros_scribo.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_sd/edge_cache_sd.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 #include "shared/http_date/http_date.h"
 #include <stdint.h>
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -99,7 +99,12 @@ static embed_bool reboot(void)
 
 static void mkcanon(char *out, size_t cap, const char *path)
 {
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u), "GET\nexample.com\n"}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u),
+                                                   "GET\nexample.com\n"},
+                                                  MMGR_STR,
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
 }
 
 static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const uint8_t *body, uint16_t body_len)
@@ -112,7 +117,8 @@ static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const 
     EdgeCacheV.key_digest_args.digest = e->digest;
     EdgeCache.key_digest(edge_cache_work);
     e->status = 200;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"), .cap = (sizeof(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
+               .cap = (sizeof(e->content_type)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
     if (body && body_len)
     {
@@ -139,12 +145,17 @@ void test_serialize_roundtrip_all_fields(void)
     EdgeCacheV.key_digest_args.digest = in.digest;
     EdgeCache.key_digest(edge_cache_work);
     in.status = 200;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_type), .src = ("image/png"), .cap = (sizeof(in.content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_type), .src = ("image/png"),
+               .cap = (sizeof(in.content_type)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.etag), .src = ("\"v1-abc\""), .cap = (sizeof(in.etag)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"), .cap = (sizeof(in.last_modified)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"), .cap = (sizeof(in.content_encoding)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"), .cap = (sizeof(in.vary_names)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"), .cap = (sizeof(in.vary_vals)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
+               .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"),
+               .cap = (sizeof(in.content_encoding)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
+               .cap = (sizeof(in.vary_names)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"),
+               .cap = (sizeof(in.vary_vals)));
     uint8_t body[300];
     for (int i = 0; i < 300; i++)
     {
@@ -383,7 +394,8 @@ static EdgeEntry *store_mk(EdgeCacheStore *s, const char *path, const char *etag
     EdgeEntry *e = EdgeCacheV.entry;
     TEST_ASSERT_NOT_NULL(e);
     e->status = 200;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"), .cap = (sizeof(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
+               .cap = (sizeof(e->content_type)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
     size_t bl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->body), .src = (body), .bytes = (bl));
@@ -406,16 +418,26 @@ void test_spill_on_evict_and_promote(void)
     uint8_t first_digest[32];
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = first_canon;
-    EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (first_canon), .cap = MMGR_CARCER_MAX);
+    EdgeCacheV.key_digest_args.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (first_canon), .cap = MMGR_CARCER_MAX);
     EdgeCacheV.key_digest_args.digest = first_digest;
     EdgeCache.key_digest(edge_cache_work);
 
     for (int i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         char path[24];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/e") - 1u), "/cdn/e"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/e") - 1u), "/cdn/e"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         char et[16];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (size_t)(sizeof(et)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"e") - 1u), "\"e"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (size_t)(sizeof(et)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"e") - 1u), "\"e"},
+                                                      MMGR_I64,
+                                                      {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""},
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         store_mk(&store, path, et, "body");
     }
     TEST_ASSERT_EQUAL_UINT32(0, g_spills);
@@ -439,7 +461,8 @@ void test_spill_on_evict_and_promote(void)
     uint8_t last_digest[32];
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = last_canon;
-    EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (last_canon), .cap = MMGR_CARCER_MAX);
+    EdgeCacheV.key_digest_args.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (last_canon), .cap = MMGR_CARCER_MAX);
     EdgeCacheV.key_digest_args.digest = last_digest;
     EdgeCache.key_digest(edge_cache_work);
     EdgeCacheSdV.get_args.entry_buf = tw;
@@ -483,7 +506,8 @@ void test_survives_reboot(void)
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/persist");
     fill_entry(&in, canon, "\"p9\"", (const uint8_t *)"survive-me", 10);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"), .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
+               .cap = (sizeof(in.last_modified)));
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
@@ -595,7 +619,11 @@ void test_purge_prefix_multipass(void)
     char path[24];
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         put_path(path);
     }
     put_path("/keep/one");
@@ -607,7 +635,11 @@ void test_purge_prefix_multipass(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)N, EdgeCacheSdV.count);
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"}, MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         TEST_ASSERT_FALSE(has_path(path));
     }
     TEST_ASSERT_TRUE(has_path("/keep/one"));
@@ -652,11 +684,16 @@ void test_serialize_null_guards_and_every_overflow_point(void)
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/caps");
     fill_entry(&in, canon, "\"c\"", (const uint8_t *)"hello", 5);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"), .cap = (sizeof(in.last_modified)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"), .cap = (sizeof(in.content_encoding)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"), .cap = (sizeof(in.vary_names)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("accept-encoding\x1e"
-            "gzip\x1f"), .cap = (sizeof(in.vary_vals)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
+               .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"),
+               .cap = (sizeof(in.content_encoding)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
+               .cap = (sizeof(in.vary_names)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals),
+               .src = ("accept-encoding\x1e"
+                       "gzip\x1f"),
+               .cap = (sizeof(in.vary_vals)));
 
     EdgeCacheSdV.serialize_args.e = NULL;
     EdgeCacheSdV.serialize_args.out = g_scratch;
@@ -702,11 +739,16 @@ void test_deserialize_null_guards_and_every_truncation(void)
     char canon[PROTOCORE_EDGE_KEY_MAX];
     mkcanon(canon, sizeof(canon), "/cdn/trunc");
     fill_entry(&in, canon, "\"t\"", (const uint8_t *)"body-bytes", 10);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"), .cap = (sizeof(in.last_modified)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("br"), .cap = (sizeof(in.content_encoding)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"), .cap = (sizeof(in.vary_names)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("accept-encoding\x1e"
-            "br\x1f"), .cap = (sizeof(in.vary_vals)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
+               .cap = (sizeof(in.last_modified)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("br"),
+               .cap = (sizeof(in.content_encoding)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
+               .cap = (sizeof(in.vary_names)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals),
+               .src = ("accept-encoding\x1e"
+                       "br\x1f"),
+               .cap = (sizeof(in.vary_vals)));
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);

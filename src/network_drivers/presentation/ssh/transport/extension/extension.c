@@ -42,10 +42,10 @@ int protocore_extension_build(const uint8_t *work, uint8_t *out, size_t *len, si
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_EXT_INFO);
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = 1, .bytes = 4); // one extension
     protocore_ssh_wr_cstr(&w, "server-sig-algs");                                    // extension name
-    // Accepted client public-key signature algorithms for userauth. All are always verifiable
-    // (independent of which host key we hold); ordered by our preference so a modern client picks
-    // the steered-to type. Both RSA hashes are offered (rsa-sha2-512 first, RFC 8332); the verifier
-    // picks the hash from the client's chosen algorithm name.
+    // The client public-key signature algorithms that userauth accepts. The verifier can always
+    // verify each of them, for any host key of this end. The order is the preference of this end.
+    // Thus a modern client picks the preferred type. The list has both RSA hashes (rsa-sha2-512
+    // first, RFC 8332). The verifier picks the hash from the algorithm name that the client chose.
     const char *siglist = ssh_kex_prefer_rsa() ? "rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256,ssh-ed25519"
                                                : "ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256";
     protocore_ssh_wr_cstr(&w, siglist); // value: accepted client-sig algorithms

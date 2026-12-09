@@ -57,9 +57,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // (1) UART1 as a raw serial-device server (ser2net). unit=1 -> Serial1 @ 115200 baud.
     //     {bus, mode, unit, addr_cs, rate, spi_mode, bit_order}
@@ -99,10 +98,10 @@ void setup()
     }
 
     proto_begin(NULL);
-    Serial.printf("UART stream : %u.%u.%u.%u:%u  <->  Serial1\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF), UART_PORT);
-    Serial.printf("SPI txn     : %u.%u.%u.%u:%u  <->  SPI CS=GPIO5\n", (unsigned)(ip & 0xFF),
-                  (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF), SPI_PORT);
+    Serial.printf("UART stream : %u.%u.%u.%u:%u  <->  Serial1\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3], UART_PORT);
+    Serial.printf("SPI txn     : %u.%u.%u.%u:%u  <->  SPI CS=GPIO5\n", PhysicalV.ip[0], PhysicalV.ip[1],
+                  PhysicalV.ip[2], PhysicalV.ip[3], SPI_PORT);
 }
 
 void loop()

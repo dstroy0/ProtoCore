@@ -90,7 +90,7 @@ typedef struct
 static HmmdOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(hmmd_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HMMD_BORROW));
+PROTOCORE_POOL_STORAGE(hmmd_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HMMD_BORROW));
 LocusCarcerum(hmmd_span_site, MMGR_MINIMUM_SECURITY(hmmd_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

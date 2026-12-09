@@ -14,10 +14,10 @@
 // reboots. Thus an off-by-one at the floor either fires an episode early on a healthy device or
 // misses the one byte before exhaustion.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "server/core/guardrails/guardrails.h"
 #include "test/core_setup/hal/host/host_platform.h" // protocore_host_set_heap / _stack: what the seam reports
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 

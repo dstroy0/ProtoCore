@@ -20,7 +20,9 @@ PROJECT_LOGO           =
 # nests under that index. IMPLICIT_DIR_DOCS is NO, because a README that documents its directory is not a page,
 # and then the @subpage name has no target. The .ino, .cpp and .h sources of the examples stay out, because
 # each README holds its source, and the file list stays the API reference.
-INPUT                  = src docs examples README.md
+# docs/README.md links to test/README.md, test/TEST_REPORT.md and tools/ci_tooling/README.md. INPUT names each of
+# them, and each link then has a page as its target.
+INPUT                 = src docs examples README.md test/README.md test/TEST_REPORT.md tools/ci_tooling/README.md
 FILE_PATTERNS          = *.h *.cpp *.ino *.md
 RECURSIVE              = YES
 EXCLUDE                =
@@ -140,6 +142,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_EDGE_MESH:=1 \
                          PROTOCORE_ENABLE_ENIP:=1 \
                          PROTOCORE_ENABLE_ENOCEAN:=1 \
+                         PROTOCORE_ENABLE_ENTROPY_SOURCE:=1 \
                          PROTOCORE_ENABLE_ESPNOW:=1 \
                          PROTOCORE_ENABLE_ETAG:=1 \
                          PROTOCORE_ENABLE_ETHERNET:=1 \
@@ -171,6 +174,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_HISLIP:=1 \
                          PROTOCORE_ENABLE_HKDF:=1 \
                          PROTOCORE_ENABLE_HKDF_SHA384:=1 \
+                         PROTOCORE_ENABLE_HMAC_DRBG:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA256:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA384:=1 \
                          PROTOCORE_ENABLE_HMAC_SHA512:=1 \
@@ -188,7 +192,6 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_HTTP_ROUTE:=1 \
                          PROTOCORE_ENABLE_HW_HEALTH:=1 \
                          PROTOCORE_ENABLE_ICCP:=1 \
-                         PROTOCORE_ENABLE_IDEMIP:=1 \
                          PROTOCORE_ENABLE_IEC60870:=1 \
                          PROTOCORE_ENABLE_IFACE_BRIDGE:=1 \
                          PROTOCORE_ENABLE_IKEV2:=1 \
@@ -206,6 +209,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_LD2410:=1 \
                          PROTOCORE_ENABLE_LDC1614:=1 \
                          PROTOCORE_ENABLE_LINK_MANAGER:=1 \
+                         PROTOCORE_ENABLE_LMS:=1 \
                          PROTOCORE_ENABLE_LOGBUF:=1 \
                          PROTOCORE_ENABLE_LONWORKS:=1 \
                          PROTOCORE_ENABLE_LORA:=1 \
@@ -218,6 +222,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_MDNS_ADAPTIVE:=1 \
                          PROTOCORE_ENABLE_MELSEC:=1 \
                          PROTOCORE_ENABLE_METRICS:=1 \
+                         PROTOCORE_ENABLE_MLDSA:=1 \
                          PROTOCORE_ENABLE_MLKEM:=1 \
                          PROTOCORE_ENABLE_MMS:=1 \
                          PROTOCORE_ENABLE_MNT:=1 \
@@ -260,6 +265,8 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_POWERLINK:=1 \
                          PROTOCORE_ENABLE_POWER_MGMT:=1 \
                          PROTOCORE_ENABLE_PQC_KEX:=1 \
+                         PROTOCORE_ENABLE_PQC_PREHASH:=1 \
+                         PROTOCORE_ENABLE_PQC_SIG:=1 \
                          PROTOCORE_ENABLE_PREEMPT_QUEUE:=1 \
                          PROTOCORE_ENABLE_PROFIBUS:=1 \
                          PROTOCORE_ENABLE_PROFINET:=1 \
@@ -299,6 +306,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_SIGFOX:=1 \
                          PROTOCORE_ENABLE_SIMATIC:=1 \
                          PROTOCORE_ENABLE_SLEEP_SCHED:=1 \
+                         PROTOCORE_ENABLE_SLHDSA:=1 \
                          PROTOCORE_ENABLE_SMB:=1 \
                          PROTOCORE_ENABLE_SMBUS:=1 \
                          PROTOCORE_ENABLE_SMTP:=1 \
@@ -334,10 +342,12 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_THREAD:=1 \
                          PROTOCORE_ENABLE_TIME_SOURCE:=1 \
                          PROTOCORE_ENABLE_TLS:=1 \
+                         PROTOCORE_ENABLE_TLS_CLIENT:=1 \
                          PROTOCORE_ENABLE_TLS_POLICY:=1 \
                          PROTOCORE_ENABLE_TLS_RESUMPTION:=1 \
                          PROTOCORE_ENABLE_TLS_RPK:=1 \
                          PROTOCORE_ENABLE_TOTP:=1 \
+                         PROTOCORE_ENABLE_TPM:=1 \
                          PROTOCORE_ENABLE_TRACE_CAPTURE:=1 \
                          PROTOCORE_ENABLE_UBX:=1 \
                          PROTOCORE_ENABLE_UDP:=1 \
@@ -362,6 +372,7 @@ PREDEFINED            += PROTOCORE_ENABLE_ACCEPT_THROTTLE:=1 \
                          PROTOCORE_ENABLE_WS_DEFLATE:=1 \
                          PROTOCORE_ENABLE_X509:=1 \
                          PROTOCORE_ENABLE_XMPP:=1 \
+                         PROTOCORE_ENABLE_XMSS:=1 \
                          PROTOCORE_ENABLE_ZIGBEE:=1 \
                          PROTOCORE_ENABLE_ZWAVE:=1
 # END GENERATED doxygen_features

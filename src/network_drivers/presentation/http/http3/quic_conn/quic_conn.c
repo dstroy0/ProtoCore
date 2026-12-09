@@ -650,7 +650,7 @@ static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, size_
 // --- Send path -------------------------------------------------------------------------------
 
 // Append the owed ACK frame for space @p s (RFC 9000 sec 13.2); returns bytes written.
-static size_t build_ack_frame(uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_t cap)
+static size_t build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_t cap)
 {
     if (!s->ack_eliciting_rx || !s->have_rx)
     {
@@ -668,7 +668,7 @@ static size_t build_ack_frame(uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_
 
 // Append the CRYPTO flight for INITIAL/HANDSHAKE (ServerHello / EE..Finished). Returns the bytes written. Sets *ae when
 // it writes a CRYPTO frame that elicits an ACK.
-static size_t build_crypto_frame(uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s, uint8_t *buf,
+static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s, uint8_t *buf,
                                  size_t cap, embed_bool *ae)
 {
     if (level != QUIC_ENC_INITIAL && level != QUIC_ENC_HANDSHAKE)
@@ -704,7 +704,8 @@ static size_t build_crypto_frame(uint8_t *work, const QuicConnCtx *qc, int level
 }
 
 // Append 1-RTT extras (HANDSHAKE_DONE + stream data) at APP level; returns bytes written, sets *ae.
-static size_t build_app_frames(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
+static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap,
+                               embed_bool *ae)
 {
     if (level != QUIC_ENC_APP)
     {
@@ -759,7 +760,7 @@ static size_t build_app_frames(uint8_t *work, QuicConnCtx *qc, int level, uint8_
 // Build the frame payload for one encryption level into buf. Returns its length (0 = nothing to send). Sets @p ae true
 // if the payload carries a frame that elicits an ACK (CRYPTO / STREAM / HANDSHAKE_DONE). That arms loss recovery for
 // this space.
-static size_t build_frames(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
+static size_t build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap, embed_bool *ae)
 {
     QuicPnSpace *s = &qc->space[level];
     size_t p = 0;
@@ -805,7 +806,7 @@ static size_t packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t
 }
 
 // Build one protected packet for a level into out; returns its length (0 = nothing to send).
-static size_t build_packet(uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, size_t cap)
+static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, size_t cap)
 {
     QuicPnSpace *s = &qc->space[level];
     if (s->discarded)
@@ -960,7 +961,7 @@ static int protocore_quic_highest_sealed_level(QuicConnCtx *qc)
     return QUIC_ENC_INITIAL;
 }
 
-static size_t quic_conn_build(uint8_t *work, QuicConnCtx *qc, uint8_t *out, size_t cap)
+static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out, size_t cap)
 {
     if (qc->closed && !qc->draining)
     {
@@ -1020,9 +1021,11 @@ static size_t quic_conn_build(uint8_t *work, QuicConnCtx *qc, uint8_t *out, size
 static uint32_t pto_period(uint8_t count)
 {
     uint32_t p = PROTOCORE_QUIC_PTO_MS;
-    for (uint8_t i = 0; i < count && p < (1u << 30); i++)
+    uint8_t i = 0;
+    while (i < count && p < (1u << 30))
     {
         p <<= 1;
+        i++;
     }
     return p;
 }

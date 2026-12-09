@@ -1,10 +1,10 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -118,7 +118,9 @@ void test_literal_segment_mismatch_404()
     on_http("/users/:id", HTTP_GET, h_one);
     feed_and_handle(0, "GET /accounts/42 HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_extra_segment_does_not_match()
@@ -126,7 +128,9 @@ void test_extra_segment_does_not_match()
     on_http("/users/:id", HTTP_GET, h_one);
     feed_and_handle(0, "GET /users/42/extra HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_empty_param_value_does_not_match()
@@ -134,7 +138,9 @@ void test_empty_param_value_does_not_match()
     on_http("/users/:id", HTTP_GET, h_one);
     feed_and_handle(0, "GET /users/ HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("404"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_exact_route_still_matches()
@@ -142,7 +148,9 @@ void test_exact_route_still_matches()
     on_http("/health", HTTP_GET, h_exact);
     feed_and_handle(0, "GET /health HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("exact"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("exact"),
+                                                     .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_param_route_wrong_method_405()
@@ -150,5 +158,7 @@ void test_param_route_wrong_method_405()
     on_http("/users/:id", HTTP_GET, h_one);
     feed_and_handle(0, "POST /users/42 HTTP/1.1\r\nContent-Length: 0\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
 }

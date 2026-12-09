@@ -16,15 +16,16 @@ EMBED_BEGIN_DECLS
  * onto the device with `scp localfile admin@device:/path` (the SINK, `scp -t`), and takes one from it with
  * `scp admin@device:/path localfile` (the SOURCE, `scp -f`).
  *
- * Storage is reached through the filesystem accessor (server/storage/filesystem.h). Thus this file
- * names no vendor type and holds no mount, no root, and no path buffer. Mount the backend and set
- * the root once with protocore_mnt_mount() + protocore_fs_begin(). Every server over that storage then answers
- * from the same root by construction and not by each being told the same string.
+ * The filesystem accessor (server/storage/filesystem.h) gives the storage. Thus this file names no
+ * vendor type, and has no mount, root or path buffer. Mount the backend and set the root one time
+ * with protocore_mnt_mount() + protocore_fs_begin(). Then every server over that storage answers from
+ * the same root by construction, and no server needs its own copy of the root string.
  *
  * Streamed writes, fixed buffers, no heap. Call protocore_ssh_scp_begin() once after protocore_ssh_conn_setup().
  *
- * @c work is PROTOCORE_SSH_SCP_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
- * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SSH_SCP_BORROW bytes that the CALLER took, at an address it knows. No call keeps it after it
+ * returns. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names
+ * it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

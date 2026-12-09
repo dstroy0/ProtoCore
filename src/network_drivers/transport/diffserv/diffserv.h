@@ -5,18 +5,22 @@
  * @file diffserv.h
  * @brief Layer 4 (Transport) - DiffServ QoS marking (RFC 2474) for outbound traffic.
  *
- * Stamps the 6-bit DSCP into the DS field (the high 6 bits of the IPv4 TOS / IPv6 Traffic-Class byte) of
- * outbound TCP connections and UDP datagrams so a QoS-aware network - and the Wi-Fi driver's 802.11e WMM
- * access-category mapping - can prioritize real-time / safety packets over best-effort. The marking is applied
- * on the stack's own thread where the pcb is created (accept / connect / udp create). Thus nothing is added to
- * the send hot path. This module owns the two server-wide DSCP defaults. The per-listener override lives with
- * its control block (tcp/server/server.c) but reads the defaults through here.
+ * This module puts the 6-bit DSCP into the DS field of outbound TCP connections and UDP datagrams. The
+ * DS field is the high 6 bits of the IPv4 TOS / IPv6 Traffic-Class byte. Thus a QoS-aware network, and
+ * the 802.11e WMM access-category map of the Wi-Fi driver, can put real-time / safety packets before
+ * best-effort packets.
  *
- * Two levels of control, coarse to fine, each set through the object it marks:
+ * The mark goes on in the stack thread, where the stack creates the pcb (accept / connect / udp
+ * create). Thus the send hot path has no added work. This module owns the two server-wide DSCP
+ * defaults. The override of a listener is with its control block (tcp/server/server.c), but it reads
+ * the defaults through here.
+ *
+ * Two levels of control, coarse to fine, each set through the object that it marks:
  *   - DiffServ.set_default: every outbound TCP connection, accepted and client, starts here.
- *   - TcpListener.set_dscp: every connection accepted on one port, overriding that default.
+ *   - TcpListener.set_dscp: every connection accepted on one port. It overrides that default.
  * A live connection has no third level. RFC 9293 sec 3.9.2 SHLD-23: an application should not change
  * the Diffserv field during a connection. Thus the port is the finest granularity.
+ *
  * DiffServ.set_udp is the same default for outbound datagrams. A DSCP of 0 is best-effort: no
  * marking, TOS left 0.
  *
@@ -33,14 +37,14 @@
 
 EMBED_BEGIN_DECLS
 
-// Common RFC 2474 / RFC 4594 code points for convenience; any 0-63 value is accepted.
+// Common RFC 2474 / RFC 4594 code points. The module accepts any value from 0 to 63.
 #define PROTOCORE_DSCP_CS0 0   ///< default / best effort
 #define PROTOCORE_DSCP_CS6 48  ///< network control
 #define PROTOCORE_DSCP_EF 46   ///< expedited forwarding (low-latency real-time)
 #define PROTOCORE_DSCP_AF41 34 ///< assured forwarding, class 4 low drop (interactive)
-#define PROTOCORE_DSCP_AF31 26 ///< assured forwarding, class 3 low drop (multimedia streaming)
-// PROTOCORE_DSCP_UNSET, the per-listener "no code point" sentinel, is a value of Listener::dscp and
-// is stated with that field in network_drivers/transport/tcp/common.h.
+#define PROTOCORE_DSCP_AF31 26 ///< assured forwarding, class 3 low drop (multimedia streaming).
+// PROTOCORE_DSCP_UNSET is the "no code point" sentinel of a listener. It is a value of Listener::dscp,
+// and network_drivers/transport/tcp/common.h gives it with that field.
 
 /** @brief DSCP (0-63) -> the 8-bit DS field. The low 2 bits are ECN (left 0); TOS = DSCP << 2. */
 static inline uint8_t protocore_dscp_to_tos(uint8_t dscp)
@@ -67,8 +71,8 @@ static inline uint8_t protocore_dscp_to_tos(uint8_t dscp)
  * @var DiffServNs::udp_dscp
  *                                that mark
  *
- * Per-connection and per-listener marks are set through the connection and the listener, which own
- * those objects; this table holds only the defaults they start from.
+ * The connection and the listener own their marks, and a caller sets each mark through its owner.
+ * This table holds only the defaults that they start from.
  */
 typedef struct
 {
@@ -120,7 +124,7 @@ uint8_t *protocore_diffserv_span(void);
 /** @brief The server-wide default DSCP outbound TCP connections start from. */
 uint8_t protocore_diffserv_default_dscp(void);
 
-/** @brief The default DSCP outbound UDP datagrams are stamped with. */
+/** @brief The default DSCP mark of outbound UDP datagrams. */
 uint8_t protocore_diffserv_udp_dscp(void);
 
 EMBED_END_DECLS

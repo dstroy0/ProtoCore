@@ -14,7 +14,7 @@
 #include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq: the Finished compare
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
-#include "server/core/worker/worker.h" // mmgr_zero_buf
+#include "server/core/worker/worker.h" // mmgr_buf_zero
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h" // protocore_ed25519_pubkey for the RFC 7250 RawPublicKey
@@ -340,7 +340,7 @@ static void protocore_dtls_negotiate_conn_id(DtlsConn *c, const Tls13ClientHello
 // handshake and application keys. Mirrors protocore_quic_tls process_client_hello. If the client did not offer an
 // X25519 key_share, this sends a HelloRetryRequest. It then returns, and waits for the second ClientHello of the client
 // (RFC 9147 §5.1).
-static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len, uint8_t *out,
+static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len, uint8_t *out,
                                size_t out_cap, size_t *out_len)
 {
     Tls13ClientHello ch;
@@ -457,7 +457,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
     Tls13KsV.step.ch_sh_hash = hash;
     Tls13KsV.step.ecdhe_len = 32;
     Tls13Ks.handshake(work);
-    mmgr_zero_buf(ecdhe, sizeof(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
+    mmgr_buf_zero(ecdhe, sizeof(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
     c->ep2_ready = EMBED_TRUE;
@@ -581,7 +581,7 @@ static int handle_client_hello(uint8_t *work, DtlsConn *c, const uint8_t *msg, s
 }
 
 // Verify the client's Finished and complete the handshake.
-static int handle_client_finished(uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len)
+static int handle_client_finished(const uint8_t *work, DtlsConn *c, const uint8_t *msg, size_t msg_len)
 {
     if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + c->ks.len)
     {
@@ -605,7 +605,7 @@ static int handle_client_finished(uint8_t *work, DtlsConn *c, const uint8_t *msg
     return 0;
 }
 
-static int dispatch_message(uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, size_t tls_len, uint8_t *out,
+static int dispatch_message(const uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, size_t tls_len, uint8_t *out,
                             size_t out_cap, size_t *out_len)
 {
     if (c->state == DTLS_CONN_STATE_START && tls_msg[0] == TLS_HS_CLIENT_HELLO)
@@ -628,7 +628,7 @@ static int dispatch_message(uint8_t *work, DtlsConn *c, const uint8_t *tls_msg, 
 
 // Parse and reassemble the DTLS handshake fragments in the payload of one record, and dispatch each complete TLS
 // message.
-static int drive_handshake(uint8_t *work, DtlsConn *c, const uint8_t *payload, size_t plen, uint8_t *out,
+static int drive_handshake(const uint8_t *work, DtlsConn *c, const uint8_t *payload, size_t plen, uint8_t *out,
                            size_t out_cap, size_t *out_len)
 {
     size_t p = 0;
@@ -706,8 +706,8 @@ EMBED_ENUM_BYTE(DtlsRecStep,
 );
 
 // Process one ciphertext (epoch-2) record at dgram[*off], and move *off past a correct record.
-static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
-                                             uint8_t *out, size_t out_cap, size_t *out_len)
+static DtlsRecStep process_ciphertext_record(const uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len,
+                                             size_t *off, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     size_t rlen = ciphertext_record_len(dgram + *off, len - *off, c->cid_negotiated ? c->local_cid_len : 0);
     if (!rlen)
@@ -759,8 +759,8 @@ static DtlsRecStep process_ciphertext_record(uint8_t *work, DtlsConn *c, const u
 }
 
 // Process one plaintext (epoch-0) record at dgram[*off], and move *off past a correct record.
-static DtlsRecStep process_plaintext_record(uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len, size_t *off,
-                                            uint8_t *out, size_t out_cap, size_t *out_len)
+static DtlsRecStep process_plaintext_record(const uint8_t *work, DtlsConn *c, const uint8_t *dgram, size_t len,
+                                            size_t *off, uint8_t *out, size_t out_cap, size_t *out_len)
 {
     DtlsPlaintext pt;
     size_t dtls_record_n = DtlsRecord.plaintext_parse(work, dgram + *off, len - *off, &pt);

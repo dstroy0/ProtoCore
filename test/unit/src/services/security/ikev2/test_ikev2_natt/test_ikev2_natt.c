@@ -14,8 +14,8 @@
 // one of those four inputs changes it. That is stated and not glossed - the digest value itself
 // is not pinned to a published number.
 
-#include "services/security/ikev2/ikev2_natt/ikev2_natt.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/security/ikev2/ikev2_natt/ikev2_natt.h"
 
 #include <unity.h>
 

@@ -47,7 +47,7 @@ MMGR=$(sed -n '/^MMGR_SOURCES = \[/,/^\]/p' "$ROOT/test/harness.py" | grep -o '"
     sed "s|^|$ROOT/|")
 HOST_LIBS="-lm"
 case "$(uname -s)" in
-MINGW* | MSYS* | CYGWIN*) HOST_LIBS="-lm -lsynchronization" ;;
+    MINGW* | MSYS* | CYGWIN*) HOST_LIBS="-lm -lsynchronization" ;;
 esac
 for n in 1 2 4 8; do
     echo

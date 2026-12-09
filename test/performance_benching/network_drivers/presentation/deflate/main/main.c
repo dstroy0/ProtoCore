@@ -4,8 +4,8 @@
 // On-device CCOUNT microbenchmark for the permessage-deflate codec (network_drivers/presentation/
 // deflate): Deflate.raw() + Inflate.raw() over a JSON telemetry frame. Pure (caller scratch).
 // Build/flash: pio run -d performance_benching/network_drivers/presentation/deflate -t upload
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"

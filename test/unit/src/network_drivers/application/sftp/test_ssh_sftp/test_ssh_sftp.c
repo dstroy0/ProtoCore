@@ -15,10 +15,10 @@
 // and field order, the sec 6.3 pflags, and the sec 7 status codes and layouts. They also use the POSIX.1 permission
 // bits for the mode column of the longname.
 
-#include "network_drivers/application/sftp/sftp/sftp.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/sftp/sftp/sftp.h"
 
 #include <unity.h>
 
@@ -380,7 +380,9 @@ void test_name_response_layout(void)
     SftpV.rd_string_args.out_len = &sl;
     Sftp.rd_string(sftp_work);
     TEST_ASSERT_TRUE(SftpV.ok);
-    TEST_ASSERT_EQUAL_UINT32(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("drwxr-xr-x 1 0 0 0 Jan 1 1970 /"), .cap = MMGR_CARCER_MAX), sl);
+    TEST_ASSERT_EQUAL_UINT32(
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("drwxr-xr-x 1 0 0 0 Jan 1 1970 /"), .cap = MMGR_CARCER_MAX),
+        sl);
 
     SftpAttrs got;
     SftpV.rd_attrs_args.r = &r;
@@ -761,9 +763,12 @@ void test_longname_carries_the_size_and_ends_with_the_name(void)
     Sftp.format_longname(sftp_work);
     size_t n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = (" 348911 "), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_EQUAL_STRING("t-filexfer", out + n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_EQUAL_CHAR(' ', out[n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX) - 1]);
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                                     .other = (" 348911 "), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_EQUAL_STRING(
+        "t-filexfer", out + n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_CHAR(
+        ' ', out[n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX) - 1]);
 }
 
 // The field longname is a display field. Thus a short buffer clips it, and does not refuse it. Sec 7 says that clients

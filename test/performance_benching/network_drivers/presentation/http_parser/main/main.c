@@ -4,8 +4,8 @@
 // On-device CCOUNT microbenchmark for the HTTP/1.1 request parser (network_drivers/presentation/
 // http_parser): feed a whole request through the per-byte state machine (the real ingest hot path).
 // Pure. Build/flash: pio run -d performance_benching/network_drivers/presentation/http_parser -t upload
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 

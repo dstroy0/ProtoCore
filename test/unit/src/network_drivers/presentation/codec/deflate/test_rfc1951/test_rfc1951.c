@@ -13,8 +13,8 @@
 // boundary codes that section prints in full.
 
 #include "bitorum_introitus_exitus/bitorum_introitus_exitus.h"
-#include "network_drivers/presentation/codec/deflate/rfc1951/rfc1951.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/codec/deflate/rfc1951/rfc1951.h"
 
 #include <unity.h>
 

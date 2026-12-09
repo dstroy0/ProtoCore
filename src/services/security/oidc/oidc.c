@@ -5,47 +5,129 @@
  * @file oidc.c
  * @brief OpenID Connect ID Token validation, RS256 - implementation.
  *
- * The shared base64url decoder (Base64.url_decode, RFC 7515 sec 2 encoding), bounded JSON member
- * scanners over the decoded JOSE Header and JWS Payload, and the RSASSA-PKCS1-v1_5 SHA-256 check
- * (RFC 7518 sec 3.3) delegated to ::RsaNs::verify. Claims are read only after the signature
- * verifies, which is the order OIDC Core sec 3.1.3.7 puts steps 6 and 9 in.
+ * The shared base64url decoder Base64.url_decode decodes each part (RFC 7515 sec 2). Bounded scans find the JSON
+ * members of the JOSE Header and the JWS Payload. ::RsaNs::verify does the RSASSA-PKCS1-v1_5 SHA-256 check (RFC 7518
+ * sec 3.3). The module reads the Claims only after the signature verifies. OIDC Core sec 3.1.3.7 puts steps 6 and 9 in
+ * that order.
  */
 
 #include "services/security/oidc/oidc.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spatium/spatium.h"
-#include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
 #if PROTOCORE_ENABLE_OIDC
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len / eq: the bounded walks, in place of <string.h>
 #include "crypto/asymmetric/rsa/rsa.h"
 #include "network_drivers/presentation/codec/base64/base64.h" // shared Base64.url_decode
-#include "server/core/worker/worker.h" // per-dispatch arena (keeps the decode buffers off the worker stack)
+#include "server/core/worker/worker.h" // the temporary cells of the plaintext and secure cellblocks
 
 EMBED_BEGIN_DECLS
 
-// The three parts of a JWS Compact Serialization (RFC 7515 sec 7.1).
-#define OIDC_SEG_HEADER 0u    ///< BASE64URL(UTF8(JWS Protected Header))
-#define OIDC_SEG_PAYLOAD 1u   ///< BASE64URL(JWS Payload)
-#define OIDC_SEG_SIGNATURE 2u ///< BASE64URL(JWS Signature)
-
-// Bounded substring search of [hs, he) for the NUL-terminated needle.
-static const char *mem_find(const char *hs, const char *he, const char *needle)
+// The three parts of a JWS Compact Serialization (RFC 7515 sec 7.1), each with its count of characters.
+typedef struct
 {
-    size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = (size_t)(he - hs) + 1u);
-    if (nl == 0 || (size_t)(he - hs) < nl)
+    const char *header;    ///< BASE64URL(UTF8(JWS Protected Header))
+    size_t header_len;     ///< the characters of the header part
+    const char *payload;   ///< BASE64URL(JWS Payload)
+    size_t payload_len;    ///< the characters of the payload part
+    const char *signature; ///< BASE64URL(JWS Signature)
+    size_t signature_len;  ///< the characters of the signature part
+} OidcCompact;
+
+// The regions of the temporary cell that a find takes. They are the base64url text of `n` or `e`, the octets of `n`,
+// the octets of `e`, and the `kid` of one JWK. A Base64urlUInt can have one leading zero octet more than the key.
+#define OIDC_JWK_B64_LEN 400u
+#define OIDC_JWK_N_LEN (PROTOCORE_OIDC_RSA_BYTES + 8u)
+#define OIDC_JWK_E_LEN 8u
+#define OIDC_FIND_WORK (OIDC_JWK_B64_LEN + OIDC_JWK_N_LEN + OIDC_JWK_E_LEN + PROTOCORE_OIDC_KID_LEN)
+
+static_assert(OIDC_FIND_WORK <= PROTOCORE_PLAINTEXT_WORK_OIDC, "the cell of a JWK Set find exceeds the OIDC scratch");
+static_assert(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "OIDC scratch exceeds the arena");
+
+// The longest member name that this module looks for, with its terminator.
+#define OIDC_NAME_MAX 8u
+
+// The octets between a member name and its value (RFC 8259 sec 2): the four white space octets and the name separator.
+// The NUL ends the set.
+static const char kJsonGap[] = " \t\n\r:";
+
+// The octets at which a run of string text stops (RFC 8259 sec 7): the quotation mark and the reverse solidus. The NUL
+// ends the set.
+static const char kJsonStringStop[] = "\"\\";
+
+// The octets at which a run of decoded string text stops: the reverse solidus and the control octets 0x01 to 0x1F.
+// RFC 8259 sec 7 lets a string hold a control octet only as an escape. The scan of string_end() stops at a NUL. The NUL
+// ends the set.
+static const char kJsonStringRaw[] = "\\\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13"
+                                     "\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+
+// The octets at which the walk of an array stops: the quotation mark and the end of the array. The NUL ends the set.
+static const char kJsonArrayStop[] = "\"]";
+
+// The octets after a reverse solidus that RFC 8259 sec 7 defines, other than 'u', and the octet that each one gives.
+// The two tables have the same order.
+static const char kJsonEscapeName[] = "\"\\/bfnrt";
+static const char kJsonEscapeOctet[] = "\"\\/\b\f\n\r\t";
+
+// The hex digits of a \u escape (RFC 8259 sec 7): the 16 digits in lowercase, then the six letters in uppercase.
+static const char kHexDigits[] = "0123456789abcdefABCDEF";
+
+// The lead octet of a UTF-8 sequence of 1 to 4 octets (RFC 3629 sec 3), at the index of its length.
+static const uint8_t kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
+
+// The digits of a JSON number (RFC 8259 sec 6). The NUL ends the set.
+static const char kDigits[] = "0123456789";
+
+// Find the member name @p name in [s, e), between its quotation marks (RFC 8259 sec 4). Give the octet after the
+// closing quotation mark, or NULL when the range does not hold the name. Each step of the loop goes to the next match
+// of the name, and not to the next octet. A match ends at or before @p e. Thus the next search starts at or before
+// @p e, and a search of no octets gives NULL.
+static const char *find_member(const char *s, const char *e, const char *name)
+{
+    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
+    const char *p = s;
+    for (;;)
     {
-        return NULL;
-    }
-    for (const char *p = hs; p + nl <= he; p++)
-    {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = p, .other = needle, .bytes = nl) == 0)
+        const char *const hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p),
+                                           .other = name, .other_cap = name_len + 1u, .ci = EMBED_FALSE);
+        if (!hit)
         {
-            return p;
+            return NULL;
         }
+        const char *const after = hit + name_len;
+        if (hit > s && hit[-1] == '"' && after < e && *after == '"')
+        {
+            return after + 1;
+        }
+        p = hit + 1;
     }
-    return NULL;
+}
+
+// Find the end of the JSON string whose text starts at @p p, inside [p, e). Give the closing quotation mark, or NULL
+// when the string does not close. A reverse solidus and the octet after it are one escape (RFC 8259 sec 7). JSON does
+// not let a string hold a raw NUL. Thus a NUL ends the scan, and the call gives NULL.
+static const char *string_end(const char *p, const char *e)
+{
+    const char *q = p;
+    for (;;)
+    {
+        q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonStringStop,
+                        .other_cap = sizeof(kJsonStringStop));
+        if (q >= e || *q == '\0')
+        {
+            return NULL;
+        }
+        if (*q == '"')
+        {
+            return q;
+        }
+        if (e - q < 2)
+        {
+            return NULL;
+        }
+        q += 2;
+    }
 }
 
 // Finds the JSON member @p name in [s, e). Where it finds the member, it sets *vstart and *vlen to the
@@ -58,29 +140,13 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
     *vstart = NULL;
     *vlen = 0;
     *type = '\0';
-    char needle[96];
-    size_t sb_needle = 0;
-    sb_needle = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = needle, .cap = sizeof(needle), .at = sb_needle,
-                           .text = "\"");
-    sb_needle = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = needle, .cap = sizeof(needle), .at = sb_needle,
-                           .text = name);
-    sb_needle = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = needle, .cap = sizeof(needle), .at = sb_needle,
-                           .text = "\"");
-    int nn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = needle, .cap = sizeof(needle), .at = sb_needle);
-    if (nn <= 0 || nn >= (int)sizeof(needle))
-    {
-        return EMBED_FALSE;
-    }
-    const char *p = mem_find(s, e, needle);
+    const char *p = find_member(s, e, name);
     if (!p)
     {
         return EMBED_FALSE;
     }
-    p += nn;
-    while (p < e && (*p == ' ' || *p == '\t' || *p == ':' || *p == '\n' || *p == '\r'))
-    {
-        p++;
-    }
+    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonGap,
+                    .other_cap = sizeof(kJsonGap));
     if (p >= e)
     {
         return EMBED_FALSE;
@@ -88,39 +154,43 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
 
     if (*p == '"')
     {
-        const char *q = ++p;
-        while (q < e && *q != '"')
-        {
-            if (*q == '\\' && q + 1 < e)
-            {
-                q++;
-            }
-            q++;
-        }
-        if (q >= e)
+        const char *const close = string_end(p + 1, e);
+        if (!close)
         {
             return EMBED_FALSE;
         }
-        *vstart = p;
-        *vlen = (size_t)(q - p);
+        *vstart = p + 1;
+        *vlen = (size_t)(close - (p + 1));
         *type = 's';
         return EMBED_TRUE;
     }
     if (*p == '[')
     {
-        const char *q = p;
-        while (q < e && *q != ']')
+        // Each step goes to the next quotation mark or ']'. A string can hold a ']'. Thus the walk steps over each
+        // string with string_end(). Each step moves forward, and the walk stops at the end of the range.
+        const char *q = p + 1;
+        for (;;)
         {
-            q++;
+            q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonArrayStop,
+                            .other_cap = sizeof(kJsonArrayStop));
+            if (q >= e || *q == '\0')
+            {
+                return EMBED_FALSE;
+            }
+            if (*q == ']')
+            {
+                *vstart = p;
+                *vlen = (size_t)(q - p + 1);
+                *type = 'a';
+                return EMBED_TRUE;
+            }
+            const char *const close = string_end(q + 1, e);
+            if (!close)
+            {
+                return EMBED_FALSE;
+            }
+            q = close + 1;
         }
-        if (q >= e)
-        {
-            return EMBED_FALSE;
-        }
-        *vstart = p;
-        *vlen = (size_t)(q - p + 1);
-        *type = 'a';
-        return EMBED_TRUE;
     }
     if (*p == '-' || (*p >= '0' && *p <= '9'))
     {
@@ -129,10 +199,8 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
         {
             q++;
         }
-        while (q < e && *q >= '0' && *q <= '9')
-        {
-            q++;
-        }
+        q += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kDigits,
+                        .other_cap = sizeof(kDigits));
         *vstart = p;
         *vlen = (size_t)(q - p);
         *type = 'n';
@@ -141,10 +209,141 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
     return EMBED_FALSE;
 }
 
-// Copy a string member into @p out, taking the char after a backslash literally. False if absent,
-// not a string, or too long for @p cap.
+// The value of the four hex digits at @p p (RFC 8259 sec 7). Give false when one of them is not a hex digit. Each digit
+// is a step of the value.
+static embed_bool hex4(const char *p, uint32_t *out)
+{
+    uint32_t value = 0u;
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
+                                                        .bytes = sizeof(kHexDigits) - 1u, .val = (uint8_t)p[k]);
+        if (!at)
+        {
+            return EMBED_FALSE;
+        }
+        size_t digit = (size_t)(at - kHexDigits);
+        if (digit >= 16u)
+        {
+            digit -= 6u;
+        }
+        value = (value << 4) | (uint32_t)digit;
+    }
+    *out = value;
+    return EMBED_TRUE;
+}
+
+// Decode the escape at @p p, with @p left octets from p to the end of the string text (RFC 8259 sec 7). Set *cp to the
+// code point. A \u escape of a high surrogate and a \u escape of a low surrogate give one code point (RFC 8259 sec 7,
+// RFC 2781 sec 2.2). Give the count of octets of the escape, or 0 for an escape that RFC 8259 does not define, a
+// surrogate without its pair, or \u0000. A C string cannot hold a NUL. Thus \u0000 is a refusal.
+static size_t json_escape(const char *p, size_t left, uint32_t *cp)
+{
+    if (p[1] != 'u')
+    {
+        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
+                                                        .bytes = sizeof(kJsonEscapeName) - 1u, .val = (uint8_t)p[1]);
+        if (!at)
+        {
+            return 0u;
+        }
+        *cp = (uint8_t)kJsonEscapeOctet[at - kJsonEscapeName];
+        return 2u;
+    }
+    uint32_t high = 0u;
+    if (left < 6u || !hex4(p + 2, &high) || high == 0u || (high >= 0xDC00u && high <= 0xDFFFu))
+    {
+        return 0u;
+    }
+    if (high < 0xD800u || high > 0xDBFFu)
+    {
+        *cp = high;
+        return 6u;
+    }
+    uint32_t low = 0u;
+    if (left < 12u || p[6] != '\\' || p[7] != 'u' || !hex4(p + 8, &low) || low < 0xDC00u || low > 0xDFFFu)
+    {
+        return 0u;
+    }
+    *cp = 0x10000u + ((high - 0xD800u) << 10) + (low - 0xDC00u);
+    return 12u;
+}
+
+// Write the code point @p cp in UTF-8 (RFC 3629 sec 3) at out[*o], and keep one octet for the terminator. Give false
+// when the octets do not fit in @p cap. Each continuation octet is a step of the encode, from the last to the first.
+static embed_bool utf8_put(char *out, size_t cap, size_t *o, uint32_t cp)
+{
+    size_t n = 1u;
+    if (cp >= 0x80u)
+    {
+        n = 2u;
+    }
+    if (cp >= 0x800u)
+    {
+        n = 3u;
+    }
+    if (cp >= 0x10000u)
+    {
+        n = 4u;
+    }
+    if (*o + n >= cap)
+    {
+        return EMBED_FALSE;
+    }
+    for (size_t k = n - 1u; k > 0u; k--)
+    {
+        out[*o + k] = (char)(0x80u | (cp & 0x3Fu));
+        cp >>= 6;
+    }
+    out[*o] = (char)(kUtf8Lead[n] | cp);
+    *o += n;
+    return EMBED_TRUE;
+}
+
+// Decode the JSON string text [v, v + vl) (RFC 8259 sec 7) into @p out with its terminator, and set *out_len. The text
+// comes from string_end(). Thus an octet follows each reverse solidus, and the text holds no NUL. Give false for an
+// escape that json_escape() refuses, a raw control octet, or a text that does not fit in @p cap. Each step of the loop
+// copies the run up to the next stop octet, and then decodes one escape. A decode never makes a text longer.
+static embed_bool json_unescape(const char *v, size_t vl, char *out, size_t cap, size_t *out_len)
+{
+    size_t o = 0u;
+    size_t i = 0u;
+    for (;;)
+    {
+        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
+                                      .other = kJsonStringRaw, .other_cap = sizeof(kJsonStringRaw));
+        if (o + run >= cap)
+        {
+            return EMBED_FALSE;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = v + i, .bytes = run);
+        o += run;
+        i += run;
+        if (i >= vl)
+        {
+            out[o] = '\0';
+            *out_len = o;
+            return EMBED_TRUE;
+        }
+        if (v[i] != '\\')
+        {
+            return EMBED_FALSE; // a raw control octet
+        }
+        uint32_t cp = 0u;
+        const size_t used = json_escape(v + i, vl - i, &cp);
+        if (used == 0u || !utf8_put(out, cap, &o, cp))
+        {
+            return EMBED_FALSE;
+        }
+        i += used;
+    }
+}
+
+// Decode a string member into @p out (RFC 8259 sec 7). Give false if the member is absent, is not a string, does not
+// decode, or does not fit in @p cap. On false, @p out holds the empty string.
 static embed_bool get_str(const char *s, const char *e, const char *name, char *out, size_t cap)
 {
+    out[0] = '\0';
     const char *v = NULL;
     size_t vl = 0;
     char t = '\0';
@@ -152,24 +351,12 @@ static embed_bool get_str(const char *s, const char *e, const char *name, char *
     {
         return EMBED_FALSE;
     }
-    // A while loop. Thus an escape consumes its second char without mutating a for-loop counter.
-    size_t o = 0;
-    size_t i = 0;
-    while (i < vl)
+    size_t n = 0u;
+    if (!json_unescape(v, vl, out, cap, &n))
     {
-        char ch = v[i];
-        if (ch == '\\' && i + 1 < vl)
-        {
-            ch = v[++i];
-        }
-        if (o + 1 >= cap)
-        {
-            return EMBED_FALSE;
-        }
-        out[o++] = ch;
-        i++;
+        out[0] = '\0';
+        return EMBED_FALSE;
     }
-    out[o] = '\0';
     return EMBED_TRUE;
 }
 
@@ -184,9 +371,14 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
     {
         return EMBED_FALSE;
     }
-    embed_bool neg = (*v == '-');
-    size_t i = neg ? 1 : 0;
-    // Accumulate unsigned, refuse a digit run past the signed range, apply the sign after.
+    const embed_bool neg = *v == '-';
+    size_t i = 0u;
+    if (neg)
+    {
+        i = 1u;
+    }
+    // The sum has no sign, and a run of digits past the signed range is a refusal. The sign comes after the sum. Each
+    // digit is a step of the sum.
     uint64_t val = 0U;
     for (; i < vl; i++)
     {
@@ -200,8 +392,34 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
             return EMBED_FALSE;
         }
     }
-    *out = neg ? -(int64_t)val : (int64_t)val;
+    *out = (int64_t)val;
+    if (neg)
+    {
+        *out = -(int64_t)val;
+    }
     return EMBED_TRUE;
+}
+
+// True when the @p vl octets at @p v are the @p wl octets of @p want.
+static embed_bool text_is(const char *v, size_t vl, const char *want, size_t wl)
+{
+    return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
+}
+
+// True when the JSON string text [v, v + vl) decodes to the @p wl octets of @p want (RFC 8259 sec 7). A decode never
+// makes a text longer. Thus a temporary cell of vl + 1 octets holds the decode, and the call gives the cell back before
+// it returns. A pool with no room gives false, and the token fails closed.
+static embed_bool json_text_is(const char *v, size_t vl, const char *want, size_t wl)
+{
+    char *const cell = (char *)protocore_plain_guard()->temporary_buf_alloc(vl + 1u, protocore_plain_owner());
+    if (!cell)
+    {
+        return EMBED_FALSE;
+    }
+    size_t n = 0u;
+    const embed_bool same = json_unescape(v, vl, cell, vl + 1u, &n) && text_is(cell, n, want, wl);
+    protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
+    return same;
 }
 
 // OIDC Core sec 3.1.3.7 step 3: true when the `aud` Claim equals @p want or, in the array form RFC
@@ -215,40 +433,49 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
     {
         return EMBED_FALSE;
     }
-    size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = vl + 1u);
+    const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = vl + 1u);
     if (t == 's')
     {
-        return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
+        return json_text_is(v, vl, want, wl);
     }
-    if (t == 'a')
+    if (t != 'a')
     {
-        const char *p = v;        // points at '['
-        const char *end = v + vl; // just past ']'
-        while (p < end)
-        {
-            const char *q =
-                (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '"');
-            const char *r = q ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = q + 1,
-                                                         .bytes = (size_t)(end - (q + 1)), .val = '"')
-                              : NULL;
-            if (!q || !r)
-            {
-                break;
-            }
-            q++;
-            if ((size_t)(r - q) == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = q, .other = want, .bytes = wl) == 0)
-            {
-                return EMBED_TRUE;
-            }
-            p = r + 1;
-        }
+        return EMBED_FALSE;
     }
-    return EMBED_FALSE;
+    // find_field() found each string of the array and its ']'. Each step of the walk goes to the next string, and the
+    // walk stops at the ']'.
+    const char *p = v;
+    const char *const end = v + vl;
+    for (;;)
+    {
+        const char *const q =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '"');
+        if (!q)
+        {
+            return EMBED_FALSE;
+        }
+        const char *const close = string_end(q + 1, end);
+        if (json_text_is(q + 1, (size_t)(close - (q + 1)), want, wl))
+        {
+            return EMBED_TRUE;
+        }
+        p = close + 1;
+    }
+}
+
+// True when the string member @p name in [s, e) decodes to the text @p want.
+static embed_bool str_member_is(const char *s, const char *e, const char *name, const char *want)
+{
+    const char *v = NULL;
+    size_t vl = 0;
+    char t = '\0';
+    const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = OIDC_NAME_MAX);
+    return find_field(s, e, name, &v, &vl, &t) && t == 's' && json_text_is(v, vl, want, wl);
 }
 
 // Split a JWS Compact Serialization (RFC 7515 sec 7.1) into its three parts. False unless there are
 // exactly two '.' separators and three non-empty parts.
-static embed_bool split_compact(const char *tok, size_t len, const char **seg, size_t *seglen)
+static embed_bool split_compact(const char *tok, size_t len, OidcCompact *parts)
 {
     const char *d1 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = tok, .bytes = len, .val = '.');
     if (!d1)
@@ -266,13 +493,25 @@ static embed_bool split_compact(const char *tok, size_t len, const char **seg, s
     {
         return EMBED_FALSE;
     }
-    seg[OIDC_SEG_HEADER] = tok;
-    seglen[OIDC_SEG_HEADER] = (size_t)(d1 - tok);
-    seg[OIDC_SEG_PAYLOAD] = d1 + 1;
-    seglen[OIDC_SEG_PAYLOAD] = (size_t)(d2 - d1 - 1);
-    seg[OIDC_SEG_SIGNATURE] = d2 + 1;
-    seglen[OIDC_SEG_SIGNATURE] = rem2;
-    return seglen[OIDC_SEG_HEADER] && seglen[OIDC_SEG_PAYLOAD] && seglen[OIDC_SEG_SIGNATURE];
+    parts->header = tok;
+    parts->header_len = (size_t)(d1 - tok);
+    parts->payload = d1 + 1;
+    parts->payload_len = (size_t)(d2 - d1 - 1);
+    parts->signature = d2 + 1;
+    parts->signature_len = rem2;
+    return parts->header_len && parts->payload_len && parts->signature_len;
+}
+
+// Decode the @p len base64url characters at @p src into @p dst, which holds @p cap octets. Give the count of octets,
+// or 0 when the text is not base64url or does not fit.
+static size_t url_decode(const uint8_t *work, const char *src, size_t len, uint8_t *dst, size_t cap)
+{
+    Base64V.url_decode_args.src = src;
+    Base64V.url_decode_args.src_len = len;
+    Base64V.url_decode_args.dst = dst;
+    Base64V.url_decode_args.dst_cap = cap;
+    Base64.url_decode(work);
+    return Base64V.n;
 }
 
 // Right-align @p len decoded bytes into a fixed @p width big-endian field. A Base64urlUInt (RFC 7518
@@ -297,39 +536,30 @@ static embed_bool right_align(const uint8_t *src, size_t len, uint8_t *dst, size
     return EMBED_TRUE;
 }
 
+// Decode the base64url string member @p name of one JWK into @p width octets of @p field, right-aligned. The
+// regions of @p cell hold the text and the octets on the way.
+static embed_bool jwk_uint(const uint8_t *work, const char *s, const char *e, const char *name, uint8_t *cell,
+                           uint8_t *octets, size_t octets_cap, uint8_t *field, size_t width)
+{
+    char *const b64 = (char *)cell;
+    if (!get_str(s, e, name, b64, OIDC_JWK_B64_LEN))
+    {
+        return EMBED_FALSE;
+    }
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b64, .cap = OIDC_JWK_B64_LEN);
+    const size_t n = url_decode(work, b64, len, octets, octets_cap);
+    return n != 0u && right_align(octets, n, field, width);
+}
+
 // The `n` and `e` parameters of one RSA JWK (RFC 7518 sec 6.3.1.1 / 6.3.1.2), base64url-decoded and
 // right-aligned into the key.
-static embed_bool parse_rsa_jwk(const uint8_t *work, const char *s, const char *e, protocore_oidc_key *key)
+static embed_bool parse_rsa_jwk(const uint8_t *work, const char *s, const char *e, protocore_oidc_key *key,
+                                uint8_t *cell)
 {
-    char b64[400];
-    if (!get_str(s, e, "n", b64, sizeof(b64)))
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t tmp[PROTOCORE_OIDC_RSA_BYTES + 8];
-    Base64V.url_decode_args.src = b64;
-    Base64V.url_decode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b64, .cap = sizeof(b64));
-    Base64V.url_decode_args.dst = tmp;
-    Base64V.url_decode_args.dst_cap = sizeof(tmp);
-    Base64.url_decode(work);
-    size_t nlen = Base64V.n;
-    if (nlen == 0 || !right_align(tmp, nlen, key->n, PROTOCORE_OIDC_RSA_BYTES))
-    {
-        return EMBED_FALSE;
-    }
-
-    if (!get_str(s, e, "e", b64, sizeof(b64)))
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t e_tmp[8];
-    Base64V.url_decode_args.src = b64;
-    Base64V.url_decode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b64, .cap = sizeof(b64));
-    Base64V.url_decode_args.dst = e_tmp;
-    Base64V.url_decode_args.dst_cap = sizeof(e_tmp);
-    Base64.url_decode(work);
-    size_t elen = Base64V.n;
-    if (elen == 0 || !right_align(e_tmp, elen, key->e, 4))
+    uint8_t *const n_octets = cell + OIDC_JWK_B64_LEN;
+    uint8_t *const e_octets = n_octets + OIDC_JWK_N_LEN;
+    if (!jwk_uint(work, s, e, "n", cell, n_octets, OIDC_JWK_N_LEN, key->n, PROTOCORE_OIDC_RSA_BYTES) ||
+        !jwk_uint(work, s, e, "e", cell, e_octets, OIDC_JWK_E_LEN, key->e, sizeof(key->e)))
     {
         return EMBED_FALSE;
     }
@@ -347,142 +577,149 @@ static void claims_clear(protocore_oidc_claims *claims)
 }
 
 // The `kid` Header Parameter (RFC 7515 sec 4.1.4) out of the JOSE Header: split the Compact
-// Serialization, decode the header part, scan it for the member.
+// Serialization, decode the header part, scan it for the member. The decoded header goes into a temporary cell, and
+// the call gives the cell back before it returns.
 void protocore_oidc_token_kid(const uint8_t *work)
 {
-    (void)work;
     OidcV.text[0] = '\0';
     OidcV.ok = EMBED_FALSE;
-    if (!OidcV.token)
+    OidcCompact parts;
+    if (!OidcV.token || !split_compact(OidcV.token, OidcV.token_len, &parts))
     {
         return;
     }
-    const char *seg[3];
-    size_t seglen[3];
-    if (!split_compact(OidcV.token, OidcV.token_len, seg, seglen))
+    uint8_t *const hdr =
+        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_HDR_LEN, protocore_plain_owner());
+    if (!hdr)
     {
         return;
     }
-    uint8_t hdr[PROTOCORE_OIDC_HDR_LEN];
-    Base64V.url_decode_args.src = seg[OIDC_SEG_HEADER];
-    Base64V.url_decode_args.src_len = seglen[OIDC_SEG_HEADER];
-    Base64V.url_decode_args.dst = hdr;
-    Base64V.url_decode_args.dst_cap = sizeof(hdr) - 1;
-    Base64.url_decode(work);
-    size_t hn = Base64V.n;
-    if (hn == 0)
+    const size_t hn = url_decode(work, parts.header, parts.header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
+    if (hn != 0u)
     {
-        return;
+        hdr[hn] = '\0';
+        OidcV.ok = get_str((const char *)hdr, (const char *)hdr + hn, "kid", OidcV.text, sizeof(OidcV.text));
     }
-    hdr[hn] = '\0';
-    OidcV.ok = get_str((const char *)hdr, (const char *)hdr + hn, "kid", OidcV.text, sizeof(OidcV.text));
+    protocore_plain_guard()->buf_release(hdr, protocore_plain_owner());
 }
 
-// The RSA JWK the `kid` names, out of the JWK Set (RFC 7517 sec 5.1). Each member of the "keys"
-// array is taken between its braces; an empty `kid` takes the first JWK whose `n` and `e` parse.
+// Walk the "keys" array of the JWK Set (RFC 7517 sec 5.1) for the JWK that @p want_kid names, and load its key. Each
+// member of the array is the text between its braces. An empty @p want_kid takes the first JWK whose `n` and `e`
+// parse. The regions of @p cell hold the text of one JWK on the way.
+static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t *cell)
+{
+    const char *const jwks = OidcV.key.jwks;
+    const char *const all_end =
+        jwks + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = jwks, .cap = PROTOCORE_OIDC_JWKS_MAX);
+    const char *p = find_member(jwks, all_end, "keys");
+    if (!p)
+    {
+        return EMBED_FALSE;
+    }
+    p = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '[');
+    if (!p)
+    {
+        return EMBED_FALSE;
+    }
+    p++;
+    const embed_bool named = want_kid && *want_kid;
+    size_t want_len = 0u;
+    if (named)
+    {
+        want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_kid, .cap = PROTOCORE_OIDC_KID_LEN);
+    }
+    char *const this_kid = (char *)(cell + OIDC_JWK_B64_LEN + OIDC_JWK_N_LEN + OIDC_JWK_E_LEN);
+    while (p < all_end)
+    {
+        // The walk stops when no further object opens, or when the open one does not close.
+        const char *const obj =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '{');
+        if (!obj)
+        {
+            return EMBED_FALSE;
+        }
+        const char *end =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = obj, .bytes = (size_t)(all_end - obj), .val = '}');
+        if (!end)
+        {
+            return EMBED_FALSE;
+        }
+        end++; // include '}'
+
+        embed_bool want = EMBED_TRUE; // no `kid` requested: the first usable RSA JWK
+        if (named)
+        {
+            // The compare reads the wanted `kid` and its terminator. Thus a `kid` that fills the capture buffer
+            // matches nothing.
+            want = get_str(obj, end, "kid", this_kid, PROTOCORE_OIDC_KID_LEN) && want_len < PROTOCORE_OIDC_KID_LEN &&
+                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = this_kid, .other = want_kid, .cap = want_len + 1u,
+                              .ci = EMBED_FALSE);
+        }
+        if (want && parse_rsa_jwk(work, obj, end, &OidcV.key.rsa, cell))
+        {
+            return EMBED_TRUE;
+        }
+        if (want && named)
+        {
+            return EMBED_FALSE; // the `kid` matched but the JWK is unusable
+        }
+        p = end;
+    }
+    return EMBED_FALSE;
+}
+
+// The RSA JWK the `kid` names, out of the JWK Set (RFC 7517 sec 5.1). The text of one JWK goes into a temporary cell,
+// and the call gives the cell back before it returns.
 void protocore_oidc_jwks_find(const uint8_t *work)
 {
-    (void)work;
     OidcV.ok = EMBED_FALSE;
     OidcV.key.rsa.loaded = EMBED_FALSE;
     if (!OidcV.key.jwks)
     {
         return;
     }
-    const char *want_kid = OidcV.key.kid;
-    size_t want_len =
-        want_kid ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_kid, .cap = PROTOCORE_OIDC_KID_LEN) : 0u;
-    const char *jwks = OidcV.key.jwks;
-    const char *all_end = jwks + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = jwks, .cap = PROTOCORE_OIDC_JWKS_MAX);
-    const char *p = mem_find(jwks, all_end, "\"keys\"");
-    p = p ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '[')
-          : NULL;
-    if (!p)
+    uint8_t *const cell =
+        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(OIDC_FIND_WORK, protocore_plain_owner());
+    if (!cell)
     {
         return;
     }
-    p++;
-
-    while (p < all_end)
-    {
-        const char *obj =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '{');
-        if (!obj)
-        {
-            break;
-        }
-        const char *end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = obj, .bytes = (size_t)(all_end - obj), .val = '}');
-        if (!end)
-        {
-            break;
-        }
-        end++; // include '}'
-
-        embed_bool want;
-        char this_kid[PROTOCORE_OIDC_KID_LEN];
-        embed_bool has_kid = get_str(obj, end, "kid", this_kid, sizeof(this_kid));
-        if (want_kid && *want_kid)
-        {
-            // The compare reads the wanted `kid` and its terminator, which is why one that fills the
-            // capture buffer matches nothing.
-            want = has_kid && want_len < PROTOCORE_OIDC_KID_LEN &&
-                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = this_kid, .other = want_kid, .cap = want_len + 1u,
-                              .ci = EMBED_FALSE);
-        }
-        else
-        {
-            want = EMBED_TRUE; // no `kid` requested -> first usable RSA JWK
-        }
-
-        if (want && parse_rsa_jwk(work, obj, end, &OidcV.key.rsa))
-        {
-            OidcV.ok = EMBED_TRUE;
-            return;
-        }
-        if (want && want_kid && *want_kid)
-        {
-            return; // the `kid` matched but the JWK is unusable
-        }
-        p = end;
-    }
+    OidcV.ok = jwks_select(work, OidcV.key.kid, cell);
+    protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
 }
 
-// OIDC Core sec 3.1.3.7 against the key already in ns->key.rsa: steps 6 and 7 (signature and `alg`),
-// then 2, 3 and 9 (`iss`, `aud`, `exp`), then the Claims.
-void protocore_oidc_verify_with_key(const uint8_t *work)
+// Step 6 of OIDC Core sec 3.1.3.7: check the signature @p sig over the JWS Signing Input, the header and payload parts
+// with their '.' (RFC 7515 sec 2). RS256 is SHA-256, and Rsa.verify hashes the input. Rsa.verify runs the digest and
+// the modular arithmetic out of one borrow of PROTOCORE_RSA_BORROW bytes. The borrow goes back before the call returns.
+// A pool with no room gives false, and the token fails closed.
+static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc_key *key, const uint8_t *sig)
 {
-    (void)work;
-    claims_clear(&OidcV.claims);
-    const char *token = OidcV.token;
-    size_t token_len = OidcV.token_len;
-    const protocore_oidc_key *key = &OidcV.key.rsa;
-    if (!token || !key->loaded || token_len == 0 || token_len > PROTOCORE_OIDC_MAX_LEN)
+    mmgr_span vws = EMBED_CALL(
+        spat.from, SpatiumCfg,
+        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_RSA_BORROW, protocore_secure_owner()),
+        .cap = PROTOCORE_RSA_BORROW);
+    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = vws))
     {
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
-        return;
+        return EMBED_FALSE;
     }
+    RsaV.verify_args.n = key->n;
+    RsaV.verify_args.e = key->e;
+    RsaV.verify_args.msg = (const uint8_t *)parts->header;
+    RsaV.verify_args.msg_len = (size_t)(parts->payload + parts->payload_len - parts->header);
+    RsaV.verify_args.sig = sig;
+    RsaV.verify_args.sig_len = PROTOCORE_OIDC_RSA_BYTES;
+    RsaV.verify_args.hash = PROTOCORE_RSA_HASH_SHA256;
+    Rsa.verify(vws.buf);
+    const embed_bool verified = RsaV.ok;
+    protocore_secure_guard()->buf_release(vws.buf, protocore_secure_owner());
+    return verified;
+}
 
-    const char *seg[3];
-    size_t seglen[3];
-    if (!split_compact(token, token_len, seg, seglen))
-    {
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
-        return;
-    }
-
-    static_assert(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "OIDC scratch exceeds the arena");
-
-    // The four decode buffers come from the plaintext cellblock and not the worker stack. One
-    // temporary cell of PROTOCORE_PLAINTEXT_WORK_OIDC holds all four at fixed offsets, because they
-    // are live together. Every return path releases that cell.
-    uint8_t *const decode =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_PLAINTEXT_WORK_OIDC, protocore_plain_owner());
-    if (!decode)
-    {
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT; // scratch exhausted: fail closed
-        return;
-    }
+// OIDC Core sec 3.1.3.7 for the token in @p parts against @p key: steps 6 and 7 (signature and `alg`), then 2, 3 and
+// 9 (`iss`, `aud`, `exp`), then the Claims. The four decode regions are in @p decode at fixed offsets.
+static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact *parts, const protocore_oidc_key *key,
+                                          uint8_t *decode)
+{
     uint8_t *const hdr = decode;
     uint8_t *const sig = hdr + PROTOCORE_OIDC_HDR_LEN;
     uint8_t *const pl = sig + PROTOCORE_OIDC_RSA_BYTES;
@@ -490,148 +727,114 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
 
     // JOSE Header: require `alg` == RS256 (RFC 7515 sec 4.1.1), which rejects alg:none and the
     // MAC-based algorithms of OIDC Core sec 3.1.3.7 step 8.
-    Base64V.url_decode_args.src = seg[OIDC_SEG_HEADER];
-    Base64V.url_decode_args.src_len = seglen[OIDC_SEG_HEADER];
-    Base64V.url_decode_args.dst = hdr;
-    Base64V.url_decode_args.dst_cap = PROTOCORE_OIDC_HDR_LEN - 1;
-    Base64.url_decode(work);
-    size_t hn = Base64V.n;
-    if (hn == 0)
+    const size_t hn = url_decode(work, parts->header, parts->header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
+    if (hn == 0u)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
-        return;
+        return PROTOCORE_OIDC_ERR_FORMAT;
     }
     hdr[hn] = '\0';
-    char alg[16];
-    if (!get_str((const char *)hdr, (const char *)hdr + hn, "alg", alg, sizeof(alg)) ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alg, .other = "RS256", .cap = sizeof("RS256"),
-                    .ci = EMBED_FALSE))
+    if (!str_member_is((const char *)hdr, (const char *)hdr + hn, "alg", "RS256"))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_ALG;
-        return;
+        return PROTOCORE_OIDC_ERR_ALG;
     }
 
     // JWS Signature: RSA-2048 -> exactly 256 bytes (RFC 7518 sec 3.3).
-    Base64V.url_decode_args.src = seg[OIDC_SEG_SIGNATURE];
-    Base64V.url_decode_args.src_len = seglen[OIDC_SEG_SIGNATURE];
-    Base64V.url_decode_args.dst = sig;
-    Base64V.url_decode_args.dst_cap = PROTOCORE_OIDC_RSA_BYTES;
-    Base64.url_decode(work);
-    if (Base64V.n != PROTOCORE_OIDC_RSA_BYTES)
+    if (url_decode(work, parts->signature, parts->signature_len, sig, PROTOCORE_OIDC_RSA_BYTES) !=
+        PROTOCORE_OIDC_RSA_BYTES)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
-        return;
+        return PROTOCORE_OIDC_ERR_FORMAT;
     }
-
-    // Step 6: check the signature over the JWS Signing Input, the header and payload parts with
-    // their '.' (RFC 7515 sec 2). Rsa.verify hashes it; RS256 is SHA-256. Rsa.verify runs the digest
-    // and the modular arithmetic out of one borrow of PROTOCORE_RSA_BORROW bytes. The borrow goes back
-    // either way before the Claims are read.
-    size_t signing_input_len = (size_t)(seg[OIDC_SEG_PAYLOAD] + seglen[OIDC_SEG_PAYLOAD] - token);
-    mmgr_span vws = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_RSA_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_RSA_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = vws))
+    if (!signature_holds(parts, key, sig))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_SIGNATURE; // pool exhausted: fail closed
-        return;
-    }
-    RsaV.verify_args.n = key->n;
-    RsaV.verify_args.e = key->e;
-    RsaV.verify_args.msg = (const uint8_t *)token;
-    RsaV.verify_args.msg_len = signing_input_len;
-    RsaV.verify_args.sig = sig;
-    RsaV.verify_args.sig_len = PROTOCORE_OIDC_RSA_BYTES;
-    RsaV.verify_args.hash = PROTOCORE_RSA_HASH_SHA256;
-    Rsa.verify(vws.buf);
-    const embed_bool verified = RsaV.ok;
-    protocore_secure_guard()->persistent_buf_release(vws.buf, protocore_secure_owner());
-    if (!verified)
-    {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_SIGNATURE;
-        return;
+        return PROTOCORE_OIDC_ERR_SIGNATURE;
     }
 
     // JWS Payload: the Claims, trusted only now that the signature verifies.
-    Base64V.url_decode_args.src = seg[OIDC_SEG_PAYLOAD];
-    Base64V.url_decode_args.src_len = seglen[OIDC_SEG_PAYLOAD];
-    Base64V.url_decode_args.dst = pl;
-    Base64V.url_decode_args.dst_cap = PROTOCORE_OIDC_MAX_LEN - 1;
-    Base64.url_decode(work);
-    size_t pn = Base64V.n;
-    if (pn == 0)
+    const size_t pn = url_decode(work, parts->payload, parts->payload_len, pl, PROTOCORE_OIDC_MAX_LEN - 1u);
+    if (pn == 0u)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
-        return;
+        return PROTOCORE_OIDC_ERR_FORMAT;
     }
     pl[pn] = '\0';
-    const char *ps = (const char *)pl;
-    const char *pe = ps + pn;
+    const char *const ps = (const char *)pl;
+    const char *const pe = ps + pn;
 
     // Step 2: `iss` must equal the Issuer Identifier exactly (RFC 7519 sec 4.1.1). The compare reads
     // one byte past the expected string's characters, which is its terminator.
-    const char *want_iss = OidcV.expect.iss;
+    const char *const want_iss = OidcV.expect.iss;
     if (want_iss && *want_iss)
     {
-        size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_iss, .cap = PROTOCORE_OIDC_ISS_LEN);
+        const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_iss, .cap = PROTOCORE_OIDC_ISS_LEN);
         if (want_len >= PROTOCORE_OIDC_ISS_LEN || !get_str(ps, pe, "iss", iss, PROTOCORE_OIDC_ISS_LEN) ||
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = iss, .other = want_iss, .cap = want_len + 1u,
                         .ci = EMBED_FALSE))
         {
-            protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-            OidcV.result = PROTOCORE_OIDC_ERR_ISS;
-            return;
+            return PROTOCORE_OIDC_ERR_ISS;
         }
     }
     // Step 3: `aud` must contain the client_id.
-    const char *want_aud = OidcV.expect.aud;
+    const char *const want_aud = OidcV.expect.aud;
     if (want_aud && *want_aud && !aud_contains(ps, pe, want_aud))
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_AUD;
-        return;
+        return PROTOCORE_OIDC_ERR_AUD;
     }
 
     // Step 9: now must be before `exp` (RFC 7519 sec 4.1.4), and at or after `nbf` when the token
     // carries one (RFC 7519 sec 4.1.5).
-    int64_t now = (int64_t)OidcV.expect.now_unix;
+    const int64_t now = (int64_t)OidcV.expect.now_unix;
     int64_t exp = 0;
     if (!get_int64(ps, pe, "exp", &exp) || now >= exp)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_EXPIRED;
-        return;
+        return PROTOCORE_OIDC_ERR_EXPIRED;
     }
     int64_t nbf = 0;
     if (get_int64(ps, pe, "nbf", &nbf) && now < nbf)
     {
-        protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-        OidcV.result = PROTOCORE_OIDC_ERR_NOT_YET;
-        return;
+        return PROTOCORE_OIDC_ERR_NOT_YET;
     }
 
     OidcV.claims.exp = exp;
     get_str(ps, pe, "sub", OidcV.claims.sub, sizeof(OidcV.claims.sub));
     get_str(ps, pe, "email", OidcV.claims.email, sizeof(OidcV.claims.email));
     get_int64(ps, pe, "iat", &OidcV.claims.iat);
-    protocore_plain_guard()->persistent_buf_release(decode, protocore_plain_owner());
-    OidcV.result = PROTOCORE_OIDC_OK;
+    return PROTOCORE_OIDC_OK;
+}
+
+// OIDC Core sec 3.1.3.7 against the key already in ns->key.rsa. The four decode buffers come from one temporary cell
+// of PROTOCORE_PLAINTEXT_WORK_OIDC at fixed offsets, because they are live together. The call gives the cell back
+// before it returns. A pool with no room fails closed.
+void protocore_oidc_verify_with_key(const uint8_t *work)
+{
+    claims_clear(&OidcV.claims);
+    OidcV.result = PROTOCORE_OIDC_ERR_FORMAT;
+    const protocore_oidc_key *const key = &OidcV.key.rsa;
+    OidcCompact parts;
+    if (!OidcV.token || !key->loaded || OidcV.token_len == 0 || OidcV.token_len > PROTOCORE_OIDC_MAX_LEN ||
+        !split_compact(OidcV.token, OidcV.token_len, &parts))
+    {
+        return;
+    }
+    uint8_t *const decode =
+        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_PLAINTEXT_WORK_OIDC, protocore_plain_owner());
+    if (!decode)
+    {
+        return;
+    }
+    OidcV.result = verify_parts(work, &parts, key, decode);
+    protocore_plain_guard()->buf_release(decode, protocore_plain_owner());
 }
 
 // The whole of OIDC Core sec 3.1.3.7: resolve the signing key from the JWK Set by the token's `kid`,
 // then validate against it. A token with no `kid` takes the first usable RSA JWK.
-void protocore_oidc_verify(uint8_t *work)
+void protocore_oidc_verify(const uint8_t *work)
 {
     claims_clear(&OidcV.claims);
     protocore_oidc_token_kid(work);
-    OidcV.key.kid = OidcV.text[0] ? OidcV.text : NULL;
+    OidcV.key.kid = NULL;
+    if (OidcV.text[0])
+    {
+        OidcV.key.kid = OidcV.text;
+    }
     protocore_oidc_jwks_find(work);
     if (!OidcV.ok)
     {

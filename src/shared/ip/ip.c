@@ -167,18 +167,11 @@ static embed_bool parse_v6(const char *s, size_t len, uint8_t out[16])
 
     while (i < len)
     {
-        // Span this token up to the next ':' (noting a '.' -> it is an embedded-v4 tail).
-        size_t j = i;
-        embed_bool has_dot = EMBED_FALSE;
-        while (j < len && s[j] != ':')
-        {
-            if (s[j] == '.')
-            {
-                has_dot = EMBED_TRUE;
-            }
-            j++;
-        }
-        size_t tlen = j - i;
+        // Span this token up to the next ':'. A '.' in it marks an embedded IPv4 tail.
+        const char *colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = len - i, .val = ':');
+        const size_t j = colon ? (size_t)(colon - s) : len;
+        const size_t tlen = j - i;
+        const embed_bool has_dot = EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = tlen, .val = '.') != NULL;
 
         if (has_dot) // embedded IPv4 -> two hextets; it must be the final token
         {
@@ -201,30 +194,24 @@ static embed_bool parse_v6(const char *s, size_t len, uint8_t out[16])
         i = j;
 
         // Consume the separator: "::" switches us to the tail list, a single ":" just continues.
-        if (i < len)
+        const embed_bool double_colon = i + 1 < len && s[i + 1] == ':';
+        if (double_colon && seen_dc)
         {
-            if (i + 1 < len && s[i + 1] == ':') // "::"
+            return EMBED_FALSE; // only one "::" is allowed
+        }
+        if (double_colon)
+        {
+            seen_dc = EMBED_TRUE;
+            cur = tail;
+            ncur = &ntail;
+            i += 2; // at a trailing "::" this reaches len, and the loop stops
+        }
+        else if (i < len) // single ':'
+        {
+            i += 1;
+            if (i == len)
             {
-                if (seen_dc)
-                {
-                    return EMBED_FALSE; // only one "::" is allowed
-                }
-                seen_dc = EMBED_TRUE;
-                cur = tail;
-                ncur = &ntail;
-                i += 2;
-                if (i == len)
-                {
-                    break; // trailing "::"
-                }
-            }
-            else // single ':'
-            {
-                i += 1;
-                if (i == len)
-                {
-                    return EMBED_FALSE; // a trailing lone ':' is illegal
-                }
+                return EMBED_FALSE; // a trailing lone ':' is illegal
             }
         }
     }
@@ -396,12 +383,14 @@ static protocore_ip_scope classify_v6(const uint8_t *b)
     }
 
     embed_bool loopback = (b[15] == 1);
-    for (int k = 0; k < 15 && loopback; k++)
+    int k = 0;
+    while (k < 15 && loopback)
     {
         if (b[k])
         {
             loopback = EMBED_FALSE;
         }
+        k++;
     }
     if (loopback)
     {
@@ -609,7 +598,7 @@ void protocore_ip_classify(const uint8_t *work)
 }
 
 // The octets of an address of @p family: 4 for IPv4, 16 for IPv6, and 0 for PROTOCORE_IP_NONE.
-static size_t ip_octets_of(protocore_ip_family family)
+static size_t ip_octets_of(IpFamily family)
 {
     if (family == PROTOCORE_IP_V4)
     {
@@ -717,8 +706,8 @@ embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocor
         return EMBED_TRUE;
     }
     // Explicit cast keeps the high rem bits of the octet, which rem below 8 holds within 8 bits
-    const uint8_t mask = (uint8_t)(0xFFu << (8u - rem));
-    return (embed_bool)((addr->bytes[whole] & mask) == (net->bytes[whole] & mask));
+    const uint8_t prefix_mask = (uint8_t)(0xFFu << (8u - rem));
+    return (embed_bool)((addr->bytes[whole] & prefix_mask) == (net->bytes[whole] & prefix_mask));
 }
 
 void protocore_ip_prefix_match(const uint8_t *work)

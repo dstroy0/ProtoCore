@@ -111,8 +111,7 @@ static void tcp_do(protocore_tcp_call *k)
         // against a live null (null == null) passes the guard, and calls protocore_net_write(null).
         if (!k->pcb || k->pcb != conn_pool[k->slot].pcb)
         {
-            k->result =
-                PROTOCORE_NET_ERR_CLSD; // connection torn down between capture and now; skip, do not assert
+            k->result = PROTOCORE_NET_ERR_CLSD; // connection torn down between capture and now; skip, do not assert
             break;
         }
 #if PROTOCORE_ENABLE_TLS
@@ -120,17 +119,15 @@ static void tcp_do(protocore_tcp_call *k)
         {
             // With no security layer, a TLS connection fails the send. It never sends the bytes in the clear.
             const TcpSecureLayer *const secure = protocore_tcp_secure_layer;
-            k->result = (secure != NULL && secure->write(k->slot, k->data, k->len) >= 0)
-                                   ? PROTOCORE_NET_OK
-                                   : PROTOCORE_NET_ERR_MEM;
+            k->result = (secure != NULL && secure->write(k->slot, k->data, k->len) >= 0) ? PROTOCORE_NET_OK
+                                                                                         : PROTOCORE_NET_ERR_MEM;
             break;
         }
 #endif
         k->result = protocore_net_write(k->pcb, k->data, k->len, PROTOCORE_NET_WRITE_COPY);
         if (k->flush && k->result == PROTOCORE_NET_OK)
         {
-            protocore_net_output(
-                k->pcb); // coalesced write+flush: one marshal for a terminal single-shot response
+            protocore_net_output(k->pcb); // coalesced write+flush: one marshal for a terminal single-shot response
         }
         break;
     case PROTOCORE_OP_OUTPUT:
@@ -216,7 +213,7 @@ typedef struct
 static TcpLowerOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(tcp_lower_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_LOWER_BORROW));
+PROTOCORE_POOL_STORAGE(tcp_lower_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_LOWER_BORROW));
 LocusCarcerum(tcp_lower_span_site, MMGR_MINIMUM_SECURITY(tcp_lower_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

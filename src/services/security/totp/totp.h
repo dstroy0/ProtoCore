@@ -10,15 +10,15 @@
  * "T = (Current Unix time - T0) / X" under the floor function. X is the time step in seconds and T0
  * the Unix time step counting starts at, both system parameters of RFC 6238 sec 4.1.
  *
- * The value under it is RFC 4226 sec 5.2 "HOTP(K,C) = Truncate(HMAC-SHA-1(K,C))": the counter C is
- * hashed high-order byte first, the DT function of RFC 4226 sec 5.3 takes a 31-bit window out of
- * the 20-byte MAC, and that number is reduced mod 10^Digit. The MAC is RFC 2104 sec 2
- * H(K XOR opad, H(K XOR ipad, C)) over the platform's SHA-1.
+ * The value under it is RFC 4226 sec 5.2 "HOTP(K,C) = Truncate(HMAC-SHA-1(K,C))". The hash takes the
+ * counter C high-order byte first. The DT function of RFC 4226 sec 5.3 takes a 31-bit window out of
+ * the 20-byte MAC, and that number reduces mod 10^Digit. The MAC is RFC 2104 sec 2
+ * H(K XOR opad, H(K XOR ipad, C)) over the SHA-1 of the platform.
  *
- * The verifier walks the drift window of RFC 6238 sec 6: an OTP is accepted when it matches the
- * receipt time step or any step within a set number of steps forward or backward of it. The
- * provisioning secret arrives as base32 text (RFC 4648 sec 6) and decodes into the K every other
- * call is keyed by.
+ * The verifier walks the drift window of RFC 6238 sec 6. It accepts an OTP that matches the time
+ * step of the receipt, or a step a set number of steps forward or back from it. The
+ * provisioning secret arrives as base32 text (RFC 4648 sec 6). It decodes into the K that keys each
+ * other call.
  *
  * A caller sets the members a call takes, invokes it through ::Totp, and reads the outcome off the
  * same handle. The module exports one symbol, @ref Totp; everything in totp.c has internal linkage.
@@ -42,11 +42,11 @@ EMBED_BEGIN_DECLS
 /** @brief Digit: the shortest OTP the algorithm extracts, and what a zero @c digit takes (RFC 4226 sec 5.3). */
 #define PROTOCORE_TOTP_DIGIT_MIN 6u
 
-/** @brief RFC 4226 sec 5.1 C and RFC 6238 sec 4.1 T0/X: the moving factor one OTP is computed for. */
+/** @brief RFC 4226 sec 5.1 C and RFC 6238 sec 4.1 T0/X: the moving factor of one OTP. */
 typedef struct
 {
     uint64_t counter;   ///< C: the counter HOTP hashes, high-order byte first (RFC 4226 sec 5.2)
-    uint64_t unix_time; ///< the current Unix time T is taken from (RFC 6238 sec 4.2)
+    uint64_t unix_time; ///< the current Unix time that gives T (RFC 6238 sec 4.2)
     uint64_t t0;        ///< T0: the Unix time step counting starts at; 0 is the epoch (RFC 6238 sec 4.1)
     uint32_t x;         ///< X: the time step in seconds; 0 takes ::PROTOCORE_TOTP_X_DEFAULT (RFC 6238 sec 4.1)
 } TotpStepArgs;
@@ -75,9 +75,9 @@ typedef struct
  * to keep. Thus there is no table, window or counter here to hold them.
  *
  * @var TotpVars::k
- *                        K: the shared secret every OTP is keyed by (RFC 4226 sec 5.1)
+ *                        K: the shared secret that keys each OTP (RFC 4226 sec 5.1)
  * @var TotpVars::keylen
- *                        how many bytes K holds; over 64 it is replaced by H(K) (RFC 2104 sec 2)
+ *                        how many bytes K holds; H(K) replaces a K over 64 bytes (RFC 2104 sec 2)
  * @var TotpVars::digit
  *                        Digit: how many digits the OTP carries; 0 takes ::PROTOCORE_TOTP_DIGIT_MIN
  * @var TotpVars::step
@@ -89,7 +89,8 @@ typedef struct
  * @var TotpVars::secret
  *                        the base32 text a decode reads and the buffer it writes K into
  * @var TotpVars::ok
- *                        a validation's true/false verdict
+ *                        the verdict of a validation, or for a generate, TRUE when the secure pool had
+ *                      room for each digest. A full pool gives FALSE and a @c u32 of 0.
  * @var TotpVars::u32
  *                        D: the OTP a generate produced, in 0...10^Digit-1 (RFC 4226 sec 5.3)
  * @var TotpVars::i32
@@ -106,10 +107,10 @@ typedef struct
  */
 typedef struct
 {
-    const uint8_t *k;       ///< K: the shared secret every OTP is keyed by (RFC 4226 sec 5.1)
+    const uint8_t *k;       ///< K: the shared secret that keys each OTP (RFC 4226 sec 5.1)
     size_t keylen;          ///< how many bytes K holds
     uint8_t digit;          ///< Digit: how many digits the OTP carries (RFC 4226 sec 5.1)
-    TotpStepArgs step;      ///< the moving factor an OTP is computed for
+    TotpStepArgs step;      ///< the moving factor of an OTP
     TotpValidateArgs check; ///< what a validation judges, and the drift around it
     TotpSecretArgs secret;  ///< the base32 secret and where a decode writes K
     embed_bool ok;
@@ -123,17 +124,17 @@ extern TotpVars TotpV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const hotp)(uint8_t *work);
-    void (*const totp)(uint8_t *work);
-    void (*const verify)(uint8_t *work);
+    void (*const hotp)(const uint8_t *work);
+    void (*const totp)(const uint8_t *work);
+    void (*const verify)(const uint8_t *work);
     void (*const base32_decode)(const uint8_t *work);
 } TotpNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in TotpV, or a region of the borrow at a fixed offset.
-void protocore_totp_hotp(uint8_t *work);
-void protocore_totp_totp(uint8_t *work);
-void protocore_totp_verify(uint8_t *work);
+void protocore_totp_hotp(const uint8_t *work);
+void protocore_totp_totp(const uint8_t *work);
+void protocore_totp_verify(const uint8_t *work);
 void protocore_totp_base32_decode(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit

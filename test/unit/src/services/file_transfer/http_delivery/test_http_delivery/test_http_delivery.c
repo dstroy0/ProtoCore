@@ -39,10 +39,10 @@
 // and 0x07 has no two-character form in its ABNF. Thus \u0007 is its only form that conforms. Where
 // sec 7 permits two forms, the case says so.
 
-#include "services/file_transfer/http_delivery/http_delivery.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/file_transfer/http_delivery/http_delivery.h"
 
 #include <unity.h>
 
@@ -257,7 +257,9 @@ void test_rfc5861_example_cache_control_value(void)
     HttpDelivery.cache_control(http_delivery_work);
     size_t n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("max-age=600, stale-while-revalidate=30"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("max-age=600, stale-while-revalidate=30"),
+                                                     .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_STRING("public, max-age=600, stale-while-revalidate=30", out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -276,7 +278,8 @@ void test_cache_control_directive_forms(void)
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=3600", out);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("stale-while-revalidate"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("stale-while-revalidate"), .other_cap = MMGR_CARCER_MAX)));
 
     HttpDeliveryV.cache_control_args.max_age_s = 0;
     HttpDeliveryV.cache_control_args.swr_s = 0;

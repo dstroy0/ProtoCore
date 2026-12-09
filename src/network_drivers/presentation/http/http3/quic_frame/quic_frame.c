@@ -281,7 +281,7 @@ static embed_bool wr(const uint8_t *work, uint8_t *out, size_t cap, size_t *pos,
     return EMBED_TRUE;
 }
 
-size_t protocore_quic_frame_build_ack(uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
+size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
                                       uint64_t first_range)
 {
     size_t pos = 0;
@@ -294,8 +294,8 @@ size_t protocore_quic_frame_build_ack(uint8_t *work, uint8_t *out, size_t cap, u
     return pos;
 }
 
-size_t protocore_quic_frame_build_crypto(uint8_t *work, uint8_t *out, size_t cap, uint64_t offset, const uint8_t *data,
-                                         size_t len)
+size_t protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, size_t cap, uint64_t offset,
+                                         const uint8_t *data, size_t len)
 {
     size_t pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_CRYPTO) || !wr(work, out, cap, &pos, offset) ||
@@ -314,7 +314,7 @@ size_t protocore_quic_frame_build_crypto(uint8_t *work, uint8_t *out, size_t cap
     return pos + len;
 }
 
-size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap, uint64_t id, uint64_t offset,
+size_t protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id, uint64_t offset,
                                          const uint8_t *data, size_t len, embed_bool fin)
 {
     uint64_t type = QUIC_FT_STREAM | QUIC_STREAM_LEN | (offset ? QUIC_STREAM_OFF : 0) | (fin ? QUIC_STREAM_FIN : 0);
@@ -342,7 +342,7 @@ size_t protocore_quic_frame_build_stream(uint8_t *work, uint8_t *out, size_t cap
     return pos + len;
 }
 
-size_t protocore_quic_frame_build_max_data(uint8_t *work, uint8_t *out, size_t cap, uint64_t max)
+size_t protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, size_t cap, uint64_t max)
 {
     size_t pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_MAX_DATA) || !wr(work, out, cap, &pos, max))
@@ -352,7 +352,7 @@ size_t protocore_quic_frame_build_max_data(uint8_t *work, uint8_t *out, size_t c
     return pos;
 }
 
-size_t protocore_quic_frame_build_connection_close(uint8_t *work, uint8_t *out, size_t cap, embed_bool app,
+size_t protocore_quic_frame_build_connection_close(const uint8_t *work, uint8_t *out, size_t cap, embed_bool app,
                                                    uint64_t error_code, uint64_t frame_type, const char *reason,
                                                    size_t reason_len)
 {

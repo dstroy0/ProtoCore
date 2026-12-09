@@ -14,11 +14,11 @@
 // nothing checkable. The invariant below holds on every target. The reserved storage has to hold EVT_QUEUE_DEPTH
 // records of the record size on that target.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h" // listener_pool: the rows whose queue storage this file sizes
 #include "network_drivers/transport/tcp/evt/evt.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "network_drivers/transport/tcp/tcp.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

@@ -14,9 +14,9 @@
 
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha512/sha512.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -289,7 +289,8 @@ void test_rfc8446_4_4_3_signed_content(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_FALSE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), Tls13MsgV.n);
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (cli), .other = (out), .bytes = (sizeof(WANT)))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (cli), .other = (out), .bytes = (sizeof(WANT)))));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, cli, 64);             // the pad is the same
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT + 97, cli + 97, 33);   // separator + hash are the same
     TEST_ASSERT_EQUAL_UINT8_ARRAY("client", cli + 64 + 9, 6); // only the role word differs
@@ -693,6 +694,395 @@ void test_server_hello_parse_refuses_truncation(void)
         Tls13Msg.parse_server_hello(tls13_msg_work);
         TEST_ASSERT_FALSE(Tls13MsgV.ok);
     }
+}
+
+// The bytes of the RFC 8448 ServerHello up to its extensions: the header, legacy_version, random, an empty
+// legacy_session_id, cipher_suite and legacy_compression_method.
+#define SH_HEAD_LEN 42u
+
+static uint8_t g_sh[160];
+
+// Put a ServerHello in g_sh: the RFC 8448 head with @p random, then the extensions in @p exts. The lengths of the
+// header and of the extension block agree with what follows. The function gives the length of the message.
+static size_t server_hello_with(const uint8_t *random, const uint8_t *exts, size_t exts_len)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = SH_HEAD_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + 6, .src = random, .bytes = 32);
+    g_sh[SH_HEAD_LEN] = (uint8_t)(exts_len >> 8);
+    g_sh[SH_HEAD_LEN + 1u] = (uint8_t)exts_len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + SH_HEAD_LEN + 2u, .src = exts, .bytes = exts_len);
+    const size_t body = SH_HEAD_LEN + 2u + exts_len - 4u;
+    g_sh[1] = (uint8_t)(body >> 16);
+    g_sh[2] = (uint8_t)(body >> 8);
+    g_sh[3] = (uint8_t)body;
+    return 4u + body;
+}
+
+static embed_bool server_hello_parses(const uint8_t *msg, size_t len)
+{
+    Tls13ServerHello sh;
+    Tls13MsgV.parse_server_hello_args.msg = msg;
+    Tls13MsgV.parse_server_hello_args.len = len;
+    Tls13MsgV.parse_server_hello_args.out = &sh;
+    Tls13MsgV.parse_server_hello_args.dtls = EMBED_FALSE;
+    Tls13Msg.parse_server_hello(tls13_msg_work);
+    return Tls13MsgV.ok;
+}
+
+// The parser refuses a body that ends inside a field, also when the header gives the shorter length. Thus each field
+// check of the parser sees the end of the body, and the check of the header length does not hide it.
+void test_server_hello_parse_refuses_a_body_that_ends_in_a_field(void)
+{
+    for (size_t n = 4; n < sizeof(RFC8448_SERVER_HELLO); n++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = n);
+        g_sh[1] = 0;
+        g_sh[2] = (uint8_t)((n - 4u) >> 8);
+        g_sh[3] = (uint8_t)(n - 4u);
+        TEST_ASSERT_FALSE(server_hello_parses(g_sh, n));
+    }
+}
+
+// RFC 8446 sec 4.1.3: legacy_session_id_echo is 0 to 32 octets, and legacy_compression_method MUST be 0.
+void test_server_hello_parse_refuses_bad_legacy_fields(void)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = sizeof(RFC8448_SERVER_HELLO));
+    TEST_ASSERT_TRUE(server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)));
+    g_sh[38] = 33; // legacy_session_id_echo: one octet past 32
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)));
+    g_sh[38] = 0;
+    g_sh[41] = 1; // legacy_compression_method
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, sizeof(RFC8448_SERVER_HELLO)));
+}
+
+// RFC 8446 sec 4.2: the parser refuses an extension that claims more octets than its block holds.
+void test_server_hello_parse_refuses_an_extension_past_its_block(void)
+{
+    static const uint8_t EXTS[] = {0x00, 0x2b, 0x00, 0x03, 0x03, 0x04}; // supported_versions, 3 claimed, 2 there
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EXTS, sizeof(EXTS))));
+}
+
+// RFC 8446 sec 4.2.8: a KeyShareServerHello is a KeyShareEntry, and the key_exchange length fills the extension. A
+// KeyShareHelloRetryRequest is the selected_group alone.
+void test_server_hello_parse_refuses_a_bad_key_share(void)
+{
+    static const uint8_t SHORT[] = {0x00, 0x33, 0x00, 0x03, 0x00, 0x1d, 0x00}; // three octets: no key_exchange length
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))));
+    static const uint8_t LONGER[] = {0x00, 0x33, 0x00, 0x05, 0x00, 0x1d, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, LONGER, sizeof(LONGER))));
+    static const uint8_t HRR_SHARE[] = {0x00, 0x33, 0x00, 0x04, 0x00, 0x1d, 0x00, 0x00}; // a group and a length
+    TEST_ASSERT_FALSE(
+        server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, HRR_SHARE, sizeof(HRR_SHARE))));
+}
+
+// RFC 8446 sec 4.2.2: a Cookie is a vector of 1 to 2^16-1 octets with a 2-octet length that fills the extension.
+void test_server_hello_parse_refuses_a_bad_cookie(void)
+{
+    static const uint8_t NO_LENGTH[] = {0x00, 0x2c, 0x00, 0x01, 0x00};
+    TEST_ASSERT_FALSE(
+        server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, NO_LENGTH, sizeof(NO_LENGTH))));
+    static const uint8_t SHORT[] = {0x00, 0x2c, 0x00, 0x03, 0x00, 0x02, 0xaa}; // 2 claimed, 1 there
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, SHORT, sizeof(SHORT))));
+}
+
+// RFC 9146 sec 3: the connection_id extension holds cid<0..2^8-1>, and its 1-octet length fills the extension. An
+// empty cid is legal.
+void test_server_hello_parse_reads_the_connection_id(void)
+{
+    static const uint8_t CID[] = {0x00, 0x36, 0x00, 0x03, 0x02, 0xc1, 0xd2};
+    Tls13ServerHello sh;
+    Tls13MsgV.parse_server_hello_args.msg = g_sh;
+    Tls13MsgV.parse_server_hello_args.len = server_hello_with(RFC8448_SERVER_RANDOM, CID, sizeof(CID));
+    Tls13MsgV.parse_server_hello_args.out = &sh;
+    Tls13MsgV.parse_server_hello_args.dtls = EMBED_FALSE;
+    Tls13Msg.parse_server_hello(tls13_msg_work);
+    TEST_ASSERT_TRUE(Tls13MsgV.ok);
+    TEST_ASSERT_TRUE(sh.has_conn_id);
+    TEST_ASSERT_EQUAL_UINT(2u, sh.conn_id_len);
+    TEST_ASSERT_EQUAL_HEX8(0xc1, sh.conn_id[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xd2, sh.conn_id[1]);
+
+    static const uint8_t EMPTY[] = {0x00, 0x36, 0x00, 0x01, 0x00};
+    TEST_ASSERT_TRUE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))));
+    static const uint8_t NO_LENGTH[] = {0x00, 0x36, 0x00, 0x00};
+    TEST_ASSERT_FALSE(
+        server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, NO_LENGTH, sizeof(NO_LENGTH))));
+    static const uint8_t SHORT[] = {0x00, 0x36, 0x00, 0x02, 0x02, 0xc1}; // 2 claimed, 1 there
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))));
+}
+
+// Write @p value as a 24-bit big-endian length at @p at.
+static void put_u24(uint8_t *at, size_t value)
+{
+    at[0] = (uint8_t)(value >> 16);
+    at[1] = (uint8_t)(value >> 8);
+    at[2] = (uint8_t)value;
+}
+
+// The offset of the extensions length in RFC8448_CLIENT_HELLO, after the header, legacy_version, random, the empty
+// legacy_session_id, three suites and legacy_compression_methods.
+#define CH_EXTS_LEN_AT 49u
+
+// The parser refuses a ClientHello body that ends inside a field. The header and the extensions length give the cut
+// length. Thus the check of each field sees the end. A cut at the end of an extension is a whole ClientHello, and the
+// case steps over it.
+void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
+{
+    static uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
+    static embed_bool whole[sizeof(RFC8448_CLIENT_HELLO) + 1u];
+    for (size_t at = CH_EXTS_LEN_AT + 2u; at <= sizeof(RFC8448_CLIENT_HELLO);)
+    {
+        whole[at] = EMBED_TRUE;
+        if (at + 4u > sizeof(RFC8448_CLIENT_HELLO))
+        {
+            break;
+        }
+        at += 4u + (size_t)((RFC8448_CLIENT_HELLO[at + 2u] << 8) | RFC8448_CLIENT_HELLO[at + 3u]);
+    }
+    Tls13ClientHello ch;
+    for (size_t n = 4; n < sizeof(RFC8448_CLIENT_HELLO); n++)
+    {
+        if (whole[n])
+        {
+            continue;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = n);
+        put_u24(buf + 1, n - 4u);
+        if (n >= CH_EXTS_LEN_AT + 2u)
+        {
+            const size_t exts = n - CH_EXTS_LEN_AT - 2u;
+            buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
+            buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
+        }
+        Tls13MsgV.parse_client_hello_args.msg = buf;
+        Tls13MsgV.parse_client_hello_args.len = n;
+        Tls13MsgV.parse_client_hello_args.out = &ch;
+        Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+        Tls13Msg.parse_client_hello(tls13_msg_work);
+        TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "a ClientHello cut inside a field was accepted");
+    }
+}
+
+// RFC 8446 sec 4.1.2: the extensions are the last field of a ClientHello, and their length gives the end of the body.
+// A block shorter than the body leaves octets that no field holds. A longer block runs past the body. A session ID
+// that runs past the body also fails.
+void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
+{
+    static uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
+    Tls13ClientHello ch;
+    Tls13MsgV.parse_client_hello_args.msg = buf;
+    Tls13MsgV.parse_client_hello_args.len = sizeof(buf);
+    Tls13MsgV.parse_client_hello_args.out = &ch;
+    Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+
+    const size_t exts = sizeof(RFC8448_CLIENT_HELLO) - CH_EXTS_LEN_AT - 2u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = sizeof(buf));
+    buf[CH_EXTS_LEN_AT] = (uint8_t)((exts - 1u) >> 8);
+    buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)(exts - 1u);
+    Tls13Msg.parse_client_hello(tls13_msg_work);
+    TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "the last extension ran past the extensions block");
+
+    buf[CH_EXTS_LEN_AT] = (uint8_t)((exts + 1u) >> 8);
+    buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)(exts + 1u);
+    Tls13Msg.parse_client_hello(tls13_msg_work);
+    TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "the extensions block ran past the body");
+
+    // legacy_session_id of 32 octets, in a body that ends 10 octets into it.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = sizeof(buf));
+    buf[38] = 32;
+    put_u24(buf + 1, 39u + 10u - 4u);
+    Tls13MsgV.parse_client_hello_args.len = 39u + 10u;
+    Tls13Msg.parse_client_hello(tls13_msg_work);
+    TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "a session ID past the body was accepted");
+}
+
+// The field of Tls13ClientHello that one extension sets.
+typedef enum
+{
+    CH_FIELD_TLS13,
+    CH_FIELD_X25519,
+    CH_FIELD_ED25519,
+    CH_FIELD_KEY_SHARE,
+    CH_FIELD_ALPN,
+    CH_FIELD_SNI,
+    CH_FIELD_CERT_TYPE,
+    CH_FIELD_COOKIE,
+    CH_FIELD_CONN_ID,
+} ChField;
+
+static embed_bool ch_field_set(const Tls13ClientHello *ch, ChField field)
+{
+    switch (field)
+    {
+    case CH_FIELD_TLS13:
+        return ch->offers_tls13;
+    case CH_FIELD_X25519:
+        return ch->offers_x25519;
+    case CH_FIELD_ED25519:
+        return ch->offers_ed25519;
+    case CH_FIELD_KEY_SHARE:
+        return ch->has_key_share;
+    case CH_FIELD_ALPN:
+        return ch->alpn_list != NULL || ch->offers_h3_alpn;
+    case CH_FIELD_SNI:
+        return ch->sni != NULL;
+    case CH_FIELD_CERT_TYPE:
+        return ch->has_server_cert_type;
+    case CH_FIELD_COOKIE:
+        return ch->cookie != NULL;
+    default:
+        return ch->has_conn_id;
+    }
+}
+
+// One extension with a body that does not hold together, and the field that it must not set.
+typedef struct
+{
+    uint16_t type;
+    uint8_t body[12];
+    uint8_t len;
+    ChField field;
+    const char *what;
+} BadExtension;
+
+// IANA TLS ExtensionType values: server_name 0, supported_groups 10, signature_algorithms 13, ALPN 16,
+// server_certificate_type 20, supported_versions 43, cookie 44, key_share 51, connection_id 54.
+static const BadExtension BAD_EXTENSIONS[] = {
+    {43u, {0}, 0u, CH_FIELD_TLS13, "supported_versions with no list length"},
+    {10u, {0}, 1u, CH_FIELD_X25519, "supported_groups with a cut list length"},
+    {13u, {0}, 1u, CH_FIELD_ED25519, "signature_algorithms with a cut list length"},
+    {51u, {0}, 1u, CH_FIELD_KEY_SHARE, "key_share with a cut list length"},
+    {51u, {0x00, 0x10, 0x00, 0x1d}, 4u, CH_FIELD_KEY_SHARE, "key_share with a list past the body"},
+    {51u, {0x00, 0x06, 0x00, 0x1d, 0x00, 0x20, 0xAA, 0xBB}, 8u, CH_FIELD_KEY_SHARE, "key_share entry past the list"},
+    {51u, {0x00, 0x05, 0x00, 0x1d, 0x00, 0x01, 0xAA}, 7u, CH_FIELD_KEY_SHARE, "x25519 key_share of one octet"},
+    {16u, {0}, 1u, CH_FIELD_ALPN, "ALPN with a cut list length"},
+    {16u, {0x00, 0x09, 0x02, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN with a list past the body"},
+    {16u, {0x00, 0x03, 0x05, 'h', '3'}, 5u, CH_FIELD_ALPN, "ALPN name past the list"},
+    {0u, {0}, 1u, CH_FIELD_SNI, "server_name with a cut list length"},
+    {0u, {0x00, 0x09, 0x00, 0x00, 0x01}, 5u, CH_FIELD_SNI, "server_name with a list past the body"},
+    {0u, {0x00, 0x02, 0x00, 0x00}, 4u, CH_FIELD_SNI, "server_name entry cut in its length"},
+    {0u, {0x00, 0x05, 0x00, 0x00, 0x09, 'a', 'b'}, 7u, CH_FIELD_SNI, "server_name host past the list"},
+    {20u, {0}, 0u, CH_FIELD_CERT_TYPE, "server_certificate_type with no list length"},
+    {20u, {0x05, 0x02}, 2u, CH_FIELD_CERT_TYPE, "server_certificate_type list past the body"},
+    {44u, {0}, 1u, CH_FIELD_COOKIE, "cookie with a cut length"},
+    {44u, {0x00, 0x09, 0xAA}, 3u, CH_FIELD_COOKIE, "cookie past the body"},
+    {54u, {0}, 0u, CH_FIELD_CONN_ID, "connection_id with no length"},
+    {54u, {0x05, 0xAA}, 2u, CH_FIELD_CONN_ID, "connection_id past the body"},
+};
+
+// RFC 8446 sec 4.2: each extension carries its own length. Thus a body that does not hold together stays inside its
+// extension. The ClientHello parses, and the field of that extension stays unset. The server then acts as if the
+// client did not send it: RFC 8446 sec 4.2.8, RFC 7301 sec 3.1, RFC 6066 sec 3, RFC 7250 sec 4.2 and RFC 9146 sec 3.
+void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
+{
+    static uint8_t buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
+    Tls13ClientHello ch;
+    for (size_t k = 0u; k < sizeof(BAD_EXTENSIONS) / sizeof(BAD_EXTENSIONS[0]); k++)
+    {
+        const BadExtension *const bad = &BAD_EXTENSIONS[k];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = CH_EXTS_LEN_AT);
+        const size_t exts = 4u + bad->len;
+        buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
+        buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
+        uint8_t *const ext = buf + CH_EXTS_LEN_AT + 2u;
+        ext[0] = (uint8_t)(bad->type >> 8);
+        ext[1] = (uint8_t)bad->type;
+        ext[2] = 0u;
+        ext[3] = bad->len;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ext + 4, .src = bad->body, .bytes = bad->len);
+        const size_t n = CH_EXTS_LEN_AT + 2u + exts;
+        put_u24(buf + 1, n - 4u);
+        Tls13MsgV.parse_client_hello_args.msg = buf;
+        Tls13MsgV.parse_client_hello_args.len = n;
+        Tls13MsgV.parse_client_hello_args.out = &ch;
+        Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
+        Tls13Msg.parse_client_hello(tls13_msg_work);
+        TEST_ASSERT_TRUE_MESSAGE(Tls13MsgV.ok, bad->what);
+        TEST_ASSERT_FALSE_MESSAGE(ch_field_set(&ch, bad->field), bad->what);
+    }
+}
+
+// RFC 8446 sec 4.4.2: the parser refuses a Certificate body that ends inside a field. The header and the
+// certificate_list length give the cut length. Thus the check of each field sees the end.
+void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
+{
+    static const uint8_t DER[5] = {0x30, 0x03, 0x02, 0x01, 0x00};
+    uint8_t whole[64];
+    Tls13MsgV.build_certificate_args.out = whole;
+    Tls13MsgV.build_certificate_args.cap = sizeof(whole);
+    Tls13MsgV.build_certificate_args.cert_der = DER;
+    Tls13MsgV.build_certificate_args.cert_len = sizeof(DER);
+    Tls13Msg.build_certificate(tls13_msg_work);
+    const size_t len = Tls13MsgV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, len);
+
+    uint8_t buf[64];
+    const uint8_t *cert = NULL;
+    size_t cert_len = 0;
+    for (size_t n = 4; n < len; n++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = whole, .bytes = n);
+        put_u24(buf + 1, n - 4u);
+        if (n >= 8u)
+        {
+            put_u24(buf + 5, n - 8u); // certificate_list after a context of length 0
+        }
+        Tls13MsgV.parse_certificate_args.msg = buf;
+        Tls13MsgV.parse_certificate_args.len = n;
+        Tls13MsgV.parse_certificate_args.cert = &cert;
+        Tls13MsgV.parse_certificate_args.cert_len = &cert_len;
+        Tls13Msg.parse_certificate(tls13_msg_work);
+        TEST_ASSERT_FALSE_MESSAGE(Tls13MsgV.ok, "a Certificate cut inside a field was accepted");
+    }
+
+    // A certificate_request_context longer than the body, and a first CertificateEntry of length 0.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = whole, .bytes = len);
+    buf[4] = 0xff;
+    Tls13MsgV.parse_certificate_args.msg = buf;
+    Tls13MsgV.parse_certificate_args.len = len;
+    Tls13Msg.parse_certificate(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = whole, .bytes = len);
+    put_u24(buf + 8, 0);
+    Tls13Msg.parse_certificate(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
+}
+
+// RFC 8446 sec 4.4.3: the parser refuses a CertificateVerify that ends inside its signature, and one with octets
+// after it.
+void test_cert_verify_parse_refuses_a_bad_signature_length(void)
+{
+    // SignatureScheme ed25519 (0x0807), and a signature of 3 octets.
+    static const uint8_t WHOLE[] = {
+        TLS_HS_CERTIFICATE_VERIFY, 0x00, 0x00, 0x07, 0x08, 0x07, 0x00, 0x03, 0xa1, 0xa2, 0xa3};
+    uint8_t buf[sizeof(WHOLE) + 1u];
+    uint16_t scheme = 0;
+    const uint8_t *sig = NULL;
+    size_t sig_len = 0;
+    Tls13MsgV.parse_cert_verify_args.scheme = &scheme;
+    Tls13MsgV.parse_cert_verify_args.sig = &sig;
+    Tls13MsgV.parse_cert_verify_args.sig_len = &sig_len;
+
+    Tls13MsgV.parse_cert_verify_args.msg = WHOLE;
+    Tls13MsgV.parse_cert_verify_args.len = sizeof(WHOLE);
+    Tls13Msg.parse_cert_verify(tls13_msg_work);
+    TEST_ASSERT_TRUE(Tls13MsgV.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0807, scheme);
+    TEST_ASSERT_EQUAL_UINT(3u, sig_len);
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = WHOLE, .bytes = sizeof(WHOLE));
+    buf[7] = 0x04; // 4 claimed, 3 there
+    Tls13MsgV.parse_cert_verify_args.msg = buf;
+    Tls13MsgV.parse_cert_verify_args.len = sizeof(WHOLE);
+    Tls13Msg.parse_cert_verify(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = WHOLE, .bytes = sizeof(WHOLE));
+    buf[3] = 0x08; // one more octet after the signature
+    buf[sizeof(WHOLE)] = 0xa4;
+    Tls13MsgV.parse_cert_verify_args.len = sizeof(buf);
+    Tls13Msg.parse_cert_verify(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
 }
 
 // A HelloRetryRequest is a ServerHello with the fixed Random. Thus it comes back through the same parser with is_hrr

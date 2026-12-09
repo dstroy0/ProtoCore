@@ -18,9 +18,9 @@
 #ifndef PROTOCORE_LFS_MOCK_H
 #define PROTOCORE_LFS_MOCK_H
 
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "server/storage/mnt/mnt.h"
 #include <lfs.h>
 
@@ -83,7 +83,8 @@ PROTOCORE_HOST_SHARED LfsmCtx g_lfsm;
 static inline int lfsm_bd_read(const struct lfs_config *c, lfs_block_t block, lfs_off_t off, void *buf, lfs_size_t size)
 {
     (void)c;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off), .bytes = (size));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off),
+               .bytes = (size));
     return 0;
 }
 
@@ -95,14 +96,16 @@ static inline int lfsm_bd_prog(const struct lfs_config *c, lfs_block_t block, lf
     {
         return LFS_ERR_IO; // the medium refused this write
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off), .src = (buf), .bytes = (size));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off), .src = (buf),
+               .bytes = (size));
     return 0;
 }
 
 static inline int lfsm_bd_erase(const struct lfs_config *c, lfs_block_t block)
 {
     (void)c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE), .val = (uint8_t)(0xFF), .bytes = (LFSM_BLOCK_SIZE));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE), .val = (uint8_t)(0xFF),
+               .bytes = (LFSM_BLOCK_SIZE));
     return 0;
 }
 
@@ -162,7 +165,8 @@ static inline void lfsm_format(void)
     g_lfsm.cfg.prog_buffer = g_lfsm.pbuf;
     g_lfsm.cfg.lookahead_buffer = g_lfsm.lbuf;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage), .val = (uint8_t)(0xFF), .bytes = (sizeof(g_lfsm.storage)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage), .val = (uint8_t)(0xFF),
+               .bytes = (sizeof(g_lfsm.storage)));
     if (lfs_format(&g_lfsm.lfs, &g_lfsm.cfg) == 0 && lfs_mount(&g_lfsm.lfs, &g_lfsm.cfg) == 0)
     {
         g_lfsm.mounted = EMBED_TRUE;
@@ -557,7 +561,10 @@ static inline embed_bool lfsm_readdir(int handle, protocore_mnt_stat *out, char 
         {
             return EMBED_FALSE;
         }
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (info.name), .other = ("."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0 || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (info.name), .other = (".."), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (info.name), .other = ("."), .cap = MMGR_CARCER_MAX,
+                         .ci = EMBED_FALSE)) == 0 ||
+            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (info.name), .other = (".."), .cap = MMGR_CARCER_MAX,
+                         .ci = EMBED_FALSE)) == 0)
         {
             continue; // the seam lists children, not the walk's own anchors
         }

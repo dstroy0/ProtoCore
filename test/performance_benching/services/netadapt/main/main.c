@@ -5,9 +5,9 @@
 // Netadapt.window sizes the TCP receive window / RX buffer from the free heap (reserve +
 // quarter-of-spare, clamped to [min,max]) and Netadapt.dhcp_fallback decides when to stop
 // waiting on DHCP and switch to a static IP. Both are pure integer decisions - zero heap, no stdlib,
-// no lwIP/netif touched - so like performance_benching/device/modbus (a pure codec) every call here exercises the
+// no interface touched - so like performance_benching/device/modbus (a pure codec) every call here exercises the
 // real production path. There is no peripheral/transport half to stub: the app applies the results
-// (setting the lwIP window / configuring the netif) and that side is deliberately out of scope.
+// (setting the TCP window / configuring the interface) and that side is deliberately out of scope.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //

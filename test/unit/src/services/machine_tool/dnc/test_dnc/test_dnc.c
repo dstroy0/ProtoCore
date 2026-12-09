@@ -11,10 +11,10 @@
 // code. The case test_iso_parity_is_even holds the ISO/RS-358 side to its own rule. The framing cases follow RS-274 /
 // ISO 6983: the '%' rewind stop bounds a program, and its blocks end at End-of-Block.
 
-#include "services/machine_tool/dnc/dnc/dnc.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/machine_tool/dnc/dnc/dnc.h"
 
 #include <unity.h>
 
@@ -314,7 +314,8 @@ void test_decoder_reports_markers_and_lines(void)
         else if (ev == DNC_EV_LINE)
         {
             lines++;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (lines == 1 ? first : second), .src = (d.line), .bytes = ((size_t)d.len + 1u));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (lines == 1 ? first : second), .src = (d.line),
+                       .bytes = ((size_t)d.len + 1u));
         }
     }
     TEST_ASSERT_EQUAL_INT(1, starts);
@@ -420,8 +421,9 @@ void test_program_round_trip(void)
         n += protocore_dnc_encode_marker(&cfg, tape + n, sizeof(tape) - n);
         for (size_t i = 0; i < 4; i++)
         {
-            const size_t w =
-                protocore_dnc_encode_block(&cfg, PROGRAM[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PROGRAM[i]), .cap = MMGR_CARCER_MAX), tape + n, sizeof(tape) - n);
+            const size_t w = protocore_dnc_encode_block(
+                &cfg, PROGRAM[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PROGRAM[i]), .cap = MMGR_CARCER_MAX),
+                tape + n, sizeof(tape) - n);
             TEST_ASSERT_TRUE_MESSAGE(w > 0, PROGRAM[i]);
             n += w;
         }

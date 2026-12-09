@@ -436,6 +436,45 @@ embed_bool protocore_opcua_client_on_activate_session(const uint8_t *msg, size_t
     return svc == OPCUA_STATUS_GOOD;
 }
 
+// Reads one Variant (OPC UA Part 6, the binary Variant encoding) of the types this client knows. A string points into
+// the message. Another type sets the error of the reader.
+static void variant_read(UaReader *r, OpcUaVariant *v)
+{
+    OpcUaVariantType vt = (OpcUaVariantType)protocore_ua_r_u8(r);
+    v->type = vt;
+    switch (vt)
+    {
+    case OPCUA_VAR_BOOL:
+        v->b = protocore_ua_r_bool(r);
+        break;
+    case OPCUA_VAR_INT32:
+        v->i32 = protocore_ua_r_i32(r);
+        break;
+    case OPCUA_VAR_UINT32:
+        v->u32 = protocore_ua_r_u32(r);
+        break;
+    case OPCUA_VAR_FLOAT:
+        v->f32 = protocore_ua_r_f32(r);
+        break;
+    case OPCUA_VAR_DOUBLE:
+        v->f64 = protocore_ua_r_f64(r);
+        break;
+    case OPCUA_VAR_STRING: {
+        int32_t sl = protocore_ua_r_i32(r);
+        v->str_len = sl;
+        if (sl > 0)
+        {
+            v->str = (const char *)(r->p + r->off); // points into msg
+            cr_skip(r, (size_t)sl);
+        }
+        break;
+    }
+    default:
+        r->err = EMBED_TRUE; // unsupported Variant type
+        break;
+    }
+}
+
 int32_t protocore_opcua_client_on_read(const uint8_t *msg, size_t len, OpcUaVariant *vals, uint32_t *statuses,
                                        uint32_t max)
 {
@@ -459,39 +498,7 @@ int32_t protocore_opcua_client_on_read(const uint8_t *msg, size_t len, OpcUaVari
         uint32_t st = OPCUA_STATUS_GOOD;
         if (encoding_mask & 0x01) // Value (Variant) present
         {
-            OpcUaVariantType vt = (OpcUaVariantType)protocore_ua_r_u8(&r);
-            v.type = vt;
-            switch (vt)
-            {
-            case OPCUA_VAR_BOOL:
-                v.b = protocore_ua_r_bool(&r);
-                break;
-            case OPCUA_VAR_INT32:
-                v.i32 = protocore_ua_r_i32(&r);
-                break;
-            case OPCUA_VAR_UINT32:
-                v.u32 = protocore_ua_r_u32(&r);
-                break;
-            case OPCUA_VAR_FLOAT:
-                v.f32 = protocore_ua_r_f32(&r);
-                break;
-            case OPCUA_VAR_DOUBLE:
-                v.f64 = protocore_ua_r_f64(&r);
-                break;
-            case OPCUA_VAR_STRING: {
-                int32_t sl = protocore_ua_r_i32(&r);
-                v.str_len = sl;
-                if (sl > 0)
-                {
-                    v.str = (const char *)(r.p + r.off); // points into msg
-                    cr_skip(&r, (size_t)sl);
-                }
-                break;
-            }
-            default:
-                r.err = EMBED_TRUE; // unsupported Variant type
-                break;
-            }
+            variant_read(&r, &v);
         }
         if (encoding_mask & 0x02) // StatusCode present
         {
@@ -588,12 +595,12 @@ int32_t protocore_opcua_client_on_browse(const uint8_t *msg, size_t len, OpcUaCl
             ref.node_class = protocore_ua_r_u32(&r);
             UaNodeId td;
             protocore_ua_r_nodeid(&r, &td); // TypeDefinition
+            if (out_n < max && refs)
+            {
+                refs[out_n] = ref;
+            }
             if (out_n < max)
             {
-                if (refs)
-                {
-                    refs[out_n] = ref;
-                }
                 out_n++;
             }
         }

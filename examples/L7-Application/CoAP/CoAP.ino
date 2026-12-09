@@ -109,9 +109,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Build the resource table, then bind the server to UDP/5683.
         Coap.reset(protocore_coap_span());
@@ -140,5 +139,5 @@ void setup()
 
 void loop()
 {
-    handle(); // CoAP is serviced by lwIP callbacks; this drives the TCP server.
+    handle(); // UDP callbacks serve CoAP; this drives the TCP server.
 }

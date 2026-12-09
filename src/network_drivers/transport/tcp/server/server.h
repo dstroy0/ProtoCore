@@ -6,24 +6,23 @@
  * @brief Layer 4 (Transport) - the passive OPEN: bound ports and their accept-time gates.
  *
  * RFC 9293 sec 3.9.1.1: "If the active/passive flag is set to passive, then this is a call to
- * LISTEN for an incoming connection." This is that side of OPEN. The dialing side is client.h.
+ * LISTEN for an incoming connection." This file is
+ * that side of OPEN. The dial side is client.h.
  *
- * Each active listener owns one listening control block and one event queue.
- * When a new client connects, `listener_accept_cb` claims a slot from the shared
- * `conn_pool`, wires the standard per-connection callbacks, and posts
- * `EVT_CONNECT` to the owning listener's queue.
+ * Each active listener owns one listen control block and one event queue. When a new client
+ * connects, `listener_accept_cb` claims an entry from the shared `conn_pool`. It wires the standard
+ * callbacks of a connection, and posts `EVT_CONNECT` to the queue of the listener.
  *
- * The session layer drains all active listener queues each `Session.tick()`,
- * routing events to the correct protocol handler via `TcpConn::proto`.
+ * The session layer drains all active listener queues on each `Session.tick()`. It routes each
+ * event to the correct protocol handler through `TcpConn::proto`.
  *
  * **Single accept callback**
- * `protocore_net_arg(listen_pcb, (void*)(uintptr_t)idx)` embeds the listener index
- * in the control block's user data so a single static `listener_accept_cb`
- * handles all ports.
+ * `protocore_net_arg(listen_pcb, (void*)(uintptr_t)idx)` puts the listener index in the user data
+ * of the control block. Thus one static `listener_accept_cb` handles all ports.
  *
- * **Event posting**
+ * **Event post**
  * The queue belongs to the listener. Thus the connection callbacks in protocol/protocol.c post to it
- * through ::TcpListener's enqueue and not writing a queue they do not own.
+ * through the enqueue of ::TcpListener. They do not write a queue that they do not own.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -43,19 +42,19 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Accept callback from the lower-level module - single handler for all listener ports.
  *
- * Non-static so the host unit tests can call it directly with a fabricated control block, the same
- * convention protocol.c uses for lowlevel_recv_cb / lowlevel_sent_cb / lowlevel_err_cb - production
- * code never calls this directly, the add binds it to the listening block.
+ * It is not static. Thus the host unit tests can call it directly with a fabricated control block.
+ * protocol.c uses the same convention for lowlevel_recv_cb / lowlevel_sent_cb / lowlevel_err_cb.
+ * Production code never calls it directly. The add binds it to the listen block.
  */
 protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore_net_err err);
 
 /** @brief RFC 9293 sec 3.9.1.1 passive OPEN: what a bound port is. */
 typedef struct
 {
-    uint16_t port;   ///< the port it binds, or the one a lookup names
-    ProtoConn proto; ///< the application protocol its connections take
-    embed_bool tls;  ///< connections accepted here begin a handshake
-    uint8_t dscp;    ///< the code point a port marks with
+    uint16_t port;    ///< the port it binds, or the one a lookup names
+    ProtoConn proto;  ///< the application protocol its connections take
+    embed_bool tls;   ///< connections accepted here begin a handshake
+    uint8_t dscp;     ///< the code point a port marks with
     uint32_t idle_ms; ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
 } TcpBindArgs;
 
@@ -71,17 +70,17 @@ typedef struct
 /** @brief Event routing: whose queue an event goes to, and what it names. */
 typedef struct
 {
-    int worker_id;     ///< whose queue is being named
+    int worker_id;     ///< the worker of the queue that a call names
     const TcpEvt *evt; ///< the event an enqueue posts
-    uint8_t conn_slot; ///< the slot that event names
+    uint8_t conn_slot; ///< the connection that event names
 } TcpQueueArgs;
 
 /**
- * @brief The accepting side of TCP: bound ports, their worker queues, and the accept-time gates.
+ * @brief The accept side of TCP: bound ports, their worker queues, and the accept-time gates.
  *
  * RFC 9293 sec 3.9.1.1: a passive OPEN is a call to LISTEN for an incoming connection. A caller
- * sets the members a call takes, invokes it through ::TcpListener, and reads the outcome off the
- * same handle.
+ * sets the members that a call takes, and calls it through ::TcpListener. The caller then reads the
+ * outcome off the same handle.
  *
  * @var TcpListenerVars::idx
  *                                   the listener row a call acts on
@@ -102,11 +101,11 @@ typedef struct
  * @var TcpGateArgs::cidr
  *                                 the same rule as text
  * @var TcpQueueArgs::worker_id
- *                                 whose queue is being named
+ *                                 the worker of the queue that a call names
  * @var TcpQueueArgs::evt
  *                                 the event an enqueue posts
  * @var TcpQueueArgs::conn_slot
- *                                 the slot that event names
+ *                                 the connection that event names
  * @var TcpListenerVars::ok
  *                                   a call's true/false outcome
  * @var TcpListenerVars::i32
@@ -114,7 +113,7 @@ typedef struct
  * @var TcpListenerVars::queue
  *                                   the queue a lookup reports
  * @var TcpListenerNs::add
- *                                          bind a port and start accepting on it
+ *                                          bind a port and start the accept on it
  * @var TcpListenerNs::add_dynamic
  *                                          the same from a running task, for ssh -R
  * @var TcpListenerNs::stop
@@ -124,7 +123,7 @@ typedef struct
  * @var TcpListenerNs::stop_dynamic
  *                                          tear down only the dynamically started listeners
  * @var TcpListenerNs::enqueue
- *                                          post an event to the owning worker's queue
+ *                                          post an event to the queue of the worker that owns it
  * @var TcpListenerNs::set_dscp
  *                                          the mark every connection accepted on a port takes
  * @var TcpListenerNs::set_idle
@@ -160,9 +159,10 @@ typedef struct
     int32_t i32;
     protocore_platform_queue queue;
 #if PROTOCORE_WORKER_COUNT > 1
-    // One worker owns every slot at N=1. Thus there are no per-worker queues to name.
+    // Above one worker, an event goes to the queue of the worker that owns its connection. Thus a
+    // listener row has no queue of its own.
 #else
-    // Above one worker an event routes to its slot owner's queue. Thus a listener row has none.
+    // One worker owns every connection at N=1. Thus there are no queues for each worker to name.
 #endif
 } TcpListenerVars;
 
@@ -189,7 +189,7 @@ typedef struct
     void (*const per_ip_throttle_reset)(uint8_t *work);
     void (*const ip_allow_add)(uint8_t *work);
     void (*const ip_allow_add_cidr)(uint8_t *work);
-    void (*const ip_allowed)(uint8_t *work);
+    void (*const ip_allowed)(const uint8_t *work);
     void (*const ip_allowlist_reset)(uint8_t *work);
 } TcpListenerNs;
 
@@ -224,7 +224,7 @@ void protocore_tcp_listener_accept_allowed_ip(uint8_t *work);
 void protocore_tcp_listener_per_ip_throttle_reset(uint8_t *work);
 void protocore_tcp_listener_ip_allow_add(uint8_t *work);
 void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work);
-void protocore_tcp_listener_ip_allowed(uint8_t *work);
+void protocore_tcp_listener_ip_allowed(const uint8_t *work);
 void protocore_tcp_listener_ip_allowlist_reset(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit

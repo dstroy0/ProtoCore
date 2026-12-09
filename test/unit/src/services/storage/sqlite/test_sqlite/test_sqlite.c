@@ -10,12 +10,12 @@
 // sqlite3 build wrote. It checks each against the offset, width and sense that the table gives it. Thus a field read
 // from the wrong offset or with the wrong endianness fails, even when the file parses.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "db_multipage.h"
 #include "db_overflow.h"
-#include "services/storage/sqlite/sqlite_format/sqlite_format.h"
 #include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
+#include "services/storage/sqlite/sqlite_format/sqlite_format.h"
 
 #include <unity.h>
 
@@ -328,7 +328,8 @@ static uint32_t schema_rootpage(const uint8_t *page1, uint32_t page_size, const 
         TEST_ASSERT_EQUAL_UINT64((uint64_t)(13 + 2 * 5), st); // TEXT of 5 bytes
 
         TEST_ASSERT_TRUE(protocore_sqlite_record_next(&row, &st, &val, &vlen)); // name
-        if (vlen != EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want_name), .cap = MMGR_CARCER_MAX) || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (val), .other = (want_name), .bytes = (vlen))) != 0)
+        if (vlen != EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want_name), .cap = MMGR_CARCER_MAX) ||
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (val), .other = (want_name), .bytes = (vlen))) != 0)
         {
             continue;
         }
@@ -415,7 +416,8 @@ static embed_bool mem_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t pag
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (db->image + (size_t)(pgno - 1) * page_size), .bytes = (page_size));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (db->image + (size_t)(pgno - 1) * page_size),
+               .bytes = (page_size));
     return EMBED_TRUE;
 }
 

@@ -5,9 +5,9 @@
  * @file diffserv.c
  * @brief DiffServ QoS marking (RFC 2474) - the two server-wide DSCP defaults.
  *
- * Owns the default DSCP applied to outbound TCP connections and the default for UDP datagrams. A
- * listener's override and a connection's override are set through those objects, each next to the
- * pcb pool it touches, and both read these defaults.
+ * This file owns the default DSCP of outbound TCP connections, and the default of UDP datagrams. A
+ * caller sets the override of a listener or a connection through that object, next to its pcb pool.
+ * Both overrides read these defaults.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -20,7 +20,7 @@
 EMBED_BEGIN_DECLS
 
 /**
- * @brief The two code points this server marks with, held where only this file describes them.
+ * @brief The two code points of the marks of this server, kept where only this file describes them.
  *
  * RFC 2474 sec 3 names the six-bit selector in the DS field the DSCP; these are the defaults each
  * outbound object starts from. Both start at 0: RFC 2474 sec 4.1 makes the all-zero DSCP the
@@ -57,7 +57,7 @@ typedef struct
 static DiffServOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(diffserv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DIFFSERV_BORROW));
+PROTOCORE_POOL_STORAGE(diffserv_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DIFFSERV_BORROW));
 LocusCarcerum(diffserv_span_site, MMGR_MINIMUM_SECURITY(diffserv_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -71,7 +71,7 @@ uint8_t *protocore_diffserv_span(void)
     return s_own.span;
 }
 
-// Masked to six bits on write. Thus a caller cannot spill into the two currently-unused bits.
+// The write masks the value to six bits. Thus a caller cannot spill into the two bits that have no use now.
 void protocore_diff_serv_set_default(uint8_t *work)
 {
     DIFFSERV_CTX(work)->tcp_dscp = (uint8_t)(DiffServV.dscp & 0x3F);
@@ -92,8 +92,8 @@ void protocore_diff_serv_udp_dscp(uint8_t *work)
     DiffServV.u8 = DIFFSERV_CTX(work)->udp_dscp;
 }
 
-// Not entries: these take no borrow. Thus they read the module's own span. A null span is the pool
-// coming up short, and reports the all-zero DSCP, which RFC 2474 sec 4.1 makes the default PHB.
+// Not entries: these take no borrow. Thus they read the span of the module. A null span means that the
+// pool was short. It reports the all-zero DSCP, which RFC 2474 sec 4.1 makes the default PHB.
 uint8_t protocore_diffserv_default_dscp(void)
 {
     uint8_t *work = protocore_diffserv_span();

@@ -15,7 +15,7 @@ src/network_drivers/
   physical/     WiFi / Ethernet bring-up, link state
   datalink/     L2 framing concerns
   network/      IPv4 / interface tagging (protocore_if_kind: STA vs AP)
-  transport/    lwIP raw-API callbacks, the per-connection RX ring, the TcpEvt
+  transport/    idemIP callbacks, the per-connection RX ring, the TcpEvt
                 event queue, and the ConnPool I/O API. OWNS all socket I/O.
   tls/          the TLS 1.3 engine (record + handshake, BIO on the transport) - plaintext <-> ciphertext
   session/      worker task(s), event dispatch (server_tick), deferred-callback
@@ -50,7 +50,7 @@ test/core_setup/     NOT under src/: board profiles (per-die sizing and capabili
 The server is a 2-thread system, and each hazard between layers lives on one of two
 boundaries:
 
-1. **tcpip_thread (Core 0, producer)** runs the lwIP callback functions.
+1. **The stack task of idemIP (Core 0, producer)** runs the callback functions of the stack.
    `lowlevel_recv_cb` copies an inbound segment into the RX ring of the connection.
    Then it puts a `TcpEvt` on the queue. `lowlevel_sent_cb` wakes the owner worker.
    `listener_accept_cb` assigns an owner worker to a new slot.
@@ -63,41 +63,42 @@ Synchronization primitives between the threads (no lock on the hot path):
 
 - `_Atomic` (acquire/release) on `TcpConn.state`, `rx_head`, `rx_tail`.
 - The FreeRTOS `TcpEvt` queue (producer -> owner worker).
-- `tcpip_api_call` moves each call from the application to lwIP onto tcpip_thread (see TX below).
+- `protocore_net_call_marshal` moves each call from the application onto the stack task (see TX below).
 
 ## TX path - clean, single owner (transport)
 
-Every layer that sends bytes calls the transport API; nobody calls lwIP `tcp_*`
-directly:
+Every layer that sends bytes calls the transport API; nobody calls the `protocore_net_*` calls
+of the stack directly:
 
 ```
 app / presentation  -->  ConnPool.send / ConnPool.flush / ConnPool.sndbuf
                          (TLS slots route through protocore_tls_write)
                               |
-                         protocore_net_call_marshal (PROTOCORE_OP_*)  -->  tcpip_thread: tcp_write / tcp_output
+                         protocore_net_call_marshal (PROTOCORE_OP_*)
+                              |
+                         stack task: protocore_net_write / protocore_net_output
 ```
 
-The **same rule covers each raw lwIP call, not only application data**. These modules send
-each `tcp_*` and `udp_*` call through `tcpip_api_call`: the TCP listener start
+The **same rule covers each call of the stack, and not only application data**. These modules send
+each TCP and UDP call through `protocore_net_call_marshal`: the TCP listener start
 (`TcpListener.add` / `TcpListener.stop`), the UDP transport (`protocore_udp_*`) and the
 outbound client (`TcpClient`) and the DNS resolver. SNMP, CoAP, the captive DNS,
-syslog and telemetry use the UDP transport. This rule is mandatory on arduino-esp32 3.x.
-There, the core lock of lwIP asserts on a raw call from each task but `tcpip_thread` (see
-`docs/BUGS.md`). This layer exists only to keep raw lwIP out of the application and worker tasks.
+syslog and telemetry use the UDP transport. Only the stack task touches a cell of idemIP. This
+layer holds each call of the stack out of the application and worker tasks.
 
 ## RX path - one owner for the window and the drain
 
 Inbound:
 
 ```
-tcpip_thread: recv_cb  -->  copy into TcpConn.rx_buffer (advance rx_head)  -->  post EVT_DATA
+stack task:   recv_cb  -->  copy into TcpConn.rx_buffer (advance rx_head)  -->  post EVT_DATA
 worker:       server_tick -> dispatch_event -> on_data  -->  drain the ring (advance rx_tail)
 ```
 
 **Flow control of the receive window: one owner (transport).** `recv_cb` does not send an
 ACK on copy. The worker calls `ConnPool.ack_consumed` once for each slot on each loop. Then
 the transport opens the TCP window again by the exact count of bytes that the worker read
-since the last ACK. This is ACK on consume, and `tcp_recved` goes through `tcpip_api_call`.
+since the last ACK. This is ACK on consume, and `protocore_net_recved` goes through `protocore_net_call_marshal`.
 So the window follows the ring occupancy, and a slow consumer cannot overflow the ring.
 
 **TCP requirement:** `RX_BUF_SIZE >= TCP_WND`, because a window larger than the buffer is not
@@ -117,10 +118,10 @@ one place moves the ring indices to read, and one place sends the ACK.
 
 ## Outbound clients - the unified client transport (TcpClient)
 
-The clients of the device (`http_client`, `mqtt`, `ws_client`) do not each own a raw lwIP
-stack. They share **`TcpClient`** (`network_drivers/transport/tcp/client/client.*`), the
+The clients of the device (`http_client`, `mqtt`, `ws_client`) do not each own a raw TCP
+connection. They share **`TcpClient`** (`network_drivers/transport/tcp/client/client.*`), the
 client peer of the server transport. It is a small fixed pool of outbound connections with
-the same rules. Each raw `tcp_*()` call goes to tcpip_thread, each connection has a wire ring,
+the same rules. Each call of the stack goes to the stack task, each connection has a wire ring,
 and the window opens on consume. `TcpClient.read` opens the window again as the caller reads,
 and `PROTOCORE_CLIENT_RX_BUF >= TCP_WND`. So the client and the server share one model of flow
 control.
@@ -359,14 +360,14 @@ stop those workers is scheduling, and that stays in `server/core/worker.h`.
 ### Who reclaims what
 
 - **Plaintext: the function that takes the borrow.** The function that takes a cell with `temporary_buf_alloc()` gives it
-  back with `protocore_plain_guard()->persistent_buf_release(cell, protocore_plain_owner())`. It does
+  back with `protocore_plain_guard()->buf_release(cell, protocore_plain_owner())`. It does
   this on each path out of the function. The order of the releases is not important. A plaintext
-  release does not set the cell to zero. Use `mmgr_zero_buf()` before the release if the cell must be zero.
+  release does not set the cell to zero. Use `mmgr_buf_zero()` before the release if the cell must be zero.
 - **Secure: the function that takes the borrow, and the release does the wipe.**
-  `protocore_secure_guard()->persistent_buf_release()` sets the cell to zero **before** the cell
+  `protocore_secure_guard()->buf_release()` sets the cell to zero **before** the cell
   block takes it back. So the bytes are already zero at the instant that they become free again.
   No window exists in which the next borrow gets the key material of the previous owner. The
-  wipe is part of the structure, and thus no return path has to remember it. `mmgr_zero_buf()` is the
+  wipe is part of the structure, and thus no return path has to remember it. `mmgr_buf_zero()` is the
   same primitive for storage that was never in a pool.
 - **Secrets with a long life: the persistent end.** `secure.persist_span(n)` takes the end that
   no mark walks. A credential table or a key schedule, bound once at setup, survives each
@@ -415,12 +416,12 @@ important, and a new module moves no other module.
 ### The only memory outside the pools, and how bytes cross it
 
 The RX rings are the one exception: `TcpConn::rx_buffer[]` in the static `conn_pool`, and the
-UDP datagram rings. The producer is not a worker, because `tcpip_thread` fills them. So they
+UDP datagram rings. The producer is not a worker, because the stack task fills them. So they
 cannot be a borrow from the slot of a worker. The owner worker reads its ring into a pool
 borrow, and from there on, each byte is in a pool:
 
 ```
-tcpip_thread  -->  rx ring (conn_pool / udp)          the only memory outside the pools
+stack task    -->  rx ring (conn_pool / udp)          the only memory outside the pools
 worker        -->  drain into a plain or secure borrow
 handler       -->  parse, decrypt, build, all in pool bytes
 worker (TX)   -->  drain the borrow straight to the wire
@@ -464,7 +465,7 @@ a fix goes into one place, and each codec gets it.
 
 The library is already OSI-layered, and the code prefix (`protocore_` / `PROTOCORE_`) is neutral
 to the vendor. But three layers still hold ESP details: the board profiles,
-the crypto accelerator HAL and the physical layer (EMAC, PHY, register access, lwIP glue).
+the crypto accelerator HAL and the physical layer (EMAC, PHY, register access, idemIP link glue).
 The goal is to **move the neutral majority into common areas, and let the preprocessor pull in
 exactly one vendor backend for each build**. Then STM32 (then TI Sitara / CC32xx, RP2350 and
 others) needs a new directory and a selector change, not a fork. We target a broad board
@@ -474,14 +475,14 @@ matrix. So we must design each interface once, correctly, before the work starts
 silicon:**
 
 ```
-vendor/board_profiles/
+ports/board_profiles/
   board_profile.h            # common: derives (vendor, die, sizes) from build macros
   derived_sizing.h           # common (vendor-agnostic)
   esp/ { s3_defaults.h, p4_defaults.h, c6_defaults.h, ... }   # move existing here
   stm/ { stm32h7_defaults.h, ... }
   rp/  { rp2350_defaults.h, ... }
   ti/  { ... }
-test/core_setup/hal/                     # the accelerator HAL - it is ONLY a HAL, partitioned by vendor
+ports/                         # the accelerator HAL - it is ONLY a HAL, partitioned by vendor
   esp/ { esp_crypto_hal.h/.c }   # move existing here (RSA/MPI direct-register, 7 dies)
   stm/ { stm_crypto_hal.* }        # STM32 PKA / CRYP / HASH, direct-register
   rp/  { ... }                     # RP2350 SHA-256 block etc, else the crypto/ software path
@@ -491,7 +492,7 @@ src/crypto/                  # stays vendor-AGNOSTIC: portable algorithms only, 
                                                             # capability macro (already how it works today)
 src/network_drivers/physical/
   physical.h                 # common PHY/link API
-  esp/ { emac + eth_phy + lwIP raw-register glue }             # move existing here
+  esp/ { emac + eth_phy + idemIP link glue }                   # move existing here
   stm/ { STM32 ETH MAC + PHY }
   rp/  { PIO-eth / CYW43 / native MAC }
   ti/  { ... }
@@ -511,7 +512,7 @@ profile.
 
 The crypto layer already stays neutral to the vendor without a dispatch layer. `crypto/` is
 portable C, and each TU reads the capability macro of the HAL (`PROTOCORE_RSA_MODMUL_HW`). The
-selected `test/core_setup/hal/<vendor>/` backend defines that macro. So `crypto/` never moves
+selected `ports/<port>/` backend defines that macro. So `crypto/` never moves
 and never names a vendor. Common code sees an API or a macro, not a vendor directory.
 
 **Principles (the ESP crypto HAL already proved them):**
@@ -527,12 +528,9 @@ and never names a vendor. Common code sees an API or a macro, not a vendor direc
   the register map does this: `penetration_testing/rig_firmware/hal_verify` for the ESP SoC
   macros, and a CMSIS variant for STM. Thus a map is correct even for silicon that we have no
   board for. Where a board exists, a KAT on the device also runs.
-- **lwIP stays the common L3+ core** _for portability_. Only L1/L2 (MAC + PHY) and the crypto
+- **idemIP is the common L3+ core** _for portability_. Only L1/L2 (MAC + PHY) and the crypto
   accelerator have a part for each vendor. The structure of the data link, network, transport,
-  session, presentation and application layers does not move. **Performance exception:** the
-  hot data path moves out of lwIP into a network HAL with direct register and DMA access. See
-  the network HAL of the data path under Concurrency / performance below. The lwIP stack stays as the
-  portable fallback and the stack for the cold path, not the fast path.
+  session, presentation and application layers does not move.
 - **One RTOS interface.** ESP is FreeRTOS, and STM/RP can be FreeRTOS or bare metal. Put the
   few primitives that we use behind a thin `services/protocore_rtos`: mutex, critical section,
   task spawn and the `server/clock/clock.h` time. Then a vendor selects its RTOS, and no caller
@@ -579,48 +577,6 @@ against the `PROTOCORE_WORKER_COUNT` scheduling before the default changes. Keep
 fallback where the HAL has no MODMULT (classic ESP32), or where its interrupt path is faster
 (measure C6). Legacy DH over a finite field has a lower priority than the RSA sign, and
 modern KEX is already curve25519/ECDH.
-
-### Network data-path HAL - replace lwIP hot paths with direct MAC/DMA register calls (L, performance + portability)
-
-The lwIP stack is a good portable reference stack. But it is slow in the places that are
-important for a deterministic server with one owner. Some of its costs come from its structure,
-and thus no setting removes them. Do the same as the crypto HAL in `test/core_setup/hal/`: direct
-registers, our own `PROTOCORE_` register map, **no** `soc/` or vendor symbol, and a
-`static_assert` check against the vendor headers. Move the network **data path** out of lwIP into
-a HAL with direct register and DMA access under `network_drivers/physical/<vendor>/`. Keep lwIP
-only as the portable fallback, and as the L3+ stack of the cold path where throughput is not
-important.
-
-**Problems of lwIP (measure each one, and fix the ones that pay):**
-
-- **`pbuf` traffic and copies.** RX/TX goes through the `pbuf` pool, with a copy for each
-  segment. A DMA descriptor ring with no copy removes the copy, and the stall when a pool is
-  empty. For this, the HAL owns each EMAC / WiFi RX/TX descriptor.
-- **The move to `tcpip_thread`.** Each socket/PCB call goes onto the single `tcpip` task through
-  `tcpip_api_call`. Our transport layer already pays this cost: an overhead on each operation,
-  and one point where the calls go in series. A direct data path does not make this trip.
-- **TIME_WAIT PCB memory.** Each closed active connection holds a ~224 B `tcp_pcb` in TIME_WAIT
-  for ~1 min. On the SMB test bench, the free heap falls by one PCB for each fast outbound probe.
-  It comes back when the PCB timer ends. A small connection table with our own reuse
-  policy gets the memory back at once for the trusted deterministic case.
-- **The socket, `netconn` and raw PCB APIs.** Each of the three layers adds copies and locks. The
-  hot path can use the raw PCB or a lower level.
-- **Coarse timer values, and a conservative window and retry logic.** On a fast local link, they do not
-  use all of the throughput.
-
-**Opportunity:** a `protocore_net` HAL for the data path, with RX/TX descriptor rings and a
-minimal, deterministic fast path for TCP. It runs the common case at the speed of the wire and
-the DMA. The lwIP stack stays for ARP, ICMP, DHCP and the edge cases. It is also the portability
-floor for a new vendor before its HAL exists. It has the shape of the crypto HAL: a neutral API,
-a register backend for each die and a check against the vendor headers.
-
-**Measure each tradeoff, and do not assume it** (run the experiment): a TCP fast path of our
-own must stay correct to the RFC. So verify the interoperability against real peers again,
-because a test of a stack against itself proves only that it agrees with itself. Plan the work
-for each problem. First do the DMA ring with no copy and the early release of TIME_WAIT memory, which have the
-highest value and the lowest risk. Do a full TCP fast path only after a
-measurement, and keep each change behind the `network_drivers/physical/<vendor>/` interface. Thus
-a vendor with only lwIP can still boot.
 
 ## Architecture-agnostic core
 

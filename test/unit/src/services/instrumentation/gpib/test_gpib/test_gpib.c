@@ -16,10 +16,10 @@
 // Every command spelling below is the SYNTAX line of the corresponding manual section, and the
 // address ranges (PAD 0-30, SAD 96-126) are the manual's stated ranges for ++addr and ++spoll.
 
-#include "services/instrumentation/gpib/gpib.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/instrumentation/gpib/gpib.h"
 
 #include <unity.h>
 
@@ -164,11 +164,13 @@ void test_generic_command_form(void)
         char want[64];
         size_t n = protocore_gpib_command(buf, sizeof(buf), CMDS[i]);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = ("++"), .bytes = (2));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 2), .src = (CMDS[i]), .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 2), .src = (CMDS[i]),
+                   .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)));
         want[2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)] = '\n';
         want[3 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)] = '\0';
         TEST_ASSERT_EQUAL_STRING(want, buf);
-        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX) + 3u, n);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX) + 3u,
+                               n);
     }
 }
 
@@ -209,7 +211,10 @@ void test_decimal_response_parsing(void)
     static const char *const BAD[] = {"", "   ", "\r\n", "12a", "a12", "1 2", "-1", "+1", "0x40"};
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_decimal(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_gpib_parse_decimal(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &v),
+            BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_decimal(NULL, 3, &v));
 }
@@ -242,7 +247,10 @@ void test_addr_response_parsing(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_addr(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pad, &sad), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_gpib_parse_addr(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pad, &sad),
+            BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_addr(NULL, 3, &pad, &sad));
 }
@@ -267,7 +275,10 @@ void test_version_response_parsing(void)
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(protocore_gpib_parse_version(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &ver, &vlen), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_gpib_parse_version(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &ver, &vlen),
+            BAD[i]);
     }
     TEST_ASSERT_FALSE(protocore_gpib_parse_version(NULL, 8, &ver, &vlen));
 }

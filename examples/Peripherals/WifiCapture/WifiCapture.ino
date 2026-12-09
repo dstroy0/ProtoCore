@@ -97,9 +97,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // Ethernet is the egress here
-    Serial.printf("\nEthernet IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // Ethernet is the egress here: octet n is PhysicalV.ip[n]
+    Serial.printf("\nEthernet IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Wi-Fi radio for capture (promiscuous; no association - promisc sets the capture channel).
     PhysicalV.wifi.channel = 0;

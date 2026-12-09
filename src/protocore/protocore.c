@@ -892,12 +892,12 @@ void diag(uint8_t slot_id)
                                                MMGR_VU32((uint32_t)EVT_QUEUE_DEPTH)},
                    .nvals = 49) == 0)
     {
-        protocore_plain_guard()->persistent_buf_release(doc, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(doc, protocore_plain_owner());
         send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, ""); // fail closed: no partial document reaches the wire
         return;
     }
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, doc); // reads doc. Thus it runs before the release
-    protocore_plain_guard()->persistent_buf_release(doc, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(doc, protocore_plain_owner());
 }
 EMBED_END_DECLS
 

@@ -1,0 +1,109 @@
+name: Host Examples
+
+# Builds each example under examples/host/ as a program of the host, with CMake and the compiler of the runner. Then
+# it starts the program on a TAP device and runs examples/host/check_host_example.py against it. The check sends a
+# request to each service of the example and compares the reply with what the example gives.
+#
+# The runner makes pctap0 with 10.77.0.1/24 on its side and gives the device to its own user. Thus the program
+# attaches it without root. The example takes 10.77.0.2.
+#
+# The driver job builds the Windows TAP driver of ports/host/win_tap with the driver kit of the runner. It signs the
+# driver with a test certificate that the job makes, and puts the package in an artifact of the run.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "ports/**"
+      - "cmake/**"
+      - "test/core_setup/hal/host/**"
+      - "examples/host/**"
+      - "test/servers/**"
+      - ".github/workflows/host-examples.yml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "ports/**"
+      - "cmake/**"
+      - "test/core_setup/hal/host/**"
+      - "examples/host/**"
+      - "test/servers/**"
+      - ".github/workflows/host-examples.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: host-examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example:
+          [
+            minimal,
+            Industrial,
+            SSH,
+            SSHPostQuantum,
+            HTTPSPostQuantum,
+            PostQuantumSigner,
+            PostQuantumUpdateCheck,
+            TpmSigner,
+            SSHSftp,
+            SSHReverseTunnel,
+            EdgeCache,
+            OpcUa,
+          ]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr, include/idemIP and include/embedded_types: the library builds against them
+
+      # sshpass gives the password to the OpenSSH clients of the ssh and sftp interop peers (test/servers/peers). The
+      # check of SSHReverseTunnel runs the OpenSSH server as its relay. The check of EdgeCache runs its origin itself.
+      - name: Install Ninja, sshpass and the OpenSSH server
+        run: sudo apt-get update -qq && sudo apt-get install -y ninja-build sshpass openssh-server
+
+      # asyncua is the OPC UA client of the check of OpcUa: a stack of the OPC UA Binary protocol in Python.
+      - name: Install asyncua
+        if: ${{ matrix.example == 'OpcUa' }}
+        run: pip install 'asyncua==2.2.0'
+
+      - name: Build
+        run: |
+          cmake -S examples/host/${{ matrix.example }} -B build/host/${{ matrix.example }} -G Ninja
+          cmake --build build/host/${{ matrix.example }} -j "$(nproc)"
+
+      - name: Make the TAP device
+        run: |
+          sudo ip tuntap add dev pctap0 mode tap user "$(id -un)"
+          sudo ip addr add 10.77.0.1/24 dev pctap0
+          sudo ip link set pctap0 up
+
+      - name: Check
+        run: python3 examples/host/check_host_example.py ${{ matrix.example }} build/host/${{ matrix.example }}/${{ matrix.example }}
+
+  driver:
+    name: Windows TAP driver
+    runs-on: windows-2022 # Visual Studio 2022 and the whole Windows Driver Kit, which only this image installs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr and include/embedded_types: the driver builds against them
+
+      - name: Build and sign
+        shell: pwsh
+        run: ports/host/win_tap/build_win_tap.ps1
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pctap-package
+          path: build/win_tap/package/

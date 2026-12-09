@@ -44,11 +44,7 @@ static_assert(SHA1_OFF_PAD + 128u <= PROTOCORE_SHA1_BORROW,
 static void sha1_block(uint32_t h[5], const uint8_t block[64])
 {
     protocore_sha_hw_acquire();
-    // Another user of the part may gate the clock of the accelerator between two blocks. Thus each block
-    // sets the accelerator up and tears it down.
-    protocore_sha_hw_setup();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_1, h, 5u, (const uint32_t *)(const void *)block, 16u, EMBED_FALSE);
-    protocore_sha_hw_teardown();
     protocore_sha_hw_release();
 }
 

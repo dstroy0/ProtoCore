@@ -1,17 +1,20 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the IKEv2 message and payload codec (services/security/ikev2/ikev2.h).
+// Host tests for the IKEv2 message and payload codec (ikev2.h). The suite also tests the exchange of its two roles,
+// and the key schedules of RFC 7296 sec 2.14, 2.17 and 2.18. It tests the fragments of RFC 7383, and the signature
+// AUTH methods against signatures that OpenSSL made.
 //
-// RFC 7296 sec 3.1 Figure 4 fixes the 28-octet IKE header field by field, and sec 3.2 fixes the
-// generic payload header that every payload begins with. test_rfc7296_ike_header_layout is the
-// load-bearing case: every expected octet in it is read straight off that figure and the field list
-// beneath it. Thus a wrong offset or a little-endian integer cannot pass. The typed payloads below
-// come from sec 3.3 through 3.15 the same way, and the Curve25519 key exchange (Diffie-Hellman Group
-// Num 31, RFC 8031 sec 3) is checked against RFC 7748 sec 6.1's published X25519 test vector.
+// RFC 7296 sec 3.1 Figure 4 sets the 28-octet IKE header field by field. Sec 3.2 sets the generic payload header
+// that each payload starts with. test_rfc7296_ike_header_layout is the most important case. Each expected octet in
+// it comes from that figure and the field list below it. Thus a wrong offset or a little-endian integer cannot pass.
+// The typed payloads below come from sec 3.3 through 3.15 in the same way. The case compares the Curve25519 key
+// exchange (Diffie-Hellman Group Num 31, RFC 8031 sec 3) with the published X25519 test vector of RFC 7748 sec 6.1.
 
-#include "services/security/ikev2/ikev2/ikev2.h"
+#include "crypto/mac/hmac_sha256/hmac_sha256.h" // the PRF of the key schedule, recomputed here apart from the module
 #include "memoria_operor/memoria_operor.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AEAD context
+#include "services/security/ikev2/ikev2/ikev2.h"
 
 #include <unity.h>
 
@@ -103,7 +106,7 @@ void test_rfc7296_ike_header_layout(void)
     }
 }
 
-// The Length is stamped last, once the payloads are laid down. Thus it is patched at octets 24..27.
+// The encoder writes the Length last, after the payloads. Thus it writes the Length at octets 24..27.
 void test_length_is_patched_in_place(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (32));
@@ -116,7 +119,7 @@ void test_length_is_patched_in_place(void)
     TEST_ASSERT_EQUAL_HEX8(0xAD, g_out[25]);
     TEST_ASSERT_EQUAL_HEX8(0xBE, g_out[26]);
     TEST_ASSERT_EQUAL_HEX8(0xEF, g_out[27]);
-    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // nothing before the field is touched
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[23]); // the encoder changes nothing before the field
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[28]); // nor after it
 
     IkeV.out.cap = 27;
@@ -128,8 +131,8 @@ void test_length_is_patched_in_place(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.2: Next Payload, the Critical bit at 0x80 of the second octet with RESERVED clear,
-// then a Payload Length that counts the generic header itself.
+// RFC 7296 sec 3.2: Next Payload, then the Critical bit at 0x80 of the second octet with RESERVED clear. Then a
+// Payload Length that counts the generic header itself.
 void test_rfc7296_generic_payload_header(void)
 {
     TEST_ASSERT_EQUAL_INT(4, PROTOCORE_IKE_PAYLOAD_HDR_LEN);
@@ -179,8 +182,8 @@ void test_rfc7296_generic_payload_header(void)
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
 }
 
-// RFC 7296 sec 3.1: payloads are identified by the header's Next Payload and then by each payload's
-// own, until a Next Payload of zero says none follow.
+// RFC 7296 sec 3.1: the Next Payload of the header names the first payload. The Next Payload of each payload names
+// the next, until a Next Payload of zero says that none follow.
 void test_payload_chain_is_walked_forward(void)
 {
     // Three payloads: Nonce(8) -> Notify(12) -> Delete(8), chained by their Next Payload fields.
@@ -219,8 +222,8 @@ void test_payload_chain_is_walked_forward(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// A Payload Length below the generic header, or one that runs past the payload area, is malformed:
-// the walk stops and not reading outside the message.
+// A Payload Length below the generic header, or one that runs past the payload area, is malformed. The walk stops,
+// and does not read outside the message.
 void test_payload_chain_rejects_bad_lengths(void)
 {
     IkePayloadIter it;
@@ -257,10 +260,10 @@ void test_payload_chain_rejects_bad_lengths(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.3 the SA payload, sec 3.3.1 the Proposal Substructure (Last Substruc, RESERVED,
-// Proposal Length, Proposal Num, Protocol ID, SPI Size, Num Transforms), sec 3.3.2 the Transform
-// Substructure (Last Substruc, RESERVED, Transform Length, Transform Type, RESERVED, Transform ID),
-// and sec 3.3.5 the Key Length attribute in TV form: the Attribute Format bit set with type 14.
+// RFC 7296 sec 3.3 gives the SA payload. Sec 3.3.1 gives the Proposal Substructure: Last Substruc, RESERVED,
+// Proposal Length, Proposal Num, Protocol ID, SPI Size and Num Transforms. Sec 3.3.2 gives the Transform
+// Substructure: Last Substruc, RESERVED, Transform Length, Transform Type, RESERVED and Transform ID. Sec 3.3.5
+// gives the Key Length attribute in TV form: the Attribute Format bit set with type 14.
 void test_rfc7296_sa_proposal_transform_tree(void)
 {
     static const IkeTransform TRANSFORMS[3] = {
@@ -281,13 +284,13 @@ void test_rfc7296_sa_proposal_transform_tree(void)
 
     //  4 generic header + 8 proposal header + 12 (ENCR with attribute) + 8 (PRF) + 8 (DH) = 40
     static const uint8_t WANT[40] = {
-        34,   0x00, 0x00, 0x28,                 // SA payload: next = KE, Payload Length 40
-        0x00, 0x00, 0x00, 0x24,                 // Last Substruc 0, RESERVED, Proposal Length 36
-        1,    1,    0,    3,                    // Proposal Num 1, Protocol IKE, SPI Size 0, 3 transforms
-        3,    0x00, 0x00, 0x0C, 1, 0x00, 0, 20, // more follow, len 12, ENCR, id 20 (AES-GCM 16)
-        0x80, 0x0E, 0x01, 0x00,                 // AF|Key Length(14), 256 bits
-        3,    0x00, 0x00, 0x08, 2, 0x00, 0, 5,  // more follow, len 8, PRF, id 5
-        0,    0x00, 0x00, 0x08, 4, 0x00, 0, 31, // last, len 8, DH, Group Num 31
+        34,   0x00, 0x00, 0x28,                 // SA payload: next = KE, Payload Length 40.
+        0x00, 0x00, 0x00, 0x24,                 // Last Substruc 0, RESERVED, Proposal Length 36.
+        1,    1,    0,    3,                    // Proposal Num 1, Protocol IKE, SPI Size 0, 3 transforms.
+        3,    0x00, 0x00, 0x0C, 1, 0x00, 0, 20, // more follow, len 12, ENCR, id 20 (AES-GCM 16).
+        0x80, 0x0E, 0x01, 0x00,                 // AF|Key Length(14), 256 bits.
+        3,    0x00, 0x00, 0x08, 2, 0x00, 0, 5,  // more follow, len 8, PRF, id 5.
+        0,    0x00, 0x00, 0x08, 4, 0x00, 0, 31, // last, len 8, DH, Group Num 31.
     };
     TEST_ASSERT_EQUAL_size_t(40, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, 40);
@@ -519,7 +522,7 @@ void test_rfc7296_notify_payload(void)
     TEST_ASSERT_EQUAL_size_t(3, IkeV.notify_ref.data_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, IkeV.notify_ref.data, 3);
 
-    // A Notify concerning no existing SA carries Protocol ID and SPI Size zero and no SPI.
+    // A Notify about no SA carries Protocol ID and SPI Size zero, and no SPI.
     IkeV.prop.protocol_id = IKE_PROTO_NONE;
     IkeV.prop.spi = NULL;
     IkeV.prop.spi_size = 0;
@@ -571,7 +574,7 @@ void test_rfc7296_delete_payload(void)
     TEST_ASSERT_EQUAL_UINT16(2, IkeV.delete_ref.num_spis);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SPIS, IkeV.delete_ref.spis, 8);
 
-    // Deleting the IKE SA itself names no SPI (sec 3.11).
+    // A delete of the IKE SA itself names no SPI (sec 3.11).
     IkeV.prop.protocol_id = IKE_PROTO_IKE;
     IkeV.prop.spi_size = 0;
     IkeV.prop.num_spis = 0;
@@ -592,7 +595,7 @@ void test_rfc7296_delete_payload(void)
 }
 
 // RFC 7296 sec 3.13: Number of TSs then three RESERVED octets. Sec 3.13.1: each selector is TS Type,
-// IP Protocol ID, Selector Length, Start Port, End Port, Starting Address, Ending Address. TS Type 7
+// IP Protocol ID, Selector Length, Start Port, End Port, the start address and the end address. TS Type 7
 // is TS_IPV4_ADDR_RANGE. Thus its addresses are 4 octets and the selector is 16 octets long.
 void test_rfc7296_traffic_selectors(void)
 {
@@ -732,7 +735,7 @@ void test_rfc7296_configuration_payload(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 3.14 as RFC 5282 sec 3 rewrites it: the Encrypted payload carries the Initialization
+// RFC 7296 sec 3.14, as RFC 5282 sec 3 changes it. The Encrypted payload carries the Initialization
 // Vector, the Ciphertext and the Integrity Checksum Data end to end behind the generic header. RFC
 // 5282 sec 3.1 gives AES-GCM an 8-octet IV and sec 3.2 a 16-octet ICV.
 void test_rfc5282_sk_payload_envelope(void)
@@ -846,8 +849,8 @@ void test_rfc7748_curve25519_key_exchange(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K, secret, 32);
 }
 
-// Only Group Num 31 is implemented, and its values are 32 octets. Anything else produces nothing
-// and not a shorter or a wrong-group key.
+// The code has only Group Num 31, and its values are 32 octets. Each other group gives nothing, and does not give
+// a shorter key or a key of the wrong group.
 void test_dh_refuses_other_groups_and_lengths(void)
 {
     static const uint8_t PRIV[32] = {1};
@@ -937,8 +940,8 @@ void test_rfc7296_suite_key_lengths(void)
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_size_t(20, lens.sk_e);
 
-    // A PRF this schedule does not implement, an unknown integrity transform, and a key length that
-    // is not a whole number of octets, are each refused and not guessed at.
+    // The schedule stops an unknown PRF, an unknown integrity transform, and a key length that is not
+    // a whole number of octets. It does not make a guess for them.
     suite.prf = 2;
     Ike.suite_keylengths(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -989,8 +992,10 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way
 
     // The blocks after T1 are not repeats of it: Ti feeds Ti+1.
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out), .other = (long_out + 32), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (long_out + 32), .other = (long_out + 64), .bytes = (32))) != 0);
 
     // A different key or a different seed is a different stream.
     uint8_t other[32];
@@ -1000,14 +1005,16 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     IkeV.keymat.seed = SEED2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
+                     0);
 
     IkeV.keymat.seed = SEED;
     static const uint8_t KEY2[32] = {0x0c};
     IkeV.keymat.prf_key = KEY2;
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) != 0);
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32))) !=
+                     0);
 
     // Nothing to expand into, no key and no seed are each refused.
     IkeV.keymat.prf_key = KEY;
@@ -1028,8 +1035,8 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     TEST_ASSERT_FALSE(IkeV.ok);
 }
 
-// RFC 7296 sec 2.6: a stateless COOKIE is a version identifier for the secret it was made with,
-// followed by a hash over Ni, IPi, SPIi and that secret. The responder recomputes it and compares.
+// RFC 7296 sec 2.6: a stateless COOKIE is a version identifier for the secret that made it. A hash over Ni, IPi,
+// SPIi and that secret follows it. The responder calculates it again and compares.
 void test_rfc7296_stateless_cookie(void)
 {
     TEST_ASSERT_EQUAL_INT(33, PROTOCORE_IKE_COOKIE_LEN); // one version octet plus a SHA-256 hash
@@ -1054,7 +1061,7 @@ void test_rfc7296_stateless_cookie(void)
     IkeV.out.cap = sizeof(cookie);
     Ike.cookie_compute(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(33, IkeV.n);
-    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret leads. Thus the secret can be rotated
+    TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret is first. Thus the responder can change the secret
 
     IkeV.notify.cookie = cookie;
     IkeV.notify.cookie_len = sizeof(cookie);
@@ -1076,8 +1083,8 @@ void test_rfc7296_stateless_cookie(void)
 
     // sec 2.6 writes the cookie as <VersionIDofSecret> | Hash(Ni | IPi | SPIi | <secret>). Thus the
     // version octet sits outside the hash. It names which secret to recompute with, and a verify
-    // takes it from the cookie itself. Changing it therefore changes which secret the caller looks
-    // up, not whether the hash agrees.
+    // takes it from the cookie itself. Thus a change to it changes the secret that the caller looks up. It does not
+    // change the result of the hash compare.
     uint8_t reversioned[PROTOCORE_IKE_COOKIE_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (reversioned), .src = (cookie), .bytes = (sizeof(reversioned)));
     reversioned[0] = (uint8_t)(reversioned[0] ^ 0x01);
@@ -1122,4 +1129,1208 @@ void test_rfc7296_stateless_cookie(void)
     TEST_ASSERT_EQUAL_HEX8(0x40, g_out[6]); // 16390 = 0x4006
     TEST_ASSERT_EQUAL_HEX8(0x06, g_out[7]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(cookie, g_out + 8, 33);
+}
+
+// ---------------------------------------------------------------------------
+// The exchange: IKE_SA_INIT then IKE_AUTH with a shared key (RFC 7296 sec 1.2)
+// ---------------------------------------------------------------------------
+
+// RFC 7748 sec 6.1: the private keys of Alice and Bob, their public keys, and the shared secret K. The initiator is
+// Alice and the responder is Bob. Thus g^ir of the exchange is K (RFC 8031 sec 3).
+static const uint8_t X_A_PRIV[32] = {0x77, 0x07, 0x6d, 0x0a, 0x73, 0x18, 0xa5, 0x7d, 0x3c, 0x16, 0xc1,
+                                     0x72, 0x51, 0xb2, 0x66, 0x45, 0xdf, 0x4c, 0x2f, 0x87, 0xeb, 0xc0,
+                                     0x99, 0x2a, 0xb1, 0x77, 0xfb, 0xa5, 0x1d, 0xb9, 0x2c, 0x2a};
+static const uint8_t X_A_PUB[32] = {0x85, 0x20, 0xf0, 0x09, 0x89, 0x30, 0xa7, 0x54, 0x74, 0x8b, 0x7d,
+                                    0xdc, 0xb4, 0x3e, 0xf7, 0x5a, 0x0d, 0xbf, 0x3a, 0x0d, 0x26, 0x38,
+                                    0x1a, 0xf4, 0xeb, 0xa4, 0xa9, 0x8e, 0xaa, 0x9b, 0x4e, 0x6a};
+static const uint8_t X_B_PRIV[32] = {0x5d, 0xab, 0x08, 0x7e, 0x62, 0x4a, 0x8a, 0x4b, 0x79, 0xe1, 0x7f,
+                                     0x8b, 0x83, 0x80, 0x0e, 0xe6, 0x6f, 0x3b, 0xb1, 0x29, 0x26, 0x18,
+                                     0xb6, 0xfd, 0x1c, 0x2f, 0x8b, 0x27, 0xff, 0x88, 0xe0, 0xeb};
+static const uint8_t X_B_PUB[32] = {0xde, 0x9e, 0xdb, 0x7d, 0x7b, 0x7d, 0xc1, 0xb4, 0xd3, 0x5b, 0x61,
+                                    0xc2, 0xec, 0xe4, 0x35, 0x37, 0x3f, 0x83, 0x43, 0xc8, 0x5b, 0x78,
+                                    0x67, 0x4d, 0xad, 0xfc, 0x7e, 0x14, 0x6f, 0x88, 0x2b, 0x4f};
+static const uint8_t X_K[32] = {0x4a, 0x5d, 0x9d, 0x5b, 0xa4, 0xce, 0x2d, 0xe1, 0x72, 0x8e, 0x3b,
+                                0xf4, 0x80, 0x35, 0x0f, 0x25, 0xe0, 0x7e, 0x21, 0xc9, 0x47, 0xd1,
+                                0x9e, 0x33, 0x76, 0xf0, 0x9b, 0x3c, 0x1e, 0x16, 0x17, 0x42};
+
+// The SPI of the responder, the nonces Ni and Nr, the shared key, the two identities and the two IVs of the exchange.
+static const uint8_t EX_SPI_R[8] = {0x5A, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+static const uint8_t EX_NI[32] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B,
+                                  0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
+                                  0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20};
+static const uint8_t EX_NR[32] = {0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB,
+                                  0xFC, 0xFD, 0xFE, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8,
+                                  0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xD1, 0xD2, 0xD3};
+static const uint8_t EX_PSK[] = "a shared key of the two peers";
+static const uint8_t EX_IDI[] = "initiator.example";
+static const uint8_t EX_IDR[] = "responder.example";
+static const uint8_t EX_IV_I[PROTOCORE_IKE_GCM_IV_LEN] = {0, 0, 0, 0, 0, 0, 0, 1};
+static const uint8_t EX_IV_R[PROTOCORE_IKE_GCM_IV_LEN] = {0, 0, 0, 0, 0, 0, 0, 2};
+
+// ENCR_AES_GCM_16 with a 256-bit key, PRF_HMAC_SHA2_256, and Group Num 31. An AEAD cipher has no integrity transform
+// (RFC 5282 sec 8).
+static const IkeSuite EX_SUITE = {
+    .encr = IKE_ENCR_AES_GCM_16, .encr_keylen = 256, .prf = IKE_PRF_HMAC_SHA2_256, .integ = 0, .dh = IKE_DH_CURVE25519};
+static const IkeTransform EX_TRANSFORMS[3] = {
+    {.type = IKE_TRANSFORM_ENCR, .id = IKE_ENCR_AES_GCM_16, .key_length = 256},
+    {.type = IKE_TRANSFORM_PRF, .id = IKE_PRF_HMAC_SHA2_256, .key_length = -1},
+    {.type = IKE_TRANSFORM_DH, .id = IKE_DH_CURVE25519, .key_length = -1},
+};
+
+// The two ends, and the four messages of the exchange.
+static IkeHandshake ex_init;
+static IkeHandshake ex_resp;
+static uint8_t ex_msg1[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg2[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg3[PROTOCORE_IKE_MSG_MAX];
+static uint8_t ex_msg4[PROTOCORE_IKE_MSG_MAX];
+static size_t ex_len1;
+static size_t ex_len2;
+static size_t ex_len3;
+static size_t ex_len4;
+
+// The operands that both roles share: the suite, its transforms, and the scratch region.
+static void ex_common(void)
+{
+    IkeV.work = g_work;
+    IkeV.keymat.suite = &EX_SUITE;
+    IkeV.prop.transforms = EX_TRANSFORMS;
+    IkeV.prop.num_transforms = 3;
+    IkeV.id.id_type = IKE_ID_FQDN;
+}
+
+// Message 1, from the initiator: HDR, SAi1, KEi, Ni.
+static void ex_initiator_start(void)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.sess.our_spi = SPI_I;
+    IkeV.sess.our_nonce = EX_NI;
+    IkeV.sess.our_nonce_len = sizeof(EX_NI);
+    IkeV.ke.our_priv = X_A_PRIV;
+    IkeV.ke.our_pub = X_A_PUB;
+    IkeV.out.buf = ex_msg1;
+    IkeV.out.cap = sizeof(ex_msg1);
+    Ike.initiator_start(ikev2_work);
+    ex_len1 = IkeV.n;
+}
+
+// Message 2, from the responder: HDR, SAr1, KEr, Nr.
+static void ex_responder_on_sa_init(const uint8_t *req, size_t len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_resp;
+    IkeV.wire.msg = req;
+    IkeV.wire.len = len;
+    IkeV.sess.our_spi = EX_SPI_R;
+    IkeV.sess.our_nonce = EX_NR;
+    IkeV.sess.our_nonce_len = sizeof(EX_NR);
+    IkeV.ke.our_priv = X_B_PRIV;
+    IkeV.ke.our_pub = X_B_PUB;
+    IkeV.out.buf = ex_msg2;
+    IkeV.out.cap = sizeof(ex_msg2);
+    Ike.responder_on_sa_init(ikev2_work);
+    ex_len2 = IkeV.n;
+}
+
+static embed_bool ex_initiator_on_sa_init(const uint8_t *resp, size_t len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.wire.msg = resp;
+    IkeV.wire.len = len;
+    Ike.initiator_on_sa_init(ikev2_work);
+    return IkeV.ok;
+}
+
+// Message 3, from the initiator: HDR, SK {IDi, AUTH}, under @p psk.
+static void ex_initiator_auth(const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.pl.data = EX_IDI;
+    IkeV.pl.data_len = sizeof(EX_IDI) - 1u;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    IkeV.sk.iv = EX_IV_I;
+    IkeV.out.buf = ex_msg3;
+    IkeV.out.cap = sizeof(ex_msg3);
+    Ike.initiator_build_auth_psk(ikev2_work);
+    ex_len3 = IkeV.n;
+}
+
+// Message 4, from the responder: HDR, SK {IDr, AUTH}, under @p psk.
+static void ex_responder_on_auth(const uint8_t *req, size_t len, const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_resp;
+    IkeV.wire.msg = req;
+    IkeV.wire.len = len;
+    IkeV.pl.data = EX_IDR;
+    IkeV.pl.data_len = sizeof(EX_IDR) - 1u;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    IkeV.sk.iv = EX_IV_R;
+    IkeV.out.buf = ex_msg4;
+    IkeV.out.cap = sizeof(ex_msg4);
+    Ike.responder_on_auth_psk(ikev2_work);
+    ex_len4 = IkeV.n;
+}
+
+static embed_bool ex_initiator_on_auth(const uint8_t *resp, size_t len, const uint8_t *psk, size_t psk_len)
+{
+    ex_common();
+    IkeV.sess.hs = &ex_init;
+    IkeV.wire.msg = resp;
+    IkeV.wire.len = len;
+    IkeV.auth.psk = psk;
+    IkeV.auth.psk_len = psk_len;
+    Ike.initiator_on_auth_psk(ikev2_work);
+    return IkeV.ok;
+}
+
+// Runs IKE_SA_INIT to the end on both sides.
+static void ex_sa_init(void)
+{
+    ex_initiator_start();
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len1);
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len2);
+    TEST_ASSERT_TRUE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+}
+
+// RFC 7296 sec 2.13: prf+ (K,S) = T1 | T2 | T3 | ..., where T1 = prf (K, S | 0x01) and Tn = prf (K, Tn-1 | S | n). This
+// copy uses the HMAC-SHA-256 module alone, and not the key schedule of the IKEv2 module.
+static void ex_prf_plus(const uint8_t *key, size_t key_len, const uint8_t *seed, size_t seed_len, uint8_t *out,
+                        size_t out_len)
+{
+    uint8_t block[PROTOCORE_HMAC_SHA256_LEN + 128u + 1u];
+    uint8_t t[PROTOCORE_HMAC_SHA256_LEN];
+    size_t done = 0u;
+    for (uint8_t n = 1u; done < out_len; n++)
+    {
+        size_t at = 0u;
+        if (n > 1u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = t, .bytes = sizeof(t));
+            at = sizeof(t);
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block + at, .src = seed, .bytes = seed_len);
+        at += seed_len;
+        block[at] = n;
+        at++;
+        HmacSha256.mac(g_work, key, key_len, block, at, t);
+        size_t take = out_len - done;
+        if (take > sizeof(t))
+        {
+            take = sizeof(t);
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + done, .src = t, .bytes = take);
+        done += take;
+    }
+}
+
+// RFC 7296 sec 2.14: SKEYSEED = prf(Ni | Nr, g^ir), and {SK_d | SK_ai | SK_ar | SK_ei | SK_er | SK_pi | SK_pr} =
+// prf+ (SKEYSEED, Ni | Nr | SPIi | SPIr). The AEAD has no integrity keys, and each SK_e carries a 4-octet salt (RFC
+// 5282 sec 7.1). Thus the stream is 32 + 0 + 0 + 36 + 36 + 32 + 32 octets.
+#define EX_STREAM_LEN (32u + 36u + 36u + 32u + 32u)
+static void ex_expected_stream(uint8_t *stream)
+{
+    uint8_t nonces[64];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces + 32, .src = EX_NR, .bytes = 32u);
+    uint8_t skeyseed[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, nonces, sizeof(nonces), X_K, sizeof(X_K), skeyseed);
+    uint8_t seed[80];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = nonces, .bytes = 64u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = SPI_I, .bytes = 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 72, .src = EX_SPI_R, .bytes = 8u);
+    ex_prf_plus(skeyseed, sizeof(skeyseed), seed, sizeof(seed), stream, EX_STREAM_LEN);
+}
+
+// RFC 7296 sec 2.15: AUTH = prf( prf(Shared Secret, "Key Pad for IKEv2"), <SignedOctets>), where SignedOctets =
+// RealMessage | Nonce of the peer | prf(SK_p, RestOfIDPayload).
+static void ex_expected_auth(const uint8_t *real, size_t real_len, const uint8_t *nonce, const uint8_t *sk_p,
+                             const uint8_t *id_body, size_t id_body_len, uint8_t *auth)
+{
+    static const uint8_t pad[] = "Key Pad for IKEv2";
+    uint8_t keypad[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, EX_PSK, sizeof(EX_PSK) - 1u, pad, sizeof(pad) - 1u, keypad);
+    uint8_t macid[PROTOCORE_HMAC_SHA256_LEN];
+    HmacSha256.mac(g_work, sk_p, 32u, id_body, id_body_len, macid);
+    static uint8_t signed_octets[PROTOCORE_IKE_MSG_MAX + 64u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets, .src = real, .bytes = real_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len, .src = nonce, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len + 32u, .src = macid, .bytes = sizeof(macid));
+    HmacSha256.mac(g_work, keypad, sizeof(keypad), signed_octets, real_len + 64u, auth);
+}
+
+// RFC 7296 sec 1.2 and sec 2.14: after IKE_SA_INIT both ends hold the same seven keys, in the order and at the lengths
+// of sec 2.14. Each key matches a schedule recomputed here from the RFC 7748 secret and HMAC-SHA-256.
+void test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends(void)
+{
+    ex_sa_init();
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_init.state);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_resp.state);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_init.sa.resp_spi, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SPI_I, ex_resp.sa.init_spi, 8);
+
+    // Sec 2.6: the request carries a zero Responder's SPI, and the response carries the SPI of the responder.
+    static const uint8_t zero[8] = {0};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, ex_msg1 + 8, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(EX_SPI_R, ex_msg2 + 8, 8);
+    // Sec 3.1: Exchange Type 34, the I flag on the request and the R flag on the response, Message ID zero.
+    TEST_ASSERT_EQUAL_HEX8(34, ex_msg1[18]);
+    TEST_ASSERT_EQUAL_HEX8(0x08, ex_msg1[19]);
+    TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg2[19] & 0x20);
+
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_expected_stream(stream);
+    const IkeKeyMaterial *const k = &ex_init.sa.keys;
+    TEST_ASSERT_EQUAL_size_t(32u, k->sk_d_len);
+    TEST_ASSERT_EQUAL_size_t(0u, k->sk_a_len);
+    TEST_ASSERT_EQUAL_size_t(36u, k->sk_e_len);
+    TEST_ASSERT_EQUAL_size_t(32u, k->sk_p_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, k->sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, k->sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, k->sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, k->sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, k->sk_pr, 32);
+
+    const IkeKeyMaterial *const r = &ex_resp.sa.keys;
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_d, r->sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_ei, r->sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_er, r->sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pi, r->sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k->sk_pr, r->sk_pr, 32);
+}
+
+// RFC 7296 sec 1.2: IKE_AUTH with a shared key brings both ends to an established IKE SA. The AUTH payload of the
+// initiator is the value of sec 2.15, recomputed here. The message decrypts under SK_ei with its salt (RFC 5282 sec 4).
+void test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_AUTH_SENT, ex_init.state);
+    // Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.
+    TEST_ASSERT_EQUAL_HEX8(35, ex_msg3[18]);
+    TEST_ASSERT_EQUAL_HEX8(1, ex_msg3[23]);
+
+    // Decrypt a copy with the keys of the recomputed schedule. The chain is IDi, then AUTH.
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_expected_stream(stream);
+    static uint8_t copy[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = ex_msg3, .bytes = ex_len3);
+    IkeV.sk.msg = copy;
+    IkeV.sk.msg_len = ex_len3;
+    IkeV.sk.key = stream + 32;
+    IkeV.sk.salt = stream + 32 + PROTOCORE_IKE_AEAD_KEY_LEN;
+    Ike.auth_msg_open(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_EQUAL_INT(IKE_PL_IDI, IkeV.opened.first_inner_type);
+    const uint8_t *const inner = IkeV.opened.inner;
+    const size_t idi_len = 4u + 4u + (sizeof(EX_IDI) - 1u);
+    TEST_ASSERT_EQUAL_size_t(idi_len + 4u + 4u + 32u, IkeV.opened.inner_len);
+    TEST_ASSERT_EQUAL_HEX8(IKE_ID_FQDN, inner[4]);
+    TEST_ASSERT_EQUAL_MEMORY(EX_IDI, inner + 8, sizeof(EX_IDI) - 1u);
+    TEST_ASSERT_EQUAL_HEX8(IKE_AUTH_PSK, inner[idi_len + 4]);
+    uint8_t auth[32];
+    ex_expected_auth(ex_msg1, ex_len1, EX_NR, stream + 104, inner + 4, idi_len - 4u, auth);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(auth, inner + idi_len + 8, 32);
+
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len4);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
+    TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg4[19] & 0x20);
+
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
+}
+
+// RFC 7296 sec 2.15: a responder that holds a different shared key computes a different AUTH. It refuses the
+// initiator, and sends no response.
+void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder(void)
+{
+    static const uint8_t other[] = "not the shared key";
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, other, sizeof(other) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+}
+
+// The initiator checks the AUTH of the responder the same way. A response under a different key fails it.
+void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator(void)
+{
+    static const uint8_t other[] = "not the shared key";
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, ex_len4, other, sizeof(other) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+}
+
+// RFC 5282 sec 5.1: the ICV covers the header, the Encrypted payload header, the IV and the ciphertext. A change of
+// one bit anywhere in the message fails the open, and the responder refuses it.
+void test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    static const size_t at[4] = {20u, 32u, 40u, 0u};
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        const size_t where = at[i] == 0u ? ex_len3 - 1u : at[i];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = ex_msg3, .bytes = ex_len3);
+        bad[where] = (uint8_t)(bad[where] ^ 0x01u);
+        ex_resp.state = IKE_ST_SA_INIT_DONE;
+        ex_responder_on_auth(bad, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+        TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
+        TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+    }
+}
+
+// RFC 7296 sec 2.6 and sec 3.1: the response echoes the SPI of the initiator and carries the R flag. A response with
+// another SPI fails the initiator. A request with the R flag is not a request, and the responder sends nothing.
+void test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction(void)
+{
+    ex_initiator_start();
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = ex_msg2, .bytes = ex_len2);
+    bad[0] = (uint8_t)(bad[0] ^ 0xFFu);
+    TEST_ASSERT_FALSE(ex_initiator_on_sa_init(bad, ex_len2));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+
+    ex_responder_on_sa_init(ex_msg2, ex_len2);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len2);
+}
+
+// Each step runs only in its own state. IKE_AUTH before the end of IKE_SA_INIT builds nothing. The initiator stops
+// a second IKE_SA_INIT response after it goes to the next state.
+void test_rfc7296_a_step_out_of_order_does_nothing(void)
+{
+    ex_initiator_start();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len3);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_SENT, ex_init.state);
+
+    ex_responder_on_sa_init(ex_msg1, ex_len1);
+    TEST_ASSERT_TRUE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+    TEST_ASSERT_FALSE(ex_initiator_on_sa_init(ex_msg2, ex_len2));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_DONE, ex_init.state);
+}
+
+// ---------------------------------------------------------------------------
+// Child SA keys and the rekey of the IKE SA (RFC 7296 sec 2.17, sec 2.18)
+// ---------------------------------------------------------------------------
+
+// RFC 7296 sec 2.17: KEYMAT = prf+(SK_d, Ni | Nr). With a new key exchange it is prf+(SK_d, g^ir (new) | Ni | Nr).
+void test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d(void)
+{
+    ex_sa_init();
+    const uint8_t *const sk_d = ex_init.sa.keys.sk_d;
+    uint8_t seed[32u + 64u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = X_K, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 32, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
+
+    // Two ESP keys of AES-GCM-256 with salt, one each way: 2 x 36 octets.
+    uint8_t keymat[72];
+    uint8_t expect[72];
+    IkeV.work = g_work;
+    IkeV.keymat.sk_d = sk_d;
+    IkeV.keymat.sk_d_len = 32u;
+    IkeV.keymat.dh_secret = NULL;
+    IkeV.keymat.dh_len = 0u;
+    IkeV.keymat.ni = EX_NI;
+    IkeV.keymat.ni_len = 32u;
+    IkeV.keymat.nr = EX_NR;
+    IkeV.keymat.nr_len = 32u;
+    IkeV.out.buf = keymat;
+    IkeV.out.cap = sizeof(keymat);
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    ex_prf_plus(sk_d, 32u, seed + 32, 64u, expect, sizeof(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 32u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    ex_prf_plus(sk_d, 32u, seed, sizeof(seed), expect, sizeof(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+
+    // No SK_d, no room, and a nonce longer than sec 3.9 allows are each refused.
+    IkeV.keymat.sk_d = NULL;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.sk_d = sk_d;
+    IkeV.out.cap = 0u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.cap = sizeof(keymat);
+    IkeV.keymat.ni_len = PROTOCORE_IKE_NONCE_MAX + 1u;
+    Ike.child_keymat(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// RFC 7296 sec 2.18: the new IKE SA takes SKEYSEED = prf(SK_d (old), g^ir (new) | Ni | Nr). Then it takes the keys of
+// sec 2.14 with the new SPIs. This test calculates the two steps again with HMAC-SHA-256.
+void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
+{
+    ex_sa_init();
+    static uint8_t old_sk_d[32];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = old_sk_d, .src = ex_init.sa.keys.sk_d, .bytes = 32u);
+    static const uint8_t NEW_SPI_I[8] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7};
+    static const uint8_t NEW_SPI_R[8] = {0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7};
+
+    IkeKeyLengths lens = {.sk_d = 32u, .sk_a = 0u, .sk_e = 36u, .sk_p = 32u};
+    static IkeKeyMaterial keys;
+    IkeV.work = g_work;
+    IkeV.keymat.sk_d = old_sk_d;
+    IkeV.keymat.sk_d_len = 32u;
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 32u;
+    IkeV.keymat.ni = EX_NI;
+    IkeV.keymat.ni_len = 32u;
+    IkeV.keymat.nr = EX_NR;
+    IkeV.keymat.nr_len = 32u;
+    IkeV.keymat.spi_i = NEW_SPI_I;
+    IkeV.keymat.spi_r = NEW_SPI_R;
+    IkeV.keymat.lens = &lens;
+    IkeV.keymat.keys = &keys;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    uint8_t seed[96];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = X_K, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 32, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
+    uint8_t skeyseed[32];
+    HmacSha256.mac(g_work, old_sk_d, 32u, seed, sizeof(seed), skeyseed);
+    uint8_t s[80];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 32, .src = EX_NR, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 64, .src = NEW_SPI_I, .bytes = 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 72, .src = NEW_SPI_R, .bytes = 8u);
+    static uint8_t stream[EX_STREAM_LEN];
+    ex_prf_plus(skeyseed, sizeof(skeyseed), s, sizeof(s), stream, EX_STREAM_LEN);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, keys.sk_d, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, keys.sk_ei, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, keys.sk_er, 36);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, keys.sk_pi, 32);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, keys.sk_pr, 32);
+    // The new SK_d is not the old one.
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0);
+
+    // Sec 2.18 requires a new key exchange. The call stops a rekey without g^ir, or with a secret too long for
+    // Group 31.
+    IkeV.keymat.dh_secret = NULL;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 33u;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.keymat.dh_len = 32u;
+    IkeV.keymat.spi_r = NULL;
+    Ike.rekey_derive_keys(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// ---------------------------------------------------------------------------
+// Message fragmentation (RFC 7383)
+// ---------------------------------------------------------------------------
+
+// RFC 7383 sec 2.5: the Encrypted Fragment payload starts with the generic payload header. Then come Fragment Number
+// and Total Fragments as two 16-bit fields, then the IV, the ciphertext and the ICV. A parse of the body gives each
+// part back.
+void test_rfc7383_encrypted_fragment_payload_layout(void)
+{
+    static const uint8_t IV[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7};
+    static const uint8_t CT[5] = {0x11, 0x22, 0x33, 0x44, 0x55};
+    static const uint8_t ICV[16] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7,
+                                    0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF};
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.pl.next_payload = IKE_PL_IDI;
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.total = 3u;
+    IkeV.sk.iv = IV;
+    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.ct = CT;
+    IkeV.sk.ct_len = sizeof(CT);
+    IkeV.sk.icv = ICV;
+    IkeV.sk.icv_len = sizeof(ICV);
+    Ike.skf_build(ikev2_work);
+    const size_t want = 4u + 4u + 8u + 5u + 16u;
+    TEST_ASSERT_EQUAL_size_t(want, IkeV.n);
+    TEST_ASSERT_EQUAL_HEX8(IKE_PL_IDI, g_out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[2]);
+    TEST_ASSERT_EQUAL_HEX8(want, g_out[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[4]); // Fragment Number, 2
+    TEST_ASSERT_EQUAL_HEX8(0x02, g_out[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, g_out[6]); // Total Fragments, 3
+    TEST_ASSERT_EQUAL_HEX8(0x03, g_out[7]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(IV, g_out + 8, 8);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CT, g_out + 16, 5);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ICV, g_out + 21, 16);
+
+    IkeV.wire.msg = g_out + 4;
+    IkeV.wire.len = want - 4u;
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_EQUAL_UINT16(2u, IkeV.sk_ref.frag_num);
+    TEST_ASSERT_EQUAL_UINT16(3u, IkeV.sk_ref.total);
+    TEST_ASSERT_EQUAL_PTR(g_out + 8, IkeV.sk_ref.iv);
+    TEST_ASSERT_EQUAL_PTR(g_out + 16, IkeV.sk_ref.ct);
+    TEST_ASSERT_EQUAL_size_t(5u, IkeV.sk_ref.ct_len);
+    TEST_ASSERT_EQUAL_PTR(g_out + 21, IkeV.sk_ref.icv);
+}
+
+// RFC 7383 sec 2.5 and sec 2.6: both counters are 1 or more, and the Fragment Number is at most Total Fragments. A
+// build and a parse each refuse other values, and a body too short for the IV and the ICV.
+void test_rfc7383_fragment_counters_are_checked(void)
+{
+    static const uint8_t IV[8] = {0};
+    static const uint8_t ICV[16] = {0};
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.sk.iv = IV;
+    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.ct = NULL;
+    IkeV.sk.ct_len = 0u;
+    IkeV.sk.icv = ICV;
+    IkeV.sk.icv_len = sizeof(ICV);
+    static const uint16_t bad[3][2] = {{0u, 3u}, {1u, 0u}, {4u, 3u}};
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        IkeV.frag.frag_num = bad[i][0];
+        IkeV.frag.total = bad[i][1];
+        Ike.skf_build(ikev2_work);
+        TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+    }
+
+    uint8_t body[4u + 8u + 16u] = {0};
+    IkeV.wire.msg = body;
+    IkeV.wire.len = sizeof(body);
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        body[0] = (uint8_t)(bad[i][0] >> 8);
+        body[1] = (uint8_t)bad[i][0];
+        body[2] = (uint8_t)(bad[i][1] >> 8);
+        body[3] = (uint8_t)bad[i][1];
+        Ike.skf_parse(ikev2_work);
+        TEST_ASSERT_FALSE(IkeV.ok);
+    }
+    body[1] = 1u;
+    body[3] = 1u;
+    IkeV.wire.len = sizeof(body) - 1u;
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.wire.len = sizeof(body);
+    Ike.skf_parse(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+}
+
+// RFC 7383 sec 2.6: the receiver keeps the fragments in any order of arrival. When each one arrives, it merges them
+// in the order of their numbers. It stops a second copy of a fragment, and a fragment with another Total Fragments.
+void test_rfc7383_fragments_reassemble_in_number_order(void)
+{
+    static IkeFragReasm reasm;
+    static uint8_t pool[64];
+    IkeV.frag.reasm = &reasm;
+    IkeV.out.buf = pool;
+    IkeV.out.cap = sizeof(pool);
+    Ike.frag_reasm_init(ikev2_work);
+
+    static const char *const part[3] = {"one-", "two-", "three"};
+    static const size_t part_len[3] = {4u, 4u, 5u};
+    static const uint16_t order[3] = {3u, 1u, 2u};
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        const uint16_t num = order[i];
+        IkeV.frag.frag_num = num;
+        IkeV.frag.total = 3u;
+        IkeV.frag.chunk = (const uint8_t *)part[num - 1u];
+        IkeV.frag.chunk_len = part_len[num - 1u];
+        Ike.frag_reasm_complete(ikev2_work);
+        TEST_ASSERT_FALSE(IkeV.ok);
+        Ike.frag_reasm_add(ikev2_work);
+        TEST_ASSERT_TRUE(IkeV.ok);
+        if (i == 0u)
+        {
+            // The receiver stops a copy of fragment 3, and a fragment that names 4 as the total.
+            Ike.frag_reasm_add(ikev2_work);
+            TEST_ASSERT_FALSE(IkeV.ok);
+            IkeV.frag.frag_num = 1u;
+            IkeV.frag.total = 4u;
+            Ike.frag_reasm_add(ikev2_work);
+            TEST_ASSERT_FALSE(IkeV.ok);
+        }
+    }
+    Ike.frag_reasm_complete(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    uint8_t whole[32];
+    IkeV.out.buf = whole;
+    IkeV.out.cap = sizeof(whole);
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(13u, IkeV.n);
+    TEST_ASSERT_EQUAL_MEMORY("one-two-three", whole, 13u);
+
+    // A buffer too short for the whole message gets nothing.
+    IkeV.out.cap = 12u;
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+}
+
+// A reassembly that is not whole gives nothing. The receiver stops a fragment past PROTOCORE_IKE_FRAG_MAX, and a
+// fragment past the room of the pool.
+void test_rfc7383_reassembly_refuses_what_it_cannot_hold(void)
+{
+    static IkeFragReasm reasm;
+    static uint8_t pool[8];
+    IkeV.frag.reasm = &reasm;
+    IkeV.out.buf = pool;
+    IkeV.out.cap = sizeof(pool);
+    Ike.frag_reasm_init(ikev2_work);
+
+    IkeV.frag.frag_num = 1u;
+    IkeV.frag.total = (uint16_t)(PROTOCORE_IKE_FRAG_MAX + 1u);
+    IkeV.frag.chunk = (const uint8_t *)"abc";
+    IkeV.frag.chunk_len = 3u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    IkeV.frag.total = 2u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    uint8_t whole[16];
+    IkeV.out.buf = whole;
+    IkeV.out.cap = sizeof(whole);
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.chunk = (const uint8_t *)"0123456";
+    IkeV.frag.chunk_len = 7u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// ---------------------------------------------------------------------------
+// Signature AUTH (RFC 7296 sec 2.15, sec 3.8) against signatures that OpenSSL made
+// ---------------------------------------------------------------------------
+
+// The inputs of SignedOctets = RealMessage | Nonce | prf(SK_p, RestOfIDPayload), an RSA-2048 key and a P-256 key, and
+// the signature of each key over those octets. `openssl dgst -sha256 -sign` made both signatures, the RSA one in the
+// PKCS #1 v1.5 form of Auth Method 1, and the P-256 one as r | s.
+static const uint8_t SIG_REAL[44] = {0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A,
+                                     0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45,
+                                     0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50,
+                                     0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B};
+static const uint8_t SIG_NONCE[32] = {0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A,
+                                      0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5,
+                                      0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF};
+static const uint8_t SIG_SK_P[32] = {0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A,
+                                     0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65,
+                                     0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F};
+static const uint8_t SIG_ID_BODY[18] = {0x02, 0x00, 0x00, 0x00, 0x73, 0x69, 0x67, 0x6E, 0x65,
+                                        0x72, 0x2E, 0x65, 0x78, 0x61, 0x6D, 0x70, 0x6C, 0x65};
+static const uint8_t SIG_RSA_N[256] = {
+    0xB9, 0xED, 0xC7, 0xDF, 0x8C, 0x85, 0x4C, 0x19, 0xF7, 0x23, 0xEF, 0xF8, 0xCC, 0x01, 0x96, 0xF0, 0x60, 0xF8, 0x52,
+    0xAA, 0xD1, 0x2E, 0x58, 0xE7, 0xE6, 0x6B, 0xB3, 0xDD, 0x7B, 0x4E, 0xAE, 0x0A, 0x24, 0x4B, 0x77, 0x58, 0x8B, 0x8A,
+    0xE5, 0x58, 0x51, 0xC9, 0x9D, 0xF2, 0xC1, 0xDE, 0x1D, 0x1F, 0x37, 0x72, 0x18, 0x93, 0x76, 0xC3, 0xBD, 0xAD, 0xAE,
+    0xDD, 0xA9, 0x65, 0xC4, 0xBD, 0x55, 0xA0, 0x1F, 0x47, 0x8F, 0x0E, 0xE0, 0x28, 0x91, 0x33, 0xFB, 0x1D, 0x5D, 0x0E,
+    0xED, 0x36, 0x79, 0x79, 0x8B, 0xA6, 0xEA, 0xAB, 0x12, 0x5B, 0x49, 0x60, 0x75, 0x76, 0x15, 0xBA, 0x0C, 0x01, 0x5E,
+    0xC2, 0x23, 0xD7, 0xF6, 0x8E, 0x04, 0xD5, 0x0F, 0xB3, 0x20, 0x56, 0x4E, 0x36, 0x96, 0x32, 0x03, 0x3E, 0x31, 0x66,
+    0x15, 0xCF, 0x54, 0x17, 0x2F, 0xC7, 0x97, 0x59, 0xE8, 0x86, 0xB2, 0x5C, 0xB8, 0xC0, 0x5A, 0x05, 0xF7, 0x46, 0x85,
+    0x68, 0x01, 0x5C, 0xB3, 0x4C, 0x68, 0xE9, 0x44, 0xC4, 0xF1, 0x22, 0xFE, 0xA2, 0x0B, 0xBD, 0x59, 0x7D, 0x5B, 0x9C,
+    0x5B, 0xFD, 0xB2, 0x09, 0x54, 0x7B, 0xE1, 0x09, 0x8C, 0xF1, 0x06, 0x01, 0x73, 0x20, 0x11, 0xBA, 0x70, 0x1D, 0xC5,
+    0xC4, 0x29, 0x57, 0x46, 0xD9, 0x85, 0x54, 0xAC, 0xD5, 0x67, 0x92, 0x51, 0xF4, 0x1C, 0x74, 0xDA, 0x8D, 0x84, 0xE6,
+    0xCC, 0x4C, 0x0D, 0xE4, 0x3F, 0x8E, 0x6A, 0x88, 0x67, 0x70, 0x54, 0x65, 0xB5, 0x34, 0x6A, 0xC2, 0xF6, 0x76, 0x93,
+    0x4B, 0x9F, 0x8B, 0x62, 0x80, 0x27, 0xCE, 0x21, 0x89, 0x04, 0x45, 0xD9, 0x5C, 0xFD, 0x45, 0xD5, 0x65, 0x17, 0x5E,
+    0x2F, 0x31, 0x63, 0x10, 0xFC, 0x82, 0xE5, 0x60, 0xE8, 0xF5, 0xC8, 0x7D, 0x5E, 0xFD, 0x5C, 0x01, 0xC5, 0x1F, 0x01,
+    0xF7, 0x75, 0x1F, 0x00, 0xF0, 0x5E, 0x3E, 0xFE, 0x0D};
+static const uint8_t SIG_RSA_E[4] = {0x00, 0x01, 0x00, 0x01};
+static const uint8_t SIG_RSA[256] = {
+    0x2A, 0x9F, 0x7D, 0x75, 0x8E, 0x76, 0x24, 0x78, 0x7B, 0x36, 0xFB, 0xF1, 0xE7, 0xB5, 0x6E, 0x23, 0x80, 0x45, 0x2F,
+    0x6D, 0x8D, 0x0B, 0x35, 0x78, 0x99, 0x93, 0xD8, 0x48, 0x03, 0x94, 0x64, 0xB7, 0xB4, 0x21, 0x6A, 0x44, 0xD3, 0x98,
+    0xE5, 0xF1, 0x8F, 0xC3, 0x11, 0x85, 0x00, 0xCA, 0x0A, 0x2F, 0x49, 0xAD, 0x33, 0xE5, 0xF9, 0x52, 0x19, 0x40, 0x1B,
+    0xE8, 0xFF, 0x80, 0x3E, 0xFF, 0xF6, 0x07, 0x57, 0xAD, 0xDE, 0xB3, 0x3E, 0xF7, 0x37, 0xB7, 0x2A, 0x91, 0x1E, 0x86,
+    0xF3, 0x67, 0x66, 0x77, 0x03, 0x9E, 0xFA, 0x8F, 0x7F, 0x11, 0x3D, 0xEA, 0xC8, 0xD9, 0x64, 0x4E, 0x1B, 0x74, 0xC8,
+    0x46, 0xA6, 0xEF, 0x63, 0x31, 0xFD, 0x35, 0x54, 0x91, 0xC6, 0xDD, 0x8D, 0x85, 0xEB, 0xD5, 0x9D, 0x77, 0x99, 0x46,
+    0xE2, 0x5E, 0x3B, 0xF6, 0xE6, 0xDB, 0xFC, 0xEE, 0xE4, 0x0E, 0x18, 0xDE, 0x9E, 0x21, 0xA7, 0x47, 0x63, 0x8E, 0x89,
+    0xFF, 0x77, 0x0B, 0x2D, 0x18, 0x38, 0x4A, 0x0B, 0xE1, 0x2E, 0xD6, 0xD1, 0x93, 0x28, 0x4F, 0xE2, 0xF8, 0x28, 0x4A,
+    0x21, 0x6B, 0xD4, 0x67, 0x21, 0x1E, 0x6D, 0xF6, 0x2C, 0x11, 0xEF, 0x8B, 0x00, 0xC9, 0x4E, 0xE6, 0x15, 0x6A, 0x7D,
+    0x1B, 0x4B, 0x87, 0xC3, 0xE9, 0x8A, 0xB9, 0x6D, 0x24, 0x2C, 0x35, 0x8C, 0x2B, 0xFD, 0x45, 0xED, 0xBC, 0x08, 0x5B,
+    0x1C, 0x7C, 0x2D, 0xA6, 0xAF, 0xEB, 0xCD, 0xCC, 0xEC, 0x4E, 0xA2, 0x27, 0x01, 0xCF, 0xAE, 0x94, 0x15, 0x27, 0x61,
+    0xFB, 0x1D, 0x26, 0x9B, 0xBE, 0xD9, 0x91, 0x76, 0xFB, 0x52, 0x5C, 0xF2, 0x92, 0x9A, 0xA8, 0x7C, 0x5B, 0x0A, 0x39,
+    0x40, 0x03, 0x06, 0xFD, 0xEA, 0x11, 0xF6, 0xDB, 0x70, 0x91, 0x8B, 0x23, 0x14, 0x87, 0x3B, 0x70, 0xD6, 0x86, 0x8B,
+    0x45, 0x65, 0x49, 0x2F, 0x93, 0xD8, 0xE1, 0x5C, 0x41};
+static const uint8_t SIG_P256_PRIV[32] = {0x9E, 0x41, 0x60, 0x75, 0xF8, 0x42, 0xA3, 0x10, 0x91, 0x84, 0xDF,
+                                          0x90, 0x58, 0x0F, 0xE4, 0x1F, 0xF7, 0xF3, 0x40, 0xD4, 0x61, 0x2B,
+                                          0xCC, 0x20, 0x9E, 0x61, 0x01, 0x96, 0x1F, 0x2B, 0xA2, 0x4E};
+static const uint8_t SIG_P256_PUB[65] = {0x04, 0x1A, 0x58, 0xE0, 0x68, 0x45, 0xF5, 0x8A, 0xA4, 0x90, 0x03, 0xB1, 0xA4,
+                                         0xC2, 0x2E, 0x7A, 0x7A, 0x96, 0x92, 0x5F, 0x92, 0x58, 0x53, 0x9C, 0x35, 0x4C,
+                                         0x7E, 0xE5, 0x7A, 0x9E, 0x06, 0x5B, 0x60, 0x15, 0x5B, 0x84, 0x90, 0x40, 0xFF,
+                                         0x09, 0x43, 0xA5, 0x71, 0x39, 0x20, 0xA3, 0x1F, 0x9C, 0x70, 0x8F, 0xC8, 0x01,
+                                         0xAA, 0x7B, 0xD3, 0x51, 0xC4, 0xCE, 0x21, 0x1C, 0xB7, 0x58, 0x6D, 0xCB, 0x78};
+static const uint8_t SIG_P256[64] = {0xA7, 0x08, 0x5D, 0x40, 0x66, 0x61, 0x61, 0xE6, 0x2E, 0xBD, 0xCF, 0x22, 0x94,
+                                     0xB7, 0xA5, 0x3B, 0xE4, 0x64, 0x14, 0x69, 0x90, 0x2E, 0x76, 0x21, 0xE9, 0x11,
+                                     0x1D, 0xF7, 0x3C, 0x76, 0xB0, 0x7C, 0x43, 0xF3, 0x3A, 0xEF, 0xB5, 0x5D, 0xB5,
+                                     0x11, 0x00, 0x85, 0xF2, 0x44, 0x0D, 0x5B, 0x48, 0xCE, 0x3C, 0xBD, 0xD1, 0x89,
+                                     0x4F, 0xAA, 0xBB, 0xDD, 0x20, 0x35, 0x0A, 0xDE, 0xF4, 0xD1, 0xE0, 0x72};
+
+static uint8_t sig_scratch[sizeof(SIG_REAL) + sizeof(SIG_NONCE) + PROTOCORE_IKE_AUTH_LEN];
+
+// The operands of SignedOctets, with the signature @p sig of @p sig_len octets to judge.
+static void sig_inputs(const uint8_t *sig, size_t sig_len)
+{
+    IkeV.work = g_work;
+    IkeV.auth.real_msg = SIG_REAL;
+    IkeV.auth.real_len = sizeof(SIG_REAL);
+    IkeV.auth.peer_nonce = SIG_NONCE;
+    IkeV.auth.peer_nonce_len = sizeof(SIG_NONCE);
+    IkeV.auth.sk_p = SIG_SK_P;
+    IkeV.auth.sk_p_len = sizeof(SIG_SK_P);
+    IkeV.id.id_body = SIG_ID_BODY;
+    IkeV.id.id_body_len = sizeof(SIG_ID_BODY);
+    IkeV.auth.scratch = sig_scratch;
+    IkeV.auth.scratch_cap = sizeof(sig_scratch);
+    IkeV.auth.sig = sig;
+    IkeV.auth.sig_len = sig_len;
+}
+
+// RFC 7296 sec 3.8, Auth Method 1: an RSASSA-PKCS1-v1_5 signature with SHA-256 over SignedOctets. The signature of
+// OpenSSL verifies. A changed bit in the signature or in the nonce does not.
+void test_rfc7296_rsa_auth_verifies_an_openssl_signature(void)
+{
+    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    IkeV.auth.rsa_n = SIG_RSA_N;
+    IkeV.auth.rsa_e = SIG_RSA_E;
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    static uint8_t bad[sizeof(SIG_RSA)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_RSA, .bytes = sizeof(bad));
+    bad[100] = (uint8_t)(bad[100] ^ 0x01u);
+    sig_inputs(bad, sizeof(bad));
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    static const uint8_t other_nonce[sizeof(SIG_NONCE)] = {0x91};
+    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    IkeV.auth.peer_nonce = other_nonce;
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    // No key, no signature, and a scratch region too short for SignedOctets are each refused.
+    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    IkeV.auth.rsa_n = NULL;
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.auth.rsa_n = SIG_RSA_N;
+    IkeV.auth.sig = NULL;
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    IkeV.auth.scratch_cap = sizeof(sig_scratch) - 1u;
+    Ike.auth_verify_rsa_sha256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// RFC 7427 sec 3 with ECDSA P-256 and SHA-256: the signature of OpenSSL over SignedOctets verifies, and a changed bit
+// in it does not.
+void test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature(void)
+{
+    sig_inputs(SIG_P256, sizeof(SIG_P256));
+    IkeV.auth.pub = SIG_P256_PUB;
+    Ike.auth_verify_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    static uint8_t bad[sizeof(SIG_P256)];
+    for (size_t at = 0u; at < sizeof(bad); at += 63u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_P256, .bytes = sizeof(bad));
+        bad[at] = (uint8_t)(bad[at] ^ 0x01u);
+        sig_inputs(bad, sizeof(bad));
+        IkeV.auth.pub = SIG_P256_PUB;
+        Ike.auth_verify_ecdsa_p256(ikev2_work);
+        TEST_ASSERT_FALSE(IkeV.ok);
+    }
+
+    sig_inputs(SIG_P256, sizeof(SIG_P256));
+    IkeV.auth.pub = NULL;
+    Ike.auth_verify_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// A signature that this module makes with the P-256 key verifies under the public key that OpenSSL gave for it, and
+// not over other octets.
+void test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies(void)
+{
+    uint8_t sig[PROTOCORE_IKE_ECDSA_P256_SIG_LEN];
+    sig_inputs(NULL, 0u);
+    IkeV.auth.priv = SIG_P256_PRIV;
+    IkeV.out.buf = sig;
+    IkeV.out.cap = sizeof(sig);
+    Ike.auth_sign_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    sig_inputs(sig, sizeof(sig));
+    IkeV.auth.pub = SIG_P256_PUB;
+    Ike.auth_verify_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+
+    static const uint8_t other_sk_p[sizeof(SIG_SK_P)] = {0x51};
+    IkeV.auth.sk_p = other_sk_p;
+    Ike.auth_verify_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    // The call stops a signature buffer shorter than r | s, and a call with no private key.
+    sig_inputs(NULL, 0u);
+    IkeV.auth.priv = SIG_P256_PRIV;
+    IkeV.out.buf = sig;
+    IkeV.out.cap = sizeof(sig) - 1u;
+    Ike.auth_sign_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.cap = sizeof(sig);
+    IkeV.auth.priv = NULL;
+    Ike.auth_sign_ecdsa_p256(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// RFC 7296 sec 3.6: the Certificate payload is the generic header, the Cert Encoding octet, then the Certificate Data.
+// Encoding 4 is an X.509 Certificate - Signature.
+void test_rfc7296_certificate_payload_layout(void)
+{
+    static const uint8_t DER[6] = {0x30, 0x04, 0x02, 0x02, 0x01, 0x00};
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.pl.next_payload = IKE_PL_AUTH;
+    IkeV.pl.data = DER;
+    IkeV.pl.data_len = sizeof(DER);
+    IkeV.id.cert_encoding = 4u;
+    Ike.cert_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(4u + 1u + 6u, IkeV.n);
+    TEST_ASSERT_EQUAL_HEX8(IKE_PL_AUTH, g_out[0]);
+    TEST_ASSERT_EQUAL_HEX8(11u, g_out[3]);
+    TEST_ASSERT_EQUAL_HEX8(4u, g_out[4]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DER, g_out + 5, 6);
+
+    IkeV.out.cap = 10u;
+    Ike.cert_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.pl.data = NULL;
+    Ike.cert_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+}
+
+// Run IKE_SA_INIT and IKE_AUTH to the end on both sides. Both ends then hold the IKE SA.
+static void ex_establish(void)
+{
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
+}
+
+// Build a message of the exchange @p exchange over the SA @p sa, with Message ID @p msg_id and the inner chain
+// @p inner. The result is the length of the message in @p out, or 0.
+static size_t ex_sk_build(IkeSa *sa, IkeExchange exchange, embed_bool is_response, uint32_t msg_id,
+                          IkePayloadType first, const uint8_t *inner, size_t inner_len, const uint8_t *iv, uint8_t *out,
+                          size_t cap)
+{
+    ex_common();
+    IkeV.sess.sa = sa;
+    IkeV.msg.is_response = is_response;
+    IkeV.msg.message_id = msg_id;
+    IkeV.msg.first_inner_type = first;
+    IkeV.msg.inner = inner;
+    IkeV.msg.inner_len = inner_len;
+    IkeV.sk.iv = iv;
+    IkeV.out.buf = out;
+    IkeV.out.cap = cap;
+    if (exchange == IKE_CREATE_CHILD_SA)
+    {
+        Ike.create_child_sa_build(ikev2_work);
+    }
+    else
+    {
+        Ike.informational_build(ikev2_work);
+    }
+    return IkeV.n;
+}
+
+// Verify and decrypt the @p len octets of @p msg in place, under the SA @p sa. The result is the outcome of the open.
+static embed_bool ex_sk_open(IkeSa *sa, uint8_t *msg, size_t len)
+{
+    ex_common();
+    IkeV.sess.sa = sa;
+    IkeV.sk.msg = msg;
+    IkeV.sk.msg_len = len;
+    Ike.informational_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 7296 sec 1.4: an INFORMATIONAL request with an empty Encrypted payload is a liveness check, and the answer is
+// an empty response. Sec 3.1: Exchange Type 37. The original initiator sets the I flag, and a response sets the R
+// flag. Sec 2.14: each end sends under its own key and reads under the key of the peer.
+void test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways(void)
+{
+    ex_establish();
+    static uint8_t req[PROTOCORE_IKE_MSG_MAX];
+    const size_t rn =
+        ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONE, NULL, 0u, EX_IV_I, req, sizeof(req));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
+    TEST_ASSERT_EQUAL_HEX8(37, req[18]);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_INITIATOR, req[19]);
+    TEST_ASSERT_EQUAL_HEX8(2, req[23]);
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_resp.sa, req, rn));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+
+    static uint8_t resp[PROTOCORE_IKE_MSG_MAX];
+    const size_t sn =
+        ex_sk_build(&ex_resp.sa, IKE_INFORMATIONAL, EMBED_TRUE, 2u, IKE_PL_NONE, NULL, 0u, EX_IV_R, resp, sizeof(resp));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, sn);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_RESPONSE, resp[19]);
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_init.sa, resp, sn));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+}
+
+// RFC 7296 sec 1.3: a CREATE_CHILD_SA request carries its payloads inside the Encrypted payload, as Exchange Type 36.
+// The peer decrypts the chain with each octet the same. Sec 2.14: a message that the sender decrypts under its own
+// egress key fails. RFC 5282 sec 5.1: a changed octet fails the tag. With no SA, the build gives 0 and the open fails.
+void test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed(void)
+{
+    ex_establish();
+    // A Nonce payload: Next Payload 0, critical 0, Payload Length 4 + 16, and its Nonce Data.
+    static const uint8_t NONCE_PL[20] = {0,    0,    0,    20,   0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5,
+                                         0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF};
+    static uint8_t req[PROTOCORE_IKE_MSG_MAX];
+    const size_t rn = ex_sk_build(&ex_init.sa, IKE_CREATE_CHILD_SA, EMBED_FALSE, 3u, IKE_PL_NONCE, NONCE_PL,
+                                  sizeof(NONCE_PL), EX_IV_I, req, sizeof(req));
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
+    TEST_ASSERT_EQUAL_HEX8(36, req[18]);
+    TEST_ASSERT_EQUAL_HEX8(3, req[23]);
+    static uint8_t copy[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = req, .bytes = rn);
+    TEST_ASSERT_FALSE(ex_sk_open(&ex_init.sa, copy, rn));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = req, .bytes = rn);
+    copy[rn - 1u] ^= 0x01u;
+    TEST_ASSERT_FALSE(ex_sk_open(&ex_resp.sa, copy, rn));
+    TEST_ASSERT_TRUE(ex_sk_open(&ex_resp.sa, req, rn));
+    TEST_ASSERT_EQUAL_INT(IKE_PL_NONCE, IkeV.opened.first_inner_type);
+    TEST_ASSERT_EQUAL_size_t(sizeof(NONCE_PL), IkeV.opened.inner_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NONCE_PL, IkeV.opened.inner, sizeof(NONCE_PL));
+
+    TEST_ASSERT_EQUAL_size_t(
+        0u, ex_sk_build(NULL, IKE_CREATE_CHILD_SA, EMBED_FALSE, 4u, IKE_PL_NONE, NULL, 0u, EX_IV_I, req, sizeof(req)));
+    TEST_ASSERT_EQUAL_size_t(0u, ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 4u, IKE_PL_NONE, NULL, 0u,
+                                             NULL, req, sizeof(req)));
+    TEST_ASSERT_FALSE(ex_sk_open(NULL, req, rn));
+}
+
+// NIST CAVP gcmEncryptExtIV256.rsp, [Keylen=256][IVlen=96][PTlen=128][AADlen=160], Count = 0. RFC 5282 sec 4: the
+// nonce is the 4-octet salt, then the 8-octet IV. Thus the 96-bit IV of the vector splits in two.
+static const uint8_t GCM_KEY[32] = {0x83, 0x68, 0x8d, 0xeb, 0x4a, 0xf8, 0x00, 0x7f, 0x9b, 0x71, 0x3b,
+                                    0x47, 0xcf, 0xa6, 0xc7, 0x3e, 0x35, 0xea, 0x7a, 0x3a, 0xa4, 0xec,
+                                    0xdb, 0x41, 0x4d, 0xde, 0xd0, 0x3b, 0xf7, 0xa0, 0xfd, 0x3a};
+static const uint8_t GCM_SALT[4] = {0x0b, 0x45, 0x97, 0x24};
+static const uint8_t GCM_IV[8] = {0x90, 0x4e, 0x01, 0x0a, 0x46, 0x90, 0x1c, 0xf3};
+static const uint8_t GCM_PT[16] = {0x33, 0xd8, 0x93, 0xa2, 0x11, 0x4c, 0xe0, 0x6f,
+                                   0xc1, 0x5d, 0x55, 0xe4, 0x54, 0xcf, 0x90, 0xc3};
+static const uint8_t GCM_AAD[20] = {0x79, 0x4a, 0x14, 0xcc, 0xd1, 0x78, 0xc8, 0xeb, 0xfd, 0x13,
+                                    0x79, 0xdc, 0x70, 0x4c, 0x5e, 0x20, 0x8f, 0x9d, 0x84, 0x24};
+// The Ciphertext field of RFC 5282 sec 3.2: the ciphertext, then the 16-octet tag.
+static const uint8_t GCM_CT_TAG[32] = {0xcc, 0x66, 0xbe, 0xe4, 0x23, 0xe3, 0xfc, 0xd4, 0xc0, 0x86, 0x57,
+                                       0x15, 0xe9, 0x58, 0x66, 0x96, 0x0f, 0xb2, 0x91, 0xbd, 0x3d, 0xba,
+                                       0x94, 0xa1, 0xdf, 0xd8, 0xb2, 0x86, 0xcf, 0xb9, 0x7a, 0xc5};
+
+// Seal the plaintext of the vector into @p out under @p key. The result is the outcome of the seal.
+static embed_bool gcm_seal(const uint8_t *key, uint8_t *out)
+{
+    IkeV.sk.key = key;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.sk.aad = GCM_AAD;
+    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.pt = GCM_PT;
+    IkeV.sk.pt_len = sizeof(GCM_PT);
+    IkeV.out.buf = out;
+    Ike.sk_aead_seal(ikev2_work);
+    return IkeV.ok;
+}
+
+// Open the 16 octets of ciphertext in @p ct_tag, with the tag after them, into @p out. The result is the outcome.
+static embed_bool gcm_open(const uint8_t *ct_tag, uint8_t *out)
+{
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.sk.aad = GCM_AAD;
+    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.ct = ct_tag;
+    IkeV.sk.ct_len = sizeof(GCM_PT);
+    IkeV.sk.icv = ct_tag + sizeof(GCM_PT);
+    IkeV.out.buf = out;
+    Ike.sk_aead_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 5282 sec 3.2 and sec 4: the seal writes the ciphertext and the tag of the NIST vector, and the open gives back
+// the plaintext. A changed octet of the tag fails the open. A seal with no key fails.
+void test_rfc5282_seal_and_open_give_the_nist_vector(void)
+{
+    uint8_t out[sizeof(GCM_CT_TAG)];
+    TEST_ASSERT_TRUE(gcm_seal(GCM_KEY, out));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_CT_TAG, out, sizeof(GCM_CT_TAG));
+    uint8_t pt[sizeof(GCM_PT)];
+    TEST_ASSERT_TRUE(gcm_open(GCM_CT_TAG, pt));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_PT, pt, sizeof(GCM_PT));
+    uint8_t bad[sizeof(GCM_CT_TAG)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = GCM_CT_TAG, .bytes = sizeof(bad));
+    bad[sizeof(bad) - 1u] ^= 0x80u;
+    TEST_ASSERT_FALSE(gcm_open(bad, pt));
+    TEST_ASSERT_FALSE(gcm_seal(NULL, out));
+}
+
+// The places of an Encrypted payload in a message that holds only it (RFC 7296 sec 3.14). Its header comes after the
+// IKE header, then the IV, then the ciphertext.
+#define SK_HDR_AT PROTOCORE_IKE_HDR_LEN
+#define SK_IV_AT (SK_HDR_AT + PROTOCORE_IKE_PAYLOAD_HDR_LEN)
+#define SK_CT_AT (SK_IV_AT + PROTOCORE_IKE_GCM_IV_LEN)
+
+static uint8_t g_sk_copy[PROTOCORE_IKE_MSG_MAX];
+
+// Open a copy of the @p len octets of @p msg under the key of the vector. The result is the outcome of the open.
+static embed_bool sk_open_copy(const uint8_t *msg, size_t len)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sk_copy, .src = msg, .bytes = len);
+    IkeV.sk.msg = g_sk_copy;
+    IkeV.sk.msg_len = len;
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    Ike.auth_msg_open(ikev2_work);
+    return IkeV.ok;
+}
+
+// RFC 7296 sec 3.14: the open takes a message whose body is one Encrypted payload. It refuses a cut header, a body of
+// another type, and a Length past the octets. It refuses an Encrypted payload too short for its IV, a Pad Length and
+// its ICV, or one that ends past the message. A Pad Length past the plaintext fails too.
+void test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload(void)
+{
+    static uint8_t msg[PROTOCORE_IKE_MSG_MAX];
+    ex_common();
+    IkeV.msg.init_spi = SPI_I;
+    IkeV.msg.resp_spi = EX_SPI_R;
+    IkeV.msg.message_id = 1u;
+    IkeV.msg.is_response = EMBED_FALSE;
+    IkeV.msg.first_inner_type = IKE_PL_NONE;
+    IkeV.msg.inner = NULL;
+    IkeV.msg.inner_len = 0u;
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = GCM_IV;
+    IkeV.out.buf = msg;
+    IkeV.out.cap = sizeof(msg);
+    Ike.auth_msg_build(ikev2_work);
+    const size_t n = IkeV.n;
+    TEST_ASSERT_EQUAL_size_t(SK_CT_AT + 1u + PROTOCORE_IKE_AEAD_ICV_LEN, n);
+    TEST_ASSERT_TRUE(sk_open_copy(msg, n));
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.opened.inner_len);
+
+    IkeV.sk.msg = NULL;
+    Ike.auth_msg_open(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    TEST_ASSERT_FALSE(sk_open_copy(msg, PROTOCORE_IKE_HDR_LEN - 1u));
+    TEST_ASSERT_FALSE(sk_open_copy(msg, n - 1u));
+
+    static uint8_t bad[PROTOCORE_IKE_MSG_MAX];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[16] = IKE_PL_NONCE;
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[27] = (uint8_t)(SK_CT_AT - 4u); // a Length that ends inside the IV
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[SK_HDR_AT + 3] =
+        (uint8_t)(PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN + PROTOCORE_IKE_AEAD_ICV_LEN);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    bad[SK_HDR_AT + 3] = (uint8_t)(n - SK_HDR_AT + 1u);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+
+    // Seal a plaintext of one octet, a Pad Length of 5, under a good tag. Five octets of Padding do not fit before it.
+    static const uint8_t PAD_FIVE[1] = {5u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = msg, .bytes = n);
+    IkeV.sk.key = GCM_KEY;
+    IkeV.sk.salt = GCM_SALT;
+    IkeV.sk.iv = bad + SK_IV_AT;
+    IkeV.sk.aad = bad;
+    IkeV.sk.aad_len = SK_IV_AT;
+    IkeV.sk.pt = PAD_FIVE;
+    IkeV.sk.pt_len = sizeof(PAD_FIVE);
+    IkeV.out.buf = bad + SK_CT_AT;
+    Ike.sk_aead_seal(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_FALSE(sk_open_copy(bad, n));
+}
+
+// The largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The AEAD context is a borrow of the secure pool. With no room for it, the seal and the open fail closed. A message
+// build gives no message, and the inner payloads do not stay in the clear in its buffer.
+void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
+{
+    ex_establish();
+    uint8_t out[sizeof(GCM_CT_TAG)];
+    uint8_t pt[sizeof(GCM_PT)];
+    static uint8_t msg[PROTOCORE_IKE_MSG_MAX];
+    static const uint8_t NONCE_PL[8] = {0, 0, 0, 8, 0x5A, 0x5A, 0x5A, 0x5A};
+    const size_t room = secure_room();
+    TEST_ASSERT_TRUE(room >= PROTOCORE_AESGCM_BORROW);
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(room, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const embed_bool sealed = gcm_seal(GCM_KEY, out);
+    const embed_bool opened = gcm_open(GCM_CT_TAG, pt);
+    const size_t built = ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONCE, NONCE_PL,
+                                     sizeof(NONCE_PL), EX_IV_I, msg, sizeof(msg));
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+    TEST_ASSERT_FALSE(sealed);
+    TEST_ASSERT_FALSE(opened);
+    TEST_ASSERT_EQUAL_size_t(0u, built);
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(msg),
+                                     EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = sizeof(msg), .val = 0),
+                                     "the inner payloads stayed in the buffer of a failed build");
 }

@@ -5,17 +5,15 @@
  * @file base64.c
  * @brief Base64 encoder/decoder implementation.
  *
- * **Encode** is a single portable software codec (RFC 4648) on every target: it is byte-identical to
- * mbedTLS's but ~20x faster on the ESP32-S3 (docs/FEATURE_PERFORMANCE.md section 2), and it only ever
- * encodes public data here (the SHA-1 in the WebSocket accept). Thus a data-dependent table lookup is fine.
+ * **Encode** is a single portable software codec (RFC 4648) on every target. It only encodes public data
+ * here (the SHA-1 in the WebSocket accept). Thus a data-dependent table lookup is fine.
  *
- * **Decode** is one portable **constant-time** codec on every target (no mbedTLS delegation, no separate
- * native path). It is the only base64 path that touches a secret - the Basic-auth credential (RFC 7617) and
- * the JWT / JWS segments (RFC 7515, via base64url) - so the character -> value mapping is evaluated with
- * branchless arithmetic range masks: no data-dependent branch and no data-indexed table. Thus neither the
- * timing nor the cache footprint depends on the secret bytes. Padding / length handling may branch (the
- * plaintext length mod 3 is public, not a secret). This both removes the mbedTLS base64 dependency and
- * closes the timing gap on the base64url (JWT) path, which was previously a plain branchy software decoder.
+ * **Decode** is one portable **constant-time** codec on every target, base64 and base64url alike. It is the
+ * only base64 path that touches a secret - the Basic-auth credential (RFC 7617) and the JWT / JWS segments
+ * (RFC 7515, via base64url) - so the character -> value mapping is evaluated with branchless arithmetic range
+ * masks: no data-dependent branch and no data-indexed table. Thus neither the timing nor the cache footprint
+ * depends on the secret bytes. Padding / length handling may branch (the plaintext length mod 3 is public, not
+ * a secret).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -86,7 +84,7 @@ void protocore_base64_encode(const uint8_t *work)
 // character -> value mapping must not leak the bytes through a data-dependent branch or a data-indexed
 // table lookup (either makes the timing / cache footprint depend on the secret). Every alphabet range is
 // evaluated with branchless arithmetic masks. Thus a given input length always costs the same regardless of
-// the byte values. One portable codec on every target (no mbedTLS delegation, no separate native path).
+// the byte values. One portable codec on every target.
 // Padding / length handling may branch: the plaintext length mod 3 is public (visible on the wire), not a
 // secret byte value. Verified byte-exact vs RFC 4648 vectors + the reference decoder over a random corpus;
 // timing-invariance measured on the ESP32-S3 (CCOUNT does not vary with the input bytes).

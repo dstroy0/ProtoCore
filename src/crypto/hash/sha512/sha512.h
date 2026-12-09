@@ -10,12 +10,16 @@ EMBED_BEGIN_DECLS
 
 /**
  * @file sha512.h
- * @brief SHA-512 (FIPS 180-4) - streaming and one-shot digest.
+ * @brief SHA-512, SHA-512/224 and SHA-512/256 (FIPS 180-4) - streaming and one-shot digest.
  *
  * The shared SHA-512 primitive for the whole library (SSH Ed25519 / kex hashing, PQC, SMB 3.1.1
  * preauth integrity). The entries below are one surface over both arms: a part with a hashing
  * peripheral compresses on it, a part without runs the FIPS 180-4 rounds. Mirrors the sha256
  * structure.
+ *
+ * SHA-512/224 and SHA-512/256 have their own seeds and a digest of 28 or 32 bytes. They use the same rounds, borrow
+ * and update. Thus each starts with its own init entry, takes data through @ref Sha512Ns::update, and ends with its
+ * own final entry.
  *
  * @ref Sha512Ns::final leaves the running digest where it was: the padded blocks compress into a copy
  * of the state. Thus the hash keeps taking data afterwards. That is what lets SSH read the exchange
@@ -33,6 +37,12 @@ EMBED_BEGIN_DECLS
 /** @brief SHA-512 digest length in bytes. */
 #define PROTOCORE_SHA512_DIGEST_LEN 64
 
+/** @brief SHA-512/224 digest length in bytes. */
+#define PROTOCORE_SHA512_224_DIGEST_LEN 28
+
+/** @brief SHA-512/256 digest length in bytes. */
+#define PROTOCORE_SHA512_256_DIGEST_LEN 32
+
 /** @brief SHA-512 block size in bytes. */
 #define PROTOCORE_SHA512_BLOCK_LEN 128
 
@@ -43,8 +53,15 @@ typedef struct
     embed_bool (*update)(uint8_t *, const uint8_t *, size_t);
     embed_bool (*final)(uint8_t *, uint8_t *);
     embed_bool (*hash)(uint8_t *, const uint8_t *, size_t, uint8_t *);
+    embed_bool (*sha512_224_init)(uint8_t *);
+    embed_bool (*sha512_224_final)(uint8_t *, uint8_t *);
+    embed_bool (*sha512_224_hash)(uint8_t *, const uint8_t *, size_t, uint8_t *);
+    embed_bool (*sha512_256_init)(uint8_t *);
+    embed_bool (*sha512_256_final)(uint8_t *, uint8_t *);
+    embed_bool (*sha512_256_hash)(uint8_t *, const uint8_t *, size_t, uint8_t *);
 } Sha512Ns;
-PROTOCORE_NS_LAYOUT(Sha512Ns, init, update, final, hash);
+PROTOCORE_NS_LAYOUT(Sha512Ns, init, update, final, hash, sha512_224_init, sha512_224_final, sha512_224_hash,
+                    sha512_256_init, sha512_256_final, sha512_256_hash);
 
 /**
  * @brief Start a digest.
@@ -76,12 +93,62 @@ embed_bool protocore_sha512_final(uint8_t *work, uint8_t *out);
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_sha512_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out);
+/**
+ * @brief Start a SHA-512/224 digest. @ref Sha512Ns::update feeds it.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_224_init(uint8_t *work);
+/**
+ * @brief Pad, compress the last block, write the 28 bytes of SHA-512/224 out.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out PROTOCORE_SHA512_224_DIGEST_LEN bytes
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_224_final(uint8_t *work, uint8_t *out);
+/**
+ * @brief SHA-512/224 init, update and final in one call, for a message already whole.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param data the message
+ * @param len its length
+ * @param out PROTOCORE_SHA512_224_DIGEST_LEN bytes
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_224_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out);
+/**
+ * @brief Start a SHA-512/256 digest. @ref Sha512Ns::update feeds it.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_256_init(uint8_t *work);
+/**
+ * @brief Pad, compress the last block, write the 32 bytes of SHA-512/256 out.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out PROTOCORE_SHA512_256_DIGEST_LEN bytes
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_256_final(uint8_t *work, uint8_t *out);
+/**
+ * @brief SHA-512/256 init, update and final in one call, for a message already whole.
+ * @param work PROTOCORE_SHA512_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param data the message
+ * @param len its length
+ * @param out PROTOCORE_SHA512_256_DIGEST_LEN bytes
+ * @return EMBED_TRUE on success.
+ */
+embed_bool protocore_sha512_256_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Sha512Ns Sha512 PROTOCORE_UNUSED = {.init = protocore_sha512_init,
                                                  .update = protocore_sha512_update,
                                                  .final = protocore_sha512_final,
-                                                 .hash = protocore_sha512_hash};
+                                                 .hash = protocore_sha512_hash,
+                                                 .sha512_224_init = protocore_sha512_224_init,
+                                                 .sha512_224_final = protocore_sha512_224_final,
+                                                 .sha512_224_hash = protocore_sha512_224_hash,
+                                                 .sha512_256_init = protocore_sha512_256_init,
+                                                 .sha512_256_final = protocore_sha512_256_final,
+                                                 .sha512_256_hash = protocore_sha512_256_hash};
 
 EMBED_END_DECLS
 

@@ -73,7 +73,7 @@ static embed_bool oid_is(const uint8_t *work, const uint8_t *der, size_t len, si
 // The AlgorithmIdentifier at @p pos as one of the signature algorithms this profile verifies
 // (RFC 5280 sec 4.1.1.2). An algorithm this build cannot check reads as UNKNOWN and not as
 // something close to it. Thus a caller refuses and not verifying under the wrong scheme.
-static protocore_x509_sig_alg sig_alg_at(uint8_t *work, const uint8_t *der, size_t len, size_t pos)
+static protocore_x509_sig_alg sig_alg_at(const uint8_t *work, const uint8_t *der, size_t len, size_t pos)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -118,7 +118,7 @@ static protocore_x509_sig_alg sig_alg_at(uint8_t *work, const uint8_t *der, size
 }
 
 // SubjectPublicKeyInfo (sec 4.1.2.7): the algorithm, and the key octets under it.
-static embed_bool spki_read(uint8_t *work, const uint8_t *der, size_t len, size_t pos, X509Cert *out)
+static embed_bool spki_read(const uint8_t *work, const uint8_t *der, size_t len, size_t pos, X509Cert *out)
 {
     if (!at(work, der, len, pos))
     {
@@ -179,7 +179,7 @@ static embed_bool spki_read(uint8_t *work, const uint8_t *der, size_t len, size_
 }
 
 // One Extension (sec 4.2): { extnID OID, critical BOOLEAN DEFAULT FALSE, extnValue OCTET STRING }.
-static embed_bool extension_read(uint8_t *work, const uint8_t *der, size_t len, size_t pos, X509Cert *out)
+static embed_bool extension_read(const uint8_t *work, const uint8_t *der, size_t len, size_t pos, X509Cert *out)
 {
     if (!at(work, der, len, pos))
     {
@@ -262,10 +262,8 @@ static embed_bool extension_read(uint8_t *work, const uint8_t *der, size_t len, 
             for (uint8_t b = 0; b < 8u; b++)
             {
                 const size_t index = (i - 1u) * 8u + b;
-                if (DerV.tlv.content[i] & (uint8_t)(0x80u >> b))
-                {
-                    bits |= (uint16_t)(1u << index);
-                }
+                const uint16_t bit = (uint16_t)((DerV.tlv.content[i] >> (7u - b)) & 1u);
+                bits |= (uint16_t)(bit << index);
             }
         }
         out->key_usage = bits;
@@ -279,7 +277,28 @@ static embed_bool extension_read(uint8_t *work, const uint8_t *der, size_t len, 
     return EMBED_TRUE;
 }
 
-void protocore_x509_parse(uint8_t *work)
+// Reads extensions [3] EXPLICIT Extensions, where Extensions is a SEQUENCE OF Extension. DerV holds the TLV of the [3]
+// on entry. False when its content is not a SEQUENCE, or when an extension does not parse.
+static embed_bool extensions_read(const uint8_t *work, const uint8_t *der, size_t len, X509Cert *c)
+{
+    if (!at(work, der, len, (size_t)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t ext_end = DerV.tlv.next;
+    size_t e = (size_t)(DerV.tlv.content - der);
+    while (e < ext_end)
+    {
+        if (!extension_read(work, der, len, e, c) || !at(work, der, len, e))
+        {
+            return EMBED_FALSE;
+        }
+        e = DerV.tlv.next;
+    }
+    return EMBED_TRUE;
+}
+
+void protocore_x509_parse(const uint8_t *work)
 {
     (void)work;
     X509V.ok = EMBED_FALSE;
@@ -417,27 +436,9 @@ void protocore_x509_parse(uint8_t *work)
         }
         const uint8_t tag = DerV.tlv.tag;
         const size_t next = DerV.tlv.next;
-        if (tag == PROTOCORE_DER_CONTEXT_CONSTRUCTED(3))
+        if (tag == PROTOCORE_DER_CONTEXT_CONSTRUCTED(3) && !extensions_read(work, der, len, c))
         {
-            // extensions [3] EXPLICIT Extensions, and Extensions is a SEQUENCE OF Extension.
-            if (!at(work, der, len, (size_t)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
-            {
-                return;
-            }
-            const size_t ext_end = DerV.tlv.next;
-            size_t e = (size_t)(DerV.tlv.content - der);
-            while (e < ext_end)
-            {
-                if (!extension_read(work, der, len, e, c))
-                {
-                    return;
-                }
-                if (!at(work, der, len, e))
-                {
-                    return;
-                }
-                e = DerV.tlv.next;
-            }
+            return;
         }
         t = next;
     }

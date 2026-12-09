@@ -56,7 +56,7 @@ typedef struct
 static SouthboundOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(southbound_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SOUTHBOUND_BORROW));
+PROTOCORE_POOL_STORAGE(southbound_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SOUTHBOUND_BORROW));
 LocusCarcerum(southbound_span_site, MMGR_MINIMUM_SECURITY(southbound_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

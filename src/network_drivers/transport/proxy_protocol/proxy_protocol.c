@@ -53,7 +53,7 @@ static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
                 return EMBED_FALSE;
             }
         }
-        if (zero_first && digits > 1) // sec 2.1: heading zeroes are not permitted
+        if (zero_first && digits > 1) // sec 2.1 does not permit a leading zero
         {
             return EMBED_FALSE;
         }
@@ -68,7 +68,7 @@ static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
             i++;
         }
     }
-    if (i != n) // trailing junk
+    if (i != n) // junk after the number
     {
         return EMBED_FALSE;
     }
@@ -78,9 +78,9 @@ static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
 
 static embed_bool parse_u16(const char *s, size_t n, uint16_t *out)
 {
-    // n == 0 is never true here: both call sites (below, in parse_v1) pass a token produced by
-    // parse_v1's own space-delimited tokenizer, which only ever records tokens of length >= 1.
-    if (n == 0 || n > 5 || (n > 1 && s[0] == '0')) // sec 2.1: heading zeroes are not permitted
+    // n == 0 is never true here. Both call sites (below, in parse_v1) pass a token from the
+    // space-delimited tokenizer of parse_v1. That tokenizer records only tokens of length >= 1.
+    if (n == 0 || n > 5 || (n > 1 && s[0] == '0')) // sec 2.1 does not permit a leading zero
     {
         return EMBED_FALSE;
     }
@@ -104,7 +104,7 @@ static embed_bool parse_u16(const char *s, size_t n, uint16_t *out)
 // Parse the v1 text header (already known to start with "PROXY ").
 static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_t *consumed)
 {
-    // Find the terminating CRLF (the line is bounded at 107 octets).
+    // Find the CRLF at the end of the line. The line has 107 octets at most.
     size_t crlf = len;
     size_t scan = len < 108 ? len : 108;
     for (size_t i = 0; i + 1 < scan; i++)
@@ -121,7 +121,7 @@ static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_
     }
     if (crlf + 2 > 107)
     {
-        return EMBED_FALSE; // the line, CRLF included, is bounded at 107 octets
+        return EMBED_FALSE; // the line, with its CRLF, has 107 octets at most
     }
 
     const char *s = (const char *)buf;
@@ -157,7 +157,7 @@ static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_
     out->dst_port = 0;
     *consumed = crlf + 2;
     // "PROXY TCP4 <src> <dst> <sport> <dport>". TCP4, TCP6 and UNKNOWN are the published family
-    // tokens; any other sequence does not match the protocol and is discarded.
+    // tokens. Any other sequence does not match the protocol, and the parse drops it.
     embed_bool tcp4 = (ntok == 6 && tlen[1] == 4 &&
                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = tok[1], .other = "TCP4", .bytes = 4) == 0);
     embed_bool tcp6 = (ntok == 6 && tlen[1] == 4 &&

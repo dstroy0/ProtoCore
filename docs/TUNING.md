@@ -21,7 +21,7 @@ A worker waits on its FreeRTOS task notification. It wakes at the moment that an
 waits, goes into its queue. Thus the event latency does not depend on the interval of the idle sweep.
 `PROTOCORE_WORKER_COUNT == 1` (the default) is the single pipeline, byte for byte.
 
-Each lwIP callback that runs on the `tcpip` thread (which it shares with WiFi on Core 0) stays minimal. The
+Each callback that runs on the stack task of idemIP (which shares Core 0 with WiFi) stays minimal. The
 code copies a received segment into the ring of the connection as one block, with a single SPSC publish. Then it
 puts one event in the queue.
 
@@ -43,10 +43,10 @@ Thus the work memory is not a buffer for each feature. It is the **secure pool**
 (`LocusCarcerum`, `locus_carcerum/locus_carcerum.h`), two times, with one arena for each partition. That is
 one for each worker, and also the ghost, the arena of the library itself.
 
-| Pool                                      | Holds                                                    | Reclaim                                                                                             |
-| ----------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| plaintext (`server/core/worker/worker.h`) | transient bytes that are not secret                      | `protocore_plain_guard()->persistent_buf_release(cell, protocore_plain_owner())`, one for each cell |
-| secure (`server/core/worker/worker.h`)    | key material: shared secrets, private scalars, schedules | same, and **the release wipes** before the position moves                                           |
+| Pool                                      | Holds                                                    | Reclaim                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| plaintext (`server/core/worker/worker.h`) | transient bytes that are not secret                      | `protocore_plain_guard()->buf_release(cell, protocore_plain_owner())`, one for each cell |
+| secure (`server/core/worker/worker.h`)    | key material: shared secrets, private scalars, schedules | same, and **the release wipes** before the position moves                                |
 
 The secure pool and the plaintext pool are different in exactly one thing. The release of a secure borrow sets the region to zero
 before it becomes available again. Thus a secret cannot stay after its borrow. That makes the rule part of
@@ -64,7 +64,7 @@ with a short life. The only question is whether the bytes are secret.
 ```c
 uint8_t *k = protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_KEY_LEN, protocore_secure_owner());
 /* ... use k ... */
-protocore_secure_guard()->persistent_buf_release(k, protocore_secure_owner()); /* wipes, then reclaims */
+protocore_secure_guard()->buf_release(k, protocore_secure_owner()); /* wipes, then reclaims */
 ```
 
 The caller asks for RAM and gets a pointer, and **the RAM is always there**. A call site has no
@@ -95,7 +95,7 @@ structure member, it would get only 8. Thus the code gives it `_Alignas(32)` whe
 and states it once. No borrow has to hope that the base is good enough.
 
 C does not do this for you. On the secure side, **each** return path must get to
-`protocore_secure_guard()->persistent_buf_release()`. The early return paths for a malformed message from a
+`protocore_secure_guard()->buf_release()`. The early return paths for a malformed message from a
 peer must get to it too. The release sets the bytes to zero.
 
 ### Every TU precomputes, and mmgr knows
@@ -178,13 +178,13 @@ block sizes. They also include the PDU and field widths that a specification set
 
 The default sizes above are not one flat set. Think of one flat set, made for the smallest DRAM limit of
 the classic ESP32. It would give a board with much more RAM or flash the same small numbers. Thus
-[`vendor/board_profiles/`](../vendor/board_profiles/) puts the default values in layers, along three separate
-axes. [`board_profile.h`](../vendor/board_profiles/board_profile.h) selects them, and
+[`ports/board_profiles/`](../ports/board_profiles/) puts the default values in layers, along three separate
+axes. [`board_profile.h`](../ports/board_profiles/board_profile.h) selects them, and
 `protocore_config.h` includes it first:
 
 - **Chip**: one file for each ESP-IDF die.
     - `classic_defaults.h` (ESP32) is beside `board_profile.h`. Under
-      [`vendor/board_profiles/esp/`](../vendor/board_profiles/esp/) are the `s2` / `s3` / `c2` / `c3` / `c5`
+      [`ports/board_profiles/esp/`](../ports/board_profiles/esp/) are the `s2` / `s3` / `c2` / `c3` / `c5`
       / `c6` / `c61` / `h2` / `p4` `_defaults.h` files. There are also the early targets `s31` / `h4` /
       `h21` (in the ESP-IDF `master` only).
     - `CONFIG_IDF_TARGET_*` selects one by itself. The classic ESP32 and the host builds use the classic
@@ -249,7 +249,7 @@ high value is fewer wakes (more CPU and power margin), and not a change to the r
 
 **Parallel throughput (a current benchmark).** A handler that uses the CPU for ~0.2 s, with 4 requests at
 the same time: `PROTOCORE_WORKER_COUNT=1` gives ~5.9 requests each second, and `=2` gives ~9.1 (~1.5x). It is not a
-full 2x, because worker 1 shares Core 0 with WiFi/lwIP. The latency of a single request does not change.
+full 2x, because worker 1 shares Core 0 with WiFi and the stack task. The latency of a single request does not change.
 
 ## Recipes
 
@@ -260,14 +260,14 @@ full 2x, because worker 1 shares Core 0 with WiFi/lwIP. The latency of a single 
   cost in latency. Keep it well below your connection time limit, and thus the code still removes old
   connections quickly.
 - **A handler that uses much CPU / throughput.** Set `PROTOCORE_WORKER_COUNT=2` to run each handler on
-  Core 0 and on Core 1. Expect ~1.5x, and not 2x, because Core 0 also runs WiFi/lwIP. Make sure that
+  Core 0 and on Core 1. Expect ~1.5x, and not 2x, because Core 0 also runs WiFi and the stack task. Make sure that
   `MAX_CONNS >= PROTOCORE_WORKER_COUNT`, and that each handler touches only the state of its own
   connection. The model already guarantees the isolation of the connections.
 - **Bursts of connections.** Make `EVT_QUEUE_DEPTH` higher, and thus a burst of accept and data events
-  cannot overflow a queue. The code drops an overflow, and does not block, to keep the `tcpip` thread free.
+  cannot overflow a queue. The code drops an overflow, and does not block, to keep the stack task free.
   Make `MAX_CONNS` higher for more connections at the same time. The BSS cost is a fixed, linear value.
 - **Move away from a busy core.** Set `PROTOCORE_WORKER_CORE=0` only if your application holds Core 1
-  busy. By default, Core 1 is the correct place, because Core 0 carries WiFi/lwIP.
+  busy. By default, Core 1 is the correct place, because Core 0 carries WiFi and the stack task.
 
 ## Determinism notes
 

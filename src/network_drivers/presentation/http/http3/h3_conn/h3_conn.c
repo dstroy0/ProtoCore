@@ -229,19 +229,15 @@ static void dispatch_request(H3ConnCtx *h3, H3Stream *st)
     {
         H3FrameHeader fr;
         embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, st->buf + off, st->buf_len - off, &fr);
-        if (!h3_frame_ok)
+        // The loop stops at a header that does not parse, or at a frame that is not complete yet.
+        if (!h3_frame_ok || off + fr.header_len + fr.length > st->buf_len)
         {
             break;
         }
-        size_t payload = off + fr.header_len;
-        if (payload + fr.length > st->buf_len)
-        {
-            break; // incomplete frame
-        }
+        const size_t payload = off + fr.header_len;
         const uint8_t *fp = st->buf + payload;
         // sec 7.2.4: SETTINGS belongs to the control stream alone. sec 4.1: DATA before any
-        // HEADERS is an invalid frame sequence. Both are connection errors, and both were
-        // previously skipped over as if the frame were an unknown type.
+        // HEADERS is an invalid frame sequence. Both are connection errors.
         if (fr.type == H3_SETTINGS || fr.type == H3_GOAWAY || fr.type == H3_MAX_PUSH_ID || fr.type == H3_CANCEL_PUSH)
         {
             h3_fail(h3, H3_FRAME_UNEXPECTED);
@@ -346,11 +342,8 @@ static void protocore_h3_consume_control(H3ConnCtx *h3, H3Stream *st)
     {
         H3FrameHeader fr;
         embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, st->buf + off, st->buf_len - off, &fr);
-        if (!h3_frame_ok)
-        {
-            break;
-        }
-        if (off + fr.header_len + fr.length > st->buf_len)
+        // The loop stops at a header that does not parse, or at a frame that is not complete yet.
+        if (!h3_frame_ok || off + fr.header_len + fr.length > st->buf_len)
         {
             break;
         }
@@ -493,8 +486,8 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, H3Requ
     QuicConn.callbacks(qc);
 }
 
-static embed_bool h3_conn_reply(uint8_t *work, H3ConnCtx *h3, uint64_t stream_id, int status, const char *content_type,
-                                const uint8_t *body, size_t body_len)
+static embed_bool h3_conn_reply(const uint8_t *work, H3ConnCtx *h3, uint64_t stream_id, int status,
+                                const char *content_type, const uint8_t *body, size_t body_len)
 {
     H3Stream *st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
     if (st)

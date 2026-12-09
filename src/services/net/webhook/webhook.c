@@ -136,14 +136,17 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
     size_t pos = 0;
     embed_bool ok = json_append(out, cap, &pos, "{");
     embed_bool first = EMBED_TRUE;
-    for (int i = 0; i < 3 && ok; i++)
+    for (int i = 0; i < 3; i++)
     {
+        if (!ok)
+        {
+            break;
+        }
         if (!vals[i])
         {
             continue;
         }
-        // ok is always true on entry here: the loop condition (`&& ok`) was just re-checked to
-        // reach this iteration, and nothing between loop entry and this statement can clear it.
+        // The test above stops the loop when ok is false. Thus ok is true at this point.
         if (!first)
         {
             ok = ok && json_append(out, cap, &pos, ",");
@@ -179,10 +182,15 @@ void protocore_webhook_post(const uint8_t *work)
         WebhookV.i32 = (int)HTTP_CLIENT_ERR_URL;
         return;
     }
-    HttpClientResult r;
-    WebhookV.i32 =
-        http_post(target_uri, PROTOCORE_MIME_JSON, (const uint8_t *)content,
-                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = content, .cap = PROTOCORE_HTTP_CLIENT_BUF_SIZE), &r);
+    HttpClientV.target.url = target_uri;
+    HttpClientV.request.content_type = PROTOCORE_MIME_JSON;
+    HttpClientV.request.body = (const uint8_t *)content;
+    HttpClientV.request.body_len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = content, .cap = PROTOCORE_HTTP_CLIENT_BUF_SIZE);
+    // The borrow of the HTTP client, and not the one of this module, as oauth2.c post_and_parse does.
+    HttpClient.post(protocore_http_client_span());
+    // Explicit cast keeps each value, because int has 32 bits on each target that links a network stack
+    WebhookV.i32 = (int)HttpClientV.status;
 }
 
 #else // no outbound HTTP client in this build

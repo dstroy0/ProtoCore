@@ -1,6 +1,6 @@
 # OpcUaClient - an OPC UA Binary client
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_OPCUA`, `PROTOCORE_ENABLE_OPCUA_CLIENT`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_OPCUA`, `PROTOCORE_ENABLE_OPCUA_CLIENT`, `PROTOCORE_ENABLE_TCP_CLIENT`, `PROTOCORE_ENABLE_DNS_RESOLVER`, `PROTOCORE_ENABLE_UDP`
 
 ## What this example teaches
 
@@ -53,7 +53,7 @@ makes the example complete by itself. Each read and write item is a small struct
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1" \
   --lib="." examples/L7-Application/OpcUaClient/OpcUaClient.ino
 ```
 
@@ -86,15 +86,18 @@ The complete sketch ([`OpcUaClient.ino`](OpcUaClient.ino)), the same as the file
  * the client on its own; the bundled server just makes the example self-contained.
  *
  * Enable both flags for the build (platformio.ini):
- *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1
+ *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_OPCUA_CLIENT=1
  */
 
 #define PROTOCORE_ENABLE_OPCUA 1
 #define PROTOCORE_ENABLE_OPCUA_CLIENT 1
 #define PROTOCORE_ENABLE_TCP_CLIENT 1
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
+#define PROTOCORE_ENABLE_UDP 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "network_drivers/application/dns/dial/dial.h"
@@ -228,11 +231,11 @@ static size_t exchange(int cid, size_t reqlen)
     return got == size ? size : 0;
 }
 
-static void run_client(uint32_t ip)
+static void run_client(void)
 {
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char host[16];
-    snprintf(host, sizeof(host), "%u.%u.%u.%u", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (size_t)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
     DialV.dial.host = host;
     DialV.dial.port = 4840;
     DialV.dial.timeout_ms = 8000;
@@ -308,7 +311,7 @@ static void run_client(uint32_t ip)
 
     // Write the setpoint (ns=1;i=3) then read it back.
     OpcUaWriteItem wi[1];
-    memset(wi, 0, sizeof(wi));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wi), .bytes = (sizeof(wi)), .val = (uint8_t)(0));
     wi[0].ns = 1;
     wi[0].id = 3;
     wi[0].numeric = true;
@@ -348,13 +351,11 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     static char url[48];
-    snprintf(url, sizeof(url), "opc.tcp://%u.%u.%u.%u:4840", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-             (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (size_t)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
     protocore_opcua_set_endpoint_url(url); // advertised in GetEndpoints / CreateSession
     protocore_opcua_set_read_handler(srv_read);
     protocore_opcua_set_write_handler(srv_write);
@@ -374,7 +375,7 @@ void loop()
     if (!done && millis() > 4000)
     {
         done = true;
-        run_client(protocore_physical_egress_ipv4()); // Tcp.client->open resolves the dotted-quad host directly
+        run_client(); // Tcp.client->open resolves the dotted-quad host directly
     }
 }
 ```

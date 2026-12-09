@@ -12,10 +12,10 @@
 // sec 7.1.1 `data` entry, makes four parts trustworthy together. They are the parser, the argument scope, the resolver
 // path and the sec 7.2.1 serializer.
 
-#include "services/iot/graphql/graphql.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/iot/graphql/graphql.h"
 
 #include <unity.h>
 
@@ -49,7 +49,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last_path), .src = (path), .bytes = (n + 1));
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.name"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         if (!arg_int(args, "id", &id) || id != 4)
@@ -60,7 +61,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         out->s = "Mark Zuckerberg";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.id"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long id = 0;
         (void)arg_int(args, "id", &id);
@@ -69,7 +71,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 10: `profilePic(size: 100)` under `user(id: 4)`. Thus both are in scope here.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.profilePic"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("user.profilePic"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long size = 0, id = 0;
         (void)arg_int(args, "id", &id);
@@ -82,7 +85,8 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 12 and No. 13: the same two arguments in either syntactic order.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("picture"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("picture"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         long long w = 0, h = 0;
         if (!arg_int(args, "width", &w) || !arg_int(args, "height", &h))
@@ -94,77 +98,106 @@ static embed_bool resolver(const char *path, const struct protocore_gql_args *ar
         return EMBED_TRUE;
     }
     // Example No. 7: a flat selection set of scalar leaves.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("id"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("id"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 4;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("firstName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("firstName"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("lastName"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("lastName"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Zuckerberg";
         return EMBED_TRUE;
     }
     // Example No. 8: nested sets down to scalars.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.month"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.month"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 5;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.day"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.birthday.day"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 14;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.name"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("me.name"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "Mark";
         return EMBED_TRUE;
     }
     // The sec 3.5 scalar kinds, one leaf each.
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("anInt"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("anInt"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = -9007199254740993LL;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFloat"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_FLOAT;
         out->f = 1.5;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aTrue"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aTrue"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_TRUE;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFalse"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aFalse"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_BOOL;
         out->b = EMBED_FALSE;
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aString"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aString"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "he said \"hi\"\tand\\left\n";
         return EMBED_TRUE;
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNull"), .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)) == 0)
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNull"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
     {
         out->type = PROTOCORE_GQL_NULL;
+        return EMBED_TRUE;
+    }
+    // A String with the C0 controls that have no named escape in RFC 8259 sec 7, and the carriage return.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aControl"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
+    {
+        out->type = PROTOCORE_GQL_STR;
+        out->s = "a\rb\x01"
+                 "c\x1f\\";
+        return EMBED_TRUE;
+    }
+    // A String leaf with no text.
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("aNullString"), .cap = MMGR_CARCER_MAX,
+                     .ci = EMBED_FALSE)) == 0)
+    {
+        out->type = PROTOCORE_GQL_STR;
+        out->s = NULL;
         return EMBED_TRUE;
     }
     // Every other path fails to resolve. Thus the field completes as null.
@@ -313,7 +346,8 @@ void test_argument_accessors_are_named_and_typed(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
     GraphQLV.request.document = "{ probe(count: 7, label: \"kw\", flag: true) }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -335,7 +369,8 @@ void test_argument_accessors_are_named_and_typed(void)
 void test_no_resolver_completes_every_leaf_as_null(void)
 {
     GraphQLV.request.document = "{ user(id: 4) { name } id }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = NULL;
     GraphQLV.response.out = g_out;
     GraphQLV.response.cap = sizeof(g_out);
@@ -363,6 +398,55 @@ void test_string_values_are_json_escaped(void)
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aString\":\"he said \\\"hi\\\"\\tand\\\\left\\n\"}}", run("{ aString }"));
 }
 
+// Execute @p doc with the probe resolver, and give the "label" String that it read. NULL when the request fails or the
+// argument is absent.
+static const char *label_of(const char *doc)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    GraphQLV.request.document = doc;
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.resolver = probe_resolver;
+    GraphQLV.response.out = g_out;
+    GraphQLV.response.cap = sizeof(g_out);
+    GraphQL.execute(protocore_graphql_span());
+    return GraphQLV.ok && g_probe.str_ok ? g_probe.s : NULL;
+}
+
+// Sec 2.9.4 gives each EscapedCharacter its code point in the table of the Semantics. An EscapedUnicode gives the
+// code point of its four HexDigits, and the String holds it as UTF-8. The two units of a UTF-16 pair are one code
+// point.
+void test_string_escapes_decode_by_the_sec_2_9_4_table(void)
+{
+    TEST_ASSERT_EQUAL_STRING("\"\\/\b\f\n\r\t", label_of("{ probe(label: \"\\\"\\\\\\/\\b\\f\\n\\r\\t\") }"));
+    TEST_ASSERT_EQUAL_STRING("A", label_of("{ probe(label: \"\\u0041\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xC3\xA9", label_of("{ probe(label: \"\\u00e9\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xE2\x82\xAC", label_of("{ probe(label: \"\\u20AC\") }"));
+    TEST_ASSERT_EQUAL_STRING("\xF0\x9F\x98\x80", label_of("{ probe(label: \"\\uD83D\\uDE00\") }"));
+    TEST_ASSERT_EQUAL_STRING("a\tb\xC3\xA9", label_of("{ probe(label: \"a\tb\xC3\xA9\") }"));
+    TEST_ASSERT_EQUAL_STRING("", label_of("{ probe(label: \"\") }"));
+}
+
+// Sec 2.9.4: an escape that the EscapedCharacter set does not hold does not parse, and neither does an EscapedUnicode
+// with fewer than four HexDigits. A LineTerminator is not a StringCharacter, and a control other than the tab is not a
+// SourceCharacter (sec 2.1). UTF-8 has no form for a lone surrogate (RFC 3629 sec 3), and a NUL would end the String.
+void test_string_values_that_do_not_parse_are_request_errors(void)
+{
+    static const char *const BAD[] = {
+        "{ probe(label: \"\\q\") }",     "{ probe(label: \"\\u12G4\") }",
+        "{ probe(label: \"\\u12\") }",   "{ probe(label: \"a\nb\") }",
+        "{ probe(label: \"a\rb\") }",    "{ probe(label: \"a\x01z\") }",
+        "{ probe(label: \"\\uD800\") }", "{ probe(label: \"\\uD800\\u0041\") }",
+        "{ probe(label: \"\\uDC00\") }", "{ probe(label: \"\\u0000\") }",
+        "{ probe(label: \"open) }",      "{ probe(label: \"\"\"block\"\"\") }",
+        "{ probe(label: \"\\",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_NULL_MESSAGE(label_of(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, BAD[i]);
+    }
+}
+
 // Sec 7.1.2 "Request errors": they come before execution begins. Thus the `data` entry must not be present, and the
 // `errors` entry must hold at least one error map with a `message`.
 void test_request_error_carries_errors_and_no_data(void)
@@ -382,9 +466,18 @@ void test_request_error_carries_errors_and_no_data(void)
         const char *got = run(BAD[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, BAD[i]);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(PROTOCORE_GQL_OK, GraphQLV.result, BAD[i]);
-        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
-        TEST_ASSERT_NOT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)),
+            BAD[i]);
     }
 }
 
@@ -407,7 +500,10 @@ void test_out_of_scope_grammar_is_a_request_error(void)
         const char *got = run(OUT[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, OUT[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, OUT[i]);
-        TEST_ASSERT_NULL_MESSAGE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX, .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)), OUT[i]);
+        TEST_ASSERT_NULL_MESSAGE(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            OUT[i]);
     }
 }
 
@@ -486,7 +582,8 @@ void test_short_buffer_reports_overflow(void)
 {
     char small[8];
     GraphQLV.request.document = "{ user(id: 4) { name } }";
-    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = small;
     GraphQLV.response.cap = sizeof(small);
@@ -537,4 +634,186 @@ void test_argument_accessor_without_values_reports_absence(void)
     GraphQL.arg_bool(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
     TEST_ASSERT_FALSE(GraphQLV.b);
+}
+
+// Execute @p doc with the probe resolver, and give the ok of the call.
+static embed_bool probe_run(const char *doc)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (uint8_t)(0), .bytes = (sizeof(g_probe)));
+    GraphQLV.request.document = doc;
+    GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
+    GraphQLV.request.resolver = probe_resolver;
+    GraphQLV.response.out = g_out;
+    GraphQLV.response.cap = sizeof(g_out);
+    GraphQL.execute(protocore_graphql_span());
+    return GraphQLV.ok;
+}
+
+// The document that a case builds, and the count of its octets.
+static char g_doc[640];
+static size_t g_doc_n;
+
+// Append @p text to g_doc.
+static void doc_put(const char *text)
+{
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
+    TEST_ASSERT_TRUE(g_doc_n + n < sizeof(g_doc));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_doc + g_doc_n), .src = (text), .bytes = (n));
+    g_doc_n += n;
+    g_doc[g_doc_n] = '\0';
+}
+
+// Append @p count copies of @p fill to g_doc.
+static void doc_fill(char fill, size_t count)
+{
+    TEST_ASSERT_TRUE(g_doc_n + count < sizeof(g_doc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (uint8_t)(fill), .bytes = (count));
+    g_doc_n += count;
+    g_doc[g_doc_n] = '\0';
+}
+
+// Start g_doc again with @p text.
+static void doc_start(const char *text)
+{
+    g_doc_n = 0;
+    g_doc[0] = '\0';
+    doc_put(text);
+}
+
+// Sec 2.9.1: an IntValue has an optional NegativeSign. Sec 2.9.2: a FloatValue has a FractionalPart, an ExponentPart,
+// or both, and the ExponentPart has an optional sign. A FloatValue is not an Int (sec 3.5.1). A NegativeSign with no
+// digit after it is not a number.
+void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
+{
+    TEST_ASSERT_TRUE(probe_run("{ probe(count: -7) }"));
+    TEST_ASSERT_TRUE(g_probe.int_ok);
+    TEST_ASSERT_EQUAL_INT64(-7, g_probe.i);
+    TEST_ASSERT_TRUE(probe_run("{ probe(count: 0) }"));
+    TEST_ASSERT_TRUE(g_probe.int_ok);
+    TEST_ASSERT_EQUAL_INT64(0, g_probe.i);
+
+    static const char *const FLOATS[] = {
+        "{ probe(count: 1.5) }",     "{ probe(count: -0.25) }",        "{ probe(count: 1e50) }",
+        "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
+        "{ probe(count: -1.5e-3) }", "{ probe(count: 1e4000) }",       "{ probe(count: 1e-4000) }",
+    };
+    for (size_t i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(probe_run(FLOATS[i]), FLOATS[i]);
+        TEST_ASSERT_FALSE_MESSAGE(g_probe.int_ok, FLOATS[i]);
+    }
+
+    TEST_ASSERT_FALSE(probe_run("{ probe(count: -) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// Sec 2.9.3: a BooleanValue is the keyword true or false. Sec 2.9.5: a NullValue is the keyword null, and it is not a
+// Boolean. An EnumValue (sec 2.9.6) is out of scope, and it is a request error. An EnumValue longer than the longest
+// keyword is the same request error.
+void test_boolean_and_null_values_follow_sec_2_9_3_and_2_9_5(void)
+{
+    TEST_ASSERT_TRUE(probe_run("{ probe(flag: false) }"));
+    TEST_ASSERT_TRUE(g_probe.bool_ok);
+    TEST_ASSERT_FALSE(g_probe.b);
+
+    TEST_ASSERT_TRUE(probe_run("{ probe(flag: null) }"));
+    TEST_ASSERT_FALSE(g_probe.bool_ok);
+
+    TEST_ASSERT_FALSE(probe_run("{ probe(flag: RED) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+    TEST_ASSERT_FALSE(probe_run("{ probe(flag: MOBILE_WEB) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// Sec 2.1.9: a Name starts with a letter or '_', and not with a digit. An Argument (sec 2.6) and an operation Name
+// (sec 2.3) are Names.
+void test_a_name_that_starts_with_a_digit_is_a_request_error(void)
+{
+    TEST_ASSERT_FALSE(probe_run("{ probe(1count: 7) }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+    TEST_ASSERT_FALSE(probe_run("query 1Q { id }"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
+}
+
+// A Name of PROTOCORE_GQL_NAME_MAX - 1 octets fits with its terminator, and one octet more is a request error of the
+// limit. More Arguments than PROTOCORE_GQL_MAX_ARGS is the same error.
+void test_name_and_argument_bounds_are_request_errors(void)
+{
+    doc_start("{ ");
+    doc_fill('n', PROTOCORE_GQL_NAME_MAX - 1);
+    doc_put(" }");
+    TEST_ASSERT_TRUE_MESSAGE(probe_run(g_doc), g_doc);
+
+    doc_start("{ ");
+    doc_fill('n', PROTOCORE_GQL_NAME_MAX);
+    doc_put(" }");
+    TEST_ASSERT_FALSE(probe_run(g_doc));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result);
+
+    doc_start("{ probe(");
+    for (int a = 0; a <= PROTOCORE_GQL_MAX_ARGS; a++)
+    {
+        const char name[] = {'a', (char)('a' + (a % 26)), (char)('a' + (a / 26)), ':', ' ', '1', ' ', '\0'};
+        doc_put(name);
+    }
+    doc_put(") }");
+    TEST_ASSERT_FALSE(probe_run(g_doc));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result);
+}
+
+// The string pool holds PROTOCORE_GQL_STRBUF octets with the terminator of each String. A String that fills it
+// exactly fits. One octet more is a request error of the limit, and so is an escape whose UTF-8 octets do not fit.
+void test_the_string_pool_bound_is_a_request_error(void)
+{
+    doc_start("{ probe(label: \"");
+    doc_fill('x', PROTOCORE_GQL_STRBUF - 1);
+    doc_put("\") }");
+    TEST_ASSERT_TRUE(probe_run(g_doc));
+    TEST_ASSERT_TRUE(g_probe.str_ok);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_GQL_STRBUF - 1,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_probe.s), .cap = MMGR_CARCER_MAX));
+
+    static const char *const TAILS[] = {"x", "\\n", "\\u00e9"};
+    static const size_t FILL[] = {PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 2};
+    for (size_t i = 0; i < sizeof(TAILS) / sizeof(TAILS[0]); i++)
+    {
+        doc_start("{ probe(label: \"");
+        doc_fill('x', FILL[i]);
+        doc_put(TAILS[i]);
+        doc_put("\") }");
+        TEST_ASSERT_FALSE_MESSAGE(probe_run(g_doc), TAILS[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_LIMIT, GraphQLV.result, TAILS[i]);
+    }
+}
+
+// RFC 8259 sec 7: the carriage return and the reverse solidus take their named escapes. Each other C0 control takes
+// \u and four hex digits. A String leaf with no text is the empty JSON string.
+void test_control_characters_leave_as_json_escapes(void)
+{
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aControl\":\"a\\rb\\u0001c\\u001f\\\\\"}}", run("{ aControl }"));
+    TEST_ASSERT_EQUAL_STRING("{\"data\":{\"aNullString\":\"\"}}", run("{ aNullString }"));
+}
+
+// The dotted path of a resolver call (sec 6.4.2) has PROTOCORE_GQL_PATH_MAX octets with its terminator. A path past it
+// ends the execution with an overflow, and the call sends no response. The first document reaches the bound with the
+// '.' of its last field. The second document reaches it with the first octet of the Name of that field.
+void test_a_path_past_its_bound_is_an_overflow(void)
+{
+    const size_t name = PROTOCORE_GQL_NAME_MAX - 1;
+    const size_t third = PROTOCORE_GQL_PATH_MAX - 2 - (name + 1 + name + 1);
+    TEST_ASSERT_TRUE(third + 1 <= name);
+    for (size_t extra = 1; extra <= 2; extra++)
+    {
+        doc_start("{ ");
+        doc_fill('a', name);
+        doc_put(" { ");
+        doc_fill('b', name);
+        doc_put(" { ");
+        doc_fill('c', third + 2 - extra);
+        doc_put(" { d } } } }");
+        (void)run(g_doc);
+        TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, g_doc);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result, g_doc);
+        TEST_ASSERT_EQUAL_UINT(0u, GraphQLV.n);
+    }
 }

@@ -14,8 +14,8 @@
 #include "network_drivers/application/scp/scp/scp.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
-// Apply one scp flag token (e.g. "-t", "-rf"): -t selects the sink role, -f the source. Other letters
-// (-v/-r/-p/-d and combinations) are accepted and ignored.
+// Apply one scp flag token (e.g. "-t", "-rf"): -t selects the sink role, -f the source. The parse
+// accepts and ignores the other letters (-v/-r/-p/-d and combinations).
 static void apply_scp_flags(const char *tok, size_t tlen, ScpMode *mode)
 {
     for (size_t k = 1; k < tlen; k++)
@@ -74,10 +74,9 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
             last_len = tlen;
         }
     }
-    // The last_len == 0 arm below can never be true. Thus this line is branch-excluded. The scan above
-    // only assigns last_tok/last_len after skipping spaces and confirming i < cmd_len, then advances
-    // at least one byte before the token ends - so a recorded token is always >= 1 byte long. The
-    // other three conditions here are covered.
+    // The scan above sets last_tok/last_len only after it steps over the spaces and checks i < cmd_len.
+    // It then moves at least one byte before the token ends. Thus no recorded token is empty, and the
+    // last_len == 0 arm below is never true.
     if (mode == SCP_MODE_INVALID || !last_tok || last_len == 0 || last_len >= path_cap)
     {
         return SCP_MODE_INVALID;
@@ -164,10 +163,8 @@ size_t protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t si
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = name);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "\n");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // The n <= 0 arm can never be true. Thus this line is branch-excluded: snprintf returns the length
-    // it WOULD have written (never negative here - no encoding can fail on this format), and that
-    // format always emits at least "C0000 0 \n". Only the truncation arm is reachable, and it is
-    // covered. The guard stays as defense against a non-conforming libc.
+    // The line always has at least "C0000 0 \n". Thus the n <= 0 arm is never true. An entry that does
+    // not fit gives cap, and the n >= cap arm refuses that line.
     if (n <= 0 || (size_t)n >= cap)
     {
         return 0;

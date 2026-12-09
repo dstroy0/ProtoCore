@@ -6,11 +6,11 @@
  * @brief First-boot WiFi provisioning via a captive portal (PROTOCORE_ENABLE_PROVISIONING).
  *
  * On first boot (no stored credentials) the device starts a softAP
- * "PC-Setup" and a catch-all DNS responder (raw lwIP UDP - no add-on
+ * "PC-Setup" and a catch-all DNS responder (UDP - no add-on
  * library). Thus connecting a phone pops the credentials form. Submitted SSID/PSK
  * persist to NVS and the device reboots into station mode and serves normally.
  *
- * No external libraries: only WiFi (softAP), lwIP UDP, and Preferences (NVS).
+ * No external libraries: only WiFi (softAP), UDP, and Preferences (NVS).
  * To re-provision, call protocore_provisioning_clear() (e.g. from a button handler).
  */
 
@@ -45,9 +45,8 @@ void setup()
         {
             delay(250);
         }
-        uint32_t ip = protocore_physical_egress_ipv4();
-        Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                      (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+        Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+        Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
         on_http("/", HTTP_GET, handle_root);
         begin_http(80, NULL);

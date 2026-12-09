@@ -5,8 +5,9 @@
 #include "network_drivers/transport/udp/server/server.h"
 #include "shared/ip/ip.h"
 
+#include "ports/idemip/idemip_net.h" // PROTOCORE_NET_PBUFS, protocore_net_udp_find
 #include "protocore_net_pcap.h"
-#include "vendor/idemip/idemip_net.h" // PROTOCORE_NET_PBUFS, protocore_net_udp_find
+#include "test/core_setup/hal/host/host_link.h" // protocore_host_link_set_up
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -199,6 +200,64 @@ void test_client_sends_both_families()
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V6, protocore_net_host_udp_at(1)->type);
 }
 
+// RFC 1112 sec 6.1: where the sender names no TTL, a datagram to a host group goes out with a TTL of 1. RFC 3493 sec
+// 5.2 gives IPv6 the same default hop limit. A datagram to one host keeps the default TTL.
+void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
+{
+    uint8_t pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x22), .bytes = (sizeof(pay)));
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const char *const destinations[] = {"239.1.2.3", "ff0e::1:3", "10.0.0.9"};
+    static const uint8_t expected_ttl[] = {1u, 1u, 255u};
+    for (size_t index = 0u; index < sizeof(expected_ttl); index++)
+    {
+        UdpClientV.dst = addr(destinations[index]);
+        UdpClientV.dst_port = 99;
+        UdpClientV.data = pay;
+        UdpClientV.len = sizeof(pay);
+        UdpClient.sendto(protocore_udp_client_span());
+        TEST_ASSERT_TRUE(UdpClientV.ok);
+    }
+    TEST_ASSERT_EQUAL_UINT(sizeof(expected_ttl), protocore_net_host_udp_count());
+    for (size_t index = 0u; index < sizeof(expected_ttl); index++)
+    {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected_ttl[index], protocore_net_host_udp_at(index)->ttl,
+                                        destinations[index]);
+    }
+}
+
+// A group bind that names a TTL sends to its group with that TTL, as an mDNS responder asks for 255 (RFC 6762 sec 11).
+void test_a_group_bind_sends_with_the_ttl_that_it_names()
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    static const char *const groups[] = {"224.0.0.251", "ff02::fb"};
+    for (size_t index = 0u; index < 2u; index++)
+    {
+        UdpListenerV.port = 5400;
+        UdpListenerV.bind.handler = on_dgram;
+        UdpListenerV.bind.handler_ctx = NULL;
+        UdpListenerV.bind.group_ip = groups[index];
+        UdpListenerV.bind.multicast_ttl = 255u;
+        UdpListener.listen_multicast(protocore_udp_listener_span());
+        TEST_ASSERT_TRUE_MESSAGE(UdpListenerV.ok, groups[index]);
+        const uint8_t pay[] = {0x33};
+        UdpListenerV.port = 5400;
+        UdpListenerV.send_args.dst = addr(groups[index]);
+        UdpListenerV.send_args.dst_port = 5400;
+        UdpListenerV.send_args.data = pay;
+        UdpListenerV.send_args.len = sizeof(pay);
+        UdpListener.sendto(protocore_udp_listener_span());
+        TEST_ASSERT_TRUE_MESSAGE(UdpListenerV.ok, groups[index]);
+        TEST_ASSERT_EQUAL_UINT(index + 1u, protocore_net_host_udp_count());
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(255u, protocore_net_host_udp_at(index)->ttl, groups[index]);
+        UdpListenerV.port = 5400;
+        UdpListener.close(protocore_udp_listener_span());
+        TEST_ASSERT_TRUE(UdpListenerV.ok);
+    }
+    UdpListenerV.bind.group_ip = NULL;
+    UdpListenerV.bind.multicast_ttl = 0u;
+}
+
 void test_a_spent_pbuf_pool_drops_the_datagram()
 {
     uint8_t pay[8];
@@ -326,4 +385,170 @@ void test_capture_refuses_a_buffer_that_cannot_hold_it()
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_pcap_render(g_pcap, PROTOCORE_PCAP_GLOBAL_HDR_LEN));
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_pcap_render(g_pcap, 8));
+}
+
+// ---------------------------------------------------------------------------
+// Neighbor Discovery validity (RFC 4861 sec 7.1.1, sec 7.1.2)
+// ---------------------------------------------------------------------------
+
+// The Solicited and Override flags of a Neighbor Advertisement (RFC 4861 sec 4.4).
+#define NA_FLAG_S 0x40u
+#define NA_FLAG_O 0x20u
+
+// The all-nodes group (RFC 4291 sec 2.7.1).
+static const uint8_t ALL_NODES[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
+
+// An address of the stack in the state @p state: its link-local one when @p link_local is true, and a global one when
+// it is false. EMBED_FALSE where the stack holds none. Ip.classify reads the scope of each address.
+static embed_bool stack_addr6(embed_bool link_local, uint8_t state, uint8_t out[16])
+{
+    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    {
+        protocore_net_ip held_address;
+        uint8_t held_state = 0u;
+        const embed_bool held = protocore_net_get_addr6(slot, &held_address, &held_state);
+        if (!held || held_state != state)
+        {
+            continue;
+        }
+        IpV.args.ip = &held_address;
+        Ip.classify(ip_work);
+        if ((embed_bool)(IpV.scope == PROTOCORE_IP_SCOPE_LINK_LOCAL) == link_local)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = held_address.bytes, .bytes = 16u);
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// RFC 4291 sec 2.7.1: the solicited-node group of @p addr, FF02::1:FF00:0/104 and the low 24 bits of @p addr.
+static void solicited_node(const uint8_t addr[16], uint8_t out[16])
+{
+    static const uint8_t prefix[13] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0xFFu};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = prefix, .bytes = sizeof(prefix));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 13u, .src = addr + 13u, .bytes = 3u);
+}
+
+// Sec 7.2.4: a valid solicitation for an address of the stack draws an advertisement. A unicast one from the peer, and
+// one of Duplicate Address Detection from the unspecified address to the solicited-node group with no option. The
+// target is the global address, which is in the PREFERRED state when host_peer_ipv6_up returns. The link-local
+// address can still be tentative then, in the random delay of RFC 4862 sec 5.4.2.
+void test_a_valid_neighbor_solicitation_draws_an_advertisement(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    uint8_t own[16];
+    uint8_t group[16];
+    TEST_ASSERT_TRUE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, own));
+    solicited_node(own, group);
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_ns_answers(own, own, EMBED_FALSE, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_ns_answers(own, group, EMBED_TRUE, EMBED_FALSE));
+}
+
+// Sec 7.1.1: an NS from the unspecified address must go to a solicited-node multicast address, and must carry no
+// Source Link-Layer Address option. A node MUST silently discard each other one.
+void test_an_invalid_dad_solicitation_draws_no_advertisement(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    uint8_t own[16];
+    uint8_t group[16];
+    TEST_ASSERT_TRUE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, own));
+    solicited_node(own, group);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, host_peer_ns_answers(own, group, EMBED_TRUE, EMBED_TRUE),
+                                   "a DAD solicitation with a source link-layer option drew an advertisement");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, host_peer_ns_answers(own, own, EMBED_TRUE, EMBED_FALSE),
+                                   "a DAD solicitation to a unicast address drew an advertisement");
+}
+
+// Sec 7.1.2: "If the IP Destination Address is a multicast address the Solicited flag is zero." A node MUST silently
+// discard each other one. Thus a multicast advertisement with S set, for the tentative address of the stack, is no
+// duplicate (RFC 4862 sec 5.4.4), and the address becomes preferred.
+void test_a_multicast_solicited_advertisement_is_discarded(void)
+{
+    // A fresh stack holds no address. Thus the advertisement gives a new tentative one.
+    host_peer_begin();
+    host_peer_ra_send(0u);
+    uint8_t tentative[16];
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, tentative),
+                             "the advertised prefix gave no tentative address");
+    host_peer_na_inject(tentative, ALL_NODES, (uint8_t)(NA_FLAG_S | NA_FLAG_O));
+    protocore_net_ip global;
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_ipv6_up(&global), "the address did not become preferred");
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(tentative, global.bytes, 16u);
+}
+
+// RFC 4861 sec 6.3.4: a host SHOULD copy a non-zero Retrans Timer field into RetransTimer.
+// RFC 4862 sec 5.4 waits RetransTimer after the last solicitation of Duplicate Address Detection. Thus an advertisement
+// of 4000 ms keeps the address that it forms tentative past the default of 1000 ms (RFC 4861 sec 10).
+void test_dad_waits_the_retrans_timer_of_the_advertisement(void)
+{
+    host_peer_begin();
+    host_peer_ra_send(4000u);
+    uint8_t address[16];
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
+                             "the advertised prefix gave no tentative address");
+    host_peer_advance(2000u);
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
+                             "Duplicate Address Detection ended on the default RetransTimer");
+    host_peer_advance(3000u);
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, address),
+                             "the address did not become preferred after the advertised RetransTimer");
+}
+
+// A reset takes the stack back to the defaults of RFC 4861 sec 10. Thus the RetransTimer of an earlier advertisement
+// does not outlast the reset, and a later advertisement with an unspecified Retrans Timer keeps RETRANS_TIMER.
+void test_a_reset_returns_retrans_timer_to_the_default(void)
+{
+    host_peer_begin();
+    host_peer_ra_send(4000u);
+    host_peer_begin();
+    host_peer_ra_send(0u);
+    uint8_t address[16];
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
+                             "the advertised prefix gave no tentative address");
+    host_peer_advance(1500u);
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, address),
+                             "Duplicate Address Detection kept the RetransTimer from before the reset");
+}
+
+// ---------------------------------------------------------------------------
+// MLD source addresses (RFC 2710 sec 3, RFC 3590 sec 4)
+// ---------------------------------------------------------------------------
+
+// RFC 2710 sec 3: each MLD message goes from a link-local IPv6 source address. Thus a Report for a group of global
+// scope goes from the link-local address, and not from the global one. The link-local address leaves Duplicate Address
+// Detection after the random delay of RFC 4862 sec 5.4.2 and RetransTimer.
+void test_an_mld_report_for_a_global_group_goes_from_the_link_local_address(void)
+{
+    host_peer_begin();
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_advance(3000u);
+    uint8_t link_local[16];
+    TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local),
+                             "the link-local address is not preferred");
+    const protocore_ip *const group = addr("ff0e::1:3");
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, group));
+    uint8_t source[16];
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_mld_report_source(group->bytes, source), "the join sent no report");
+    TEST_ASSERT_EQUAL_UINT8_ARRAY_MESSAGE(link_local, source, 16u, "the report did not go from the link-local address");
+}
+
+// RFC 3590 sec 4: where the interface has no valid link-local address, a Report or a Done goes from the unspecified
+// address (::). Thus a leave while the link-local address is still tentative sends its Done from ::. RFC 4862 sec 5.4
+// runs Duplicate Address Detection again when the link comes back up, and the address is tentative until it ends.
+void test_an_mld_done_goes_from_the_unspecified_address_before_a_link_local_one(void)
+{
+    host_peer_begin();
+    protocore_host_link_set_up(EMBED_FALSE);
+    host_peer_pump();
+    protocore_host_link_set_up(EMBED_TRUE);
+    host_peer_pump();
+    const protocore_ip *const group = addr("ff02::1:3");
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, group));
+    uint8_t link_local[16];
+    TEST_ASSERT_FALSE_MESSAGE(stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local),
+                              "the link-local address is already preferred");
+    const unsigned before = host_peer_mld_dones();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, group));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(before + 1u, host_peer_mld_dones(), "the leave sent no Done");
 }

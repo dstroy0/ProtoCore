@@ -59,6 +59,7 @@ achieves	NIST Computer Security Resource Center, Glossary, the term and definiti
 ack	G. Malkin, Internet Users' Glossary, RFC 1983, IETF, 1996
 acknowledge	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, the term index of Wikipedia
 acknowledgement	NIST Computer Security Resource Center, Glossary, the term and definition export
+acks	W. Eddy, Transmission Control Protocol (TCP), RFC 9293, IETF, 2022
 acl	R. Shirey, Internet Security Glossary, Version 2, RFC 4949, IETF, 2007
 aco	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
 acom	Cisco Systems, Internetworking Terms and Acronyms, 12th edition, the archived pages
@@ -5449,6 +5450,7 @@ robots	MDN Web Docs, Glossary
 robust	NIST Computer Security Resource Center, Glossary, the term and definition export
 robustness	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 roc	NIST Computer Security Resource Center, Glossary, the term and definition export
+rodata	The Linux Foundation, Linux Standard Base Core Specification 4.0, Special Sections
 rogowski	Wikipedia, Glossary of electrical and electronics engineering
 rogue	NordVPN, Cybersecurity glossary, the 24 categories
 rogueware	NordVPN, Cybersecurity glossary, the 24 categories
@@ -5693,6 +5695,7 @@ sending-end	Federal Standard 1037C, Glossary of Telecommunication Terms, 1996, t
 sensor	U.S. Food and Drug Administration, Glossary of Computer System Software Development Terminology, 1995
 sensors	NIST Computer Security Resource Center, Glossary, the term and definition export
 seo	MDN Web Docs, Glossary
+separator	The Open Group, POSIX.1-2024 Shell and Utilities, awk
 sequenced	NordVPN, Cybersecurity glossary, the 24 categories
 sequenceit's	NordVPN, Cybersecurity glossary, the 24 categories
 sequencer	Texas Instruments, Power Sequencing, Overview

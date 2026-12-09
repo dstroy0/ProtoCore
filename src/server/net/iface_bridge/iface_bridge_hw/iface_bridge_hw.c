@@ -11,7 +11,8 @@
 
 #if PROTOCORE_ENABLE_IFACE_BRIDGE
 
-#include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
+#include "memoria_operor/memoria_operor.h" // memor.set: the zero fill of a short UART read
+#include "server/core/worker/worker.h"     // The persistent end that holds the state of this module.
 #include "server/net/iface_bridge/iface_bridge/iface_bridge.h"
 #include "server/net/iface_bridge/iface_bridge_hw/iface_bridge_hw.h"
 #include "shared/ip/ip.h"
@@ -48,6 +49,8 @@ typedef struct
     embed_bool registered;                         ///< the PROTO_BRIDGE handler is installed
     embed_bool spi_begun;                          ///< the shared SPI bus has been brought up (once)
     uint8_t stream[PROTOCORE_BRIDGE_STREAM_CHUNK]; ///< the chunk a STREAM target moves per pump
+    uint8_t txn_frame[PROTOCORE_BRIDGE_TXN_HDR + PROTOCORE_BRIDGE_TXN_MAX]; ///< one whole TRANSACTION frame, peeked
+    uint8_t txn_read[PROTOCORE_BRIDGE_TXN_MAX];                             ///< the bytes that the bus reads back
 } BridgeGlueCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -100,9 +103,15 @@ static void bus_begin(uint8_t *work, const BridgeTarget *t)
 {
     switch (t->bus)
     {
-    case BRIDGE_BUS_UART:
-        (void)protocore_uart_begin(t->unit, t->rate ? t->rate : 115200, -1, -1);
+    case BRIDGE_BUS_UART: {
+        uint32_t baud = 115200u; // a rate of zero takes the common default
+        if (t->rate != 0u)
+        {
+            baud = t->rate;
+        }
+        (void)protocore_uart_begin(t->unit, baud, -1, -1);
         break;
+    }
     case BRIDGE_BUS_SPI:
         protocore_spi_cs_idle((uint8_t)(t->addr_cs));
         if (!IFACE_BRIDGE_HW_CTX(work)->spi_begun)
@@ -134,13 +143,25 @@ static embed_bool bus_txn(const BridgeTarget *t, const uint8_t *wbuf, uint16_t w
         {
             return protocore_i2c_write((uint8_t)t->addr_cs, wbuf, wlen);
         }
-        return rlen ? protocore_i2c_read((uint8_t)t->addr_cs, rbuf, rlen) : EMBED_TRUE;
+        if (rlen)
+        {
+            return protocore_i2c_read((uint8_t)t->addr_cs, rbuf, rlen);
+        }
+        return EMBED_TRUE; // a frame with no write and no read asks for nothing
 
     case BRIDGE_BUS_SPI: {
         // The target names its own clock, bit order and mode. Thus the transfer carries them rather
         // than taking the bus owner's configured defaults. CS is held across both halves.
-        uint8_t order = t->bit_order ? PROTOCORE_SPI_LSBFIRST : PROTOCORE_SPI_MSBFIRST;
-        uint32_t hz = t->rate ? t->rate : PROTOCORE_SPI_HZ;
+        uint8_t order = PROTOCORE_SPI_MSBFIRST;
+        if (t->bit_order)
+        {
+            order = PROTOCORE_SPI_LSBFIRST;
+        }
+        uint32_t hz = PROTOCORE_SPI_HZ; // a rate of zero takes the clock of the bus owner
+        if (t->rate != 0u)
+        {
+            hz = t->rate;
+        }
         embed_bool ok = EMBED_TRUE;
         protocore_spi_cs_select((uint8_t)(t->addr_cs));
         if (wlen)
@@ -161,10 +182,14 @@ static embed_bool bus_txn(const BridgeTarget *t, const uint8_t *wbuf, uint16_t w
             return EMBED_FALSE;
         }
         // One bounded read for the whole reply, then zero-pad whatever did not arrive.
-        size_t got = rlen ? protocore_uart_read(t->unit, rbuf, rlen, PROTOCORE_BRIDGE_UART_TXN_MS) : 0u;
-        for (size_t i = got; i < rlen; i++)
+        size_t got = 0u;
+        if (rlen)
         {
-            rbuf[i] = 0;
+            got = protocore_uart_read(t->unit, rbuf, rlen, PROTOCORE_BRIDGE_UART_TXN_MS);
+        }
+        if (got < rlen)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = rbuf + got, .val = 0u, .bytes = rlen - got);
         }
         return EMBED_TRUE;
     }
@@ -217,11 +242,8 @@ static void stream_uart_to_sock(uint8_t *work, uint8_t slot, const BridgeTarget 
 
 #else // no bus seam. The codec + rule table are host-tested elsewhere.
 
-// These four mirror the bus arm's signatures exactly, or the file does not parse. Three of them had
-// lost the TYPE of their first parameter - `bus_begin(work, const BridgeTarget *t)` - which is not a
-// K&R declaration the compiler can make sense of but a rewrite that reached into an arm nothing
-// compiles. Every host env states PROTOCORE_PLATFORM_HAS_BUS 1. Thus this half has never been built
-// and the damage sat here unreported.
+// These four stubs take the same signatures as the bus arm. If they do not, the file does not parse. Each host env sets
+// PROTOCORE_PLATFORM_HAS_BUS to 1. Thus no host env builds this arm, and only a port with no bus seam compiles it.
 
 static void bus_begin(uint8_t *work, const BridgeTarget *t)
 {
@@ -255,10 +277,10 @@ static void stream_uart_to_sock(uint8_t *work, uint8_t slot, const BridgeTarget 
 // TRANSACTION: drain complete write-then-read frames out of the slot's RX ring, run each against the bus,
 // and send the read bytes back. Peeks a whole frame into a linear scratch so the pure codec stays the one
 // owner of the frame format; consumes only once a frame is fully buffered (partial frames wait for more).
-static void service_txn(uint8_t slot, const BridgeTarget *t)
+static void service_txn(uint8_t *work, uint8_t slot, const BridgeTarget *t)
 {
-    uint8_t frame[PROTOCORE_BRIDGE_TXN_HDR + PROTOCORE_BRIDGE_TXN_MAX];
-    uint8_t rbuf[PROTOCORE_BRIDGE_TXN_MAX];
+    uint8_t *const frame = IFACE_BRIDGE_HW_CTX(work)->txn_frame;
+    uint8_t *const rbuf = IFACE_BRIDGE_HW_CTX(work)->txn_read;
     for (;;)
     {
         ConnPoolV.slot = slot;
@@ -268,10 +290,11 @@ static void service_txn(uint8_t slot, const BridgeTarget *t)
         {
             return; // header not yet complete
         }
-        uint8_t hdr[PROTOCORE_BRIDGE_TXN_HDR];
+        // The header goes to the head of the frame buffer. The peek of the whole frame below writes it there again.
+        const uint8_t *const hdr = frame;
         ConnPoolV.slot = slot;
         ConnPoolV.io.off = 0;
-        ConnPoolV.io.buf = hdr;
+        ConnPoolV.io.buf = frame;
         ConnPoolV.io.count = PROTOCORE_BRIDGE_TXN_HDR;
         ConnPool.peek(protocore_conn_pool_span());
         uint16_t wlen = (uint16_t)((hdr[0] << 8) | hdr[1]);
@@ -364,7 +387,7 @@ static void bridge_on_data(uint8_t slot)
     }
     else
     {
-        service_txn(slot, &r->target);
+        service_txn(work, slot, &r->target);
     }
 }
 
@@ -411,7 +434,7 @@ typedef struct
 static IfaceBridgeHwOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(iface_bridge_hw_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_HW_BORROW));
+PROTOCORE_POOL_STORAGE(iface_bridge_hw_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_IFACE_BRIDGE_HW_BORROW));
 LocusCarcerum(iface_bridge_hw_span_site, MMGR_MAXIMUM_SECURITY(iface_bridge_hw_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

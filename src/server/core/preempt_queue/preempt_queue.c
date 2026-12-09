@@ -76,12 +76,12 @@ typedef struct
 static PreemptQueueOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(preempt_queue_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PREEMPT_QUEUE_BORROW));
+PROTOCORE_POOL_STORAGE(preempt_queue_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PREEMPT_QUEUE_BORROW));
 LocusCarcerum(preempt_queue_span_site, MMGR_MINIMUM_SECURITY(preempt_queue_span_cells));
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(preempt_queue_text_cells,
-                     ((size_t)PROTOCORE_PQ_LANE_COUNT * PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PQ_ITEM_SIZE)));
+PROTOCORE_POOL_STORAGE(preempt_queue_text_cells,
+                       ((size_t)PROTOCORE_PQ_LANE_COUNT * PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PQ_ITEM_SIZE)));
 LocusCarcerum(preempt_queue_text_site, MMGR_MAXIMUM_SECURITY(preempt_queue_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -95,9 +95,9 @@ uint8_t *protocore_preempt_queue_span(void)
     return s_own.span;
 }
 
-static const char *lane_name(protocore_pq_lane lane)
+static const char *lane_name(protocore_pq_lane queue_lane)
 {
-    switch (lane)
+    switch (queue_lane)
     {
     case PROTOCORE_PQ_LANE_DMA:
         return "protocore_pq_dma";
@@ -110,16 +110,16 @@ static const char *lane_name(protocore_pq_lane lane)
     }
 }
 
-static embed_bool lane_ok(protocore_pq_lane lane)
+static embed_bool lane_ok(protocore_pq_lane queue_lane)
 {
-    return (unsigned)lane < (unsigned)PROTOCORE_PQ_LANE_COUNT;
+    return (unsigned)queue_lane < (unsigned)PROTOCORE_PQ_LANE_COUNT;
 }
 
 // Default task priority per lane: internal lanes rank above the user lane (DMA highest),
 // staying below the network stack's own tasks so networking is never starved.
-static uint8_t lane_priority(protocore_pq_lane lane)
+static uint8_t lane_priority(protocore_pq_lane queue_lane)
 {
-    switch (lane)
+    switch (queue_lane)
     {
     case PROTOCORE_PQ_LANE_DMA:
         return (uint8_t)(PROTOCORE_PQ_INTERNAL_PRIORITY + 2);
@@ -133,11 +133,11 @@ static uint8_t lane_priority(protocore_pq_lane lane)
     }
 }
 
-static void note_depth(uint8_t *work, protocore_pq_lane lane, size_t waiting)
+static void note_depth(uint8_t *work, protocore_pq_lane queue_lane, size_t waiting)
 {
-    if (waiting > PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)lane])
+    if (waiting > PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane])
     {
-        PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)lane] = waiting;
+        PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane] = waiting;
     }
 }
 
@@ -146,64 +146,64 @@ static void note_depth(uint8_t *work, protocore_pq_lane lane, size_t waiting)
 // item in order. It blocks forever between items (zero idle wakeups).
 static void pq_task(void *arg)
 {
-    protocore_pq_lane lane = (protocore_pq_lane)((uintptr_t)arg);
+    protocore_pq_lane queue_lane = (protocore_pq_lane)((uintptr_t)arg);
     // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no
     // reset or release walks. Each lane takes its item once, and a later task of the same lane uses it again. A
     // lane that cannot get one has nowhere to receive into and stops.
-    if (s_own.item[(size_t)lane] == NULL)
+    if (s_own.item[(size_t)queue_lane] == NULL)
     {
-        s_own.item[(size_t)lane] = (uint8_t *)protocore_secure_persist_from(
+        s_own.item[(size_t)queue_lane] = (uint8_t *)protocore_secure_persist_from(
             &preempt_queue_text_site.preempt_queue_text_cells, PROTOCORE_PQ_ITEM_SIZE);
     }
-    uint8_t *const item = s_own.item[(size_t)lane];
+    uint8_t *const item = s_own.item[(size_t)queue_lane];
     if (item == NULL)
     {
         return;
     }
     for (;;)
     {
-        if (protocore_platform_queue_recv(PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(size_t)lane], item,
-                                          PROTOCORE_PLATFORM_WAIT_FOREVER) == PROTOCORE_PLATFORM_OK &&
-            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.handler[(size_t)lane])
+        if (protocore_platform_queue_recv(PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(size_t)queue_lane],
+                                          item, PROTOCORE_PLATFORM_WAIT_FOREVER) == PROTOCORE_PLATFORM_OK &&
+            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.handler[(size_t)queue_lane])
         {
             PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())
-                ->pq.handler[(size_t)lane](item,
-                                           PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(size_t)lane]);
+                ->pq.handler[(size_t)queue_lane](
+                    item, PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(size_t)queue_lane]);
         }
     }
 }
 
 void protocore_preempt_queue_start(uint8_t *work)
 {
-    const protocore_pq_lane lane = PreemptQueueV.lane;
+    const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
     const protocore_pq_config *cfg = PreemptQueueV.cfg;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(lane) || PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)lane] || !cfg || !cfg->handler)
+    if (!lane_ok(queue_lane) || PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] || !cfg || !cfg->handler)
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->pq.handler[(size_t)lane] = cfg->handler;
-    PREEMPT_QUEUE_CTX(work)->pq.ctx[(size_t)lane] = cfg->ctx;
-    PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)lane] = 0;
-    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane])
+    PREEMPT_QUEUE_CTX(work)->pq.handler[(size_t)queue_lane] = cfg->handler;
+    PREEMPT_QUEUE_CTX(work)->pq.ctx[(size_t)queue_lane] = cfg->ctx;
+    PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane] = 0;
+    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane])
     {
-        PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane] = protocore_platform_queue_create(
-            PROTOCORE_PQ_DEPTH, PROTOCORE_PQ_ITEM_SIZE, PREEMPT_QUEUE_CTX(work)->qq.q_storage[(size_t)lane],
-            &PREEMPT_QUEUE_CTX(work)->qq.q_struct[(size_t)lane]);
+        PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] = protocore_platform_queue_create(
+            PROTOCORE_PQ_DEPTH, PROTOCORE_PQ_ITEM_SIZE, PREEMPT_QUEUE_CTX(work)->qq.q_storage[(size_t)queue_lane],
+            &PREEMPT_QUEUE_CTX(work)->qq.q_struct[(size_t)queue_lane]);
     }
-    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane])
+    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane])
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)lane] = EMBED_TRUE;
-    uint8_t prio = cfg->priority ? cfg->priority : lane_priority(lane);
+    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_TRUE;
+    uint8_t prio = cfg->priority ? cfg->priority : lane_priority(queue_lane);
     int core = cfg->core % PROTOCORE_PLATFORM_CORES;
-    if (protocore_platform_task_start(pq_task, cfg->name ? cfg->name : lane_name(lane), PROTOCORE_PQ_STACK,
-                                      (void *)(uintptr_t)lane, prio, &PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane],
-                                      core) != PROTOCORE_PLATFORM_PASS)
+    if (protocore_platform_task_start(
+            pq_task, cfg->name ? cfg->name : lane_name(queue_lane), PROTOCORE_PQ_STACK, (void *)(uintptr_t)queue_lane,
+            prio, &PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane], core) != PROTOCORE_PLATFORM_PASS)
     {
-        PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)lane] = EMBED_FALSE;
+        PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_FALSE;
         return;
     }
     PreemptQueueV.ok = EMBED_TRUE;
@@ -211,58 +211,59 @@ void protocore_preempt_queue_start(uint8_t *work)
 
 void protocore_preempt_queue_post(uint8_t *work)
 {
-    const protocore_pq_lane lane = PreemptQueueV.lane;
+    const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
-    if (protocore_platform_queue_send(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane], PreemptQueueV.post_args.item,
+    if (protocore_platform_queue_send(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane], PreemptQueueV.post_args.item,
                                       (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) !=
         PROTOCORE_PLATFORM_OK)
     {
         return;
     }
-    note_depth(work, lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane]));
+    note_depth(work, queue_lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
 void protocore_preempt_queue_post_urgent(uint8_t *work)
 {
-    const protocore_pq_lane lane = PreemptQueueV.lane;
+    const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
-    if (protocore_platform_queue_send_front(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane], PreemptQueueV.post_args.item,
-                                            (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) !=
-        PROTOCORE_PLATFORM_OK)
+    if (protocore_platform_queue_send_front(
+            PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane], PreemptQueueV.post_args.item,
+            (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) != PROTOCORE_PLATFORM_OK)
     {
         return;
     }
-    note_depth(work, lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane]));
+    note_depth(work, queue_lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
 void protocore_preempt_queue_post_from_isr(uint8_t *work)
 {
-    const protocore_pq_lane lane = PreemptQueueV.lane;
+    const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
     protocore_platform_status woke = PROTOCORE_PLATFORM_FALSE;
-    if (protocore_platform_queue_send_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane], PreemptQueueV.post_args.item,
-                                          &woke) != PROTOCORE_PLATFORM_OK)
+    if (protocore_platform_queue_send_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane],
+                                          PreemptQueueV.post_args.item, &woke) != PROTOCORE_PLATFORM_OK)
     {
         return;
     }
-    note_depth(work, lane, protocore_platform_queue_waiting_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)lane]));
+    note_depth(work, queue_lane,
+               protocore_platform_queue_waiting_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
     protocore_platform_task_yield_from_isr(woke); // switch to the processing task now if it outranks us
     PreemptQueueV.ok = EMBED_TRUE;
 }
@@ -276,35 +277,38 @@ void protocore_preempt_queue_drain(const uint8_t *work)
 
 void protocore_preempt_queue_stop(uint8_t *work)
 {
-    const protocore_pq_lane lane = PreemptQueueV.lane;
+    const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
-    if (!lane_ok(lane))
+    if (!lane_ok(queue_lane))
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)lane] = EMBED_FALSE;
-    if (PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane]) // the task blocks on the queue forever. Thus stop it directly
+    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_FALSE;
+    if (PREEMPT_QUEUE_CTX(work)
+            ->qq.task[(size_t)queue_lane]) // the task blocks on the queue forever. Thus stop it directly
     {
-        protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane]);
-        PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)lane] = NULL;
+        protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane]);
+        PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane] = NULL;
     }
 }
 
 void protocore_preempt_queue_running(uint8_t *work)
 {
-    PreemptQueueV.ok = lane_ok(PreemptQueueV.lane) && PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)PreemptQueueV.lane];
+    PreemptQueueV.ok =
+        lane_ok(PreemptQueueV.queue_lane) && PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)PreemptQueueV.queue_lane];
 }
 
 void protocore_preempt_queue_high_water(uint8_t *work)
 {
-    PreemptQueueV.n =
-        lane_ok(PreemptQueueV.lane) ? PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)PreemptQueueV.lane] : 0;
+    PreemptQueueV.n = lane_ok(PreemptQueueV.queue_lane)
+                          ? PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)PreemptQueueV.queue_lane]
+                          : 0;
 }
 
 void protocore_preempt_queue_priority(const uint8_t *work)
 {
     (void)work;
-    PreemptQueueV.u8 = lane_priority(PreemptQueueV.lane);
+    PreemptQueueV.u8 = lane_priority(PreemptQueueV.queue_lane);
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

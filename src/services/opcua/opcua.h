@@ -5,44 +5,24 @@
  * @file opcua.h
  * @brief OPC UA Binary server: handshake + SecureChannel + Session + Read/Write + Browse (PROTOCORE_ENABLE_OPCUA).
  *
- * OPC UA (IEC 62541) is large; this is built in increments. **Increment 1** is the
- * foundation every OPC UA server needs:
- *   - the OPC UA Binary built-in-type codec (little-endian writer/reader for
- *     Boolean, integers, Float/Double, String, ByteString - bounds-checked, the
- *     basis for every later structure/service),
- *   - the UA-TCP connection protocol (UACP) message framing
- *     (`MessageType` + chunk byte + `MessageSize`), and
- *   - the **Hello / Acknowledge** handshake (OPC UA Part 6 §7.1.2): parse a
- *     client `HEL`, negotiate buffer sizes, emit an `ACK`.
+ * OPC UA (IEC 62541) Binary, with SecurityPolicy None. The module holds these parts:
+ *   - The codec of the OPC UA Binary built-in types (Part 6 sec 5.2). It writes and reads Boolean, the integers,
+ *     Float, Double, String and ByteString, and it checks each bound.
+ *   - NodeId, ExtensionObject, DateTime, Variant, DataValue, QualifiedName, LocalizedText and ReferenceDescription,
+ *     on top of that codec.
+ *   - The framing of UA-TCP (UACP) messages (`MessageType`, the chunk octet and `MessageSize`), and the Hello /
+ *     Acknowledge handshake (Part 6 sec 7.1.2).
+ *   - OpenSecureChannel (Part 6 sec 7.1.3, Part 4 sec 5.5.2). The server gives a SecureChannelId and a security
+ *     token.
+ *   - CreateSession and ActivateSession (Part 4 sec 5.6), GetEndpoints, and CloseSession.
+ *   - The Read and Write services (Part 4 sec 5.10), and the Browse and BrowseNext services (Part 4 sec 5.8). Each
+ *     service calls a resolver that the application registers.
+ *   - A ServiceFault for each other service. Thus a standard client always gets a reply.
  *
- * The codec + framing + handshake are pure and host-tested; protocore_opcua_rx() is the
- * ProtoConn::PROTO_OPCUA TCP data handler (ESP32) - `listen(4840, ProtoConn::PROTO_OPCUA)` and a client
- * gets through the handshake. Session and the Read service are later increments.
- * SecurityPolicy is None (no encryption) for now.
- *
- * **Increment 2** adds the SecureChannel: NodeId / ExtensionObject / DateTime
- * encoding on top of the increment-1 codec, then parsing an `OpenSecureChannel`
- * (OPN) request and answering with an `OpenSecureChannelResponse` - the server
- * assigns a SecureChannelId + security token (SecurityPolicy None, OPC UA Part 6
- * §7.1.3 / Part 4 §5.5.2).
- *
- * **Increment 3** adds the Session: `MSG` (secure conversation) service calls
- * dispatched by their body TypeId - `CreateSession` (the server assigns a SessionId
- * and AuthenticationToken) and `ActivateSession` (OPC UA Part 4 §5.6).
- *
- * **Increment 4** adds the `Read` service (OPC UA Part 4 §5.10): scalar Variant +
- * DataValue encoding and a registered resolver that maps a NodeId/attribute to a
- * value - the first service that returns live data.
- *
- * **Increment 5** adds the `Browse` service (OPC UA Part 4 §5.8.2) via a registered
- * resolver (ReferenceDescription / QualifiedName / LocalizedText encoding) and
- * `CloseSession`; CloseSecureChannel arrives as a `CLO` message and closes the slot.
- *
- * Later increments add `GetEndpoints` + a `ServiceFault` fallback (so standard
- * clients interoperate) and the `Write` service (DataValue/Variant decode + a
- * registered write resolver). Verified end to end with python asyncua.
- *
- * No heap, no stdlib.
+ * The codec, the framing and the builders are pure, and the host suites test them. protocore_opcua_rx() is the TCP
+ * data handler of ProtoConn::PROTO_OPCUA. A program calls `listen(4840, ProtoConn::PROTO_OPCUA)`, and a client then
+ * gets through the handshake. A `CLO` message closes the connection. The python asyncua client checks the server end
+ * to end. The module uses no heap and no standard library.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -115,7 +95,7 @@ typedef struct
 {
     char type[3];  ///< "HEL" / "ACK" / "ERR" / "OPN" / "MSG" / "CLO".
     char chunk;    ///< 'F' final, 'C' intermediate, 'A' abort.
-    uint32_t size; ///< total message size including this 8-byte header.
+    uint32_t size; ///< the size of the whole message, with this 8-byte header.
 } UaMsgHeader;
 
 /** @brief Parse the 8-byte UACP header from @p buf (need >= 8 bytes). */
@@ -139,8 +119,8 @@ typedef struct
 embed_bool protocore_opcua_parse_hello(const uint8_t *msg, size_t len, OpcUaHello *out);
 
 /**
- * @brief Build the `ACK` reply to a parsed Hello, negotiating buffer sizes down
- *        to the server's PROTOCORE_OPCUA_BUF limit.
+ * @brief Build the `ACK` reply to a parsed Hello. The buffer sizes go down to the PROTOCORE_OPCUA_BUF limit of
+ *        the server.
  * @return total ACK message bytes written to @p out, or 0 if it does not fit.
  */
 size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t cap);
@@ -152,9 +132,12 @@ size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t c
 #define PROTOCORE_OPCUA_BAD_TCP_INTERNAL_ERROR 0x80820000u
 
 /**
- * @brief Build a transport-level `ERR` message (the reply a server sends before closing when the handshake
- *        fails): `ERR F <size> <error:UInt32> <reason:String>`. @p error_code is an OPC UA StatusCode
- *        (PROTOCORE_OPCUA_BAD_TCP_*); @p reason is a short UTF-8 diagnostic (may be null for a null String).
+ * @brief Build a transport-level `ERR` message: `ERR F <size> <error:UInt32> <reason:String>`. A server sends it
+ *        before it closes the connection of a failed handshake.
+ * @param error_code an OPC UA StatusCode (PROTOCORE_OPCUA_BAD_TCP_*).
+ * @param reason     a short UTF-8 diagnostic, or null for a null String.
+ * @param out        the destination buffer.
+ * @param cap        the capacity of @p out, in bytes.
  * @return total ERR message bytes written to @p out, or 0 on a null buffer / overflow.
  */
 size_t protocore_opcua_build_error(uint32_t error_code, const char *reason, uint8_t *out, size_t cap);
@@ -171,12 +154,12 @@ typedef struct
     embed_bool numeric; ///< false for a String/Guid/ByteString id (value skipped on read).
 } UaNodeId;
 
-/** @brief Encode a numeric NodeId, picking the smallest of the TwoByte/FourByte/Numeric forms. */
+/** @brief Encode a numeric NodeId in the smallest of the TwoByte, FourByte and Numeric forms. */
 void protocore_ua_w_nodeid_numeric(UaWriter *w, uint16_t ns, uint32_t id);
 
 /**
- * @brief Decode a NodeId. Numeric forms fill @p out; String/Guid/ByteString ids
- *        are skipped (out->numeric=false). Latches @c err on an unknown form.
+ * @brief Decode a NodeId. A numeric form fills @p out. The reader reads past a String, Guid or ByteString id, and
+ *        sets out->numeric to false. An unknown form latches @c err.
  */
 embed_bool protocore_ua_r_nodeid(UaReader *r, UaNodeId *out);
 
@@ -212,7 +195,7 @@ embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenC
 
 /**
  * @brief Build the `OPN` OpenSecureChannelResponse to a parsed request.
- * @param req        the parsed request (RequestId/RequestHandle are echoed).
+ * @param req        the parsed request. The response echoes its RequestId and RequestHandle.
  * @param channel_id SecureChannelId the server assigns/keeps.
  * @param token_id   security TokenId the server issues.
  * @param seq_number server SequenceNumber for this message.
@@ -263,9 +246,9 @@ typedef struct
 } OpcUaServerInfo;
 
 /**
- * @brief Build a `MSG` CreateSessionResponse (SecurityPolicy None): assign a SessionId
- *        and AuthenticationToken and advertise one None endpoint in ServerEndpoints so
- *        a client's endpoint validation matches GetEndpoints.
+ * @brief Build a `MSG` CreateSessionResponse (SecurityPolicy None). The server gives a SessionId and an
+ *        AuthenticationToken. ServerEndpoints holds one None endpoint. Thus the endpoint check of a client matches
+ *        GetEndpoints.
  * @param req             the parsed request (TokenId/RequestId/RequestHandle echoed).
  * @param session_id      numeric SessionId identifier the server assigns (namespace 1).
  * @param auth_token      numeric AuthenticationToken the server assigns (namespace 1).
@@ -337,8 +320,8 @@ void protocore_ua_w_datavalue(UaWriter *w, const OpcUaVariant *v, uint32_t statu
 embed_bool protocore_ua_r_variant(UaReader *r, OpcUaVariant *out);
 
 /**
- * @brief Decode a DataValue: the mask byte, then (if present) the Variant value and
- *        StatusCode; SourceTimestamp/ServerTimestamp (and picoseconds) are skipped.
+ * @brief Decode a DataValue: the mask octet, then the Variant value and the StatusCode when the mask has them.
+ *        The reader reads past SourceTimestamp, ServerTimestamp and their picoseconds.
  * @param r         the reader, with its position in the message.
  * @param out_value filled with the value (type 0 if no value field present).
  * @param out_status set to the StatusCode (0 if not present).
@@ -398,10 +381,12 @@ OpcUaReadHandler protocore_opcua_read_handler(void);
 // ---------------------------------------------------------------------------
 
 /** @brief Numeric NodeIds (namespace 0) for Browse / Close services (binary encoding ids). */
-#define OPCUA_ID_BROWSE_REQ 527         ///< BrowseRequest_Encoding_DefaultBinary.
-#define OPCUA_ID_BROWSE_RESP 530        ///< BrowseResponse_Encoding_DefaultBinary.
-#define OPCUA_ID_CLOSE_SESSION_REQ 473  ///< CloseSessionRequest_Encoding_DefaultBinary.
-#define OPCUA_ID_CLOSE_SESSION_RESP 476 ///< CloseSessionResponse_Encoding_DefaultBinary.
+#define OPCUA_ID_BROWSE_REQ 527            ///< BrowseRequest_Encoding_DefaultBinary.
+#define OPCUA_ID_BROWSE_RESP 530           ///< BrowseResponse_Encoding_DefaultBinary.
+#define PROTOCORE_UA_ID_BRWS_NEXT_REQ 533  ///< BrowseNextRequest_Encoding_DefaultBinary.
+#define PROTOCORE_UA_ID_BRWS_NEXT_RESP 536 ///< BrowseNextResponse_Encoding_DefaultBinary.
+#define OPCUA_ID_CLOSE_SESSION_REQ 473     ///< CloseSessionRequest_Encoding_DefaultBinary.
+#define OPCUA_ID_CLOSE_SESSION_RESP 476    ///< CloseSessionResponse_Encoding_DefaultBinary.
 
 /** @brief Common NodeClass / ReferenceType / TypeDefinition ids (namespace 0) for Browse results. */
 #define OPCUA_NODECLASS_OBJECT 1
@@ -421,10 +406,9 @@ OpcUaReadHandler protocore_opcua_read_handler(void);
 // The NamespaceArray
 // ---------------------------------------------------------------------------
 //
-// Part 3 sec 8.2.2: a NodeId's NamespaceIndex is an index into the server's NamespaceArray, and
-// index 0 is always the OPC UA core namespace. The index is the SERVER's, not a model's. Thus a model
-// states the URI it publishes and the server answers with the index that URI got. Two models loaded
-// together therefore cannot both claim index 1, which is what a per-model compile-time constant did.
+// Part 3 sec 8.2.2: the NamespaceIndex of a NodeId is an index into the NamespaceArray of the server, and index 0
+// is always the OPC UA core namespace. The server owns the index, and a model does not. Thus a model states the URI
+// that it publishes, and the server answers with the index of that URI. Two models cannot both claim index 1.
 
 /** @brief How many namespaces beyond the core one this server can hold. */
 #ifndef PROTOCORE_OPCUA_NAMESPACES
@@ -446,7 +430,7 @@ typedef struct
 } OpcUaNamespaceArgs;
 
 /**
- * @brief Register @p uri and report the index it holds, adding it if it is not there yet.
+ * @brief Register @p uri when it is not there yet, and report the index that it holds.
  *
  * Reports 0 when the table is full: index 0 is the core namespace, which no model owns. Thus a caller
  * that lands there knows it did not get one.
@@ -465,7 +449,8 @@ void protocore_ua_w_qualifiedname(UaWriter *w, uint16_t ns, const char *name);
 /** @brief Encode a LocalizedText: a present-fields mask then the optional Locale / Text Strings. */
 void protocore_ua_w_localizedtext(UaWriter *w, const char *locale, const char *text);
 
-/** @brief One reference (ReferenceDescription) returned by a Browse. Strings are referenced, not copied. */
+/** @brief One reference (ReferenceDescription) that a Browse returns. It points to its texts, and it does not copy
+ * them. */
 typedef struct
 {
     uint32_t ref_type_id;     ///< ReferenceType NodeId numeric id (e.g. OPCUA_REFTYPE_ORGANIZES).
@@ -495,6 +480,7 @@ typedef struct
 typedef struct
 {
     OpcUaMsg msg;
+    uint32_t requested_max; ///< RequestedMaxReferencesPerNode; 0 sets no bound.
     uint32_t total;
     uint32_t count;
     OpcUaBrowseItem items[PROTOCORE_OPCUA_BROWSE_MAX];
@@ -504,11 +490,29 @@ typedef struct
 embed_bool protocore_opcua_parse_browse(const uint8_t *msg, size_t len, OpcUaBrowseRequest *out);
 
 /**
- * @brief Application Browse resolver: write up to @p max references for (ns, id) into
- *        @p out. @return the count written, or -1 for an unknown node (the server
- *        answers BadNodeIdUnknown for that BrowseResult).
+ * @brief The part of the reference list of one node that a BrowseResult holds: the references from index @c first,
+ *        and @c capacity of them at most.
  */
-typedef int32_t (*OpcUaBrowseHandler)(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_t max);
+typedef struct
+{
+    OpcUaReference *entries; ///< the room for the references of the window, @c capacity of them.
+    uint32_t first;          ///< the index of the first reference of the window in the list of the node.
+    uint32_t capacity;       ///< the count of references that @c entries holds.
+} OpcUaBrowseWindow;
+
+/**
+ * @brief The entry of @p window for the reference at @p index in the list of the node.
+ * @return the entry, or null when @p index is outside the window.
+ */
+OpcUaReference *protocore_opcua_browse_entry(const OpcUaBrowseWindow *window, uint32_t index);
+
+/**
+ * @brief Application Browse resolver. It lists the references of (ns, id) in the same order on each call. It fills
+ *        the entry of @p window for each index that protocore_opcua_browse_entry gives.
+ * @return the count of all the references of the node, or -1 for an unknown node (the server answers
+ *         BadNodeIdUnknown for that BrowseResult).
+ */
+typedef int32_t (*OpcUaBrowseHandler)(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window);
 
 /** @brief Register the Browse resolver the ProtoConn::PROTO_OPCUA server calls for each browsed node. */
 void protocore_opcua_set_browse_handler(OpcUaBrowseHandler fn);
@@ -516,13 +520,67 @@ void protocore_opcua_set_browse_handler(OpcUaBrowseHandler fn);
 /** @brief The Browse resolver registered above, or null while none is. */
 OpcUaBrowseHandler protocore_opcua_browse_handler(void);
 
+/** @brief StatusCode for a ContinuationPoint that the server does not hold (OPC UA Part 6 StatusCodes). */
+#define PROTOCORE_UA_BAD_CNTN_PNT_INVLD 0x804A0000u
+/** @brief StatusCode for a long reference list when each ContinuationPoint is in use (OPC UA Part 6 StatusCodes). */
+#define PROTOCORE_UA_BAD_NO_CNTN_PNTS 0x804B0000u
+
 /**
- * @brief Build a `MSG` BrowseResponse: one BrowseResult per browsed node, each with the
- *        references the @p handler returns (up to PROTOCORE_OPCUA_REF_MAX).
- * @return total MSG bytes written, or 0 if it does not fit @p cap.
+ * @brief One ContinuationPoint (OPC UA Part 4 sec 7.9): the place in the reference list of a node where the next
+ *        BrowseNext starts.
  */
-size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler, uint32_t seq,
-                                             int64_t now_ft, uint8_t *out, size_t cap);
+typedef struct
+{
+    uint32_t token;    ///< the four octets of the ContinuationPoint, little-endian; 0 for a free point.
+    uint16_t ns;       ///< the namespace of the node.
+    uint32_t id;       ///< the numeric id of the node.
+    uint32_t next;     ///< the index of the first reference that the server did not send.
+    uint32_t capacity; ///< the references in each BrowseResult.
+} OpcUaBrowsePoint;
+
+/** @brief The ContinuationPoints of a Session. A table of zeros holds no point. */
+typedef struct
+{
+    OpcUaBrowsePoint point[PROTOCORE_OPCUA_BROWSE_POINTS];
+    uint32_t last_token; ///< the token of the last point that the server took.
+} OpcUaBrowsePoints;
+
+/**
+ * @brief Build a `MSG` BrowseResponse: one BrowseResult per browsed node. Each result holds the references the
+ *        @p handler lists, up to PROTOCORE_OPCUA_REF_MAX or RequestedMaxReferencesPerNode. A longer list takes a
+ *        point of @p points, and the result carries it as its ContinuationPoint. A longer list with no free point,
+ *        or with a null @p points, gets BadNoContinuationPoints.
+ * @return total MSG bytes written, or 0 if it does not fit @p cap. A response that does not fit leaves @p points
+ *         as it was.
+ */
+size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
+                                             OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                             size_t cap);
+
+/** @brief Parsed BrowseNextRequest: the MSG envelope plus the (bounded) ContinuationPoints list. */
+typedef struct
+{
+    OpcUaMsg msg;
+    embed_bool release; ///< ReleaseContinuationPoints.
+    uint32_t total;
+    uint32_t count;
+    uint32_t token[PROTOCORE_OPCUA_BROWSE_MAX]; ///< each ContinuationPoint; 0 for one of another length than 4.
+} OpcUaBrowseNextRequest;
+
+/** @brief Parse a `MSG` BrowseNextRequest. @return true if valid. */
+embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, OpcUaBrowseNextRequest *out);
+
+/**
+ * @brief Build a `MSG` BrowseNextResponse (OPC UA Part 4 sec 5.8.3): one BrowseResult per ContinuationPoint. A point
+ *        of @p points gives the next references of its node, and the server frees it. A longer rest takes a new
+ *        point. With ReleaseContinuationPoints, the server frees each point and sends no references. A point that
+ *        @p points does not hold gets BadContinuationPointInvalid.
+ * @return total MSG bytes written, or 0 if it does not fit @p cap. A response that does not fit leaves @p points
+ *         as it was.
+ */
+size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
+                                                  OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                  size_t cap);
 
 /** @brief Build a `MSG` CloseSessionResponse (ResponseHeader only, ServiceResult Good). */
 size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
@@ -543,13 +601,13 @@ size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_
 /** @brief Encode one EndpointDescription (SecurityMode/Policy None, one Anonymous user-token policy). */
 void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *info);
 
-/** @brief Build a `MSG` GetEndpointsResponse advertising a single SecurityPolicy None endpoint. */
+/** @brief Build a `MSG` GetEndpointsResponse with a single SecurityPolicy None endpoint. */
 size_t protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const OpcUaServerInfo *info, uint32_t seq,
                                                     int64_t now_ft, uint8_t *out, size_t cap);
 
 /**
- * @brief Build a `MSG` ServiceFault (TypeId i=397) - a bare ResponseHeader carrying
- *        @p service_result, the reply for an unsupported/unknown service request.
+ * @brief Build a `MSG` ServiceFault (TypeId i=397): a bare ResponseHeader with @p service_result. It is the reply
+ *        to an unsupported or unknown service request.
  */
 size_t protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service_result, uint32_t seq, int64_t now_ft,
                                            uint8_t *out, size_t cap);
@@ -565,8 +623,12 @@ void protocore_opcua_set_endpoint_url(const char *url);
 #define OPCUA_ID_WRITE_REQ 673  ///< WriteRequest_Encoding_DefaultBinary.
 #define OPCUA_ID_WRITE_RESP 676 ///< WriteResponse_Encoding_DefaultBinary.
 
-/** @brief StatusCode for a node/attribute that cannot be written. */
+/** @brief StatusCode for a node or an attribute that a client cannot write. */
 #define OPCUA_STATUS_BAD_NOT_WRITABLE 0x803B0000u
+/** @brief StatusCode for a written value whose type is not the type of the variable (OPC UA Part 6 StatusCodes). */
+#define PROTOCORE_UA_BAD_TYPE_MISMATCH 0x80740000u
+/** @brief StatusCode for a written value outside the range of the variable (OPC UA Part 6 StatusCodes). */
+#define PROTOCORE_UA_BAD_OUT_OF_RANGE 0x803C0000u
 
 /** @brief One value the client wants to write (a WriteValue). */
 typedef struct
@@ -618,14 +680,14 @@ void protocore_opcua_set_write_handler(OpcUaWriteHandler fn);
 // ---------------------------------------------------------------------------
 
 /**
- * @brief ProtoConn::PROTO_OPCUA data handler: handshake, SecureChannel, Session, Read.
+ * @brief ProtoConn::PROTO_OPCUA data handler: the handshake, the SecureChannel, the Session and the services.
  *
- * Dispatched by the session layer for connections accepted on an OPC UA listener
- * (`listen(4840, ProtoConn::PROTO_OPCUA)`). Drains framed messages from the slot's rx ring:
- * `HEL` -> negotiated `ACK`, `OPN` -> OpenSecureChannelResponse (SecurityPolicy
- * None), `MSG` GetEndpoints/CreateSession/ActivateSession/Read/Write/Browse/
- * CloseSession -> their responses (Read/Write/Browse call the registered resolvers;
- * an unknown service draws a ServiceFault), `CLO` (CloseSecureChannel) -> close.
+ * The session layer calls it for each connection that an OPC UA listener accepts
+ * (`listen(4840, ProtoConn::PROTO_OPCUA)`). It reads each framed message from the receive ring of the connection.
+ * `HEL` gets the negotiated `ACK`, and `OPN` gets an OpenSecureChannelResponse (SecurityPolicy None). A `MSG` of
+ * GetEndpoints, CreateSession, ActivateSession, Read, Write, Browse, BrowseNext or CloseSession gets its response.
+ * Read, Write, Browse and BrowseNext call the registered resolvers, and an unknown service gets a ServiceFault.
+ * `CLO` (CloseSecureChannel) closes the connection.
  */
 void protocore_opcua_rx(uint8_t slot);
 

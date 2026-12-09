@@ -10,8 +10,8 @@
 // + beginning address(3, a 2-octet word address then a bit) + number of items(2, big-endian). Each
 // expected octet below is placed from that table, and the address arithmetic is shown in-line.
 
-#include "services/fieldbus/fins/fins.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/fieldbus/fins/fins.h"
 
 #include <unity.h>
 

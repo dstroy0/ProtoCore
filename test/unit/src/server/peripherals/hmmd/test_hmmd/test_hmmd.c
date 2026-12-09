@@ -14,8 +14,8 @@
 // case: those exact octets are what a module of this family accepts. Thus an encoder that got the
 // little-endian length or the word order wrong could not produce them.
 
-#include "server/peripherals/hmmd/hmmd.h"
 #include "memoria_operor/memoria_operor.h"
+#include "server/peripherals/hmmd/hmmd.h"
 
 #include <unity.h>
 

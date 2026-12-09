@@ -5,12 +5,12 @@
  * @file opcua.c
  * @brief OPC UA Binary server: handshake + SecureChannel + Session + Read/Write + Browse.
  *
- * Pure little-endian codec, handshake, OpenSecureChannel, CreateSession/
- * ActivateSession, GetEndpoints, Read/Write (Variant/DataValue), Browse
- * (ReferenceDescription), CloseSession and a ServiceFault fallback; the ESP32 section
- * pumps the ProtoConn::PROTO_OPCUA rx ring and answers HEL with ACK, OPN with an
- * OpenSecureChannelResponse, the MSG service calls, and closes on CLO (SecurityPolicy
- * None). No heap, no stdlib.
+ * The file holds the codec of the OPC UA Binary types, in little-endian order. It builds and parses the handshake,
+ * OpenSecureChannel, CreateSession, ActivateSession, GetEndpoints, Read, Write, Browse, BrowseNext and CloseSession,
+ * and a ServiceFault for each other service. On a build with a network stack, the server reads the
+ * ProtoConn::PROTO_OPCUA receive ring. It answers HEL with ACK, OPN with an OpenSecureChannelResponse, and each MSG
+ * with the response of its service. It closes the connection on CLO. The file uses SecurityPolicy None, no heap and
+ * no standard library.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -21,7 +21,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 
-// ProtoHandler is named by protocore_opcua_protocore_handler() in BOTH build arms. Thus it cannot sit behind
+// protocore_opcua_protocore_handler() names ProtoHandler in both build arms. Thus the include cannot sit behind
 // the PROTOCORE_HAS_NET_STACK guard below.
 #include "server/core/proto_handler/proto_handler.h"
 
@@ -31,8 +31,8 @@ EMBED_BEGIN_DECLS
 // Built-in type codec
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
-#include "network_drivers/transport/tcp/common/common.h"     // TcpConn: the slot's ring the reader walks
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted slot
+#include "network_drivers/transport/tcp/common/common.h"     // TcpConn: the receive ring of the connection
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"
 #if PROTOCORE_ENABLE_TIME_SOURCE
 #include "server/clock/time_source/time_source.h" // protocore_time_now: the registry's best source
@@ -325,9 +325,8 @@ static embed_bool r_ext_object_skip(UaReader *r)
     return !r->err;
 }
 
-// Read a RequestHeader (the prefix of every service request), capturing the
-// RequestHandle. The AuthenticationToken / Timestamp / diagnostics / audit id /
-// timeout / AdditionalHeader are consumed and discarded.
+// Reads a RequestHeader (the prefix of each service request), and gives its RequestHandle. The reader reads past
+// the AuthenticationToken, the Timestamp, the diagnostics, the audit id, the timeout and the AdditionalHeader.
 static embed_bool r_request_header(UaReader *r, uint32_t *request_handle)
 {
     UaNodeId auth;
@@ -348,8 +347,8 @@ static embed_bool r_request_header(UaReader *r, uint32_t *request_handle)
     return r_ext_object_skip(r); // AdditionalHeader (ExtensionObject)
 }
 
-// Parse a MSG-envelope preamble: security + sequence headers, body TypeId, and the RequestHeader.
-// On success r is positioned at the service body and m is filled; false on a malformed frame.
+// Parses the preamble of a MSG envelope: the security and sequence headers, the TypeId of the body, and the
+// RequestHeader. On success, r points at the service body and m holds the envelope. A malformed frame gives false.
 static embed_bool r_msg_preamble(const uint8_t *msg, size_t len, UaReader *r, OpcUaMsg *m)
 {
     UaMsgHeader h;
@@ -463,8 +462,8 @@ size_t protocore_opcua_build_error(uint32_t error_code, const char *reason, uint
         return 0;
     }
     int32_t rlen = reason ? (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = cap) : -1;
-    // the wire layout is the four type octets, the total-size UInt32, the error-code UInt32, then the reason
-    // string carried as an int32 length followed by its bytes
+    // The layout on the wire: the four type octets, the total size (UInt32) and the error code (UInt32). Then the
+    // reason String follows as an Int32 length and its octets.
     const uint32_t total = 8 + 4 + 4 + (rlen > 0 ? (uint32_t)rlen : 0);
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'E');
@@ -609,7 +608,7 @@ size_t protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t
 // Session - CreateSession / ActivateSession (MSG service calls)
 // ---------------------------------------------------------------------------
 
-// Patch the 4-byte MessageSize field of a UACP message after the body is written.
+// Writes the 4-byte MessageSize field of a UACP message after the writer writes the body.
 static size_t patch_size(UaWriter *w)
 {
     if (!w->ok)
@@ -684,22 +683,22 @@ embed_bool protocore_opcua_parse_msg(const uint8_t *msg, size_t len, OpcUaMsg *o
 static const char OPCUA_TRANSPORT_URI[] =
     "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary"; // NOSONAR
 
-// The server-identity defaults (PROTOCORE_PROTOCORE_OPCUA_DEFAULT_ENDPOINT / _APP_URI / _APP_NAME) live in
-// protocore_config.h under PROTOCORE_ENABLE_OPCUA so a deployment can override them. Used here for both
-// the struct default and the builder fallback so the two cannot drift apart.
+// The defaults of the server identity (PROTOCORE_OPCUA_DEFAULT_ENDPOINT, _APP_URI and _APP_NAME) are in
+// protocore_config.h under PROTOCORE_ENABLE_OPCUA. Thus a deployment can override them. The struct default and the
+// builder fallback both use them, and the two cannot differ.
 
-// All OPC UA agent state, owned by one instance (internal linkage): the advertised server
-// identity, the application Read/Write/Browse resolvers, and (ESP32 only) the per-channel
-// reassembly / response buffers and the SecureChannel + Session state (single client at a
-// time). Grouped so it is one named owner, unreachable from any other translation unit.
+// All the OPC UA state, in one owner of internal linkage. It holds the identity that the server advertises, and the
+// Read, Write and Browse resolvers of the application. On a build with a network stack, it also holds the receive and
+// response buffers. It holds the SecureChannel, the Session and the ContinuationPoints of the one client too. No
+// other translation unit can reach it.
 typedef struct
 {
     OpcUaServerInfo server_info;
     OpcUaReadHandler read_handler;
     OpcUaWriteHandler write_handler;
     OpcUaBrowseHandler browse_handler;
-    // The NamespaceArray (Part 3 sec 8.2.2). Slot 0 is the core namespace and is never handed out,
-    // so a model's index is always >= 1 and two models loaded together get different ones.
+    // The NamespaceArray (Part 3 sec 8.2.2). Index 0 is the core namespace, and no model gets it. Thus the index of a
+    // model is 1 or more, and two models get different indexes.
     const char *ns_uri[PROTOCORE_OPCUA_NAMESPACES + 1];
     uint16_t ns_n;
 #if PROTOCORE_HAS_NET_STACK
@@ -710,10 +709,11 @@ typedef struct
     uint32_t seq;
     uint32_t session_id;
     uint32_t auth_token;
+    OpcUaBrowsePoints points; // the ContinuationPoints of the Session
 #endif
 } OpcuaCtx;
-// server_info carries the only non-zero default: the response builders read it directly. Thus it is
-// set here and not left to the zero fill. Every other member starts at 0 / NULL.
+// server_info has the only default that is not zero: the response builders read it directly. Thus the initializer
+// sets it here, and the zero fill sets each other member to 0 or NULL.
 static OpcuaCtx s_opcua = {
     .server_info = {PROTOCORE_OPCUA_DEFAULT_ENDPOINT, PROTOCORE_OPCUA_DEFAULT_APP_URI,
                     PROTOCORE_OPCUA_DEFAULT_APP_NAME},
@@ -728,7 +728,7 @@ void protocore_opcua_set_endpoint_url(const char *url)
 // The NamespaceArray (Part 3 sec 8.2.2)
 // ---------------------------------------------------------------------------
 
-// Slot 0 is the core namespace, which no model owns and which is never compared against.
+// Index 0 is the core namespace. No model owns it, and no search compares against it.
 static void ns_seed(void)
 {
     if (s_opcua.ns_n == 0)
@@ -949,7 +949,7 @@ embed_bool protocore_ua_r_variant(UaReader *r, OpcUaVariant *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     uint8_t enc = protocore_ua_r_u8(r);
-    if (enc & 0x80) // array bit set: arrays are not supported by this scalar decoder
+    if (enc & 0x80) // the array bit: this scalar decoder does not decode arrays
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
@@ -1229,7 +1229,7 @@ void protocore_ua_w_reference(UaWriter *w, const OpcUaReference *ref)
 {
     if (!ref)
     {
-        w->ok = EMBED_FALSE; // a lost reference fails the frame closed and not being serialized
+        w->ok = EMBED_FALSE; // a lost reference fails the frame closed, and the writer writes nothing of it
         return;
     }
     protocore_ua_w_nodeid_numeric(w, 0, ref->ref_type_id);            // ReferenceTypeId
@@ -1238,8 +1238,8 @@ void protocore_ua_w_reference(UaWriter *w, const OpcUaReference *ref)
     protocore_ua_w_qualifiedname(w, ref->browse_name_ns, ref->browse_name); // BrowseName
     protocore_ua_w_localizedtext(w, NULL, ref->display_name);               // DisplayName
     protocore_ua_w_u32(w, ref->node_class);                                 // NodeClass
-    // TypeDefinition is an ExpandedNodeId. Thus a type a companion model owns carries that model's
-    // namespace index and not being flattened into the core one.
+    // TypeDefinition is an ExpandedNodeId. Thus a type of a companion model carries the namespace index of that model,
+    // and not the core index.
     protocore_ua_w_nodeid_numeric(w, ref->type_def_ns, ref->type_def_id);
 }
 
@@ -1256,7 +1256,7 @@ embed_bool protocore_opcua_parse_browse(const uint8_t *msg, size_t len, OpcUaBro
     protocore_ua_r_nodeid(&r, &view); // View.ViewId
     (void)protocore_ua_r_u64(&r);     // View.Timestamp
     (void)protocore_ua_r_u32(&r);     // View.ViewVersion
-    (void)protocore_ua_r_u32(&r);     // RequestedMaxReferencesPerNode
+    out->requested_max = protocore_ua_r_u32(&r);
 
     int32_t cnt = protocore_ua_r_i32(&r); // NodesToBrowse array length
     out->total = (cnt < 0) ? 0 : (uint32_t)cnt;
@@ -1285,37 +1285,242 @@ embed_bool protocore_opcua_parse_browse(const uint8_t *msg, size_t len, OpcUaBro
     return !r.err;
 }
 
-size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler, uint32_t seq,
-                                             int64_t now_ft, uint8_t *out, size_t cap)
+OpcUaReference *protocore_opcua_browse_entry(const OpcUaBrowseWindow *window, uint32_t index)
+{
+    if (index < window->first || index - window->first >= window->capacity)
+    {
+        return NULL;
+    }
+    return &window->entries[index - window->first];
+}
+
+// Takes a free point of @p points and gives it a new token. Gives null when each point is in use, or when @p points
+// is null.
+static OpcUaBrowsePoint *browse_point_take(OpcUaBrowsePoints *points)
+{
+    if (!points)
+    {
+        return NULL;
+    }
+    for (uint32_t k = 0; k < PROTOCORE_OPCUA_BROWSE_POINTS; k++)
+    {
+        if (points->point[k].token == 0u)
+        {
+            points->last_token++;
+            // A token of 0 marks a free point. Thus the count skips 0 when it wraps.
+            if (points->last_token == 0u)
+            {
+                points->last_token = 1u;
+            }
+            points->point[k].token = points->last_token;
+            return &points->point[k];
+        }
+    }
+    return NULL;
+}
+
+// The point of @p points that has @p token, or null when no point has it.
+static OpcUaBrowsePoint *browse_point_find(OpcUaBrowsePoints *points, uint32_t token)
+{
+    if (!points || token == 0u)
+    {
+        return NULL;
+    }
+    for (uint32_t k = 0; k < PROTOCORE_OPCUA_BROWSE_POINTS; k++)
+    {
+        if (points->point[k].token == token)
+        {
+            return &points->point[k];
+        }
+    }
+    return NULL;
+}
+
+// Writes a BrowseResult with @p status, a null ContinuationPoint and no references.
+static void w_browse_status(UaWriter *w, uint32_t status)
+{
+    protocore_ua_w_u32(w, status);
+    protocore_ua_w_string(w, NULL, -1);
+    protocore_ua_w_i32(w, 0);
+}
+
+// Writes the BrowseResult of (ns, id): the references from index @p first, and @p capacity of them at most. The
+// @p capacity is PROTOCORE_OPCUA_REF_MAX at most. A rest past the window takes a point of @p points, and the result
+// carries the token of the point as its ContinuationPoint (Part 4 sec 7.9).
+static void w_browse_result(UaWriter *w, OpcUaBrowseHandler handler, OpcUaBrowsePoints *points, uint16_t ns,
+                            uint32_t id, uint32_t first, uint32_t capacity)
+{
+    OpcUaReference refs[PROTOCORE_OPCUA_REF_MAX];
+    const OpcUaBrowseWindow window = {refs, first, capacity};
+    int32_t total = -1;
+    if (handler)
+    {
+        total = handler(ns, id, &window);
+    }
+    if (total < 0)
+    {
+        w_browse_status(w, OPCUA_STATUS_BAD_NODE_ID_UNKNOWN);
+        return;
+    }
+    // Explicit cast: the total is not negative here, and so the cast keeps its value
+    const uint32_t all = (uint32_t)total;
+    uint32_t count = 0;
+    if (all > first)
+    {
+        count = all - first;
+    }
+    OpcUaBrowsePoint *point = NULL;
+    if (count > capacity)
+    {
+        point = browse_point_take(points);
+        if (!point)
+        {
+            w_browse_status(w, PROTOCORE_UA_BAD_NO_CNTN_PNTS);
+            return;
+        }
+        point->ns = ns;
+        point->id = id;
+        point->next = first + capacity;
+        point->capacity = capacity;
+        count = capacity;
+    }
+    protocore_ua_w_u32(w, OPCUA_STATUS_GOOD); // StatusCode
+    if (point)
+    {
+        protocore_ua_w_i32(w, 4);            // ContinuationPoint (ByteString of four octets)
+        protocore_ua_w_u32(w, point->token); // the token of the point
+    }
+    else
+    {
+        protocore_ua_w_string(w, NULL, -1); // ContinuationPoint (ByteString, null)
+    }
+    // Explicit cast: the count is PROTOCORE_OPCUA_REF_MAX at most, and so it fits an Int32
+    protocore_ua_w_i32(w, (int32_t)count); // References[]
+    for (uint32_t j = 0; j < count; j++)
+    {
+        protocore_ua_w_reference(w, &refs[j]);
+    }
+}
+
+// A response that does not fit @p cap sends nothing. Thus the builder puts back the points that it took or freed.
+static size_t browse_finish(UaWriter *w, OpcUaBrowsePoints *points, const OpcUaBrowsePoints *kept)
+{
+    protocore_ua_w_i32(w, 0); // DiagnosticInfos[] (empty)
+    const size_t n = patch_size(w);
+    if (n == 0u && points)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = points, .src = kept, .bytes = sizeof(*points));
+    }
+    return n;
+}
+
+size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
+                                             OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                             size_t cap)
 {
     if (!req || !out)
     {
         return 0;
+    }
+    OpcUaBrowsePoints kept = {0};
+    if (points)
+    {
+        kept = *points;
     }
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     w_msg_prefix(&w, req->msg.secure_channel_id, req->msg.token_id, seq, req->msg.request_id);
     protocore_ua_w_nodeid_numeric(&w, 0, OPCUA_ID_BROWSE_RESP);
     w_response_header(&w, now_ft, req->msg.request_handle, 0);
 
+    // Part 4 sec 5.8.2: RequestedMaxReferencesPerNode bounds each result, and 0 sets no bound.
+    uint32_t capacity = PROTOCORE_OPCUA_REF_MAX;
+    if (req->requested_max != 0u && req->requested_max < capacity)
+    {
+        capacity = req->requested_max;
+    }
     protocore_ua_w_i32(&w, (int32_t)req->count); // Results[] (one BrowseResult per browsed node)
     for (uint32_t i = 0; i < req->count; i++)
     {
-        OpcUaReference refs[PROTOCORE_OPCUA_REF_MAX];
-        int32_t n = handler ? handler(req->items[i].ns, req->items[i].id, refs, PROTOCORE_OPCUA_REF_MAX) : -1;
-        uint32_t status = (n < 0) ? OPCUA_STATUS_BAD_NODE_ID_UNKNOWN : OPCUA_STATUS_GOOD;
-        uint32_t nrefs = (n < 0) ? 0 : (uint32_t)n;
+        w_browse_result(&w, handler, points, req->items[i].ns, req->items[i].id, 0u, capacity);
+    }
+    return browse_finish(&w, points, &kept);
+}
 
-        // BrowseResult.
-        protocore_ua_w_u32(&w, status);         // StatusCode
-        protocore_ua_w_string(&w, NULL, -1);    // ContinuationPoint (ByteString, null)
-        protocore_ua_w_i32(&w, (int32_t)nrefs); // References[]
-        for (uint32_t j = 0; j < nrefs; j++)
+embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, OpcUaBrowseNextRequest *out)
+{
+    UaReader r;
+    if (!r_msg_preamble(msg, len, &r, &out->msg))
+    {
+        return EMBED_FALSE;
+    }
+    out->release = protocore_ua_r_bool(&r);
+    const int32_t cnt = protocore_ua_r_i32(&r); // ContinuationPoints array length
+    out->total = 0;
+    if (cnt > 0)
+    {
+        out->total = (uint32_t)cnt;
+    }
+    out->count = 0;
+    for (int32_t i = 0; i < cnt && !r.err; i++)
+    {
+        // The server sends each ContinuationPoint as four octets. Thus a point of another length names no point.
+        const int32_t length = protocore_ua_r_i32(&r);
+        uint32_t token = 0u;
+        if (length == 4)
         {
-            protocore_ua_w_reference(&w, &refs[j]);
+            token = protocore_ua_r_u32(&r);
+        }
+        else if (length > 0)
+        {
+            r_skip(&r, (size_t)length);
+        }
+        if (out->count < PROTOCORE_OPCUA_BROWSE_MAX)
+        {
+            out->token[out->count] = token;
+            out->count++;
         }
     }
-    protocore_ua_w_i32(&w, 0); // DiagnosticInfos[] (empty)
-    return patch_size(&w);
+    return !r.err;
+}
+
+size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
+                                                  OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                  size_t cap)
+{
+    if (!req || !out)
+    {
+        return 0;
+    }
+    OpcUaBrowsePoints kept = {0};
+    if (points)
+    {
+        kept = *points;
+    }
+    UaWriter w = {out, cap, 0, EMBED_TRUE};
+    w_msg_prefix(&w, req->msg.secure_channel_id, req->msg.token_id, seq, req->msg.request_id);
+    protocore_ua_w_nodeid_numeric(&w, 0, PROTOCORE_UA_ID_BRWS_NEXT_RESP);
+    w_response_header(&w, now_ft, req->msg.request_handle, 0);
+
+    protocore_ua_w_i32(&w, (int32_t)req->count); // Results[] (one BrowseResult per ContinuationPoint)
+    for (uint32_t i = 0; i < req->count; i++)
+    {
+        OpcUaBrowsePoint *const point = browse_point_find(points, req->token[i]);
+        if (!point)
+        {
+            w_browse_status(&w, PROTOCORE_UA_BAD_CNTN_PNT_INVLD);
+            continue;
+        }
+        // Part 4 sec 5.8.3: each BrowseNext uses its point up. Thus the server frees it, and a rest takes a new one.
+        const OpcUaBrowsePoint place = *point;
+        point->token = 0u;
+        if (req->release)
+        {
+            w_browse_status(&w, OPCUA_STATUS_GOOD);
+            continue;
+        }
+        w_browse_result(&w, handler, points, place.ns, place.id, place.next, place.capacity);
+    }
+    return browse_finish(&w, points, &kept);
 }
 
 size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
@@ -1348,8 +1553,8 @@ OpcUaBrowseHandler protocore_opcua_browse_handler(void)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-// Thin adapters over the transport RX read API - the ring is owned by transport;
-// this service never indexes rx_buffer or advances rx_tail itself.
+// Thin adapters over the receive API of the transport. The transport owns the ring. This service never indexes
+// rx_buffer and never moves rx_tail itself.
 static size_t ring_avail(const TcpConn *c)
 {
     ConnPoolV.slot = c->id;
@@ -1388,7 +1593,108 @@ static void raw_send(uint8_t slot, const void *data, size_t n)
 static void close_conn(uint8_t slot)
 {
     ConnPoolV.slot = slot;
-    ConnPool.close(protocore_conn_pool_span()); // transport owns detach + slot reset + close
+    ConnPool.close(protocore_conn_pool_span()); // the transport detaches the connection, resets it and closes it
+}
+
+// Frees each ContinuationPoint. The ContinuationPoints belong to one Session (Part 4 sec 5.8.2). Thus a new Session,
+// a closed Session and a new SecureChannel free them. The last token stays. Thus an old token names no new point.
+static void opcua_points_free(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_opcua.points.point, .val = 0, .bytes = sizeof(s_opcua.points.point));
+}
+
+// Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
+// that does not parse sets *malformed and gives 0. An unknown service answers with a ServiceFault, so that the
+// client never hangs.
+static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_t seq, int64_t now,
+                                   embed_bool *malformed)
+{
+    size_t n = 0;
+    if (msg->type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
+    {
+        n = protocore_opcua_build_get_endpoints_response(msg, &s_opcua.server_info, seq, now, s_opcua.resp,
+                                                         sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_CREATE_SESSION_REQ)
+    {
+        opcua_points_free();
+        n = protocore_opcua_build_create_session_response(msg, ++s_opcua.session_id, ++s_opcua.auth_token, 1200000.0,
+                                                          &s_opcua.server_info, seq, now, s_opcua.resp,
+                                                          sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_ACTIVATE_SESSION_REQ)
+    {
+        n = protocore_opcua_build_activate_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_READ_REQ)
+    {
+        OpcUaReadRequest rr;
+        if (!protocore_opcua_parse_read(s_opcua.msg, msg_size, &rr))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        OpcUaVariant vals[PROTOCORE_OPCUA_READ_MAX];
+        uint32_t sts[PROTOCORE_OPCUA_READ_MAX];
+        for (uint32_t i = 0; i < rr.count; i++)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = sizeof(vals[i]));
+            embed_bool ok = s_opcua.read_handler &&
+                            s_opcua.read_handler(rr.items[i].ns, rr.items[i].id, rr.items[i].attribute, &vals[i]);
+            sts[i] = ok ? OPCUA_STATUS_GOOD : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+        }
+        n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_BROWSE_REQ)
+    {
+        OpcUaBrowseRequest br;
+        if (!protocore_opcua_parse_browse(s_opcua.msg, msg_size, &br))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, &s_opcua.points, seq, now, s_opcua.resp,
+                                                  sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == PROTOCORE_UA_ID_BRWS_NEXT_REQ)
+    {
+        OpcUaBrowseNextRequest bn;
+        if (!protocore_opcua_parse_browse_next(s_opcua.msg, msg_size, &bn))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        n = protocore_opcua_build_browse_next_response(&bn, s_opcua.browse_handler, &s_opcua.points, seq, now,
+                                                       s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_WRITE_REQ)
+    {
+        OpcUaWriteRequest wr;
+        if (!protocore_opcua_parse_write(s_opcua.msg, msg_size, &wr))
+        {
+            *malformed = EMBED_TRUE;
+            return 0;
+        }
+        uint32_t res[PROTOCORE_OPCUA_WRITE_MAX];
+        for (uint32_t i = 0; i < wr.count; i++)
+        {
+            res[i] = s_opcua.write_handler ? s_opcua.write_handler(wr.items[i].ns, wr.items[i].id,
+                                                                   wr.items[i].attribute, &wr.items[i].value)
+                                           : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
+        }
+        n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else if (msg->type_id == OPCUA_ID_CLOSE_SESSION_REQ)
+    {
+        opcua_points_free();
+        n = protocore_opcua_build_close_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+    }
+    else // unknown/unsupported service -> ServiceFault (so the client never hangs)
+    {
+        n = protocore_opcua_build_service_fault(msg, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now, s_opcua.resp,
+                                                sizeof(s_opcua.resp));
+    }
+    return n;
 }
 
 void protocore_opcua_rx(uint8_t slot)
@@ -1454,6 +1760,7 @@ void protocore_opcua_rx(uint8_t slot)
             }
             if (oc.secure_channel_id == 0) // fresh issue -> assign a channel id
             {
+                opcua_points_free();
                 oc.secure_channel_id = ++s_opcua.channel_id;
             }
             uint32_t token = ++s_opcua.token_id;
@@ -1482,77 +1789,12 @@ void protocore_opcua_rx(uint8_t slot)
             }
             int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
             uint32_t seq = ++s_opcua.seq;
-            size_t n = 0;
-            if (m.type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
+            embed_bool malformed = EMBED_FALSE;
+            const size_t n = opcua_service_answer(&m, h.size, seq, now, &malformed);
+            if (malformed)
             {
-                n = protocore_opcua_build_get_endpoints_response(&m, &s_opcua.server_info, seq, now, s_opcua.resp,
-                                                                 sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_CREATE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_create_session_response(&m, ++s_opcua.session_id, ++s_opcua.auth_token,
-                                                                  1200000.0, &s_opcua.server_info, seq, now,
-                                                                  s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_ACTIVATE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_activate_session_response(&m, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_READ_REQ)
-            {
-                OpcUaReadRequest rr;
-                if (!protocore_opcua_parse_read(s_opcua.msg, h.size, &rr))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                OpcUaVariant vals[PROTOCORE_OPCUA_READ_MAX];
-                uint32_t sts[PROTOCORE_OPCUA_READ_MAX];
-                for (uint32_t i = 0; i < rr.count; i++)
-                {
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = sizeof(vals[i]));
-                    embed_bool ok = s_opcua.read_handler && s_opcua.read_handler(rr.items[i].ns, rr.items[i].id,
-                                                                                 rr.items[i].attribute, &vals[i]);
-                    sts[i] = ok ? OPCUA_STATUS_GOOD : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
-                }
-                n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_BROWSE_REQ)
-            {
-                OpcUaBrowseRequest br;
-                if (!protocore_opcua_parse_browse(s_opcua.msg, h.size, &br))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, seq, now, s_opcua.resp,
-                                                          sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_WRITE_REQ)
-            {
-                OpcUaWriteRequest wr;
-                if (!protocore_opcua_parse_write(s_opcua.msg, h.size, &wr))
-                {
-                    close_conn(slot);
-                    return;
-                }
-                uint32_t res[PROTOCORE_OPCUA_WRITE_MAX];
-                for (uint32_t i = 0; i < wr.count; i++)
-                {
-                    res[i] = s_opcua.write_handler ? s_opcua.write_handler(wr.items[i].ns, wr.items[i].id,
-                                                                           wr.items[i].attribute, &wr.items[i].value)
-                                                   : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
-                }
-                n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else if (m.type_id == OPCUA_ID_CLOSE_SESSION_REQ)
-            {
-                n = protocore_opcua_build_close_session_response(&m, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            else // unknown/unsupported service -> ServiceFault (so the client never hangs)
-            {
-                n = protocore_opcua_build_service_fault(&m, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now,
-                                                        s_opcua.resp, sizeof(s_opcua.resp));
+                close_conn(slot);
+                return;
             }
             if (n > 0)
             {
@@ -1567,18 +1809,17 @@ void protocore_opcua_rx(uint8_t slot)
     }
 }
 
-// The OPC UA ProtoHandler (Layer 5 dispatch seam) - only a data handler. The handshake reads from
-// the rx ring. Thus there is no per-connection accept/close/poll state. Returned by accessor (no
-// session dependency); Session.proto->register_builtins() installs it.
-// Designated. Thus a member's position in the struct does not decide what it binds to. Only the data
-// seam is served; the rest stay null.
+// The OPC UA ProtoHandler (the dispatch seam of Layer 5) has only a data handler. The handshake reads from the
+// receive ring. Thus there is no accept, close or poll state for each connection. An accessor returns it, with no
+// dependency on the session, and Session.proto->register_builtins() installs it. A designated initializer binds each
+// member by its name, and not by its position. The server uses only the data seam, and the rest stay null.
 static const ProtoHandler s_opcua_handler = {.on_data = protocore_opcua_rx};
 const ProtoHandler *protocore_opcua_protocore_handler(void)
 {
     return &s_opcua_handler;
 }
 
-#else // host build: the codec/handshake are tested directly; rx is a no-op stub
+#else // host build: the suites test the codec and the handshake directly, and rx is a stub that does nothing
 
 void protocore_opcua_rx(uint8_t slot)
 {

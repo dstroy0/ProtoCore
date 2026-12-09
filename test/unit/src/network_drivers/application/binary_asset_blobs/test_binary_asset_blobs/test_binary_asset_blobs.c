@@ -8,9 +8,9 @@
 // than every embedded one. Each of those has to come back NULL, and every name the registry holds
 // has to come back as its own entry.
 
-#include "network_drivers/application/binary_asset_blobs/binary_asset_blobs.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "network_drivers/application/binary_asset_blobs/binary_asset_blobs.h"
 
 #include <unity.h>
 
@@ -52,7 +52,8 @@ void test_known_theme_is_minified_css(void)
 {
     const char *css = BinaryAssetBlobs.css(blobs_work, "amber-crt");
     TEST_ASSERT_NOT_NULL(css);
-    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (css), .other = (":root{--bg:#0a0600;"), .cap = (19), .ci = EMBED_FALSE) < (size_t)(19)));
+    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (css), .other = (":root{--bg:#0a0600;"),
+                                         .cap = (19), .ci = EMBED_FALSE) < (size_t)(19)));
 }
 
 void test_near_misses_do_not_match(void)

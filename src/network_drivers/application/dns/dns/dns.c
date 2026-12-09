@@ -5,9 +5,9 @@
  * @file dns.c
  * @brief The RESOLVER and the NAME SERVER, joined. See dns.h.
  *
- * Nothing runs here. The file holds the one table that names the two components RFC 1034 sec 2.4
- * defines as programs. Thus a caller reaches both through @ref Dns and neither component has to know
- * the other exists.
+ * Nothing runs here. The file holds only the table that names the two components that RFC 1034
+ * sec 2.4 defines as programs. Thus a caller gets to both through @ref Dns, and neither component
+ * needs to know the other.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

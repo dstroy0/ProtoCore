@@ -1,10 +1,10 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "network_drivers/transport/tcp/common/common.h"
 #include "protocore.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -128,7 +128,8 @@ void test_middleware_runs_then_handler()
     const char *r = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(1, g_log_count);
     TEST_ASSERT_TRUE(g_handler_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_middleware_runs_for_unmatched_route()
@@ -138,7 +139,8 @@ void test_middleware_runs_for_unmatched_route()
     const char *r = do_req(0, "GET /missing HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(1, g_log_count);
     TEST_ASSERT_FALSE(g_handler_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_middleware_can_inject_response_header()
@@ -146,8 +148,10 @@ void test_middleware_can_inject_response_header()
     use(mw_inject_header);
     on_http("/t", HTTP_GET, h_ok);
     const char *r = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("X-MW: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("X-MW: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_middleware_halt_short_circuits_handler()
@@ -155,7 +159,8 @@ void test_middleware_halt_short_circuits_handler()
     use(mw_block);
     on_http("/t", HTTP_GET, h_ok);
     const char *r = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("403 Forbidden"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("403 Forbidden"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_FALSE(g_handler_called);
 }
 
@@ -187,13 +192,18 @@ void test_rate_limit_allows_then_rejects()
     on_http("/t", HTTP_GET, h_ok);
 
     const char *r1 = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r1), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r1), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     const char *r2 = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r2), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r2), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 
     const char *r3 = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r3), .cap = MMGR_CARCER_MAX, .other = ("429 Too Many Requests"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r3), .cap = MMGR_CARCER_MAX, .other = ("Retry-After: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r3), .cap = MMGR_CARCER_MAX,
+                                    .other = ("429 Too Many Requests"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r3), .cap = MMGR_CARCER_MAX,
+                                                     .other = ("Retry-After: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_rate_limit_window_resets()
@@ -204,11 +214,15 @@ void test_rate_limit_window_resets()
     do_req(0, "GET /t HTTP/1.1\r\n\r\n");
     do_req(0, "GET /t HTTP/1.1\r\n\r\n");
     const char *over = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (over), .cap = MMGR_CARCER_MAX, .other = ("429"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (over), .cap = MMGR_CARCER_MAX,
+                                    .other = ("429"), .other_cap = MMGR_CARCER_MAX)));
 
     set_millis(1000);
     const char *after = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (after), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (after), .cap = MMGR_CARCER_MAX,
+                                    .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_rate_limit_disabled_by_default()
@@ -217,7 +231,9 @@ void test_rate_limit_disabled_by_default()
     for (int i = 0; i < 5; i++)
     {
         const char *r = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+        TEST_ASSERT_NOT_NULL(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                        .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     }
 }
 
@@ -238,6 +254,8 @@ void test_rate_limit_zero_window_disables()
     for (int i = 0; i < 5; i++)
     {
         const char *r = do_req(0, "GET /t HTTP/1.1\r\n\r\n");
-        TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX, .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+        TEST_ASSERT_NOT_NULL(
+            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                        .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     }
 }

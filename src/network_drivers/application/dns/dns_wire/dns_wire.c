@@ -13,15 +13,15 @@
 EMBED_BEGIN_DECLS
 
 // RFC 1035 sec 4.1.4: the high order two bits of a length octet. 00 is a label, 11 is a pointer,
-// 10 and 01 are reserved.
+// and the RFC keeps 10 and 01 for future use.
 #define PROTOCORE_DNS_LABEL_TYPE 0xC0u
 #define PROTOCORE_DNS_LABEL_PTR 0xC0u
 
 // RFC 1035 sec 4.1.4: the low six bits of a pointer's first octet, the high half of its OFFSET.
 #define PROTOCORE_DNS_OFFSET_MASK 0x3Fu
 
-// Walks the labels at msg.off, writing each one into msg.out with a dot between, and follows a
-// pointer's OFFSET when msg.allow_ptr is set.
+// Walk the labels at msg.off, and write each one into msg.out with a dot between them. Follow the
+// OFFSET of a pointer when msg.allow_ptr is true.
 void protocore_dns_wire_decode(const uint8_t *work)
 {
     (void)work;
@@ -68,7 +68,7 @@ void protocore_dns_wire_decode(const uint8_t *work)
         }
         if ((b & PROTOCORE_DNS_LABEL_TYPE) != 0)
         {
-            return; // 10 and 01 are reserved (RFC 1035 sec 4.1.4)
+            return; // RFC 1035 sec 4.1.4 keeps 10 and 01 for future use
         }
         cur++;
         if (b == 0)
@@ -122,39 +122,37 @@ void protocore_dns_wire_encode(const uint8_t *work)
 
     size_t w = 0; // octets written
     size_t i = 0; // read cursor
-    for (;;)
+    embed_bool more = EMBED_TRUE;
+    while (more)
     {
-        size_t start = i;
+        const size_t start = i;
         while (dotted[i] != '\0' && dotted[i] != '.')
         {
             i++;
         }
-        size_t label = i - start;
-        if (label == 0)
+        const size_t label = i - start;
+        // The name ends at its terminator, with or without the root dot before it.
+        more = dotted[i] != '\0';
+        if (label == 0 && more)
         {
-            if (dotted[i] == '\0')
-            {
-                break; // end of the name, with or without the trailing root dot
-            }
-            return; // an empty label inside a name encodes to nothing readable
+            return; // an empty label inside a name has no valid encoding
         }
         if (label > PROTOCORE_DNS_LABEL_MAX)
         {
             return;
         }
-        if (w + 1 + label >= cap) // the root octet still has to fit after this label
+        if (label > 0 && w + 1 + label >= cap) // the root octet still has to fit after this label
         {
             return;
         }
-        out[w] = (uint8_t)label;
-        w++;
-        EMBED_CALL(proxim.read, ProximusCfg, .dst = out + w, .at = dotted + start, .size = label);
-        w += label;
-        if (dotted[i] == '\0')
+        if (label > 0)
         {
-            break;
+            out[w] = (uint8_t)label;
+            w++;
+            EMBED_CALL(proxim.read, ProximusCfg, .dst = out + w, .at = dotted + start, .size = label);
+            w += label;
         }
-        i++; // step over the dot
+        i++; // step over the dot. After the last label the loop stops, and nothing reads i again.
     }
     if (w >= cap)
     {

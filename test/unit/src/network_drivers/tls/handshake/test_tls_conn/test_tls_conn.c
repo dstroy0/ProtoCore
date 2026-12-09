@@ -22,20 +22,19 @@
 // - sec 4.1.1: parameters that do not overlap (handshake_failure or insufficient_security). The RFC
 //   permits either. Thus the case accepts either.
 //
-// test_a_missing_key_share_owes_a_hello_retry_request FAILS by design. RFC 8446 sec 4.1.1 makes a HelloRetryRequest a
-// MUST when the server selects a group that the client offered with no matching key_share. This driver refuses the
-// connection. The case asserts the requirement of the RFC.
+// RFC 8446 sec 4.1.1 makes a HelloRetryRequest a MUST when the server selects a group that the client offered with no
+// matching key_share. test_a_missing_key_share_owes_a_hello_retry_request asserts that requirement.
 
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/asymmetric/ed25519/ed25519.h"
 #include "crypto/hash/sha256/sha256.h"
 #include "crypto/hash/sha512/sha512.h"
-#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
+#include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
 #include "x509_fixture.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -157,7 +156,8 @@ static embed_bool ext_carries(const uint8_t *ext, size_t ext_len, uint16_t type,
         }
         if (t == type)
         {
-            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4), .other = (body), .bytes = (body_len))) == 0);
+            return (embed_bool)(n == body_len && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ext + i + 4),
+                                                                  .other = (body), .bytes = (body_len))) == 0);
         }
         i += 4 + n;
     }
@@ -520,7 +520,8 @@ void test_full_handshake_on_rfc8448_key_material(void)
             static const uint8_t SPKI_PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03,
                                                     0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SPKI_PREFIX, msg + 11, sizeof(SPKI_PREFIX));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (peer_pub), .src = (msg + 11 + sizeof(SPKI_PREFIX)), .bytes = (32));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (peer_pub), .src = (msg + 11 + sizeof(SPKI_PREFIX)),
+                       .bytes = (32));
             TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, peer_pub, 32);
         }
         if (msg[0] == TLS_HS_CERTIFICATE_VERIFY)
@@ -682,14 +683,11 @@ void test_no_overlapping_parameters_is_a_handshake_failure(void)
     }
 }
 
-// FAILS BY DESIGN. RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial
-// ClientHello has no compatible 'key_share' extension. The server MUST then answer with a
-// HelloRetryRequest (Section 4.1.4). This ClientHello lists x25519 in supported_groups, and carries
-// no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
+// RFC 8446 sec 4.1.1: the server can select an (EC)DHE group for which the initial ClientHello has no compatible
+// 'key_share' extension. The server MUST then answer with a HelloRetryRequest (Section 4.1.4). This ClientHello lists
+// x25519 in supported_groups, and carries no key_share. Thus the sec 4.1.1 no-overlap abort does not apply.
 //
-// The HelloRetryRequest is a
-// ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest". The file
-// handshake.c answers handshake_failure, and writes nothing.
+// The HelloRetryRequest is a ServerHello (sec 4.1.3) whose Random is the published SHA-256 of "HelloRetryRequest".
 void test_a_missing_key_share_owes_a_hello_retry_request(void)
 {
     uint8_t ch[512];
@@ -1294,7 +1292,8 @@ void test_a_certificate_outside_its_validity_is_refused(void)
 void test_a_certificate_signed_by_the_wrong_key_is_refused(void)
 {
     static uint8_t other_seed[32];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_seed), .src = (X509_ED25519_LEAF_SEED), .bytes = (sizeof(other_seed)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_seed), .src = (X509_ED25519_LEAF_SEED),
+               .bytes = (sizeof(other_seed)));
     other_seed[0] ^= 0x01;
 
     TlsConnConfig cli, srv;
@@ -1304,4 +1303,285 @@ void test_a_certificate_signed_by_the_wrong_key_is_refused(void)
     TlsConnectionV.conn = &g_cli_conn;
     TlsConnection.alert(NULL);
     TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, TlsConnectionV.u8);
+}
+
+// RFC 7301 sec 3.2: the server selects one protocol that the client offers. This server lists "http/1.1" first, and
+// the client offers only "h2". Thus the server selects "h2".
+void test_the_server_selects_a_protocol_that_the_client_offers(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    static const char *const SERVER_ALPN[] = {"http/1.1", "h2"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    srv.alpn = SERVER_ALPN;
+    srv.alpn_count = 2;
+    TEST_ASSERT_TRUE_MESSAGE(run_handshake(&cli, &srv), "the handshake with ALPN did not complete");
+    TEST_ASSERT_TRUE(server_established());
+    TEST_ASSERT_EQUAL_PTR(SERVER_ALPN[1], g_conn.alpn);
+}
+
+// RFC 7301 sec 3.2: a server that supports none of the protocols of the client sends the fatal
+// "no_application_protocol" alert (120).
+void test_no_shared_protocol_is_no_application_protocol(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    static const char *const SERVER_ALPN[] = {"http/1.1", "mqtt"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    srv.alpn = SERVER_ALPN;
+    srv.alpn_count = 2;
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &cli;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+    TlsConnectionV.init_args.cfg = &srv;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+    TlsConnection.start(NULL);
+    const size_t ch = TlsConnectionV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, ch);
+
+    // The ClientHello is one record. The server refuses it.
+    TlsConnectionV.conn = &g_conn;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_conn.rx, .src = g_cli_out, .bytes = ch);
+    TlsConnectionV.io.rx_len = ch;
+    TlsConnectionV.out_args.out = g_srv_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_srv_out);
+    TlsConnection.process(NULL);
+    TEST_ASSERT_LESS_THAN_INT(0, TlsConnectionV.i32);
+    TEST_ASSERT_EQUAL_UINT8(120u, server_alert());
+    TEST_ASSERT_FALSE(server_established());
+    TEST_ASSERT_NULL(g_conn.alpn);
+}
+
+// RFC 7301 sec 3.1: a server with no ALPN list ignores the extension of the client, and the handshake completes with
+// no protocol selected.
+void test_a_server_without_alpn_ignores_the_offer(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    TEST_ASSERT_TRUE_MESSAGE(run_handshake(&cli, &srv), "the handshake did not complete");
+    TEST_ASSERT_TRUE(server_established());
+    TEST_ASSERT_NULL(g_conn.alpn);
+}
+
+// ---------------------------------------------------------------------------
+// A man in the middle of the encrypted flight of the server. The handshake
+// keys come from the key schedule of the client. Thus the middle opens each
+// record of the server, changes one message, and seals it again under the
+// same keys. The client then judges the message, and not a record that
+// fails its tag.
+// ---------------------------------------------------------------------------
+
+#define ALERT_ILLEGAL_PARAMETER 47
+
+// The change that the middle makes to one handshake message. It gets the message and its length, and gives the new
+// length. A result of 0 drops the message.
+typedef size_t (*FlightEdit)(uint8_t *msg, size_t len);
+
+static uint8_t g_edit_type; // the handshake type of the message that the edit changes
+
+// Run a handshake, and pass the flight of the server through @p edit on its way to the client. The result is the
+// result of the client on the last record that it took: -1 when it refused one.
+static int run_edited_flight(FlightEdit edit)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cli_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cli_cfg)));
+    g_cli_cfg.ephemeral_priv = CLIENT_X25519_PRIV;
+    g_cli_cfg.random = SERVER_RANDOM;
+    g_cli_cfg.peer_pub = SERVER_ED_PUB;
+    g_cli_cfg.hostname = "example.com";
+    g_cli_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    g_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_cli_cfg;
+    TlsConnection.init(NULL);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+    TlsConnectionV.init_args.cfg = &g_cfg;
+    TlsConnection.init(NULL);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+    TlsConnection.start(NULL);
+    const size_t flight = feed_records(&g_conn, g_cli_out, TlsConnectionV.n, g_srv_out, sizeof(g_srv_out));
+    TEST_ASSERT_NOT_EQUAL(0u, flight);
+
+    static TlsRecordKeys open_keys;
+    static TlsRecordKeys seal_keys;
+    embed_bool keyed = EMBED_FALSE;
+    int result = 0;
+    for (size_t off = 0; off < flight && result >= 0;)
+    {
+        const size_t rn = record_len(g_srv_out + off, flight - off);
+        TEST_ASSERT_NOT_EQUAL(0u, rn);
+        uint8_t rec[1024];
+        size_t rec_n = rn;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rec, .src = g_srv_out + off, .bytes = rn);
+        off += rn;
+        if (rec[0] == PROTOCORE_TLS_CT_APPLICATION_DATA)
+        {
+            // The client took the ServerHello. Thus its schedule holds the handshake secret of the server.
+            if (!keyed)
+            {
+                cli_keys(&open_keys, g_cli_conn.ks.s + TLS13_KS_SERVER_HS);
+                cli_keys(&seal_keys, g_cli_conn.ks.s + TLS13_KS_SERVER_HS);
+                keyed = EMBED_TRUE;
+            }
+            uint8_t pt[1024];
+            TlsCiphertext info;
+            TlsRecordV.key.keys = &open_keys;
+            TlsRecordV.sealed.rec = rec;
+            TlsRecordV.sealed.rec_len = rn;
+            TlsRecordV.sealed.info = &info;
+            TlsRecordV.out_args.out = pt;
+            TlsRecordV.out_args.out_cap = sizeof(pt);
+            TlsRecord.unprotect(NULL);
+            TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the middle could not open a record of the server");
+            size_t pt_len = info.pt_len;
+            if (pt[0] == g_edit_type)
+            {
+                pt_len = edit(pt, pt_len);
+            }
+            if (pt_len == 0u)
+            {
+                continue;
+            }
+            TlsRecordV.key.keys = &seal_keys;
+            TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+            TlsRecordV.sealed.pt = pt;
+            TlsRecordV.sealed.pt_len = pt_len;
+            TlsRecordV.out_args.out = rec;
+            TlsRecordV.out_args.out_cap = sizeof(rec);
+            TlsRecord.protect(NULL);
+            rec_n = TlsRecordV.n;
+            TEST_ASSERT_NOT_EQUAL(0u, rec_n);
+        }
+        TlsConnectionV.conn = &g_cli_conn;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cli_conn.rx, .src = rec, .bytes = rec_n);
+        TlsConnectionV.io.rx_len = rec_n;
+        TlsConnectionV.out_args.out = g_cli_out;
+        TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+        TlsConnection.process(NULL);
+        result = TlsConnectionV.i32;
+    }
+    return result;
+}
+
+// The alert of the client after a refusal.
+static uint8_t client_alert(void)
+{
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.alert(NULL);
+    return TlsConnectionV.u8;
+}
+
+static size_t edit_none(uint8_t *msg, size_t len)
+{
+    (void)msg;
+    return len;
+}
+
+static size_t edit_drop(uint8_t *msg, size_t len)
+{
+    (void)msg;
+    (void)len;
+    return 0u;
+}
+
+// CertificateVerify (sec 4.4.3): algorithm(2), then signature<0..2^16-1>. A signature length past the message.
+static size_t edit_cv_cut(uint8_t *msg, size_t len)
+{
+    msg[6] = 0xFFu;
+    return len;
+}
+
+static uint16_t g_scheme; // the algorithm that the scheme edit writes
+
+static size_t edit_cv_scheme(uint8_t *msg, size_t len)
+{
+    msg[4] = (uint8_t)(g_scheme >> 8);
+    msg[5] = (uint8_t)g_scheme;
+    return len;
+}
+
+// Finished (sec 4.4.4): verify_data of Hash.length octets. A changed octet, or one octet less.
+static size_t edit_fin_flip(uint8_t *msg, size_t len)
+{
+    msg[len - 1u] ^= 0x01u;
+    return len;
+}
+
+static size_t edit_fin_short(uint8_t *msg, size_t len)
+{
+    msg[3] = (uint8_t)(msg[3] - 1u);
+    return len - 1u;
+}
+
+// A handshake type that has no place in the flight of a server (sec 4).
+static size_t edit_type(uint8_t *msg, size_t len)
+{
+    msg[0] = TLS_HS_CLIENT_HELLO;
+    return len;
+}
+
+// The middle that changes nothing leaves a handshake that completes. Thus each refusal below comes from the edit.
+void test_rfc8446_s4_an_unchanged_flight_through_the_middle_completes(void)
+{
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.established(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+}
+
+// RFC 8446 sec 4.4.3: a CertificateVerify that does not parse is a decode_error. An algorithm that the client did not
+// offer is an illegal_parameter. An algorithm that the client knows, under a key of another type, fails the signature
+// with a decrypt_error.
+void test_rfc8446_s4_4_3_a_bad_certificate_verify_is_refused(void)
+{
+    g_edit_type = TLS_HS_CERTIFICATE_VERIFY;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_cut));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    g_scheme = 0x0401u; // rsa_pkcs1_sha256, which sec 4.4.3 bars from a CertificateVerify
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_scheme));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, client_alert());
+    static const uint16_t OTHER_KEY[2] = {TLS_SIG_ECDSA_SECP256R1_SHA256, TLS_SIG_RSA_PSS_RSAE_SHA256};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        g_scheme = OTHER_KEY[k];
+        TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cv_scheme));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    }
+}
+
+// RFC 8446 sec 4.4.4: a Finished whose verify_data is not the MAC of the transcript is a decrypt_error. A Finished of
+// the wrong length is a decode_error. Sec 4.4.3: a Finished with no CertificateVerify before it is an
+// unexpected_message. Sec 4: a message of a type that has no place in the flight is an unexpected_message.
+void test_rfc8446_s4_4_4_a_bad_finished_or_order_is_refused(void)
+{
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_fin_flip));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_fin_short));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    g_edit_type = TLS_HS_CERTIFICATE_VERIFY;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_drop));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+    g_edit_type = TLS_HS_ENCRYPTED_EXTENSIONS;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_type));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
 }

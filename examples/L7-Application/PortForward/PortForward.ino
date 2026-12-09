@@ -52,9 +52,8 @@ void setup()
         delay(250);
         Serial.print('.');
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Open the front port for the relay, then bind it to the origin.
     int32_t li = listen(FRONT_PORT, PROTO_RELAY);
@@ -64,8 +63,8 @@ void setup()
         return;
     }
     proto_begin(NULL);
-    Serial.printf("relaying %u.%u.%u.%u:%u  ->  %s:%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF), FRONT_PORT, ORIGIN_HOST, ORIGIN_PORT);
+    Serial.printf("relaying %u.%u.%u.%u:%u  ->  %s:%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2],
+                  PhysicalV.ip[3], FRONT_PORT, ORIGIN_HOST, ORIGIN_PORT);
     Serial.printf("connect to this board on port %u and you reach the origin\n", FRONT_PORT);
 }
 

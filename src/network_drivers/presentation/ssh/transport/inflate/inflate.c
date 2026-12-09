@@ -302,8 +302,8 @@ static int do_fixed(BitIn *b, OutCtx *o, Tables *t)
     return do_codes(b, o, &lc, &dc);
 }
 
-// Dynamic-Huffman block (RFC 1951 sec 3.2.7). Because a NEED rolls the whole block back and re-decodes
-// it next packet, the tables are rebuilt from scratch here every attempt - no partial state is kept.
+// Dynamic-Huffman block (RFC 1951 sec 3.2.7). A NEED rolls the whole block back, and the next packet
+// decodes it again. Thus each attempt builds the tables again from the start, and keeps no partial state.
 static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
 {
     static const short ORDER[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
@@ -410,7 +410,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
 // Decode one whole block (header + body). PROTOCORE_BLK_NEED restores nothing itself; the caller rolls back.
 static int do_block(BitIn *b, OutCtx *o, Tables *t)
 {
-    getbits(b, 1); // BFINAL: SSH streams flush and not finish. Thus it is not acted on
+    getbits(b, 1); // BFINAL: SSH streams flush and do not finish. Thus the decoder ignores it.
     int type = getbits(b, 2);
     if (b->underflow)
     {
@@ -428,7 +428,7 @@ static int do_block(BitIn *b, OutCtx *o, Tables *t)
     {
         return do_dynamic(b, o, t);
     }
-    return PROTOCORE_BLK_ERR; // type 3 is reserved
+    return PROTOCORE_BLK_ERR; // RFC 1951 keeps type 3 as a reserved value
 }
 
 // --- the entries -----------------------------------------------------------
@@ -482,8 +482,9 @@ void protocore_inflate_packet(uint8_t *work)
     o.z = z;
     o.overflow = EMBED_FALSE;
 
-    // RFC 1950 zlib header, once per stream: CM=8 (deflate) + the mod-31 check. CINFO (the peer's
-    // window size) is not enforced - we always carry the full 32 KB window, which covers any CINFO.
+    // RFC 1950 zlib header, one time for each stream: CM=8 (deflate) + the mod-31 check. The decoder
+    // does not check CINFO (the window size of the peer). It always has the full 32 KB window, which
+    // covers any CINFO.
     if (!z->header_seen)
     {
         if (b.nbits - b.bitpos < 16u)
@@ -521,7 +522,7 @@ void protocore_inflate_packet(uint8_t *work)
         }
         if (flg & 0x20)
         {
-            InflateV.n = -1; // a preset dictionary (FDICT) is not used by SSH
+            InflateV.n = -1; // SSH does not use a preset dictionary (FDICT)
             return;
         }
         z->header_seen = EMBED_TRUE;

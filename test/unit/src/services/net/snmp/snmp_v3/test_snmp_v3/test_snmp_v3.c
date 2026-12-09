@@ -1,16 +1,16 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
 #include "services/net/snmp/snmp_crypto/snmp_crypto.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include <unity.h>
 
@@ -481,7 +481,8 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
     SnmpBerV.enc = &se2;
     SnmpBerV.tlv.ival = time;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
+    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user,
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
     size_t auth_off = 0;
     if (auth)
     {
@@ -538,7 +539,8 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
     {
         uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
         HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac), .bytes = (SNMP_V3_AUTH_PARAM_LEN));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac),
+                   .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }
     return e.ok ? e.len : 0;
 }
@@ -597,7 +599,8 @@ static embed_bool parse_v3(const uint8_t *buf, size_t len, const uint8_t *privke
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->engine_id), .src = (sd.buf + sd.pos), .bytes = (eidl < sizeof(v->engine_id) ? eidl : sizeof(v->engine_id)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->engine_id), .src = (sd.buf + sd.pos),
+               .bytes = (eidl < sizeof(v->engine_id) ? eidl : sizeof(v->engine_id)));
     v->engine_id_len = eidl;
     sd.pos += eidl;
     if (!ber_read_integer(&sd, &v->boots) || !ber_read_integer(&sd, &v->time))
@@ -870,13 +873,15 @@ static embed_bool find_inform_with_reqid(const uint8_t *d, size_t n, uint32_t re
     return EMBED_FALSE;
 }
 
+// The case reads the InformRequest from the frames that went onto the link. Thus its manager is on the link. RFC 1122
+// sec 3.2.1.3 keeps a datagram to 127/8 in the host, on the loopback interface.
 void test_inform_v3_builds_informrequest()
 {
     snmp_v3_set_user("myuser", "authpass12", "");
     protocore_net_host_udp_reset();
 
     const uint32_t reqid = 0x4321;
-    embed_bool ok = snmp_inform_v3("127.0.0.1", 162, reqid, OID_SYSDESCR, 9, NULL, 0);
+    embed_bool ok = snmp_inform_v3("192.168.1.1", 162, reqid, OID_SYSDESCR, 9, NULL, 0);
     TEST_ASSERT_TRUE(ok);
 
     const uint8_t *d = udp_cap();
@@ -998,7 +1003,8 @@ static size_t build_v3_raw_scoped(uint8_t *out, size_t cap, embed_bool auth, con
     SnmpBerV.enc = &se2;
     SnmpBerV.tlv.ival = time;
     SnmpBer.put_integer(snmp_ber_work);
-    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
+    ber_put_octet_string(&se2, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)user,
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX));
     size_t auth_off = 0;
     if (auth)
     {
@@ -1051,7 +1057,8 @@ static size_t build_v3_raw_scoped(uint8_t *out, size_t cap, embed_bool auth, con
     {
         uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
         HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac), .bytes = (SNMP_V3_AUTH_PARAM_LEN));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac),
+                   .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }
     return e.len;
 }

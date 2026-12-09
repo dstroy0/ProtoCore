@@ -37,8 +37,8 @@ codeql database analyze cpp-db \
 ```
 
 The native environments compile the host portable code: the parser, codec and software crypto paths.
-The wrapper code for the ESP32 only (NVS, the mbedTLS / lwIP glue, mDNS) is a thin SDK adapter, and
-the trace does not cover it. A local run gives the same result as the hosted GitHub CodeQL run, byte
+The wrapper code for the ESP32 only (NVS, the mbedTLS glue, the WiFi link, mDNS) is a thin SDK adapter. The
+trace does not cover it. A local run gives the same result as the hosted GitHub CodeQL run, byte
 for byte. It has the same engine, the same suite and the same traced build.
 
 ## Findings
@@ -56,7 +56,7 @@ and the rest are in the test code, the mock code and the third-party Unity heade
 
 | Rule                             | Location                                                                                       | Disposition                                                                                                                                                                                                                                   |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cpp/unused-static-function`     | `src/network_drivers/presentation/http/http_parser/http_parser.c:40`                           | **False positive** - `fnv1a` is consumed at compile time by the `constexpr HASH_HTTP10` / `HASH_HTTP11` initializers. Thus no runtime call exists to see.                                                                                       |
+| `cpp/unused-static-function`     | `src/network_drivers/presentation/http/http_parser/http_parser.c:40`                           | **False positive** - `fnv1a` is consumed at compile time by the `constexpr HASH_HTTP10` / `HASH_HTTP11` initializers. Thus no runtime call exists to see.                                                                                     |
 | `cpp/constant-comparison`        | `src/network_drivers/presentation/http/sse/sse.c:79`                                           | **Benign** - the first `pos < rem` guard is trivially true (`pos == 0`, buffer non-empty); kept for defensive consistency with the later, real checks.                                                                                        |
 | `cpp/constant-comparison`        | `src/server/security/auth_lockout/auth_lockout.c:105`                                          | **Benign (defensive)** - the `dur > (0xFFFFFFFFu >> 1)` overflow guard in the backoff loop is dead under the default `PROTOCORE_AUTH_LOCKOUT_MAX_MS` (the `>= MAX_MS` break fires first) but protects a pathologically large `MAX_MS` config. |
 | `cpp/long-switch`                | `http_parser.c:187`, `src/network_drivers/presentation/ssh/ssh_server.c:39`, `websocket.c:279` | **Won't fix (style)** - protocol state machines / message dispatchers; a long `switch` is the clearest form.                                                                                                                                  |

@@ -33,9 +33,21 @@ from uaspace import Space
 
 # The add_* helpers as the modules spell them: an optional leading context, then the id and the
 # BrowseName. A model that carries its namespace indices in its context passes that context first.
-ADD = re.compile(
-    r"\badd_(?P<kind>\w+)\s*\(\s*(?:[A-Za-z_]\w*\s*,\s*)?out\s*,[^,]+,[^,]+,\s*(?P<id>[^,]+),\s*\"(?P<name>[^\"]+)\""
-)
+ADD_HEAD = re.compile(r"\badd_(?P<kind>\w+)\s*\(")
+ADD_ARGS = re.compile(r"\s*(?:[A-Za-z_]\w*\s*,\s*)?out\s*,[^,]+,[^,]+,(?P<id>[^,]+),\s*\"(?P<name>[^\"]+)\"")
+
+
+def add_calls(s):
+    """(kind, id, name) of each add_* call of s, in order. The id keeps the space around it."""
+    calls, at = [], 0
+    for head in ADD_HEAD.finditer(s):
+        args = ADD_ARGS.match(s, head.end()) if head.start() >= at else None
+        if args:
+            calls.append((head.group("kind"), args.group("id"), args.group("name")))
+            at = args.end()
+    return calls
+
+
 CASE = re.compile(r"^\s*case\s+(?P<label>[A-Z_][A-Z0-9_]*)\s*:", re.M)
 
 # What each helper declares. A type of None means the helper takes the TypeDefinition as an argument
@@ -62,15 +74,15 @@ def module_tree(path):
     """
     s = io.open(path, encoding="utf-8", errors="replace").read()
     label_of = {}
-    for m in ADD.finditer(s):
-        label_of.setdefault(m.group("id").strip(), m.group("name"))
+    for _kind, node_id, name in add_calls(s):
+        label_of.setdefault(node_id.strip(), name)
     cases = [(m.start(), m.group("label")) for m in CASE.finditer(s)]
     edges = []
     for i, (at, label) in enumerate(cases):
         end = cases[i + 1][0] if i + 1 < len(cases) else len(s)
         parent = label_of.get(label, label)
-        for m in ADD.finditer(s[at:end]):
-            edges.append((parent, m.group("name"), m.group("kind")))
+        for kind, _node_id, name in add_calls(s[at:end]):
+            edges.append((parent, name, kind))
     return edges
 
 

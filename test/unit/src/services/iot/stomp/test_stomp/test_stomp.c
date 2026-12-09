@@ -10,9 +10,9 @@
 // specification (stomp.github.io/stomp-specification-1.2.html), whose headings carry no numbers;
 // the section numbers cited follow the module's own count of them.
 
-#include "services/iot/stomp/stomp.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "services/iot/stomp/stomp.h"
 
 #include <unity.h>
 
@@ -452,7 +452,8 @@ void test_build_parse_round_trip(void)
         size_t len = 0;
         const char *v = header(NAMES[i], &len);
         TEST_ASSERT_NOT_NULL(v);
-        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (VALUES[i]), .cap = MMGR_CARCER_MAX), len);
+        TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (VALUES[i]), .cap = MMGR_CARCER_MAX),
+                               len);
         TEST_ASSERT_EQUAL_MEMORY(VALUES[i], v, len);
     }
 }

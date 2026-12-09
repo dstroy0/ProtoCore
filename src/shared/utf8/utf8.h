@@ -19,6 +19,8 @@
 
 #include "protocore_config.h" // the entry point: protocore_types.h for the widths
 
+EMBED_BEGIN_DECLS
+
 /** @brief The octet run a check walks. */
 typedef struct
 {
@@ -67,5 +69,7 @@ void protocore_utf8_valid(const uint8_t *work);
 static const Utf8Ns Utf8 __attribute__((unused)) = {
     .valid = protocore_utf8_valid,
 };
+
+EMBED_END_DECLS
 
 #endif // PROTOCORE_UTF8_H

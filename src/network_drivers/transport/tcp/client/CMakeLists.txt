@@ -10,5 +10,5 @@ protocore_add_module(network_drivers/transport/tcp/client
     network_drivers/transport/diffserv
     network_drivers/transport/tcp/lower
     server/clock
-    vendor/idemip
+    ports/idemip
 )

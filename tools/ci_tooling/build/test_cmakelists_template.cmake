@@ -20,7 +20,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(PROTOCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 # The widths of embedded_types, for each target of the build. ProtoCore, MMgr and idemIP thus read one word
-# and one index. The word is that of the board profile in vendor/board_profiles, and not that of the host.
+# and one index. The word is that of the board profile in ports/board_profiles, and not that of the host.
 set(PROTOCORE_WORD_BITS 32 CACHE STRING "EMBED_WORD_BITS of each target")
 set(PROTOCORE_INDEX_BITS 32 CACHE STRING "EMBED_INDEX_BITS of each target")
 add_compile_definitions(EMBED_WORD_BITS=${PROTOCORE_WORD_BITS} EMBED_INDEX_BITS=${PROTOCORE_INDEX_BITS})
@@ -39,13 +39,15 @@ list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
 include(ProtoCoreModule)
 include(ProtoCoreSuite)
 add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
-add_subdirectory("${PROTOCORE_ROOT}/vendor" "${CMAKE_CURRENT_BINARY_DIR}/pc_vendor")
+add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
 
-# The platform arm, and what a suite gets. The tree in src/ declares seams, such as a platform header,
-# a crypto HAL and an NVS interface, and gives no answer to them. The core_setup directory holds the
-# answers for a build that is not a device. This build enters these directories under test/ after
-# src/, because pc_config and the options must exist before a module declares itself against them.
+# The doubles of the suites. pc_config holds the production include path, and the suites add theirs to
+# it here. Thus a production build never reaches test/. This build enters these directories after src/,
+# because pc_config and the options must exist before a module declares itself against them.
+target_include_directories(pc_config INTERFACE
+  "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+  "${PROTOCORE_ROOT}/test/support")
 add_subdirectory(core_setup)
 add_subdirectory(support)
 

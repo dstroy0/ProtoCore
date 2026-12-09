@@ -13,10 +13,10 @@
 // mark inside a value closes the string early, and everything after it is read as object syntax by
 // the receiver.
 
-#include "services/net/webhook/webhook.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "services/net/webhook/webhook.h"
 
 #include <unity.h>
 
@@ -59,7 +59,8 @@ void test_target_uri_carries_event_then_key_as_segments(void)
     const int n = build_url("button_pressed", "abc123", g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/button_pressed/with/key/abc123", g_out);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
-    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out), .other = ("https://"), .cap = (8), .ci = EMBED_FALSE) < (size_t)(8)));
+    TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out), .other = ("https://"),
+                                         .cap = (8), .ci = EMBED_FALSE) < (size_t)(8)));
 
     // A swap of the two values swaps only the two segments: neither is baked in.
     (void)build_url("abc123", "button_pressed", g_out, sizeof(g_out));

@@ -11,8 +11,7 @@
 #if PROTOCORE_ENABLE_SHT3X
 
 #if !PROTOCORE_HAS_BUS
-#error                                                                                                                 \
-    "ProtoCore: PROTOCORE_ENABLE_SHT3X needs a bus master (an I2C master). Provide one in test/core_setup/hal/<vendor>, or\
+#error "ProtoCore: PROTOCORE_ENABLE_SHT3X needs a bus master (an I2C master). Provide one in ports/<port>, or\
  turn the driver off - there is no software stand-in for a part on the other end of a bus."
 #endif
 
@@ -38,7 +37,7 @@ typedef struct
 static Sht3xOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(sht3x_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
+PROTOCORE_POOL_STORAGE(sht3x_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_I2C_DEVICE_BORROW));
 LocusCarcerum(sht3x_span_site, MMGR_MINIMUM_SECURITY(sht3x_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

@@ -3,36 +3,46 @@
 
 /**
  * @file tap_echo.c
- * @brief The stack on a Linux TAP device, with the RFC 862 Echo service on TCP port 7, as a host program.
+ * @brief The stack on a TAP device of Linux or Windows, with the RFC 862 Echo service on TCP port 7, as a host program.
  *
  * The program attaches the TAP device that its first argument names (pctap0 when there is none) and gives interface 0
  * the address 10.77.0.2/24. Each loop moves the clock of the stack to the monotonic clock of the host, and runs one
- * pass. The service uses the TCP calls of the stack directly, as a program on the raw API of lwIP does.
+ * pass. The service uses the TCP calls of the stack directly.
  *
- * A host side for a test, as root:
- *
+ * A Linux host side for a test, as root:
+ * @code
  *     ip tuntap add dev pctap0 mode tap user "$USER"
  *     ip addr add 10.77.0.1/24 dev pctap0
  *     ip link set pctap0 up
  *     ./host_tap_echo pctap0 &
  *     ping -c 3 10.77.0.2
  *     printf 'hello\n' | nc -q 1 10.77.0.2 7
+ * @endcode
+ *
+ * A Windows host side for a test, as an administrator, with the driver of ports/host/win_tap in place:
+ * @code
+ *     pwsh ports/host/win_tap/install_win_tap.ps1
+ *     host_tap_echo.exe pctap0
+ *     ping -n 3 10.77.0.2
+ * @endcode
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-#include "test/core_setup/hal/host/tap_link.h"
+#include "ports/host/tap_link.h"
+
+#if defined(__linux__) || defined(_WIN32)
 
 #if defined(__linux__)
-
 #include <time.h> // clock_gettime and nanosleep: the monotonic clock and the sleep of POSIX
+#endif
 
 #include <Arduino.h> // set_millis: the clock of the stack on the host
 
-#include "memoria_anularis/memoria_anularis.h"   // anularis: the octets of a connection on their way back
-#include "test/core_setup/hal/host/host_os.h"    // the console of the program
-#include "vendor/idemip/idemip_net.h"            // the start, the address and the pass of the stack
+#include "memoria_anularis/memoria_anularis.h" // anularis: the octets of a connection on their way back
+#include "ports/host/host_os.h"                // the console of the program
+#include "ports/idemip/idemip_net.h"           // the start, the address and the pass of the stack
 
 /** @brief The address of interface 0 and its mask, in host order: 10.77.0.2/24. */
 #define TAP_ECHO_ADDRESS 0x0A4D0002u
@@ -67,7 +77,6 @@ static TapEchoConn s_echo[TAP_ECHO_CONNS];
 // The octets of one write. The pass runs one callback at a time, and so one copy serves each connection.
 static uint8_t s_echo_chunk[TAP_ECHO_CHUNK];
 
-
 // Writes @p text to the output of the program.
 static void tap_echo_say(const char *text)
 {
@@ -79,14 +88,30 @@ static void tap_echo_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t tap_echo_now_ms(void)
 {
+#if defined(_WIN32)
+    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
+    return (uint32_t)GetTickCount64();
+#else
     struct timespec now = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &now);
     // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
     return (uint32_t)((uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u);
+#endif
+}
+
+// Waits about one millisecond, the gap between two passes.
+static void tap_echo_gap(void)
+{
+#if defined(_WIN32)
+    Sleep(1u);
+#else
+    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
+    (void)nanosleep(&gap, NULL);
+#endif
 }
 
 // Closes connection @p c, and frees its entry. A close that finds no room to queue its FIN reports ERR_MEM and changes
-// nothing, as tcp_close of lwIP does. The next sent callback then tries again, when the peer acknowledged a segment
+// nothing. The next sent callback then tries again, when the peer acknowledged a segment
 // and its entry is free. Each other refusal aborts the connection.
 static void tap_echo_close(TapEchoConn *c)
 {
@@ -178,7 +203,7 @@ static protocore_net_err tap_echo_sent(void *arg, protocore_pcb *pcb, uint16_t l
     return PROTOCORE_NET_OK;
 }
 
-// The connection went away. Its block is gone, and so the entry is free.
+// The connection went away. Its block no longer exists. Thus the entry is free.
 static void tap_echo_err(void *arg, protocore_net_err err)
 {
     (void)err;
@@ -237,13 +262,12 @@ int main(int argc, char **argv)
     protocore_net_on_accept(listener, tap_echo_accept);
     tap_echo_say("tap_echo: 10.77.0.2 serves Echo on TCP port 7\n");
     // One pass each millisecond. The pass reads the frames that wait, and runs the timers of the stack.
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
     for (;;)
     {
         set_millis(tap_echo_now_ms());
         protocore_net_pass();
-        (void)nanosleep(&gap, NULL);
+        tap_echo_gap();
     }
 }
 
-#endif // __linux__
+#endif // __linux__ || _WIN32

@@ -87,7 +87,7 @@ typedef struct
 static ForwardedTrustOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(forwarded_trust_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARDED_TRUST_BORROW));
+PROTOCORE_POOL_STORAGE(forwarded_trust_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_FORWARDED_TRUST_BORROW));
 LocusCarcerum(forwarded_trust_span_site, MMGR_MAXIMUM_SECURITY(forwarded_trust_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

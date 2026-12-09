@@ -122,8 +122,6 @@ typedef struct
     ExcOutArgs out_args;
     embed_bool ok;
     size_t n;
-#if PROTOCORE_HAS_VENDOR_COREDUMP
-#endif
 } ExcVars;
 
 /** @brief The operands and the outcome. */

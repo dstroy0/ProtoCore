@@ -3,11 +3,14 @@
 
 /**
  * @file sha256.c
- * @brief SHA-256 implementation (FIPS 180-4).
+ * @brief SHA-256 and SHA-224 implementation (FIPS 180-4).
  *
  * One context and one set of entries. Only the block compression has two arms - the accelerator where
  * the part carries one, the FIPS 180-4 rounds below where it does not. Shared by SSH,
  * TLS 1.3 / QUIC / DTLS, SNMPv3, JWT, CSRF, and SMB 2.x message signing.
+ *
+ * SHA-224 is SHA-256 with its own seed and a digest of the first seven state words (FIPS 180-4 sec 5.3.2 and 6.3).
+ * Thus the SHA-224 entries use the same rounds, the same borrow and the same framing.
  *
  * The context is this file's. The module's own borrow is split by offset into the block as it
  * arrives, the padded last one, and the state copy finalizing compresses into.
@@ -99,16 +102,24 @@ static const uint32_t H0[8] = {
     0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au, 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u,
 };
 
+// The SHA-224 seed: the second 32 bits of the fractional parts of the square roots of the ninth through sixteenth
+// primes (FIPS 180-4 sec 5.3.2).
+static const uint32_t H0_224[8] = {
+    0xc1059ed8u, 0x367cd507u, 0x3070dd17u, 0xf70e5939u, 0xffc00b31u, 0x68581511u, 0x64f98fa7u, 0xbefa4fa4u,
+};
+
+// The state words that the digest writes. SHA-256 writes all eight, and SHA-224 writes the first seven.
+#define SHA256_DIGEST_WORDS 8u
+#define SHA224_DIGEST_WORDS 7u
+
 #if PROTOCORE_HAS_HW_SHA
 // Compress one block into @p h on the accelerator. The state is written back per block. Thus two
 // contexts interleaving never share what the H bank holds.
 static void sha256_block(uint32_t h[8], const uint8_t blk[PROTOCORE_SHA256_BLOCK_LEN])
 {
-    // Another user of the part may gate the clock of the accelerator between two blocks. Thus each block
-    // sets the accelerator up and tears it down.
-    protocore_sha_hw_setup();
+    protocore_sha_hw_acquire();
     protocore_sha_hw_block(PROTOCORE_SHA_MODE_256, h, 8u, (const uint32_t *)(const void *)blk, 16u, EMBED_FALSE);
-    protocore_sha_hw_teardown();
+    protocore_sha_hw_release();
 }
 #endif
 
@@ -302,11 +313,11 @@ static void sha256_block(uint32_t h[8], const uint8_t blk[PROTOCORE_SHA256_BLOCK
 
 // --- framing (one arm, both compressions) ----------------------------------
 
-// Seed the state.
-static void sha256_state_init(uint8_t *work)
+// Seed the state with H0 or H0_224.
+static void sha256_state_init(uint8_t *work, const uint32_t seed[8])
 {
     Sha256Ctx *ctx = SHA256_CTX(work);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ctx->s, .src = H0, .bytes = sizeof(H0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ctx->s, .src = seed, .bytes = sizeof(ctx->s));
     ctx->n = 0;
     ctx->rxlen = 0;
 }
@@ -337,7 +348,8 @@ static void sha256_absorb(uint8_t *work, const uint8_t *data, size_t len)
     }
 }
 
-static void sha256_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA256_DIGEST_LEN])
+// Pad, compress the last block, and write the first @p words state words out as the digest.
+static void sha256_finish(uint8_t *work, uint8_t *digest, uint32_t words)
 {
     const Sha256Ctx *ctx = SHA256_CTX(work);
     const uint8_t *rx = SHA256_RX(work);
@@ -365,21 +377,17 @@ static void sha256_finish(uint8_t *work, uint8_t digest[PROTOCORE_SHA256_DIGEST_
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = tx + SHA256_LEN_OFF, .val = bitlen, .width = MMGR_ENDIAN_64);
     sha256_block(fs, tx);
 
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest, .val = fs[0], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 4, .val = fs[1], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 8, .val = fs[2], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 12, .val = fs[3], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 16, .val = fs[4], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 20, .val = fs[5], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 24, .val = fs[6], .width = MMGR_ENDIAN_32);
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 28, .val = fs[7], .width = MMGR_ENDIAN_32);
+    for (uint32_t word = 0u; word < words; word++)
+    {
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = digest + 4u * word, .val = fs[word], .width = MMGR_ENDIAN_32);
+    }
 }
 
 // --- the entries -----------------------------------------------------------
 
 embed_bool protocore_sha256_init(uint8_t *work)
 {
-    sha256_state_init(work);
+    sha256_state_init(work, H0);
     return EMBED_TRUE;
 }
 
@@ -395,7 +403,7 @@ embed_bool protocore_sha256_final(uint8_t *work, uint8_t *out)
     {
         return EMBED_FALSE;
     }
-    sha256_finish(work, out);
+    sha256_finish(work, out, SHA256_DIGEST_WORDS);
     return EMBED_TRUE;
 }
 
@@ -406,9 +414,37 @@ embed_bool protocore_sha256_hash(uint8_t *work, const uint8_t *data, size_t len,
     {
         return EMBED_FALSE;
     }
-    sha256_state_init(work);
+    sha256_state_init(work, H0);
     sha256_absorb(work, data, len);
-    sha256_finish(work, out);
+    sha256_finish(work, out, SHA256_DIGEST_WORDS);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha224_init(uint8_t *work)
+{
+    sha256_state_init(work, H0_224);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha224_final(uint8_t *work, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha256_finish(work, out, SHA224_DIGEST_WORDS);
+    return EMBED_TRUE;
+}
+
+embed_bool protocore_sha224_hash(uint8_t *work, const uint8_t *data, size_t len, uint8_t *out)
+{
+    if (!out)
+    {
+        return EMBED_FALSE;
+    }
+    sha256_state_init(work, H0_224);
+    sha256_absorb(work, data, len);
+    sha256_finish(work, out, SHA224_DIGEST_WORDS);
     return EMBED_TRUE;
 }
 

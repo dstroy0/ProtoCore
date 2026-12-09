@@ -18,8 +18,8 @@
 // each field pads with zeros to a four-octet word, and the maximum field length is 65532. The field types come from the
 // RFC 8915 sec 7.5 IANA table.
 
-#include "network_drivers/application/nts/nts.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/nts/nts.h"
 
 #include <unity.h>
 

@@ -147,13 +147,15 @@ EMBED_INLINE embed_bool protocore_i2c_probe(uint16_t addr)
 EMBED_INLINE size_t protocore_i2c_scan_on(uint8_t bus, uint8_t *out, size_t cap)
 {
     size_t n = 0;
-    for (uint16_t a = PROTOCORE_I2C_SCAN_FIRST; a <= PROTOCORE_I2C_SCAN_LAST && n < cap; a++)
+    uint16_t a = PROTOCORE_I2C_SCAN_FIRST;
+    while (a <= PROTOCORE_I2C_SCAN_LAST && n < cap)
     {
         if (protocore_i2c_probe_on(bus, a))
         {
             out[n] = (uint8_t)a;
             n++;
         }
+        a++;
     }
     return n;
 }

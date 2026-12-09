@@ -13,10 +13,10 @@
 // The parser cases use sec 5.2. A token identifies each directive, and the compare is case-insensitive. An optional
 // argument can use both token and `quoted-string` syntax. A cache must have exactly that tolerance.
 
-#include "network_drivers/presentation/http/httpcache/httpcache.h"
-#include "memoria_operor/memoria_operor.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/httpcache/httpcache.h"
 
 #include <unity.h>
 
@@ -241,7 +241,9 @@ void test_build_reports_its_own_length(void)
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
     size_t n = HttpcacheV.n;
-    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX), n);
+    TEST_ASSERT_EQUAL_UINT(
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX),
+        n);
     TEST_ASSERT_EQUAL_CHAR('\0', g_buf[n]);
 }
 
@@ -470,7 +472,8 @@ void test_build_refuses_a_short_buffer(void)
     HttpcacheV.immutable_asset_args.cc = &cc;
     HttpcacheV.immutable_asset_args.max_age = 31536000u;
     Httpcache.immutable_asset(httpcache_work);
-    const size_t want = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX);
+    const size_t want =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX);
 
     char small[8];
     small[0] = 'x';

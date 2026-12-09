@@ -19,27 +19,32 @@
 #include "network_drivers/presentation/ssh/network/network.h"       // The bridge of the channel.
 #include "network_drivers/transport/tcp/client/client.h"            // The close of a connection that no channel takes.
 #include "server/clock/clock.h"                                     // The clock and the delay between the steps.
+#include "server/core/worker/worker.h" // temporary_buf_alloc, buf_release: the text of the host
 #endif
 
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_SSH_PORT_FORWARD
 
-// The direct-tcpip open: check the policy, resolve the host, send the connect, and bind the connection to the channel.
-// The return is 0 to confirm the channel, and below zero to refuse it (denied, no name, or no free entry).
-static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
+// The direct-tcpip open over the borrowed text hbuf of PROTOCORE_SSH_FWD_HOST_MAX bytes. It checks the policy, resolves
+// the host, sends the connect, and binds the connection to the channel. The return is 0 to confirm the channel.
+//
+// To refuse it, the return is the negative of the RFC 4254 sec 5.1 reason code. A target that the policy denies gets
+// SSH_OPEN_ADMINISTRATIVELY_PROHIBITED. A host that does not dial gets SSH_OPEN_CONNECT_FAILED. A connection with no
+// channel gets SSH_OPEN_RESOURCE_SHORTAGE.
+static int forward_open_with_host(char *hbuf, uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len,
+                                  uint16_t port)
 {
-    char hbuf[PROTOCORE_SSH_FWD_HOST_MAX];
-    if (host_len == 0 || host_len >= sizeof(hbuf))
+    if (host_len == 0 || host_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
-        return -1;
+        return -SSH_OPEN_CONNECT_FAILED;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbuf, .src = host, .bytes = host_len);
     hbuf[host_len] = 0;
     const SshForwardPolicyCb policy = protocore_ssh_channel_forward_policy_cb();
     if (policy != NULL && !policy(hbuf, port))
     {
-        return -1; // the target is administratively denied
+        return -SSH_OPEN_ADMINISTRATIVELY_PROHIBITED;
     }
 
     // The host resolves a step at a time, inside the connect budget. hbuf lives through the steps.
@@ -56,16 +61,16 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
             break;
         }
         Clock.millis(Clock.internal);
-        if ((uint32_t)(Clock.ms - start) >= PROTOCORE_SSH_FWD_CONNECT_MS)
+        if (Clock.ms - start >= PROTOCORE_SSH_FWD_CONNECT_MS)
         {
-            return -1; // the name did not resolve in time
+            return -SSH_OPEN_CONNECT_FAILED; // the name did not resolve in time
         }
         pcdelay(5);
     }
     const int cid = DialV.i32;
     if (cid < 0)
     {
-        return -1; // -> CHANNEL_OPEN_FAILURE: no name, or no free client entry
+        return -SSH_OPEN_CONNECT_FAILED; // no name, or no free client entry
     }
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetworkV.stream.channel = channel;
@@ -75,9 +80,24 @@ static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host,
     {
         TcpClientV.cid = cid;
         TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
-        return -1;
+        return -SSH_OPEN_RESOURCE_SHORTAGE;
     }
     return 0;
+}
+
+// The direct-tcpip open. It borrows the text of the host for the steps of the open, and gives it back after them. A
+// refused borrow refuses the channel as a resource shortage.
+static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
+{
+    char *const hbuf =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_SSH_FWD_HOST_MAX, protocore_plain_owner());
+    if (hbuf == NULL)
+    {
+        return -SSH_OPEN_RESOURCE_SHORTAGE;
+    }
+    const int result = forward_open_with_host(hbuf, ssh_slot, channel, host, host_len, port);
+    protocore_plain_guard()->buf_release(hbuf, protocore_plain_owner());
+    return result;
 }
 
 void protocore_ssh_forward_begin(const uint8_t *work)

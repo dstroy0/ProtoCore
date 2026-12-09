@@ -94,7 +94,7 @@ typedef struct
 {
     uint8_t tag;          ///< the identifier octet the write emits
     long ival;            ///< the INTEGER value
-    uint32_t uval;        ///< the non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.8)
+    embed_u64 uval;       ///< the non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10)
     const uint8_t *bytes; ///< OCTET STRING octets, or pre-encoded octets a raw append copies
     size_t len;           ///< how many
     const uint32_t *arcs; ///< the OBJECT IDENTIFIER subidentifiers

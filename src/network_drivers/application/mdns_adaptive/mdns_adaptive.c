@@ -35,7 +35,11 @@ void protocore_mdns_adaptive_refresh_interval(const uint8_t *work)
 
     // Half the TTL, in ms; guard the *1000 against overflow.
     uint64_t half_ms = (uint64_t)ttl_s * 1000 / 2;
-    MdnsAdaptiveV.ms = half_ms > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)half_ms;
+    MdnsAdaptiveV.ms = 0xFFFFFFFFu; // a half TTL past 32 bits saturates
+    if (half_ms <= 0xFFFFFFFFu)
+    {
+        MdnsAdaptiveV.ms = (uint32_t)half_ms; // Explicit cast narrows half_ms, which the test above holds in 32 bits
+    }
 }
 
 void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
@@ -51,9 +55,17 @@ void protocore_mdns_adaptive_beacon_init(const uint8_t *work)
         return;
     }
     b->base_ms = base_ms;
-    b->max_ms = max_ms < base_ms ? base_ms : max_ms;
+    b->max_ms = max_ms;
+    if (max_ms < base_ms)
+    {
+        b->max_ms = base_ms; // the ceiling is never below the floor
+    }
     b->cur_ms = base_ms;
-    b->hi_thresh = hi_thresh ? hi_thresh : 1;
+    b->hi_thresh = 1u; // a threshold of zero takes 1
+    if (hi_thresh != 0u)
+    {
+        b->hi_thresh = hi_thresh;
+    }
 }
 
 void protocore_mdns_adaptive_beacon_adapt(const uint8_t *work)
@@ -141,7 +153,11 @@ void protocore_mdns_adaptive_contention_init(const uint8_t *work)
     }
     w->last_count = frames_now;
     w->last_ms = now_ms;
-    w->window_ms = window_ms ? window_ms : 1000;
+    w->window_ms = 1000u; // a window of zero takes the 1000 ms default
+    if (window_ms != 0u)
+    {
+        w->window_ms = window_ms;
+    }
 }
 
 void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
@@ -163,10 +179,14 @@ void protocore_mdns_adaptive_contention_sample(const uint8_t *work)
         MdnsAdaptiveV.ok = EMBED_FALSE;
         return;
     }
-    // Modular difference. Thus a wrapped frame counter still yields the true count as long as fewer
-    // than 2^32 frames passed in one window - which no radio does in a second.
+    // Modular difference. Thus a frame counter that wraps still gives the true count, if fewer than 2^32
+    // frames pass in one window. No radio sends that many frames in a second.
     uint32_t delta = frames_now - w->last_count;
-    *out = delta > 0xFFFF ? 0xFFFF : (uint16_t)delta;
+    *out = 0xFFFFu; // a count past 16 bits saturates
+    if (delta <= 0xFFFFu)
+    {
+        *out = (uint16_t)delta; // Explicit cast narrows delta, which the test above holds in 16 bits
+    }
     w->last_count = frames_now;
     w->last_ms = now_ms;
     MdnsAdaptiveV.ok = EMBED_TRUE;
@@ -223,7 +243,7 @@ typedef struct
 static MdnsAdaptiveOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(mdns_adaptive_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_ADAPTIVE_BORROW));
+PROTOCORE_POOL_STORAGE(mdns_adaptive_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_ADAPTIVE_BORROW));
 LocusCarcerum(mdns_adaptive_span_site, MMGR_MINIMUM_SECURITY(mdns_adaptive_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -237,8 +257,8 @@ uint8_t *protocore_mdns_adaptive_span(void)
     return s_own.span;
 }
 
-// Promiscuous sink: the whole job is to count. Runs in the WiFi driver's callback context. Thus it
-// only touches the running total - no parsing, no allocation, no blocking.
+// Promiscuous sink: it only counts. It runs in the callback context of the WiFi driver. Thus it
+// only changes the running total. It does not parse, allocate or block.
 static void adaptive_sink(const uint8_t *frame, uint16_t len, int8_t rssi, uint8_t channel)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
@@ -275,13 +295,22 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
     protocore_mdns_adaptive_refresh_interval(work);
     uint32_t base = MdnsAdaptiveV.ms;
 
-    // Never let the backoff push the refresh past the TTL: a cache evicts the record at its TTL. Thus
-    // announcing slower than that makes the device silently undiscoverable - the opposite of the
-    // point. Cap the ceiling at 7/8 of the TTL, leaving margin for propagation. A longer TTL is how
-    // you buy a wider adaptive range; the range is fundamentally bounded by [TTL/2, ~TTL).
+    // The backoff never moves the refresh past the TTL, because a cache removes the record at its TTL. A
+    // slower announce makes the device silently undiscoverable. Thus the ceiling stops at 7/8 of the TTL,
+    // with a margin for propagation. A longer TTL gives a wider adaptive range. The range is always
+    // in [TTL/2, ~TTL).
     uint64_t ttl_ms = (uint64_t)cfg->ttl_s * 1000;
-    uint32_t safe_ceiling = (uint32_t)(ttl_ms - ttl_ms / 8 > 0xFFFFFFFFu ? 0xFFFFFFFFu : ttl_ms - ttl_ms / 8);
-    uint32_t ceiling = cfg->max_interval_ms < safe_ceiling ? cfg->max_interval_ms : safe_ceiling;
+    const uint64_t seven_eighths = ttl_ms - ttl_ms / 8;
+    uint32_t safe_ceiling = 0xFFFFFFFFu; // 7/8 of a TTL past 32 bits saturates
+    if (seven_eighths <= 0xFFFFFFFFu)
+    {
+        safe_ceiling = (uint32_t)seven_eighths; // Explicit cast narrows seven_eighths, which the test keeps in 32 bits
+    }
+    uint32_t ceiling = safe_ceiling;
+    if (cfg->max_interval_ms < safe_ceiling)
+    {
+        ceiling = cfg->max_interval_ms;
+    }
     MdnsAdaptiveV.beacon_init_args.b = &MDNS_ADAPTIVE_CTX(work)->beacon;
     MdnsAdaptiveV.beacon_init_args.base_ms = base;
     MdnsAdaptiveV.beacon_init_args.max_ms = ceiling;
@@ -337,8 +366,8 @@ void protocore_mdns_adaptive_tick(uint8_t *work)
         protocore_mdns_adaptive_beacon_adapt(work);
     }
 
-    // Re-announce when the (adaptive) interval elapsed. Re-applying the TXT at its current value
-    // re-announces on every PCB with no goodbye - a refresh, not an evict.
+    // Announce again when the (adaptive) interval elapsed. The TXT, set again at its current value,
+    // announces again on each PCB with no goodbye. This is a refresh, and the record stays.
     MdnsAdaptiveV.beacon_due_args.b = &MDNS_ADAPTIVE_CTX(work)->beacon;
     MdnsAdaptiveV.beacon_due_args.last_ms = MDNS_ADAPTIVE_CTX(work)->last_announce_ms;
     MdnsAdaptiveV.beacon_due_args.now_ms = now;

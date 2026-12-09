@@ -29,7 +29,7 @@ HOLE = (
     (re.compile(r"\b(is|are|was|were) (is|are|was|were)\b"), "doubled verb"),
     (re.compile(r"\b(the|an?) (the|an?)\b"), "doubled article"),
     (re.compile(r"\b(and|or|but) (and|or|but)\b"), "doubled conjunction"),
-    (re.compile(r"^\s*([#*]|//|--)?\s*[,;:]\s"), "line opening on punctuation"),
+    (re.compile(r"^\s*(?:([#*]|//|--)\s*)?[,;:]\s"), "line opening on punctuation"),
     (re.compile(r"\b(instead|rather) (of|than) (of|than)\b"), "doubled hinge"),
     (re.compile(r"\bThat is\s*[.]"), "pronoun with no predicate"),
     (re.compile(r"[a-z]\s+[.]\s"), "space before a full stop"),

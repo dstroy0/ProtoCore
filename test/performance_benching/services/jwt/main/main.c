@@ -19,10 +19,10 @@
 //
 // Then open the port, and capture the "DB ..." lines. Each run repeats every ~5 s. Thus a
 // capture that opens at any time still gets a full cycle.
-#include "numeros_scribo/numeros_scribo.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "services/security/jwt/jwt.h"
 
 #include <stdbool.h>
@@ -46,7 +46,11 @@ void dbench_run(void)
 
     // Full Authorization header value for the bearer-path bench.
     static char auth_hdr[PROTOCORE_AUTH_HDR_CAP_JWT];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (size_t)(sizeof(auth_hdr)), .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (size_t)(sizeof(auth_hdr)),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
 
     // A representative space-separated OAuth2 scope claim for the pure-string allow check.
     static const char *scope_claim = "read write admin";

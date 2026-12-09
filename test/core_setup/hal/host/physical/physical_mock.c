@@ -16,8 +16,8 @@
  * same. The link comes up instantly because there is no radio to wait on.
  */
 
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/physical/physical/physical.h"
 
 #if PROTOCORE_PHYSICAL_HAS_BACKEND && !PROTOCORE_VENDOR_ESP
@@ -29,8 +29,8 @@
 #define PROTOCORE_PHY_MOCK_SSID_MAX 32
 
 // Compose a dotted quad into the network-byte-order u32 the protocore_net_*_ip() contract returns. Every
-// target in the list is little-endian, where lwIP's ip4_addr_get_u32() puts the first octet in the
-// low byte. Thus this reproduces the layout a real netif hands back.
+// target in the list is little-endian, where the first octet of a network-order word is the low byte. Thus this
+// reproduces the layout a real interface hands back.
 #define PROTOCORE_PHY_MOCK_IP4(a, b, c, d)                                                                             \
     (((uint32_t)(d) << 24) | ((uint32_t)(c) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(a))
 
@@ -350,6 +350,13 @@ embed_bool protocore_phy_mock_deliver(const uint8_t *frame, uint16_t len, int8_t
     }
     s_mock.on_frame(frame, len, rssi, channel ? channel : s_mock.channel);
     return EMBED_TRUE;
+}
+
+void protocore_phy_mock_radio_down(void)
+{
+    s_mock.radio_up = EMBED_FALSE;
+    s_mock.sta_up = EMBED_FALSE;
+    s_mock.channel = 0;
 }
 
 #endif // PROTOCORE_PHYSICAL_HAS_BACKEND && !PROTOCORE_VENDOR_ESP

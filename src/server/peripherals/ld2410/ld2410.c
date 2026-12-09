@@ -95,25 +95,18 @@ static size_t cmd_frame(uint8_t *buf, size_t cap, uint16_t word, const uint8_t *
     {
         return 0;
     }
-    size_t i = 0;
-    for (int k = 0; k < 4; k++)
-    {
-        buf[i++] = CMD_HDR[k];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = CMD_HDR, .bytes = 4u);
     uint16_t dl = (uint16_t)(2 + vlen);
-    buf[i++] = (uint8_t)(dl & 0xFF);
-    buf[i++] = (uint8_t)(dl >> 8);
-    buf[i++] = (uint8_t)(word & 0xFF);
-    buf[i++] = (uint8_t)(word >> 8);
-    for (size_t k = 0; k < vlen; k++)
+    buf[4] = (uint8_t)(dl & 0xFF);
+    buf[5] = (uint8_t)(dl >> 8);
+    buf[6] = (uint8_t)(word & 0xFF);
+    buf[7] = (uint8_t)(word >> 8);
+    if (vlen)
     {
-        buf[i++] = val[k];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + 8, .src = val, .bytes = vlen);
     }
-    for (int k = 0; k < 4; k++)
-    {
-        buf[i++] = CMD_FTR[k];
-    }
-    return i;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + 8 + vlen, .src = CMD_FTR, .bytes = 4u);
+    return need;
 }
 
 // --- the program's shared state, beside the namespace not on it -------------
@@ -127,7 +120,7 @@ typedef struct
 static Ld2410OwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD2410_BORROW));
+PROTOCORE_POOL_STORAGE(ld2410_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_LD2410_BORROW));
 LocusCarcerum(ld2410_span_site, MMGR_MINIMUM_SECURITY(ld2410_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -222,14 +215,8 @@ static void ld2410_parse_report(const uint8_t *work)
     {
         r.max_moving_gate = p[11];
         r.max_static_gate = p[12];
-        for (int i = 0; i < LD2410_MAX_GATES; i++)
-        {
-            r.moving_gate_energy[i] = p[13 + i];
-        }
-        for (int i = 0; i < LD2410_MAX_GATES; i++)
-        {
-            r.static_gate_energy[i] = p[22 + i];
-        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = r.moving_gate_energy, .src = p + 13, .bytes = LD2410_MAX_GATES);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = r.static_gate_energy, .src = p + 22, .bytes = LD2410_MAX_GATES);
         r.light = p[31];
         r.out_pin = p[32];
         if (p[33] != 0x55)
@@ -279,7 +266,7 @@ static void ld2410_stream_push(const uint8_t *work)
         }
         else
         {
-            s->hdr_match = (b == HDR[0]) ? 1 : 0;
+            s->hdr_match = (uint8_t)(b == HDR[0]); // Explicit cast narrows the 0 or 1 of the compare to the count
             if (s->hdr_match)
             {
                 s->buf[0] = b;
@@ -380,7 +367,12 @@ static void ld2410_cmd_engineering(const uint8_t *work)
     size_t cap = Ld2410.cmd_engineering_args.cap;
     embed_bool on = Ld2410.cmd_engineering_args.on;
 
-    Ld2410.n = cmd_frame(buf, cap, on ? 0x0062 : 0x0063, NULL, 0);
+    uint16_t word = 0x0063; // close engineering mode
+    if (on)
+    {
+        word = 0x0062; // open engineering mode
+    }
+    Ld2410.n = cmd_frame(buf, cap, word, NULL, 0);
 }
 static void ld2410_cmd_restart(const uint8_t *work)
 {
@@ -399,8 +391,14 @@ static void ld2410_cmd_bluetooth(const uint8_t *work)
     size_t cap = Ld2410.cmd_bluetooth_args.cap;
     embed_bool on = Ld2410.cmd_bluetooth_args.on;
 
-    const uint8_t v[2] = {(uint8_t)(on ? 0x01 : 0x00), 0x00}; // value 0x0001 on / 0x0000 off
-    Ld2410.n = cmd_frame(buf, cap, 0x00A4, v, 2);
+    static const uint8_t BT_ON[2] = {0x01, 0x00};  // value 0x0001: on
+    static const uint8_t BT_OFF[2] = {0x00, 0x00}; // value 0x0000: off
+    const uint8_t *value = BT_OFF;
+    if (on)
+    {
+        value = BT_ON;
+    }
+    Ld2410.n = cmd_frame(buf, cap, 0x00A4, value, 2);
 }
 
 static void ld2410_cmd_get_mac(const uint8_t *work)
@@ -426,9 +424,8 @@ static void ld2410_cmd_set_bt_password(const uint8_t *work)
         return;
     }
     // Exactly 6 octets, natural order - the spec's worked example sends "HiLink" as 48 69 4C 69 6E 6B.
-    const uint8_t v[6] = {(uint8_t)password[0], (uint8_t)password[1], (uint8_t)password[2],
-                          (uint8_t)password[3], (uint8_t)password[4], (uint8_t)password[5]};
-    Ld2410.n = cmd_frame(buf, cap, 0x00A9, v, 6);
+    // Explicit cast reads the 6 chars of the password as the octets that go on the wire, with no change of width.
+    Ld2410.n = cmd_frame(buf, cap, 0x00A9, (const uint8_t *)password, 6);
 }
 
 // --- command-ACK decoding --------------------------------------------------
@@ -446,13 +443,10 @@ static void ld2410_parse_ack(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    for (int k = 0; k < 4; k++)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f, .other = CMD_HDR, .bytes = 4u) != 0)
     {
-        if (f[k] != CMD_HDR[k])
-        {
-            Ld2410.ok = EMBED_FALSE;
-            return;
-        }
+        Ld2410.ok = EMBED_FALSE;
+        return;
     }
     size_t dl = (size_t)f[4] | ((size_t)f[5] << 8); // intra-frame length: word + status + data
     if (dl < 4 || len != 4 + 2 + dl + 4)
@@ -460,18 +454,19 @@ static void ld2410_parse_ack(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return; // the declared length must account for exactly this frame
     }
-    for (int k = 0; k < 4; k++)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f + 6 + dl, .other = CMD_FTR, .bytes = 4u) != 0)
     {
-        if (f[6 + dl + k] != CMD_FTR[k])
-        {
-            Ld2410.ok = EMBED_FALSE;
-            return;
-        }
+        Ld2410.ok = EMBED_FALSE;
+        return;
     }
     out->command = (uint16_t)((uint16_t)f[6] | ((uint16_t)f[7] << 8));
     out->status = (uint16_t)((uint16_t)f[8] | ((uint16_t)f[9] << 8));
     out->payload_len = dl - 4;
-    out->payload = out->payload_len ? f + 10 : NULL;
+    out->payload = NULL; // an ACK with no data carries no payload
+    if (out->payload_len)
+    {
+        out->payload = f + 10;
+    }
     Ld2410.ok = EMBED_TRUE;
 }
 
@@ -494,10 +489,7 @@ static void ld2410_ack_mac(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    for (int k = 0; k < 6; k++)
-    {
-        mac[k] = ack->payload[k];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = ack->payload, .bytes = 6u);
     Ld2410.ok = EMBED_TRUE;
 }
 
@@ -544,8 +536,11 @@ static void ld2410_poll(uint8_t *work)
 
 static void ld2410_last(uint8_t *work)
 {
-
-    Ld2410.report = LD2410_CTX(work)->have ? &LD2410_CTX(work)->last : NULL;
+    Ld2410.report = NULL; // no report has arrived yet
+    if (LD2410_CTX(work)->have)
+    {
+        Ld2410.report = &LD2410_CTX(work)->last;
+    }
 }
 
 // A configuration change is three frames: open the config window, carry the change, close it.
@@ -595,11 +590,8 @@ static void ld2410_restart(uint8_t *work)
 
 #else // no bus seam: the codec above is host-tested, and these five answer "nothing here"
 
-// The SAME FIVE ENTRIES the table binds, not a second API beside it. This arm used to define
-// protocore_ld2410_begin(int, int) and four more in the flat shape from before the namespace. Thus
-// with PROTOCORE_HAS_BUS at 0 the table still named ld2410_begin and nothing defined it - the arm
-// did not compile at all. Nothing noticed, because every host env states
-// PROTOCORE_PLATFORM_HAS_BUS 1. The flat five were declared by no header and called by nothing.
+// These are the same five entries that the table binds, and not a second API beside it. A build with PROTOCORE_HAS_BUS
+// at 0 compiles this arm, and native_ld2410_nobus is that build.
 
 static void ld2410_begin(uint8_t *work)
 {
@@ -619,9 +611,9 @@ static void ld2410_poll(uint8_t *work)
 
 static void ld2410_last(uint8_t *work)
 {
-    // Whatever the reassembler last accepted, exactly as the bus arm reports it: a report only ever
-    // arrives through stream_push, which does not need the seam.
-    Ld2410.report = LD2410_CTX(work)->have ? &LD2410_CTX(work)->last : NULL;
+    // Only a poll of the UART keeps a report, and this arm has no UART. Thus there is never a last report.
+    (void)work;
+    Ld2410.report = NULL;
 }
 
 static void ld2410_set_engineering(uint8_t *work)

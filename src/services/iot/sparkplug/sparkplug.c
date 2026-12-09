@@ -173,7 +173,7 @@ typedef struct
 static SparkplugOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(sparkplug_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SPARKPLUG_BORROW));
+PROTOCORE_POOL_STORAGE(sparkplug_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SPARKPLUG_BORROW));
 LocusCarcerum(sparkplug_span_site, MMGR_MINIMUM_SECURITY(sparkplug_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

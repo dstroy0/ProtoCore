@@ -16,7 +16,7 @@
  *    a node on a network with no DHCP server still comes up. Triggers once the elapsed wait exceeds the
  *    timeout or the retry budget is spent.
  *
- * Pure, zero heap, no stdlib, host-testable; the app applies the results (lwIP window / netif config).
+ * Pure, zero heap, no stdlib, host-testable; the app applies the results (TCP window / interface config).
  */
 
 #ifndef PROTOCORE_NETADAPT_H
@@ -34,10 +34,10 @@ EMBED_BEGIN_DECLS
 /** @brief What window takes: free_heap, reserve, min_win, max_win. */
 typedef struct
 {
-    uint32_t free_heap; ///< current free heap (bytes)
-    uint32_t reserve;   ///< heap to leave untouched for everything else (bytes)
-    uint32_t min_win;   ///< floor for the returned window (always usable)
-    uint32_t max_win;   ///< ceiling for the returned window
+    embed_word free_heap; ///< current free heap (bytes)
+    embed_word reserve;   ///< heap to leave untouched for everything else (bytes)
+    uint32_t min_win;     ///< floor for the returned window (always usable)
+    uint32_t max_win;     ///< ceiling for the returned window
 } NetadaptWindowArgs;
 
 /** @brief What dhcp_fallback takes: elapsed_ms, attempts, timeout_ms, ... */

@@ -542,7 +542,7 @@ typedef struct
 static SmtpOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(smtp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMTP_BORROW));
+PROTOCORE_POOL_STORAGE(smtp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SMTP_BORROW));
 LocusCarcerum(smtp_span_site, MMGR_MAXIMUM_SECURITY(smtp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -682,12 +682,12 @@ static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 // the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
 static int wire_send(void *ctx, const uint8_t *data, size_t len)
 {
-    return plain_send(work, data, len);
+    return plain_send(ctx, data, len);
 }
 
 static int wire_recv(void *ctx, uint8_t *buf, size_t cap)
 {
-    return plain_recv(work, buf, cap);
+    return plain_recv(ctx, buf, cap);
 }
 
 // The in-place upgrade RFC 3207 sec 4 asks for, run after the server's 220.
@@ -699,7 +699,7 @@ static embed_bool wire_starttls(void *ctx)
 }
 
 // Dial the server, step the open to a connection, walk the session, close.
-void protocore_smtp_send(const uint8_t *work)
+void protocore_smtp_send(uint8_t *work)
 {
     SMTP_CTX(work)->code = 0;
     if (!SmtpV.session.host)
@@ -785,7 +785,7 @@ void protocore_smtp_send(const uint8_t *work)
 
 #else // the build has no outbound transport: run() over a caller's seam still works, send() cannot dial.
 
-void protocore_smtp_send(const uint8_t *work)
+void protocore_smtp_send(uint8_t *work) // NOSONAR(c:S995): the network arm writes through it
 {
     finish(work, SMTP_ERR_CONNECT);
 }

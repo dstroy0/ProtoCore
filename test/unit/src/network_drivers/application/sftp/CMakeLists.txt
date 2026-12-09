@@ -5,4 +5,3 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_ssh_sftp)
-add_subdirectory(test_ssh_sftp_server)

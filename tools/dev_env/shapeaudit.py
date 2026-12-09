@@ -94,13 +94,13 @@ def module_gate(text):
         # `(?:\s|/\*.*?\*/|//[^\n]*)*` is a quantified alternation of quantifiers. On the kilobyte of text after a
         # mid-file `#endif`, it backtracks for so long that it looks like a hang. Then the tree audit does not end.
         rest = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", rest, flags=re.S))
-        # PROTOCORE_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven headers - cbor, protobuf,
-        # x509, tls, telnet, mnt among them - open it outside. Thus their gate closes with `PROTOCORE_END_DECLS` still
+        # EMBED_END_DECLS is not body. The golden opens DECLS INSIDE the gate, and eleven headers - cbor, protobuf,
+        # x509, tls, telnet, mnt among them - open it outside. Thus their gate closes with `EMBED_END_DECLS` still
         # to come. A count of that as body says that those modules have no gate. That is wrong for two reasons. The
         # header gates its declarations, and CMake gates the module, because gen_modules reads the gate from the .c.
         #
         # The DECLS order IS a divergence from the golden, and `decls wrapped` is the check that owns it.
-        rest = re.sub(r"\bPROTOCORE_(?:BEGIN|END)_DECLS\b", "", rest)
+        rest = re.sub(r"\bEMBED_(?:BEGIN|END)_DECLS\b", "", rest)
         if not rest.strip():
             return g.group(1)
     return ""
@@ -159,14 +159,15 @@ def identity(htext, ctext, hpath):
     ident = {"module": mod, "own_flag": own_flag_of(hpath)}
     m = re.search(r"^\s*#\s*ifndef\s+(\w+)", htext, re.M)
     ident["guard"] = m.group(1) if m else ""
-    ident["gate"] = module_gate(htext)
-    # The object that the module publishes. Read the TABLE first. It is a `static const <X>Ns <X>` in the header, and
-    # the only `extern` is the operands. Thus the extern form gives ("Sha256Vars", "Sha256V"). A substitution of that
-    # wrong pair into the golden marks whole files divergent on a name.
+    # A header with no gate of its own leaves the gate to its source. The golden sha256 pair has that shape.
+    ident["gate"] = module_gate(htext) or module_gate(ctext)
+    # The object that the module publishes. Read the TABLE first. It is a `PROTOCORE_NS <X>Ns <X>` or a
+    # `static const <X>Ns <X>` in the header, and the only `extern` is the operands. Thus the extern form gives
+    # ("Sha256Vars", "Sha256V"). A substitution of that wrong pair into the golden marks whole files divergent on a name.
     #
-    # The extern form is still correct for a module that does not have the reshape. Thus the step reads both forms, and
-    # anchors both on `Ns`.
-    m = re.search(r"^\s*static\s+const\s+(\w+Ns)\s+(\w+)\b", htext, re.M) or re.search(
+    # The extern form is still correct for a module that does not have the reshape. Thus the step reads each form, and
+    # anchors each on `Ns`.
+    m = re.search(r"^\s*(?:PROTOCORE_NS|static\s+const)\s+(\w+Ns)\s+(\w+)\b", htext, re.M) or re.search(
         r"^\s*extern\s+(?:const\s+)?(\w+Ns)\s+(\w+)\s*;", htext, re.M
     )
     ident["ns"], ident["object"] = (m.group(1), m.group(2)) if m else ("", "")
@@ -193,7 +194,7 @@ def substitute(text, src, dst):
 
 # The kind of a top-level construct. The reader can decide every name here from the text alone. No name has "sha256" in
 # it, and no name tells which module must have it.
-DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(\w+)(.*)$", re.M)
+DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(\w+)", re.M)
 
 
 def _blank_noncode(s):
@@ -226,7 +227,37 @@ def _comment_runs(s):
 TYPEDEF = re.compile(r"\btypedef\s+(struct|enum|union)\b", re.M)
 FUNC_DEF = re.compile(r"(?P<head>^[A-Za-z_][^;{}#]*?)\b(?P<name>[A-Za-z_]\w*)\s*\((?P<params>[^;{}]*)\)\s*\{", re.M)
 FUNC_DECL = re.compile(r"(?P<head>^[A-Za-z_][^;{}#]*?)\b(?P<name>[A-Za-z_]\w*)\s*\((?P<params>[^;{}]*)\)\s*;", re.M)
-EXTERN = re.compile(r"^\s*extern\s+(?P<type>(?:const\s+)?[\w\s\*]+?)\s+(?P<name>\w+)\s*(?:\[[^\]]*\])?\s*;", re.M)
+EXTERN_HEAD = re.compile(r"^\s*extern\s+", re.M)
+EXTERN_BODY = re.compile(r"[\w\s*]*")
+EXTERN_TAIL = re.compile(r"(?:\[[^\]]*\])?\s*;")
+
+
+def word_start(text):
+    """Where the word at the end of text starts, or len(text) when text does not end in a word character."""
+    n = len(text)
+    while n > 0 and (text[n - 1].isalnum() or text[n - 1] == "_"):
+        n -= 1
+    return n
+
+
+def externs(code):
+    """(start, type, name) of each `extern type name;` of code, with an optional array suffix.
+
+    The type is words, space and `*`, and space comes between it and the name.
+    """
+    found, at = [], 0
+    for head in EXTERN_HEAD.finditer(code):
+        body = EXTERN_BODY.match(code, head.end())
+        tail = EXTERN_TAIL.match(code, body.end()) if head.start() >= at else None
+        text = body.group(0).rstrip()
+        cut = word_start(text)
+        lead = text[:cut]
+        if tail and cut < len(text) and lead[-1:].isspace() and lead.strip():
+            found.append((head.start(), lead.rstrip(), text[cut:]))
+            at = tail.end()
+    return found
+
+
 # An object at file scope. `;` as well as `=`, and a pointer run before the name.
 #
 # The pattern does not need an initializer. With that need, `no file statics` cannot see the declaration that it exists
@@ -258,15 +289,14 @@ DEEP_NS_ACCESS = re.compile(r"\b(?P<head>\w+V)\s*\.\s*(?P<mid>\w+)(?:\s*->\s*|(?
 
 # The table that the header publishes. Only the head. The step MATCHES the brace, and does not scan to the first `}`. If
 # not, a value with its own braces cuts the initializer short, and every member past it reads as unbound.
-HANDLE_TABLE = re.compile(r"static\s+const\s+(?P<ns>\w+Ns)\s+(?P<obj>\w+)[^=;]*=\s*\{")
+HANDLE_TABLE = re.compile(r"(?:PROTOCORE_NS|static\s+const)\s+(?P<ns>\w+)\s+(?P<obj>\w+)(?:[^\w=;][^=;]*)?=\s*\{")
 
 # A call that gives NULL where a borrow goes: `X.entry(NULL)`. The only argument of an entry is the borrow. Thus a null
 # there contradicts the guarantee of the arena.
 NULL_BORROW_ARG = re.compile(r"\b[A-Za-z_]\w*\s*\.\s*[a-z_]\w*\s*\(\s*(?:NULL|nullptr)\s*\)")
 
-NULL_BORROW_TEST = re.compile(
-    r"(?P<pre>[-.>\w]{0,2})\bwork\s*(?:==|!=)\s*(?:NULL|0|nullptr)\b|!\s*(?P<pre2>[-.>]{0,2})\bwork\b\s*(?=[)&|])"
-)
+NULL_BORROW_CMP = re.compile(r"(?P<pre>[-.>\w]{0,2})\bwork\s*(?:==|!=)\s*(?:NULL|0|nullptr)\b")
+NULL_BORROW_NOT = re.compile(r"!\s*(?P<pre>[-.>]{0,2})\bwork\b\s*(?=[)&|])")
 
 KEYWORD = ("typedef", "return", "if", "while", "for", "switch", "else", "do", "sizeof", "case")
 
@@ -385,14 +415,16 @@ def read_design(path):
             take(a, "borrow_note")
 
     for m in DIRECTIVE.finditer(code):
-        word, rest = m.group(1), m.group(2).strip()
+        line_end = code.find("\n", m.end())
+        line_end = len(code) if line_end < 0 else line_end
+        word, rest = m.group(1), code[m.end() : line_end].strip()
         s = m.start()
         if word == "include":
             # From the RAW text, and not from the masked text. The mask blanks string literals with the comments. Thus
             # the path in `code` is a run of spaces, and every include records its path as "". The checks that read
             # these compare the lists to each other. A list of empty strings is equal to another such list. Thus
             # `includes placed` then reads only a count, and does not name the config.
-            m2 = re.match(r"\s*#\s*include\s*(?:\"([^\"]*)\"|<([^>]*)>)", raw[s : m.end()])
+            m2 = re.match(r"\s*#\s*include\s*(?:\"([^\"]*)\"|<([^>]*)>)", raw[s:line_end])
             take(
                 s,
                 "include",
@@ -420,7 +452,7 @@ def read_design(path):
             take(s, word, expr=rest)
 
     # BEGIN/END_DECLS and the attribute macros are bare identifiers, and not directives.
-    for m in re.finditer(r"^[ \t]*(PROTOCORE_BEGIN_DECLS|PROTOCORE_END_DECLS)[ \t]*$", code, re.M):
+    for m in re.finditer(r"^[ \t]*(EMBED_BEGIN_DECLS|EMBED_END_DECLS)[ \t]*$", code, re.M):
         take(m.start(), "decls_open" if "BEGIN" in m.group(1) else "decls_close")
     for m in re.finditer(r"^[ \t]*(PROTOCORE_\w+_HOT|PROTOCORE_\w+_ATTR)[ \t]*$", code, re.M):
         take(m.start(), "attribute", name=m.group(1))
@@ -437,13 +469,14 @@ def read_design(path):
         end = _close_brace(code, brace)
         close = code.find(";", end)
         spans.append((m.start(), close + 1))
-        nm = re.search(r"(\w+)\s*;", code[end : close + 1])
+        tag = code[end:close].rstrip() if close >= end else ""
+        nm = tag[word_start(tag) :]
         take(
             m.start(),
             "record",
             form=m.group(1),
-            name=nm.group(1) if nm else "",
-            role=_role(nm.group(1) if nm else ""),
+            name=nm,
+            role=_role(nm),
             members=_members(code[brace + 1 : end - 1], m.group(1)),
         )
 
@@ -458,7 +491,7 @@ def read_design(path):
         take(
             m.start(),
             "static_assert",
-            cites_borrow=bool(re.search(r"\w+_BORROW", code[m.start() : end])),
+            cites_borrow=bool(re.search(r"\w_BORROW", code[m.start() : end])),
             text=" ".join(code[m.start() : end].split()),
         )
 
@@ -498,8 +531,9 @@ def read_design(path):
     for m in NULL_BORROW_ARG.finditer(code):
         take(m.start(), "null_borrow_arg", text=" ".join(m.group(0).split()))
 
-    for m in NULL_BORROW_TEST.finditer(code):
-        pre = (m.group("pre") or "") + (m.group("pre2") or "")
+    tests = sorted([*NULL_BORROW_CMP.finditer(code), *NULL_BORROW_NOT.finditer(code)], key=lambda t: t.start())
+    for m in tests:
+        pre = m.group("pre") or ""
         if pre.strip().endswith((">", ".")):
             continue
         take(m.start(), "null_borrow_test", text=" ".join(m.group(0).split()))
@@ -523,6 +557,9 @@ def read_design(path):
     # forms. A designated initializer names its members. A positional initializer binds in declaration order, and names
     # nothing. mmgr writes all five of its tables in the second form.
     for m in HANDLE_TABLE.finditer(code):
+        # Only a table whose type is a namespace, `<X>Ns`, is the handle table.
+        if len(m.group("ns")) < 3 or not m.group("ns").endswith("Ns"):
+            continue
         open_at = code.index("{", m.end() - 1)
         init = code[open_at + 1 : _close_brace(code, open_at) - 1]
         take(
@@ -535,12 +572,12 @@ def read_design(path):
             # designated initializer states the function for each member. A positional one states it by position, and
             # the reader with the Ns record resolves them.
             values=[v.strip() for v in _top_level_split(init) if v.strip()],
-            binds=dict(re.findall(r"\.(\w+)\s*=\s*&?\s*([A-Za-z_]\w*)", init)),
+            binds=dict(re.findall(r"\.(\w+)\s*=\s*(?:&\s*)?([A-Za-z_]\w*)", init)),
             count=len([v for v in _top_level_split(init) if v.strip()]),
         )
 
-    for m in EXTERN.finditer(code):
-        take(m.start(), "extern", type=m.group("type").strip(), name=m.group("name"))
+    for start, ext_type, name in externs(code):
+        take(start, "extern", type=ext_type.strip(), name=name)
     for m in OBJDEF.finditer(code):
         if any(a <= m.start() < b for a, b in spans):
             continue
@@ -630,9 +667,17 @@ def _role(name):
     return "type"
 
 
-FNPTR_MEMBER = re.compile(
-    r"^(?P<ret>.*?)\(\s*\*\s*(?P<qual>const\s+|volatile\s+)*(?P<name>[A-Za-z_]\w*)\s*\)\s*\((?P<params>.*)\)$"
-)
+FNPTR_OPEN = re.compile(r"\(\s*\*\s*")
+FNPTR_REST = re.compile(r"(?:const\s+|volatile\s+)*(?P<name>[A-Za-z_]\w*)\s*\)\s*\((?P<params>.*)\)$")
+
+
+def fnptr_member(line):
+    """(ret, name, params) when line declares a function pointer `ret (*name)(params)`, or None."""
+    for opener in FNPTR_OPEN.finditer(line):
+        rest = FNPTR_REST.match(line, opener.end())
+        if rest and "\n" not in line[: opener.start()]:
+            return line[: opener.start()], rest.group("name"), rest.group("params")
+    return None
 
 
 def _members(body, form):
@@ -649,14 +694,15 @@ def _members(body, form):
         line = " ".join(line.split())
         if not line:
             continue
-        m = FNPTR_MEMBER.match(line)
-        if m:
+        fp = fnptr_member(line)
+        if fp:
+            ret, name, params = fp
             out.append(
                 {
-                    "name": m.group("name"),
+                    "name": name,
                     "fnptr": True,
-                    "type": "%s(*)(%s)" % (m.group("ret").strip(), " ".join(m.group("params").split())),
-                    "params": _params(m.group("params")),
+                    "type": "%s(*)(%s)" % (ret.strip(), " ".join(params.split())),
+                    "params": _params(params),
                 }
             )
             continue
@@ -905,7 +951,13 @@ CAST_REGION = re.compile(r"\(\s*(?P<type>[A-Za-z_]\w*)\s*\*\s*\)\s*\(\s*void\s*\
 ALIGN_ONE = {"char", "uint8_t", "int8_t", "signed", "unsigned", "void", "byte"}
 OFF_IN_BODY = re.compile(r"\b(\w*_OFF_\w+)\b")
 # `OFF % _Alignof(T) == 0` with any spaces, and each form of alignof.
-ALIGN_ASSERT = re.compile(r"\b(?P<off>\w*_OFF_\w+)\s*%\s*(?:_Alignof|alignof)\s*\(\s*(?P<type>[^)]+?)\s*\)\s*==\s*0")
+ALIGN_ASSERT = re.compile(r"\b(?P<off>\w+)\s*%\s*(?:_Alignof|alignof)\s*\([^)]+\)\s*==\s*0")
+
+
+def is_offset_name(name):
+    """True when name holds `_OFF_` with more of the name after it."""
+    cut = name.find("_OFF_")
+    return 0 <= cut < len(name) - len("_OFF_")
 
 
 def _region_alignment(macros, asserts):
@@ -931,7 +983,8 @@ def _region_alignment(macros, asserts):
     covered = set()
     for a in asserts:
         for m in ALIGN_ASSERT.finditer(a.get("text", "")):
-            covered.add(m.group("off"))
+            if is_offset_name(m.group("off")):
+                covered.add(m.group("off"))
     return {
         "cast_regions": ["%s->%s@%s" % (r["macro"], r["type"], r["offset"]) for r in regions],
         "cast_regions_unaligned": [
@@ -1264,7 +1317,7 @@ CHECKS = [
     ),
     (
         "decls wrapped",
-        "are the declarations inside PROTOCORE_BEGIN_DECLS / END_DECLS?",
+        "are the declarations inside EMBED_BEGIN_DECLS / END_DECLS?",
         lambda h, c, gh, gc: h["counts"].get("decls_open", 0) == gh["counts"].get("decls_open", 0)
         and c["counts"].get("decls_open", 0) == gc["counts"].get("decls_open", 0),
         CONVERT_SHAPE,

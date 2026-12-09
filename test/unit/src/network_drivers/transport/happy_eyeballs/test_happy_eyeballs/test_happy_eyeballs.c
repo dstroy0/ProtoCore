@@ -11,9 +11,9 @@
 // a test - without it, an impaired IPv6 path makes a client walk every AAAA before its first A, and
 // the whole fallback is lost. sec 5 and sec 8 fix the Connection Attempt Delay the gate enforces.
 
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/happy_eyeballs/happy_eyeballs.h"
 #include "shared/ip/ip.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 
@@ -363,12 +363,14 @@ void test_short_and_null_lists_are_left_alone(void)
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 1;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
+    TEST_ASSERT_EQUAL_INT(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
 
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 0;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
+    TEST_ASSERT_EQUAL_INT(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
 
     HappyEyeballsV.order_args.list = NULL;
     HappyEyeballsV.order_args.n = 4;

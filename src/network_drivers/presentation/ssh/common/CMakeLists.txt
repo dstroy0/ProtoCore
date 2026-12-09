@@ -8,6 +8,7 @@ protocore_add_module(network_drivers/presentation/ssh/common
     crypto/asymmetric/bignum
     crypto/cipher/aes256ctr
     crypto/mac/hmac_sha256
+    crypto/pqc/mlkem
     crypto/pqc/sntrup761
     mmgr
     network_drivers/presentation/ssh/transport/ssh_kexhash

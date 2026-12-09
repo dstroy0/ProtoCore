@@ -3,19 +3,18 @@
 //
 // Host tests for the SMB2 client wire codec (network_drivers/application/smb/smb2.h).
 //
-// MS-SMB2 sec 2.2.1.2 prints the SYNC packet header field by field, and states two values outright:
-// "ProtocolId (4 bytes): The protocol identifier. The value MUST be set to 0x424D53FE, also
-// represented as (in network order) 0xFE, 'S', 'M', and 'B'" and "StructureSize (2 bytes): This
-// MUST be set to 64". test_msnlmp_smb2_header_layout checks every offset in that diagram and is the
-// load-bearing case: the header prefixes every message this module builds and gates every message
-// it accepts. Thus a field at the wrong offset breaks the whole protocol at once.
+// MS-SMB2 sec 2.2.1.2 prints the SYNC packet header field by field. It gives two values. The ProtocolId is
+// 0x424D53FE, which is 0xFE, 'S', 'M', 'B' in network order. The StructureSize is 64.
+// test_msnlmp_smb2_header_layout checks each offset in that diagram. The header opens each message that this module
+// builds, and each message that it accepts. Thus a field at the wrong offset breaks the whole protocol at once.
 //
-// The remaining values come from MS-SMB2 sec 2.2.1.2 (command codes, Flags bits), sec 2.2.4
-// (dialect revisions), sec 2.2.3 / 2.2.3.1 (NEGOTIATE and its contexts), sec 2.2.41
-// (TRANSFORM_HEADER) and sec 3.1.4.3 (the AEAD nonce lengths).
+// The other values come from MS-SMB2 sec 2.2.1.2 (command codes, Flags bits) and sec 2.2.4 (dialect revisions).
+// Some come from sec 2.2.3 and 2.2.3.1 (NEGOTIATE and its contexts), sec 2.2.41 (TRANSFORM_HEADER) and sec 3.1.4.3
+// (the AEAD nonce lengths).
 
-#include "network_drivers/application/smb/smb2/smb2.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/smb/smb2/smb2.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the KDF and of each AEAD
 
 #include <unity.h>
 
@@ -73,7 +72,7 @@ void test_msnlmp_smb2_header_layout(void)
     TEST_ASSERT_EQUAL_UINT32(0, le32(buf + 8)); // Status, set to 0 in a request
     TEST_ASSERT_EQUAL_UINT16(SMB2_TREE_CONNECT, le16(buf + 12));
     TEST_ASSERT_EQUAL_UINT16(0x0100, le16(buf + 14));
-    TEST_ASSERT_EQUAL_UINT32(0, le32(buf + 16)); // Flags: SERVER_TO_REDIR MUST NOT be set on a request
+    TEST_ASSERT_EQUAL_UINT32(0, le32(buf + 16)); // Flags: a request has no SERVER_TO_REDIR
     TEST_ASSERT_EQUAL_UINT32(0, le32(buf + 20)); // NextCommand: not a compounded request
     TEST_ASSERT_EQUAL_HEX64(0x0123456789ABCDEFull, le64(buf + 24));
     TEST_ASSERT_EQUAL_UINT32(0, le32(buf + 32)); // Reserved
@@ -97,7 +96,7 @@ void test_msnlmp_smb2_header_layout(void)
     TEST_ASSERT_EQUAL_UINT16(0x0100, h.credit_response);
 }
 
-// sec 2.2.1.2 validates two things before anything else can be trusted: the ProtocolId and a
+// sec 2.2.1.2 gives two checks that come before each other read: the ProtocolId and a
 // StructureSize of 64. Either wrong, or a buffer shorter than the header, and there is no header.
 void test_header_parse_fails_closed(void)
 {
@@ -137,9 +136,9 @@ void test_header_parse_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
 }
 
-// The command codes of sec 2.2.1.2's Command table, the dialect revisions of sec 2.2.4, the Flags
-// bits, the SecurityMode flags of sec 2.2.3, the SessionFlags of sec 2.2.6, the ShareType of
-// sec 2.2.10, the negotiate-context types of sec 2.2.3.1 and the cipher ids of sec 2.2.3.1.2.
+// The command codes of the Command table of sec 2.2.1.2, the dialect revisions of sec 2.2.4 and the Flags
+// bits. The SecurityMode flags of sec 2.2.3, the SessionFlags of sec 2.2.6 and the ShareType of sec 2.2.10.
+// The negotiate-context types of sec 2.2.3.1 and the cipher ids of sec 2.2.3.1.2.
 void test_protocol_constants(void)
 {
     TEST_ASSERT_EQUAL_UINT16(0x0000, SMB2_NEGOTIATE);
@@ -192,9 +191,9 @@ void test_protocol_constants(void)
     TEST_ASSERT_EQUAL_HEX32(0xC0000011u, SMB2_STATUS_END_OF_FILE);
 }
 
-// MS-SMB2 sec 2.1: over Direct TCP each message is preceded by a 4-octet header, "Zero (1 byte)"
-// followed by "StreamProtocolLength (3 bytes)" in network byte order. So a 0x123456-octet message
-// frames as 00 12 34 56, and 24 bits is the largest length the field can name.
+// MS-SMB2 sec 2.1: over Direct TCP a 4-octet header comes before each message. It is "Zero (1 byte)", then
+// "StreamProtocolLength (3 bytes)" in network byte order. Thus a message of 0x123456 octets has the frame
+// 00 12 34 56, and 24 bits is the largest length the field can name.
 void test_direct_tcp_transport_framing(void)
 {
     static const uint8_t MSG[5] = {1, 2, 3, 4, 5};
@@ -208,7 +207,7 @@ void test_direct_tcp_transport_framing(void)
     uint32_t smb2_u32 = Smb2.transport_len(smb2_work, out, n);
     TEST_ASSERT_EQUAL_UINT32(5, smb2_u32);
 
-    // The three length octets are big-endian. Thus a value using all three is unambiguous.
+    // The three length octets are big-endian. Thus a value in all three octets reads one way only.
     static const uint8_t BIG[4] = {0x00, 0x12, 0x34, 0x56};
     smb2_u32 = Smb2.transport_len(smb2_work, BIG, sizeof(BIG));
     TEST_ASSERT_EQUAL_UINT32(0x123456u, smb2_u32);
@@ -277,10 +276,10 @@ void test_negotiate_request_body(void)
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
 }
 
-// MS-SMB2 sec 2.2.4: the NEGOTIATE response body is StructureSize(2) = 65, SecurityMode(2),
-// DialectRevision(2), NegotiateContextCount(2), ServerGuid(16), Capabilities(4), MaxTransactSize(4),
-// MaxReadSize(4), MaxWriteSize(4), SystemTime(8), ServerStartTime(8), SecurityBufferOffset(2),
-// SecurityBufferLength(2), NegotiateContextOffset(4), then the security buffer at its offset.
+// MS-SMB2 sec 2.2.4: the NEGOTIATE response body opens with StructureSize(2) = 65, SecurityMode(2),
+// DialectRevision(2), NegotiateContextCount(2), ServerGuid(16) and Capabilities(4). Then come MaxTransactSize(4),
+// MaxReadSize(4), MaxWriteSize(4), SystemTime(8), ServerStartTime(8) and SecurityBufferOffset(2). Then come
+// SecurityBufferLength(2), NegotiateContextOffset(4), and the security buffer at its offset.
 void test_negotiate_response_parse(void)
 {
     static const uint8_t SERVER_GUID[16] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7,
@@ -338,7 +337,7 @@ void test_negotiate_response_parse(void)
     TEST_ASSERT_FALSE(smb2_ok);
     b[0] = 65;
 
-    // A security buffer that runs past the message is refused and not pointed at.
+    // The parse refuses a security buffer that runs past the message, and gives no pointer to it.
     b[58] = 0xFF;
     b[59] = 0xFF;
     smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + sizeof(SEC_BUF), &r);
@@ -359,10 +358,9 @@ void test_negotiate_response_parse(void)
     TEST_ASSERT_FALSE(smb2_ok);
 }
 
-// MS-SMB2 sec 3.1.4.1: signing "MUST set the SMB2_FLAGS_SIGNED bit", zero the Signature, MAC the
-// whole message and write the MAC into the Signature. sec 3.1.5.1 makes verification recompute it
-// over the message with the Signature zeroed - so signing then verifying is an identity, and any
-// mutation of the signed bytes breaks it.
+// MS-SMB2 sec 3.1.4.1: the signer sets SMB2_FLAGS_SIGNED and zeroes the Signature. Then it computes the MAC of the
+// whole message, and writes it into the Signature. Sec 3.1.5.1 makes the verifier compute it again over the
+// message with a zero Signature. Thus a verify after a sign succeeds, and a change to a signed byte breaks it.
 void test_signing_round_trip_and_tamper_detection(void)
 {
     static const uint8_t KEY[16] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
@@ -380,7 +378,8 @@ void test_signing_round_trip_and_tamper_detection(void)
 
     Smb2.sign(smb2_work, g_work, KEY, msg, sizeof(msg));
     TEST_ASSERT_TRUE((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48), .bytes = (16))) != 0); // a signature was written
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48),
+                                      .bytes = (16))) != 0); // the sign wrote a signature
     embed_bool smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 
@@ -415,7 +414,7 @@ void test_signing_round_trip_and_tamper_detection(void)
     smb2_ok = Smb2.verify(smb2_work, g_work, other_key, msg, sizeof(msg));
     TEST_ASSERT_FALSE(smb2_ok);
 
-    // A message shorter than the header carries no signature field. Thus it is left untouched.
+    // A message shorter than the header has no signature field. Thus the sign does not change it.
     uint8_t stub[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (stub), .val = (uint8_t)(0x5A), .bytes = (sizeof(stub)));
     Smb2.sign(smb2_work, g_work, KEY, stub, sizeof(stub));
@@ -456,10 +455,10 @@ void test_cmac_signing_is_a_distinct_algorithm(void)
     TEST_ASSERT_TRUE(smb2_ok);
 }
 
-// MS-SMB2 sec 2.2.41: the TRANSFORM_HEADER is ProtocolId(4) = 0xFD 'S' 'M' 'B', Signature(16),
-// Nonce(16), OriginalMessageSize(4), Reserved(2), Flags(2), SessionId(8) = 52 octets. sec 3.1.4.3
-// gives the AEAD nonce lengths: 12 for the GCM ciphers, 11 for the CCM ciphers, written into the
-// leading octets of the 16-octet Nonce field.
+// MS-SMB2 sec 2.2.41: the TRANSFORM_HEADER is ProtocolId(4) = 0xFD 'S' 'M' 'B', Signature(16), Nonce(16),
+// OriginalMessageSize(4), Reserved(2), Flags(2) and SessionId(8), 52 octets in all. Sec 3.1.4.3 gives the AEAD
+// nonce lengths: 12 for the GCM ciphers and 11 for the CCM ciphers. The nonce fills the first octets of the
+// 16-octet Nonce field.
 void test_transform_header_constants(void)
 {
     TEST_ASSERT_EQUAL_INT(52, PROTOCORE_SMB2_TRANSFORM_HDR_LEN);
@@ -487,9 +486,9 @@ void test_transform_header_constants(void)
     TEST_ASSERT_EQUAL_size_t(0, protocore_smb2_cipher_nonce_len(0x0000));
 }
 
-// sec 3.1.4.3 / 3.1.4.4: encryption wraps the message in a TRANSFORM_HEADER carrying the AEAD tag
-// in Signature and the plaintext length in OriginalMessageSize; decryption verifies the tag before
-// exposing anything. Every negotiated cipher must round-trip, and a tampered blob must not decrypt.
+// sec 3.1.4.3 / 3.1.4.4: the encrypt puts the message in a TRANSFORM_HEADER, with the AEAD tag in the Signature
+// and the plaintext length in OriginalMessageSize. The decrypt checks the tag before it gives a byte. Each cipher
+// must decrypt what it encrypts, and a changed blob must not decrypt.
 void test_transform_round_trip_for_every_cipher(void)
 {
     static const uint16_t CIPHERS[4] = {SMB2_ENCRYPTION_AES128_CCM, SMB2_ENCRYPTION_AES128_GCM,
@@ -525,7 +524,8 @@ void test_transform_round_trip_for_every_cipher(void)
         TEST_ASSERT_EQUAL_UINT16(0x0001, le16(blob + 42)); // Flags: Encrypted
         TEST_ASSERT_EQUAL_HEX64(0x0102030405060708ull, le64(blob + 44));
         // The plaintext is not in the blob.
-        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN), .other = (msg), .bytes = (sizeof(msg)))) != 0);
+        TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN),
+                                          .other = (msg), .bytes = (sizeof(msg)))) != 0);
 
         smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
         size_t m = smb2_n;
@@ -562,8 +562,8 @@ void test_transform_round_trip_for_every_cipher(void)
     }
 }
 
-// An unrecognized cipher id, a null pointer and a destination too small are all refusals: nothing
-// is written and no plaintext is exposed.
+// An unknown cipher id, a null pointer and a destination that is too small each fail. The call writes nothing,
+// and gives no plaintext.
 void test_transform_fails_closed(void)
 {
     uint8_t key[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
@@ -616,7 +616,8 @@ void test_key_derivation_separates_its_outputs(void)
     TEST_ASSERT_TRUE(smb2_ok);
     smb2_ok = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, sign_300);
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16))) != 0); // different labels, different keys
+    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16))) !=
+                     0); // different labels, different keys
 
     // 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.
     uint8_t tmp[16];
@@ -655,4 +656,102 @@ void test_key_derivation_separates_its_outputs(void)
     TEST_ASSERT_FALSE(smb2_ok);
     smb2_ok = Smb2.derive_encryption_keys(smb2_work, NULL, SMB2_DIALECT_0300, NULL, 16, c2s, s2c);
     TEST_ASSERT_FALSE(smb2_ok);
+}
+
+// The SMB 3.0 example of Microsoft gives a session key and the keys of sec 3.1.4.2 for it. The keys are the KDF of
+// SP 800-108 sec 5.1 over the labels "SMB2AESCMAC", "SMB2AESCCM" and the contexts "SmbSign", "ServerIn ", "ServerOut".
+// A computation outside this library gives the same keys.
+void test_smb30_keys_match_the_published_example(void)
+{
+    static const uint8_t SESSION_KEY[16] = {0xB4, 0x54, 0x67, 0x71, 0xB5, 0x15, 0xF7, 0x66,
+                                            0xA8, 0x67, 0x35, 0x53, 0x2D, 0xD6, 0xC4, 0xF0};
+    static const uint8_t SIGNING[16] = {0xF7, 0x73, 0xCD, 0x23, 0xC1, 0x8F, 0xD1, 0xE0,
+                                        0x8E, 0xE5, 0x10, 0xCA, 0xDA, 0x7C, 0xF8, 0x52};
+    static const uint8_t ENCRYPTION[16] = {0x26, 0x1B, 0x72, 0x35, 0x05, 0x58, 0xF2, 0xE9,
+                                           0xDC, 0xF6, 0x13, 0x07, 0x03, 0x83, 0xED, 0xBF};
+    static const uint8_t DECRYPTION[16] = {0x8F, 0xE2, 0xB5, 0x7E, 0xC3, 0x4D, 0x2D, 0xB5,
+                                           0xB1, 0xA9, 0x72, 0x7F, 0x52, 0x6B, 0xBD, 0xB5};
+    uint8_t sign[16];
+    TEST_ASSERT_TRUE(Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, sign));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SIGNING, sign, 16);
+    uint8_t c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    uint8_t s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    TEST_ASSERT_TRUE(Smb2.derive_encryption_keys(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, 16, c2s, s2c));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENCRYPTION, c2s, 16);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DECRYPTION, s2c, 16);
+}
+
+// The largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// The KDF and each AEAD run in a borrow of the secure pool. With no room for it, each call fails closed. The KDF
+// gives no key, the encrypt gives no TRANSFORM message, and the decrypt gives no plaintext.
+void test_a_full_secure_pool_fails_each_cipher_closed(void)
+{
+    static const uint16_t CIPHERS[4] = {SMB2_ENCRYPTION_AES128_CCM, SMB2_ENCRYPTION_AES128_GCM,
+                                        SMB2_ENCRYPTION_AES256_CCM, SMB2_ENCRYPTION_AES256_GCM};
+    uint8_t key[32];
+    uint8_t nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN];
+    uint8_t msg[24];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0x11u, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = nonce, .val = 0x22u, .bytes = sizeof(nonce));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .val = 0x33u, .bytes = sizeof(msg));
+    static uint8_t blobs[4][PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 24];
+    size_t lens[4];
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        lens[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, sizeof(msg), blobs[i], sizeof(blobs[i]));
+        TEST_ASSERT_EQUAL_size_t(sizeof(blobs[i]), lens[i]);
+    }
+
+    const size_t room = secure_room();
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(room, protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    size_t sealed[4];
+    size_t opened[4];
+    uint8_t out[sizeof(blobs[0])];
+    uint8_t back[4][sizeof(msg)];
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        sealed[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, sizeof(msg), out, sizeof(out));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = back[i], .val = 0u, .bytes = sizeof(back[i]));
+        opened[i] = Smb2.decrypt(smb2_work, CIPHERS[i], key, blobs[i], lens[i], back[i], sizeof(back[i]));
+    }
+    static const uint8_t SESSION_KEY[16] = {0x01};
+    uint8_t sign[16];
+    uint8_t c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    uint8_t s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
+    const embed_bool signed_key = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, sign);
+    const embed_bool cipher_keys =
+        Smb2.derive_encryption_keys(smb2_work, SESSION_KEY, SMB2_DIALECT_0300, NULL, 16, c2s, s2c);
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, sealed[i]);
+        TEST_ASSERT_EQUAL_size_t(0u, opened[i]);
+        TEST_ASSERT_EQUAL_size_t(sizeof(back[i]),
+                                 EMBED_CALL(memor.run, MemoriaCfg, .src = back[i], .bytes = sizeof(back[i]), .val = 0));
+    }
+    TEST_ASSERT_FALSE(signed_key);
+    TEST_ASSERT_FALSE(cipher_keys);
 }

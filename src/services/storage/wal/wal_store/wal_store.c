@@ -17,7 +17,7 @@
 
 EMBED_BEGIN_DECLS
 
-// SUPER_USED bytes are CRC-covered; the u32 CRC follows immediately.
+// The CRC covers SUPER_USED bytes; the u32 CRC follows immediately.
 static const size_t SUPER_USED = 28;
 
 // Exact-length device I/O: any short move is a failure.
@@ -72,57 +72,55 @@ static embed_bool read_super(const WalStore *s, int ab, uint64_t *gen, uint64_t 
     return EMBED_TRUE;
 }
 
+// Reads the record at off past the committed head, and checks it. It gives the sequence number and the payload
+// length. False at the durable end: no room for a header, a read fault, no magic, a truncated tail, or a torn record.
+static embed_bool tail_record_read(const WalStore *s, uint64_t off, uint64_t *seq, uint32_t *plen)
+{
+    uint8_t hdr[WAL_RECORD_HEADER];
+    uint8_t chunk[256];
+    if (off + WAL_RECORD_HEADER > s->data_cap || !dev_read(&s->dev, s->data_off + off, hdr, WAL_RECORD_HEADER))
+    {
+        return EMBED_FALSE;
+    }
+    if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 0, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
+    {
+        return EMBED_FALSE;
+    }
+    *seq = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 4, .width = MMGR_ENDIAN_64);
+    *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 12, .width = MMGR_ENDIAN_32);
+    const uint32_t crc_stored =
+        (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 16, .width = MMGR_ENDIAN_32);
+    if (off + (uint64_t)WAL_RECORD_HEADER + *plen > s->data_cap)
+    {
+        return EMBED_FALSE; // truncated tail
+    }
+    // CRC over the 16 header bytes then the payload, streamed in small chunks.
+    uint32_t crc = protocore_wal_crc32_update(protocore_wal_crc32_init(), hdr, 16);
+    uint64_t pos = s->data_off + off + WAL_RECORD_HEADER;
+    uint32_t left = *plen;
+    while (left)
+    {
+        const size_t n = left < sizeof(chunk) ? left : sizeof(chunk);
+        if (!dev_read(&s->dev, pos, chunk, n))
+        {
+            return EMBED_FALSE;
+        }
+        crc = protocore_wal_crc32_update(crc, chunk, n);
+        pos += n;
+        left -= (uint32_t)n;
+    }
+    return protocore_wal_crc32_final(crc) == crc_stored;
+}
+
 // Replay records appended after the committed head: each is CRC self-validating. Thus recover them one by
 // one and stop at the first torn / short / non-record. Advances s->head and s->next_seq.
 static void protocore_wal_replay_tail(WalStore *s)
 {
-    uint8_t hdr[WAL_RECORD_HEADER];
-    uint8_t chunk[256];
-    for (;;)
+    uint64_t seq = 0;
+    uint32_t plen = 0;
+    while (tail_record_read(s, s->head, &seq, &plen))
     {
-        uint64_t off = s->head;
-        if (off + WAL_RECORD_HEADER > s->data_cap)
-        {
-            break;
-        }
-        if (!dev_read(&s->dev, s->data_off + off, hdr, WAL_RECORD_HEADER))
-        {
-            break;
-        }
-        if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 0, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
-        {
-            break;
-        }
-        uint64_t seq = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 4, .width = MMGR_ENDIAN_64);
-        uint32_t plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 12, .width = MMGR_ENDIAN_32);
-        uint32_t crc_stored =
-            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = hdr + 16, .width = MMGR_ENDIAN_32);
-        if (off + (uint64_t)WAL_RECORD_HEADER + plen > s->data_cap)
-        {
-            break; // truncated tail
-        }
-        // CRC over the 16 header bytes then the payload, streamed in small chunks.
-        uint32_t crc = protocore_wal_crc32_update(protocore_wal_crc32_init(), hdr, 16);
-        uint64_t pos = s->data_off + off + WAL_RECORD_HEADER;
-        uint32_t left = plen;
-        embed_bool read_ok = EMBED_TRUE;
-        while (left)
-        {
-            size_t n = left < sizeof(chunk) ? left : sizeof(chunk);
-            if (!dev_read(&s->dev, pos, chunk, n))
-            {
-                read_ok = EMBED_FALSE;
-                break;
-            }
-            crc = protocore_wal_crc32_update(crc, chunk, n);
-            pos += n;
-            left -= (uint32_t)n;
-        }
-        if (!read_ok || protocore_wal_crc32_final(crc) != crc_stored)
-        {
-            break; // torn / corrupt record - this is the durable end
-        }
-        s->head = off + (uint64_t)WAL_RECORD_HEADER + plen;
+        s->head = s->head + (uint64_t)WAL_RECORD_HEADER + plen;
         if (seq + 1 > s->next_seq)
         {
             s->next_seq = seq + 1;
@@ -260,6 +258,35 @@ embed_bool protocore_wal_store_checkpoint(WalStore *s)
     return EMBED_TRUE;
 }
 
+// Reads the whole record at off into scratch, and checks it. It gives the payload length. False at a read fault, at no
+// magic, at a record past the head or too large for scratch, or at a CRC that does not match.
+static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scratch, size_t scratch_len,
+                                   uint32_t *plen)
+{
+    if (!dev_read(&s->dev, s->data_off + off, scratch, WAL_RECORD_HEADER))
+    {
+        return EMBED_FALSE;
+    }
+    if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
+    {
+        return EMBED_FALSE;
+    }
+    *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 12, .width = MMGR_ENDIAN_32);
+    const size_t total = (size_t)WAL_RECORD_HEADER + *plen;
+    if (off + total > s->head || total > scratch_len)
+    {
+        return EMBED_FALSE; // truncated within the log, or a record too large for the caller's scratch
+    }
+    if (!dev_read(&s->dev, s->data_off + off, scratch, total))
+    {
+        return EMBED_FALSE;
+    }
+    uint32_t crc = protocore_wal_crc32_update(protocore_wal_crc32_init(), scratch, 16);
+    crc = protocore_wal_crc32_update(crc, scratch + WAL_RECORD_HEADER, *plen);
+    return protocore_wal_crc32_final(crc) ==
+           (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 16, .width = MMGR_ENDIAN_32);
+}
+
 size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch, size_t scratch_len)
 {
     if (scratch_len < WAL_RECORD_HEADER)
@@ -268,41 +295,16 @@ size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ct
     }
     size_t count = 0;
     uint64_t off = 0;
-    while (off + WAL_RECORD_HEADER <= s->head)
+    uint32_t plen = 0;
+    while (off + WAL_RECORD_HEADER <= s->head && scan_record_read(s, off, scratch, scratch_len, &plen))
     {
-        if (!dev_read(&s->dev, s->data_off + off, scratch, WAL_RECORD_HEADER))
-        {
-            break;
-        }
-        if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
-        {
-            break;
-        }
-        uint32_t plen =
-            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 12, .width = MMGR_ENDIAN_32);
-        size_t total = (size_t)WAL_RECORD_HEADER + plen;
-        if (off + total > s->head || total > scratch_len)
-        {
-            break; // truncated within the log, or a record too large for the caller's scratch
-        }
-        if (!dev_read(&s->dev, s->data_off + off, scratch, total))
-        {
-            break;
-        }
-        uint32_t crc = protocore_wal_crc32_update(protocore_wal_crc32_init(), scratch, 16);
-        crc = protocore_wal_crc32_update(crc, scratch + WAL_RECORD_HEADER, plen);
-        if (protocore_wal_crc32_final(crc) !=
-            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 16, .width = MMGR_ENDIAN_32))
-        {
-            break;
-        }
         if (cb)
         {
             cb(EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 4, .width = MMGR_ENDIAN_64), off,
                scratch + WAL_RECORD_HEADER, plen, ctx);
         }
         count++;
-        off += total;
+        off += (size_t)WAL_RECORD_HEADER + plen;
     }
     return count;
 }

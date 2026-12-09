@@ -382,9 +382,8 @@ It also reads such a blob back into the store, for a restore or a bulk template.
 
 A typed NVS configuration store (WiFi credentials, IP configuration and others, as blobs). When set,
 `src/server/storage/config_store/config_store.h` gives a typed key/value API (string / u32 / blob). It
-puts the core settings into the native NVS partition of the ESP32 (through `Preferences`), and not into
-a JSON file on the file system. NVS stays correct when the file system has damage, and thus it is the
-safe store for credentials. On host builds, a fixed table in memory takes its place, and thus a unit test
+puts the core settings into the native NVS partition of the ESP32 through the `nvs_*` calls of ESP-IDF, and not
+into a JSON file. NVS stays correct when the file system has damage; thus it is the safe store for credentials. On host builds, a fixed table in memory takes its place, and thus a unit test
 can cover the typed contract. Default off.
 
 ## Control
@@ -594,9 +593,11 @@ Named code points exist: `PROTOCORE_DSCP_EF` 46 for expedited forwarding, `PROTO
 network control, and `PROTOCORE_DSCP_AF41`/`AF31`. The code accepts each value from 0 to 63, and 0 is
 best-effort.
 
-The code writes the DSCP to the TOS field of the pcb on `tcpip_thread`. That occurs at the accept or the connect of the connection, or for each outbound UDP datagram. Thus the hot send path gets no new work. The mark applies from the first data segment of the connection.
+The code writes the DSCP to the TOS field of the pcb on the stack task. That occurs at the accept or the connect of
+the connection, or for each outbound UDP datagram. Thus the hot send path gets no new work. The mark applies from the
+first data segment of the connection.
 
-The SYN-ACK stays best-effort, because lwIP sends it before each callback of the application. Also, the lwIP of the ESP32 does not copy the TOS of the listen pcb. A hardware test marked the listen pcb, and the SYN-ACK still had tos 0x0.
+The SYN-ACK stays best-effort, because the stack sends it before each callback of the application.
 
 Host test: `native_diffserv`. **Verified on ESP32-P4 hardware**, read directly off the wire with tcpdump. The server default marked the HTTP response of `:80` as Expedited Forwarding (tos 0xb8). A listener value on `:8080` marked its responses AF41 (tos 0x88). A connection value marked its flow as Class Selector 6 (tos 0xc0).
 
@@ -639,7 +640,7 @@ server on the same core was under stress load at the same time, and the heap did
 
 The DMX512 + RDM (ANSI E1.20) light control codec. Default off. `server/peripherals/dmx` covers stage lights and the
 lights of a structure over RS-485. `protocore_dmx_build` and `protocore_dmx_get_channel` make and read the DMX512
-packet, which works by position. It is a start code (0x00 for dimmer data) and up to 512 channel octets, with no
+packet, which works by position. It is a start code (0x00 for dimmer data) and up to 512 channel bytes, with no
 checksum and no address in the frame.
 
 The RDM (Remote Device Management) functions build and read the management packet with an address,
@@ -761,7 +762,9 @@ position or the setpoint of a control loop. It is a pure codec, and a host test 
 
 `PROTOCORE_ENABLE_DNS_RESOLVER`
 
-An optional DNS resolver that checks each answer. Default off. `network_drivers/application/dns/dns_resolver` resolves a host name to an IPv4 address, through the `dns_gethostbyname` of lwIP. That call goes to `tcpip_thread` as the `http_client` calls do. The resolver can reject a suspicious answer: 0.0.0.0, a broadcast, a loopback or a multicast address.
+An optional DNS resolver that checks each answer. Default off. `network_drivers/application/dns/dns_resolver`
+resolves a host name to an IPv4 address with its own DNS query over UDP. The resolver can reject a suspicious answer:
+0.0.0.0, a broadcast, a loopback or a multicast address.
 
 Each of those is an indicator of spoofing or DNS rebinding for a remote host. The address classifier and verifier are pure, and a host test covers them. The resolve is for the ESP32 only, and it blocks. Thus call it off the hot path of a request.
 
@@ -938,7 +941,7 @@ An optional mesh of sibling cache nodes for the edge cache. It needs Edge Cache.
 
 On a full local miss, a node queries its configured sibling peers before it goes to the origin. It uses a plaintext `ProtoConn::PROTO_MESH` TCP link. It pulls a fresh copy from the peer that has it. Thus the group gets the origin once, and not once for each node.
 
-It only pulls, on a read. It has no push and no invalidation protocol. It also has no window of consistency across
+It only pulls, on a read. It has no push and no invalidation protocol, and no window of consistency across
 nodes. An old copy on a sibling ends at its own TTL, and the requester checks the freshness again when the copy arrives.
 The transfer carries the object and its freshness and age (the age propagation of RFC 9111 §4.2.3). It uses the same
 `edge_current_age()` math as the serve of a single node. An object that is fresh on a sibling serves for the rest of its
@@ -1021,7 +1024,7 @@ asset again.
 `PROTOCORE_ENABLE_ETHERNET`
 
 The start of wired Ethernet. Default off, and the ETH library does not link. When set, the physical layer
-gets `Physical.eth->init()` / `Physical.eth->ready()` beside `Physical.wifi->init()`. That is a thin
+gets `Physical.eth_init` / `Physical.eth_ready` beside `Physical.wifi_init`. That is a thin
 wrapper over the Arduino ETH library for an RMII PHY (LAN8720 / TLK110 / RTL8201 / DP83848). Thus the
 server runs over a wired uplink (PoE, a panel mount, a site with RF noise), in place of Wi-Fi or with it.
 The standard `ETH_PHY_*` build flags of your board give the PHY pins, address, type and clock.
@@ -1791,16 +1794,14 @@ These are the indication points that a control center sends as MMS Reads, on `se
 
 ## idemIP
 
-`PROTOCORE_ENABLE_IDEMIP`
-
-The idemIP stack in place of lwIP, under the same transport. Default off. `src/network_drivers/network/stack`
+The idemIP stack, under the transport. `ports/idemip`
 runs the units of idemIP over each interface. It holds each TCP connection with the timer of RFC 6298 and
 the fast retransmission of RFC 5681. It answers each `protocore_net_*` call of the transport: TCP listen,
 accept, connect, write and close, UDP bind, receive and send, and IGMP join and leave.
 
-`protocore_stack_net_start()` starts the task that runs the stack, when the interface is up. The counts
-that idemIP reads are in `vendor/board_profiles/stack_profile.h`. See
-`src/network_drivers/network/stack/stack_net/stack_net.h`.
+The first call that needs the stack starts the task that runs it. The counts
+that idemIP reads are in `ports/board_profiles/stack_profile.h`. See
+`ports/idemip/idemip_answers.h`.
 
 ## IEC 60870
 
@@ -2043,9 +2044,12 @@ and the filters of the network layer.
 
 `PROTOCORE_ENABLE_IPV6`
 
-Dual stack IPv6. Default off. The TCP and UDP listener ports already bind `IPADDR_TYPE_ANY`. Thus the server answers over IPv6 at the moment that the interface has a v6 address.
+Dual stack IPv6. Default off. The TCP and UDP listener ports already bind the address of any. Thus the server answers
+over IPv6 at the moment that the interface has a v6 address.
 
-`PROTOCORE_ENABLE_IPV6` turns IPv6 on for the Wi-Fi `netif`. `Physical.ip6->init()` starts SLAAC: a `fe80::` link-local address, and a global address if a router offers a prefix. `Physical.ip6->global_addr()` reads the global address from lwIP.
+`PROTOCORE_ENABLE_IPV6` turns IPv6 on for the Wi-Fi `netif`. `Physical.ip6->init()` starts SLAAC: a `fe80::`
+link-local address, and a global address if a router offers a prefix. `Physical.ip6->global_addr()` reads the global
+address from idemIP.
 
 The `protocore_ip` address core (`shared/ip/ip.h`) is one type, with a family tag, for both v4 and v6. It
 reads text as RFC 4291 gives it: the `::` zero compression, and the `::ffff:a.b.c.d` form with an IPv4
@@ -2053,7 +2057,7 @@ address in it. It writes the canonical form of RFC 5952. It puts each address in
 link-local, private ULA, multicast or global.
 
 The address core is pure, with the host test `native_ip`. The start of the `netif` is for the ESP32 only.
-Example: IPv6. It needs an lwIP built with `LWIP_IPV6=1`, and the standard Arduino-ESP32 core ships it.
+Example: IPv6.
 
 **Verified on ESP32-S3 hardware** (2026-07-19). SLAAC made a link-local address, a ULA address and a global
 address from a router. The dual stack `:80` listener answered real HTTP `GET` requests over IPv6 from a host
@@ -2536,7 +2540,7 @@ This flag builds a backend to put behind it: a RAM disk with no heap. It is a fi
 deterministic and the same as on the host. It is for temporary files and for tests, and it lets the file
 transfer servers run under a native test.
 
-The other backend of this library is the Arduino FS backend (the board layer, `test/core_setup/hal/esp`).
+The other backend of this library is the Arduino FS backend (the board layer, `ports/esp`).
 It holds a real `fs::FS` (LittleFS / SD / SPIFFS) for persistence, and it needs no flag here. Mount one at
 the start. For the RAM disk, that is
 `MntRam.backend(w); MntV.args.backend = MntRamV.backend; Mnt.mount(w);`. If there is no mount, the API
@@ -2612,7 +2616,8 @@ example Mpr121 writes the pad that you touch to the serial port. See `src/server
 
 `PROTOCORE_ENABLE_MQTT`
 
-An MQTT 3.1.1 client for publish and subscribe (raw lwIP, plaintext only). Default off. When set, `src/services/iot/mqtt/mqtt/mqtt.h` gives a persistent outbound client. It connects to a broker.
+An MQTT 3.1.1 client for publish and subscribe (TCP, plaintext only). Default off. When set,
+`src/services/iot/mqtt/mqtt/mqtt.h` gives a persistent outbound client. It connects to a broker.
 
 It sends a PUBLISH (QoS 0/1/2), and it does a SUBSCRIBE to topics. It gets the messages that come in through a callback, and it sends a keep-alive ping at an interval. This is the most common IoT message pattern, for a telemetry push and for remote commands.
 
@@ -2621,7 +2626,7 @@ Nothing blocks. `protocore_mqtt_connect()` returns at once, when the connect sta
 CONNACK), against `PROTOCORE_MQTT_CONNECT_MS`. Thus the caller does a poll of `protocore_mqtt_connected()`.
 
 The codec puts a packet in the wire buffer of the client, and sets a flag. The worker moves the bytes. A
-host test can cover the packet codec. The transport (DNS and raw lwIP TCP) is for the ESP32 only. `mqtts://` is
+host test can cover the packet codec. The transport (DNS and TCP) is for the ESP32 only. `mqtts://` is
 not available, because the library ships no TLS engine for the client side, and the client refuses it.
 
 It supports the full QoS 0/1/2 and the Last Will. For QoS on the outbound side, a DUP retransmission marks
@@ -2702,7 +2707,8 @@ codec, and the synchronous serial PHY and the BIU time sequence need hardware. D
 
 Optional decisions that adapt the network settings. When set, `server/net/netadapt` gives two pure decisions. `protocore_netadapt_window()` sets the size of the TCP receive window from the free heap. The window is larger when there is much RAM, and smaller when there is little.
 
-`protocore_netadapt_dhcp_fallback()` decides when to stop DHCP and use a static IP. The application applies the results (the lwIP window and the `netif` configuration). Default off.
+`protocore_netadapt_dhcp_fallback()` decides when to stop DHCP and use a static IP. The application applies the
+results (the TCP window and the `netif` configuration). Default off.
 
 ## NMEA 0183
 
@@ -3347,6 +3353,90 @@ The reverse SSH client direction (KeyGen+Decaps as the initiator) is correct by 
 bytes in both directions as the OpenSSH reference. It also uses the same shared SHA-512 exchange hash and KDF path that
 the hardware test verified. No test of its tunnel through a remote server against other software exists yet.
 
+## Post-Quantum Signatures
+
+`PROTOCORE_ENABLE_PQC_SIG`
+
+The post-quantum signatures: ML-DSA (FIPS 204), and the verification of the stateful hash-based schemes that NIST
+SP 800-208 approves. Each scheme has its own flag, and the default of each flag follows this one. Default off.
+
+`PROTOCORE_ENABLE_MLDSA` makes keys, signs and verifies with ML-DSA-44, ML-DSA-65 and ML-DSA-87. It takes the message
+in the pure form, the form of HashML-DSA, the internal form, or as the message representative mu. The hash of HashML-DSA
+must give at least lambda bits of strength: 128, 192 or 256 for the three sets. Each entry refuses a weaker hash. A
+caller can make mu from the public key alone, as RFC 9881 Appendix D does. A key check makes the public key from an
+expanded private key, and refuses a key whose parts disagree (RFC 9881 sec 8.2).
+
+`PROTOCORE_ENABLE_SLHDSA` makes keys, signs and verifies with the 12 sets of SLH-DSA (FIPS 205). The sets are SHA2 and
+SHAKE at 128, 192 and 256 bits, each in the small form and the fast form. It takes the message in the pure form, the form of
+HashSLH-DSA, or the internal form. The hash of HashSLH-DSA must give at least 8n bits of strength, and each entry refuses
+a weaker hash. The deterministic variant of the internal form signs with PK.seed in place of the randomness (FIPS 205
+sec 9.2).
+
+The key generation and the signature take their seed and randomness from an approved generator (FIPS 204 sec 3.6.1).
+That generator is `PROTOCORE_ENABLE_HMAC_DRBG`, HMAC_DRBG with SHA-512 of SP 800-90A at a strength of 256 bits. Its
+flag follows ML-DSA and SLH-DSA. Thus each signature takes new randomness.
+
+The generator and its entropy source make the RBG2(P) construction of SP 800-90C sec 5:
+
+- Before the first output, the generator runs the test of SP 800-90A sec 11.3, which compares its output with a known
+  answer. A wrong answer puts it in the error state of sec 11.4.2, and it gives no more output.
+- It takes 384 bits of min-entropy to seed, and 256 bits for each new seed after that.
+- It takes a new seed after `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL` requests, and after 2^17 bits of output.
+- The entropy source, `PROTOCORE_ENABLE_ENTROPY_SOURCE`, runs the Repetition Count Test and the Adaptive Proportion Test
+  of SP 800-90B sec 4.4 on each raw sample. Each test has a false positive rate of 2^-40. The source runs a startup
+  test over 1024 samples before its first output. After a failed test it gives no output until its on-demand test
+  passes.
+
+The raw samples come from the platform function `protocore_platform_noise_fill`. A port states `PROTOCORE_HAS_VENDOR_NOISE_SOURCE`
+and the assessed min-entropy of one sample, `PROTOCORE_NOISE_SOURCE_MIN_ENTROPY`, in eighths of a bit. A port with no
+noise source states 0. Then key generation and signature refuse. The ESP port states 0, because the IDF gives no raw
+samples and the RNG has no SP 800-90B assessment.
+
+The internal forms take the seed and the randomness from the caller, for a key from a stored seed and for the NIST
+vectors.
+
+ML-DSA uses no heap. A key generation or a signature takes a borrow of `PROTOCORE_MLDSA_BORROW` (12,832 bytes). A
+verification takes `PROTOCORE_MLDSA_VERIFY_BORROW` (5,664 bytes). The module holds no matrix, and samples each entry
+of A when a product needs it.
+
+SLH-DSA uses no heap. A key generation, a signature or a verification takes a borrow of `PROTOCORE_SLHDSA_BORROW`
+(4,544 bytes on the host). The module holds no tree. A root comes from one stack of nodes.
+
+The ML-DSA tests run every case of the NIST ACVP `keyGen`, `sigGen` and `sigVer` vectors at a fixed commit: 615 cases.
+`test/harness.py vectors` gets them, and stops when a SHA-256 differs. The tests also use the examples of RFC 9881
+Appendix C: the keys of one seed, three self-signed certificates and three bad private keys.
+
+The SLH-DSA tests run every case of the ACVP `keyGen`, `sigGen` and `sigVer` vectors of FIPS 205 at a fixed commit:
+1,248 cases. One test environment runs the cases of one set, and the 12 environments run in parallel.
+
+The HMAC_DRBG tests run
+each SHA-512 case of the ACVP `hmacDRBG` vectors and of the CAVP DRBG vectors: 750 cases, with and without prediction
+resistance. The entropy source tests compute each cutoff again from the binomial distribution, and check that
+computation against SP 800-90B Table 2. A host model of the noise source then gives a stuck, a biased and a silent
+source, and each must fail.
+
+`PROTOCORE_ENABLE_LMS` verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
+SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight levels.
+
+`PROTOCORE_ENABLE_XMSS` verifies XMSS and XMSS^MT signatures (RFC 8391). It knows each parameter set of SP 800-208
+sec 5, with SHA2 or SHAKE256 at 192 or 256 bits.
+
+Neither module makes keys. SP 800-208 sec 8.1 puts the key generation and the signature of a stateful scheme in a
+hardware cryptographic module. Thus a device that verifies a firmware image or a certificate needs the verifier only.
+
+A platform with such a module states `PROTOCORE_HAS_VENDOR_XMSS_SIGN` 1 and supplies the three seams of
+`hw_caps_prototypes.h`. The module holds each key and its index, and the XMSS module signs through it. The sign entry
+verifies each signature under the public key of the key before it gives the signature out. It writes zeros over a
+signature that does not verify. Where the platform states 0, the sign entries refuse.
+
+Each module uses no heap. The caller gives it a borrow of `PROTOCORE_LMS_BORROW` (752 bytes) or
+`PROTOCORE_XMSS_BORROW` (2,864 bytes).
+
+The LMS tests use the RFC 8554 Appendix F and RFC 9858 Appendix A test cases, and the NIST ACVP signature verification
+vectors. The XMSS tests use the XMSS KAT files and signatures from the RFC 8391 reference implementation. Each suite also
+changes one field of a valid signature, and the verifier must refuse each change. A host model of the hardware module
+signs with the seeds and indexes of the reference signatures, and each signature must equal the reference.
+
 ## Power Governor
 
 `PROTOCORE_ENABLE_POWER_MGMT`
@@ -3406,7 +3496,7 @@ argument drives it. The internal DMA / FORWARD / DEVICE lane is each for the rea
 itself.
 
 Each internal lane runs above the user lane (base PROTOCORE_PQ_INTERNAL_PRIORITY, with DMA the highest).
-They run below the lwIP `tcpip` and WiFi tasks. Thus internal input can always preempt user work, and
+They run below the stack task of idemIP and the WiFi tasks. Thus internal input can always preempt user work, and
 the network tasks still get time. `protocore_preempt_queue_priority()` reports the order.
 
 It uses no heap. Each lane has static FreeRTOS queue storage, with the compile time values
@@ -4214,7 +4304,7 @@ SmtpAlert ships a guide for a new user, from the start, with the setup of a Post
 
 `PROTOCORE_ENABLE_SNMP`
 
-The SNMP agent (v1/v2c, and v3 USM with SNMP_V3), over lwIP UDP. It has an ASN.1 BER codec with no heap,
+The SNMP agent (v1/v2c, and v3 USM with SNMP_V3), over UDP. It has an ASN.1 BER codec with no heap,
 and a fixed MIB table on UDP/161. Default off. This flag controls the BER codec. Its own unit test runs it
 separately (`env:native_snmp`).
 
@@ -4818,6 +4908,15 @@ that matches it. `tls_cert()` gives them to the engine. The engine uses no heap,
 secure pool and the plaintext pool. Host tests cover the record layer, the connection and the key schedule (`native_tls_record`,
 `native_tls_conn`, `native_tls13_kdf`).
 
+## TLS Client
+
+`PROTOCORE_ENABLE_TLS_CLIENT`
+
+The client role of the TLS 1.3 engine. Default off. It needs `PROTOCORE_ENABLE_TLS`. When set, the engine
+sends a ClientHello, and reads the ServerHello and the flight of the server. It checks the CertificateVerify
+against the key of the server: RSA-2048, P-256 or Ed25519. A build without it refuses a connection in the
+client role, and holds no key of a peer.
+
 ## TLS Policy
 
 `PROTOCORE_ENABLE_TLS_POLICY`
@@ -5025,6 +5124,24 @@ large windows. The base value of 1024 is for usual requests, and not for an uplo
 An optional codec for the common database of UTMC (Urban Traffic Management and Control). When set, `services/transportation/utmc` builds and reads the HTTP+XML messages of the UTMC common database. A UTMCRequest asks for an object id. A UTMCResponse carries the object value, a data quality flag and a time stamp.
 
 UTMC is the modular framework of the UK, to share traffic data across the systems of a city. It goes over the HTTP server of this library. It is a pure text format. Default off.
+
+## TPM
+
+`PROTOCORE_ENABLE_TPM`
+
+An optional driver for a TPM 2.0 on SPI or I2C. `server/peripherals/tpm` speaks the FIFO interface of the TCG PC
+Client Platform TPM Profile 1.06. It moves each command and response through the FIFO in the bursts that the TPM
+gives. On SPI it waits through the wait states of the part. On I2C it waits for the guard time between transfers.
+
+- `Tpm.startup` sends `TPM2_Startup`.
+- `Tpm.mldsa_primary` makes an ML-DSA key with `TPM2_CreatePrimary`, and `Tpm.mldsa_public` reads it back with
+  `TPM2_ReadPublic`.
+- `Tpm.sign_begin`, `Tpm.sign_feed` and `Tpm.mldsa_sign_end` sign a message in parts with the sign sequence of
+  TPM 2.0 Library v185.
+- `Tpm.flush` removes a key or a sequence with `TPM2_FlushContext`.
+
+The private key stays in the TPM. A host test drives a model of a TPM on SPI and on I2C, and compares each signature
+with the ML-DSA of this library. Default off.
 
 ## VL53L0X
 

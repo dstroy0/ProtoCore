@@ -15,8 +15,8 @@
 
 #include "crypto/x509/x509/x509.h" // X509.parse: the fixtures are built by parsing real DER
 #include "crypto/x509/x509_verify/x509_verify.h"
-#include "x509_fixture.h"
 #include "memoria_operor/memoria_operor.h"
+#include "x509_fixture.h"
 
 #include <unity.h>
 

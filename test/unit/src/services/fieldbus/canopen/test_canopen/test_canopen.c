@@ -12,9 +12,9 @@
 // those fields at once, and each expected octet below is assembled from the bit layout and not
 // read out of the encoder.
 
+#include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/canopen/canopen.h"
 #include "shared/can/can.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

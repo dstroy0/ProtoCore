@@ -20,7 +20,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(PROTOCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 # The widths of embedded_types, for each target of the build. ProtoCore, MMgr and idemIP thus read one word
-# and one index. The word is that of the board profile in vendor/board_profiles, and not that of the host.
+# and one index. The word is that of the board profile in ports/board_profiles, and not that of the host.
 set(PROTOCORE_WORD_BITS 32 CACHE STRING "EMBED_WORD_BITS of each target")
 set(PROTOCORE_INDEX_BITS 32 CACHE STRING "EMBED_INDEX_BITS of each target")
 add_compile_definitions(EMBED_WORD_BITS=${PROTOCORE_WORD_BITS} EMBED_INDEX_BITS=${PROTOCORE_INDEX_BITS})
@@ -39,13 +39,15 @@ list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
 include(ProtoCoreModule)
 include(ProtoCoreSuite)
 add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
-add_subdirectory("${PROTOCORE_ROOT}/vendor" "${CMAKE_CURRENT_BINARY_DIR}/pc_vendor")
+add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
 
-# The platform arm, and what a suite gets. The tree in src/ declares seams, such as a platform header,
-# a crypto HAL and an NVS interface, and gives no answer to them. The core_setup directory holds the
-# answers for a build that is not a device. This build enters these directories under test/ after
-# src/, because pc_config and the options must exist before a module declares itself against them.
+# The doubles of the suites. pc_config holds the production include path, and the suites add theirs to
+# it here. Thus a production build never reaches test/. This build enters these directories after src/,
+# because pc_config and the options must exist before a module declares itself against them.
+target_include_directories(pc_config INTERFACE
+  "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+  "${PROTOCORE_ROOT}/test/support")
 add_subdirectory(core_setup)
 add_subdirectory(support)
 
@@ -130,12 +132,12 @@ protocore_env(native_accept_gate
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -219,7 +221,7 @@ protocore_env(native_ads1115
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/ads1115/ads1115.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_ADS1115=1"
@@ -265,7 +267,7 @@ protocore_env(native_aesgcm_kat
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
   LIBS
     pc_idemip
@@ -288,9 +290,9 @@ protocore_env(native_aesgcm_kat_hw
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_aes_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_aes_hal.c"
   DEFINES
     "PROTOCORE_HAS_HW_AESGCM=1"
     "PROTOCORE_HAS_HW_AES=1"
@@ -365,7 +367,7 @@ protocore_env(native_application
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -386,7 +388,7 @@ protocore_env(native_application
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -458,7 +460,7 @@ protocore_env(native_audit_log
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_AUDIT_LOG=1"
   LIBS
@@ -510,7 +512,7 @@ protocore_env(native_auth
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -531,7 +533,7 @@ protocore_env(native_auth
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -577,7 +579,7 @@ protocore_env(native_auth_lockout
     "${PROTOCORE_ROOT}/src/server/security/auth_lockout/auth_lockout.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_AUTH=1"
     "PROTOCORE_ENABLE_AUTH_LOCKOUT=1"
@@ -640,12 +642,12 @@ protocore_env(native_base64
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -675,8 +677,8 @@ protocore_env(native_bignum_group14
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -698,9 +700,9 @@ protocore_env(native_bignum_group14_hw
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_bignum.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
   DEFINES
     "PROTOCORE_HAS_HW_BIGNUM=1"
     "PROTOCORE_RSA_MODMUL_HW=1"
@@ -791,7 +793,7 @@ protocore_env(native_bus_capture
     "${PROTOCORE_ROOT}/src/server/signaling/bus_capture/bus_capture.c"
     "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_BUS_CAPTURE=1"
@@ -822,7 +824,7 @@ protocore_env(native_bus_wire
     "${PROTOCORE_ROOT}/src/server/peripherals/smbus/smbus.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SHT3X=1"
@@ -942,7 +944,7 @@ protocore_env(native_chachapoly_kat
     "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -992,7 +994,7 @@ protocore_env(native_chunked
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -1013,7 +1015,7 @@ protocore_env(native_chunked
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -1106,7 +1108,7 @@ protocore_env(native_client
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
@@ -1118,7 +1120,7 @@ protocore_env(native_client
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -1176,7 +1178,7 @@ protocore_env(native_cloudevents
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_CLOUDEVENTS=1"
     "PROTOCORE_ENABLE_JSON=1"
@@ -1207,9 +1209,9 @@ protocore_env(native_coap
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -1246,9 +1248,9 @@ protocore_env(native_coap_observe
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -1296,7 +1298,7 @@ protocore_env(native_coaps
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
@@ -1306,7 +1308,7 @@ protocore_env(native_coaps
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -1353,7 +1355,7 @@ protocore_env(native_coaps_server
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -1363,7 +1365,7 @@ protocore_env(native_coaps_server
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -1410,7 +1412,7 @@ protocore_env(native_coaps_server_nostack
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -1420,7 +1422,7 @@ protocore_env(native_coaps_server_nostack
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -1448,7 +1450,7 @@ protocore_env(native_codec_base64
   SUITE unit/src/network_drivers/presentation/codec/base64/test_base64
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -1469,7 +1471,7 @@ protocore_env(native_codec_base64_scalar
   SUITE unit/src/network_drivers/presentation/codec/base64/test_base64
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_BASE64_SWAR=0"
   LIBS
@@ -1638,7 +1640,7 @@ protocore_env(native_codeql
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -1659,7 +1661,7 @@ protocore_env(native_codeql
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -1677,13 +1679,13 @@ protocore_env(native_codeql
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/security/csrf/csrf.c"
     "${PROTOCORE_ROOT}/src/server/security/auth_lockout/auth_lockout.c"
     "${PROTOCORE_ROOT}/src/server/clock/time_source/time_source.c"
     "${PROTOCORE_ROOT}/src/server/storage/config_store/config_store.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/server/signaling/device_id/device_id.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/inflate/inflate.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/deflate/deflate.c"
@@ -1892,7 +1894,7 @@ protocore_env(native_compliance
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -1933,9 +1935,9 @@ protocore_env(native_config_io
   SOURCES
     "${PROTOCORE_ROOT}/src/server/storage/config_store/config_store.c"
     "${PROTOCORE_ROOT}/src/server/storage/config_io/config_io.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_CONFIG_STORE=1"
@@ -1960,8 +1962,8 @@ protocore_env(native_config_store
   SUITE unit/src/server/storage/config_store/test_config_store
   SOURCES
     "${PROTOCORE_ROOT}/src/server/storage/config_store/config_store.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_CONFIG_STORE=1"
@@ -2049,7 +2051,7 @@ protocore_env(native_csrf
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
   DEFINES
     "PROTOCORE_ENABLE_CSRF=1"
@@ -2115,7 +2117,7 @@ protocore_env(native_curve25519_kat
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -2132,14 +2134,14 @@ protocore_env(native_curve25519_kat
 )
 
 # RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW).
-protocore_env(native_curve25519_kat_hw
+protocore_env(native_curve25519_kat_hw__test_ssh_ed25519
   SUITE unit/src/crypto/asymmetric/test_ssh_ed25519
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/fe25519/fe25519.c"
   DEFINES
     "PROTOCORE_RSA_MODMUL_HW=1"
@@ -2158,7 +2160,34 @@ protocore_env(native_curve25519_kat_hw
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Dashboard widget-table JSON serializers (server/web/dashboard core).
+# RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW).
+protocore_env(native_curve25519_kat_hw__test_fe25519
+  SUITE unit/src/crypto/asymmetric/test_fe25519
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/fe25519/fe25519.c"
+  DEFINES
+    "PROTOCORE_RSA_MODMUL_HW=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard).
 protocore_env(native_dashboard
   SUITE unit/src/server/web/dashboard/test_dashboard
   SOURCES
@@ -2192,7 +2221,7 @@ protocore_env(native_dashboard
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2213,7 +2242,7 @@ protocore_env(native_dashboard
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2333,7 +2362,7 @@ protocore_env(native_defer
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2354,7 +2383,7 @@ protocore_env(native_defer
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2417,7 +2446,7 @@ protocore_env(native_device_id
     "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_DEVICE_ID=1"
@@ -2516,7 +2545,7 @@ protocore_env(native_diag
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2537,7 +2566,7 @@ protocore_env(native_diag
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2589,9 +2618,9 @@ protocore_env(native_diffserv
     "${PROTOCORE_ROOT}/src/network_drivers/transport/diffserv/diffserv.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2649,7 +2678,7 @@ protocore_env(native_digest_auth
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2670,7 +2699,7 @@ protocore_env(native_digest_auth
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2742,7 +2771,7 @@ protocore_env(native_digest_vectors
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2763,7 +2792,7 @@ protocore_env(native_digest_vectors
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2855,7 +2884,7 @@ protocore_env(native_dispatch
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -2876,7 +2905,7 @@ protocore_env(native_dispatch
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -2945,6 +2974,7 @@ protocore_env(native_dnc__test_dnc
     "PROTOCORE_ENABLE_DNC=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -2970,6 +3000,7 @@ protocore_env(native_dnc__test_dnc_stream
     "PROTOCORE_ENABLE_DNC=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3021,9 +3052,9 @@ protocore_env(native_dns_resolver
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -3057,9 +3088,9 @@ protocore_env(native_dns_server
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -3186,7 +3217,7 @@ protocore_env(native_dtls
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -3226,7 +3257,7 @@ protocore_env(native_dtls_conn
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
@@ -3261,7 +3292,7 @@ protocore_env(native_dtls_hs
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -3288,7 +3319,7 @@ protocore_env(native_dtls_tls13_rfc
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
@@ -3324,7 +3355,7 @@ protocore_env(native_edge_cache
     "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CACHE=1"
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
@@ -3332,6 +3363,7 @@ protocore_env(native_edge_cache
     "PROTOCORE_ENABLE_RANGE=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3360,7 +3392,7 @@ protocore_env(native_edge_cache_core
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CACHE=1"
     "PROTOCORE_ENABLE_EDGE_CACHE=1"
@@ -3368,6 +3400,7 @@ protocore_env(native_edge_cache_core
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3416,7 +3449,7 @@ protocore_env(native_edge_cache_proxy
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -3437,7 +3470,7 @@ protocore_env(native_edge_cache_proxy
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -3505,7 +3538,7 @@ protocore_env(native_edge_cache_sd
     "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_WAL=1"
     "PROTOCORE_ENABLE_DBM=1"
@@ -3515,6 +3548,7 @@ protocore_env(native_edge_cache_sd
     "PROTOCORE_ENABLE_EDGE_CACHE=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3545,7 +3579,7 @@ protocore_env(native_edge_mesh
     "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CACHE=1"
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
@@ -3553,6 +3587,7 @@ protocore_env(native_edge_mesh
     "PROTOCORE_ENABLE_EDGE_MESH=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -3637,12 +3672,38 @@ protocore_env(native_enocean_esp3
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The SP 800-90B entropy source over the host noise model.
+protocore_env(native_entropy_source
+  SUITE unit/src/crypto/test_entropy_source
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_ENTROPY_SOURCE=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c).
 protocore_env(native_espnow_envelope
   SUITE unit/src/services/radio/espnow/test_espnow
   SOURCES
     "${PROTOCORE_ROOT}/src/services/radio/espnow/espnow.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_ESPNOW=1"
@@ -3667,7 +3728,7 @@ protocore_env(native_euromap77
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_OPCUA=1"
     "PROTOCORE_ENABLE_EUROMAP77=1"
@@ -3696,6 +3757,7 @@ protocore_env(native_exc_decoder
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_EXC_DECODER=1"
+    "PROTOCORE_HOST_CRASHDUMP_CAP=2048u"
   LIBS
     pc_idemip
   INCLUDES
@@ -3717,7 +3779,7 @@ protocore_env(native_failsafe
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/failsafe/failsafe.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_FAILSAFE=1"
@@ -3763,7 +3825,7 @@ protocore_env(native_fdc2214
   SUITE unit/src/server/peripherals/fdc2214/test_fdc2214
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/fdc2214/fdc2214.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_FDC2214=1"
@@ -3816,7 +3878,7 @@ protocore_env(native_file_serving
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -3837,7 +3899,7 @@ protocore_env(native_file_serving
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -3897,12 +3959,59 @@ protocore_env(native_fins
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.
+protocore_env(native_fips180_vectors
+  SUITE unit/src/crypto/hash/test_fips180_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL.
+protocore_env(native_fips180_vectors_hw
+  SUITE unit/src/crypto/hash/test_fips180_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+  DEFINES
+    "PROTOCORE_HAS_HW_SHA=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding).
 protocore_env(native_flow_export
   SUITE unit/src/services/net/flow_export/test_flow_export
   SOURCES
     "${PROTOCORE_ROOT}/src/services/net/flow_export/flow_export.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_FLOW_EXPORT=1"
@@ -3978,7 +4087,7 @@ protocore_env(native_form_params
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -3999,7 +4108,7 @@ protocore_env(native_form_params
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -4047,7 +4156,7 @@ protocore_env(native_forward
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_FORWARD=1"
     "PROTOCORE_PHY_MAX_IFACES=4"
@@ -4078,7 +4187,7 @@ protocore_env(native_forwarded_trust
     "${PROTOCORE_ROOT}/src/server/security/forwarded_trust/forwarded_trust.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_AUTH=1"
     "PROTOCORE_ENABLE_AUTH_LOCKOUT=1"
@@ -4140,11 +4249,11 @@ protocore_env(native_ftp_session
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/services/file_transfer/ftp/ftp/ftp.c"
     "${PROTOCORE_ROOT}/src/shared/log/log.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -4180,7 +4289,7 @@ protocore_env(native_gateway
   SOURCES
     "${PROTOCORE_ROOT}/src/server/net/gateway/gateway.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_GATEWAY=1"
@@ -4393,7 +4502,7 @@ protocore_env(native_graphql_exec
   SOURCES
     "${PROTOCORE_ROOT}/src/services/iot/graphql/graphql.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_GRAPHQL=1"
@@ -4441,7 +4550,7 @@ protocore_env(native_guardrails
     "${PROTOCORE_ROOT}/src/server/core/guardrails/guardrails.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_GUARDRAILS=1"
@@ -4489,7 +4598,7 @@ protocore_env(native_h2conn
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/h2_frame/h2_frame.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP2=1"
   LIBS
@@ -4520,7 +4629,7 @@ protocore_env(native_h2server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP2=1"
     "PROTOCORE_ENABLE_TLS=1"
@@ -4561,7 +4670,7 @@ protocore_env(native_h3_conn
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -4611,7 +4720,7 @@ protocore_env(native_h3_e2e
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -4695,7 +4804,7 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -4716,7 +4825,7 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -4815,7 +4924,7 @@ protocore_env(native_happy_eyeballs
     "${PROTOCORE_ROOT}/src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HAPPY_EYEBALLS=1"
   LIBS
@@ -4923,6 +5032,36 @@ protocore_env(native_hkdf_sha384_kat
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors.
+protocore_env(native_hmac_drbg_vectors
+  SUITE unit/src/crypto/test_hmac_drbg_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HMAC_DRBG=1"
+    "PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # HMAC-SHA-384 (crypto/mac/hmac_sha384.h) against all seven HMAC-SHA-384 rows of RFC 4231 sec 4.2 through 4.8, and that RFC states that three independent implementations agree on them.
 protocore_env(native_hmac_sha384_kat
   SUITE unit/src/crypto/mac/test_hmac_sha384
@@ -4957,7 +5096,7 @@ protocore_env(native_hmac_sha384_kat_hw
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
   DEFINES
     "PROTOCORE_ENABLE_SHA384=1"
     "PROTOCORE_ENABLE_HMAC_SHA384=1"
@@ -4982,7 +5121,7 @@ protocore_env(native_hmmd
   SUITE unit/src/server/peripherals/hmmd/test_hmmd
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/hmmd/hmmd.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_HMMD=1"
@@ -5006,7 +5145,7 @@ protocore_env(native_hmmd_nobus
   SUITE unit/src/server/peripherals/hmmd/test_hmmd
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/hmmd/hmmd.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_HMMD=1"
@@ -5055,7 +5194,7 @@ protocore_env(native_hotswap
     "${PROTOCORE_ROOT}/src/server/storage/hotswap/hotswap.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_HOTSWAP=1"
@@ -5074,9 +5213,9 @@ protocore_env(native_hotswap
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# HPACK header compression for HTTP/2 (RFC 7541).
+# HPACK header compression for HTTP/2 (network_drivers/presentation/http/http2/hpack/hpack.c, RFC 7541).
 protocore_env(native_hpack
-  SUITE unit/src/network_drivers/presentation/codec/hpack_prim/test_hpack
+  SUITE unit/src/network_drivers/presentation/http/http2/hpack/test_hpack_table
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/hpack/hpack.c"
@@ -5105,11 +5244,12 @@ protocore_env(native_http_client
     "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -5135,7 +5275,7 @@ protocore_env(native_http_clock
     "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLOCK=1"
     "PROTOCORE_ENABLE_TIME_SOURCE=1"
@@ -5219,12 +5359,12 @@ protocore_env(native_http_parser
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -5253,7 +5393,7 @@ protocore_env(native_httpcache
   SUITE unit/src/network_drivers/presentation/http/httpcache/test_httpcache
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/httpcache/httpcache.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CACHE=1"
   LIBS
@@ -5301,6 +5441,127 @@ protocore_env(native_iccp
     "${PROTOCORE_ROOT}/src/services/energy/iccp/iccp.c"
   DEFINES
     "PROTOCORE_ENABLE_ICCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The DHCPv4 client of the idemIP adapter on the host, against the peer.
+protocore_env(native_idemip_net_dhcp4
+  SUITE unit/ports/idemip/test_idemip_net_dhcp4
+  SOURCES
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The IPv4 send path of the idemIP adapter on the host, against the peer.
+protocore_env(native_idemip_net_ip4
+  SUITE unit/ports/idemip/test_idemip_net_ip4
+  SOURCES
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway.
+protocore_env(native_idemip_net_pmtu4
+  SUITE unit/ports/idemip/test_idemip_net_pmtu4
+  SOURCES
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The static IPv4 address of the idemIP adapter on the host, against the peer.
+protocore_env(native_idemip_net_static4
+  SUITE unit/ports/idemip/test_idemip_net_static4
+  SOURCES
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -5372,7 +5633,7 @@ protocore_env(native_iface
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -5393,7 +5654,7 @@ protocore_env(native_iface
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -5438,7 +5699,7 @@ protocore_env(native_iface_bridge
     "${PROTOCORE_ROOT}/src/server/net/iface_bridge/iface_bridge/iface_bridge.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_IFACE_BRIDGE=1"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
@@ -5458,14 +5719,14 @@ protocore_env(native_iface_bridge
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Interface-bridge glue bind table (server/net/iface_bridge/iface_bridge_hw).
+# Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw).
 protocore_env(native_iface_bridge_hw
   SUITE unit/src/server/net/iface_bridge/test_iface_bridge_hw
   SOURCES
     "${PROTOCORE_ROOT}/src/server/net/iface_bridge/iface_bridge/iface_bridge.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -5484,7 +5745,7 @@ protocore_env(native_iface_bridge_hw
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -5523,13 +5784,13 @@ protocore_env(native_ikev2__test_ikev2
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
@@ -5563,13 +5824,13 @@ protocore_env(native_ikev2__test_ikev2_natt
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
@@ -5603,13 +5864,13 @@ protocore_env(native_ikev2_natt_rfc3948
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
@@ -5643,13 +5904,13 @@ protocore_env(native_ikev2_rfc7296
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
@@ -5675,7 +5936,7 @@ protocore_env(native_ina219
   SUITE unit/src/server/peripherals/ina219/test_ina219
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/ina219/ina219.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
@@ -5766,7 +6027,7 @@ protocore_env(native_j1939
   SUITE unit/src/services/fieldbus/j1939/test_j1939
   SOURCES
     "${PROTOCORE_ROOT}/src/services/fieldbus/j1939/j1939.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_J1939=1"
@@ -5842,7 +6103,7 @@ protocore_env(native_json
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -5863,7 +6124,7 @@ protocore_env(native_json
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -5930,7 +6191,7 @@ protocore_env(native_jwt_rfc7515
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
   DEFINES
     "PROTOCORE_ENABLE_JWT=1"
@@ -5981,7 +6242,7 @@ protocore_env(native_keepalive
     "${PROTOCORE_ROOT}/src/server/regex/regex.c"
     "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
     "${PROTOCORE_ROOT}/src/server/io/webdav_handler/webdav_handler.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
@@ -5997,7 +6258,7 @@ protocore_env(native_keepalive
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -6037,7 +6298,7 @@ protocore_env(native_l1_egress
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_IPV6=1"
     "PROTOCORE_ENABLE_ETHERNET=1"
@@ -6066,7 +6327,7 @@ protocore_env(native_l1_link
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_PHYSICAL_HAS_BACKEND=1"
     "PROTOCORE_ENABLE_ETHERNET=1"
@@ -6093,7 +6354,7 @@ protocore_env(native_ld2410
   SUITE unit/src/server/peripherals/ld2410/test_ld2410
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/ld2410/ld2410.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LD2410=1"
@@ -6117,7 +6378,7 @@ protocore_env(native_ld2410_nobus
   SUITE unit/src/server/peripherals/ld2410/test_ld2410
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/ld2410/ld2410.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LD2410=1"
@@ -6142,7 +6403,7 @@ protocore_env(native_ldc1614
   SUITE unit/src/server/peripherals/ldc1614/test_ldc1614
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/ldc1614/ldc1614.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LDC1614=1"
@@ -6208,6 +6469,30 @@ protocore_env(native_link_manager
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases.
+protocore_env(native_lms_vectors
+  SUITE unit/src/crypto/pqc/test_lms_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/lms/lms.c"
+  DEFINES
+    "PROTOCORE_ENABLE_LMS=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor.
 protocore_env(native_log_frames
   SUITE unit/src/shared/log/test_log
@@ -6215,7 +6500,7 @@ protocore_env(native_log_frames
     "${PROTOCORE_ROOT}/src/shared/log/log.c"
     "${PROTOCORE_ROOT}/src/server/core/logbuf/logbuf.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LOGBUF=1"
@@ -6241,7 +6526,7 @@ protocore_env(native_logbuf
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/logbuf/logbuf.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LOGBUF=1"
@@ -6332,7 +6617,7 @@ protocore_env(native_lwm2m_tlv_codec
   SUITE unit/src/services/iot/lwm2m/test_lwm2m_tlv
   SOURCES
     "${PROTOCORE_ROOT}/src/services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_LWM2M=1"
@@ -6357,7 +6642,7 @@ protocore_env(native_marine_nmea2000
   SOURCES
     "${PROTOCORE_ROOT}/src/services/timing_position/nmea2000/nmea2000.c"
     "${PROTOCORE_ROOT}/src/services/fieldbus/j1939/j1939.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_NMEA2000=1"
@@ -6428,7 +6713,7 @@ protocore_env(native_md_kat
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/md/md.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -6456,7 +6741,7 @@ protocore_env(native_mdns_adaptive
     "${PROTOCORE_ROOT}/src/network_drivers/application/mdns_service/mdns_service.c"
     "${PROTOCORE_ROOT}/src/network_drivers/physical/physical/physical.c"
     "${PROTOCORE_ROOT}/src/network_drivers/datalink/promisc/promisc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
@@ -6464,7 +6749,7 @@ protocore_env(native_mdns_adaptive
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -6501,10 +6786,10 @@ protocore_env(native_mdns_service
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -6582,7 +6867,7 @@ protocore_env(native_middleware
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -6603,7 +6888,7 @@ protocore_env(native_middleware
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -6625,6 +6910,40 @@ protocore_env(native_middleware
     "PROTOCORE_ENABLE_HTTP_CLOCK=1"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit.
+protocore_env(native_mldsa_vectors
+  SUITE unit/src/crypto/pqc/test_mldsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mldsa/mldsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MLDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -6686,44 +7005,15 @@ protocore_env(native_mms
 )
 
 # Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified).
-protocore_env(native_mnt__test_mnt
+protocore_env(native_mnt
   SUITE unit/src/server/storage/mnt/test_mnt
   SOURCES
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_block/mnt_block.c"
-  DEFINES
-    "PROTOCORE_ENABLE_MNT=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/include"
-    "${PROTOCORE_ROOT}/include/idemIP"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/include/MMgr/include"
-    "${PROTOCORE_ROOT}/include/MMgr/src"
-    "${PROTOCORE_ROOT}/include/embedded_types/include"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified).
-protocore_env(native_mnt__test_mnt_block
-  SUITE unit/src/server/storage/mnt/test_mnt_block
-  SOURCES
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_block/mnt_block.c"
   DEFINES
     "PROTOCORE_ENABLE_MNT=1"
   LIBS
@@ -6747,7 +7037,7 @@ protocore_env(native_modbus
   SOURCES
     "${PROTOCORE_ROOT}/src/services/fieldbus/modbus/modbus/modbus.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
@@ -6755,7 +7045,7 @@ protocore_env(native_modbus
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -6791,7 +7081,7 @@ protocore_env(native_modbus_master
     "${PROTOCORE_ROOT}/src/services/fieldbus/modbus/modbus/modbus.c"
     "${PROTOCORE_ROOT}/src/services/fieldbus/modbus/modbus_master/modbus_master.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
@@ -6799,7 +7089,7 @@ protocore_env(native_modbus_master
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -6831,7 +7121,7 @@ protocore_env(native_mpr121
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/mpr121/mpr121.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_MPR121=1"
@@ -6858,11 +7148,12 @@ protocore_env(native_mqtt_codec
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_MQTT=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -6929,7 +7220,7 @@ protocore_env(native_mtconnect
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_MTCONNECT=1"
   LIBS
@@ -6981,7 +7272,7 @@ protocore_env(native_multipart
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -7002,7 +7293,7 @@ protocore_env(native_multipart
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7115,7 +7406,7 @@ protocore_env(native_net_egress
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_IPV6=1"
     "PROTOCORE_ENABLE_ETHERNET=1"
@@ -7208,11 +7499,12 @@ protocore_env(native_ntlm_v2
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/smb/ntlm/ntlm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/md/md.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -7237,6 +7529,7 @@ protocore_env(native_ntlmssp
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -7267,9 +7560,9 @@ protocore_env(native_ntp_server
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -7306,9 +7599,9 @@ protocore_env(native_ntp_service
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -7361,13 +7654,14 @@ protocore_env(native_oauth2_exchange
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_OAUTH2=1"
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_ENABLE_JSON=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -7428,11 +7722,11 @@ protocore_env(native_oauth2_transport
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7475,9 +7769,9 @@ protocore_env(native_observability
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7532,12 +7826,12 @@ protocore_env(native_oidc_rfc7515
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
@@ -7634,7 +7928,7 @@ protocore_env(native_ota
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_OTA=1"
@@ -7728,10 +8022,10 @@ protocore_env(native_partition
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
     "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/regex/regex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7782,10 +8076,10 @@ protocore_env(native_partition_ota
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
     "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/regex/regex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7844,7 +8138,7 @@ protocore_env(native_path_params
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -7865,7 +8159,7 @@ protocore_env(native_path_params
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -7907,7 +8201,7 @@ protocore_env(native_pca9685
   SUITE unit/src/server/peripherals/pca9685/test_pca9685
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/pca9685/pca9685.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
@@ -8009,7 +8303,7 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/src/services/iot/dds/dds.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/webdav/webdav.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
@@ -8018,7 +8312,7 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -8095,7 +8389,7 @@ protocore_env(native_phy
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_PHYSICAL_HAS_BACKEND=1"
     "PROTOCORE_ENABLE_ETHERNET=1"
@@ -8126,7 +8420,7 @@ protocore_env(native_phy_iface
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_PHY_MAX_IFACES=4"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
@@ -8153,7 +8447,7 @@ protocore_env(native_pmbus
     "${PROTOCORE_ROOT}/src/server/peripherals/pmbus/pmbus.c"
     "${PROTOCORE_ROOT}/src/server/peripherals/smbus/smbus.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SMBUS=1"
@@ -8203,7 +8497,7 @@ protocore_env(native_power_mgmt
     "${PROTOCORE_ROOT}/src/server/core/power_mgmt/power_mgmt.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_POWER_MGMT=1"
@@ -8301,7 +8595,7 @@ protocore_env(native_preempt_queue
     "${PROTOCORE_ROOT}/include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c"
     "${PROTOCORE_ROOT}/src/server/core/preempt_queue/preempt_queue.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
   DEFINES
     "PROTOCORE_ENABLE_PREEMPT_QUEUE=1"
@@ -8347,12 +8641,12 @@ protocore_env(native_presentation
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -8450,7 +8744,7 @@ protocore_env(native_promisc_dot11
     "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/physical/physical/physical.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
   DEFINES
@@ -8476,7 +8770,7 @@ protocore_env(native_protobuf_wire
   SUITE unit/src/services/iot/protobuf/test_protobuf
   SOURCES
     "${PROTOCORE_ROOT}/src/services/iot/protobuf/protobuf.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_PROTOBUF=1"
@@ -8529,7 +8823,7 @@ protocore_env(native_prov
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -8550,7 +8844,7 @@ protocore_env(native_prov
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -8559,7 +8853,7 @@ protocore_env(native_prov
     "${PROTOCORE_ROOT}/src/network_drivers/physical/physical/physical.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
   DEFINES
@@ -8682,7 +8976,7 @@ protocore_env(native_quic_conn
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -8718,7 +9012,7 @@ protocore_env(native_quic_crypto_rfc
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
   DEFINES
@@ -8815,7 +9109,7 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -8825,7 +9119,7 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -8868,7 +9162,7 @@ protocore_env(native_quic_tls_pqc
     "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
     "${PROTOCORE_ROOT}/src/crypto/pqc/mlkem/mlkem.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -8914,7 +9208,7 @@ protocore_env(native_quic_tls_rfc
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -8997,7 +9291,7 @@ protocore_env(native_radio_power
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_RADIO_POWER=1"
   LIBS
@@ -9044,6 +9338,8 @@ protocore_env(native_radio_thread
   SOURCES
     "${PROTOCORE_ROOT}/src/services/radio/thread/thread.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_THREAD=1"
     "PROTOCORE_THREAD_MAX_DATA=64"
@@ -9070,7 +9366,7 @@ protocore_env(native_radio_wifi_sniffer
     "${PROTOCORE_ROOT}/src/services/radio/wifi_sniffer/wifi_sniffer.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_WIFI_SNIFFER=1"
   LIBS
@@ -9195,7 +9491,7 @@ protocore_env(native_range
     "${PROTOCORE_ROOT}/src/server/regex/regex.c"
     "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
     "${PROTOCORE_ROOT}/src/server/io/webdav_handler/webdav_handler.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
@@ -9208,7 +9504,7 @@ protocore_env(native_range
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -9271,7 +9567,7 @@ protocore_env(native_rcwl0516
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/rcwl0516/rcwl0516.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_RCWL0516=1"
@@ -9346,7 +9642,7 @@ protocore_env(native_regex
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -9367,7 +9663,7 @@ protocore_env(native_regex
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -9413,6 +9709,7 @@ protocore_env(native_relay
     "PROTOCORE_ENABLE_RELAY=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -9428,7 +9725,7 @@ protocore_env(native_relay
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# Port-forward / DNAT listener bind table (`server/net/relay/relay_listener`): the published front-port binds, the bridge allocator, and the host-length and table-full refusals.
+# Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator.
 protocore_env(native_relay_listener
   SUITE unit/src/server/net/relay/test_relay_listener
   SOURCES
@@ -9446,13 +9743,13 @@ protocore_env(native_relay_listener
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
     "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -9512,7 +9809,7 @@ protocore_env(native_response_headers
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -9533,7 +9830,7 @@ protocore_env(native_response_headers
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -9603,7 +9900,7 @@ protocore_env(native_roaming
   SUITE unit/src/network_drivers/datalink/roaming/test_roaming
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/datalink/roaming/roaming.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_ROAMING=1"
   LIBS
@@ -9627,7 +9924,7 @@ protocore_env(native_robotics
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_OPCUA=1"
     "PROTOCORE_ENABLE_ROBOTICS=1"
@@ -9656,8 +9953,8 @@ protocore_env(native_rsa_kat
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/ct_eq/ct_eq.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -9683,9 +9980,9 @@ protocore_env(native_rsa_kat_hw
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/ct_eq/ct_eq.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
   DEFINES
     "PROTOCORE_RSA_MODMUL_HW=1"
   LIBS
@@ -9708,7 +10005,7 @@ protocore_env(native_rtc
   SUITE unit/src/server/peripherals/rtc/test_rtc
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/rtc/rtc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_RTC=1"
@@ -9780,7 +10077,7 @@ protocore_env(native_sb_modbus
     "${PROTOCORE_ROOT}/src/services/fieldbus/modbus/modbus/modbus.c"
     "${PROTOCORE_ROOT}/src/services/fieldbus/modbus/modbus_master/modbus_master.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
@@ -9788,7 +10085,7 @@ protocore_env(native_sb_modbus
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -9823,7 +10120,7 @@ protocore_env(native_scp
     "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
@@ -9876,7 +10173,7 @@ protocore_env(native_scp_server
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -9891,9 +10188,9 @@ protocore_env(native_scp_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/scp/scp/scp.c"
@@ -9904,7 +10201,7 @@ protocore_env(native_scp_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -10008,7 +10305,7 @@ protocore_env(native_security_totp
   SOURCES
     "${PROTOCORE_ROOT}/src/services/security/totp/totp.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_TOTP=1"
@@ -10033,7 +10330,7 @@ protocore_env(native_sen0192
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/sen0192/sen0192.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SEN0192=1"
@@ -10144,12 +10441,12 @@ protocore_env(native_session
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -10174,7 +10471,7 @@ protocore_env(native_session
 )
 
 # The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel.
-protocore_env(native_sftp_server__test_ssh_sftp
+protocore_env(native_sftp_server
   SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp
   SOURCES
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
@@ -10204,7 +10501,7 @@ protocore_env(native_sftp_server__test_ssh_sftp
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -10219,9 +10516,9 @@ protocore_env(native_sftp_server__test_ssh_sftp
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/sftp/sftp.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
@@ -10234,95 +10531,7 @@ protocore_env(native_sftp_server__test_ssh_sftp
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
-  DEFINES
-    "PROTOCORE_ENABLE_SSH=1"
-    "PROTOCORE_SSH_MAX_CHANNELS=3"
-    "PROTOCORE_ENABLE_MNT=1"
-    "PROTOCORE_ENABLE_SSH_SFTP=1"
-    "PROTOCORE_ENABLE_MULTIPART=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/include"
-    "${PROTOCORE_ROOT}/include/idemIP"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/include/MMgr/include"
-    "${PROTOCORE_ROOT}/include/MMgr/src"
-    "${PROTOCORE_ROOT}/include/embedded_types/include"
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel.
-protocore_env(native_sftp_server__test_ssh_sftp_server
-  SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp_server
-  SOURCES
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
-    "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
-    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
-    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
-    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
-    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
-    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
-    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
-    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
-    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
-    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
-    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
-    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
-    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
-    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
-    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/application/sftp/sftp/sftp.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/shared/log/log.c"
-    "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
-    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
-    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -10399,7 +10608,7 @@ protocore_env(native_sha256_kat_hw
   SUITE unit/src/crypto/hash/test_digest_vectors
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
   DEFINES
     "PROTOCORE_HAS_HW_SHA=1"
   LIBS
@@ -10446,7 +10655,7 @@ protocore_env(native_sha384_kat_hw
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
   DEFINES
     "PROTOCORE_ENABLE_SHA384=1"
     "PROTOCORE_HAS_HW_SHA=1"
@@ -10494,7 +10703,7 @@ protocore_env(native_sht3x
     "${PROTOCORE_ROOT}/src/server/peripherals/sht3x/sht3x.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SHT3X=1"
@@ -10541,7 +10750,7 @@ protocore_env(native_signaling
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   LIBS
     pc_idemip
   INCLUDES
@@ -10562,7 +10771,7 @@ protocore_env(native_simatic
   SUITE unit/src/services/fieldbus/simatic/test_simatic
   SOURCES
     "${PROTOCORE_ROOT}/src/services/fieldbus/simatic/simatic.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SIMATIC=1"
@@ -10603,6 +10812,438 @@ protocore_env(native_sleep_sched
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_128f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=1u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_128s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=0u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_192f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=3u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_192s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=2u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_256f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=5u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_sha2_256s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=4u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_128f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=7u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_128s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=6u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_192f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=9u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_192s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=8u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_256f
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=11u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit.
+protocore_env(native_slhdsa_shake_256s
+  SUITE unit/src/crypto/pqc/test_slhdsa_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/slhdsa/slhdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SLHDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+    "PROTOCORE_TEST_SLHDSA_SET=10u"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP).
 protocore_env(native_smb__test_smb2
   SUITE unit/src/network_drivers/application/smb/test_smb2
@@ -10621,7 +11262,7 @@ protocore_env(native_smb__test_smb2
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10630,6 +11271,7 @@ protocore_env(native_smb__test_smb2
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10663,7 +11305,7 @@ protocore_env(native_smb__test_smb_crypto
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10672,6 +11314,7 @@ protocore_env(native_smb__test_smb_crypto
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10705,7 +11348,7 @@ protocore_env(native_smb__test_ntlm
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10714,6 +11357,7 @@ protocore_env(native_smb__test_ntlm
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10747,7 +11391,7 @@ protocore_env(native_smb__test_ntlmssp
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10756,6 +11400,7 @@ protocore_env(native_smb__test_ntlmssp
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10789,7 +11434,7 @@ protocore_env(native_smb__test_spnego
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10798,6 +11443,7 @@ protocore_env(native_smb__test_spnego
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10831,7 +11477,7 @@ protocore_env(native_smb__test_smb_client
     "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
@@ -10840,6 +11486,7 @@ protocore_env(native_smb__test_smb_client
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10871,13 +11518,14 @@ protocore_env(native_smb2_wire
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/md/md.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10911,7 +11559,7 @@ protocore_env(native_smb_pentest
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/md/md.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
@@ -10919,6 +11567,7 @@ protocore_env(native_smb_pentest
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -10940,7 +11589,7 @@ protocore_env(native_smbus
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/smbus/smbus.c"
     "${PROTOCORE_ROOT}/src/shared/crc/crc.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SMBUS=1"
@@ -10968,11 +11617,12 @@ protocore_env(native_smtp
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_SMTP=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -11001,9 +11651,9 @@ protocore_env(native_snmp__test_snmp_ber
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -11038,9 +11688,9 @@ protocore_env(native_snmp__test_snmp_agent
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -11092,7 +11742,7 @@ protocore_env(native_snmp_notify
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/services/net/snmp/snmp_notify/snmp_notify.c"
     "${PROTOCORE_ROOT}/src/services/net/snmp/snmp_ber/snmp_ber.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_ENABLE_SNMP_TRAP=1"
@@ -11121,7 +11771,7 @@ protocore_env(native_snmp_trap
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_ENABLE_SNMP_TRAP=1"
@@ -11157,11 +11807,11 @@ protocore_env(native_snmp_v3
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -11257,10 +11907,39 @@ protocore_env(native_southbound
   SUITE unit/src/services/southbound/southbound/test_southbound
   SOURCES
     "${PROTOCORE_ROOT}/src/services/southbound/southbound/southbound.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SOUTHBOUND=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.
+protocore_env(native_sp800_vectors
+  SUITE unit/src/crypto/test_sp800_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes_block/aes_block.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/aes_cmac/aes_cmac.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesccm/aesccm.c"
+    "${PROTOCORE_ROOT}/src/crypto/ct_eq/ct_eq.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/kdf/kdf.c"
+  DEFINES
+    "PROTOCORE_ENABLE_AESCCM=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -11304,7 +11983,7 @@ protocore_env(native_sparkplug
   SOURCES
     "${PROTOCORE_ROOT}/src/services/iot/sparkplug/sparkplug.c"
     "${PROTOCORE_ROOT}/src/services/iot/protobuf/protobuf.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_SPARKPLUG=1"
@@ -11333,6 +12012,7 @@ protocore_env(native_spnego
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -11368,12 +12048,12 @@ protocore_env(native_sse
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11414,7 +12094,7 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11429,9 +12109,9 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11445,7 +12125,7 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11490,7 +12170,7 @@ protocore_env(native_ssh__transport_test_comp
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11505,9 +12185,9 @@ protocore_env(native_ssh__transport_test_comp
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11521,7 +12201,7 @@ protocore_env(native_ssh__transport_test_comp
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11566,7 +12246,7 @@ protocore_env(native_ssh__transport_test_zlib
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11581,9 +12261,9 @@ protocore_env(native_ssh__transport_test_zlib
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11597,7 +12277,7 @@ protocore_env(native_ssh__transport_test_zlib
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11642,7 +12322,7 @@ protocore_env(native_ssh__transport_test_inflate
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11657,9 +12337,9 @@ protocore_env(native_ssh__transport_test_inflate
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11673,7 +12353,7 @@ protocore_env(native_ssh__transport_test_inflate
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11718,7 +12398,7 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11733,9 +12413,9 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11749,7 +12429,7 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11794,7 +12474,7 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11809,9 +12489,9 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11825,7 +12505,7 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11870,7 +12550,7 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11885,9 +12565,9 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11901,7 +12581,7 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -11946,7 +12626,7 @@ protocore_env(native_ssh__client_test_client
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -11961,9 +12641,9 @@ protocore_env(native_ssh__client_test_client
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -11977,7 +12657,7 @@ protocore_env(native_ssh__client_test_client
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12022,7 +12702,7 @@ protocore_env(native_ssh__app_test_client
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12037,9 +12717,9 @@ protocore_env(native_ssh__app_test_client
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12053,7 +12733,7 @@ protocore_env(native_ssh__app_test_client
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12098,7 +12778,7 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12113,9 +12793,9 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12129,7 +12809,7 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12174,7 +12854,7 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12189,9 +12869,9 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12205,7 +12885,7 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12250,7 +12930,7 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12265,9 +12945,9 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12281,7 +12961,7 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12326,7 +13006,7 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12341,9 +13021,9 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12357,7 +13037,7 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12402,7 +13082,7 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12417,9 +13097,9 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12433,7 +13113,7 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12494,7 +13174,7 @@ protocore_env(native_ssh_client
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12511,9 +13191,9 @@ protocore_env(native_ssh_client
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/client/client.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/client/client.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
@@ -12527,7 +13207,7 @@ protocore_env(native_ssh_client
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12588,7 +13268,7 @@ protocore_env(native_ssh_conn
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12603,16 +13283,16 @@ protocore_env(native_ssh_conn
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/log/log.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12645,7 +13325,7 @@ protocore_env(native_ssh_ecdsa
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   LIBS
@@ -12671,8 +13351,8 @@ protocore_env(native_ssh_ecdsa_hw
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
@@ -12721,19 +13401,19 @@ protocore_env(native_ssh_flow
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_crypto_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_bignum.c"
+    "${PROTOCORE_ROOT}/ports/host/host_crypto_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_bignum.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12787,18 +13467,18 @@ protocore_env(native_ssh_flow_sw
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12854,7 +13534,7 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12870,9 +13550,9 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
@@ -12886,7 +13566,7 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12932,7 +13612,7 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -12947,9 +13627,9 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
@@ -12962,7 +13642,7 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -12990,6 +13670,335 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1).
+protocore_env(native_ssh_kex_hybrid_only
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mlkem/mlkem.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/sntrup761/sntrup761.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_PQC_KEX=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_SSH_KEX_HYBRID_ONLY=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332).
+protocore_env(native_ssh_keys
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_keys
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_SSH_SFTP=1"
+    "PROTOCORE_ENABLE_SSH_SCP=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_SSE=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core.
+protocore_env(native_ssh_pqc
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mlkem/mlkem.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/sntrup761/sntrup761.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_PQC_KEX=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode.
+protocore_env(native_ssh_recv
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_recv
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/poly1305/poly1305.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/chachapoly/chachapoly.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/aes256ctr/aes256ctr.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/transport/transport.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/extension/extension.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/ssh.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/connection/connection.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/app/server/server.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/network/network.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+  DEFINES
+    "MAX_SSH_CONNS=2"
+    "PROTOCORE_SSH_MAX_CHANNELS=3"
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_ENABLE_SSH_SFTP=1"
+    "PROTOCORE_ENABLE_SSH_SCP=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_SSE=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The RSA host key of SSH (ssh_rsa.h) over the host NVS table.
+protocore_env(native_ssh_rsa
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/ct_eq/ct_eq.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/host/host_nvs.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # SFTP protocol v3 wire codec (network_drivers/application/sftp).
 protocore_env(native_ssh_sftp
   SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp
@@ -12999,7 +14008,7 @@ protocore_env(native_ssh_sftp
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
@@ -13032,9 +14041,9 @@ protocore_env(native_statsd
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -13133,9 +14142,9 @@ protocore_env(native_syslog
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -13186,7 +14195,7 @@ protocore_env(native_system_esp
     "${PROTOCORE_ROOT}/src/services/system/esp/esp/esp.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
   DEFINES
     "PROTOCORE_ENABLE_IKEV2=1"
@@ -13213,7 +14222,7 @@ protocore_env(native_system_ipsec_db
     "${PROTOCORE_ROOT}/src/services/system/esp/esp/esp.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
   DEFINES
     "PROTOCORE_ENABLE_IKEV2=1"
@@ -13246,9 +14255,9 @@ protocore_env(native_tcp
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13291,9 +14300,9 @@ protocore_env(native_tcp_client
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13334,9 +14343,9 @@ protocore_env(native_tcp_conn
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13372,9 +14381,9 @@ protocore_env(native_tcp_evt
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13411,9 +14420,9 @@ protocore_env(native_tcp_listener
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13459,9 +14468,9 @@ protocore_env(native_tcp_ns
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13520,9 +14529,9 @@ protocore_env(native_telnet
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/telnet/telnet.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13580,7 +14589,7 @@ protocore_env(native_template
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -13601,7 +14610,7 @@ protocore_env(native_template
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13692,7 +14701,7 @@ protocore_env(native_tls13_kdf
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
@@ -13722,7 +14731,7 @@ protocore_env(native_tls13_msg__test_tls13_msg
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
@@ -13751,7 +14760,7 @@ protocore_env(native_tls13_msg__test_tls13_rpk
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
@@ -13787,7 +14796,7 @@ protocore_env(native_tls_conn
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
@@ -13797,7 +14806,7 @@ protocore_env(native_tls_conn
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
@@ -13808,6 +14817,7 @@ protocore_env(native_tls_conn
     "PROTOCORE_ENABLE_TLS_RPK=1"
     "MAX_TLS_CONNS=2"
     "PROTOCORE_ENABLE_X509=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -13846,6 +14856,62 @@ protocore_env(native_tls_policy
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake).
+protocore_env(native_tls_pqc
+  SUITE unit/src/network_drivers/tls/handshake/test_tls_hybrid
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/handshake/handshake.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/record/record.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509/x509.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509_verify/x509_verify.c"
+    "${PROTOCORE_ROOT}/src/shared/der/der.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mlkem/mlkem.c"
+  DEFINES
+    "PROTOCORE_ENABLE_TLS=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
+    "MAX_TLS_CONNS=2"
+    "PROTOCORE_ENABLE_X509=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
+    "PROTOCORE_ENABLE_PQC_KEX=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5).
 protocore_env(native_tls_record
   SUITE unit/src/network_drivers/tls/record/test_tls_record
@@ -13856,7 +14922,7 @@ protocore_env(native_tls_record
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
@@ -13895,7 +14961,7 @@ protocore_env(native_tls_resumption
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
@@ -13905,7 +14971,7 @@ protocore_env(native_tls_resumption
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
@@ -13917,6 +14983,7 @@ protocore_env(native_tls_resumption
     "MAX_TLS_CONNS=2"
     "PROTOCORE_ENABLE_X509=1"
     "PROTOCORE_ENABLE_TLS_RESUMPTION=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -13948,7 +15015,7 @@ protocore_env(native_tls_seam
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
@@ -13966,14 +15033,14 @@ protocore_env(native_tls_seam
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -13984,6 +15051,45 @@ protocore_env(native_tls_seam
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_X509=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
+    "MAX_TLS_CONNS=2"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm).
+protocore_env(native_tpm
+  SUITE unit/src/server/peripherals/tpm/test_tpm
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/peripherals/tpm/tpm.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/pqc_prehash/pqc_prehash.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/mldsa/mldsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha512/hmac_sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_TPM=1"
+    "PROTOCORE_ENABLE_MLDSA=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -14005,7 +15111,7 @@ protocore_env(native_trace_capture
   SOURCES
     "${PROTOCORE_ROOT}/src/server/signaling/trace_capture/trace_capture.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_TRACE_CAPTURE=1"
@@ -14045,12 +15151,12 @@ protocore_env(native_transport
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14125,9 +15231,9 @@ protocore_env(native_udp
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -14156,7 +15262,7 @@ protocore_env(native_udp_telemetry
     "${PROTOCORE_ROOT}/src/services/iot/udp_telemetry/udp_telemetry.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_UDP_TELEMETRY=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -14185,9 +15291,9 @@ protocore_env(native_udp_transport
     "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
   DEFINES
@@ -14214,7 +15320,7 @@ protocore_env(native_umati
   SOURCES
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
   DEFINES
     "PROTOCORE_ENABLE_OPCUA=1"
     "PROTOCORE_ENABLE_UMATI=1"
@@ -14266,7 +15372,7 @@ protocore_env(native_upload
     "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
     "${PROTOCORE_ROOT}/src/server/io/webdav_handler/webdav_handler.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/upload_service/upload_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
@@ -14282,7 +15388,7 @@ protocore_env(native_upload
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14361,7 +15467,7 @@ protocore_env(native_vl53l0x
   SUITE unit/src/server/peripherals/vl53l0x/test_vl53l0x
   SOURCES
     "${PROTOCORE_ROOT}/src/server/peripherals/vl53l0x/vl53l0x.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_VL53L0X=1"
@@ -14455,6 +15561,8 @@ protocore_env(native_wamp
     "${PROTOCORE_ROOT}/src/services/iot/wamp/wamp.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_WAMP=1"
     "PROTOCORE_ENABLE_JSON=1"
@@ -14551,7 +15659,7 @@ protocore_env(native_web_terminal
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
     "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
@@ -14572,7 +15680,7 @@ protocore_env(native_web_terminal
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14645,7 +15753,7 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
     "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/webdav/webdav.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
@@ -14662,7 +15770,7 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14766,12 +15874,12 @@ protocore_env(native_websocket
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14805,7 +15913,7 @@ protocore_env(native_wifi_sniffer_promisc
     "${PROTOCORE_ROOT}/src/services/radio/wifi_sniffer/wifi_sniffer.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/datalink/promisc/promisc.c"
     "${PROTOCORE_ROOT}/src/network_drivers/physical/physical/physical.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/physical/physical_mock.c"
@@ -14815,6 +15923,30 @@ protocore_env(native_wifi_sniffer_promisc
     "PROTOCORE_ENABLE_WIFI_SNIFFER=1"
     "PROTOCORE_ENABLE_PROMISC=1"
     "PROTOCORE_PHYSICAL_HAS_BACKEND=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The two arenas of the ghost worker (server/core/worker).
+protocore_env(native_worker_arena
+  SUITE unit/src/server/core/test_worker_arena
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_SECURE_ARENA_SIZE=2050u"
+    "PROTOCORE_PLAINTEXT_ARENA_SIZE=2050u"
   LIBS
     pc_idemip
   INCLUDES
@@ -14843,9 +15975,9 @@ protocore_env(native_workers
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14883,9 +16015,9 @@ protocore_env(native_workers_stack
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -14920,12 +16052,13 @@ protocore_env(native_ws_client_rfc6455
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_WS_CLIENT=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -14963,13 +16096,13 @@ protocore_env(native_ws_deflate
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/inflate/inflate.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/deflate/deflate.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/vendor/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
@@ -15012,7 +16145,7 @@ protocore_env(native_wycheproof_kat
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
   DEFINES
@@ -15035,7 +16168,7 @@ protocore_env(native_wycheproof_kat
 
 # The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively.
 protocore_env(native_wycheproof_kat_hw__test_host_sha_hal
-  SUITE unit/core_setup/hal/host/test_host_sha_hal
+  SUITE unit/ports/host/test_host_sha_hal
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -15047,12 +16180,12 @@ protocore_env(native_wycheproof_kat_hw__test_host_sha_hal
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_aes_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_hw_reg.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_aes_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_hw_reg.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_HW_SHA=1"
@@ -15076,7 +16209,7 @@ protocore_env(native_wycheproof_kat_hw__test_host_sha_hal
 
 # The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively.
 protocore_env(native_wycheproof_kat_hw__test_host_aes_hal
-  SUITE unit/core_setup/hal/host/test_host_aes_hal
+  SUITE unit/ports/host/test_host_aes_hal
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -15088,12 +16221,12 @@ protocore_env(native_wycheproof_kat_hw__test_host_aes_hal
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_aes_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_hw_reg.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_aes_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_hw_reg.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_HW_SHA=1"
@@ -15129,12 +16262,12 @@ protocore_env(native_wycheproof_kat_hw__test_crypto_kat
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_aes_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_hw_reg.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_aes_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_hw_reg.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_HW_SHA=1"
@@ -15158,7 +16291,7 @@ protocore_env(native_wycheproof_kat_hw__test_crypto_kat
 
 # The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively.
 protocore_env(native_wycheproof_kat_hw__test_host_hw_reg
-  SUITE unit/core_setup/hal/host/test_host_hw_reg
+  SUITE unit/ports/host/test_host_hw_reg
   SOURCES
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
@@ -15170,12 +16303,12 @@ protocore_env(native_wycheproof_kat_hw__test_host_hw_reg
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_sha_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_aes_hal.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_hw_reg.c"
+    "${PROTOCORE_ROOT}/ports/host/host_sha_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_aes_hal.c"
+    "${PROTOCORE_ROOT}/ports/host/host_hw_reg.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_HW_SHA=1"
@@ -15233,10 +16366,10 @@ protocore_env(native_x509_verify
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
     "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_bignum.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
   DEFINES
     "PROTOCORE_ENABLE_X509=1"
@@ -15263,6 +16396,56 @@ protocore_env(native_xmpp
     "${PROTOCORE_ROOT}/src/services/iot/xmpp/xmpp.c"
   DEFINES
     "PROTOCORE_ENABLE_XMPP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module.
+protocore_env(native_xmss_sign
+  SUITE unit/src/crypto/pqc/test_xmss_sign
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/xmss/xmss.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_xmss_signer.c"
+  DEFINES
+    "PROTOCORE_ENABLE_XMSS=1"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/include"
+    "${PROTOCORE_ROOT}/include/idemIP"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/include/MMgr/include"
+    "${PROTOCORE_ROOT}/include/MMgr/src"
+    "${PROTOCORE_ROOT}/include/embedded_types/include"
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.
+protocore_env(native_xmss_vectors
+  SUITE unit/src/crypto/pqc/test_xmss_vectors
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha3/sha3.c"
+    "${PROTOCORE_ROOT}/src/crypto/pqc/xmss/xmss.c"
+  DEFINES
+    "PROTOCORE_ENABLE_XMSS=1"
   LIBS
     pc_idemip
   INCLUDES

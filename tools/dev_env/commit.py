@@ -45,7 +45,10 @@ def committer():
     for key in ("user.name", "user.email"):
         r = subprocess.run(["git", "config", "--get", key], capture_output=True, text=True)
         out.append(r.stdout.strip())
-    return re.sub(r"\s*\(.*\)\s*$", "", out[0]), out[1]
+    # A name that ends in a part in parentheses loses that part, from its first `(`.
+    name = out[0].rstrip()
+    paren = name.find("(")
+    return (name[:paren].rstrip() if paren >= 0 and name.endswith(")") else out[0]), out[1]
 
 
 def wrap(para):

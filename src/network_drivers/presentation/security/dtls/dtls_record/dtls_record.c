@@ -18,6 +18,14 @@
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "server/core/worker/worker.h" // the secure pool: header-protection key schedule
 
+// The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the
+// AES-128 key, the sequence number key and the work bytes of HKDF-SHA256 from the temporary end. It releases all three
+// before it returns.
+static_assert(PROTOCORE_SECURE_WORK_DTLS_RECORD >=
+                  2u * (size_t)PROTOCORE_AES128GCM_KEY_LEN + (size_t)PROTOCORE_HKDF_BORROW,
+              "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF-SHA256 bytes of one key "
+              "derivation: raise it in protocore_config.h");
+
 // Unified-header first-byte fixed pattern and flag bits (RFC 9147 §4, Figure 3): 0 0 1 C S L E E.
 static const uint8_t DTLS_UH_FIXED = 0x20; // 001x xxxx
 static const uint8_t DTLS_UH_FIXED_MASK = 0xE0;
@@ -47,8 +55,8 @@ static uint64_t seq_decode(uint64_t expected, uint64_t truncated, unsigned bits)
     }
     uint64_t win = (uint64_t)1 << bits;
     uint64_t hwin = win >> 1;
-    uint64_t mask = win - 1;
-    uint64_t candidate = (expected & ~mask) | (truncated & mask);
+    uint64_t window_mask = win - 1;
+    uint64_t candidate = (expected & ~window_mask) | (truncated & window_mask);
     if (candidate + hwin <= expected && candidate + win > candidate)
     {
         return candidate + win;
@@ -61,7 +69,7 @@ static uint64_t seq_decode(uint64_t expected, uint64_t truncated, unsigned bits)
 }
 
 // HKDF-Expand-Label of a traffic secret under the "dtls13" prefix (RFC 9147 §5.9), into out.
-static void expand_label(uint8_t *work, uint8_t *scratch, const uint8_t *secret, const char *label, uint8_t *out,
+static void expand_label(const uint8_t *work, uint8_t *scratch, const uint8_t *secret, const char *label, uint8_t *out,
                          size_t out_len)
 {
     Tls13KsV.bind.kdf = &DTLS13_KDF;
@@ -79,7 +87,7 @@ static void expand_label(uint8_t *work, uint8_t *scratch, const uint8_t *secret,
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
+void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out, DtlsCipher cipher, uint16_t epoch,
                                        const uint8_t *secret)
 {
     out->cipher = cipher;
@@ -103,9 +111,9 @@ void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsC
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = k) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ws) ||
         !EMBED_CALL(spat.ok, SpatiumCfg, .span = snk))
     {
-        protocore_secure_guard()->persistent_buf_release(snk.buf, protocore_secure_owner());
-        protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
-        protocore_secure_guard()->persistent_buf_release(k.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = sizeof(out->iv), .val = 0);
         return; // unkeyed: every protect/unprotect over these keys refuses
     }
@@ -116,9 +124,9 @@ void protocore_dtls_record_keys_derive(uint8_t *work, DtlsRecordKeys *out, DtlsC
     expand_label(work, ws.buf, secret, "sn", snk.buf, PROTOCORE_AES128GCM_KEY_LEN);
     Aes128GcmV.block_key_args.key = snk.buf;
     Aes128Gcm.block_init(out->gcm);
-    protocore_secure_guard()->persistent_buf_release(snk.buf, protocore_secure_owner());
-    protocore_secure_guard()->persistent_buf_release(ws.buf, protocore_secure_owner());
-    protocore_secure_guard()->persistent_buf_release(k.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
 }
 
 // ---------------------------------------------------------------------------
@@ -248,12 +256,12 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
     // enc_len = inner_len + 16 >= 17. Thus the 16-byte sample is always available.
     // The sequence-number context is already keyed and lives in the key material; rebuilding it here
     // costs ~556 cycles per record plus a pool borrow and wipe, independent of record size.
-    uint8_t mask[16];
+    uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = out + hdr_len;
-    Aes128GcmV.block_args.out = mask;
+    Aes128GcmV.block_args.out = protection_mask;
     Aes128Gcm.block_encrypt(keys->gcm);
-    out[seq_off] ^= mask[0];
-    out[seq_off + 1] ^= mask[1];
+    out[seq_off] ^= protection_mask[0];
+    out[seq_off + 1] ^= protection_mask[1];
     return total;
 }
 
@@ -340,14 +348,14 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     // Decrypt the sequence number (RFC 9147 §4.2.3).
     // The sequence-number context is already keyed and lives in the key material; rebuilding it here
     // costs ~556 cycles per record plus a pool borrow and wipe, independent of record size.
-    uint8_t mask[16];
+    uint8_t protection_mask[16];
     Aes128GcmV.block_args.in = enc;
-    Aes128GcmV.block_args.out = mask;
+    Aes128GcmV.block_args.out = protection_mask;
     Aes128Gcm.block_encrypt(keys->gcm);
     uint64_t trunc = 0;
     for (size_t i = 0; i < seq_len; i++)
     {
-        hdr[seq_off + i] ^= mask[i];
+        hdr[seq_off + i] ^= protection_mask[i];
         trunc = (trunc << 8) | hdr[seq_off + i];
     }
     uint64_t full_seq = seq_decode(next_seq, trunc, (unsigned)(seq_len * 8));

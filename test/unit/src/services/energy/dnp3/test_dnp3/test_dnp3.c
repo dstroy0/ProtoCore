@@ -14,8 +14,8 @@
 // first), the sec 8.2 transport header (FIN bit 7, FIR bit 6, 6-bit sequence), and the sec 4.2.2
 // application header (Application Control, Function Code, and two IIN octets on a response).
 
-#include "services/energy/dnp3/dnp3.h"
 #include "memoria_operor/memoria_operor.h"
+#include "services/energy/dnp3/dnp3.h"
 
 #include <unity.h>
 

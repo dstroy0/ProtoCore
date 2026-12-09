@@ -10,8 +10,8 @@
  * these two calls copy the address, and refuse one that carries no family.
  *
  * RFC 9293 sec 3.9.2: "Any lower-level protocol will have to provide the source address,
- * destination address, and protocol fields." These two convert between the form the lower-level
- * module states them in and the family-tagged form every layer above reads.
+ * destination address, and protocol fields." These two calls change between the form of the lower-level
+ * module and the family-tagged form that every layer above reads.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -51,7 +51,7 @@ typedef struct
  * @var NetAddrNs::out
  *                          what a write carries across
  * @var NetAddrNs::ok
- *                           whether the address could be represented
+ *                           true when the other form can hold the address
  * @var NetAddrNs::to_ip
  *                           read @c in.addr into @c in.out_ip, network-order bytes preserved
  * @var NetAddrNs::from_ip

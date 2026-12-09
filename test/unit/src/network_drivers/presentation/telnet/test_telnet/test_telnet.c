@@ -1,14 +1,14 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "network_drivers/presentation/telnet/telnet.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include <stdint.h>
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -84,7 +84,9 @@ void test_line_echoed_and_dispatched()
     TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
 
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                    .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_first_line()
@@ -161,8 +163,12 @@ void test_print_broadcast()
     TelnetV.out.text = "hi there";
     Telnet.println(protocore_telnet_span());
     const char *out = tcp_captured();
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi there"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                    .other = ("hi there"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                    .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_unknown_slot_is_noop()
@@ -281,7 +287,9 @@ void test_output_escaping_and_printf()
     TelnetV.out.val = (const mmgr_fval[]){MMGR_VU32(7u)};
     TelnetV.out.nv = 1;
     Telnet.frame(protocore_telnet_span());
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("n=7"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("n=7"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_inactive_conn_sends_nothing()
@@ -340,7 +348,9 @@ void test_line_no_cmd_cb_is_noop()
     TelnetV.slot = (uint8_t)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_INT(0, g_cmd_count);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("> "), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("> "), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_del_and_empty_noop()
@@ -369,7 +379,8 @@ void test_line_buffer_overflow_truncates()
     push_bytes(0, seq, sizeof(seq));
     TelnetV.slot = (uint8_t)(0);
     Telnet.rx(protocore_telnet_span());
-    TEST_ASSERT_EQUAL_UINT(TELNET_BUF_SIZE - 1, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_last_cmd), .cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_EQUAL_UINT(TELNET_BUF_SIZE - 1,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_last_cmd), .cap = MMGR_CARCER_MAX));
 }
 
 void test_print_println_null_and_printf_empty()

@@ -6,4 +6,5 @@
 
 add_subdirectory(h2_conn)
 add_subdirectory(h2_server)
+add_subdirectory(hpack)
 add_subdirectory(test_h2_frame)

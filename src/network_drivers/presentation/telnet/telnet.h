@@ -5,12 +5,13 @@
  * @file telnet.h
  * @brief Layer 6/7 - minimal RFC 854 Telnet server (PROTOCORE_ENABLE_TELNET).
  *
- * A zero-heap line-oriented Telnet console dispatched from the session layer's
- * ProtoConn::PROTO_TELNET arms (the same way SSH is dispatched to ssh_conn). On connect it
- * negotiates server-side echo + suppress-go-ahead (so the client runs in
- * character mode and the server draws the line), accumulates a line, echoes
- * keystrokes (with backspace handling), and hands each completed line to a
- * command callback. Output can be pushed to all connected clients.
+ * A zero-heap line-oriented Telnet console. The ProtoConn::PROTO_TELNET arms of the session
+ * layer dispatch to it, as they dispatch SSH to ssh_conn. On connect it negotiates server-side
+ * echo + suppress-go-ahead. Thus the client runs in character mode, and the server draws the
+ * line.
+ *
+ * The console adds keystrokes to a line, and echoes them (with backspace). It gives each
+ * completed line to a command callback. The application can push output to all connected clients.
  *
  * Telnet is plaintext - no authentication or encryption. Use it only on a
  * trusted network; prefer SSH or the WebSocket terminal otherwise.
@@ -41,7 +42,7 @@ struct ProtoHandler;
 typedef struct
 {
     const char *text;       ///< a line of NVT ASCII
-    const mmgr_field *spec; ///< the field layout a frame is built from
+    const mmgr_field *spec; ///< the field layout of a frame
     const mmgr_fval *val;   ///< the values that fill it
     size_t nv;              ///< how many
 } TelnetOutArgs;
@@ -49,8 +50,8 @@ typedef struct
 /**
  * @brief The console an application drives, and the three arms the session layer turns.
  *
- * The first five are the application's; the three after them are called for a
- * ProtoConn::PROTO_TELNET slot and are not an application's business.
+ * The first five are for the application. The session layer calls the three after them for a
+ * ProtoConn::PROTO_TELNET connection, and an application does not call them.
  *
  * A caller sets the members a call takes, invokes it through ::Telnet, and reads the outcome off
  * the same handle.
@@ -68,25 +69,25 @@ typedef struct
  * @var TelnetNs::on_command
  *                               register the per-line command handler
  * @var TelnetNs::print
- *                               text to every connected client, no trailing newline added
+ *                               text to every connected client, with no newline after it
  * @var TelnetNs::println
  *                               text + CRLF to every connected client
  * @var TelnetNs::frame
  *                               build @c out.spec and broadcast it. The shape is a `static const
- *                               mmgr_field[]` the caller declares. Thus a console line costs a table
- *                               walk and not a format-string parse, and one longer than
- *                               TELNET_BUF_SIZE is dropped and not clipped mid-word
+ *                               mmgr_field[]` that the caller declares. Thus a console line costs a
+ *                               table walk, and not a parse of a format string. The frame drops a
+ *                               line longer than TELNET_BUF_SIZE, and does not cut it in a word.
  * @var TelnetNs::client_count
  *                               connected clients
  * @var TelnetNs::accept
- *                               a connection was accepted on TCP slot @c slot
+ *                               the listener accepted a connection on @c slot
  * @var TelnetNs::rx
  *                               process the received bytes for the connection on @c slot
  * @var TelnetNs::close
  *                               the connection on @c slot closed; release its state
  * @var TelnetNs::proto_handler
- *                               the ProtoHandler the builtins list installs, which is what keeps
- *                               this module free of a dependency on the session layer
+ *                               the ProtoHandler that the builtins list installs. Thus this module
+ *                               has no dependency on the session layer.
  *
  * @code
  *   static const mmgr_field HEAP[] = {{MMGR_FK_LIT, 0, 11, "free heap: "}, MMGR_U32,
@@ -101,7 +102,7 @@ typedef struct
 typedef struct
 {
     uint8_t slot;       ///< the NVT every call names
-    TelnetCommandCb cb; ///< what a received command line is dispatched to
+    TelnetCommandCb cb; ///< the callback that gets a received command line
     TelnetOutArgs out;  ///< what a write puts on the NVT
     uint8_t u8;
     const struct ProtoHandler *handler;

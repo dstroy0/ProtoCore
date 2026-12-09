@@ -25,7 +25,7 @@
 #include <stdint.h>
 
 // The PROTO_MODBUS rx handler (not exercised) references these transport symbols. Stub them. Thus the pure codec
-// benches with no transport + lwIP.
+// benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
 bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)

@@ -105,7 +105,7 @@ typedef struct
 static SshAuthOwnCtx s_own;
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(ssh_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_AUTH_BORROW));
+PROTOCORE_POOL_STORAGE(ssh_auth_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_AUTH_BORROW));
 LocusCarcerum(ssh_auth_span_site, MMGR_MAXIMUM_SECURITY(ssh_auth_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -153,7 +153,7 @@ static void auth_flush_state(uint8_t i)
     SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_NONE;
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending = EMBED_FALSE;
-    mmgr_zero_buf(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
+    mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
 #endif
 }
@@ -252,9 +252,9 @@ void protocore_ssh_auth_reset(const uint8_t *work)
     SSH_AUTH_CTX(protocore_ssh_auth_span())->failures[i] = 0;
     SSH_AUTH_CTX(protocore_ssh_auth_span())->started[i] = EMBED_FALSE;
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_FALSE;
-    mmgr_zero_buf(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
+    mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
-    mmgr_zero_buf(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service,
+    mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service,
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service));
 }
 
@@ -339,7 +339,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
     }
     if (req->signed_prefix_len > SSH_PKT_BUF_SIZE || 4 + sid_len + req->signed_prefix_len > signed_data.cap)
     {
-        protocore_plain_guard()->persistent_buf_release(signed_data.buf, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(signed_data.buf, protocore_plain_owner());
         SshAuthV.out_args.out = out;
         SshAuthV.out_args.cap = cap;
         SshAuthV.partial = EMBED_FALSE;
@@ -359,7 +359,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
 
     embed_bool sig_ok = ssh_pubkey_verify(i, req->pk_algo, req->pk_blob, req->pk_blob_len, req->signature,
                                           req->signature_len, signed_data.buf, sd);
-    protocore_plain_guard()->persistent_buf_release(signed_data.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(signed_data.buf, protocore_plain_owner());
     if (sig_ok)
     {
         PhaseMachineV.auth_done_args.i = i;
@@ -697,14 +697,14 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_last_ms = now;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_BUSY;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb(i, req.user, req.password, req.new_password);
-            mmgr_zero_buf(req.password, sizeof(req.password));
-            mmgr_zero_buf(req.new_password, sizeof(req.new_password));
+            mmgr_buf_zero(req.password, sizeof(req.password));
+            mmgr_buf_zero(req.new_password, sizeof(req.new_password));
             *out_len = 0; // the reply follows once the application reports
             SshAuthV.i32 = 0;
             return;
         }
-        mmgr_zero_buf(req.password, sizeof(req.password));
-        mmgr_zero_buf(req.new_password, sizeof(req.new_password));
+        mmgr_buf_zero(req.password, sizeof(req.password));
+        mmgr_buf_zero(req.new_password, sizeof(req.new_password));
         SshAuthV.out_args.out = out;
         SshAuthV.out_args.cap = cap;
         SshAuthV.partial = EMBED_FALSE;
@@ -724,8 +724,8 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
 #endif
 
     // Wipe both passwords from the stack regardless of the outcome.
-    mmgr_zero_buf(req.password, sizeof(req.password));
-    mmgr_zero_buf(req.new_password, sizeof(req.new_password));
+    mmgr_buf_zero(req.password, sizeof(req.password));
+    mmgr_buf_zero(req.new_password, sizeof(req.new_password));
 
     if (ok)
     {
@@ -840,8 +840,8 @@ void protocore_ssh_auth_handle_info_response(uint8_t *work)
     }
 
     // Wipe the response and the remembered user from memory regardless of outcome.
-    mmgr_zero_buf(resp, sizeof(resp));
-    mmgr_zero_buf(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
+    mmgr_buf_zero(resp, sizeof(resp));
+    mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
 
     if (ok)
@@ -867,7 +867,7 @@ void protocore_ssh_auth_handle_info_response(uint8_t *work)
 // RFC 4252 - message numbers 50 to 79, and the privilege to go higher
 // ---------------------------------------------------------------------------
 
-void protocore_ssh_auth_dispatch(uint8_t *work)
+void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthNs table fixes it
 {
     const uint8_t i = SshAuthV.slot;
     const uint8_t msg_type = SshAuthV.msg_type;
@@ -899,7 +899,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         PhaseMachine.auth_complete(work);
         if (PhaseMachineV.ok)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = 0;
             return;
         }
@@ -907,7 +907,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         PhaseMachine.admits_userauth(work);
         if (!PhaseMachineV.ok)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
@@ -920,7 +920,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         n = SshAuthV.out_args.out_len;
         if (SshAuthV.i32 != 0)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
@@ -940,11 +940,11 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         // SUCCESS or the publickey PK_OK probe does not. Past the threshold, disconnect.
         if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply))
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return; // close the connection
         }
-        protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
         SshAuthV.i32 = 0;
         return;
     }
@@ -963,7 +963,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         PhaseMachine.auth_complete(work);
         if (PhaseMachineV.ok)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = 0;
             return;
         }
@@ -971,7 +971,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         PhaseMachine.admits_userauth(work);
         if (!PhaseMachineV.ok)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
@@ -984,7 +984,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         n = SshAuthV.out_args.out_len;
         if (SshAuthV.i32 != 0)
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
@@ -1000,11 +1000,11 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
 #endif
         if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply))
         {
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
-        protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
         SshAuthV.i32 = 0;
         return;
     }
@@ -1028,11 +1028,11 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
                 SshNetworkV.msg.len = dn;
                 SshNetwork.emit(protocore_ssh_network_span());
             }
-            protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
         }
-        protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.chan.slot = i;
         SshConnectionV.msg_type = msg_type;
         SshConnectionV.chan.payload = payload;
@@ -1052,7 +1052,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work)
         SshNetworkV.msg.len = un;
         SshNetwork.emit(protocore_ssh_network_span());
     }
-    protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
     SshAuthV.i32 = 0;
     return;
 }
@@ -1110,7 +1110,7 @@ void protocore_ssh_auth_passwd_change_reply(const uint8_t *work)
         SshNetworkV.msg.len = n;
         SshNetwork.emit(protocore_ssh_network_span());
     }
-    protocore_plain_guard()->persistent_buf_release(reply.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

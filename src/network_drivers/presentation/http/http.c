@@ -74,7 +74,7 @@ typedef struct
 static HttpOwnCtx s_own;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-ParsMemoriaeInternae(http_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_BORROW));
+PROTOCORE_POOL_STORAGE(http_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_HTTP_BORROW));
 LocusCarcerum(http_span_site, MMGR_MINIMUM_SECURITY(http_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -694,7 +694,8 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
 #endif // PROTOCORE_ENABLE_CSRF
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-static void handle_ws_route(uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method, const HttpRoute *r)
+static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method,
+                            const HttpRoute *r)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Upgrade");
     const char *upgrade_hdr = http_parser_text;
@@ -814,7 +815,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
 }
 #endif // PROTOCORE_ENABLE_AUTH
 
-static embed_bool dispatch_matched_route(uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
+static embed_bool dispatch_matched_route(const uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
                                          const HttpRoute *r, embed_bool *path_matched, char *allow_buf,
                                          size_t allow_cap)
 {
@@ -995,6 +996,34 @@ void protocore_http_match_and_execute(uint8_t *work)
     }
 }
 
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_TLS
+// True when the frame parser of ws closed or failed.
+static embed_bool ws_ended(const WsConn *ws)
+{
+    return ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR;
+}
+
+// Feeds n bytes to the frame parser of ws, and dispatches each frame when it completes. One TLS record can carry
+// several frames. The feed stops when the connection closes or fails. An n of 0 or less feeds nothing.
+static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
+{
+    int k = 0;
+    while (k < n && !ws_ended(ws))
+    {
+        WsV.conn = ws;
+        WsV.byte = bytes[k];
+        Ws.feed_byte(protocore_ws_span());
+        if (ws->parse_state == WS_FRAME_READY)
+        {
+            ws_dispatch_message(ws);
+            WsV.conn = ws;
+            Ws.reset_frame(protocore_ws_span());
+        }
+        k++;
+    }
+}
+#endif
+
 // The poll pump of HTTP, installed as the on_poll of the HTTP ProtoHandler. Thus the worker dispatch loop pumps HTTP
 // through the same seam as every other protocol, with no HTTP special case in the loop. Runs the file/chunk send pumps,
 // the WebSocket and SSE drains, and the keep-alive re-parse. It also dispatches a completed request into the route
@@ -1044,31 +1073,15 @@ void protocore_http_poll_slot(uint8_t *work)
             // wss://: the bytes are ciphertext. Thus decrypt records here, and feed the frame parser. Dispatch each
             // completed frame when it finishes, because one TLS record can carry several WS frames.
             uint8_t tbuf[256];
-            int n;
-            while ((n = protocore_tls_read(i, tbuf, sizeof(tbuf))) > 0)
+            int n = 0;
+            embed_bool more = EMBED_TRUE;
+            while (more)
             {
-                for (int k = 0; k < n; k++)
-                {
-                    WsV.conn = ws;
-                    WsV.byte = tbuf[k];
-                    Ws.feed_byte(protocore_ws_span());
-                    if (ws->parse_state == WS_FRAME_READY)
-                    {
-                        ws_dispatch_message(ws);
-                        WsV.conn = ws;
-                        Ws.reset_frame(protocore_ws_span());
-                    }
-                    else if (ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR)
-                    {
-                        break;
-                    }
-                }
-                if (ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR)
-                {
-                    break;
-                }
+                n = protocore_tls_read(i, tbuf, sizeof(tbuf));
+                ws_feed_bytes(ws, tbuf, n);
+                more = n > 0 && !ws_ended(ws);
             }
-            if (ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR || n < 0)
+            if (ws_ended(ws) || n < 0)
             {
                 ws_dispatch_close(ws);
                 WsV.slot = i;

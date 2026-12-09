@@ -84,6 +84,9 @@ The complete sketch ([`OidcAuth.ino`](OidcAuth.ino)), the same as the file:
 #define PROTOCORE_ENABLE_OIDC 1
 
 #include "protocore.h"
+#include "numeros_scribo/numeros_scribo.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/security/oidc/oidc.h"
 
@@ -110,15 +113,14 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("\nIP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     on_http("/whoami", HTTP_GET, [](uint8_t id, HttpReq *req) {
         // req->authorization holds the FULL Authorization header (ID tokens exceed
         // the normal header value cap). Step past the "Bearer " scheme.
         const char *hdr = req->authorization;
-        if (!hdr || strncasecmp(hdr, "Bearer ", 7) != 0)
+        if (!hdr || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdr), .cap = (7), .other = ("Bearer "), .ci = EMBED_TRUE) < (size_t)(7)) != 0)
         {
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", "{\"error\":\"missing token\"}");
@@ -128,7 +130,7 @@ void setup()
         uint32_t now = 1700000100; // production: read from NTP
 
         OidcV.token = token;
-        OidcV.token_len = strlen(token);
+        OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
         OidcV.key.jwks = JWKS;
         OidcV.expect.iss = ISSUER;
         OidcV.expect.aud = AUDIENCE;
@@ -139,13 +141,13 @@ void setup()
         if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK)
         {
             char b[40];
-            snprintf(b, sizeof(b), "{\"error\":%d}", (int)rc);
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", b);
             return;
         }
         char b[192];
-        snprintf(b, sizeof(b), "{\"sub\":\"%s\",\"email\":\"%s\"}", claims.sub, claims.email);
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", b);
     });
 

@@ -10,9 +10,9 @@
 // it back with Tls13Msg, and read the key out again.
 
 #include "crypto/asymmetric/ed25519/ed25519.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
-#include "memoria_operor/memoria_operor.h"
 
 #include <unity.h>
 

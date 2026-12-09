@@ -20,16 +20,18 @@
  * an AMS route on the PLC back to this device's AMSNetId (below) or the router will
  * reject the connection - see the README.
  *
- * Build flag (platformio.ini):  build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_ADS=1
+ * Build flag (platformio.ini):  build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_ADS=1
  */
 
 #define PROTOCORE_ENABLE_ADS 1
 #define PROTOCORE_ENABLE_TCP_CLIENT 1
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
+#define PROTOCORE_ENABLE_UDP 1
 
 #include "protocore.h" // library entry header (also sets the src/ include root)
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h" // memor.cpy: the four octets of the AMSNetId
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "network_drivers/application/dns/dial/dial.h"
@@ -344,20 +346,16 @@ void setup()
     {
         delay(250);
     }
-    uint32_t ip = protocore_physical_egress_ipv4(); // library egress IP (network byte order), no Arduino WiFi
-    Serial.printf("IP: %u.%u.%u.%u\n", (unsigned)(ip & 0xFF), (unsigned)((ip >> 8) & 0xFF),
-                  (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("IP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     // Build this device's AMSNetId from its IP (add this as a route on the PLC).
-    g_source.net_id[0] = (uint8_t)(ip & 0xFF);
-    g_source.net_id[1] = (uint8_t)((ip >> 8) & 0xFF);
-    g_source.net_id[2] = (uint8_t)((ip >> 16) & 0xFF);
-    g_source.net_id[3] = (uint8_t)((ip >> 24) & 0xFF);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_source.net_id, .src = PhysicalV.ip, .bytes = 4u);
     g_source.net_id[4] = 1;
     g_source.net_id[5] = 1;
     g_source.port = 32905; // arbitrary caller AMS port
-    Serial.printf("This device AMSNetId: %u.%u.%u.%u.1.1  (add as a route on the PLC)\n", (unsigned)(ip & 0xFF),
-                  (unsigned)((ip >> 8) & 0xFF), (unsigned)((ip >> 16) & 0xFF), (unsigned)((ip >> 24) & 0xFF));
+    Serial.printf("This device AMSNetId: %u.%u.%u.%u.1.1  (add as a route on the PLC)\n", g_source.net_id[0],
+                  g_source.net_id[1], g_source.net_id[2], g_source.net_id[3]);
 }
 
 void loop()
