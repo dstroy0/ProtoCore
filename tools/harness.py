@@ -186,174 +186,7 @@ def tool_entry(path, usage, hint, argv=()):
     return Tool(path, usage, hint, argv)
 
 
-GOLDENIZE = "tools/dev_env/goldenize.py"
-
 CONVERT = {
-    "ns": tool_entry(
-        GOLDENIZE,
-        "ns <module.h> [--dry]",
-        "MMGR'S SHAPE, which is where this tree is going: an entry carries its REAL signature and "
-        "returns its result, instead of taking a borrow and leaving the answer in <X>V. The args "
-        "struct WAS the parameter list and the <X>V member an entry assigns WAS the return type, so "
-        "this is a decoding rather than a redesign - it reads a work-taking module back into the "
-        "signatures it always had. Writes the header with the dispatch table PINNED "
-        "(PROTOCORE_NS_LAYOUT asserts every member's offset and the struct's size, so a reordered "
-        "or padded table does not compile), the namespace object beside it as `static const` "
-        "(gcc devirtualises through const and not through extern), and gives the .c its signatures "
-        "back. "
-        "THE BORROW STAYS. `uint8_t *restrict work` is still the first parameter of every entry: "
-        "its size and its offset are each a static_assert, and that pair is what makes an improper "
-        "feature combination fail to compile and a legal one fit. "
-        "--dry prints the diff and writes nothing. Read that diff - it is one module at a time for "
-        "a reason.",
-        ("ns",),
-    ),
-    "scan": tool_entry(
-        GOLDENIZE,
-        "scan <module.h>",
-        "READ src/crypto/hash/sha256/sha256.h AND sha256.c FIRST. They are the target, and reading "
-        "them answers what otherwise looks like a design question: there is NO caller-visible state "
-        "struct (the borrow IS the running state, so two documents are two borrows), EVERY operand "
-        "is an args member rather than a parameter, and the .c splits the borrow into named regions "
-        "at compile-time offsets under one static_assert with ONE pointer per translation unit. Do "
-        "not widen a flat signature, do not add a config struct, and do not pull in a module to "
-        "supply an operand - the caller states it. "
-        "Prints the spec it infers, as JSON, and writes nothing. Check three fields before "
-        'gen: "pool" (the scanner always writes "secure" because it cannot read what a module '
-        "holds - key material takes the secure end, everything else the plaintext one), each "
-        'entry\'s "result" member (two entries whose returns map to the same width share one '
-        'declaration and the wider one is truncated), and "entry" (the flat prefix does not '
-        "always match the module name). A module that is ALREADY golden has no flat declarations "
-        "to read, so scanning it returns an empty spec - rebuild from the converted header "
-        "instead.",
-        ["scan"],
-    ),
-    "gen": tool_entry(
-        GOLDENIZE,
-        "gen <spec.json> [--dry]",
-        "Writes the header, restructures the .c, rewrites the call sites, runs the shape pass and "
-        "clang-format, and generates the suite's Unity runner through the test harness. Edit the "
-        "spec between scan and gen - that is the intended seam. After it lands, state "
-        "PROTOCORE_<MOD>_BORROW in protocore_config.h AND add it to the arena sum: defining it "
-        "without summing it is the defect five converted modules carried.",
-        ["gen"],
-    ),
-    "handle": tool_entry(
-        GOLDENIZE,
-        "handle [module.h ...] [--batch=N] [--skip=N] [--dry]",
-        "extern <X>Ns <X>; becomes a `static const` table with the operands in <X>V. An extern "
-        "table's definition is in another translation unit, so a call through it is INDIRECT and "
-        "the compiler cannot read the pointer: measured on sha256 against the RFC 6234 vectors, the "
-        "extern form keeps one indirect call and one live symbol PER ENTRY at every optimisation "
-        "level, -O2 -flto included, and the static const form emits neither, 316 bytes smaller. "
-        "X.entry(work) does not change; only X.foo_args becomes XV.foo_args. "
-        "USE --batch. A sweep of all 302 is ONE verdict: it either builds or it does not, and four "
-        "thousand errors say nothing about which module caused them. Seven whole-tree attempts ran "
-        "4257, 15507, 943, 406, 98, 563, 3771 - it reached one file and then regressed twice. In "
-        "batches of 20-30 with a build AND THE SUITE between, the failure names its own module. "
-        "RUN THE SUITE, not just the build. The two worst defects both compiled and linked clean: a "
-        "table that initialises DATA members in the same brace as its entries (rfc1951 binds "
-        ".len_base there) lost them to zero-initialisation and segfaulted in ten suites, and a "
-        "CONDITIONAL initializer (network.c guards .dns with #if PROTOCORE_ENABLE_DNS) lost the "
-        "guarded members and left them null. A build-only gate ships both. "
-        "WHAT THE TREE DOES THAT SHA256 DOES NOT: the object is not named after the file "
-        "(protocol.h publishes ConnPool, so the entries are protocore_conn_pool_*); an entry is "
-        "bound to a BARE name (.reset = reset), so a guessed <mod>_<entry> renames nothing and the "
-        "header declares functions no .c defines; a whole table can sit on ONE line; operands are "
-        "written from a macro in the module's own header, from a local alias (HttpClientNs *ns = "
-        "&HttpClient), and through a pointer another module holds (SessionV.workers->pump); a "
-        "module defines its table once per #if arm. "
-        "A NAME IS NOT AUTOMATICALLY FREE: net_addr already publishes protocore_net_addr_to_ip with "
-        "another signature, so that module is REPORTED and skipped rather than renamed behind a "
-        "caller's back. Read the SKIPPED lines. "
-        "TWO CONSEQUENCES THAT ARE NOT BUGS. A test can no longer substitute a module by defining "
-        "its namespace object - the header owns that now - so it defines the ENTRY SYMBOLS AND the "
-        "Vars instead; forgetting the Vars is an undefined reference to <X>V. And &Namespace is a "
-        "different address in every translation unit, so a cross-TU pointer COMPARISON fails where "
-        "calling through the pointer still works.",
-        ("handle",),
-    ),
-    "unnull": tool_entry(
-        GOLDENIZE,
-        "unnull [file.c ...] [--dry]",
-        "Removes the `!work` DISJUNCT from every `if` that tests the borrow for null. A BORROW IS "
-        "NEVER NULL: it comes from the arena, so the branch cannot be taken and the code it guards "
-        "cannot run. "
-        "It removes the disjunct, not the guard: `if (!work || !X.args.out)` becomes "
-        "`if (!X.args.out)`, because an args member is set by the CALLER and genuinely can be null. "
-        "`e->work` and `s->work` are left alone - those name a struct member that happens to be "
-        "called work, are not the borrow, and can be null. "
-        "An `if` whose ONLY condition was the borrow is REPORTED rather than rewritten: removing it "
-        "means deleting the block it guarded, which is a control-flow change to read rather than to "
-        "apply in a sweep. "
-        "Never add one of these back, and never add one to make a test pass - a test asserting a "
-        "null borrow is refused is the stale half of this deletion, so delete the test. "
-        "With no paths it sweeps src/. Dry until you drop --dry.",
-        ["unnull"],
-    ),
-    "align": tool_entry(
-        GOLDENIZE,
-        "align [module.h ...] [--dry]",
-        "States, per region reached through a CAST, that its offset is a multiple of the alignment "
-        "that cast requires. The arena aligns the base up to PROTOCORE_ARENA_MAX_ALIGN, so - in "
-        "arena.c's own words - a borrow is met by aligning its offset alone: the offset is the "
-        "whole claim, it is a compile-time constant, and so it is a static_assert and NEVER a "
-        "runtime branch. "
-        "THE SIZE ASSERT ALREADY IN EACH FILE DOES NOT COVER THIS. It bounds the far end of the "
-        "chain and says nothing about where any region BEGINS, so one odd-sized region inserted "
-        "earlier leaves every later cast misaligned while the total still fits - undefined "
-        "behaviour on a part that traps it, a silent slow path on one that does not, and no "
-        "diagnostic on either. "
-        "A region yielding plain uint8_t* is skipped, and so is a cast to a type whose alignment is "
-        "1, where the assert would read `OFF % 1 == 0`. "
-        "AN ASSERT THAT FAILS IS THE POINT: it is a misalignment that was already there and had no "
-        "diagnostic. Fix it by padding the region ahead of it, never by deleting the assert. "
-        "With no paths it sweeps src/. Dry until you drop --dry, like every writing verb here.",
-        ["align"],
-    ),
-    "shape": tool_entry(
-        GOLDENIZE,
-        "shape <file.c|file.h> ... [--dry]",
-        "The golden's file shape only: the config include above the enable gate, everything else "
-        "below it, so nothing outside the capability compiles. Takes the gate from the spec, not "
-        "from the first #if it sees. "
-        "RUN BARE IT GUESSES THE GATE, and the guess is wrong in a way that compiles. With no spec "
-        "it takes the first `#if PROTOCORE_(ENABLE|NEED|TLS|HAS)_*` in the file, which in "
-        "protocol.h is an observability arm around one struct in the middle - hoisting that put the "
-        "includes and every type declaration under it, and eleven translation units stopped seeing "
-        "ConnState. Read the gate structurally instead (shapeaudit.module_gate: the conditional "
-        "whose #endif has nothing after it but the include guard's), and pass it. "
-        "AND ONLY MOVE INCLUDES. Moving an #include below the gate is invisible to a consumer - the "
-        "header still declares what it declared. Moving a TYPEDEF or a PROTOTYPE is an API change: "
-        "mnt.h and http_date.h had declarations above their gates, six files were reading them with "
-        "the module disabled, and putting them where the golden puts them cost 3362 errors that "
-        "named the types and never the gate. Check what would move before running it on a header.",
-        ["shape"],
-    ),
-    "pimpl": tool_entry(
-        GOLDENIZE,
-        "pimpl <module.h> [--dry]",
-        "For a module that is already a namespace but reaches its state through a "
-        "struct <X>Internal *ctx. Collapses the storage and the internal into one <X>Ctx at a "
-        "compile-time offset in the borrow. Prints the borrow name to state next.",
-        ["pimpl"],
-    ),
-    "funnel": tool_entry(
-        GOLDENIZE,
-        "funnel <module.c> [PROTOCORE_<MOD>_BORROW] [--dry]",
-        "Moves a file-static context into the borrow, for a module converted before the funnel "
-        "existed - it has the names and not the point. A module keeping its state in a file-static "
-        "still passes its tests; it just carries per-module BSS and proves nothing. "
-        "A BORROW IS NEVER NULL: it comes from the arena, so `if (!work)` is a dead branch on every "
-        "call and 350 of them were deleted from src/ in one commit. Never add one back, and never "
-        "add one to make a test pass - a test asserting a null borrow is refused is the stale half "
-        "of that deletion, so delete the test. "
-        "It reports 'no file-static context to funnel' for two shapes it cannot see: a placement "
-        "attribute before the type (`static PSRAM_ATTR XCtx s_x;`) and a pointer bound lazily "
-        "(`static struct X *s_x;`). That message is not proof - sweep for file-scope mutables that "
-        "are neither a span holder nor a nominal <mod>_work[N].",
-        ["funnel"],
-    ),
     "audit": tool_entry(
         "tools/dev_env/shapeaudit.py",
         "audit [families|check|diff|design|selfcheck] [path ...]",
@@ -749,7 +582,6 @@ HOOKS = {
 }
 
 SELFTESTS = {
-    "goldenize": "tools/dev_env/goldenize_test.py",
     "nsconv": "tools/dev_env/nsconv_test.py",
     "nsmap": "tools/dev_env/nsmap_test.py",
     "pimpl": "tools/dev_env/pimpl_test.py",
@@ -787,7 +619,7 @@ def run_py(path, argv):
     """Run one Python tool in-process, as a direct call does.
 
     `python x.py` puts the script's own directory on sys.path and runpy does not. Thus a tool that
-    imports a sibling (uatree -> uaspace, goldenize -> pimpl) fails under run_path without this.
+    imports a sibling (uatree -> uaspace) fails under run_path without this.
     """
     here = os.path.dirname(path)
     saved_argv, saved_path = sys.argv, list(sys.path)
@@ -1123,9 +955,8 @@ DIRS = [
         "tools/dev_env",
         "dev_env/ - the conversion tools and the readers",
         "",
-        "`nsconv.py`, `codemask.py`, `uaspace.py`, `pimpl.py` and `funnel.py` are libraries: "
-        "`goldenize.py` is the entry point for the last two. `gen_x509_fixture.py` is the second "
-        "half of `gen_x509_fixture.sh`.",
+        "`nsconv.py`, `codemask.py`, `uaspace.py`, `pimpl.py` and `funnel.py` are libraries. "
+        "`gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.",
     ),
     ("tools/dev_env/listener_queue", "dev_env/listener_queue/", "", ""),
     ("tools/dev_env/pimpl_bench", "dev_env/pimpl_bench/", "", ""),
