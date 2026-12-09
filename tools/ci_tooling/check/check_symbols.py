@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Enforce the mechanical half of docs/SYMBOLS.md.
 
@@ -44,6 +44,7 @@ import sys
 
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
+from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import src_symbols
 
 ROOT = dr.repo_root(__file__)
@@ -113,6 +114,11 @@ def guard_for(rel):
 # Trees under src/ this law does not govern, repo-relative, matched whole. docs/SYMBOLS.md s4.
 EXCLUDE = ("src/web_assets",)
 
+# This law does not govern three headers at the top of src/. The file protocore.h is the public entry header, and its
+# names are the API. The files mmgr_settings.h and idemip_capabilities.h set the macros of MMgr and idemIP. Thus each
+# takes the names of that project.
+EXCLUDE_FILES = ("src/protocore.h", "src/mmgr_settings.h", "src/idemip_capabilities.h")
+
 
 def sources():
     for base, dirs, files in os.walk(SRC):
@@ -121,7 +127,9 @@ def sources():
         # keys on that message. Thus the walk order must be the same on every filesystem.
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and f"{rel}/{d}" not in EXCLUDE)
         for f in sorted(files):
-            if f.endswith((".h", ".c", ".cpp")):
+            if f.endswith((".h", ".c", ".cpp")) and not (
+                vendored.skipped_by_src_checks(f"{rel}/{f}") or f"{rel}/{f}" in EXCLUDE_FILES
+            ):
                 yield os.path.join(base, f)
 
 
