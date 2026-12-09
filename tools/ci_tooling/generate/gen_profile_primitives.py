@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Writes the primitive defaults of the classic ESP32 profile, in src/ports/board_profiles/esp/esp32_defaults.h.
 
@@ -217,7 +217,9 @@ def uses(decl, names, dirs):
             owner.setdefault(n, set()).add(flag)
     dir_gate = {d["dir"]: d.get("gate") or "" for d in decl.values()}
     found = {f: [] for f in FLAGS}
-    for here, _subdirs, files in os.walk(os.path.join(ROOT, "src")):
+    for here, subdirs, files in os.walk(os.path.join(ROOT, "src")):
+        # A sorted walk gives each filesystem the same order of conditions, and thus the same generated text.
+        subdirs.sort()
         rel_dir = os.path.relpath(here, ROOT).replace(os.sep, "/")
         own = dirs.get(rel_dir)
         module_gate = gate_expr(dir_gate.get(rel_dir, ""))

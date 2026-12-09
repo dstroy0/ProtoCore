@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Write the golden vectors of the ssh inflate_golden suite:
@@ -89,6 +89,13 @@ def render(packets):
 
 
 def main(argv):
+    # OpenSSH links zlib. A Python that links zlib-ng writes other deflate bytes for the same packets, and so the
+    # tracked file would differ between machines.
+    if "zlib-ng" in zlib.ZLIB_RUNTIME_VERSION:
+        raise SystemExit(
+            "gen_ssh_inflate_vectors: this Python links zlib %s. Run it with a Python that links zlib, as OpenSSH "
+            "does." % zlib.ZLIB_RUNTIME_VERSION
+        )
     text = render(PACKETS)
     name = os.path.relpath(OUT, ROOT).replace("\\", "/")
     if "--check" in argv:
