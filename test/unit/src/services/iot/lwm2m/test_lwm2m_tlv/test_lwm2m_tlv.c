@@ -3,15 +3,15 @@
 //
 // Host tests for the OMA LwM2M TLV codec (services/iot/lwm2m/lwm2m_tlv.h).
 //
-// The governing standard is OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5, not an IETF RFC.
-// That section publishes both the Type byte layout (Table 7.4.5.-1) and complete worked payloads with
-// their octets written out in hex. Thus nearly every expectation below is copied from the document.
+// The standard for this codec is OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5, and it is not
+// an IETF RFC. That section publishes the Type byte layout (Table 7.4.5.-1) and complete worked
+// payloads, with their octets in hex. Thus almost each expectation below comes from the document.
 //
-// test_published_device_object_entries and test_published_access_control_payload are the load-bearing
-// pair: the first reproduces entries of the sec 7.4.5.1 "Read /3/0" payload octet for octet, and the
-// second parses the whole 38-octet sec 7.4.5.2 B) "Read /2" payload, including its 16-bit Identifier.
-// Note the document's own sec 7.4.5.1 hex dump drops one octet of the Model Number string, so that
-// entry is taken from Table 7.4.5.1.-1's Length column (0x16, 22 octets) and not from the dump.
+// test_published_device_object_entries and test_published_access_control_payload are the main pair.
+// The first makes entries of the sec 7.4.5.1 "Read /3/0" payload again, octet for octet. The second
+// parses the whole 38-octet sec 7.4.5.2 B) "Read /2" payload, with its 16-bit Identifier.
+// The sec 7.4.5.1 hex dump of the document drops one octet of the Model Number string. Thus that
+// entry comes from the Length column of Table 7.4.5.1.-1 (0x16, 22 octets) and not from the dump.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.h"
@@ -27,7 +27,7 @@ void tearDown(void)
 
 static uint8_t g_buf[512];
 
-// One decoded entry, copied off the handle so a nested parse can rebind the reader cursor.
+// One decoded entry, copied off the handle. Thus a nested parse can bind the reader cursor again.
 typedef struct
 {
     Lwm2mTlvIdType id_type;
@@ -146,7 +146,7 @@ void test_published_device_object_entries(void)
                              g_buf, 5);
 
     // Available Power Sources, a multiple Resource: 0b10 0 00 110 = 0x86, ID 0x06, whose Value is the
-    // two Resource Instances 0b01 0 00 001 = 0x41 carrying 0x01 and 0x05.
+    // two Resource Instances 0b01 0 00 001 = 0x41 that carry 0x01 and 0x05.
     open_sink(sizeof(g_buf));
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x00, 0x01);
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x01, 0x05);
@@ -160,7 +160,7 @@ void test_published_device_object_entries(void)
     TEST_ASSERT_EQUAL_MEMORY("\x86\x06\x41\x00\x01\x41\x01\x05", g_buf, 8);
 
     // Power Source Voltage: 0b10 0 01 000 = 0x88, ID 0x07, Length 0x08, over the two 16-bit Resource
-    // Instances 0b01 0 00 010 = 0x42 carrying 0x0ED8 and 0x1388.
+    // Instances 0b01 0 00 010 = 0x42 that carry 0x0ED8 and 0x1388.
     open_sink(sizeof(g_buf));
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x00, 0x0ED8);
     write_integer(LWM2M_TLV_RESOURCE_INSTANCE, 0x01, 0x1388);
@@ -246,7 +246,7 @@ void test_published_access_control_payload(void)
     TEST_ASSERT_EQUAL_UINT16(0x7F, ri[0].id); // ACL [127]
     TEST_ASSERT_EQUAL_INT64(0x07, as_integer(&ri[0]));
 
-    // Instance 2: the same shape, with an ACL carrying two Resource Instances.
+    // Instance 2: the same shape, with an ACL that carries two Resource Instances.
     TEST_ASSERT_EQUAL_UINT(4u, walk(inst2, sizeof(inst2), r, 8));
     TEST_ASSERT_EQUAL_INT64(0x03, as_integer(&r[0]));
     TEST_ASSERT_EQUAL_INT64(0x00, as_integer(&r[1]));
@@ -297,13 +297,14 @@ void test_length_field_widths(void)
         uint8_t type;
         size_t header; // Type + Identifier + Length field
     } static const CASES[] = {
-        {0, 0xC0, 2},     // 0b11 0 00 000
-        {7, 0xC7, 2},     // 0b11 0 00 111, the widest inline Length
-        {8, 0xC8, 3},     // 0b11 0 01 000, the first 8-bit Length field
-        {255, 0xC8, 3},   // the widest 8-bit Length
-        {256, 0xD0, 4},   // 0b11 0 10 000, the first 16-bit Length field
-        {65535, 0xD0, 4}, // the widest 16-bit Length
-        {65536, 0xD8, 5}, // 0b11 0 11 000, the first 24-bit Length field
+        {0, 0xC0, 2},   // 0b11 0 00 000.
+        {7, 0xC7, 2},   // 0b11 0 00 111, the widest inline Length.
+        {8, 0xC8, 3},   // 0b11 0 01 000, the first 8-bit Length field.
+        {255, 0xC8, 3}, // The widest 8-bit Length.
+
+        {256, 0xD0, 4},   // 0b11 0 10 000, the first 16-bit Length field.
+        {65535, 0xD0, 4}, // The widest 16-bit Length.
+        {65536, 0xD8, 5}, // 0b11 0 11 000, the first 24-bit Length field.
     };
     TEST_ASSERT_EQUAL_HEX8(0x07, LWM2M_TLV_INLINE_LEN_MASK);
     TEST_ASSERT_EQUAL_INT(3, LWM2M_TLV_LENTYPE_SHIFT);
@@ -439,12 +440,12 @@ void test_float_is_binary64_in_network_byte_order(void)
 // truncated payload a peer would parse as a shorter but valid one.
 void test_writer_fails_closed(void)
 {
-    open_sink(4); // room for one 3-octet entry and nothing more
+    open_sink(4); // room for one 3-octet entry only
     write_integer(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, 0x11);
     TEST_ASSERT_TRUE(Lwm2mTlvV.ok);
     write_integer(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x02, 0x22);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
-    // A later write that would have fit is refused too: the cursor stays poisoned.
+    // The writer also refuses a later write that fits: the cursor stays poisoned.
     write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x03, "", 0);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
     Lwm2mTlv.finish(protocore_lwm2m_tlv_span());
@@ -460,16 +461,22 @@ void test_writer_fails_closed(void)
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, finish());
 
-    // A write with a Value length but no Value is refused and not read through.
+    // The writer refuses a write with a Value length but no Value, and does not read through it.
     open_sink(sizeof(g_buf));
     write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, NULL, 4);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
-    // A string write with no string is refused as well.
+    // The writer also refuses a string write with no string.
     write_string(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, NULL);
+    TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
+
+    // The Length field is 24 bits at most. Thus a Value of 0x1000000 octets has no encoding. The writer refuses it
+    // before it reads the Value.
+    open_sink(sizeof(g_buf));
+    write_opaque(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, g_value, 0x1000000u);
     TEST_ASSERT_FALSE(Lwm2mTlvV.ok);
 }
 
-// An entry the source cuts short is refused instead of pointing a Value past the end of the buffer.
+// The reader refuses an entry that the source cuts short. It does not point a Value past the end of the buffer.
 void test_reader_refuses_a_truncated_entry(void)
 {
     static const uint8_t GOOD[6] = {0xC4, 0x0D, 0x51, 0x82, 0x42, 0x8F};

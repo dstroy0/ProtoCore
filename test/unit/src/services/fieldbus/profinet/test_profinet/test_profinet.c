@@ -3,12 +3,14 @@
 //
 // Host tests for the PROFINET DCP frame codec (services/fieldbus/profinet/profinet.h).
 //
-// The load-bearing case is test_dcp_header_layout: a DCP PDU is a FrameID followed by exactly ten
-// header octets - ServiceID, ServiceType, Xid (4), ResponseDelayFactor (2), DCPDataLength (2), all
-// big-endian - and every field's offset is fixed by that. The layout and the constants are those of
-// the Wireshark PROFINET dissector (plugins/profinet/packet-pn-dcp.c) and the rt-labs p-net
-// pf_dcp_header_t struct, both implementations of IEC 61158-6-10. Writing DCPDataLength one field
-// early makes a device read the block data as its own length, which is what this case pins down.
+// The main case is test_dcp_header_layout. A DCP PDU is a FrameID, then exactly ten header octets:
+// ServiceID, ServiceType, Xid (4), ResponseDelayFactor (2), DCPDataLength (2), all big-endian. This
+// fixes the offset of each field.
+//
+// The layout and the constants come from two implementations of
+// IEC 61158-6-10. These are the Wireshark PROFINET dissector (plugins/profinet/packet-pn-dcp.c) and
+// the rt-labs p-net pf_dcp_header_t struct. A DCPDataLength one field early makes a device read the
+// block data as its own length. This case holds the codec against that.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/profinet/profinet.h"
@@ -88,7 +90,7 @@ void test_dcp_header_layout(void)
     TEST_ASSERT_EQUAL_UINT16(0x0008, h.data_length);
 }
 
-// Every header field is carried at its full width. Thus the extremes of each survive the round trip.
+// Each header field has its full width. Thus the extremes of each survive the round trip.
 void test_dcp_header_field_widths(void)
 {
     uint8_t out[16];
@@ -136,7 +138,7 @@ void test_dcp_header_field_widths(void)
 }
 
 // A DCP block is option(1) suboption(1) blockLength(2) then the value, and "if we have an odd
-// number of bytes in this block, add a padding byte". The pad is not counted in blockLength. Thus an
+// number of bytes in this block, add a padding byte". blockLength does not count the pad. Thus an
 // odd-length value makes a block one octet longer than the length field says.
 void test_dcp_block_layout_and_padding(void)
 {
@@ -187,8 +189,8 @@ void test_dcp_block_layout_and_padding(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ALL, out, 4);
 }
 
-// One block after another, with the walker landing on each in turn: the odd-length block's pad has
-// to be stepped over or every later block is misread.
+// One block after another, and the walker stops on each in turn. The walker must step over the pad
+// of the odd-length block. Otherwise it misreads each later block.
 static struct
 {
     int n;
@@ -224,7 +226,7 @@ void test_dcp_walk_steps_over_the_pad(void)
     ProfinetV.dcp_block_args.cap = sizeof(blocks) - off;
     Profinet.dcp_block(profinet_work);
     off += ProfinetV.n;
-    static const uint8_t DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd. Thus this block is padded
+    static const uint8_t DEVID[5] = {0x01, 0x2A, 0x03, 0x04, 0x05}; // odd. Thus this block has a pad
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_ID;
     ProfinetV.dcp_block_args.value = DEVID;
@@ -267,8 +269,35 @@ void test_dcp_walk_steps_over_the_pad(void)
     TEST_ASSERT_EQUAL_HEX8(10, g_walk.first[2]);
 }
 
-// A whole DCP Identify response as a device answers one: the header's DCPDataLength counts exactly
-// the blocks that follow it, and the walk over those blocks consumes them exactly.
+// DCPBlockLength is 16 bits. Thus a value of 65536 octets is a refusal. A block with no value reaches the callback
+// with no value pointer.
+void test_dcp_block_length_bounds_and_an_empty_block_in_a_walk(void)
+{
+    static const uint8_t ONE[1] = {0u};
+    uint8_t out[16];
+    ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
+    ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_ID;
+    ProfinetV.dcp_block_args.value = ONE;
+    ProfinetV.dcp_block_args.value_len = 0x10000u;
+    ProfinetV.dcp_block_args.out = out;
+    ProfinetV.dcp_block_args.cap = sizeof(out);
+    Profinet.dcp_block(profinet_work);
+    TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
+
+    static const uint8_t ALL[4] = {0xFF, 0xFF, 0x00, 0x00};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
+    ProfinetV.dcp_walk_args.blocks = ALL;
+    ProfinetV.dcp_walk_args.len = sizeof(ALL);
+    ProfinetV.dcp_walk_args.cb = collect;
+    ProfinetV.dcp_walk_args.arg = NULL;
+    Profinet.dcp_walk(profinet_work);
+    TEST_ASSERT_TRUE(ProfinetV.ok);
+    TEST_ASSERT_EQUAL_INT(1, g_walk.n);
+    TEST_ASSERT_EQUAL_UINT(0u, g_walk.len[0]);
+}
+
+// A whole DCP Identify response, as a device answers one. The DCPDataLength of the header counts
+// exactly the blocks after it, and the walk over those blocks reads exactly them.
 void test_identify_response_frame(void)
 {
     uint8_t frame[128];
@@ -332,7 +361,7 @@ void test_identify_response_frame(void)
     TEST_ASSERT_EQUAL_UINT(12u, g_walk.len[1]);
 }
 
-// A block whose declared length runs past the end of the data is refused and not read past it.
+// The walk refuses a block whose length runs past the end of the data, and does not read past it.
 void test_dcp_walk_refuses_an_overrun(void)
 {
     static const uint8_t OVERRUN[8] = {0x02, 0x02, 0x00, 0x10, 'a', 'b', 'c', 'd'}; // claims 16, carries 4
@@ -343,7 +372,7 @@ void test_dcp_walk_refuses_an_overrun(void)
     Profinet.dcp_walk(profinet_work);
     TEST_ASSERT_FALSE(ProfinetV.ok);
 
-    // a trailing fragment shorter than a block header is simply the end of the blocks
+    // a last fragment shorter than a block header is simply the end of the blocks
     static const uint8_t TRAILING[10] = {0x02, 0x02, 0x00, 0x04, 'p', 'l', 'c', '1', 0x02, 0x03};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_walk), .val = (uint8_t)(0), .bytes = (sizeof(g_walk)));
     ProfinetV.dcp_walk_args.blocks = TRAILING;

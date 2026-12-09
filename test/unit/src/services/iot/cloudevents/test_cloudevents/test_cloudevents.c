@@ -3,14 +3,17 @@
 //
 // Host tests for the CloudEvents envelope (services/iot/cloudevents/cloudevents.h).
 //
-// The load-bearing case is test_binary_mode_published_request. The HTTP Protocol Binding for
-// CloudEvents v1.0.2 sec 3.1.3 states the rule - "all CloudEvents context attributes, including
-// extensions, MUST be mapped to HTTP headers with the same name as the attribute name but prefixed
-// with `ce-`" - and sec 3.1.4 prints a whole POST that obeys it, headers and all. Feeding that
-// request through the parser and reading the attributes back off it is the only way to show the
-// mapping is the specification's and not this module's, and the `Content-Type` half matters just as
-// much: sec 3.1.1 puts `datacontenttype` there and nowhere else. Thus a reader that looks for a
-// `ce-datacontenttype` header finds nothing on a conforming message.
+// The main case is test_binary_mode_published_request. The HTTP Protocol Binding for CloudEvents
+// v1.0.2 sec 3.1.3 states the rule:
+// "all CloudEvents context attributes, including extensions, MUST be mapped to HTTP headers with the
+// same name as the attribute name but prefixed with `ce-`".
+// Sec 3.1.4 prints a whole POST that obeys it, with all its headers. The case puts that request
+// through the parser and reads the attributes back. Only this shows that the mapping is the
+// specification's and not this module's.
+//
+// The `Content-Type` half is equally important. Sec 3.1.1
+// puts `datacontenttype` there and nowhere else. Thus a reader that looks for a `ce-datacontenttype`
+// header finds nothing on a message that obeys the binding.
 //
 // The structured-mode cases use the attribute values the JSON Event Format v1.0.2 sec 3 examples
 // print (`com.example.someevent`, `/mycontext`, `A234-1234-1234`, `application/json`) and the
@@ -56,10 +59,10 @@ static void feed(const char *raw)
     }
 }
 
-// HTTP Protocol Binding 1.0.2 sec 3.1.4, "Binary Mode Request Example", transcribed. The extension
-// header lines and the Content-Length placeholder of the printed example are replaced by a real
-// Content-Length and a real body, which is what a parser needs to reach a complete request; every
-// `ce-` line and the `Content-Type` are the example's own.
+// HTTP Protocol Binding 1.0.2 sec 3.1.4, "Binary Mode Request Example", transcribed. The case puts a
+// real Content-Length and a real body in place of the extension header lines and the Content-Length
+// placeholder of the printed example. A parser needs them to reach a complete request. Each `ce-`
+// line and the `Content-Type` are the example's own.
 void test_binary_mode_published_request(void)
 {
     static const char REQ[] = "POST /someresource HTTP/1.1\r\n"
@@ -125,9 +128,9 @@ void test_binary_mode_optional_subject(void)
     TEST_ASSERT_NULL(CloudEventsV.attr.datacontenttype); // no Content-Type on this one either
 }
 
-// CloudEvents 1.0.2, "REQUIRED Attributes": `id`, `source` and `type` are required and each "MUST
-// be a non-empty string". A message missing any one of them is not an event. Thus the read reports
-// failure even though the message parsed.
+// CloudEvents 1.0.2, "REQUIRED Attributes": each of `id`, `source` and `type` "MUST be a non-empty
+// string". A message without one of them is not an event. Thus the read reports failure, although
+// the message parsed.
 void test_binary_mode_requires_id_source_and_type(void)
 {
     static const char *const MISSING[] = {
@@ -146,7 +149,7 @@ void test_binary_mode_requires_id_source_and_type(void)
         TEST_ASSERT_FALSE_MESSAGE(CloudEventsV.ok, MISSING[i]);
     }
 
-    // no message at all clears every attribute and not leaving the last read's values behind
+    // no message at all clears each attribute, and the values of the last read do not stay
     CloudEventsV.attr.id = "stale";
     CloudEventsV.msg.req = NULL;
     CloudEvents.read_binary(cloudevents_work);
@@ -184,7 +187,7 @@ void test_structured_mode_media_type(void)
 }
 
 // The core specification's "Event Data" section makes `data` OPTIONAL and says the payload "will be
-// encapsulated within `data`". A JSON value goes in as a value, not as a string.
+// encapsulated within `data`". A JSON value goes in as a value and not as a string.
 void test_structured_mode_json_data(void)
 {
     CloudEventsV.attr.id = "C234-1234-1234";
@@ -200,10 +203,23 @@ void test_structured_mode_json_data(void)
                              "\"datacontenttype\":\"application/json\","
                              "\"data\":{\"appinfoA\":\"abc\",\"appinfoB\":123,\"appinfoC\":true}}",
                              g_out);
+
+    // A stated datacontenttype takes the place of the implied one.
+    CloudEventsV.attr.datacontenttype = "application/geo+json";
+    CloudEventsV.data.json = "{}";
+    CloudEvents.build_structured(cloudevents_work);
+    TEST_ASSERT_TRUE(CloudEventsV.ok);
+    TEST_ASSERT_EQUAL_STRING("{\"specversion\":\"1.0\","
+                             "\"id\":\"C234-1234-1234\","
+                             "\"source\":\"/mycontext\","
+                             "\"type\":\"com.example.someevent\","
+                             "\"datacontenttype\":\"application/geo+json\","
+                             "\"data\":{}}",
+                             g_out);
 }
 
-// A plain string payload is emitted as a JSON string, which is the sec 3.1.1 `data` of the
-// specification's fourth example, "I'm just a string".
+// The build emits a plain string payload as a JSON string. The fourth example of the specification
+// shows this as the sec 3.1.1 `data`, "I'm just a string".
 void test_structured_mode_string_data(void)
 {
     CloudEventsV.attr.id = "D234-1234-1234";
@@ -241,7 +257,7 @@ void test_structured_mode_stated_datacontenttype(void)
 }
 
 // The core specification: `subject` "MUST be a non-empty string" when present. Thus an empty string is
-// the same as absent and the member is omitted and not emitted empty.
+// the same as absent. The build omits the member and does not emit it empty.
 void test_structured_mode_optional_attributes(void)
 {
     CloudEventsV.attr.id = "A234-1234-1234";
@@ -275,8 +291,8 @@ void test_structured_mode_optional_attributes(void)
                                                  .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// A build with a REQUIRED attribute absent or empty reports 0 and writes no object: half an
-// envelope is not a valid CloudEvent and a consumer would reject it anyway.
+// A build with a REQUIRED attribute absent or empty reports 0 and writes no object. Half an envelope
+// is not a valid CloudEvent, and a consumer rejects it.
 void test_structured_mode_refuses_missing_required(void)
 {
     static const char *const ID[] = {NULL, "", "ok"};
@@ -337,8 +353,8 @@ void test_structured_mode_refuses_a_short_buffer(void)
     TEST_ASSERT_FALSE(CloudEventsV.ok);
 }
 
-// RFC 8259 sec 7: the quotation mark, the reverse solidus and the control characters U+0000 through
-// U+001F must be escaped. Thus an attribute carrying one cannot break out of its JSON string. An
+// RFC 8259 sec 7: the build escapes the quotation mark, the reverse solidus and the control characters
+// U+0000 through U+001F. Thus an attribute with one of them cannot break out of its JSON string. An
 // envelope that could would let a producer inject members into its own event.
 void test_attribute_values_are_json_escaped(void)
 {
@@ -354,8 +370,8 @@ void test_attribute_values_are_json_escaped(void)
                              g_out);
 }
 
-// A binary-mode read followed by a structured build must use the read's attributes, which is the
-// gateway shape: take an event off the wire in one mode and re-emit it in the other.
+// A structured build after a binary-mode read must use the attributes of the read. A gateway does
+// this: it takes an event off the wire in one mode and emits it again in the other.
 void test_binary_read_feeds_a_structured_build(void)
 {
     static const char REQ[] = "POST /someresource HTTP/1.1\r\n"

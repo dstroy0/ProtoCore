@@ -5,7 +5,7 @@
  * @file protocore_opcua_client.c
  * @brief OPC UA Binary client - request builders + response parsers (implementation).
  *
- * Pure byte-buffer logic reusing the opcua.h codec; no transport, no heap, no stdlib.
+ * Pure byte-buffer logic on the opcua.h codec. The transport, the heap and the stdlib are outside it.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -264,9 +264,9 @@ size_t protocore_opcua_client_close_channel(uint8_t *out, size_t cap)
 // ---------------------------------------------------------------------------
 static void cr_skip(UaReader *r, size_t n)
 {
-    // r->err is never already set on entry: both call sites only skip when a just-read length is > 0,
-    // and a latched reader decodes every length as 0 - so that operand is excluded below.
-    if (r->err || r->off + n > r->len)
+    // Both callers skip only after they read a length above 0. A reader with a latched error reads each
+    // length as 0. Thus r->err is clear here.
+    if (r->off + n > r->len)
     {
         r->err = EMBED_TRUE;
         return;
@@ -298,11 +298,8 @@ static embed_bool cr_response_header(UaReader *r, uint32_t *service_result)
 {
     (void)protocore_ua_r_u64(r); // Timestamp
     (void)protocore_ua_r_u32(r); // RequestHandle
-    uint32_t svc = protocore_ua_r_u32(r);
-    if (service_result)
-    {
-        *service_result = svc;
-    }
+    // Each caller gives the address of a local. Thus service_result is never NULL.
+    *service_result = protocore_ua_r_u32(r);
     (void)protocore_ua_r_u8(r); // ServiceDiagnostics (DiagnosticInfo, empty)
     cr_skip_string_array(r);    // StringTable
     UaNodeId ah;

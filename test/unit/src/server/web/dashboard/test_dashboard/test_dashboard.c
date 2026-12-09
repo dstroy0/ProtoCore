@@ -693,6 +693,34 @@ void test_a_control_frame_reaches_the_callback(void)
 
 // A base path whose route paths do not fit MAX_PATH_LEN registers no route, and the dashboard stays not started. Then
 // a publish sends nothing.
+// A dashboard with no widget table has no readings. Thus a new subscriber gets the stream and no seed.
+void test_a_stream_without_a_table_sends_no_seed(void)
+{
+    server_reset();
+    DashboardV.begin_args.path = "/panel";
+    DashboardV.begin_args.widgets = NULL;
+    DashboardV.begin_args.count = 0u;
+    Dashboard.begin(protocore_dashboard_span());
+    request("GET /panel/stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("text/event-stream"));
+    TEST_ASSERT_FALSE(sent("data:"));
+    tcp_capture_disable();
+}
+
+#if PROTOCORE_ENABLE_WEBSOCKET
+void dash_ws_message(uint8_t ws_id);
+
+// The socket layer names a connection by its index. An index past the table reaches no callback.
+void test_a_message_from_an_unknown_socket_reaches_no_callback(void)
+{
+    DashboardV.on_control_args.cb = on_control;
+    Dashboard.on_control(protocore_dashboard_span());
+    g_calls = 0;
+    dash_ws_message((uint8_t)MAX_WS_CONNS);
+    TEST_ASSERT_EQUAL_INT(0, g_calls);
+}
+#endif
+
 void test_a_base_path_too_long_registers_nothing(void)
 {
     server_reset();

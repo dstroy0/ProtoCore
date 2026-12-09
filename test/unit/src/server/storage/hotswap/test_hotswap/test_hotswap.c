@@ -14,9 +14,9 @@ static uint32_t test_clock()
     return g_ms;
 }
 
-// Move time the way a service pass does: the source advances, then ONE read stamps Clock.ms, which
-// is what every reader in the library sees. Setting the source alone leaves Clock.ms where it was,
-// so the binding would poll the same instant forever.
+// Move time the way a service pass does. The source advances, then ONE read stamps Clock.ms. Each
+// reader in the library sees Clock.ms. A change of the source alone leaves Clock.ms where it was.
+// The binding then polls the same instant forever.
 static void advance_to(uint32_t now)
 {
     g_ms = now;
@@ -141,6 +141,16 @@ void test_zero_threshold_is_clamped_to_one()
     TEST_ASSERT_EQUAL_UINT8(1, c.fail_threshold);
     mount_it(0);
 
+    HotswapV.core_io_args.c = &c;
+    HotswapV.core_io_args.ok = EMBED_FALSE;
+    Hotswap.core_io(protocore_hotswap_span());
+    TEST_ASSERT_TRUE(HotswapV.ok);
+    TEST_ASSERT_EQUAL_INT((int)STORAGE_STATE_FAULTED, (int)c.state);
+
+    // A core that skips core_init keeps a threshold of 0, and core_io takes it as 1.
+    c.state = STORAGE_STATE_READY;
+    c.fail_threshold = 0;
+    c.fail_run = 0;
     HotswapV.core_io_args.c = &c;
     HotswapV.core_io_args.ok = EMBED_FALSE;
     Hotswap.core_io(protocore_hotswap_span());

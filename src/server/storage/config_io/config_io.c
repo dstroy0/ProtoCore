@@ -6,7 +6,7 @@
  * @brief Schema-driven config export / restore over the config store.
  *
  * Delegates value storage to server/storage/config_store (which has a host in-memory
- * backend). Thus the whole serialize / parse round-trip is host-tested.
+ * backend). Thus the host tests cover the whole serialize / parse round-trip.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -91,7 +91,7 @@ void protocore_config_io_export(const uint8_t *work)
     if (!fields || !ConfigStoreV.ok)
     {
         ConfigIoV.n = 0;
-        return; // host config_store backend's protocore_config_begin always returns true
+        return;
     }
 
     size_t pos = 0;
@@ -126,8 +126,8 @@ void protocore_config_io_export(const uint8_t *work)
     ConfigIoV.n = (int)pos;
 }
 
-// Set one key=val pair against the field table; returns true iff a matching field was found and its
-// setter accepted the value. Extracted so the import loop stays flat (one dispatch, no nested type switch).
+// Set one key=val pair against the field table. Give true only when the table has the key and its setter accepts
+// the value. The import loop calls this once per line. Thus the loop has no nested type switch.
 static embed_bool config_apply_field(const protocore_cfg_field *fields, size_t n, const char *key, const char *val)
 {
     protocore_cfg_type t;
@@ -166,7 +166,7 @@ void protocore_config_io_import(const uint8_t *work)
     if (!text || !fields || !ConfigStoreV.ok)
     {
         ConfigIoV.n = 0;
-        return; // the host config_store backend's protocore_config_begin always returns true
+        return;
     }
 
     int count = 0;

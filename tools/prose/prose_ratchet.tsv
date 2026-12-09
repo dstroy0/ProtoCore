@@ -283,7 +283,6 @@ src/server/clock/time_source/time_source.h	8
 src/server/core/exc_coredump/exc_coredump.c	8
 src/server/core/exc_decoder/exc_decoder.c	1
 src/server/core/exc_decoder/exc_decoder.h	7
-src/server/core/failsafe/failsafe.c	1
 src/server/core/failsafe/failsafe.h	8
 src/server/core/guardrails/guardrails.c	1
 src/server/core/guardrails/guardrails.h	11
@@ -372,11 +371,9 @@ src/server/signaling/link_manager/link_manager.h	6
 src/server/signaling/signaling/signaling.c	5
 src/server/signaling/trace_capture/trace_capture.c	2
 src/server/signaling/trace_capture/trace_capture.h	27
-src/server/storage/config_io/config_io.c	2
 src/server/storage/config_io/config_io.h	5
 src/server/storage/config_store/config_store.c	2
 src/server/storage/config_store/config_store.h	4
-src/server/storage/hotswap/hotswap.c	15
 src/server/storage/hotswap/hotswap.h	22
 src/server/storage/mnt/mnt.c	12
 src/server/storage/mnt/mnt.h	30
@@ -391,7 +388,6 @@ src/server/update/ota_service/ota_service.c	2
 src/server/update/ota_service/ota_service.h	5
 src/server/web/dashboard/dashboard.h	4
 src/server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h	6
-src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.c	8
 src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.h	15
 src/server/web/edge_cache/edge_fetch/edge_fetch.h	9
 src/server/web/edge_cache/edge_mesh/edge_mesh.c	4
@@ -518,7 +514,6 @@ src/services/iot/xmpp/xmpp.h	15
 src/services/machine_tool/atc/atc.h	7
 src/services/machine_tool/dnc/dnc/dnc.c	5
 src/services/machine_tool/dnc/dnc/dnc.h	24
-src/services/machine_tool/dnc/dnc_stream/dnc_stream.c	5
 src/services/machine_tool/dnc/dnc_stream/dnc_stream.h	9
 src/services/machine_tool/fanuc_j519/fanuc_j519.c	7
 src/services/machine_tool/fanuc_j519/fanuc_j519.h	22
@@ -552,7 +547,6 @@ src/services/net/ws_client/ws_client.h	13
 src/services/opcua/models/euromap77/euromap77.h	12
 src/services/opcua/models/robotics/robotics.h	8
 src/services/opcua/models/umati/umati.h	19
-src/services/opcua/opcua_client/opcua_client.c	3
 src/services/opcua/opcua_client/opcua_client.h	6
 src/services/radio/ble_gatt/ble_gatt.h	5
 src/services/radio/cc1101/cc1101.h	7
@@ -1255,7 +1249,6 @@ test/unit/src/network_drivers/transport/udp/test_dns_resolver/test_dns_resolver.
 test/unit/src/server/clock/time_source/test_time_source/test_time_source.c	16
 test/unit/src/server/core/guardrails/test_guardrails/test_guardrails.c	17
 test/unit/src/server/core/sleep_sched/test_sleep_sched/test_sleep_sched.c	22
-test/unit/src/server/core/test_failsafe/test_failsafe.c	20
 test/unit/src/server/core/test_logbuf/test_logbuf.c	25
 test/unit/src/server/core/test_preempt_queue/test_preempt_queue.c	27
 test/unit/src/server/io/http_clock/test_http_clock/test_http_clock.c	16
@@ -1280,9 +1273,7 @@ test/unit/src/server/signaling/test_device_id/test_device_id.c	14
 test/unit/src/server/signaling/test_hw_health/test_hw_health.c	21
 test/unit/src/server/signaling/test_link_manager/test_link_manager.c	19
 test/unit/src/server/signaling/test_signaling/test_signaling.c	28
-test/unit/src/server/storage/config_io/test_config_io/test_config_io.c	22
 test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	23
-test/unit/src/server/storage/hotswap/test_hotswap/test_hotswap.c	3
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
 test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	17
@@ -1310,18 +1301,14 @@ test/unit/src/services/fieldbus/j1939/test_j1939/test_j1939.c	27
 test/unit/src/services/fieldbus/mbplus/test_mbplus/test_mbplus.c	11
 test/unit/src/services/fieldbus/mbus/test_mbus/test_mbus.c	20
 test/unit/src/services/fieldbus/powerlink/test_powerlink/test_powerlink.c	16
-test/unit/src/services/fieldbus/profinet/test_profinet/test_profinet.c	15
-test/unit/src/services/fieldbus/rawl2/test_rawl2/test_rawl2.c	14
 test/unit/src/services/fieldbus/s7comm/test_s7comm/test_s7comm.c	22
 test/unit/src/services/fieldbus/snp/test_snp/test_snp.c	13
 test/unit/src/services/instrumentation/gpib/test_gpib/test_gpib.c	24
 test/unit/src/services/instrumentation/vxi11/test_vxi11/test_vxi11.c	14
 test/unit/src/services/iot/amqp/test_amqp/test_amqp.c	19
-test/unit/src/services/iot/cloudevents/test_cloudevents/test_cloudevents.c	20
 test/unit/src/services/iot/coap/coap/test_coap/test_coap.c	2
 test/unit/src/services/iot/coap/coaps_server/test_coaps_server/test_coaps_server.c	20
 test/unit/src/services/iot/grpcweb/test_grpcweb/test_grpcweb.c	24
-test/unit/src/services/iot/lwm2m/test_lwm2m_tlv/test_lwm2m_tlv.c	20
 test/unit/src/services/iot/nats/test_nats/test_nats.c	23
 test/unit/src/services/iot/senml/test_senml/test_senml.c	18
 test/unit/src/services/iot/sparkplug/test_sparkplug/test_sparkplug.c	16
@@ -1359,7 +1346,6 @@ test/unit/src/services/timing_position/nmea2000/test_nmea2000/test_nmea2000.c	22
 test/unit/src/services/timing_position/ubx/test_ubx/test_ubx.c	19
 test/unit/src/services/transportation/nema_ts2/test_nema_ts2/test_nema_ts2.c	10
 test/unit/src/services/transportation/ntcip/test_ntcip/test_ntcip.c	12
-test/unit/src/services/transportation/wave/test_wave/test_wave.c	18
 test/unit/src/shared/crc/test_crc/test_crc.c	21
 test/unit/src/shared/hex/test_hex/test_hex.c	12
 test/unit/src/shared/http_date/test_http_date/test_http_date.c	16

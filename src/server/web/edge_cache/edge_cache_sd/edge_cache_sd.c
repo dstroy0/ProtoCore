@@ -35,15 +35,15 @@ static uint16_t get_u16(const uint8_t *p)
 // Append a u16 length prefix + the NUL-terminated string @p s. False (no write) on overflow.
 static embed_bool put_str(uint8_t *out, size_t cap, size_t *pos, const char *s)
 {
+    // Each string is a terminated field of an EdgeEntry. The asserts hold each field under the 16-bit prefix. Thus the
+    // cast of sl to uint16_t keeps the value.
+    static_assert(PROTOCORE_EDGE_KEY_MAX <= 0xFFFFu, "the key must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_VARY_MAX <= 0xFFFFu, "the Vary fields must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_CTYPE_MAX <= 0xFFFFu, "the Content-Type must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_ETAG_MAX <= 0xFFFFu, "the ETag must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_LASTMOD_MAX <= 0xFFFFu, "the Last-Modified must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_CENC_MAX <= 0xFFFFu, "the Content-Encoding must fit the 16-bit length prefix");
     size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
-    // Split from the capacity check below so excluding it does not also drop that check - which IS
-    // reachable and tested - out of the branch measurement. sl is cellul.len-capped to `cap`, the
-    // caller's record buffer, which is orders of magnitude below the 16-bit prefix limit in every
-    // build this library is sized for. The check guards the u16 cast if cap ever grows.
-    if (sl > 0xFFFFu)
-    {
-        return EMBED_FALSE;
-    }
     if (*pos + 2 + sl > cap)
     {
         return EMBED_FALSE;
@@ -160,8 +160,8 @@ void protocore_edge_cache_sd_deserialize(const uint8_t *work)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->body, .src = buf + pos, .bytes = bl);
     e->body_len = bl;
-    // The digest is hashed in the caller's entry buffer, not in the borrow: the borrow is nominal
-    // here and a SHA-256 workspace written into it would run off the end of it.
+    // The SHA-256 workspace is the entry buffer of the caller. The borrow here is nominal, and the workspace
+    // does not fit in it.
     EdgeCacheV.key_digest_args.digest_work = entry_buf;
     EdgeCacheV.key_digest_args.canon = e->key;
     EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->key, .cap = sizeof(e->key));
@@ -215,7 +215,7 @@ typedef struct
     size_t scratch_cap;
     uint8_t batch[PROTOCORE_EDGE_SD_PURGE_BATCH][32];
     int count;
-    embed_bool full; // hit the batch cap: another pass is needed
+    embed_bool full; // the batch is at its cap: the purge needs another pass
 } CollectCtx;
 
 static embed_bool collect_cb(const char *key, uint16_t key_len, void *vctx)
@@ -378,8 +378,8 @@ void protocore_edge_cache_sd_purge_all(const uint8_t *work)
         EdgeCacheSdV.count = 0;
         return;
     }
-    // purge_all still verifies each value is an edge serialization before deleting. Thus a shared dbm is safe;
-    // that needs a scratch buffer to read each value into.
+    // purge_all reads each value into a scratch buffer. It deletes the value only when it is an edge serialization.
+    // Thus a shared dbm is safe.
     uint8_t scratch[PROTOCORE_EDGE_SD_VALUE_MAX];
     EdgeCacheSdV.count = purge_matching(db, NULL, scratch, sizeof(scratch));
 }

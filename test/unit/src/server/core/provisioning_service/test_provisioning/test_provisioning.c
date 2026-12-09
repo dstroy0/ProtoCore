@@ -211,6 +211,16 @@ void test_saved_credentials_load_back(void)
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("some-network", ssid);
     TEST_ASSERT_EQUAL_STRING("a secret", psk);
+
+    // A caller that gives no passphrase place still gets the SSID.
+    char ssid_only[33] = {0};
+    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), NULL, 0));
+    TEST_ASSERT_EQUAL_STRING("some-network", ssid_only);
+
+    // A passphrase place of capacity 0 stays as it is.
+    char no_room[4] = "y";
+    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), no_room, 0));
+    TEST_ASSERT_EQUAL_STRING("y", no_room);
 }
 
 // An open access point has no passphrase. Thus a stored SSID on its own is still a usable credential
@@ -378,6 +388,9 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));
 
     q[5] = 0x02; // QDCOUNT 2
+    TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));
+    q[4] = 0x01; // QDCOUNT 257
+    q[5] = 0x01;
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));
 
     const size_t cut_n = dns_query(q, 1u, "abcdefgh.example", EMBED_TRUE);

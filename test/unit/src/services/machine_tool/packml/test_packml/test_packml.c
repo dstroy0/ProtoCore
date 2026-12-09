@@ -272,6 +272,10 @@ void test_service_initializes_stopped(void)
     TEST_ASSERT_EQUAL_UINT32(0u, st.prod_processed);
     TEST_ASSERT_EQUAL_UINT32(0u, st.prod_defective);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, st.mach_speed_actual);
+
+    // A status call with no destination changes nothing.
+    protocore_packml_svc_status(NULL);
+    TEST_ASSERT_EQUAL_INT(PACK_ML_STATE_STOPPED, protocore_packml_svc_state());
 }
 
 // The service follows the same transition table, and reports whether the command was legal.

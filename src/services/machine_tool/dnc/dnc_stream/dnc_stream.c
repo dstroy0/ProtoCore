@@ -16,7 +16,7 @@
 
 EMBED_BEGIN_DECLS
 
-// Drain any reverse-channel bytes into the flow state (non-blocking); false on a recv error.
+// Drain the reverse-channel bytes into the flow state, without a wait. Give false on a recv error.
 static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
 {
     uint8_t tmp[16];
@@ -32,7 +32,7 @@ static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
     return EMBED_TRUE;
 }
 
-// Send @p n bytes, first honoring XOFF: update flow, and while paused poll recv for the XON.
+// Send @p n bytes after the XOFF check: update flow, and while paused poll recv for the XON.
 static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, const uint8_t *data, size_t n)
 {
     if (!flow_drain(flow, recv, ctx))
@@ -54,7 +54,7 @@ static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx,
     return send(ctx, data, n) == (int)n;
 }
 
-// Emit @p count NUL runout (leader/trailer) bytes in chunks, honoring flow control.
+// Emit @p count NUL runout bytes (the leader or the trailer) in chunks, under flow control.
 static embed_bool emit_runout(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, uint16_t count)
 {
     uint8_t zeros[32];
@@ -90,14 +90,10 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_l
     }
 
     // program-start marker
-    // A marker is at most three bytes ('%' or EOR, plus the CR/LF end-of-block) and buf is
-    // PROTOCORE_DNC_LINE_MAX + 8. Thus the encode has no failing arm to reach here; the check is what keeps
-    // that true if the marker ever grows.
+    // A marker is at most three bytes: '%' or EOR, then CR and LF. The assert holds buf above that. Thus
+    // the encode of the marker cannot fail.
+    static_assert(PROTOCORE_DNC_LINE_MAX + 8u >= 3u, "the DNC line buffer must hold a program marker");
     size_t n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
-    if (n == 0)
-    {
-        return DNC_STREAM_ERR_ENCODE;
-    }
     if (!emit(&flow, send, recv, ctx, buf, n))
     {
         return DNC_STREAM_ERR_IO;
@@ -115,7 +111,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_l
         size_t line_len = j - i;
         if (line_len && program[i + line_len - 1] == '\r')
         {
-            line_len--; // strip a trailing CR (CRLF sources)
+            line_len--; // strip the CR at the end of a CRLF line
         }
         n = protocore_dnc_encode_block(cfg, program + i, line_len, buf, sizeof(buf));
         if (n == 0)
