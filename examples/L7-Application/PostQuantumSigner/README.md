@@ -38,17 +38,20 @@ pool, and the release of that cell sets each byte to zero.
 `BODY_BUF_SIZE` is 18432. The parser reads the body from the receive ring of the connection, and the
 ring index uses a mask. Thus `RX_BUF_SIZE` is the next power of two, 32768.
 
-The library holds one ring and one body for each connection. An ESP32 with no PSRAM has room for one such
-connection beside WiFi, and so `MAX_CONNS` is 1. A signature is larger than the send storage of a
-connection. Thus `send_chunked` sends it in pages across the next loops.
+The library holds one ring and one body for each connection, and `MAX_CONNS` is 1. The static RAM of the
+classic ESP32 does not hold them beside WiFi. Thus the sketch builds for an ESP32-S3 with PSRAM. Where the core
+lets `.bss` sit in PSRAM, each pool goes there ([`tools/psram`](../../../tools/psram/README.md)). The
+standard core puts each pool in the internal RAM of the S3, which is larger.
+
+A signature is larger than the send storage of a connection. Thus `send_chunked` sends it in pages across the next loops.
 
 ## Build and run
 
 The flags must reach the library build. Thus pass them as build flags. The Arduino IDE reads them from
-`build_opt.h`:
+`build_opt.h`. In the Arduino IDE, select the board `ESP32S3 Dev Module`, and set PSRAM to `OPI PSRAM`:
 
 ```sh
-pio ci --board=esp32dev --project-option="framework=arduino" \
+pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
   --project-option="build_flags=-DPROTOCORE_ENABLE_PQC_SIG=1 -DPROTOCORE_ENABLE_RNG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1" \
   --lib="." examples/L7-Application/PostQuantumSigner/PostQuantumSigner.ino \
   examples/L7-Application/PostQuantumSigner/pq_signer.c examples/L7-Application/PostQuantumSigner/pq_signer.h

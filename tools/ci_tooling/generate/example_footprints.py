@@ -6,7 +6,7 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
   example_footprints.py matrix
       Print a one-line JSON array of {name, ino, flags, feature, die, board,
       fqbn} for every example .ino, to drive the build matrix. `die`, `board`
-      and `fqbn` name the classic die for each example. `flags` is the first
+      and `fqbn` name the board of the README, or the classic die. `flags` is the first
       `build_flags=...` documented in the example's README (empty if none);
       `feature` is the example's PROTOCORE_ENABLE_* signature (e.g. "TLS+MTLS"), or
       "core/<name>" when it enables nothing.
@@ -18,7 +18,7 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
 
       Each other changed path of the library is code that all examples share. That is `src/`
       (protocore, shared primitives, network drivers, a top-level
-      `services/*.h`), `ports/` and `include/`. For such a path the command gives
+      `services/*.h`, `src/ports/`) and `include/`. For such a path the command gives
       the FULL matrix, the safe default. Empty stdin gives FULL too. Thus a
       workflow_dispatch, a schedule and a first push each rebuild all examples.
 
@@ -53,9 +53,19 @@ EX_ROOT = "examples"
 FLASH_CAP = 1310720
 RAM_CAP = 327680
 
-# Each example builds for the classic die. The second segment of DRAM (src/ports/board_profiles/pool_placement.h) holds the
-# pools of the stack there. The die has a PlatformIO board, an Arduino FQBN and the package of its vendor archives.
+# An example builds for the board of the first `pio ci` command in its README, and for the classic die where the README
+# names no board. Each die has a PlatformIO board and an Arduino FQBN. The FQBN of a board with PSRAM turns PSRAM on.
+# Thus the core defines BOARD_HAS_PSRAM, and src/ports/board_profiles/pool_placement.h reads it.
 DIE_CLASSIC = {"die": "esp32", "board": "esp32dev", "fqbn": "esp32:esp32:esp32"}
+DIES = {
+    "esp32dev": DIE_CLASSIC,
+    "esp32-s3-devkitc-1": {"die": "esp32s3", "board": "esp32-s3-devkitc-1", "fqbn": "esp32:esp32:esp32s3"},
+    "esp32-s3-devkitc1-n8r8": {
+        "die": "esp32s3",
+        "board": "esp32-s3-devkitc1-n8r8",
+        "fqbn": "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=8M",
+    },
+}
 
 
 def read(path):
@@ -71,6 +81,20 @@ def find_flags(readme):
     """The build_flags of the first `pio ci` command that the README shows, or ""."""
     m = re.search(r'build_flags=([^"]*)"', read(readme))
     return m.group(1).strip() if m else ""
+
+
+def find_die(readme):
+    """The die of the board that the first `pio ci` command of the README names, or the classic die where it names none.
+
+    A board that DIES does not hold stops the run with its name. The FQBN of the Arduino job comes from DIES, and a
+    guess would build a board that the README does not name.
+    """
+    m = re.search(r"pio ci\b[^\n]*?--board[= ]([A-Za-z0-9_.-]+)", read(readme))
+    if not m:
+        return DIE_CLASSIC
+    if m.group(1) not in DIES:
+        sys.exit(f"{readme}: board {m.group(1)} has no entry in DIES of {__file__}")
+    return DIES[m.group(1)]
 
 
 def feature_key(flags, name):
@@ -91,14 +115,15 @@ def all_items():
             continue
         d = os.path.dirname(ino)
         name = os.path.relpath(d, EX_ROOT).replace(os.sep, "/")
-        flags = find_flags(os.path.join(d, "README.md"))
+        readme = os.path.join(d, "README.md")
+        flags = find_flags(readme)
         items.append(
             {
                 "name": name,
                 "ino": ino.replace(os.sep, "/"),
                 "flags": flags,
                 "feature": feature_key(flags, os.path.basename(d)),
-                **DIE_CLASSIC,
+                **find_die(readme),
             }
         )
     return items
@@ -131,8 +156,8 @@ def affected_items(items, changed, base=None, head=None):
             continue
         elif f.startswith("src/services/") and f.count("/") >= 3:
             features.add(f.split("/")[2])
-        elif f.startswith(("src/", "ports/", "include/")):
-            # Shared library source gives FULL. CMakeLists.txt takes each file of src/ and ports/.
+        elif f.startswith(("src/", "include/")):
+            # Shared library source gives FULL. CMakeLists.txt takes each file of src/.
             return items
         elif f == "tools/ci_tooling/generate/example_footprints.py" or (
             f.startswith(".github/workflows/") and f.endswith("build.yml")
