@@ -174,6 +174,10 @@ void test_imbalance_is_the_high_water_mark_less_the_low(void)
     // The widest possible spread does not overflow into a small number.
     static const uint32_t extremes[2] = {0u, 0xFFFFFFFFu};
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, imbalance(extremes, 2));
+
+    // The lowest count can come after the first entry.
+    static const uint32_t falling[3] = {9u, 5u, 2u};
+    TEST_ASSERT_EQUAL_UINT32(7u, imbalance(falling, 3));
 }
 
 // A region with no entries, or no table at all, picks entry 0 and reports no imbalance. It does not follow a null

@@ -166,7 +166,7 @@ void protocore_failsafe_check(uint8_t *work)
     FailsafeV.breached = breach_bits;
 }
 
-// append a literal into out[*n], bounded by cap (leaving room for the NUL); truncates safely on overflow.
+// Append a literal into out[*n] below cap, and keep one octet for the NUL. A literal that does not fit stops at cap.
 static void fs_put(char *out, size_t cap, size_t *n, const char *s)
 {
     while (*s && *n + 1 < cap)
@@ -223,9 +223,8 @@ void protocore_failsafe_json(uint8_t *work)
         fs_put(out, cap, &n, "}");
     }
     fs_put(out, cap, &n, "]}");
-    // The n >= cap arm is unreachable: fs_put/fs_put_u32 only ever advance n while n + 1 < cap. Thus n
-    // can never reach cap by the time we get here (cap > 0 was already established above).
-    out[n < cap ? n : cap - 1] = '\0';
+    // fs_put and fs_put_u32 advance n only while n + 1 < cap, and cap is above 0. Thus n is below cap here.
+    out[n] = '\0';
     FailsafeV.n = (int)n;
 }
 

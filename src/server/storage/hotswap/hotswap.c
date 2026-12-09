@@ -69,10 +69,10 @@ void protocore_hotswap_core_init(const uint8_t *work)
     }
     c->state = STORAGE_STATE_ABSENT;
     c->fail_run = 0;
-    // A zero threshold would fault the volume before any failure had been seen.
+    // A zero threshold faults the volume before the first failure.
     c->fail_threshold = fail_threshold ? fail_threshold : 1;
     c->probe_interval_ms = probe_interval_ms;
-    // Back-date the first probe so a mount is attempted immediately and not one interval late.
+    // Set the first probe one interval back. Thus the first mount attempt is now and not one interval late.
     c->last_probe_ms = now - probe_interval_ms;
     c->mounts = 0;
     c->faults = 0;
@@ -87,7 +87,7 @@ void protocore_hotswap_core_io(const uint8_t *work)
     if (!c || c->state != STORAGE_STATE_READY)
     {
         HotswapV.ok = EMBED_FALSE;
-        return; // not mounted: the caller should not have been touching it
+        return; // not mounted: the caller has no use for this volume
     }
     if (ok)
     {
@@ -99,9 +99,8 @@ void protocore_hotswap_core_io(const uint8_t *work)
     {
         c->fail_run++;
     }
-    // Zero is "not initialized yet", which behaves as 1 - the same clamp core_init applies, stated
-    // here as well so a core that arrives zeroed does not fault the volume before any failure has
-    // been seen.
+    // Zero is "not initialized yet", and it acts as 1. core_init applies the same clamp. A core that arrives
+    // zeroed thus does not fault the volume before the first failure.
     const uint8_t threshold = c->fail_threshold ? c->fail_threshold : 1u;
     if (c->fail_run < threshold)
     {
@@ -200,9 +199,9 @@ static_assert(HOTSWAP_OFF_CTX % _Alignof(HotswapCtx) == 0,
 
 static void hs_notify(uint8_t *work, StorageState from, StorageState to)
 {
-    // `from != to` has no false branch to reach: both call sites (poll_at, io) only invoke hs_notify
-    // after protocore_hotswap_core_probe / protocore_hotswap_core_io reported an actual state change.
-    if (HOTSWAP_CTX(work)->event && from != to)
+    // Both callers, poll_at and io, call this only after protocore_hotswap_core_probe or
+    // protocore_hotswap_core_io reports a change of state. Thus from and to always differ here.
+    if (HOTSWAP_CTX(work)->event)
     {
         HOTSWAP_CTX(work)->event(from, to, HOTSWAP_CTX(work)->ctx);
     }
@@ -252,8 +251,8 @@ void protocore_hotswap_poll_at(uint8_t *work)
         return;
     }
 
-    // A volume that faulted is still mounted as far as the driver knows. Drop it before retrying,
-    // so the remount starts from a clean state instead of reusing handles to a card that left.
+    // For the driver, a volume that faulted is still mounted. Drop it before the next attempt. Thus the remount
+    // starts clean, and it does not use the handles of a card that left.
     if (HOTSWAP_CTX(work)->core.state == STORAGE_STATE_FAULTED && HOTSWAP_CTX(work)->unmount)
     {
         HOTSWAP_CTX(work)->unmount(HOTSWAP_CTX(work)->ctx);
@@ -363,8 +362,7 @@ void protocore_hotswap_json(uint8_t *work)
                         .val = (uint32_t)((unsigned)HOTSWAP_CTX(work)->core.faults));
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "}");
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // `n < 0` has no true branch to reach: the format is a fixed literal with no encoding-dependent
-    // conversion and cap == 0 was rejected above. Thus snprintf can only ever report truncation here.
+    // The writer stops at cap. Thus the only failure here is an object that does not fit.
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = cap, .at = sb_out))
     {
         out[0] = '\0';

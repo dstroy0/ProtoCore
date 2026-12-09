@@ -3,15 +3,14 @@
 //
 // Host tests for the IEEE 1609 WAVE codec (services/transportation/wave/wave.h).
 //
-// IEEE 1609.2 and 1609.3 are paid IEEE standards and were not obtainable here. Thus the expectations
-// below are derived from the P-encoding rule the module documents - the count of leading 1 bits in
-// the first octet gives the total length, and the remaining bits are the high bits of the value -
-// with the derivation written beside each vector, plus PROPERTIES the codec must satisfy whatever
-// the spec says.
+// IEEE 1609.2 and 1609.3 are standards for sale, and this project does not have them. Thus the
+// expectations below come from the P-encoded PSID rule of the module. The count of leading 1 bits in
+// the first octet gives the total length. The other bits are the high bits of the value. The
+// derivation is beside each vector. The other cases are PROPERTIES of each correct codec.
 //
-// test_psid_round_trip_over_every_accepted_value is the load-bearing one, and it needs no spec at
-// all: any PSID the encoder accepts must decode back to itself. A frame whose PSID does not survive
-// that is a frame no peer can route, and this is what caught the 28-bit ceiling being unenforced.
+// test_psid_round_trip_over_every_accepted_value is the main case, and it needs no spec at all. Each
+// PSID that the encoder accepts must decode back to itself. No peer can route a frame whose PSID does
+// not survive that. This case holds the encoder to the 28-bit ceiling.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/transportation/wave/wave.h"
@@ -55,8 +54,8 @@ void test_psid_p_encoding_boundaries(void)
     }
 }
 
-// Whatever the encoder accepts, the decoder must return unchanged, consuming exactly what was
-// written. An accepted value that does not survive is a PSID no receiver can recover.
+// The decoder must give back each value that the encoder accepts, unchanged. It must read exactly the
+// octets that the encoder wrote. No receiver can recover an accepted value that does not survive.
 void test_psid_round_trip_over_every_accepted_value(void)
 {
     static const uint32_t PSID[] = {
@@ -105,6 +104,10 @@ void test_psid_encode_bounds(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_wave_encode_psid(0x4000u, out, 2));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_wave_encode_psid(0x200000u, out, 3));
     TEST_ASSERT_EQUAL_UINT(4u, protocore_wave_encode_psid(0x200000u, out, 4));
+
+    // A frame with room for the version octet only has no room for the PSID.
+    uint8_t frame[1];
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_wsmp_build(0x20u, NULL, 0u, frame, sizeof(frame)));
 }
 
 // A WSMP data frame is the version octet, the P-encoded PSID, a one-octet length, then the payload.
@@ -166,15 +169,15 @@ void test_wsmp_parse_checks_the_version(void)
 
     TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
 
-    // the high nibble is a subtype and is not checked. Thus only the low nibble may fail it
+    // the high nibble is a subtype, and the parse does not check it. Thus only the low nibble may fail it
     out[0] = (uint8_t)(0xF0 | WSMP_VERSION);
     TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
     out[0] = (uint8_t)(0xF0 | (WSMP_VERSION + 1));
     TEST_ASSERT_FALSE(protocore_wsmp_parse(out, n, &f));
 }
 
-// A frame cut short anywhere, or one whose declared length runs past the octets present, is refused
-// and not handing a caller a payload pointer into whatever follows the buffer.
+// The parse refuses a frame cut short at any point, and a frame whose length runs past its octets. It
+// does not give the caller a payload pointer past the end of the buffer.
 void test_wsmp_parse_refuses_truncation(void)
 {
     static const uint8_t PL[4] = {1, 2, 3, 4};
@@ -195,7 +198,7 @@ void test_wsmp_parse_refuses_truncation(void)
     TEST_ASSERT_FALSE(protocore_wsmp_parse(out, n, &f));
 }
 
-// The WSM length is one octet. Thus a payload past 255 is refused and not wrapping to a short one.
+// The WSM length is one octet. Thus the build refuses a payload past 255, and does not wrap it to a short one.
 void test_wsmp_payload_length_is_one_octet(void)
 {
     uint8_t payload[256];
@@ -254,8 +257,8 @@ void test_1609dot2_bounds(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_wave_1609dot2_wrap(WAVE_16092_SIGNED, NULL, 3, out, sizeof(out)));
 }
 
-// A 1609.2-wrapped payload carried inside a WSMP frame, which is how a J2735 message actually
-// reaches the radio: the envelope must come back out of the frame byte for byte.
+// A WSMP frame carries a 1609.2-wrapped payload. A J2735 message reaches the radio this way. The
+// envelope must come back out of the frame byte for byte.
 void test_wsmp_carries_a_1609dot2_envelope(void)
 {
     static const uint8_t BSM[4] = {0x01, 0x4B, 0x4B, 0x4B};

@@ -296,6 +296,21 @@ void test_e120_table_7_2_discovery_response_decoding(void)
         TEST_ASSERT_EQUAL_HEX64(0x123456789ABCULL, uid);
     }
 
+    // The preamble is seven octets at most. Thus an eighth 0xFE is in the place of the separator. A buffer of preamble
+    // alone has no separator.
+    static const uint8_t EIGHT[9] = {0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xAA};
+    static const uint8_t PREAMBLE_ONLY[3] = {0xFE, 0xFE, 0xFE};
+    DmxV.rdm_decode_disc_response_args.buf = EIGHT;
+    DmxV.rdm_decode_disc_response_args.len = sizeof(EIGHT);
+    DmxV.rdm_decode_disc_response_args.uid = &uid;
+    Dmx.rdm_decode_disc_response(dmx_work);
+    TEST_ASSERT_FALSE(DmxV.ok);
+    DmxV.rdm_decode_disc_response_args.buf = PREAMBLE_ONLY;
+    DmxV.rdm_decode_disc_response_args.len = sizeof(PREAMBLE_ONLY);
+    DmxV.rdm_decode_disc_response_args.uid = &uid;
+    Dmx.rdm_decode_disc_response(dmx_work);
+    TEST_ASSERT_FALSE(DmxV.ok);
+
     // A single flipped encoded octet breaks the sum. Thus the decoder discards the response.
     for (size_t i = 8u; i < 20u; i++)
     {

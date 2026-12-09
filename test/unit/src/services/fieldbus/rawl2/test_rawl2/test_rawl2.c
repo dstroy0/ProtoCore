@@ -5,10 +5,9 @@
 //
 // Two published tables carry this module. The IEEE Registration Authority's public EtherType
 // listing assigns every ethertype the header names, and test_ethertype_registry checks each one
-// against it. The frame check sequence is CRC-32/ISO-HDLC, whose published check value - the CRC of
-// the ASCII octets "123456789" - is 0xCBF43926 in the CRC catalogue; test_fcs_published_check_value
-// is the load-bearing case, because an FCS that is off by a reflection or an init value is a frame
-// every switch on the segment drops.
+// against it. The frame check sequence is CRC-32/ISO-HDLC. Its published check value is 0xCBF43926 in
+// the CRC catalog. That value is the CRC of the ASCII octets "123456789". test_fcs_published_check_value
+// is the main case. A switch drops each frame whose FCS has a wrong reflection or a wrong init value.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/rawl2/rawl2.h"
@@ -42,8 +41,8 @@ void test_ethertype_registry(void)
     TEST_ASSERT_EQUAL_INT(18, ETH_VLAN_HDR_LEN); // ... + the 4-octet 802.1Q tag
 }
 
-// The Ethernet II header is destination MAC, source MAC, then a big-endian EtherType, and RFC 894
-// fixes 0800h as the type of a frame carrying IPv4.
+// The Ethernet II header is destination MAC, source MAC, then a big-endian EtherType. RFC 894 fixes
+// 0800h as the type of a frame that carries IPv4.
 void test_ethernet_ii_header_layout(void)
 {
     static const uint8_t PAYLOAD[4] = {0xDE, 0xAD, 0xBE, 0xEF};
@@ -78,8 +77,8 @@ void test_ethernet_ii_header_layout(void)
     TEST_ASSERT_EQUAL_PTR(out + ETH_HDR_LEN, f.payload); // the payload points into the frame
 }
 
-// IEEE 802.1Q: the tag is a TPID of 8100h followed by a TCI whose top three bits are the PCP, next
-// bit the DEI and low twelve the VID. The customer EtherType moves four octets later.
+// IEEE 802.1Q: the tag is a TPID of 8100h, then a TCI. The top three bits of the TCI are the PCP, the
+// next bit is the DEI, and the low twelve are the VID. The customer EtherType moves four octets later.
 void test_8021q_tag_layout(void)
 {
     static const uint8_t PAYLOAD[2] = {0xAA, 0xBB};
@@ -261,7 +260,7 @@ void test_fcs_published_check_value(void)
     Rawl2.fcs(rawl2_work);
     TEST_ASSERT_EQUAL_HEX32(0x00000000u, Rawl2V.u32);
 
-    // a single flipped bit anywhere changes the FCS, which is the whole point of carrying one
+    // a single flipped bit at any position changes the FCS: the FCS exists for this
     uint8_t flipped[9];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (flipped), .src = (CHECK), .bytes = (sizeof(CHECK)));
     flipped[4] ^= 0x01;
@@ -322,7 +321,7 @@ void test_parse_refuses_a_short_frame(void)
         Rawl2V.parse_args.len = i;
         Rawl2V.parse_args.out = &f;
         Rawl2.parse(rawl2_work);
-        TEST_ASSERT_FALSE(Rawl2V.ok); // the tag says more is coming
+        TEST_ASSERT_FALSE(Rawl2V.ok); // the tag says that more octets follow
     }
     Rawl2V.parse_args.frame = out;
     Rawl2V.parse_args.len = ETH_VLAN_HDR_LEN;
@@ -342,8 +341,8 @@ void test_parse_refuses_a_short_frame(void)
     TEST_ASSERT_FALSE(Rawl2V.ok);
 }
 
-// A builder given less room than the frame needs writes nothing, and a null address or a nonzero
-// payload length with a null pointer is refused and not dereferenced.
+// A builder with less room than the frame needs writes nothing. The builder refuses a null address,
+// and a nonzero payload length with a null pointer. It does not dereference either.
 void test_build_refuses_bad_arguments(void)
 {
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
@@ -435,6 +434,19 @@ void test_build_refuses_bad_arguments(void)
     Rawl2V.build_vlan_args.payload_len = 4;
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
+    Rawl2.build_vlan(rawl2_work);
+    TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
+    // A tagged frame needs a source address and a place to go.
+    Rawl2V.build_vlan_args.dst = DST;
+    Rawl2V.build_vlan_args.src = NULL;
+    Rawl2V.build_vlan_args.payload = NULL;
+    Rawl2V.build_vlan_args.payload_len = 0;
+    Rawl2V.build_vlan_args.out = out;
+    Rawl2V.build_vlan_args.cap = sizeof(out);
+    Rawl2.build_vlan(rawl2_work);
+    TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
+    Rawl2V.build_vlan_args.src = SRC;
+    Rawl2V.build_vlan_args.out = NULL;
     Rawl2.build_vlan(rawl2_work);
     TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
 }

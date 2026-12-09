@@ -92,18 +92,16 @@ void protocore_diff_serv_udp_dscp(uint8_t *work)
     DiffServV.u8 = DIFFSERV_CTX(work)->udp_dscp;
 }
 
-// Not entries: these take no borrow. Thus they read the span of the module. A null span means that the
-// pool was short. It reports the all-zero DSCP, which RFC 2474 sec 4.1 makes the default PHB.
+// Not entries: these take no borrow. Thus they read the span of the module. The span has a cellblock of its own at
+// the size of one span, and the module takes it once. Thus the span is never null.
 uint8_t protocore_diffserv_default_dscp(void)
 {
-    uint8_t *work = protocore_diffserv_span();
-    return work ? DIFFSERV_CTX(work)->tcp_dscp : 0u;
+    return DIFFSERV_CTX(protocore_diffserv_span())->tcp_dscp;
 }
 
 uint8_t protocore_diffserv_udp_dscp(void)
 {
-    uint8_t *work = protocore_diffserv_span();
-    return work ? DIFFSERV_CTX(work)->udp_dscp : 0u;
+    return DIFFSERV_CTX(protocore_diffserv_span())->udp_dscp;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

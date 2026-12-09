@@ -380,4 +380,21 @@ void test_read_ch0_fails_closed(void)
     Ldc1614.read_ch0(protocore_ldc1614_span());
     TEST_ASSERT_FALSE(Ldc1614V.ok);
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
+
+    // The MSB read succeeds and the LSB read fails.
+    protocore_bus_host_reset();
+    protocore_bus_host_fail_after(1u, 1u);
+    (void)read_ch0();
+    TEST_ASSERT_FALSE(Ldc1614V.ok);
+}
+
+// A context in a zeroed borrow has no address before begin(). The reads then go to the default address.
+void test_a_zeroed_context_reads_at_the_default_address(void)
+{
+    static _Alignas(16) uint8_t zeroed[PROTOCORE_I2C_DEVICE_BORROW];
+    begin_at((uint8_t)PROTOCORE_LDC1614_I2C_ADDR);
+    uint32_t out = 0xFFFFFFFFu;
+    Ldc1614V.read_ch0_args.out = &out;
+    Ldc1614.read_ch0(zeroed);
+    TEST_ASSERT_TRUE(Ldc1614V.ok);
 }

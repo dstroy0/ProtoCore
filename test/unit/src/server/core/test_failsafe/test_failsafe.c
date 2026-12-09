@@ -3,17 +3,18 @@
 //
 // Host tests for the lifeline watchdog (server/core/failsafe.h).
 //
-// No standard governs a software watchdog. Thus every expectation here is either arithmetic derived
-// from the module's own published definition of overdue - "the unsigned delta now - last_feed is
-// correct across a millis() rollover" - with the derivation written beside it, or a property that
-// must hold whatever the implementation: one bit per lifeline, one callback per stuck episode, a
-// feed rearming it. The report is the exception: RFC 8259 sec 3 fixes false/true as bare literals
-// and sec 4 fixes the object form.
+// No standard governs a software watchdog. Thus each expectation here is one of two kinds. The first
+// kind is arithmetic from the module's own definition of overdue, with the derivation beside it. That
+// definition reads "the unsigned delta now - last_feed is correct across a millis() rollover". The
+// second kind is a property of each implementation: one bit per lifeline, one callback per stuck
+// episode, and a feed that arms it again.
 //
-// test_overdue_is_a_wrap_safe_unsigned_delta is the load-bearing case. This predicate is what
-// drives a machine to its safe state, and 49.7 days after boot the millisecond counter wraps: a
-// signed or clamped comparison there reports every lifeline overdue at once, which is a spurious
-// emergency stop on a machine that was running correctly.
+// The report is the exception. RFC 8259 sec 3 fixes false and
+// true as bare literals, and sec 4 fixes the object form.
+//
+// test_overdue_is_a_wrap_safe_unsigned_delta is the main case. This predicate sends a machine to its
+// safe state. The millisecond counter wraps 49.7 days after boot. A signed or clamped comparison then
+// reports each lifeline overdue at once. That is a false emergency stop on a correct machine.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -92,8 +93,8 @@ static void install(protocore_failsafe_cb cb)
 //   last_feed = 0xFFFFFFF6 (2^32 - 10), now = 10
 //   now - last_feed = 10 - (2^32 - 10) = 20  (mod 2^32)
 //
-// so 20 ms have really passed across the wrap. A deadline of 20 is met exactly and 19 is missed;
-// a comparison that treated the operands as signed would see -4294967276 and report neither.
+// Thus 20 ms go by across the wrap. The lifeline meets a deadline of 20 exactly and misses 19. A
+// comparison of the operands as signed values sees -4294967276 and reports neither.
 void test_overdue_is_a_wrap_safe_unsigned_delta(void)
 {
     const uint32_t last = 0xFFFFFFF6u;
@@ -106,8 +107,8 @@ void test_overdue_is_a_wrap_safe_unsigned_delta(void)
     TEST_ASSERT_FALSE(protocore_lifeline_overdue(1000u, 1000u, 0u)); // fed this instant
 }
 
-// A lifeline is armed as if it had just checked in. Thus registering one during boot does not fire
-// the moment the first check runs.
+// The add arms a lifeline as if it checks in at that moment. Thus a lifeline that boot adds does not
+// fire at the first check.
 void test_a_lifeline_starts_fed(void)
 {
     const int id = add("motor", 100u, 1000u);
@@ -116,7 +117,7 @@ void test_a_lifeline_starts_fed(void)
     TEST_ASSERT_EQUAL_HEX32(1u, check(1101u));
 }
 
-// A check-in moves the deadline forward from the moment it happened, not from the previous one.
+// A check-in moves the deadline forward from its own moment. The previous check-in has no effect.
 void test_a_feed_moves_the_deadline(void)
 {
     const int id = add("motor", 100u, 1000u);
@@ -125,7 +126,7 @@ void test_a_feed_moves_the_deadline(void)
     TEST_ASSERT_EQUAL_HEX32(1u, check(1191u));
 }
 
-// The registry is a fixed table. Thus the slot past the last one is refused and not written.
+// The registry is a fixed table. Thus the add refuses the entry past the last one, and writes nothing.
 void test_the_registry_is_bounded(void)
 {
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)
@@ -153,8 +154,8 @@ void test_check_reports_one_bit_per_lifeline(void)
     TEST_ASSERT_EQUAL_HEX32(0u, mask & (1u << 2));
 }
 
-// One stuck episode is one alarm: a lifeline that stays wedged keeps its bit set on every check but
-// does not re-fire the callback. Thus a caller is not driven into its safe state once per tick.
+// One stuck episode is one alarm. A lifeline that stays wedged keeps its bit set on each check, but it
+// does not fire the callback again. Thus the caller goes to its safe state once and not once per tick.
 void test_a_breach_fires_once_per_episode(void)
 {
     install(on_breach);
@@ -183,8 +184,8 @@ void test_a_feed_rearms_the_callback(void)
     TEST_ASSERT_EQUAL_INT(2, g_fires);
 }
 
-// A feed names a lifeline by id, and one that names no armed lifeline is refused and not
-// silently keeping some other subsystem alive.
+// A feed names a lifeline by id. The module refuses a feed that names no armed lifeline. Thus such a
+// feed does not keep a different subsystem alive.
 void test_a_feed_names_an_armed_lifeline(void)
 {
     const int id = add("motor", 100u, 0u);
@@ -194,8 +195,8 @@ void test_a_feed_names_an_armed_lifeline(void)
     TEST_ASSERT_FALSE(feed(id + 1, 10u)); // in range, never armed
 }
 
-// RFC 8259 sec 3: false and true are bare literals, not strings. Every armed lifeline is reported
-// with the age its last check-in gives it and the deadline it was armed with.
+// RFC 8259 sec 3: false and true are bare literals and are not strings. The report shows each armed
+// lifeline with the age from its last check-in and the deadline of its add.
 void test_the_report_is_an_rfc8259_object(void)
 {
     const int motor = add("motor", 100u, 1000u);
@@ -211,7 +212,15 @@ void test_the_report_is_an_rfc8259_object(void)
                           FailsafeV.n);
 }
 
-// An empty registry still reports a well-formed object. Thus a panel parses it and not failing on
+// A lifeline without a name reports an empty name.
+void test_a_lifeline_without_a_name_reports_an_empty_name(void)
+{
+    (void)add(NULL, 100u, 1000u);
+    TEST_ASSERT_EQUAL_STRING("{\"lifelines\":[{\"name\":\"\",\"overdue\":false,\"age_ms\":0,\"deadline_ms\":100}]}",
+                             report(1000u));
+}
+
+// An empty registry still reports a well-formed object. Thus a panel parses it and does not fail on
 // an empty body.
 void test_an_empty_registry_still_reports_an_object(void)
 {
@@ -265,5 +274,5 @@ void test_reset_empties_the_registry_and_drops_the_callback(void)
     TEST_ASSERT_EQUAL_HEX32(0u, check(100000u));
     TEST_ASSERT_EQUAL_INT(0, g_fires);
     TEST_ASSERT_FALSE(feed(id, 0u));
-    TEST_ASSERT_EQUAL_INT(0, add("first again", 100u, 0u)); // the table starts from slot zero
+    TEST_ASSERT_EQUAL_INT(0, add("first again", 100u, 0u)); // the table starts again from entry zero
 }
