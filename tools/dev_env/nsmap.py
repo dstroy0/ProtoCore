@@ -1,12 +1,9 @@
 """Rewrite the flat call sites of an ALREADY-golden module onto its namespace, from a stated map.
 
-goldenize.py converts a module and its call sites in one pass. A module converted in an earlier pass
-leaves call sites behind - in a suite that did not build, in a bench, in another module - and by then
-the flat declarations are gone. Thus goldenize has nothing to scan. This takes the map instead.
-
-goldenize's own rewriter stages into `<entry>_args.<param>`, which only fits a module whose argument
-groups are named after its entries. A module that groups by concern (identity, bind, msg, dgram)
-states the member path per parameter here.
+A call site of a converted module can stay on the flat declarations. A suite, a bench or another
+module can hold such a site, and the flat declarations no longer exist. This takes the map of each
+entry. A module that groups its arguments by concern (identity, bind, msg, dgram) states the member
+path per parameter here.
 
     nsmap.py <map.json> [path ...]        rewrite. Paths default to the map's "files"
     nsmap.py <map.json> --dry [path ...]  print what it would do, and write nothing
@@ -25,18 +22,20 @@ The map:
     }
 
 An entry may also state `"seed": {"member.path": "<literal>"}`, written before the mapped arguments.
-A flat name that carried a constant its longer sibling took as a parameter - count against
-count_sampled - needs it, because the namespace keeps what the previous call left in that member.
+A flat name can carry a constant that its longer sibling takes as a parameter, as count does against
+count_sampled. That name needs a seed, because the namespace keeps the value of the last call in that
+member.
 
-Placement goes through nsconv. Thus it is literal-aware, hoists to the statement and not the line,
-and refuses what it cannot rewrite faithfully and not guessing: a loop condition, a call inside a
-macro that re-evaluates its argument, the right operand of && or ||, and two calls to one namespace
-in one statement. A call whose argument count does not match the map is reported, not rewritten -
-that is the signature having changed shape (an out-parameter that became a result member), which is
-a hand conversion.
+Placement goes through nsconv. Thus it reads literals, and hoists to the statement and not the line.
+It refuses each site that it cannot rewrite exactly. These are a loop condition and a call inside a
+macro that evaluates its argument again. They are also the right operand of && or ||, and two calls
+to one namespace in one statement.
+
+The tool reports a call whose argument count does not match the map, and does not rewrite
+it. The signature of that call has a different shape, for example an out-parameter that is now a
+result member. A person converts it by hand.
 """
 
-import io
 import json
 import os
 import re
@@ -51,8 +50,8 @@ R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 def call_pattern(names):
     """One pattern over the map's keys, capturing the name.
 
-    A key may be a flat function (`protocore_coap_server_reset`) or one already spelled through its
-    namespace but still handed the old argument list (`UdpListener.sendto`) - a rename that stopped
+    A key can be a flat function (`protocore_coap_server_reset`). A key can also be a name through its
+    namespace that still gets the old argument list (`UdpListener.sendto`), a rename that stopped
     half way. The flat form must not match the tail of a member access. Thus it keeps the `.`
     lookbehind; the dotted form is a member access. Thus it cannot.
     """
@@ -73,7 +72,8 @@ def convert(path, spec, dry):
     byname = spec["entries"]
     pat = call_pattern(byname)
 
-    s = io.open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        s = fh.read()
     if not pat.search(s):
         return 0, []
     at, n, skipped = 0, 0, []
@@ -119,8 +119,9 @@ def convert(path, spec, dry):
             skipped.append((s[: m.start()].count("\n") + 1, str(ex)))
             at = m.end()
     if n and not dry:
-        io.open(path, "w", encoding="utf-8", newline="").write(s)
-    # A rewrite restarts the scan. Thus every call already refused is met again on each pass. Report
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(s)
+    # A rewrite restarts the scan. Thus each pass finds every call that it refused before. Report
     # each one once.
     return n, sorted(set(skipped))
 
@@ -131,7 +132,8 @@ def main(argv):
         return 2
     dry = "--dry" in argv
     argv = [a for a in argv if a != "--dry"]
-    spec = json.load(io.open(argv[0], encoding="utf-8"))
+    with open(argv[0], encoding="utf-8") as fh:
+        spec = json.load(fh)
     files = argv[1:] or spec.get("files", [])
     total, left = 0, 0
     for f in files:
