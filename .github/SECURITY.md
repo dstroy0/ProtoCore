@@ -9,10 +9,10 @@ on the latest release before reporting.
 Only the latest released version is supported; earlier versions receive no fixes. This table is kept
 current automatically by the release bump (`.bumpversion.cfg`).
 
-| Version  | Supported          |
-| -------- | ------------------ |
-| 1.0.16   | :white_check_mark: |
-| < 1.0.16 | :x:                |
+| Version | Supported          |
+| ------- | ------------------ |
+| 2.0.0   | :white_check_mark: |
+| < 2.0.0 | :x:                |
 
 ## Reporting a vulnerability
 

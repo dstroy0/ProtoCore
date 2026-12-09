@@ -4,7 +4,7 @@
 
 # ProtoCore (\@dstroy0)
 
-[![Version](https://img.shields.io/badge/version-v1.0.16-blue)](https://github.com/dstroy0/ProtoCore/blob/main/docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v2.0.0-blue)](https://github.com/dstroy0/ProtoCore/blob/main/docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-4c1)](LICENSE)
 [![Documentation](https://img.shields.io/badge/documentation-ProtoCore-22d3ee)](https://dstroy0.github.io/ProtoCore/)
 [![Features](https://img.shields.io/badge/features-browse-6366f1)](https://dstroy0.github.io/ProtoCore/features.html)
