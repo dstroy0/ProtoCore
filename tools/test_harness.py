@@ -214,18 +214,18 @@ class TheCommands(unittest.TestCase):
 
     def test_ci_and_selftest(self):
         ran = []
-        with patched(harness, run_py=lambda path, argv: ran.append((path, argv)) or (1 if "pimpl" in path else 0)):
+        with patched(harness, run_py=lambda path, argv: ran.append((path, argv)) or (1 if "nsmap" in path else 0)):
             self.assertEqual(0, main("ci")[0])
             self.assertEqual(0, main("ci", "list")[0])
             self.assertEqual(
                 (2, "", "unknown self-test: nope (have: %s)\n" % " ".join(harness.SELFTESTS)), main("selftest", "nope")
             )
-            code, out, err = main("selftest", "readclean", "pimpl")
+            code, out, err = main("selftest", "readclean", "nsmap")
             self.assertEqual(
                 (1, "\n=== tools/dev_env/readclean_test.py\nok   readclean\n"),
-                (code, out[: out.index("\n=== tools/dev_env/p")]),
+                (code, out[: out.index("\n=== tools/dev_env/n")]),
             )
-            self.assertTrue(out.endswith("FAIL pimpl\n"))
+            self.assertTrue(out.endswith("FAIL nsmap\n"))
             code = main("selftest")[0]
         ci_py = os.path.join(ROOT, "tools", "ci_tooling", "ci.py")
         self.assertEqual([(ci_py, ["help"]), (ci_py, ["list"])], ran[:2])

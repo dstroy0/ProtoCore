@@ -270,8 +270,6 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `codemask.py`            |   |                                                                                                                          |                 |
 | `codemask_test.py`       |   |                                                                                                                          |                 |
 | `commit.py`              |   | `--amend --dry --no-signoff`                                                                                             | git             |
-| `funnel.py`              |   |                                                                                                                          |                 |
-| `funnel_test.py`         |   |                                                                                                                          |                 |
 | `gen_x509_fixture.py`    | W |                                                                                                                          | openssl         |
 | `gen_x509_fixture.sh`    | W |                                                                                                                          | openssl, python |
 | `move_code.py`           | W | `--anchor-after --anchor-before --append --back-over-comments --dry-run --dst --expect-end --expect-start --range --src` |                 |
@@ -281,8 +279,6 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `nsmap.py`               | W | `--dry`                                                                                                                  |                 |
 | `nsmap_test.py`          | W |                                                                                                                          | python          |
 | `opcua_conform.py`       |   |                                                                                                                          |                 |
-| `pimpl.py`               |   |                                                                                                                          |                 |
-| `pimpl_test.py`          | W |                                                                                                                          |                 |
 | `readclean.py`           | W | `--keep --legend`                                                                                                        |                 |
 | `readclean_test.py`      | W |                                                                                                                          |                 |
 | `shapeaudit.py`          |   | `--quiet`                                                                                                                |                 |
@@ -294,7 +290,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `uatree.py`              |   |                                                                                                                          |                 |
 | `yank_includes.py`       | W | `--conditional --go --orphan`                                                                                            |                 |
 
-`nsconv.py`, `codemask.py`, `uaspace.py`, `pimpl.py` and `funnel.py` are libraries. `gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.
+`nsconv.py`, `codemask.py` and `uaspace.py` are libraries. `gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.
 
 ## dev_env/listener_queue/
 
