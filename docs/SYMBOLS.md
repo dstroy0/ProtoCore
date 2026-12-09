@@ -205,9 +205,9 @@ the generated `.c`.
 task is to wrap a C++ vendor API holds `.cpp`. The extension selects the compiler, and C cannot name the
 vendor type at all. There is one such file:
 
-| File                       | The C++ it wraps                                           |
-| -------------------------- | ---------------------------------------------------------- |
-| `ports/esp/esp_mnt_fs.cpp` | an Arduino `fs::FS`, turned into a `protocore_mnt_backend` |
+| File                           | The C++ it wraps                                           |
+| ------------------------------ | ---------------------------------------------------------- |
+| `src/ports/esp/esp_mnt_fs.cpp` | an Arduino `fs::FS`, turned into a `protocore_mnt_backend` |
 
 It covers what a driver must use, and never what it publishes. `esp_mnt_fs.cpp` gives other code only a
 `protocore_mnt_backend`, a table of C functions. Thus each caller above the board layer is C that talks to C.
@@ -217,7 +217,7 @@ not an instance of this exception. The list is in this document because the next
 a rule with an exception that nobody recorded.
 
 Markdown is the documented exception to `snake_case`. Documents use `UPPER_SNAKE`, also the register
-references of each die under `ports/esp/`.
+references of each die under `src/ports/esp/`.
 
 **Each test environment and suite has no house prefix.** They are `native_<topic>` and `test_<topic>`. A
 prefix prevents collisions in a shared global namespace. A test environment name lives only in

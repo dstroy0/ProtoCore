@@ -195,7 +195,7 @@ entry, and the other items are work.
 
 ### Residue
 
-- [ ] **`include/protocore.h`**: `MwResult` is a type name that is not `protocore_snake_case`. The documentation
+- [ ] **`src/protocore.h`**: `MwResult` is a type name that is not `protocore_snake_case`. The documentation
       example of the middleware uses `Serial.printf`, a vendor idiom in public documentation.
 
 ## Ideas from the discussion thread

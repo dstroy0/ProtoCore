@@ -139,7 +139,7 @@ if staged 'src/*.c' 'src/*.h' | grep -q .; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
     if [ -n "$PYBIN" ]; then
         "$PYBIN" -m tools.ci_tooling.generate.gen_profile_primitives >/dev/null 2>&1 &&
-            git add -- ports/board_profiles/esp/esp32_defaults.h
+            git add -- src/ports/board_profiles/esp/esp32_defaults.h
         "$PYBIN" -m tools.ci_tooling.generate.gen_doxygen_features >/dev/null 2>&1 && git add -- docs/Doxyfile
     fi
 fi

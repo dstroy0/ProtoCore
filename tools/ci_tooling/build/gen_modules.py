@@ -30,6 +30,11 @@ CMAKELISTS_TXT = "CMakeLists.txt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 SRC = os.path.join(ROOT, "src")
+# A check loads this file as a script. The package of the tools is then reachable only from the repo root.
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tools.ci_tooling import vendored  # noqa: E402
 
 INC = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 # The WHOLE condition, not a bare flag. A module can open with a compound one -
@@ -87,6 +92,10 @@ ENTRY = {
     "config/features/feature_en_error.h",
     "config/features/feature_dependency_en.h",
     "derived_sizing.h",
+    # The library entry header, and the settings that MMgr and idemIP read. include/CMakeLists.txt declares them.
+    "protocore.h",
+    "mmgr_settings.h",
+    "idemip_capabilities.h",
 }
 
 
@@ -121,6 +130,8 @@ def discover():
             if not f.endswith(".c"):
                 continue
             c = os.path.join(dirpath, f)
+            if vendored.skipped_by_src_checks(rel(c)):
+                continue
             name = target_name(c)
             h = c[:-2] + ".h"
             mods[name] = {
@@ -142,7 +153,7 @@ def discover():
                 continue
             h = os.path.join(dirpath, f)
             key = rel(h, SRC)
-            if key in owner or key in ENTRY:
+            if key in owner or key in ENTRY or vendored.skipped_by_src_checks(rel(h)):
                 continue
             name = target_name(h[:-2] + ".c")
             mods[name] = {
@@ -364,10 +375,9 @@ def decl_calls(text):
     return calls
 
 
-# Directories that hold no declarations and are expensive or wrong to walk: the build output, the
-# package cache, and MMgr, which is a submodule with its own mmgr_add_module() and its own audit.
-# idemIP is a submodule with its own build description, and it declares no ProtoCore module.
-DECL_SKIP = {".git", ".pio", "build", "node_modules", "__pycache__", "MMgr", "idemIP"}
+# Directories that hold no declarations and are expensive or wrong to walk: the build output and the package
+# cache.
+DECL_SKIP = {".git", ".pio", "build", "node_modules", "__pycache__"}
 
 # A DEPS name no CMakeLists declares with protocore_add_module(): MMgr, which include/CMakeLists.txt
 # builds as the target pc_mmgr. It is a real target, and its headers belong to no ProtoCore module.
@@ -445,10 +455,14 @@ def audit(mods, unowned, strict):
             parts = parts[:-1]
         by_path["/".join(parts)] = (name, m)
 
-    # discover() reads src/ only, so only src/ declarations can be compared against a module found
-    # on disk. A declaration from ports/, include/ or test/ is not "declared but no module" - it is
-    # one this comparison has no opinion about, and the checks below are what cover it.
-    src_decl = {p: d for p, d in decl.items() if d["dir"].startswith("src/") or d["dir"] == "src"}
+    # discover() reads the library modules of src/ only. Thus only their declarations can be compared against a module
+    # found on disk. A declaration from src/ports/, include/ or test/ is outside this comparison, and the checks below
+    # cover it.
+    src_decl = {
+        p: d
+        for p, d in decl.items()
+        if (d["dir"].startswith("src/") or d["dir"] == "src") and not (d["dir"] + "/").startswith(vendored.PORTS)
+    }
     missing_decl = sorted(set(by_path) - set(src_decl))
     extra_decl = sorted(set(src_decl) - set(by_path))
     bad_gate, undeclared, unused = [], [], []

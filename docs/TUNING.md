@@ -178,13 +178,13 @@ block sizes. They also include the PDU and field widths that a specification set
 
 The default sizes above are not one flat set. Think of one flat set, made for the smallest DRAM limit of
 the classic ESP32. It would give a board with much more RAM or flash the same small numbers. Thus
-[`ports/board_profiles/`](../ports/board_profiles/) puts the default values in layers, along three separate
-axes. [`board_profile.h`](../ports/board_profiles/board_profile.h) selects them, and
+[`src/ports/board_profiles/`](../src/ports/board_profiles/) puts the default values in layers, along three separate
+axes. [`board_profile.h`](../src/ports/board_profiles/board_profile.h) selects them, and
 `protocore_config.h` includes it first:
 
 - **Chip**: one file for each ESP-IDF die.
     - `classic_defaults.h` (ESP32) is beside `board_profile.h`. Under
-      [`ports/board_profiles/esp/`](../ports/board_profiles/esp/) are the `s2` / `s3` / `c2` / `c3` / `c5`
+      [`src/ports/board_profiles/esp/`](../src/ports/board_profiles/esp/) are the `s2` / `s3` / `c2` / `c3` / `c5`
       / `c6` / `c61` / `h2` / `p4` `_defaults.h` files. There are also the early targets `s31` / `h4` /
       `h21` (in the ESP-IDF `master` only).
     - `CONFIG_IDF_TARGET_*` selects one by itself. The classic ESP32 and the host builds use the classic

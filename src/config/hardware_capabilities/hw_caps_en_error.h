@@ -40,7 +40,7 @@
 #endif
 
 // DH-2048 modexp. 1 = the vendor supplies an accelerated backend. 0 = the portable software Montgomery backend
-// (ports/portable). Both are constant time in the exponent (see SECURITY.md, timing).
+// (src/ports/portable). Both are constant time in the exponent (see SECURITY.md, timing).
 #ifndef PROTOCORE_HAS_HW_BIGNUM
 #error                                                                                                                 \
     "ProtoCore: this vendor must state PROTOCORE_HAS_HW_BIGNUM (1 = accelerated backend in ports/<port>, 0 = portable constant-time software Montgomery). Choosing software crypto is fine; defaulting into it is not."

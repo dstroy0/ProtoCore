@@ -38,10 +38,8 @@ DEFAULT_ROOTS = tuple(
         "src",
         "test",
         "tools",
-        "ports",
         "examples",
         "cmake",
-        os.path.join("include", "protocore.h"),
         os.path.join("include", "CMakeLists.txt"),
     )
 )

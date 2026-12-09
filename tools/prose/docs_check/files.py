@@ -5,9 +5,42 @@
 # Which files are read, which are walked past, and how a tree is walked.
 #
 
+import importlib.util
 import os
 
+from .repository import REPOSITORY
 from .verbatim import verbatim_root
+
+
+def _load_vendored():
+    """The vendored list of the repository, from tools/ci_tooling/vendored.py, or None where the repository has none.
+
+    A repository can hold the files of a separate project, as ProtoCore holds MMgr, embedded_types and idemIP under
+    src/. That project checks its own prose in its own repository.
+    """
+    path = os.path.join(REPOSITORY, "tools", "ci_tooling", "vendored.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("docs_check_vendored", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+VENDORED = _load_vendored()
+
+
+def _separate_project(path):
+    """True for a file of a separate project inside this repository. A file outside the repository is never one. On
+    Windows, a path on another drive has no relative form, and relpath raises for it."""
+    if VENDORED is None:
+        return False
+    try:
+        rel = os.path.relpath(os.path.abspath(path), REPOSITORY)
+    except ValueError:
+        return False
+    return VENDORED.is_vendored(rel)
+
 
 # Prose lives in pages, in comments, in the research papers and in the build, and the same voice writes all
 # four.
@@ -193,6 +226,14 @@ def walk_markdown(roots, ledger=None):
                 ledger.note(
                     "gate self-test",
                     "carries banned prose to prove the gate flags it",
+                    one.replace("\\", "/"),
+                )
+            continue
+        if _separate_project(one):
+            if ledger is not None:
+                ledger.note(
+                    "separate project",
+                    "a file of a separate project, checked in its own repository",
                     one.replace("\\", "/"),
                 )
             continue

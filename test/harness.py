@@ -61,7 +61,7 @@ a build and a run of the whole matrix. The --debug, --coverage and --report-out 
 reads the build or the Unity output of one env.
 
 A HWCAP NEVER GOES OUT OF AN ENV. An unresolved symbol that a ports/<port>/ arm defines means
-that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the ports/portable half, and do not drop
+that the CAP IS OFF. Turn it on, and build that arm. Do not swap in the src/ports/portable half, and do not drop
 the hal source or the flag. If you do, the env passes, the tests of the hardware arm stop, and nothing reports
 it. A hw arm in src/ MOVES to ports/<port>/, under a guard, and stays in the tree.
 
@@ -394,7 +394,7 @@ HWCAP_REFUSAL = """update of %s refused: this drops a capability arm and puts no
   %s
 
 A capability is two mutually exclusive arms: ports/<port>/ under
-PROTOCORE_HAS_HW_<X>, and ports/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
+PROTOCORE_HAS_HW_<X>, and src/ports/portable/ under !PROTOCORE_HAS_HW_<X>. Both ship, and
 the host drives BOTH. An env with neither arm still links and passes. But the arm that the hardware
 runs then has no test, and nothing reports it.
 
@@ -835,7 +835,7 @@ FORCE_FULL_PREFIX = (
     "tools/",
     ".github/workflows/",
     # The ports, and the test doubles of the host: every native env resolves its platform here.
-    "ports/",
+    "src/ports/",
     "test/core_setup/",
     "test/support/",
     "test/fixtures/",
@@ -1141,19 +1141,13 @@ def _flag_split(flags):
     # The CMake build gives every target these. A define that the env sets itself keeps the env's value.
     named = {define[2:].split("=", 1)[0] for define in defs}
     defs.extend(define for define in CMAKE_GLOBAL_DEFINES if define[2:].split("=", 1)[0] not in named)
-    # -Iinclude is the implicit include_dir of PlatformIO, where protocore.h is. Nothing here is pio. Thus every path
-    # that compiles or scans a TU names it. The last three are MMgr's roots, the same set as
-    # tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES.
+    # src/ holds protocore.h, the MMgr and embedded_types headers, and the idemIP tree at src/src/. The set is the
+    # same as tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES.
     for base in (
         "-Itest/core_setup/hal/host",
         "-Itest/support",
         "-Isrc",
-        "-Iinclude",
-        "-Iinclude/idemIP",
         "-I.",
-        "-Iinclude/MMgr/include",
-        "-Iinclude/MMgr/src",
-        "-Iinclude/embedded_types/include",
     ):
         if base not in incs:
             incs.append(base)
@@ -1162,36 +1156,36 @@ def _flag_split(flags):
 
 # The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them. Thus no env names them.
 MMGR_SOURCES = [
-    "include/MMgr/src/clz/clz.c",
-    "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-    "include/MMgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-    "include/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.c",
-    "include/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.c",
-    "include/MMgr/src/endian/endian.c",
-    "include/MMgr/src/proximus_operor/proximus_operor.c",
-    "include/MMgr/src/verbum_scrutor/verbum_scrutor.c",
-    "include/MMgr/src/memoria_operor/memoria_operor.c",
-    "include/MMgr/src/cellularum_laboro/cellularum_laboro.c",
-    "include/MMgr/src/spatium/spatium.c",
-    "include/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.c",
-    "include/MMgr/src/locus_carcerum/locus_carcerum.c",
-    "include/MMgr/src/memoria_anularis/memoria_anularis.c",
-    "include/MMgr/src/memoria_vector/memoria_vector.c",
-    "include/MMgr/src/memoria_externa/memoria_externa.c",
-    "include/MMgr/src/transformo/transformo.c",
-    "include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c",
-    "include/MMgr/src/memoriam_praetereo/praet_ordo.c",
-    "include/MMgr/src/memoriam_praetereo/praet_descriptor.c",
-    "include/MMgr/src/fractio/fractio.c",
-    "include/MMgr/src/verba_scribo/verba_scribo.c",
-    "include/MMgr/src/verba_scribo/verba_linea.c",
-    "include/MMgr/src/numeros_scribo/numeros_scribo.c",
+    "src/clz/clz.c",
+    "src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+    "src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+    "src/ascii_persona_bitorum/ascii_persona_bitorum.c",
+    "src/bitorum_introitus_exitus/bitorum_introitus_exitus.c",
+    "src/endian/endian.c",
+    "src/proximus_operor/proximus_operor.c",
+    "src/verbum_scrutor/verbum_scrutor.c",
+    "src/memoria_operor/memoria_operor.c",
+    "src/cellularum_laboro/cellularum_laboro.c",
+    "src/spatium/spatium.c",
+    "src/octetus_introitus_exitus/octetus_introitus_exitus.c",
+    "src/locus_carcerum/locus_carcerum.c",
+    "src/memoria_anularis/memoria_anularis.c",
+    "src/memoria_vector/memoria_vector.c",
+    "src/memoria_externa/memoria_externa.c",
+    "src/transformo/transformo.c",
+    "src/memoriam_praetereo/memoriam_praetereo.c",
+    "src/memoriam_praetereo/praet_ordo.c",
+    "src/memoriam_praetereo/praet_descriptor.c",
+    "src/fractio/fractio.c",
+    "src/verba_scribo/verba_scribo.c",
+    "src/verba_scribo/verba_linea.c",
+    "src/numeros_scribo/numeros_scribo.c",
 ]
 
 # The host hooks of the turnstiles, which include/CMakeLists.txt builds as pc_mmgr_host_hooks. Every
 # env links them beside MMgr. On Windows the hooks call into the synchronization library.
-MMGR_HOST_HOOKS = "include/MMgr/test/support/host_wait.c"
-MMGR_HOST_HOOKS_INCLUDE = "-Iinclude/MMgr/test/support"
+MMGR_HOST_HOOKS = "test/core_setup/mmgr_host/host_wait.c"
+MMGR_HOST_HOOKS_INCLUDE = "-Itest/core_setup/mmgr_host"
 MMGR_HOST_LIBS = ["-lm", "-lsynchronization"] if os.name == "nt" else ["-lm"]
 # On a MinGW target, a reference to a weak name keeps the offset of the weak default in its section.
 # One section for each function and object puts every weak default at offset 0, as the CMake build does.
@@ -1202,17 +1196,17 @@ def idemip_sources():
     """The sources of idemIP, from include/CMakeLists.txt, which lists them for pc_idemip.
 
     The direct compile reads the same list, and thus builds the same idemIP as the CMake build. The
-    capabilities come from include/idemip_capabilities.h, on the include path of each build.
+    capabilities come from src/idemip_capabilities.h, on the include path of each build.
     """
     with open(os.path.join(ROOT, "include", "CMakeLists.txt"), encoding="utf-8") as f:
-        return ["include/idemIP/src/" + s for s in re.findall(r'"\$\{_pc_idemip_src\}/([^"]+\.c)"', f.read())]
+        return ["src/src/" + s for s in re.findall(r'"\$\{_pc_idemip_src\}/([^"]+\.c)"', f.read())]
 
 
 def _resolve_src(globs):
     """Expand an env's build_src_filter '+<glob>' entries into repo-relative .c paths.
 
     The step reads an entry under src/ first, and then from the repo root, because ports/ is a root directory.
-    Thus the backends that an env names there ("ports/portable/portable_bignum.c") resolve only from the
+    Thus the backends that an env names there ("src/ports/portable/portable_bignum.c") resolve only from the
     root. The step reports an entry that matches neither, and does not drop it.
 
     The result has each path one time, for any count of entries that reach it. An env that extends a stack base gets the

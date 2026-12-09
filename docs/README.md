@@ -56,7 +56,7 @@ Each OSI layer has its own directory under `src/network_drivers/`:
 <summary><b>View Directory and OSI Layer Layout</b></summary>
 
 ```
-L7  include/protocore.h  src/protocore/protocore.c  Public API, dispatch, send_text()
+L7  src/protocore.h  src/protocore/protocore.c  Public API, dispatch, send_text()
 L6  src/network_drivers/presentation/
         presentation.c/.h                         Drains ring buffer → parser
         http/http_parser/http_parser.c/.h         RFC 7230 byte-stream state machine
@@ -2059,7 +2059,7 @@ The compile time configuration gives each byte of memory that the library uses:
 makes no heap allocation.
 
 After `proto_begin()`, only one allocation can occur. It is inside the construction of the Arduino
-`fs::File`, in the mount backend that `serve_file()` uses (`ports/esp/esp_mnt_fs.cpp`). That
+`fs::File`, in the mount backend that `serve_file()` uses (`src/ports/esp/esp_mnt_fs.cpp`). That
 is a detail of the Arduino FS implementation, and the library does not control it.
 
 Each pool above is a fixed BSS array, with a size from the compile time constants. Thus the configuration

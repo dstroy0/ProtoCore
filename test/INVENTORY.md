@@ -91,7 +91,7 @@ print the `esptool` flash command.
 | P4     | `cryptobench`, `linktest`, `tls`                                                         |
 
 `hal_verify/verify_regmaps.sh` compiles a `static_assert` harness per die against
-`ports/esp/esp_crypto_hal.h`.
+`src/ports/esp/esp_crypto_hal.h`.
 
 ## Side channel - `reverse_engineering/`
 

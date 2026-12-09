@@ -281,10 +281,10 @@ The examples for each feature are under [`examples/`](examples/).
 
 - **Supported today**: ESP32, 13 variant profiles (classic, S2, S3, S31, C2, C3, C5, C6, C61,
   H2, H21, H4, P4). Each profile has its own flash and PSRAM default values in
-  [`ports/board_profiles/esp/`](ports/board_profiles/esp/).
+  [`src/ports/board_profiles/esp/`](src/ports/board_profiles/esp/).
 - **Host machines**: the same core builds and runs on a host machine. The host test suite runs it there.
   embedded_types gives the scheduler the arm of a host. On Linux,
-  [`ports/host/tap_link.c`](ports/host/tap_link.c) is the network driver. Each frame of
+  [`src/ports/host/tap_link.c`](src/ports/host/tap_link.c) is the network driver. Each frame of
   one TAP device goes to the stack, and each frame of the stack goes to the device. The program `host_tap_echo` serves
   Echo (RFC 862) on it.
 - **Frameworks**: Arduino Core (2.x and 3.x), PlatformIO, ESP-IDF (as an Arduino component of ESP-IDF)

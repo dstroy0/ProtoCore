@@ -99,11 +99,11 @@ TREE = {
     "src/orphan/dead.h": "int dead;\n",
     "src/orphan/notes.txt": "not a source\n",
     "src/web_assets/skip.h": "int skip;\n",
-    "include/protocore.h": '#include "crypto/aes/aes.h"\n#include "server/clock/clock.h"\n',
-    "include/notes.txt": "not a source\n",
-    "ports/board/board.h": "int board;\n",
-    "ports/board/board.c": "int board_c;\n",
-    "ports/__pycache__/x.h": "int cache;\n",
+    "src/protocore.h": '#include "crypto/aes/aes.h"\n#include "server/clock/clock.h"\n',
+    "src/ports/board/board.h": "int board;\n",
+    "src/ports/board/board.c": "int board_c;\n",
+    "src/ports/__pycache__/x.h": "int cache;\n",
+    "src/src/ip/ip.h": "int vendored;\n",
 }
 BROKEN = lines("#ifndef PROTOCORE_BAD_H", "#else", "#endif", "#endif", "#elif Z", "#if A // open")
 
@@ -121,8 +121,7 @@ class InATree(unittest.TestCase):
                 cl,
                 ROOT=root,
                 SRC=root / "src",
-                ENTRY=root / "include",
-                PORTS=root / "ports",
+                PORTS=root / "src" / "ports",
                 BASELINE=self.baseline,
                 ORPHAN_ALLOW={"allowed/ok.h": "a reason"},
             )
@@ -218,7 +217,6 @@ class TheProgram(InATree):
 
     def test_a_clean_tree(self):
         shutil.rmtree(os.path.join(self.where, "src"))
-        shutil.rmtree(os.path.join(self.where, "include"))
         put(os.path.join(self.where, "src/shared/a/a.h"), "int a;\n")
         put(os.path.join(self.where, "src/crypto/b/b.c"), '#include "shared/a/a.h"\n')
         with patched(cl, ORPHAN_ALLOW={}):

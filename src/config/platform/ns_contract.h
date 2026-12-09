@@ -8,7 +8,7 @@
  * @brief What a namespace IS: the storage of its table, the pins of its dispatch positions, and the form of a call with
  *        several operands.
  *
- * The shape comes from MMgr (include/MMgr/src/mmgr_compiler_directives.h), and this tree moves to that shape. The three
+ * The shape comes from MMgr (src/mmgr_compiler_directives.h), and this tree moves to that shape. The three
  * pieces are the whole contract:
  *
  * - PROTOCORE_NS: the table is `static const`. Thus a call through it can inline.

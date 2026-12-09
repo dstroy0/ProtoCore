@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the SHA accelerator's host arm (ports/host/host_sha_hal.h).
+// Host tests for the SHA accelerator's host arm (src/ports/host/host_sha_hal.h).
 //
 // This arm stands in for a peripheral. Thus the only thing worth asserting is that it answers with the
 // bytes the peripheral would: the FIPS 180-4 one-block digests. Padding and block buffering belong to

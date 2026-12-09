@@ -6,7 +6,7 @@
 This guide shows how to move each large static ProtoCore pool into the external **PSRAM**, step by step. The
 PSRAM is much larger than the small internal RAM of the ESP32. It uses **no heap at all**.
 
-`PROTOCORE_POOLS_IN_PSRAM` puts each pool in PSRAM. `ports/board_profiles/pool_placement.h` sets it to 1 where
+`PROTOCORE_POOLS_IN_PSRAM` puts each pool in PSRAM. `src/ports/board_profiles/pool_placement.h` sets it to 1 where
 three facts hold. The die has PSRAM support. The core lets `.bss` sit in external memory. The board states that
 it has PSRAM. Each flag below follows it, and a flag that you set takes its place for that one pool:
 

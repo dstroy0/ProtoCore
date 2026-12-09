@@ -4810,7 +4810,7 @@
         "-DPROTOCORE_DMA_CHANNELS=2"
       ],
       "src": [
-        "+<include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c>",
+        "+<src/memoriam_praetereo/memoriam_praetereo.c>",
         "+<server/core/preempt_queue/preempt_queue.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",

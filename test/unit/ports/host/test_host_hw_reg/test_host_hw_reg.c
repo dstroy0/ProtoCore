@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the modelled register bus (ports/host/host_hw_reg.h).
+// Host tests for the modelled register bus (src/ports/host/host_hw_reg.h).
 //
 // A register driver is written against a width and a byte order it never states, and gets both from
 // whatever the part happens to do. That assumption is invisible until the part changes, which is why

@@ -183,14 +183,9 @@ class EachCommandDispatches(unittest.TestCase):
 
 
 class TheFileLists(unittest.TestCase):
-    def test_submodules_and_sources(self):
+    def test_sources(self):
         where = fresh("files")
         with patched(ci, ROOT=where):
-            self.assertEqual(set(), ci.submodule_dirs())
-            put(os.path.join(where, ".gitmodules"), '[submodule "a"]\n\tpath = include/sub\n  path=lib/two\n')
-            self.assertEqual(
-                {os.path.normpath(os.path.join(where, p)) for p in ("include/sub", "lib/two")}, ci.submodule_dirs()
-            )
             for rel in (
                 "a.c",
                 "src/b.h",
@@ -200,7 +195,8 @@ class TheFileLists(unittest.TestCase):
                 "notes.txt",
                 ".hidden/e.c",
                 "managed_components/f.c",
-                "include/sub/g.c",
+                "src/src/g.c",
+                "src/mmgr.h",
                 "include/own.h",
             ):
                 put(os.path.join(where, rel))

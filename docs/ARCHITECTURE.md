@@ -286,7 +286,7 @@ copy, and it does not decide where the bytes live. For memory, the owner is MMgr
 the plaintext pool or the secure pool, and the request is a call.
 
 ```
-include/MMgr/src/
+src/
   locus_carcerum/                 the double-ended allocator under both guards; reclaiming a maximum-security cell wipes
   spatium/                        mmgr_span / mmgr_cspan - a byte region that carries its own bound
   octetus_introitus_exitus/       the byte verbs: append into a span, take out of a cspan
@@ -475,7 +475,7 @@ matrix. So we must design each interface once, correctly, before the work starts
 silicon:**
 
 ```
-ports/board_profiles/
+src/ports/board_profiles/
   board_profile.h            # common: derives (vendor, die, sizes) from build macros
   derived_sizing.h           # common (vendor-agnostic)
   esp/ { s3_defaults.h, p4_defaults.h, c6_defaults.h, ... }   # move existing here

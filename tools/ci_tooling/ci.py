@@ -31,6 +31,8 @@ import shutil
 import subprocess
 import sys
 
+from tools.ci_tooling import vendored
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 # The generators the Feature Tables workflow runs, in its order: later ones read what earlier ones
@@ -276,37 +278,21 @@ def cmd_sonar(a):
     return dispatch(SONAR, [a.sub], a.rest)
 
 
-def submodule_dirs():
-    """Absolute paths of every submodule, from .gitmodules.
-
-    A submodule is a separate repository with its own format config and its own CI. A format from
-    here cannot become a commit there. It only shows as a dirty submodule in this repo. Thus the
-    formatters of the tree stay out of it.
-    """
-    gm = os.path.join(ROOT, ".gitmodules")
-    if not os.path.exists(gm):
-        return set()
-    with open(gm, encoding="utf-8") as fh:
-        text = fh.read()
-    return {os.path.normpath(os.path.join(ROOT, p)) for p in re.findall(r"^[ \t]*path[ \t]*=[ \t]*(\S.*)$", text, re.M)}
-
-
 def source_files():
-    """The tree's own C sources: what the Format Code workflow's find selects."""
-    skip = submodule_dirs()
+    """The tree's own C sources: what the Format Code workflow's find selects.
+
+    MMgr, embedded_types and idemIP have their own format config. Thus the formatters of the tree skip their files.
+    """
     out = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [
-            d
-            for d in dirnames
-            if not d.startswith(".")
-            and d != "managed_components"
-            and os.path.normpath(os.path.join(dirpath, d)) not in skip
-        ]
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "managed_components"]
         for fn in filenames:
             if fn == "build_opt.h" or not fn.endswith((".c", ".cpp", ".h", ".ino")):
                 continue
-            out.append(os.path.join(dirpath, fn))
+            path = os.path.join(dirpath, fn)
+            if vendored.is_vendored(os.path.relpath(path, ROOT)):
+                continue
+            out.append(path)
     return out
 
 

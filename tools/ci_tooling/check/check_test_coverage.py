@@ -28,6 +28,7 @@ import os
 import re
 import sys
 
+from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import baseline
 from tools.ci_tooling.lib import doc_region as dr
 
@@ -46,7 +47,7 @@ def translation_units():
         if any(rel.startswith(e.rstrip("/")) for e in EXEMPT):
             continue
         for f in filenames:
-            if f.endswith(EXTS):
+            if f.endswith(EXTS) and not vendored.skipped_by_src_checks(rel + "/" + f):
                 out.append(rel + "/" + f)
     return sorted(out)
 

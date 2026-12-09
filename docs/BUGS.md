@@ -546,7 +546,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
       discards the seal result.
     - `services/system/esp/esp.c:78,113` do the same.
 
-    The AEAD backends make it worse: `ports/portable/portable_aes128gcm.c:209-213`
+    The AEAD backends make it worse: `src/ports/portable/portable_aes128gcm.c:209-213`
     writes through `storage` in each case. Thus a NULL arrives as a store, and not as a check.
 
 - **Root cause:** `mmgr/secure.h:99-105` states the contract. A request that does not fit returns
@@ -1579,7 +1579,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 - **Status:** FIXED. One definition in `buffer_sizing.h` is the sum of each `PROTOCORE_PLAINTEXT_WORK_*` term, and no board profile sets it. Before the fix: a comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
 - **Symptom:** the arena size is an `#ifndef` default in `protocore_config.h:6469` (8192). It is also a
-  default in all eleven `ports/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
+  default in all eleven `src/ports/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
   c2/c61/h2/h21/s2 8192, c3/c5/c6/h4 10240, s3/s31 12288 and p4 16384.
 - **Root cause:** the scale axis is wrong. The features in the build set the requirement, and not the
   chip that runs them. A C2 with SSH and WebSocket takes exactly the same borrow as a P4 with SSH and
@@ -1660,7 +1660,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   environment builds each file under `src/`. With no flags, each `PROTOCORE_ENABLE_*` takes its
   default. Thus SSH is on, and `ssh_conn.c` / `ssh_dh.c` / `ssh_packet.c` compile for real.
 - **Why the link fails:** the AEAD and bignum backend code that they call lives under
-  `ports/portable`. That is outside `src/`, and thus in the default filter of no
+  `src/ports/portable`. That is outside `src/`, and thus in the default filter of no
   environment. This is in the same class as the `native_quic_server` entry below: an environment whose
   source set does not hold all that its sources call.
 - **Scope:** 25 of the 328 environments carry `"src": []` (`native_application`, `native_auth`,
@@ -2002,7 +2002,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   environments cannot see any of it. The search found these:
     - `namespace fs { class FS; }` and `fs::FS &` parameters in `server/core/exc_decoder.h` /
       `server/core/exc_coredump.c`;
-    - `namespace fs` and `fs::FS *` / `fs::File &` in `ports/esp/esp_mnt_fs.{h,c}`;
+    - `namespace fs` and `fs::FS *` / `fs::File &` in `src/ports/esp/esp_mnt_fs.{h,c}`;
     - a whole `namespace protocore_wal_fs_detail` over `fs::File` in `services/storage/wal/wal_fs.h`.
 
     A target build of each of them is a hard C error.
@@ -2018,7 +2018,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   into one that only looks safe. A `sync` entry in the function table touches each backend (RAM disk, the ESP
   adapter, the `lfs` mock). Thus the owner decides it, and it is not a mechanical fix.
 - **Also open:** `esp_mnt_fs.{h,c}` correctly names the `fs::FS` of Arduino, because the purpose of the
-  adapter is to wrap it. The fix is to compile `ports/esp/` as C++, and the owner decides
+  adapter is to wrap it. The fix is to compile `src/ports/esp/` as C++, and the owner decides
   that. It needs the build rule and a change to `SYMBOLS.md` that records the exemption.
 
 ## A board profile's PROTOCORE_GPIO_OUT macro rewrote the protocore_gpio_dir enum member of the same name

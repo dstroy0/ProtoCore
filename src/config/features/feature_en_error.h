@@ -549,7 +549,7 @@
 #endif
 
 // The accelerated modexp backend: the base, the result and the ladder's product, one protocore_bignum each. Proved by
-// a static_assert in ports/esp/esp_bignum.c and ports/host/host_bignum.c.
+// a static_assert in src/ports/esp/esp_bignum.c and src/ports/host/host_bignum.c.
 #ifndef PROTOCORE_WORK_BIGNUM_HW
 #define PROTOCORE_WORK_BIGNUM_HW 768
 #endif

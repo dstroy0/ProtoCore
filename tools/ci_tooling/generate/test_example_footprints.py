@@ -124,7 +124,7 @@ class TheMatrix(InATree):
             (["examples/Foundation/Basic/README.md"], [BASIC]),
             (["src/services/iot/coap/coap.c"], [COAP]),
             (["src/services/x.h"], items),
-            (["ports/a.c"], items),
+            (["src/ports/a.c"], items),
             (["include/x.h"], items),
             (["tools/ci_tooling/generate/example_footprints.py"], items),
             ([".github/workflows/esp32-build.yml"], items),

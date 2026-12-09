@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6098 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6140 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -2777,7 +2777,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_atc (13 tests)</b></summary>
+<summary><b>test_atc (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_snapshot_partitions_the_map</b></summary>
@@ -2861,9 +2861,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_unknown_point</b> &mdash; <i>A point whose value really is zero is found.</i></summary>
+    <summary><b>test_unknown_point</b> &mdash; <i>The getter finds a point with the value zero.</i></summary>
 
-    * **Objective**: A point whose value really is zero is found.
+    * **Objective**: The getter finds a point with the value zero.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&g_io, "nope", &found));`
       * `Assert false (found)`
@@ -2899,6 +2899,27 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert false (found)`
       * `Assert false (protocore_atc_set_output(NULL, "phase.2.green", 1))`
       * `Assert false (protocore_atc_set_output(&g_io, NULL, 1))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_map_without_points_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&io, "det.1", &found));`
+      * `Assert false (found)`
+      * `Assert false (protocore_atc_set_output(&io, "phase.2.green", 1))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_point_without_a_name</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)) > 0u)`
+      * `TEST_ASSERT_EQUAL_STRING(`
+      * `Assert true (protocore_atc_set_output(&io, "out.1", 1))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, protocore_atc_get(&io, "out.1", &found));`
+      * `Assert true (found)`
   </details>
 
 </details>
@@ -4528,7 +4549,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_c37118 (12 tests)</b></summary>
+<summary><b>test_c37118 (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_crc_ccitt_published_check_value</b> &mdash; <i>init 0xFFFF.</i></summary>
@@ -4540,9 +4561,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_command_frame_field_layout</b> &mdash; <i>CHK covers every octet up to but excluding itself, and is written big-endian.</i></summary>
+    <summary><b>test_command_frame_field_layout</b> &mdash; <i>CHK covers each octet before it, and the build writes it big-endian.</i></summary>
 
-    * **Objective**: CHK covers every octet up to but excluding itself, and is written big-endian.
+    * **Objective**: CHK covers each octet before it, and the build writes it big-endian.
     * **Assertions**:
       * `Assert equal uint (18u, n); // C37118_MIN_FRAME (16)`
       * `TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[0]);`
@@ -4566,9 +4587,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_frame_round_trip</b> &mdash; <i>The version nibble is carried independently of the type field.</i></summary>
+    <summary><b>test_frame_round_trip</b> &mdash; <i>The version nibble goes through independently of the type field.</i></summary>
 
-    * **Objective**: The version nibble is carried independently of the type field.
+    * **Objective**: The version nibble goes through independently of the type field.
     * **Assertions**:
       * `Assert equal uint (16u + sizeof(PAYLOAD), n)`
       * `Assert true (protocore_c37118_parse_frame(buf, n, &f))`
@@ -4621,15 +4642,34 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_build_refuses_an_undersized_buffer</b> &mdash; <i>A payload pointer is required whenever a payload length is given.</i></summary>
+    <summary><b>test_build_refuses_an_undersized_buffer</b> &mdash; <i>A payload length needs a payload pointer.</i></summary>
 
-    * **Objective**: A payload pointer is required whenever a payload length is given.
+    * **Objective**: A payload length needs a payload pointer.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, C37118_MIN_FRAME - 1, C37118_TYPE_DATA,`
       * `Assert equal uint (0u, protocore_c37118_build_command(buf, 17u, 1u, 0u, 0u, C37118_CMD_DATA_ON))`
       * `Assert equal uint (0u, protocore_c37118_build_frame(NULL, sizeof(buf)`
       * `TEST_ASSERT_EQUAL_UINT(`
       * `Assert equal uint (18u, protocore_c37118_build_command(buf, 18u, 1u, 0u, 0u, C37118_CMD_DATA_ON))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_build_refuses_a_frame_over_the_size_field</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, protocore_c37118_build_frame(buf, (size_t)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_parse_command_needs_a_whole_command_frame</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_c37118_parse_command(NULL, &cmd))`
+      * `Assert true (protocore_c37118_parse_frame(buf, n, &f))`
+      * `Assert false (protocore_c37118_parse_command(&f, &cmd))`
+      * `TEST_ASSERT_EQUAL_HEX16(0xEEEEu, cmd);`
+      * `Assert true (protocore_c37118_parse_frame(buf, n, &f))`
+      * `Assert true (protocore_c37118_parse_command(&f, NULL))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -5692,12 +5732,12 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_cia402 (11 tests)</b></summary>
+<summary><b>test_cia402 (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_object_dictionary_indices</b> &mdash; <i>Modes of Operation values; 5 is not assigned.</i></summary>
+    <summary><b>test_object_dictionary_indices</b> &mdash; <i>Modes of Operation values.</i></summary>
 
-    * **Objective**: Modes of Operation values; 5 is not assigned.
+    * **Objective**: Modes of Operation values.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX16(0x603Fu, CIA402_OD_ERROR_CODE);`
       * `TEST_ASSERT_EQUAL_HEX16(0x6040u, CIA402_OD_CONTROLWORD);`
@@ -5863,6 +5903,21 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert true (CanopenV.ok)`
       * `Assert false (Cia402V.ok)`
       * `Assert false (Cia402V.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sdo_get_u16_needs_an_expedited_upload</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Cia402V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0xEEEEu, value);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_controlword_of_an_unknown_command_is_zero</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX16(0x0000u, Cia402V.u16);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -6288,9 +6343,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_binary_mode_requires_id_source_and_type</b> &mdash; <i>no message at all clears every attribute and not leaving the last read's values behind</i></summary>
+    <summary><b>test_binary_mode_requires_id_source_and_type</b> &mdash; <i>no message at all clears each attribute, and the values of the last read do not stay</i></summary>
 
-    * **Objective**: no message at all clears every attribute and not leaving the last read's values behind
+    * **Objective**: no message at all clears each attribute, and the values of the last read do not stay
     * **Assertions**:
       * `Assert equal int (PARSE_COMPLETE, g_req.parse_state)`
       * `Assert false message (CloudEventsV.ok, MISSING[i])`
@@ -6318,9 +6373,12 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_structured_mode_json_data</b></summary>
+    <summary><b>test_structured_mode_json_data</b> &mdash; <i>A stated datacontenttype takes the place of the implied one.</i></summary>
 
+    * **Objective**: A stated datacontenttype takes the place of the implied one.
     * **Assertions**:
+      * `Assert true (CloudEventsV.ok)`
+      * `TEST_ASSERT_EQUAL_STRING("{\"specversion\":\"1.0\","`
       * `Assert true (CloudEventsV.ok)`
       * `TEST_ASSERT_EQUAL_STRING("{\"specversion\":\"1.0\","`
   </details>
@@ -7370,8 +7428,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_missing_arguments_are_refused</b></summary>
+    <summary><b>test_missing_arguments_are_refused</b> &mdash; <i>The store refuses an empty namespace.</i></summary>
 
+    * **Objective**: The store refuses an empty namespace.
     * **Assertions**:
       * `Assert equal int (0, ConfigIoV.n)`
       * `Assert equal int (0, ConfigIoV.n)`
@@ -7379,6 +7438,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal int (0, ConfigIoV.n)`
       * `Assert equal int (0, ConfigIoV.n)`
       * `Assert equal char ('z', sentinel[0])`
+      * `Assert equal int (0, ConfigIoV.n)`
+      * `Assert equal int (0, ConfigIoV.n)`
   </details>
 
 </details>
@@ -8951,7 +9012,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_crypto_kat (14 tests)</b></summary>
+<summary><b>test_crypto_kat (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_hmac_sha256</b></summary>
@@ -9042,6 +9103,39 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 16, v->tag);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_poly1305_whole_blocks</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, sizeof(want));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_poly1305_refuses_a_null_key_or_tag</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Poly1305.mac(g_work, NULL, msg, sizeof(msg), got))`
+      * `Assert false (Poly1305.mac(g_work, key, msg, sizeof(msg), NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_hmac_sha256_refuses_a_null_output</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HmacSha256.final(g_work, NULL))`
+      * `Assert false (HmacSha256.mac(g_work, key, sizeof(key), msg, sizeof(msg), NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ghash_refuses_a_null_operand</b></summary>
+
+    * **Assertions**:
+      * `Assert false (GhashV.ok)`
+      * `Assert false (GhashV.ok)`
+      * `Assert false (GhashV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9296,7 +9390,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dashboard (21 tests)</b></summary>
+<summary><b>test_dashboard (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_layout_is_an_rfc8259_array_of_objects</b></summary>
@@ -9496,6 +9590,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal string ("fan", g_key)`
       * `Assert equal float (0.5f, g_value)`
       * `Assert null (WsV.found)`
+      * `Assert true (sent("text/event-stream"))`
+      * `Assert false (sent("data:"))`
+      * `Assert equal int (0, g_calls)`
       * `TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));`
       * `Assert equal uint (0u, tcp_captured_len())`
       * `Assert true (sent("500"))`
@@ -9532,6 +9629,21 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal string ("fan", g_key)`
       * `Assert equal float (0.5f, g_value)`
       * `Assert null (WsV.found)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_stream_without_a_table_sends_no_seed</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent("text/event-stream"))`
+      * `Assert false (sent("data:"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_from_an_unknown_socket_reaches_no_callback</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, g_calls)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9884,13 +9996,16 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_header_refuses_a_short_buffer</b></summary>
+    <summary><b>test_header_refuses_a_short_buffer</b> &mdash; <i>The header needs the GUID prefix and the vendor id.</i></summary>
 
+    * **Objective**: The header needs the GUID prefix and the vendor id.
     * **Assertions**:
       * `Assert equal uint (0u, build_header(buf, RTPS_HEADER_LEN - 1))`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, buf[0]);`
       * `Assert equal uint (20u, build_header(buf, RTPS_HEADER_LEN))`
       * `Assert equal uint (0u, build_header(NULL, RTPS_HEADER_LEN))`
+      * `Assert equal uint (0u, RtpsV.n)`
+      * `Assert equal uint (0u, RtpsV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10038,14 +10153,19 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_submessage_refuses_a_short_buffer</b></summary>
+    <summary><b>test_submessage_refuses_a_short_buffer</b> &mdash; <i>A submessage with no contents is its four-octet header alone, and needs no contents pointer.</i></summary>
 
+    * **Objective**: A submessage with no contents is its four-octet header alone, and needs no contents pointer.
     * **Assertions**:
       * `Assert equal uint (0u, build_submessage(buf, 7, RTPS_SM_DATA, 0x00, BODY, 4))`
       * `TEST_ASSERT_EQUAL_HEX8(0xAA, buf[0]);`
       * `Assert equal uint (8u, build_submessage(buf, 8, RTPS_SM_DATA, 0x00, BODY, 4))`
       * `Assert equal uint (0u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, NULL, 4))`
       * `Assert equal uint (0u, build_submessage(NULL, 64, RTPS_SM_DATA, 0x00, BODY, 4))`
+      * `Assert equal uint (4u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, NULL, 0))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, buf[3]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xAA, buf[4]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10810,7 +10930,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_df1 (12 tests)</b></summary>
+<summary><b>test_df1 (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_control_characters</b></summary>
@@ -10937,6 +11057,14 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert false (Df1V.ok)`
       * `Assert false (Df1V.ok)`
       * `Assert false (Df1V.ok)`
+      * `Assert false (Df1V.ok)`
+      * `Assert false (Df1V.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_without_its_check_octets_is_refused</b></summary>
+
+    * **Assertions**:
       * `Assert false (Df1V.ok)`
       * `Assert false (Df1V.ok)`
   </details>
@@ -11630,6 +11758,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX64(0x123456789ABCULL, uid);`
       * `Assert true (DmxV.ok)`
       * `TEST_ASSERT_EQUAL_HEX64(0x123456789ABCULL, uid);`
+      * `Assert false (DmxV.ok)`
+      * `Assert false (DmxV.ok)`
       * `Assert false message (DmxV.ok, "corrupt EUID accepted")`
       * `Assert false (DmxV.ok)`
       * `Assert false (DmxV.ok)`
@@ -11777,7 +11907,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dnc (23 tests)</b></summary>
+<summary><b>test_dnc (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_eia_codes_carry_odd_parity</b></summary>
@@ -11909,8 +12039,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_program_marker</b></summary>
+    <summary><b>test_program_marker</b> &mdash; <i>A buffer of no octets holds no marker in either code.</i></summary>
 
+    * **Objective**: A buffer of no octets holds no marker in either code.
     * **Assertions**:
       * `Assert equal uint (2u, protocore_dnc_encode_marker(&iso, out, sizeof(out)))`
       * `TEST_ASSERT_EQUAL_HEX8('%', out[0]);`
@@ -11921,6 +12052,17 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x0B, out[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x80, out[1]);`
       * `Assert equal uint (0u, protocore_dnc_encode_marker(&eia, out, 1))`
+      * `Assert equal uint (0u, protocore_dnc_encode_marker(&eia, out, 0))`
+      * `Assert equal uint (0u, protocore_dnc_encode_marker(&iso, out, 0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_crlf_block_refuses_a_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (5u, protocore_dnc_encode_block(&iso, "G01", 3, out, 5))`
+      * `Assert equal uint (0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 4))`
+      * `Assert equal uint (0u, protocore_dnc_encode_block(&iso, "G01", 3, out, 3))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15846,11 +15988,12 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_esp3_parse_waits_for_the_whole_telegram</b> &mdash; <i>Trailing octets past the telegram are left for the next frame call.</i></summary>
+    <summary><b>test_esp3_parse_waits_for_the_whole_telegram</b> &mdash; <i>The parse leaves the octets after the telegram for the next frame call.</i></summary>
 
-    * **Objective**: Trailing octets past the telegram are left for the next frame call.
+    * **Objective**: The parse leaves the octets after the telegram for the next frame call.
     * **Assertions**:
       * `Assert equal int message (0, enocean_n, "partial telegram")`
+      * `Assert equal int ((int)n, enocean_n)`
       * `Assert equal int ((int)n, enocean_n)`
       * `Assert equal int ((int)n, enocean_n)`
       * `Assert equal int (0, enocean_n)`
@@ -16224,7 +16367,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_espnow (11 tests)</b></summary>
+<summary><b>test_espnow (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_envelope_field_layout</b> &mdash; <i>A message with no payload is the header alone.</i></summary>
@@ -16295,12 +16438,22 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_encode_fails_closed</b></summary>
+    <summary><b>test_encode_fails_closed</b> &mdash; <i>A payload length without a payload is a refusal.</i></summary>
 
+    * **Objective**: A payload length without a payload is a refusal.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0, EspnowV.n); // needs 7`
       * `TEST_ASSERT_EQUAL_size_t(7, EspnowV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_peer_call_without_an_address_finds_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EspnowV.ok)`
+      * `Assert false (EspnowV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -16906,7 +17059,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_failsafe (13 tests)</b></summary>
+<summary><b>test_failsafe (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_overdue_is_a_wrap_safe_unsigned_delta</b> &mdash; <i>and away from the wrap, the same rule: equal to the deadline is still fed</i></summary>
@@ -17002,6 +17155,13 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert true (feed(motor, 1200u))`
       * `TEST_ASSERT_EQUAL_STRING("{\"lifelines\":["`
       * `Assert equal int ((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lifeline_without_a_name_reports_an_empty_name</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_STRING("{\"lifelines\":[{\"name\":\"\",\"overdue\":false,\"age_ms\":0,\"deadline_ms\":100}]}",`
   </details>
 
   <details style="margin-left: 20px;">
@@ -18024,6 +18184,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(18u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(18u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
@@ -19429,7 +19591,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_gateway (13 tests)</b></summary>
+<summary><b>test_gateway (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_uplink_envelopes_and_publishes</b></summary>
@@ -19515,6 +19677,14 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert false (gateway_ok)`
       * `TEST_ASSERT_EQUAL_UINT32(1, stats().down_dropped);`
       * `TEST_ASSERT_EQUAL_UINT32(0, stats().down_sent);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_topic_of_a_zeroed_context_takes_the_default_prefix</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(7, Gateway.topic(zeroed, &m, buf, sizeof(buf)));`
+      * `Assert equal string ("gw/2/66", buf)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20085,7 +20255,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_gpio_map (22 tests)</b></summary>
+<summary><b>test_gpio_map (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_grammar_checker_rejects_malformed_texts</b></summary>
@@ -20298,6 +20468,13 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   <details style="margin-left: 20px;">
     <summary><b>test_a_missing_table_is_walked_zero_times</b></summary>
 
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_without_the_route_installer_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(7u, GpioMapV.args.pin);`
   </details>
 
 </details>
@@ -22708,7 +22885,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hart (10 tests)</b></summary>
+<summary><b>test_hart (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_delimiter_bits</b> &mdash; <i>The frame type occupies the low three bits.</i></summary>
@@ -22774,6 +22951,16 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_build_refuses_data_it_cannot_frame</b> &mdash; <i>The frame of command 0 is five octets.</i></summary>
+
+    * **Objective**: The frame of command 0 is five octets.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, HartV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, HartV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, HartV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_frame_round_trip</b></summary>
 
     * **Assertions**:
@@ -22786,9 +22973,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_single_bit_corruption_is_refused</b> &mdash; <i>The byte-count octet re-lengths the frame and not breaking parity.</i></summary>
+    <summary><b>test_single_bit_corruption_is_refused</b> &mdash; <i>The byte-count octet changes the length of the frame, and does not break parity.</i></summary>
 
-    * **Objective**: The byte-count octet re-lengths the frame and not breaking parity.
+    * **Objective**: The byte-count octet changes the length of the frame, and does not break parity.
     * **Assertions**:
       * `Assert false (HartV.ok)`
   </details>
@@ -23075,11 +23262,18 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_typed_parsers_reject_the_wrong_type</b></summary>
+    <summary><b>test_typed_parsers_reject_the_wrong_type</b> &mdash; <i>A typed parser needs a place for its result, and a header that parses.</i></summary>
 
+    * **Objective**: A typed parser needs a place for its result, and a header that parses.
     * **Assertions**:
       * `Assert false (protocore_hislip_parse_initialize(buf, 16, &init))`
       * `Assert false (protocore_hislip_parse_initialize_response(buf, 16, &r))`
+      * `Assert true (protocore_hislip_parse_initialize(buf, 16, &init))`
+      * `Assert false (protocore_hislip_parse_initialize(buf, 16, NULL))`
+      * `Assert false (protocore_hislip_parse_initialize(buf, 4, &init))`
+      * `Assert true (protocore_hislip_parse_initialize_response(buf, 16, &r))`
+      * `Assert false (protocore_hislip_parse_initialize_response(buf, 16, NULL))`
+      * `Assert false (protocore_hislip_parse_initialize_response(buf, 4, &r))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23366,7 +23560,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hmac_sha384 (5 tests)</b></summary>
+<summary><b>test_hmac_sha384 (6 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc4231_published_vectors</b> &mdash; <i>Case 1: a 20-octet key, an 8-octet message.</i></summary>
@@ -23383,9 +23577,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_block_is_the_sha512_block</b> &mdash; <i>A 128-octet key is padded; a 129-octet one is pre-hashed.</i></summary>
+    <summary><b>test_the_block_is_the_sha512_block</b> &mdash; <i>The construction pads a 128-octet key, and hashes a 129-octet key first.</i></summary>
 
-    * **Objective**: A 128-octet key is padded; a 129-octet one is pre-hashed.
+    * **Objective**: The construction pads a 128-octet key, and hashes a 129-octet key first.
     * **Assertions**:
       * `Assert equal uint (128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN)`
       * `Assert equal uint (48u, (unsigned)PROTOCORE_HMAC_SHA384_LEN)`
@@ -23412,6 +23606,14 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_TRUE(`
       * `TEST_ASSERT_TRUE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_null_output_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HmacSha384.final(g_work, NULL))`
+      * `Assert false (HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi There", 8u, NULL))`
   </details>
 
 </details>
@@ -23992,10 +24194,13 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_zero_threshold_is_clamped_to_one</b></summary>
+    <summary><b>test_zero_threshold_is_clamped_to_one</b> &mdash; <i>A core that skips core_init keeps a threshold of 0, and core_io takes it as 1.</i></summary>
 
+    * **Objective**: A core that skips core_init keeps a threshold of 0, and core_io takes it as 1.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(1, c.fail_threshold);`
+      * `Assert true (HotswapV.ok)`
+      * `Assert equal int ((int)STORAGE_STATE_FAULTED, (int)c.state)`
       * `Assert true (HotswapV.ok)`
       * `Assert equal int ((int)STORAGE_STATE_FAULTED, (int)c.state)`
   </details>
@@ -24945,7 +25150,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_delivery (16 tests)</b></summary>
+<summary><b>test_http_delivery (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc5861_worked_example</b></summary>
@@ -25110,6 +25315,13 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal uint (0u, HttpDeliveryV.n)`
       * `Assert true (HttpDeliveryV.n > 0)`
       * `Assert equal string ("{\"version\":\"\",\"precache\":[\"/a\"]}", out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_serve_without_the_route_installer_registers_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HttpDeliveryV.ok)`
   </details>
 
 </details>
@@ -30224,6 +30436,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
       * `Assert false (Ld2410.ok)`
+      * `Assert false (Ld2410.ok)`
+      * `Assert false (Ld2410.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30286,7 +30500,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ldc1614 (15 tests)</b></summary>
+<summary><b>test_ldc1614 (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_datasheet_register_map</b></summary>
@@ -30459,12 +30673,21 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_read_ch0_fails_closed</b></summary>
+    <summary><b>test_read_ch0_fails_closed</b> &mdash; <i>The MSB read succeeds and the LSB read fails.</i></summary>
 
+    * **Objective**: The MSB read succeeds and the LSB read fails.
     * **Assertions**:
       * `Assert false (Ldc1614V.ok)`
       * `Assert false (Ldc1614V.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+      * `Assert false (Ldc1614V.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_zeroed_context_reads_at_the_default_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Ldc1614V.ok)`
   </details>
 
 </details>
@@ -31698,9 +31921,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_writer_fails_closed</b> &mdash; <i>A later write that would have fit is refused too: the cursor stays poisoned.</i></summary>
+    <summary><b>test_writer_fails_closed</b> &mdash; <i>The writer also refuses a later write that fits: the cursor stays poisoned.</i></summary>
 
-    * **Objective**: A later write that would have fit is refused too: the cursor stays poisoned.
+    * **Objective**: The writer also refuses a later write that fits: the cursor stays poisoned.
     * **Assertions**:
       * `Assert true (Lwm2mTlvV.ok)`
       * `Assert false (Lwm2mTlvV.ok)`
@@ -31710,6 +31933,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert false (Lwm2mTlvV.ok)`
       * `Assert false (Lwm2mTlvV.ok)`
       * `Assert equal uint (0u, finish())`
+      * `Assert false (Lwm2mTlvV.ok)`
       * `Assert false (Lwm2mTlvV.ok)`
       * `Assert false (Lwm2mTlvV.ok)`
   </details>
@@ -32136,7 +32360,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mdns_adaptive (15 tests)</b></summary>
+<summary><b>test_mdns_adaptive (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_refresher_is_half_the_rfc6762_record_lifetime</b></summary>
@@ -32296,6 +32520,25 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert true (init_wifi_radio_physical(6u))`
       * `Assert true (live_begin(&cfg))`
       * `TEST_ASSERT_EQUAL_UINT32(80000u, live_interval());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tick_without_a_channel_keeps_the_schedule</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_UINT32(LIVE_FLOOR_MS, interval);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, announces);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_ttl_past_32_bits_of_milliseconds_saturates_the_ceiling</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_radio_physical(6u))`
+      * `Assert true (live_begin(&cfg))`
+      * `TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, live_interval());`
   </details>
 
   <details style="margin-left: 20px;">
@@ -32561,20 +32804,20 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_device_code_list</b> &mdash; <i>the device code is one octet in the frame, written whatever it is</i></summary>
+    <summary><b>test_device_code_list</b> &mdash; <i>The device code is one octet in the frame, written whatever it is.</i></summary>
 
-    * **Objective**: the device code is one octet in the frame, written whatever it is
+    * **Objective**: The device code is one octet in the frame, written whatever it is.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8(0xA8, MELSEC_DEV_D);  // data register D`
-      * `TEST_ASSERT_EQUAL_HEX8(0xAF, MELSEC_DEV_R);  // file register R (block switching method)`
-      * `TEST_ASSERT_EQUAL_HEX8(0x90, MELSEC_DEV_M);  // internal relay M`
-      * `TEST_ASSERT_EQUAL_HEX8(0x98, MELSEC_DEV_S);  // step relay S`
-      * `TEST_ASSERT_EQUAL_HEX8(0x9C, MELSEC_DEV_X);  // input X`
-      * `TEST_ASSERT_EQUAL_HEX8(0x9D, MELSEC_DEV_Y);  // output Y`
-      * `TEST_ASSERT_EQUAL_HEX8(0xC2, MELSEC_DEV_TN); // timer current value TN`
-      * `TEST_ASSERT_EQUAL_HEX8(0xC1, MELSEC_DEV_TS); // timer contact TS`
-      * `TEST_ASSERT_EQUAL_HEX8(0xC5, MELSEC_DEV_CN); // counter current value CN`
-      * `TEST_ASSERT_EQUAL_HEX8(0xC4, MELSEC_DEV_CS); // counter contact CS`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA8, MELSEC_DEV_D); // Data register D.`
+      * `TEST_ASSERT_EQUAL_HEX8(0xAF, MELSEC_DEV_R); // File register R (block switching method).`
+      * `TEST_ASSERT_EQUAL_HEX8(0x90, MELSEC_DEV_M); // Internal bit device M.`
+      * `TEST_ASSERT_EQUAL_HEX8(0x98, MELSEC_DEV_S); // Step bit device S.`
+      * `TEST_ASSERT_EQUAL_HEX8(0x9C, MELSEC_DEV_X); // Input X.`
+      * `TEST_ASSERT_EQUAL_HEX8(0x9D, MELSEC_DEV_Y);  // Output Y.`
+      * `TEST_ASSERT_EQUAL_HEX8(0xC2, MELSEC_DEV_TN); // Timer current value TN.`
+      * `TEST_ASSERT_EQUAL_HEX8(0xC1, MELSEC_DEV_TS); // Timer contact TS.`
+      * `TEST_ASSERT_EQUAL_HEX8(0xC5, MELSEC_DEV_CN); // Counter current value CN.`
+      * `TEST_ASSERT_EQUAL_HEX8(0xC4, MELSEC_DEV_CS); // Counter contact CS.`
       * `Assert equal uint (MELSEC_3E_READ_REQ_LEN, MelsecV.n)`
       * `TEST_ASSERT_EQUAL_HEX8(CODES[i], buf[18]);`
   </details>
@@ -32643,9 +32886,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_response_length_field_is_validated</b> &mdash; <i>a frame shorter than subheader..end code cannot be parsed at all</i></summary>
+    <summary><b>test_response_length_field_is_validated</b> &mdash; <i>the parse refuses a frame shorter than subheader..end code</i></summary>
 
-    * **Objective**: a frame shorter than subheader..end code cannot be parsed at all
+    * **Objective**: the parse refuses a frame shorter than subheader..end code
     * **Assertions**:
       * `Assert false (MelsecV.ok)`
       * `Assert false (MelsecV.ok)`
@@ -32653,10 +32896,11 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_builders_refuse_bad_arguments</b> &mdash; <i>the request-length field is 16 bits.</i></summary>
+    <summary><b>test_builders_refuse_bad_arguments</b> &mdash; <i>A write with no buffer is a refusal.</i></summary>
 
-    * **Objective**: the request-length field is 16 bits.
+    * **Objective**: A write with no buffer is a refusal.
     * **Assertions**:
+      * `Assert equal uint (0u, MelsecV.n)`
       * `Assert equal uint (0u, MelsecV.n)`
       * `Assert equal uint (0u, MelsecV.n)`
       * `Assert equal uint (0u, MelsecV.n)`
@@ -37533,6 +37777,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(76, ntlmssp_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);`
       * `TEST_ASSERT_EQUAL_size_t(88, ntlmssp_n);`
   </details>
 
@@ -38785,6 +39031,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_TRUE(protocore_ocit_parse(`
       * `TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));`
       * `TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(NULL));`
+      * `TEST_ASSERT_EQUAL_HEX16(0u, protocore_ocit_value_u16(&m));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -40589,8 +40836,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_service_initializes_stopped</b></summary>
+    <summary><b>test_service_initializes_stopped</b> &mdash; <i>A status call with no destination changes nothing.</i></summary>
 
+    * **Objective**: A status call with no destination changes nothing.
     * **Assertions**:
       * `Assert equal int (PACK_ML_STATE_STOPPED, protocore_packml_svc_state())`
       * `Assert equal int (PACK_ML_STATE_STOPPED, st.state_current)`
@@ -40598,6 +40846,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(0u, st.prod_processed);`
       * `TEST_ASSERT_EQUAL_UINT32(0u, st.prod_defective);`
       * `Assert equal float (0.0f, st.mach_speed_actual)`
+      * `Assert equal int (PACK_ML_STATE_STOPPED, protocore_packml_svc_state())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -40845,7 +41094,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_pca9685 (20 tests)</b></summary>
+<summary><b>test_pca9685 (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_datasheet_prescale_example</b></summary>
@@ -40999,6 +41248,15 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, (uint8_t)(s_part.reg[0x00u] & 0x10u)); // SLEEP clear`
       * `TEST_ASSERT_EQUAL_HEX8(0x20u, (uint8_t)(s_part.reg[0x00u] & 0x20u)); // AI set`
       * `TEST_ASSERT_EQUAL_HEX8(0x04u, s_part.reg[0x01u]);                    // MODE2 OUTDRV`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_begin_with_zero_arguments_takes_the_defaults</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Pca9685V.ok)`
+      * `Assert true (Pca9685V.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(want, s_part.reg[0xFEu]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -41943,6 +42201,8 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(PN532_TFI_PN532, tfi);`
       * `TEST_ASSERT_EQUAL_UINT8(5, pdata_len);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pdata, sizeof(WANT));`
+      * `Assert equal int ((int)sizeof(RSP), Pn532V.n)`
+      * `Assert equal int (-1, Pn532V.n)`
       * `TEST_ASSERT_EQUAL_UINT16(sizeof(RSP), Pn532V.len);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP, out, sizeof(RSP));`
   </details>
@@ -41956,9 +42216,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ack_frame</b> &mdash; <i>five bytes cannot yet be told apart from the head of a longer frame</i></summary>
+    <summary><b>test_ack_frame</b> &mdash; <i>five bytes are the same as the head of a longer frame</i></summary>
 
-    * **Objective**: five bytes cannot yet be told apart from the head of a longer frame
+    * **Objective**: five bytes are the same as the head of a longer frame
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT16(6, Pn532V.len);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ACK, out, sizeof(ACK));`
@@ -43630,9 +43890,12 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_builders_refuse_a_short_buffer</b></summary>
+    <summary><b>test_builders_refuse_a_short_buffer</b> &mdash; <i>Each builder refuses a telegram with no place to go.</i></summary>
 
+    * **Objective**: Each builder refuses a telegram with no place to go.
     * **Assertions**:
+      * `Assert equal uint (0u, ProfibusV.n)`
+      * `Assert equal uint (0u, ProfibusV.n)`
       * `Assert equal uint (0u, ProfibusV.n)`
       * `Assert equal uint (0u, ProfibusV.n)`
       * `Assert equal uint (0u, ProfibusV.n)`
@@ -43654,7 +43917,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_profinet (8 tests)</b></summary>
+<summary><b>test_profinet (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_dcp_constants</b></summary>
@@ -43749,6 +44012,16 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_dcp_block_length_bounds_and_an_empty_block_in_a_walk</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, ProfinetV.n)`
+      * `Assert true (ProfinetV.ok)`
+      * `Assert equal int (1, g_walk.n)`
+      * `Assert equal uint (0u, g_walk.len[0])`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_identify_response_frame</b></summary>
 
     * **Assertions**:
@@ -43767,9 +44040,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_dcp_walk_refuses_an_overrun</b> &mdash; <i>a trailing fragment shorter than a block header is simply the end of the blocks</i></summary>
+    <summary><b>test_dcp_walk_refuses_an_overrun</b> &mdash; <i>a last fragment shorter than a block header is simply the end of the blocks</i></summary>
 
-    * **Objective**: a trailing fragment shorter than a block header is simply the end of the blocks
+    * **Objective**: a last fragment shorter than a block header is simply the end of the blocks
     * **Assertions**:
       * `Assert false (ProfinetV.ok)`
       * `Assert true (ProfinetV.ok)`
@@ -44303,14 +44576,19 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_saved_credentials_load_back</b></summary>
+    <summary><b>test_saved_credentials_load_back</b> &mdash; <i>A caller that gives no passphrase place still gets the SSID.</i></summary>
 
+    * **Objective**: A caller that gives no passphrase place still gets the SSID.
     * **Assertions**:
       * `Assert true (protocore_nvs_put_str(PROTOCORE_PROV_NVS_NAMESPACE, PROTOCORE_PROV_KEY_SSID, "some-network"))`
       * `Assert true (protocore_nvs_put_str(PROTOCORE_PROV_NVS_NAMESPACE, PROTOCORE_PROV_KEY_PSK, "a secret"))`
       * `Assert true (prov_ok)`
       * `Assert equal string ("some-network", ssid)`
       * `Assert equal string ("a secret", psk)`
+      * `Assert true (Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), NULL, 0))`
+      * `Assert equal string ("some-network", ssid_only)`
+      * `Assert true (Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), no_room, 0))`
+      * `Assert equal string ("y", no_room)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44385,6 +44663,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
     * **Objective**: A question of five labels of 55 octets has 285 octets.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));`
       * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));`
       * `TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, cut_n - 8u));`
       * `TEST_ASSERT_EQUAL_size_t(297u, long_n);`
@@ -47296,9 +47575,12 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_build_refuses_bad_arguments</b></summary>
+    <summary><b>test_build_refuses_bad_arguments</b> &mdash; <i>A tagged frame needs a source address and a place to go.</i></summary>
 
+    * **Objective**: A tagged frame needs a source address and a place to go.
     * **Assertions**:
+      * `Assert equal uint (0u, Rawl2V.n)`
+      * `Assert equal uint (0u, Rawl2V.n)`
       * `Assert equal uint (0u, Rawl2V.n)`
       * `Assert equal uint (0u, Rawl2V.n)`
       * `Assert equal uint (0u, Rawl2V.n)`
@@ -48522,7 +48804,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_rfc1951 (13 tests)</b></summary>
+<summary><b>test_rfc1951 (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_length_table_matches_rfc</b></summary>
@@ -48649,6 +48931,15 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT16(1, Rfc1951V.dist_extra[4]);`
       * `Assert false (w.overflow)`
       * `TEST_ASSERT_EQUAL_size_t(2, w.bytes_written);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_emit_match_at_the_largest_distance_uses_the_last_code</b> &mdash; <i>7 bits of code 257, 5 bits of distance code 29 and 13 extra bits = 25 bits, four octets.</i></summary>
+
+    * **Objective**: 7 bits of code 257, 5 bits of distance code 29 and 13 extra bits = 25 bits, four octets.
+    * **Assertions**:
+      * `Assert false (w.overflow)`
+      * `TEST_ASSERT_EQUAL_size_t(4, w.bytes_written);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -50715,6 +51006,11 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert true (Sdi12V.ok)`
       * `TEST_ASSERT_EQUAL_size_t(1, n);`
       * `Assert float within (0.0001f, 2.5f, v[0])`
+      * `Assert true (Sdi12V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(1, n);`
+      * `Assert float within (0.0001f, 2.5f, v[0])`
+      * `Assert true (Sdi12V.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, count);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -51021,9 +51317,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_end_device_document</b> &mdash; <i>2^36 - 1 above and 0 here bracket the range the identifier is defined over.</i></summary>
+    <summary><b>test_end_device_document</b> &mdash; <i>2^36 - 1 above and 0 here are the two ends of the range of the identifier.</i></summary>
 
-    * **Objective**: 2^36 - 1 above and 0 here bracket the range the identifier is defined over.
+    * **Objective**: 2^36 - 1 above and 0 here are the two ends of the range of the identifier.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_STRING(DECL "<EndDevice" NS " href=\"/edev/1\">"`
       * `Assert equal uint (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n)`
@@ -51032,9 +51328,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_der_control_document</b> &mdash; <i>The interval spans the full 32-bit epoch range the fields are defined over.</i></summary>
+    <summary><b>test_der_control_document</b> &mdash; <i>The interval spans the full 32-bit epoch range of the fields.</i></summary>
 
-    * **Objective**: The interval spans the full 32-bit epoch range the fields are defined over.
+    * **Objective**: The interval spans the full 32-bit epoch range of the fields.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_STRING(DECL "<DERControl" NS ">"`
       * `Assert equal uint (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n)`
@@ -51079,8 +51375,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_overflow_reports_zero</b></summary>
+    <summary><b>test_overflow_reports_zero</b> &mdash; <i>A zero capacity is a refusal.</i></summary>
 
+    * **Objective**: A zero capacity is a refusal.
     * **Assertions**:
       * `Assert true (full > 0u)`
       * `Assert equal uint (full, protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, full + 1u))`
@@ -51093,6 +51390,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert true (dc > 0u)`
       * `Assert equal uint (0u, protocore_sep2_der_control("M", 1u, 2u, 3, g_out, dc))`
       * `Assert equal uint (0u, protocore_sep2_der_control("M", 1u, 2u, 3, NULL, sizeof(g_out)))`
+      * `Assert equal uint (0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, 0u))`
+      * `Assert equal uint (0u, protocore_sep2_der_control("M", 1u, 2u, 3, g_out, 0u))`
+      * `Assert equal uint (0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, 8u))`
   </details>
 
 </details>
@@ -51476,7 +51776,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sha384 (9 tests)</b></summary>
+<summary><b>test_sha384 (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6234_published_vectors</b> &mdash; <i>Row 1: one block with room for the mark and the length.</i></summary>
@@ -51548,6 +51848,14 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal uint (128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN)`
       * `Assert equal uint (48u, (unsigned)PROTOCORE_SHA384_DIGEST_LEN)`
       * `TEST_ASSERT_TRUE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_null_digest_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Sha384.final(g_work, NULL))`
+      * `Assert false (Sha384.hash(g_work, (const uint8_t *)"abc", 3u, NULL))`
   </details>
 
 </details>
@@ -53307,7 +53615,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smbus (30 tests)</b></summary>
+<summary><b>test_smbus (41 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_addr_octet_carries_the_direction_bit</b> &mdash; <i>The address is 7 bits.</i></summary>
@@ -53347,6 +53655,15 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX8(crc8_smbus(seq, sizeof(seq)), smbus_value);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pec_read_empty_halves</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_write, sizeof(no_write)), smbus_value);`
+      * `TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_read, sizeof(no_read)), smbus_value);`
+      * `TEST_ASSERT_EQUAL_HEX8(crc8_smbus(no_read, sizeof(no_read)), smbus_value);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -53463,16 +53780,18 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_block_read_refuses_a_count_over_the_capacity</b></summary>
+    <summary><b>test_block_read_refuses_a_count_over_the_capacity</b> &mdash; <i>A model at the address answers in place of the queue.</i></summary>
 
+    * **Objective**: A model at the address answers in place of the queue.
     * **Assertions**:
       * `Assert false (smbus_ok)`
       * `Assert equal uint (0u, (unsigned)len)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_block_read_refuses_a_zero_count</b></summary>
+    <summary><b>test_block_read_refuses_a_zero_count</b> &mdash; <i>A model at the address answers in place of the queue.</i></summary>
 
+    * **Objective**: A model at the address answers in place of the queue.
     * **Assertions**:
       * `Assert false (smbus_ok)`
       * `Assert equal uint (0u, (unsigned)len)`
@@ -53596,6 +53915,107 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
     * **Assertions**:
       * `Assert false (smbus_ok)`
       * `TEST_ASSERT_EQUAL_HEX16(0x0000u, s_part.reg[0x31u]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quick_command_is_an_address_cycle</b></summary>
+
+    * **Assertions**:
+      * `Assert true (smbus_ok)`
+      * `Assert true (smbus_ok)`
+      * `Assert false (smbus_ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_receive_byte_reads_the_last_command_code</b></summary>
+
+    * **Assertions**:
+      * `Assert true (smbus_ok)`
+      * `Assert true (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x5Cu, got);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_smbus31_receive_byte_verifies_the_pec</b></summary>
+
+    * **Assertions**:
+      * `Assert true (smbus_ok)`
+      * `Assert true (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x6Du, got);`
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xEEu, got);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_receive_byte_fails_with_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xEEu, got);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_block_read_refuses_each_failed_step</b></summary>
+
+    * **Assertions**:
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert true (smbus_ok)`
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_process_call_fails_with_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_HEX16(0xEEEEu, got);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_block_process_call_returns_a_block</b> &mdash; <i>6.4: with the PEC on, the reply PEC covers the write half, the read address octet and the reply.</i></summary>
+
+    * **Objective**: 6.4: with the PEC on, the reply PEC covers the write half, the read address octet and the reply.
+    * **Assertions**:
+      * `Assert true (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(payload), len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, got, sizeof(payload));`
+      * `Assert true (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(payload), len);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, got, sizeof(payload));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_block_process_call_refuses_bad_arguments</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload, sizeof(payload)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_block_process_call_refuses_each_bad_count</b></summary>
+
+    * **Assertions**:
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_block_process_call_fails_with_the_bus</b></summary>
+
+    * **Assertions**:
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
+      * `Assert false (smbus_ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, len);`
   </details>
 
 </details>
@@ -54594,8 +55014,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_skip_bounds</b></summary>
+    <summary><b>test_skip_bounds</b> &mdash; <i>The cursor belongs to the caller.</i></summary>
 
+    * **Objective**: The cursor belongs to the caller.
     * **Assertions**:
       * `Assert true (skip(3))`
       * `TEST_ASSERT_EQUAL_size_t(3, g_dec.pos);`
@@ -54603,6 +55024,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(8, g_dec.pos);`
       * `Assert false (skip(1))`
       * `Assert false (g_dec.ok)`
+      * `Assert false (skip(0))`
       * `Assert false (skip(0))`
   </details>
 
@@ -55595,7 +56017,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_spa_router (11 tests)</b></summary>
+<summary><b>test_spa_router (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_extension_lives_in_the_last_segment</b></summary>
@@ -55629,19 +56051,28 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_client_routes_get_the_shell_and_assets_get_the_file</b></summary>
+    <summary><b>test_client_routes_get_the_shell_and_assets_get_the_file</b> &mdash; <i>A path without its leading slash routes by its extension too.</i></summary>
 
+    * **Objective**: A path without its leading slash routes by its extension too.
     * **Assertions**:
       * `Assert equal int (PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action)`
       * `Assert equal int (PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action)`
       * `Assert equal int (PROTOCORE_SPA_SERVE_FILE, SpaRouterV.action)`
       * `Assert equal int (PROTOCORE_SPA_SERVE_FILE, SpaRouterV.action)`
+      * `Assert equal int (PROTOCORE_SPA_SERVE_FILE, SpaRouterV.action)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_route_ex_matches_plain_route_when_healthy</b> &mdash; <i>The plain decision is captured before the extended one runs: both report through SpaRouter.action.</i></summary>
+    <summary><b>test_a_stream_begin_without_a_stream_does_nothing</b></summary>
 
-    * **Objective**: The plain decision is captured before the extended one runs: both report through SpaRouter.action.
+    * **Assertions**:
+      * `Assert null (SpaRouterV.ui_stream_begin_args.s)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_route_ex_matches_plain_route_when_healthy</b> &mdash; <i>The case keeps the plain decision before the extended one runs: both report through SpaRouter.action.</i></summary>
+
+    * **Objective**: The case keeps the plain decision before the extended one runs: both report through SpaRouter.action.
     * **Assertions**:
       * `Assert equal int message (plain, SpaRouterV.action, PATHS[i])`
       * `Assert equal int (PROTOCORE_SPA_SERVE_SHELL, SpaRouterV.action)`
@@ -55668,9 +56099,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_predicates_run_as_the_stream_reaches_them</b> &mdash; <i>Emit the first fragment, flip the flag, then continue: the second fragment is now included.</i></summary>
+    <summary><b>test_predicates_run_as_the_stream_reaches_them</b> &mdash; <i>Emit the first fragment, flip the flag, then continue: the stream now includes the second fragment.</i></summary>
 
-    * **Objective**: Emit the first fragment, flip the flag, then continue: the second fragment is now included.
+    * **Objective**: Emit the first fragment, flip the flag, then continue: the stream now includes the second fragment.
     * **Assertions**:
       * `Assert equal uint (4u, drain(FRAGS, 2, &flag, 64, off, sizeof(off)))`
       * `Assert equal string ("AAAA", off)`
@@ -57816,7 +58247,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_statsd (15 tests)</b></summary>
+<summary><b>test_statsd (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_format_types</b></summary>
@@ -57889,6 +58320,13 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 
     * **Assertions**:
       * `Assert equal string ("x:1|c|#env:prod,region:us", captured())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_empty_global_tags_add_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("x:1|c", captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -58369,7 +58807,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_syslog (14 tests)</b></summary>
+<summary><b>test_syslog (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_pri_local0_info</b></summary>
@@ -58456,6 +58894,15 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
     * **Assertions**:
       * `Assert false (SyslogV.ok)`
       * `Assert equal uint (0, udp_cap_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_init_with_absent_header_fields</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SyslogV.ok)`
+      * `Assert equal uint (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX)`
+      * `Assert equal memory (expect, udp_cap(), udp_cap_len())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -63195,6 +63642,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT!", out, sizeof(out)));  // '!' is not in the alphabet`
       * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, sizeof(out)));  // '1' is not in base32`
       * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTB0", out, sizeof(out))); // '0' likewise`
+      * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT~", out, sizeof(out)));  // '~' is past 'z'`
       * `TEST_ASSERT_EQUAL_INT32(-1, b32(NULL, out, sizeof(out)));`
       * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", NULL, sizeof(out)));`
       * `TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", out, 3)); // 6 bytes into 3`
@@ -65776,6 +66224,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert equal uint (0u, protocore_utmc_request("D1", NULL, sizeof(out)))`
       * `Assert equal uint (0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 16))`
       * `Assert equal uint (0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", NULL, sizeof(out)))`
+      * `Assert equal uint (0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 0))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66956,14 +67405,16 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_psid_encode_bounds</b></summary>
+    <summary><b>test_psid_encode_bounds</b> &mdash; <i>A frame with room for the version octet only has no room for the PSID.</i></summary>
 
+    * **Objective**: A frame with room for the version octet only has no room for the PSID.
     * **Assertions**:
       * `Assert equal uint (0u, protocore_wave_encode_psid(0x7Fu, out, 0))`
       * `Assert equal uint (0u, protocore_wave_encode_psid(0x80u, out, 1))`
       * `Assert equal uint (0u, protocore_wave_encode_psid(0x4000u, out, 2))`
       * `Assert equal uint (0u, protocore_wave_encode_psid(0x200000u, out, 3))`
       * `Assert equal uint (4u, protocore_wave_encode_psid(0x200000u, out, 4))`
+      * `Assert equal uint (0u, protocore_wsmp_build(0x20u, NULL, 0u, frame, sizeof(frame)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66990,9 +67441,9 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_wsmp_parse_checks_the_version</b> &mdash; <i>the high nibble is a subtype and is not checked.</i></summary>
+    <summary><b>test_wsmp_parse_checks_the_version</b> &mdash; <i>the high nibble is a subtype, and the parse does not check it.</i></summary>
 
-    * **Objective**: the high nibble is a subtype and is not checked.
+    * **Objective**: the high nibble is a subtype, and the parse does not check it.
     * **Assertions**:
       * `Assert true (protocore_wsmp_parse(out, n, &f))`
       * `Assert true (protocore_wsmp_parse(out, n, &f))`
@@ -67154,6 +67605,7 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(9u, imbalance(counts, 4));`
       * `TEST_ASSERT_EQUAL_UINT32(0u, imbalance(counts, 1));`
       * `TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, imbalance(extremes, 2));`
+      * `TEST_ASSERT_EQUAL_UINT32(7u, imbalance(falling, 3));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69130,13 +69582,15 @@ A full directory of all **6098 test cases**, in **371** test suite directories. 
       * `Assert null (WifiSnifferV.ptr)`
       * `TEST_ASSERT_EQUAL_UINT32(3, WifiSnifferV.ptr->frames);`
       * `TEST_ASSERT_EQUAL_UINT32(0, WifiSnifferV.ptr->frames);`
+      * `TEST_ASSERT_EQUAL_INT8(-40, e->best_rssi);`
+      * `Assert equal memory (WANT_BSSID, e->best_bssid, 6)`
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS, s.count);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_survey_best_excludes_the_current_channel</b> &mdash; <i>The candidate feeds the roam decision: 6 clears 3 by 10 dB.</i></summary>
+    <summary><b>test_survey_best_excludes_the_current_channel</b> &mdash; <i>A weaker channel after a stronger one is not the candidate.</i></summary>
 
-    * **Objective**: The candidate feeds the roam decision: 6 clears 3 by 10 dB.
+    * **Objective**: A weaker channel after a stronger one is not the candidate.
     * **Assertions**:
       * `Assert false (WifiSnifferV.ok)`
       * `TEST_ASSERT_EQUAL_UINT8(0xFF, channel); // untouched when nothing was heard`

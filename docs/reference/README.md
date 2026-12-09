@@ -1,7 +1,7 @@
 # Espressif SoC datasheets (reference)
 
 The authoritative hardware references for the default values of each variant in
-[`ports/board_profiles/`](../../ports/board_profiles/). The board profiles set the size of each static
+[`src/ports/board_profiles/`](../../src/ports/board_profiles/). The board profiles set the size of each static
 pool of the library, and turn the hardware crypto paths on or off for each die. Thus the numbers below
 (internal SRAM, crypto accelerators, radios, PSRAM support) come directly from these data sheets, and from
 the ESP-IDF `soc_caps.h` of each target.

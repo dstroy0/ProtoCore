@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for the DHCPv4 client of the idemIP adapter (ports/idemip/idemip_net.c). The peer of
+// Host tests for the DHCPv4 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
 // test/core_setup/hal/host plays the DHCP server and the other hosts.
 //
 // RFC 2131 sec 4.4.1 checks an acked address before the client uses it, and sends a DHCPDECLINE when another host

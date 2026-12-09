@@ -20,7 +20,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(PROTOCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 # The widths of embedded_types, for each target of the build. ProtoCore, MMgr and idemIP thus read one word
-# and one index. The word is that of the board profile in ports/board_profiles, and not that of the host.
+# and one index. The word is that of the board profile in src/ports/board_profiles, and not that of the host.
 set(PROTOCORE_WORD_BITS 32 CACHE STRING "EMBED_WORD_BITS of each target")
 set(PROTOCORE_INDEX_BITS 32 CACHE STRING "EMBED_INDEX_BITS of each target")
 add_compile_definitions(EMBED_WORD_BITS=${PROTOCORE_WORD_BITS} EMBED_INDEX_BITS=${PROTOCORE_INDEX_BITS})
@@ -39,7 +39,7 @@ list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
 include(ProtoCoreModule)
 include(ProtoCoreSuite)
 add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
-add_subdirectory("${PROTOCORE_ROOT}/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
+add_subdirectory("${PROTOCORE_ROOT}/src/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
 
 # The doubles of the suites. pc_config holds the production include path, and the suites add theirs to

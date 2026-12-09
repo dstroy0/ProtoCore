@@ -1,7 +1,7 @@
 // ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Host tests for Path MTU Discovery over IPv4 in the idemIP adapter (ports/idemip/idemip_net.c). The peer of
+// Host tests for Path MTU Discovery over IPv4 in the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
 // test/core_setup/hal/host plays the gateway, and a path behind it with a smaller MTU.
 //
 // RFC 1191 sec 3: TCP sends with DF set, and a Datagram Too Big lowers the estimate of the path. Sec 6.4 then keeps

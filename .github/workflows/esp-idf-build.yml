@@ -4,7 +4,7 @@ name: ESP-IDF Build
 # PlatformIO (esp32-build.yml) and arduino-cli (arduino-build.yml). Those two both compile the
 # tree as an Arduino library; this one compiles it as an IDF component via the repo-root
 # CMakeLists.txt, which is the only path that exercises idf_component_register, the REQUIRES
-# list, and the whole-tree source glob. The glob takes src/ and ports/, .c and .cpp alike, so a
+# list, and the whole-tree source glob. The glob takes src/, .c and .cpp alike, so a
 # duplicate translation unit or a source that only compiles under a C++ driver fails here and
 # nowhere else.
 #
@@ -18,7 +18,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "examples/esp-idf/**"
       - "CMakeLists.txt"
       - "idf_component.yml"
@@ -28,7 +27,6 @@ on:
     paths:
       - "src/**"
       - "include/**"
-      - "ports/**"
       - "examples/esp-idf/**"
       - "CMakeLists.txt"
       - "idf_component.yml"
@@ -51,8 +49,6 @@ jobs:
         idf: [v5.5]
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true # include/MMgr: src/ builds against it
 
       # arduino-esp32 is fetched from the ESP Component Registry on first build (minutes), and
       # lands in the example's own managed_components/. Keyed on the manifest, which is what
