@@ -355,13 +355,11 @@ src/server/security/auth_lockout/auth_lockout.c	13
 src/server/security/auth_lockout/auth_lockout.h	13
 src/server/security/csrf/csrf.c	3
 src/server/security/csrf/csrf.h	11
-src/server/security/forwarded_trust/forwarded_trust.c	2
 src/server/security/forwarded_trust/forwarded_trust.h	4
 src/server/security/tls_policy/tls_policy.h	10
 src/server/signaling/bus_capture/bus_capture.c	13
 src/server/signaling/bus_capture/bus_capture.h	8
 src/server/signaling/device_id/device_id.h	5
-src/server/signaling/gpio_map/gpio_map.c	12
 src/server/signaling/gpio_map/gpio_map.h	14
 src/server/signaling/gpio_map_routes/gpio_map_routes.c	4
 src/server/signaling/hw_health/hw_health.h	12
@@ -1258,7 +1256,6 @@ test/unit/src/server/peripherals/ina219/test_ina219/test_ina219.c	29
 test/unit/src/server/peripherals/mpr121/test_mpr121/test_mpr121.c	25
 test/unit/src/server/peripherals/rcwl0516/test_rcwl0516/test_rcwl0516.c	27
 test/unit/src/server/peripherals/rtc/test_rtc/test_rtc.c	12
-test/unit/src/server/peripherals/sdi12/test_sdi12/test_sdi12.c	23
 test/unit/src/server/peripherals/sen0192/test_sen0192/test_sen0192.c	22
 test/unit/src/server/peripherals/sht3x/test_sht3x/test_sht3x.c	12
 test/unit/src/server/security/auth_lockout/test_auth_lockout/test_auth_lockout.c	26
