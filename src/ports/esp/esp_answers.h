@@ -43,8 +43,9 @@
 #define PROTOCORE_RSA_CLASSIC 1
 #endif
 
-// The accelerated bignum backend, src/ports/esp/esp_bignum.c, runs on that block. Thus a die carries it exactly where the
-// HAL drives the block. Every other build takes the constant-time software backend, src/ports/portable/portable_bignum.c.
+// The accelerated bignum backend, src/ports/esp/esp_bignum.c, runs on that block. Thus a die carries it exactly where
+// the HAL drives the block. Every other build takes the constant-time software backend,
+// src/ports/portable/portable_bignum.c.
 #ifndef PROTOCORE_HAS_HW_BIGNUM
 #ifdef PROTOCORE_RSA_HW
 #define PROTOCORE_HAS_HW_BIGNUM 1

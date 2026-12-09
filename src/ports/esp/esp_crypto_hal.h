@@ -45,8 +45,8 @@
 #include "sdkconfig.h" // CONFIG_IDF_TARGET_* : which die we build for (the build target, not a register header)
 #endif
 
-// src/ports/esp/esp_answers.h states PROTOCORE_RSA_HW for each die whose block this HAL drives, and PROTOCORE_RSA_CLASSIC
-// for the classic ESP32.
+// src/ports/esp/esp_answers.h states PROTOCORE_RSA_HW for each die whose block this HAL drives, and
+// PROTOCORE_RSA_CLASSIC for the classic ESP32.
 #ifdef PROTOCORE_RSA_HW
 
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. A read and a write
