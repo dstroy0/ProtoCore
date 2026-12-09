@@ -120,6 +120,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`e46f58e`](https://github.com/dstroy0/ProtoCore/commit/e46f58e92a3df642c2af0d7f6a8f59cbfeb3fd21))
+- update CHANGELOG.md [skip ci] ([`7465f4a`](https://github.com/dstroy0/ProtoCore/commit/7465f4a7e3c10e2f4691702b156207c3271987cd))
 - update CHANGELOG.md [skip ci] ([`309c171`](https://github.com/dstroy0/ProtoCore/commit/309c171617257464f650c40f7cacb4a4fb7054a5))
 - update CHANGELOG.md [skip ci] ([`5691fa9`](https://github.com/dstroy0/ProtoCore/commit/5691fa9ee97b1c52a5b60689d03fbe1d919882fe))
 - update CHANGELOG.md [skip ci] ([`0754e88`](https://github.com/dstroy0/ProtoCore/commit/0754e88015e2a824c6acee522a86851a62817a51))
@@ -208,6 +210,7 @@ This file records each important change to ProtoCore.
 - update CHANGELOG.md [skip ci] ([`a57216b`](https://github.com/dstroy0/ProtoCore/commit/a57216b9196e993e0775c7568fe8d0c9763196f8))
 - update CHANGELOG.md [skip ci] ([`c36b25e`](https://github.com/dstroy0/ProtoCore/commit/c36b25e8d1aa3034be61225b95a2c17798279edd))
 - update CHANGELOG.md [skip ci] ([`6c7d5f7`](https://github.com/dstroy0/ProtoCore/commit/6c7d5f774cf35e36f538f573c9f622eb2338a7ea))
+- bump `cspell` from `10.5.1` to `10.6.0` ([`4f5a683`](https://github.com/dstroy0/ProtoCore/commit/4f5a683a513ab791394b22c8ef644732bb20f4b5))
 - update CHANGELOG.md [skip ci] ([`59bfb0d`](https://github.com/dstroy0/ProtoCore/commit/59bfb0d1770b5cc734690b972103d8a166cbad94))
 - update CHANGELOG.md [skip ci] ([`2559a31`](https://github.com/dstroy0/ProtoCore/commit/2559a3196832eb7a9b37db29e1015f9e1be317e2))
 - update CHANGELOG.md [skip ci] ([`c1f74db`](https://github.com/dstroy0/ProtoCore/commit/c1f74dba176007d1ddd5250da6b518d1150ee17e))
@@ -574,6 +577,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Merge pull request #57 from `dstroy0/dependabot/npm_and_yarn/cspell-10.6.0` ([`66f8cc5`](https://github.com/dstroy0/ProtoCore/commit/66f8cc5f9d11f601d192baa19b798e424631d1ea))
+- Merge branch `main` into `dependabot/npm_and_yarn/cspell-10.6.0` ([`9b57ceb`](https://github.com/dstroy0/ProtoCore/commit/9b57cebc1f779eaddfc1df709ce2ad515791ffc1))
 - CodeQL does not run the stack address query, because each call of the platform puts its arguments in a global record. ([`7755a3b`](https://github.com/dstroy0/ProtoCore/commit/7755a3b871e5c052acaa70a1a43632cf9639e1ed))
 - The TPM, DNP3, GraphQL, DTLS and HTTP/2 code fixes each CodeQL and SonarCloud finding that is not of the stack address rule. ([`bf9a504`](https://github.com/dstroy0/ProtoCore/commit/bf9a504fae2cb5e984202cb7f0c8ab0b4027021d))
 - The test run stores the coverage of each test, and builds again only a test whose inputs changed. ([`4c125ed`](https://github.com/dstroy0/ProtoCore/commit/4c125eda6031f54a04c6d7f1dfaacc98e6934383))
@@ -1156,6 +1161,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6caa4a1`](https://github.com/dstroy0/ProtoCore/commit/6caa4a1bc7ebc04296285b13d845706dde1e9f8e))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b5bbb36`](https://github.com/dstroy0/ProtoCore/commit/b5bbb36795c055721786b431aa0b6b6db2607197))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`3a46f24`](https://github.com/dstroy0/ProtoCore/commit/3a46f24d3a107fe92e76cd38e4ec803acfe931f6))
 - update the ESP32 build footprint table [skip ci] ([`8d219a9`](https://github.com/dstroy0/ProtoCore/commit/8d219a9b1c62dce8aaad9146f3e0d271ce1398f0))
