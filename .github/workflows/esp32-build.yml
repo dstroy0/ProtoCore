@@ -144,10 +144,12 @@ jobs:
       - name: Merge footprints, regenerate the table, commit
         uses: ./.github/actions/bot-commit
         with:
-          files: docs/footprints.json docs/FOOTPRINTS.md
+          files: docs/footprints.json docs/FOOTPRINTS.md docs/README.md
           message: "docs: update ESP32 build footprints [skip ci]"
           signing-key: ${{ secrets.CI_SIGNING_KEY }}
           generate: |
             python -m tools.ci_tooling.generate.example_footprints merge frags docs/footprints.json
             python -m tools.ci_tooling.generate.example_footprints table docs/footprints.json docs/FOOTPRINTS.md
-            npx prettier@3.9.6 --write docs/footprints.json docs/FOOTPRINTS.md
+            # The BUILD-FOOTPRINT region of docs/README.md comes from docs/footprints.json, and the tree check reads it.
+            python -m tools.ci_tooling.generate.gen_readme_sections
+            npx prettier@3.9.6 --write docs/footprints.json docs/FOOTPRINTS.md docs/README.md
