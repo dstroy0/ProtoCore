@@ -1864,7 +1864,6 @@ void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work)
     }
     size_t plen = 0;
     SshConnectionV.chan.slot = i;
-    const int ch = i;
     SshConnectionV.fwd.conn_addr = conn_addr;
     SshConnectionV.fwd.conn_port = conn_port;
     SshConnectionV.fwd.orig_addr = orig_addr;
@@ -1873,6 +1872,7 @@ void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work)
     SshConnectionV.chan.cap = cap;
     protocore_ssh_connection_channel_open_forwarded(work);
     plen = SshConnectionV.chan.out_len;
+    const int ch = SshConnectionV.i32;
     if (ch < 0)
     {
         SshConnectionV.i32 = -1;
