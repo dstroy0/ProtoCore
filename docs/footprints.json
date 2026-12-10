@@ -955,6 +955,15 @@
     "ram_bytes": 67872,
     "ram_capacity": 327680
   },
+  "PQC_SIG+RNG": {
+    "example": "L7-Application/PostQuantumSigner",
+    "flags": "-DPROTOCORE_ENABLE_PQC_SIG=1 -DPROTOCORE_ENABLE_RNG=1 -DBODY_BUF_SIZE=18432 -DRX_BUF_SIZE=32768 -DMAX_CONNS=1",
+    "board": "esp32-s3-devkitc1-n8r8",
+    "flash_bytes": 876178,
+    "flash_capacity": 3342336,
+    "ram_bytes": 275040,
+    "ram_capacity": 327680
+  },
   "PREEMPT_QUEUE": {
     "example": "Foundation/PreemptQueue",
     "flags": "-DPROTOCORE_ENABLE_PREEMPT_QUEUE=1",
