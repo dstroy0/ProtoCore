@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6189 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6206 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7586,7 +7586,7 @@ A full directory of all **6189 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (76 tests)</b></summary>
+<summary><b>test_connection (93 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8332,6 +8332,234 @@ A full directory of all **6189 test cases**, in **371** test suite directories. 
       * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u))`
       * `Assert false (ssh_chan[0][0].open)`
       * `Assert equal int (0, dispatch(127u, UNKNOWN, sizeof(UNKNOWN)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_each_build_refuses_a_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, protocore_ssh_sig_build_open_failure(out, 16u, 7u, 1u, &olen))`
+      * `Assert equal int (-1, protocore_ssh_sig_build_open_confirm(&f, 7u, 0u, out, 16u, &olen))`
+      * `Assert equal int (-1, protocore_ssh_sig_build_window_adjust(7u, 1u, out, 8u, &olen))`
+      * `Assert equal int (-1, protocore_ssh_sig_build_data(&f, 7u, DATA, 9u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, protocore_ssh_sig_build_data(&f, 7u, DATA, 8u, out, 16u, &olen))`
+      * `TEST_ASSERT_EQUAL_UINT32(8u, f.peer_window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_past_the_pool_has_no_channels</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, chan_alloc(MAX_SSH_CONNS))`
+      * `Assert null (SshConnectionV.found)`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_a_full_channel_table_refuses_a_new_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (k, open_forwarded_to_client(out, sizeof(out)))`
+      * `Assert equal int (-1, chan_alloc(0))`
+      * `Assert equal int (-1, open_forwarded_to_client(out, sizeof(out)))`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec4_an_unknown_global_request_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, global_request(0, "keepalive@example", 1, NULL, -1, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "keepalive@example", 0, NULL, -1, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (-1, global_request(0, "keepalive@example", 1, NULL, -1, out, 0u, &olen))`
+      * `Assert equal int (-1, global_request(0, "keepalive@example", -1, NULL, -1, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, global_request(MAX_SSH_CONNS, "x", 1, NULL, -1, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_a_remote_forward_request_goes_to_its_owner</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, global_request(0, "tcpip-forward", 1, NULL, -1, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, global_request(0, "tcpip-forward", 1, "0.0.0.0", -1, out, sizeof(out), &olen))`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 22, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 22, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 0, "0.0.0.0", 22, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (0, global_request(0, "tcpip-forwarX", 1, "0.0.0.0", 22, out, sizeof(out), &olen))`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forwarX", 1, "0.0.0.0", 22, out, sizeof(out), &olen))`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(5u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(4000u, rd_u32(out + 1));`
+      * `Assert equal int (-1, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, 4u, &olen))`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2222, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT16(2222u, s_rfwd_port);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 0, "0.0.0.0", 2222, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2222, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2222, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_a_bad_channel_open_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, channel_open(MAX_SSH_CONNS, "session", 99u, out, sizeof(out)))`
+      * `Assert equal int (-1, channel_open(0, "session", 0u, out, sizeof(out)))`
+      * `Assert equal int (-1, channel_open(0, "session", 6u, out, sizeof(out)))`
+      * `Assert equal int (-1, channel_open(0, "session", 1u + 11u + 11u, out, sizeof(out)))`
+      * `Assert equal int (-1, channel_handle_open(0, WRONG, sizeof(WRONG), out, &olen, sizeof(out)))`
+      * `Assert equal int (0, channel_open(0, unknown[k], 99u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_UNKNOWN_CHANNEL_TYPE, rd_u32(out + 5));`
+      * `Assert equal int (-1, channel_open(0, "direct-tcpip", 1u + 16u + 12u + 6u, out, sizeof(out)))`
+      * `Assert equal int (-1, channel_open(0, "direct-tcpip", 1u + 16u + 12u + 12u + 3u, out, sizeof(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_an_open_with_no_free_channel_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, channel_open(0, "session", 99u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);`
+      * `Assert equal int (0, channel_open(0, "session", 99u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_RESOURCE_SHORTAGE, rd_u32(out + 5));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_a_bad_open_answer_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, answer(pkt, sizeof(pkt)))`
+      * `Assert equal int (-1, answer(pkt, sizeof(pkt)))`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_each_pty_parse_needs_a_request</b></summary>
+
+    * **Assertions**:
+      * `Assert false (pty_req_parse(p, n, 0u, NULL))`
+      * `Assert false (window_change_parse(p, n, 0u, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_bad_channel_data_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, channel_data(MAX_SSH_CONNS, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, channel_data(0, local, 4u, 0u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, channel_data(0, local, 4u, 4u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, channel_data(0, local, 4u, 12u, out, sizeof(out), &olen))`
+      * `Assert equal int (-1, channel_data(0, local + 1u, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+      * `Assert equal int (0, channel_data(0, local, 0u, 9u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, s_data_octets);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill</b> &mdash; <i>A build can have a pool of one channel.</i></summary>
+
+    * **Objective**: A build can have a pool of one channel.
+    * **Assertions**:
+      * `Assert equal int (0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, s_data_octets);`
+      * `Assert equal int (0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(4u, s_data_octets);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (0, channel_data(0, local, half, 9u + half, out, 8u, &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `Assert equal int (0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(9u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_WINDOW_ADJUST, out[0]);`
+      * `Assert equal int (0, channel_open(0, "direct-tcpip", 99u, reply, sizeof(reply)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, reply[0]);`
+      * `Assert equal int (0, channel_data(0, bridge, 4u, 13u, out, sizeof(out), &olen))`
+      * `Assert equal int (0, channel_data(0, bridge, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(4u, s_data_octets);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, SshConnectionV.i32)`
+      * `Assert equal int (0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, s_data_octets);`
+      * `Assert equal int (0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(4u, s_data_octets);`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, handle_message(messages[k].handle, MAX_SSH_CONNS, messages[k].type, 32u))`
+      * `Assert equal int (-1, handle_message(messages[k].handle, 0, SSH_MSG_IGNORE, 32u))`
+      * `Assert equal int (-1, handle_message(messages[k].handle, 0, messages[k].type, 0u))`
+      * `Assert equal int (-1, handle_message(SshConnection.channel_handle_close, 0, SSH_MSG_CHANNEL_CLOSE, 4u))`
+      * `Assert equal int (-1, handle_message(SshConnection.channel_handle_close, 0, SSH_MSG_CHANNEL_CLOSE, 5u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, channel_build_eof(MAX_SSH_CONNS, local, out, &olen, sizeof(out)))`
+      * `Assert equal int (-1, channel_build_close(MAX_SSH_CONNS, local, out, &olen, sizeof(out)))`
+      * `Assert equal int (-1, channel_build_eof(0, local, out, &olen, 4u))`
+      * `Assert equal int (-1, channel_build_close(0, local, out, &olen, 4u))`
+      * `Assert true (ssh_chan[0][local].open)`
+      * `Assert false (ssh_chan[0][local].eof_sent)`
+      * `Assert false (ssh_chan[0][local].close_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_a_request_that_is_near_a_known_one_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, near[k], NULL, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", SHORT, sizeof(SHORT)));`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_pty_calls);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "pty-req", pty, n));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", SHORT, sizeof(SHORT)));`
+      * `Assert true (channel_pty(local, dims))`
+      * `TEST_ASSERT_EQUAL_UINT32(80u, dims[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_resize_calls);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, extended_data(local, most, 13u + most, out, 8u, &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_data_goes_out_only_on_an_open_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, build_data(0, local, 4u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_DATA, out[0]);`
+      * `Assert equal int (-1, build_data(0, local, 1u, out, sizeof(out)))`
+      * `Assert equal int (-1, build_data(0, local + 1u, 1u, out, sizeof(out)))`
+      * `Assert equal int (-1, build_data(MAX_SSH_CONNS, local, 1u, out, sizeof(out)))`
   </details>
 
 </details>
