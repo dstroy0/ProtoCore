@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5af7951`](https://github.com/dstroy0/ProtoCore/commit/5af7951a3c752ad77c5cb930d4df4fb26dcb3d8e))
 - update CHANGELOG.md [skip ci] ([`576e44b`](https://github.com/dstroy0/ProtoCore/commit/576e44ba9f9db5dbdfedb522ef1c68b204a928b6))
 - update CHANGELOG.md [skip ci] ([`f6c5951`](https://github.com/dstroy0/ProtoCore/commit/f6c5951535802bbcefd1af74a534ec6e1a453442))
 - update test report + coverage [skip ci] ([`e46f58e`](https://github.com/dstroy0/ProtoCore/commit/e46f58e92a3df642c2af0d7f6a8f59cbfeb3fd21))
@@ -579,6 +580,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The PostQuantumSigner README states that the sketch needs a core with `.bss` in PSRAM, because the standard core stops before `setup()` on an S3. ([`c3b7429`](https://github.com/dstroy0/ProtoCore/commit/c3b742992285fee74cd56859602d9a9bd5b18003))
+- The SSH inflate vectors come from zlib, as OpenSSH links it, and the profile generator walks `src/` in sorted order. ([`6fc59b9`](https://github.com/dstroy0/ProtoCore/commit/6fc59b9c398398db015e098a98dd03e0284008e1))
 - The TAP driver scripts, the naming check and a link of the OSI page take the paths under `src/`. ([`9869dfe`](https://github.com/dstroy0/ProtoCore/commit/9869dfe0a27cf5f7d6622d525a33835272a23db9))
 - The generated web assets carry the stamp of 2.0.0. ([`3d503b3`](https://github.com/dstroy0/ProtoCore/commit/3d503b3f8889116d260ea96aebe66ab9ee593b48))
 - The version is 2.0.0. ([`8d7b838`](https://github.com/dstroy0/ProtoCore/commit/8d7b83843edc17e546b177b8f4107e95b5fc4734))
@@ -1236,6 +1239,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`4327eac`](https://github.com/dstroy0/ProtoCore/commit/4327eac321135e6e642432d4a11c7811b3cdaa48))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`eedd703`](https://github.com/dstroy0/ProtoCore/commit/eedd703db0829cc3bedda9ad5ef86368e72cf3b9))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`1e6aa6e`](https://github.com/dstroy0/ProtoCore/commit/1e6aa6e59b4d1cef729eadfb544bd2cefed4ba4a))
 - update the ESP32 build footprint table [skip ci] ([`6caa4a1`](https://github.com/dstroy0/ProtoCore/commit/6caa4a1bc7ebc04296285b13d845706dde1e9f8e))
