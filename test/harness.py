@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
 harness.py - the single entry point for the native test matrix.
@@ -1595,6 +1595,9 @@ def _first_sentence(desc):
     return (out[:200] + "...") if len(out) > 203 else out
 
 
+ENV_TABLE_ROWS = 100  # the rows of one table of environments in test/README.md
+
+
 def build_env_table():
     matrix = json.load(open(TABLE, encoding="utf-8"))
     envs = matrix.get("envs", matrix)
@@ -1611,10 +1614,15 @@ def build_env_table():
         "[`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with "
         "its own flags, and runs the test suite of that feature alone. Thus each feature always builds and "
         "passes its tests alone.\n",
-        "| Environment | Feature flag(s) | Test suite(s) | Purpose |",
-        "| :--- | :--- | :--- | :--- |",
     ]
-    out.extend(rows)
+    # The doc tokenizer of doxygen stops with a push-back overflow on one table of all the environments. Thus the
+    # environments go in tables of ENV_TABLE_ROWS rows, and each table has its own header.
+    for first in range(0, len(rows), ENV_TABLE_ROWS):
+        if first:
+            out.append("")
+        out.append("| Environment | Feature flag(s) | Test suite(s) | Purpose |")
+        out.append("| :--- | :--- | :--- | :--- |")
+        out.extend(rows[first : first + ENV_TABLE_ROWS])
     return "\n".join(out)
 
 
