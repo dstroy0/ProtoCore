@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-10 05:19:47
+**Generated:** 2026-12-10 05:51:28
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7608 passed, 0 failed - 116s
+**Result:** ✅ 7609 passed, 0 failed - 181s
 
 ---
 
@@ -361,7 +361,7 @@
 | test_server             | native_ssh                  |    16 |   ✅   |        - |
 | test_network            | native_ssh                  |    20 |   ✅   |        - |
 | test_auth               | native_ssh                  |    57 |   ✅   |        - |
-| test_connection         | native_ssh                  |    93 |   ✅   |        - |
+| test_connection         | native_ssh                  |    94 |   ✅   |        - |
 | test_keys               | native_ssh_keys             |    22 |   ✅   |        - |
 | test_recv               | native_ssh_recv             |     8 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat           |    11 |   ✅   |        - |
@@ -369,7 +369,7 @@
 | test_ssh_chachapoly     | native_chachapoly_kat       |     8 |   ✅   |        - |
 | test_client             | native_ssh_client           |     9 |   ✅   |        - |
 | test_comp               | native_ssh_comp             |    14 |   ✅   |        - |
-| test_connection         | native_ssh_conn             |    93 |   ✅   |        - |
+| test_connection         | native_ssh_conn             |    94 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa            |    14 |   ✅   |        - |
 | test_ssh_rsa            | native_ssh_rsa              |    12 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa_hw         |    14 |   ✅   |        - |
@@ -380,9 +380,9 @@
 | test_rsa_kat            | native_rsa_kat_hw           |    12 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14       |    10 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14_hw    |    10 |   ✅   |        - |
-| test_connection         | native_ssh_flow             |    93 |   ✅   |        - |
-| test_connection         | native_ssh_flow_sw          |    93 |   ✅   |        - |
-| test_connection         | native_ssh_forward          |    93 |   ✅   |        - |
+| test_connection         | native_ssh_flow             |    94 |   ✅   |        - |
+| test_connection         | native_ssh_flow_sw          |    94 |   ✅   |        - |
+| test_connection         | native_ssh_forward          |    94 |   ✅   |        - |
 | test_inflate_golden     | native_ssh_inflate          |     2 |   ✅   |        - |
 | test_auth               | native_ssh_kbdint           |    70 |   ✅   |        - |
 | test_kex_hybrid         | native_ssh_pqc              |    16 |   ✅   |        - |
@@ -10214,7 +10214,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 93 passed
+## test_connection - native_ssh - ✅ 94 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10314,6 +10314,7 @@
 |  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
 
 </details>
 
@@ -10486,7 +10487,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 93 passed
+## test_connection - native_ssh_conn - ✅ 94 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10586,6 +10587,7 @@
 |  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
 
 </details>
 
@@ -10832,7 +10834,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 93 passed
+## test_connection - native_ssh_flow - ✅ 94 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10932,12 +10934,13 @@
 |  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 93 passed
+## test_connection - native_ssh_flow_sw - ✅ 94 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11037,12 +11040,13 @@
 |  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 93 passed
+## test_connection - native_ssh_forward - ✅ 94 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11142,6 +11146,7 @@
 |  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ✅   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
 
 </details>
 
