@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`6e78710`](https://github.com/dstroy0/ProtoCore/commit/6e787109ee413027c538ec2e9d97b248338eae73))
+- update CHANGELOG.md [skip ci] ([`22bffbb`](https://github.com/dstroy0/ProtoCore/commit/22bffbbb40101e7575ac513132d0c5c13c2c4242))
 - update CHANGELOG.md [skip ci] ([`8f2a607`](https://github.com/dstroy0/ProtoCore/commit/8f2a607e21e0e8701d3960eaae5b4302f58d4300))
 - update CHANGELOG.md [skip ci] ([`ea5b165`](https://github.com/dstroy0/ProtoCore/commit/ea5b165e24b85ba706a5cd3ac270e0d53d82a155))
 - update CHANGELOG.md [skip ci] ([`286b93a`](https://github.com/dstroy0/ProtoCore/commit/286b93a505890f91c01eeabcce9df970f81c4486))
@@ -24,6 +26,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Fix the open SonarCloud issues in the library, the ports and the tools, and leave MMgr, embedded_types and idemIP to their own analysis. ([`7cdab0d`](https://github.com/dstroy0/ProtoCore/commit/7cdab0d9cf94b7084a8da746fe3b8fa2303fb364))
 - The TLS server bounds its fixed messages at build time, and each record of its flight that does not fit has a test. ([`0c25148`](https://github.com/dstroy0/ProtoCore/commit/0c2514847d7db3877901c9b4d2bd43ff5a5ae79c))
 - The test README puts the environments in tables of 100 rows so that doxygen can read it. ([`3c6d83c`](https://github.com/dstroy0/ProtoCore/commit/3c6d83c7e4387869d9b3836adcf55dca6f026eee))
 - The SMB2 codec drops the checks that cannot fail, and each of its lines and branches has a test. ([`309aa1b`](https://github.com/dstroy0/ProtoCore/commit/309aa1b94e8250a7e2384b9c2828b16c4831e116))
@@ -44,6 +47,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3c3497d`](https://github.com/dstroy0/ProtoCore/commit/3c3497dfa4bd7107f8f1ed19da09d39633a965eb))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5e2913c`](https://github.com/dstroy0/ProtoCore/commit/5e2913ca93b7ded4e3badb794d6f53a523bee2b4))
+- update the ESP32 build footprint table [skip ci] ([`1a4e4ff`](https://github.com/dstroy0/ProtoCore/commit/1a4e4ff32a2ea0cf16b59d0e1ac9957e7c56a418))
 - update the ESP32 build footprint table [skip ci] ([`3098b3f`](https://github.com/dstroy0/ProtoCore/commit/3098b3f1f30a3e931ccecda939a490c907502b80))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d034b46`](https://github.com/dstroy0/ProtoCore/commit/d034b46d974e45c40867b511c73faef2f130181f))
 - update the ESP32 build footprint table [skip ci] ([`79fa517`](https://github.com/dstroy0/ProtoCore/commit/79fa51799438a1792671b0c8a56104fcb77ac808))
