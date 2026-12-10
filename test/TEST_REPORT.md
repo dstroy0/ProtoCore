@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-10 02:15:18
+**Generated:** 2026-12-10 04:23:45
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7429 passed, 0 failed - 4063s
+**Result:** ✅ 7527 passed, 0 failed - 70s
 
 ---
 
@@ -181,9 +181,9 @@
 | test_iface              | native_iface                |     7 |   ✅   |        - |
 | test_iface_bridge       | native_iface_bridge         |    11 |   ✅   |        - |
 | test_iface_bridge_hw    | native_iface_bridge_hw      |    18 |   ✅   |        - |
-| test_ikev2              | native_ikev2                |    41 |   ✅   |        - |
+| test_ikev2              | native_ikev2                |    80 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2                |     7 |   ✅   |        - |
-| test_ikev2              | native_ikev2_rfc7296        |    41 |   ✅   |        - |
+| test_ikev2              | native_ikev2_rfc7296        |    80 |   ✅   |        - |
 | test_ikev2_natt         | native_ikev2_natt_rfc3948   |     7 |   ✅   |        - |
 | test_ina219             | native_ina219               |    25 |   ✅   |        - |
 | test_inflate            | native_codec_inflate        |    11 |   ✅   |        - |
@@ -385,8 +385,8 @@
 | test_connection         | native_ssh_forward          |    76 |   ✅   |        - |
 | test_inflate_golden     | native_ssh_inflate          |     2 |   ✅   |        - |
 | test_auth               | native_ssh_kbdint           |    70 |   ✅   |        - |
-| test_kex_hybrid         | native_ssh_pqc              |     6 |   ✅   |        - |
-| test_kex_hybrid         | native_ssh_kex_hybrid_only  |     6 |   ✅   |        - |
+| test_kex_hybrid         | native_ssh_pqc              |    16 |   ✅   |        - |
+| test_kex_hybrid         | native_ssh_kex_hybrid_only  |    16 |   ✅   |        - |
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
 | test_zlib               | native_ssh_zlib             |     6 |   ✅   |        - |
@@ -5077,7 +5077,7 @@
 
 ---
 
-## test_ikev2 - native_ikev2 - ✅ 41 passed
+## test_ikev2 - native_ikev2 - ✅ 80 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5125,6 +5125,45 @@
 |  39 | `test_rfc5282_seal_and_open_give_the_nist_vector`                      |   ✅   |                                                                                                                            |
 |  40 | `test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload`       |   ✅   | Seal a plaintext of one octet, a Pad Length of 5, under a good tag.                                                        |
 |  41 | `test_rfc5282_a_full_secure_pool_fails_the_aead_closed`                |   ✅   |                                                                                                                            |
+|  42 | `test_rfc7296_header_refuses_a_missing_or_short_buffer`                |   ✅   |                                                                                                                            |
+|  43 | `test_rfc7296_payload_chain_refuses_what_it_cannot_walk`               |   ✅   |                                                                                                                            |
+|  44 | `test_rfc7296_sa_build_refuses_what_does_not_fit`                      |   ✅   |                                                                                                                            |
+|  45 | `test_rfc7296_typed_builds_refuse_what_they_cannot_write`              |   ✅   |                                                                                                                            |
+|  46 | `test_rfc7296_delete_build_refuses_what_it_cannot_write`               |   ✅   |                                                                                                                            |
+|  47 | `test_rfc7296_ts_build_refuses_a_bad_selector`                         |   ✅   |                                                                                                                            |
+|  48 | `test_rfc7296_cp_build_refuses_what_it_cannot_write`                   |   ✅   |                                                                                                                            |
+|  49 | `test_rfc7296_sk_builds_refuse_what_they_cannot_write`                 |   ✅   |                                                                                                                            |
+|  50 | `test_rfc7383_reassembly_refuses_a_missing_pool_or_counter`            |   ✅   | The second fragment of four octets completes the message.                                                                  |
+|  51 | `test_rfc7296_parses_refuse_a_missing_or_short_body`                   |   ✅   |                                                                                                                            |
+|  52 | `test_rfc7296_parses_read_the_spi_and_the_envelope`                    |   ✅   |                                                                                                                            |
+|  53 | `test_rfc7296_a_bad_proposal_length_is_refused`                        |   ✅   |                                                                                                                            |
+|  54 | `test_rfc7296_transform_walk_refuses_a_bad_transform`                  |   ✅   |                                                                                                                            |
+|  55 | `test_rfc7296_ts_get_refuses_a_bad_selector`                           |   ✅   |                                                                                                                            |
+|  56 | `test_rfc7296_cp_attribute_walk_needs_an_iterator_and_an_area`         |   ✅   |                                                                                                                            |
+|  57 | `test_rfc7296_cookie_refuses_what_it_cannot_hash`                      |   ✅   |                                                                                                                            |
+|  58 | `test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces`              |   ✅   |                                                                                                                            |
+|  59 | `test_rfc7296_derive_keys_refuses_a_bad_input`                         |   ✅   |                                                                                                                            |
+|  60 | `test_rfc7296_prf_plus_refuses_a_bad_input`                            |   ✅   |                                                                                                                            |
+|  61 | `test_rfc7296_rekey_refuses_a_bad_input`                               |   ✅   |                                                                                                                            |
+|  62 | `test_rfc7296_child_keymat_refuses_a_bad_input`                        |   ✅   |                                                                                                                            |
+|  63 | `test_rfc7296_auth_inputs_are_each_required`                           |   ✅   |                                                                                                                            |
+|  64 | `test_rfc7427_signature_steps_refuse_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  65 | `test_rfc7296_dh_steps_refuse_a_bad_input`                             |   ✅   |                                                                                                                            |
+|  66 | `test_rfc5282_aead_steps_refuse_a_bad_input`                           |   ✅   |                                                                                                                            |
+|  67 | `test_rfc7296_sa_init_build_and_parse`                                 |   ✅   |                                                                                                                            |
+|  68 | `test_rfc7296_sa_init_parse_refuses_a_bad_message`                     |   ✅   | The chain again after the Nonce, then a Notify.                                                                            |
+|  69 | `test_rfc7296_sealed_message_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  70 | `test_rfc7296_sa_keys_from_init_refuse_a_bad_input`                    |   ✅   |                                                                                                                            |
+|  71 | `test_rfc7296_initiator_start_refuses_a_bad_input`                     |   ✅   |                                                                                                                            |
+|  72 | `test_rfc7296_initiator_refuses_a_bad_sa_init_response`                |   ✅   |                                                                                                                            |
+|  73 | `test_rfc7296_responder_refuses_a_bad_sa_init_request`                 |   ✅   |                                                                                                                            |
+|  74 | `test_rfc7296_initiator_auth_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  75 | `test_rfc7296_responder_refuses_a_bad_id_or_auth`                      |   ✅   |                                                                                                                            |
+|  76 | `test_rfc7296_responder_auth_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  77 | `test_rfc7296_initiator_refuses_a_bad_auth_response`                   |   ✅   |                                                                                                                            |
+|  78 | `test_rfc7296_initiator_refuses_a_response_without_auth`               |   ✅   |                                                                                                                            |
+|  79 | `test_rfc5282_aead_of_no_data`                                         |   ✅   |                                                                                                                            |
+|  80 | `test_rfc7296_sa_init_needs_ke_and_nonce`                              |   ✅   | SA and KE, and the KE ends the chain.                                                                                      |
 
 </details>
 
@@ -5149,7 +5188,7 @@
 
 ---
 
-## test_ikev2 - native_ikev2_rfc7296 - ✅ 41 passed
+## test_ikev2 - native_ikev2_rfc7296 - ✅ 80 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5197,6 +5236,45 @@
 |  39 | `test_rfc5282_seal_and_open_give_the_nist_vector`                      |   ✅   |                                                                                                                            |
 |  40 | `test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload`       |   ✅   | Seal a plaintext of one octet, a Pad Length of 5, under a good tag.                                                        |
 |  41 | `test_rfc5282_a_full_secure_pool_fails_the_aead_closed`                |   ✅   |                                                                                                                            |
+|  42 | `test_rfc7296_header_refuses_a_missing_or_short_buffer`                |   ✅   |                                                                                                                            |
+|  43 | `test_rfc7296_payload_chain_refuses_what_it_cannot_walk`               |   ✅   |                                                                                                                            |
+|  44 | `test_rfc7296_sa_build_refuses_what_does_not_fit`                      |   ✅   |                                                                                                                            |
+|  45 | `test_rfc7296_typed_builds_refuse_what_they_cannot_write`              |   ✅   |                                                                                                                            |
+|  46 | `test_rfc7296_delete_build_refuses_what_it_cannot_write`               |   ✅   |                                                                                                                            |
+|  47 | `test_rfc7296_ts_build_refuses_a_bad_selector`                         |   ✅   |                                                                                                                            |
+|  48 | `test_rfc7296_cp_build_refuses_what_it_cannot_write`                   |   ✅   |                                                                                                                            |
+|  49 | `test_rfc7296_sk_builds_refuse_what_they_cannot_write`                 |   ✅   |                                                                                                                            |
+|  50 | `test_rfc7383_reassembly_refuses_a_missing_pool_or_counter`            |   ✅   | The second fragment of four octets completes the message.                                                                  |
+|  51 | `test_rfc7296_parses_refuse_a_missing_or_short_body`                   |   ✅   |                                                                                                                            |
+|  52 | `test_rfc7296_parses_read_the_spi_and_the_envelope`                    |   ✅   |                                                                                                                            |
+|  53 | `test_rfc7296_a_bad_proposal_length_is_refused`                        |   ✅   |                                                                                                                            |
+|  54 | `test_rfc7296_transform_walk_refuses_a_bad_transform`                  |   ✅   |                                                                                                                            |
+|  55 | `test_rfc7296_ts_get_refuses_a_bad_selector`                           |   ✅   |                                                                                                                            |
+|  56 | `test_rfc7296_cp_attribute_walk_needs_an_iterator_and_an_area`         |   ✅   |                                                                                                                            |
+|  57 | `test_rfc7296_cookie_refuses_what_it_cannot_hash`                      |   ✅   |                                                                                                                            |
+|  58 | `test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces`              |   ✅   |                                                                                                                            |
+|  59 | `test_rfc7296_derive_keys_refuses_a_bad_input`                         |   ✅   |                                                                                                                            |
+|  60 | `test_rfc7296_prf_plus_refuses_a_bad_input`                            |   ✅   |                                                                                                                            |
+|  61 | `test_rfc7296_rekey_refuses_a_bad_input`                               |   ✅   |                                                                                                                            |
+|  62 | `test_rfc7296_child_keymat_refuses_a_bad_input`                        |   ✅   |                                                                                                                            |
+|  63 | `test_rfc7296_auth_inputs_are_each_required`                           |   ✅   |                                                                                                                            |
+|  64 | `test_rfc7427_signature_steps_refuse_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  65 | `test_rfc7296_dh_steps_refuse_a_bad_input`                             |   ✅   |                                                                                                                            |
+|  66 | `test_rfc5282_aead_steps_refuse_a_bad_input`                           |   ✅   |                                                                                                                            |
+|  67 | `test_rfc7296_sa_init_build_and_parse`                                 |   ✅   |                                                                                                                            |
+|  68 | `test_rfc7296_sa_init_parse_refuses_a_bad_message`                     |   ✅   | The chain again after the Nonce, then a Notify.                                                                            |
+|  69 | `test_rfc7296_sealed_message_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  70 | `test_rfc7296_sa_keys_from_init_refuse_a_bad_input`                    |   ✅   |                                                                                                                            |
+|  71 | `test_rfc7296_initiator_start_refuses_a_bad_input`                     |   ✅   |                                                                                                                            |
+|  72 | `test_rfc7296_initiator_refuses_a_bad_sa_init_response`                |   ✅   |                                                                                                                            |
+|  73 | `test_rfc7296_responder_refuses_a_bad_sa_init_request`                 |   ✅   |                                                                                                                            |
+|  74 | `test_rfc7296_initiator_auth_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  75 | `test_rfc7296_responder_refuses_a_bad_id_or_auth`                      |   ✅   |                                                                                                                            |
+|  76 | `test_rfc7296_responder_auth_refuses_a_bad_input`                      |   ✅   |                                                                                                                            |
+|  77 | `test_rfc7296_initiator_refuses_a_bad_auth_response`                   |   ✅   |                                                                                                                            |
+|  78 | `test_rfc7296_initiator_refuses_a_response_without_auth`               |   ✅   |                                                                                                                            |
+|  79 | `test_rfc5282_aead_of_no_data`                                         |   ✅   |                                                                                                                            |
+|  80 | `test_rfc7296_sa_init_needs_ke_and_nonce`                              |   ✅   | SA and KE, and the KE ends the chain.                                                                                      |
 
 </details>
 
@@ -11080,37 +11158,57 @@
 
 ---
 
-## test_kex_hybrid - native_ssh_pqc - ✅ 6 passed
+## test_kex_hybrid - native_ssh_pqc - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_the_server_offers_the_hybrids_first`  |   ✅   |             |
-|   2 | `test_the_client_offers_the_hybrids_first`  |   ✅   |             |
-|   3 | `test_a_client_with_only_classical_methods` |   ✅   |             |
-|   4 | `test_a_classical_name_first`               |   ✅   |             |
-|   5 | `test_a_client_gets_mlkem768x25519`         |   ✅   |             |
-|   6 | `test_a_client_gets_sntrup761x25519`        |   ✅   |             |
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_server_offers_the_hybrids_first`                 |   ✅   |             |
+|   2 | `test_the_client_offers_the_hybrids_first`                 |   ✅   |             |
+|   3 | `test_a_client_with_only_classical_methods`                |   ✅   |             |
+|   4 | `test_a_classical_name_first`                              |   ✅   |             |
+|   5 | `test_a_client_gets_mlkem768x25519`                        |   ✅   |             |
+|   6 | `test_a_client_gets_sntrup761x25519`                       |   ✅   |             |
+|   7 | `test_without_the_rsa_preference_curve25519_comes_first`   |   ✅   |             |
+|   8 | `test_without_the_rsa_preference_the_client_still_decides` |   ✅   |             |
+|   9 | `test_a_right_guess_keeps_the_next_packet`                 |   ✅   |             |
+|  10 | `test_a_wrong_kex_guess_drops_the_next_packet`             |   ✅   |             |
+|  11 | `test_a_wrong_host_key_guess_drops_the_next_packet`        |   ✅   |             |
+|  12 | `test_the_server_answers_an_mlkem768x25519_init`           |   ✅   |             |
+|  13 | `test_the_server_refuses_a_bad_mlkem768x25519_init`        |   ✅   |             |
+|  14 | `test_the_server_answers_an_sntrup761x25519_init`          |   ✅   |             |
+|  15 | `test_the_server_refuses_a_bad_sntrup761x25519_init`       |   ✅   |             |
+|  16 | `test_a_cut_kexinit_fails_at_each_length`                  |   ✅   |             |
 
 </details>
 
 ---
 
-## test_kex_hybrid - native_ssh_kex_hybrid_only - ✅ 6 passed
+## test_kex_hybrid - native_ssh_kex_hybrid_only - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_the_server_offers_the_hybrids_first`  |   ✅   |             |
-|   2 | `test_the_client_offers_the_hybrids_first`  |   ✅   |             |
-|   3 | `test_a_client_with_only_classical_methods` |   ✅   |             |
-|   4 | `test_a_classical_name_first`               |   ✅   |             |
-|   5 | `test_a_client_gets_mlkem768x25519`         |   ✅   |             |
-|   6 | `test_a_client_gets_sntrup761x25519`        |   ✅   |             |
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_server_offers_the_hybrids_first`                 |   ✅   |             |
+|   2 | `test_the_client_offers_the_hybrids_first`                 |   ✅   |             |
+|   3 | `test_a_client_with_only_classical_methods`                |   ✅   |             |
+|   4 | `test_a_classical_name_first`                              |   ✅   |             |
+|   5 | `test_a_client_gets_mlkem768x25519`                        |   ✅   |             |
+|   6 | `test_a_client_gets_sntrup761x25519`                       |   ✅   |             |
+|   7 | `test_without_the_rsa_preference_curve25519_comes_first`   |   ✅   |             |
+|   8 | `test_without_the_rsa_preference_the_client_still_decides` |   ✅   |             |
+|   9 | `test_a_right_guess_keeps_the_next_packet`                 |   ✅   |             |
+|  10 | `test_a_wrong_kex_guess_drops_the_next_packet`             |   ✅   |             |
+|  11 | `test_a_wrong_host_key_guess_drops_the_next_packet`        |   ✅   |             |
+|  12 | `test_the_server_answers_an_mlkem768x25519_init`           |   ✅   |             |
+|  13 | `test_the_server_refuses_a_bad_mlkem768x25519_init`        |   ✅   |             |
+|  14 | `test_the_server_answers_an_sntrup761x25519_init`          |   ✅   |             |
+|  15 | `test_the_server_refuses_a_bad_sntrup761x25519_init`       |   ✅   |             |
+|  16 | `test_a_cut_kexinit_fails_at_each_length`                  |   ✅   |             |
 
 </details>
 
