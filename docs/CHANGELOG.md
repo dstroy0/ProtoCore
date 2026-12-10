@@ -6,11 +6,16 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`42b463c`](https://github.com/dstroy0/ProtoCore/commit/42b463ccc40fb07a18a6b4f8d1869c895435efca))
+- update CHANGELOG.md [skip ci] ([`223b662`](https://github.com/dstroy0/ProtoCore/commit/223b662db5157bb5a2069789544b8191464cc1e6))
 - update test report + coverage [skip ci] ([`cbd87f7`](https://github.com/dstroy0/ProtoCore/commit/cbd87f70e3b52e2e3020e7d552b8e4628a03bc20))
 - update CHANGELOG.md [skip ci] ([`08b0b84`](https://github.com/dstroy0/ProtoCore/commit/08b0b848209c92d1933cb6e3a16fc453fb9d5952))
 
 ### Changes
 
+- Each line and branch of the IKEv2 module has a test, and the module drops the checks that no input can reach. ([`82022b6`](https://github.com/dstroy0/ProtoCore/commit/82022b6a6e53d3863d7c25127f7765440d0798e4))
+- The IKEv2 key schedule, its signature steps and the SA_INIT build and parse have tests for each case they refuse. ([`14d4d54`](https://github.com/dstroy0/ProtoCore/commit/14d4d54bb275b306c944ff777518a685fb7def7a))
+- The SSH hybrid key exchanges and each IKEv2 payload build and parse have tests for each case they refuse. ([`066e50c`](https://github.com/dstroy0/ProtoCore/commit/066e50caba2e539d8d5599805e425fba34533d1f))
 - Each file of the shared tool set has a test that covers each line and branch, and the viewer pages now carry their data. ([`803fdbb`](https://github.com/dstroy0/ProtoCore/commit/803fdbb61be3c4345a69fa492a22547ef6197fee))
 - Each tool of dev_env and core_package, each build script and the word hook has a test that covers each line and branch. ([`c7edf30`](https://github.com/dstroy0/ProtoCore/commit/c7edf30d13e497ddd374ca5e1759b5d8245daf68))
 - SonarCloud does not measure the coverage of MMgr, embedded_types and idemIP, because their own projects test them. ([`65963ce`](https://github.com/dstroy0/ProtoCore/commit/65963cec476b9dbfbdd8b14e1fb028461f19a0db))
