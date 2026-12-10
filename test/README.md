@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6206 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6207 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7586,7 +7586,7 @@ A full directory of all **6206 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (93 tests)</b></summary>
+<summary><b>test_connection (94 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8560,6 +8560,23 @@ A full directory of all **6206 test cases**, in **371** test suite directories. 
       * `Assert equal int (-1, build_data(0, local, 1u, out, sizeof(out)))`
       * `Assert equal int (-1, build_data(0, local + 1u, 1u, out, sizeof(out)))`
       * `Assert equal int (-1, build_data(MAX_SSH_CONNS, local, 1u, out, sizeof(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s5_each_send_puts_its_message_on_the_stream</b> &mdash; <i>Each forwarded open gives the channel that it took, and not the connection number.</i></summary>
+
+    * **Objective**: Each forwarded open gives the channel that it took, and not the connection number.
+    * **Assertions**:
+      * `Assert equal int (4, send_on(SshConnection.channel_send_data, local))`
+      * `Assert equal int (0, send_on(SshConnection.channel_send_exit_status, local))`
+      * `Assert equal int (0, send_on(SshConnection.channel_send_eof, local))`
+      * `Assert equal int (0, send_on(SshConnection.channel_send_close, local))`
+      * `Assert equal int (-1, send_on(sends[k], local + 1u))`
+      * `Assert equal int (k, send_open_forwarded())`
+      * `Assert equal int (-1, send_open_forwarded())`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_data, again))`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_exit_status, again))`
+      * `Assert equal int (-1, send_open_forwarded())`
   </details>
 
 </details>
