@@ -643,7 +643,7 @@
     "example": "L7-Application/LogBuffer",
     "flags": "-DPROTOCORE_ENABLE_LOGBUF=1",
     "board": "esp32dev",
-    "flash_bytes": 878484,
+    "flash_bytes": 878500,
     "flash_capacity": 1310720,
     "ram_bytes": 71420,
     "ram_capacity": 327680
@@ -1151,7 +1151,7 @@
     "example": "L5-Session/SSHHostKey",
     "flags": "-DPROTOCORE_ENABLE_SSH=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 943498,
+    "flash_bytes": 943486,
     "flash_capacity": 3342336,
     "ram_bytes": 250768,
     "ram_capacity": 327680
@@ -1160,7 +1160,7 @@
     "example": "L5-Session/SSHPostQuantum",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DPROTOCORE_SSH_KEX_HYBRID_ONLY=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 955026,
+    "flash_bytes": 955014,
     "flash_capacity": 3342336,
     "ram_bytes": 252976,
     "ram_capacity": 327680
@@ -1169,7 +1169,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 969646,
+    "flash_bytes": 969630,
     "flash_capacity": 3342336,
     "ram_bytes": 216496,
     "ram_capacity": 327680
@@ -1178,7 +1178,7 @@
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1026660,
+    "flash_bytes": 1026680,
     "flash_capacity": 1310720,
     "ram_bytes": 111796,
     "ram_capacity": 327680
