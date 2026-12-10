@@ -2306,18 +2306,18 @@ workflow makes this table again from `docs/footprints.json`.
 | `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 935,000 | 72,140 |
 | `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 936,492 | 72,188 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/HttpClient` | 936,952 | 89,512 |
-| `SSH` | `L5-Session/SSHHostKey` | 943,486 | 250,768 |
+| `SSH` | `L5-Session/SSHHostKey` | 943,482 | 250,768 |
 | `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 945,256 | 122,820 |
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 951,408 | 116,668 |
 | `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 951,992 | 86,928 |
-| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 955,014 | 252,976 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 955,010 | 252,976 |
 | `core/MediaStreaming` | `L7-Application/MediaStreaming` | 955,524 | 195,584 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 964,018 | 68,736 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
-| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 969,630 | 216,496 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 969,650 | 216,496 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 980,438 | 72,840 |
@@ -2328,7 +2328,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,026,680 | 111,796 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,026,676 | 111,796 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
 
 <!-- prettier-ignore-end -->
