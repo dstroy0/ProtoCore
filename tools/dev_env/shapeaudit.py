@@ -1406,7 +1406,7 @@ def main(argv):
     if cmd == "families":
         roots = [a for a in rest if not a.startswith("-")] or ["src"]
         quiet = "--quiet" in rest
-        gid, gh, gc = golden_designs()
+        _, gh, gc = golden_designs()
         seen, _ = read_tree(roots)
 
         # A family is the ANSWER VECTOR: the questions that this module says no to. Two modules in one family fail the
