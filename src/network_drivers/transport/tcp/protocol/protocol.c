@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -331,7 +331,7 @@ void protocore_conn_pool_send_flush(const uint8_t *work)
 void protocore_conn_pool_sndbuf(const uint8_t *work)
 {
     (void)work;
-    protocore_pcb *pcb = conn_pool[ConnPoolV.slot].pcb;
+    const protocore_pcb *pcb = conn_pool[ConnPoolV.slot].pcb;
     if (pcb == NULL)
     {
         ConnPoolV.u16 = 0;

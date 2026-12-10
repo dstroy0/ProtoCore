@@ -1394,7 +1394,7 @@ def main(argv):
         return 1 if bad else 0
 
     if cmd == "check":
-        gid, gh, gc = golden_designs()
+        _, gh, gc = golden_designs()
         for rel in rest:
             ident, h, c = design_of(rel)
             print("%s  [%s]" % (rel, ident["module"]))
