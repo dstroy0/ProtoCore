@@ -2820,3 +2820,422 @@ void test_rfc7296_cookie_refuses_what_it_cannot_hash(void)
     Ike.cookie_verify(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
+
+// Run @p step, and return its verdict.
+static embed_bool step_ok(void (*step)(const uint8_t *))
+{
+    IkeV.ok = !EMBED_FALSE;
+    step(ikev2_work);
+    return IkeV.ok;
+}
+
+// The key lengths of the suite of the example: SK_d and SK_p of 32 octets, no SK_a, and SK_e of 36 octets.
+static IkeKeyLengths s_lens;
+static IkeKeyMaterial s_keys;
+
+// Point the key schedule at the inputs of the example, with the old SK_d for a rekey.
+static void keymat_example(void)
+{
+    static uint8_t old_sk_d[32] = {0x0D};
+    operands_clear();
+    s_lens = (IkeKeyLengths){.sk_d = 32u, .sk_a = 0u, .sk_e = 36u, .sk_p = 32u};
+    IkeV.work = g_work;
+    IkeV.keymat.sk_d = old_sk_d;
+    IkeV.keymat.sk_d_len = sizeof(old_sk_d);
+    IkeV.keymat.dh_secret = X_K;
+    IkeV.keymat.dh_len = 32u;
+    IkeV.keymat.ni = EX_NI;
+    IkeV.keymat.ni_len = 32u;
+    IkeV.keymat.nr = EX_NR;
+    IkeV.keymat.nr_len = 32u;
+    IkeV.keymat.spi_i = SPI_I;
+    IkeV.keymat.spi_r = SPI_R;
+    IkeV.keymat.lens = &s_lens;
+    IkeV.keymat.keys = &s_keys;
+}
+
+// Sec 2.14: SKEYSEED = prf(Ni | Nr, g^ir), and SK_d is the first octets of prf+(SKEYSEED, Ni | Nr | SPIi | SPIr). This
+// test calculates the two steps again with HMAC-SHA-256.
+void test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces(void)
+{
+    keymat_example();
+    TEST_ASSERT_TRUE(step_ok(Ike.derive_keys));
+    uint8_t s[80];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s, .src = EX_NI, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 32, .src = EX_NR, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 64, .src = SPI_I, .bytes = 8u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 72, .src = SPI_R, .bytes = 8u);
+    uint8_t skeyseed[32];
+    HmacSha256.mac(g_work, s, 64u, X_K, 32u, skeyseed);
+    uint8_t sk_d[32];
+    IkeV.keymat.prf_key = skeyseed;
+    IkeV.keymat.prf_key_len = sizeof(skeyseed);
+    IkeV.keymat.seed = s;
+    IkeV.keymat.seed_len = sizeof(s);
+    IkeV.out.buf = sk_d;
+    IkeV.out.cap = sizeof(sk_d);
+    TEST_ASSERT_TRUE(step_ok(Ike.prf_plus));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(sk_d, s_keys.sk_d, 32u);
+    TEST_ASSERT_EQUAL_size_t(36u, s_keys.sk_e_len);
+}
+
+// Sec 2.14: the schedule refuses a NULL input, a nonce of no octets, and each key length of zero or past the bound.
+void test_rfc7296_derive_keys_refuses_a_bad_input(void)
+{
+    const void **const inputs[] = {(const void **)&IkeV.keymat.dh_secret, (const void **)&IkeV.keymat.ni,
+                                   (const void **)&IkeV.keymat.nr,        (const void **)&IkeV.keymat.spi_i,
+                                   (const void **)&IkeV.keymat.spi_r,     (const void **)&IkeV.keymat.lens,
+                                   (const void **)&IkeV.keymat.keys};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        keymat_example();
+        *inputs[k] = NULL;
+        TEST_ASSERT_FALSE(step_ok(Ike.derive_keys));
+    }
+    size_t *const nonces[] = {&IkeV.keymat.ni_len, &IkeV.keymat.nr_len};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        keymat_example();
+        *nonces[k] = 0u;
+        TEST_ASSERT_FALSE(step_ok(Ike.derive_keys));
+        *nonces[k] = PROTOCORE_IKE_NONCE_MAX + 1u;
+        TEST_ASSERT_FALSE(step_ok(Ike.derive_keys));
+    }
+    size_t *const lengths[] = {&s_lens.sk_d, &s_lens.sk_a, &s_lens.sk_e, &s_lens.sk_p};
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        keymat_example();
+        *lengths[k] = PROTOCORE_IKE_SK_MAX + 1u;
+        TEST_ASSERT_FALSE(step_ok(Ike.derive_keys));
+        if (k != 1u)
+        {
+            *lengths[k] = 0u;
+            TEST_ASSERT_FALSE(step_ok(Ike.derive_keys));
+        }
+    }
+}
+
+// Sec 2.13: prf+ refuses a NULL key, seed or output, no output, and more than 255 blocks.
+void test_rfc7296_prf_plus_refuses_a_bad_input(void)
+{
+    static uint8_t out[255u * 32u + 1u];
+    for (size_t k = 0u; k < 5u; k++)
+    {
+        operands_clear();
+        IkeV.work = g_work;
+        IkeV.keymat.prf_key = (k == 0u) ? NULL : X_K;
+        IkeV.keymat.prf_key_len = 32u;
+        IkeV.keymat.seed = (k == 1u) ? NULL : EX_NI;
+        IkeV.keymat.seed_len = 32u;
+        IkeV.out.buf = (k == 2u) ? NULL : out;
+        IkeV.out.cap = (k == 3u) ? 0u : ((k == 4u) ? sizeof(out) : 32u);
+        TEST_ASSERT_FALSE(step_ok(Ike.prf_plus));
+    }
+}
+
+// Sec 2.18: the rekey refuses a NULL input, a g^ir of no octets or past 32, a nonce past sec 3.9, and a nonce of no
+// octets.
+void test_rfc7296_rekey_refuses_a_bad_input(void)
+{
+    const void **const inputs[] = {(const void **)&IkeV.keymat.sk_d,  (const void **)&IkeV.keymat.dh_secret,
+                                   (const void **)&IkeV.keymat.ni,    (const void **)&IkeV.keymat.nr,
+                                   (const void **)&IkeV.keymat.spi_i, (const void **)&IkeV.keymat.spi_r,
+                                   (const void **)&IkeV.keymat.lens,  (const void **)&IkeV.keymat.keys};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        keymat_example();
+        *inputs[k] = NULL;
+        TEST_ASSERT_FALSE(step_ok(Ike.rekey_derive_keys));
+    }
+    size_t *const lengths[] = {&IkeV.keymat.dh_len, &IkeV.keymat.dh_len, &IkeV.keymat.ni_len, &IkeV.keymat.nr_len,
+                               &IkeV.keymat.ni_len};
+    const size_t values[] = {0u, 33u, PROTOCORE_IKE_NONCE_MAX + 1u, PROTOCORE_IKE_NONCE_MAX + 1u, 0u};
+    for (size_t k = 0u; k < 5u; k++)
+    {
+        keymat_example();
+        *lengths[k] = values[k];
+        TEST_ASSERT_FALSE(step_ok(Ike.rekey_derive_keys));
+    }
+}
+
+// Sec 2.17: KEYMAT refuses a NULL nonce or output, a nonce past sec 3.9, and a g^ir past 32 octets. A g^ir of no octets
+// leaves it out of the seed. Sec 2.14: the key lengths need a suite.
+void test_rfc7296_child_keymat_refuses_a_bad_input(void)
+{
+    static uint8_t keymat[64];
+    for (size_t k = 0u; k < 5u; k++)
+    {
+        keymat_example();
+        IkeV.out.buf = keymat;
+        IkeV.out.cap = sizeof(keymat);
+        IkeV.keymat.ni = (k == 0u) ? NULL : EX_NI;
+        IkeV.keymat.nr = (k == 1u) ? NULL : EX_NR;
+        IkeV.out.buf = (k == 2u) ? NULL : keymat;
+        IkeV.keymat.nr_len = (k == 3u) ? PROTOCORE_IKE_NONCE_MAX + 1u : 32u;
+        IkeV.keymat.dh_len = (k == 4u) ? 33u : 32u;
+        TEST_ASSERT_FALSE(step_ok(Ike.child_keymat));
+    }
+    keymat_example();
+    IkeV.out.buf = keymat;
+    IkeV.out.cap = sizeof(keymat);
+    IkeV.keymat.dh_len = 0u;
+    TEST_ASSERT_TRUE(step_ok(Ike.child_keymat));
+    IkeV.keymat.suite = NULL;
+    TEST_ASSERT_FALSE(step_ok(Ike.suite_keylengths));
+    IkeSuite wide = {0};
+    wide.prf = IKE_PRF_HMAC_SHA2_256;
+    wide.encr = IKE_ENCR_AES_GCM_16;
+    wide.encr_keylen = 512;
+    IkeV.keymat.suite = &wide;
+    TEST_ASSERT_FALSE(step_ok(Ike.suite_keylengths));
+}
+
+// Point the authentication inputs at the values of the example, with the signed octets in a scratch of @p cap octets.
+static void auth_example(uint8_t *scratch, size_t cap)
+{
+    static const uint8_t ID[8] = {IKE_ID_FQDN, 0u, 0u, 0u, 'p', 'e', 'e', 'r'};
+    operands_clear();
+    IkeV.work = g_work;
+    IkeV.auth.psk = EX_PSK;
+    IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+    IkeV.auth.real_msg = EX_NI;
+    IkeV.auth.real_len = 32u;
+    IkeV.auth.peer_nonce = EX_NR;
+    IkeV.auth.peer_nonce_len = 32u;
+    IkeV.auth.sk_p = X_K;
+    IkeV.auth.sk_p_len = 32u;
+    IkeV.auth.scratch = scratch;
+    IkeV.auth.scratch_cap = cap;
+    IkeV.id.id_body = ID;
+    IkeV.id.id_body_len = sizeof(ID);
+}
+
+// Sec 2.15: the shared key AUTH and the signed octets refuse each NULL input. The AUTH needs 32 octets of room, and the
+// signed octets need RealMessage | Nonce | MACedIDFor of room.
+void test_rfc7296_auth_inputs_are_each_required(void)
+{
+    static uint8_t scratch[96];
+    const void **const inputs[] = {(const void **)&IkeV.auth.psk,        (const void **)&IkeV.auth.real_msg,
+                                   (const void **)&IkeV.auth.peer_nonce, (const void **)&IkeV.auth.sk_p,
+                                   (const void **)&IkeV.id.id_body,      (const void **)&IkeV.out.buf,
+                                   (const void **)&IkeV.auth.scratch};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        auth_example(scratch, sizeof(scratch));
+        *inputs[k] = NULL;
+        TEST_ASSERT_EQUAL(k == 6u, step_ok(Ike.auth_psk));
+        IkeV.n = 1u;
+        Ike.signed_octets(ikev2_work);
+        TEST_ASSERT_EQUAL_size_t((k == 0u || k == 5u) ? sizeof(scratch) : 0u, IkeV.n);
+    }
+    auth_example(scratch, sizeof(scratch));
+    IkeV.out.cap = PROTOCORE_IKE_AUTH_LEN - 1u;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_psk));
+    IkeV.auth.scratch_cap = sizeof(scratch) - 1u;
+    assert_builds_nothing(Ike.signed_octets);
+}
+
+// Sec 3.8 with RFC 7427: a signature needs a place, its room, and a key. Each signature step fails when the signed
+// octets do not fit.
+void test_rfc7427_signature_steps_refuse_a_bad_input(void)
+{
+    static uint8_t scratch[96];
+    static uint8_t key[64] = {1u};
+    auth_example(scratch, sizeof(scratch));
+    IkeV.out.buf = NULL;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = PROTOCORE_IKE_ECDSA_P256_SIG_LEN - 1u;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
+    IkeV.out.cap = sizeof(g_out);
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
+    IkeV.auth.priv = key;
+    IkeV.auth.scratch_cap = 1u;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_ecdsa_p256));
+    IkeV.auth.pub = key;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_ecdsa_p256));
+    IkeV.auth.sig = key;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_ecdsa_p256));
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_rsa_sha256));
+    IkeV.auth.rsa_n = key;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_rsa_sha256));
+    IkeV.auth.rsa_e = key;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_rsa_sha256));
+    IkeV.auth.sig = NULL;
+    TEST_ASSERT_FALSE(step_ok(Ike.auth_verify_rsa_sha256));
+}
+
+// Sec 3.4: the Curve25519 steps refuse a NULL key or output, a key of the wrong length, and a short output. A group
+// other than Curve25519 gives nothing. With no room in the secure pool, both fail closed.
+void test_rfc7296_dh_steps_refuse_a_bad_input(void)
+{
+    static uint8_t shared[32];
+    for (size_t k = 0u; k < 6u; k++)
+    {
+        operands_clear();
+        IkeV.ke.dh_group = (k == 5u) ? 14u : IKE_DH_CURVE25519;
+        IkeV.ke.our_priv = (k == 0u) ? NULL : X_A_PRIV;
+        IkeV.ke.our_priv_len = (k == 3u) ? 31u : 32u;
+        IkeV.ke.peer_pub = (k == 1u) ? NULL : X_B_PUB;
+        IkeV.ke.peer_pub_len = (k == 4u) ? 31u : 32u;
+        IkeV.out.buf = (k == 2u) ? NULL : shared;
+        IkeV.out.cap = (k == 4u) ? 31u : sizeof(shared);
+        assert_builds_nothing(Ike.dh_compute);
+        if (k != 1u && k != 4u)
+        {
+            assert_builds_nothing(Ike.dh_public);
+        }
+    }
+    operands_clear();
+    IkeV.ke.dh_group = IKE_DH_CURVE25519;
+    IkeV.ke.our_priv = X_A_PRIV;
+    IkeV.ke.our_priv_len = 32u;
+    IkeV.ke.peer_pub = X_B_PUB;
+    IkeV.ke.peer_pub_len = 32u;
+    IkeV.out.buf = shared;
+    IkeV.out.cap = 31u;
+    assert_builds_nothing(Ike.dh_public);
+    IkeV.out.cap = sizeof(shared);
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    IkeV.n = 1u;
+    Ike.dh_public(ikev2_work);
+    const size_t made_public = IkeV.n;
+    IkeV.n = 1u;
+    Ike.dh_compute(ikev2_work);
+    const size_t made_shared = IkeV.n;
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+    TEST_ASSERT_EQUAL_size_t(0u, made_public);
+    TEST_ASSERT_EQUAL_size_t(0u, made_shared);
+}
+
+// RFC 5282 sec 3: the seal and the open refuse a NULL key, salt, IV, ICV or output, and a length with no data.
+void test_rfc5282_aead_steps_refuse_a_bad_input(void)
+{
+    static uint8_t key[32];
+    static uint8_t out[64];
+    const void **const inputs[] = {(const void **)&IkeV.sk.key, (const void **)&IkeV.sk.salt,
+                                   (const void **)&IkeV.sk.iv,  (const void **)&IkeV.out.buf,
+                                   (const void **)&IkeV.sk.pt,  (const void **)&IkeV.sk.aad,
+                                   (const void **)&IkeV.sk.icv, (const void **)&IkeV.sk.ct};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        operands_clear();
+        IkeV.sk.key = key;
+        IkeV.sk.salt = key;
+        IkeV.sk.iv = key;
+        IkeV.out.buf = out;
+        IkeV.sk.pt = key;
+        IkeV.sk.pt_len = 8u;
+        IkeV.sk.aad = key;
+        IkeV.sk.aad_len = 8u;
+        IkeV.sk.icv = key;
+        IkeV.sk.ct = key;
+        IkeV.sk.ct_len = 8u;
+        *inputs[k] = NULL;
+        if (k < 6u)
+        {
+            TEST_ASSERT_FALSE(step_ok(Ike.sk_aead_seal));
+        }
+        if (k != 4u)
+        {
+            TEST_ASSERT_FALSE(step_ok(Ike.sk_aead_open));
+        }
+    }
+}
+
+// Point the SA_INIT build at the request of the example: the three transforms, X_A_PUB as KEi, and EX_NI as Ni.
+static void sa_init_example(void)
+{
+    operands_clear();
+    IkeV.msg.init_spi = SPI_I;
+    IkeV.msg.resp_spi = SPI_R;
+    IkeV.prop.proposal_num = 1u;
+    IkeV.prop.transforms = EX_TRANSFORMS;
+    IkeV.prop.num_transforms = 3u;
+    IkeV.ke.dh_group = IKE_DH_CURVE25519;
+    IkeV.ke.our_pub = X_A_PUB;
+    IkeV.ke.our_pub_len = sizeof(X_A_PUB);
+    IkeV.sess.our_nonce = EX_NI;
+    IkeV.sess.our_nonce_len = sizeof(EX_NI);
+}
+
+// Sec 1.2: the SA_INIT build writes HDR, SAi1, KEi and Ni, and the parse reads them back. The build refuses a NULL
+// input, no transforms, a length with no data, and a buffer short of each part.
+void test_rfc7296_sa_init_build_and_parse(void)
+{
+    sa_init_example();
+    Ike.sa_init_build(ikev2_work);
+    const size_t whole = IkeV.n;
+    TEST_ASSERT_TRUE(whole > PROTOCORE_IKE_HDR_LEN);
+    TEST_ASSERT_TRUE(parses(Ike.sa_init_parse, g_out, whole));
+    TEST_ASSERT_EQUAL_size_t(sizeof(EX_NI), IkeV.sa_init.nonce_len);
+    TEST_ASSERT_EQUAL_size_t(sizeof(X_A_PUB), IkeV.sa_init.ke_len);
+    TEST_ASSERT_FALSE(IkeV.sa_init.is_response);
+
+    const void **const inputs[] = {(const void **)&IkeV.out.buf,      (const void **)&IkeV.msg.init_spi,
+                                   (const void **)&IkeV.msg.resp_spi, (const void **)&IkeV.prop.transforms,
+                                   (const void **)&IkeV.ke.our_pub,   (const void **)&IkeV.sess.our_nonce};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        sa_init_example();
+        *inputs[k] = NULL;
+        assert_builds_nothing(Ike.sa_init_build);
+    }
+    sa_init_example();
+    IkeV.prop.num_transforms = 0u;
+    assert_builds_nothing(Ike.sa_init_build);
+    const size_t caps[] = {PROTOCORE_IKE_HDR_LEN - 1u, PROTOCORE_IKE_HDR_LEN + 4u, whole - 4u - sizeof(EX_NI) - 1u,
+                           whole - 1u};
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        sa_init_example();
+        IkeV.out.cap = caps[k];
+        assert_builds_nothing(Ike.sa_init_build);
+    }
+}
+
+// Sec 3.1 and sec 1.2: the SA_INIT parse refuses a short header, another exchange, and a Length under 28 or past the
+// message. It refuses a message without SA, KE or Nonce. It takes the first of each, and steps over other payloads.
+void test_rfc7296_sa_init_parse_refuses_a_bad_message(void)
+{
+    sa_init_example();
+    Ike.sa_init_build(ikev2_work);
+    const size_t whole = IkeV.n;
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN - 1u));
+    g_out[18] = IKE_AUTH;
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, whole));
+    g_out[18] = IKE_SA_INIT;
+    g_out[27] = (uint8_t)(PROTOCORE_IKE_HDR_LEN - 1u);
+    g_out[26] = 0u;
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, whole));
+    g_out[26] = (uint8_t)((whole + 1u) >> 8);
+    g_out[27] = (uint8_t)(whole + 1u);
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, whole));
+
+    // The chain again after the Nonce, then a Notify. The parse keeps the first SA, KE and Nonce.
+    sa_init_example();
+    Ike.sa_init_build(ikev2_work);
+    size_t nonce_at = PROTOCORE_IKE_HDR_LEN;
+    nonce_at += ((size_t)g_out[nonce_at + 2] << 8) | g_out[nonce_at + 3];
+    nonce_at += ((size_t)g_out[nonce_at + 2] << 8) | g_out[nonce_at + 3];
+    g_out[nonce_at] = IKE_PL_SA;
+    const size_t chain = whole - PROTOCORE_IKE_HDR_LEN;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + whole, .src = g_out + PROTOCORE_IKE_HDR_LEN, .bytes = chain);
+    g_out[whole + chain - 4u - sizeof(EX_NI)] = IKE_PL_NOTIFY;
+    const uint8_t notify[8] = {IKE_PL_NONE, 0u, 0u, 8u, 0u, 0u, 0u, 0u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + whole + chain, .src = notify, .bytes = sizeof(notify));
+    const size_t longer = whole + chain + sizeof(notify);
+    g_out[26] = (uint8_t)(longer >> 8);
+    g_out[27] = (uint8_t)longer;
+    TEST_ASSERT_TRUE(parses(Ike.sa_init_parse, g_out, longer));
+    TEST_ASSERT_EQUAL_PTR(g_out + nonce_at + 4u, IkeV.sa_init.nonce);
+
+    // A message of the header and a Notify alone has none of the three.
+    g_out[16] = IKE_PL_NOTIFY;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + PROTOCORE_IKE_HDR_LEN, .src = notify, .bytes = sizeof(notify));
+    g_out[26] = 0u;
+    g_out[27] = (uint8_t)(PROTOCORE_IKE_HDR_LEN + sizeof(notify));
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN + sizeof(notify)));
+}
