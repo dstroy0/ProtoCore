@@ -62,7 +62,7 @@ def by_bytes(lines, kb_per_page):
 
 
 def write_page(chunk, first_lineno, name, font, cw, size):
-    """One page: the line number in grey, the line in black, clipped at 160 columns."""
+    """One page: the line number in gray, the line in black, clipped at 160 columns."""
     lh = size + 5
     widest = min(max((len(x) for x in chunk), default=1), 160)
     W = int(cw * (widest + 7)) + 24
@@ -114,9 +114,8 @@ def render_tree(root, dest, kb_per_page, size, font, cw):
 
 
 def main():
-    # Both forms take a source and a destination. Without this the missing argument surfaced as an
-    # IndexError traceback, which says a tool broke and not that it was called wrongly, and the
-    # usage text that answers it is sitting in this file's own docstring.
+    # Both forms take a source and a destination. A call with fewer arguments gets the usage text
+    # and exit code 2, and not an IndexError.
     if len(sys.argv) < 3:
         sys.stderr.write(__doc__)
         return 2

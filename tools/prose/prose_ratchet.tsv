@@ -1389,7 +1389,6 @@ tools/dev_env/pimpl_bench/pad.c	2
 tools/dev_env/pimpl_bench/pub.h	1
 tools/dev_env/pimpl_bench/sweep.sh	3
 tools/dev_env/pimpl_bench/use_opq.c	4
-tools/dev_env/src2png.py	6
 tools/dev_env/uaspace.py	7
 tools/dev_env/uatree.py	7
 tools/dev_env/yank_includes.py	16
@@ -1418,4 +1417,3 @@ tools/repotools/media_tools/dataviz/build_sound_view.py	10
 tools/repotools/media_tools/dataviz/build_sweep_view.py	23
 tools/repotools/media_tools/dataviz/chart_view_template.html	7
 tools/repotools/media_tools/dataviz/settings.py	9
-tools/repotools/media_tools/source_render/src2png.py	1

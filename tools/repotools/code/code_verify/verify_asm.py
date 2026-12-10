@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Compile a source for a target, disassemble the object, and read what the assembler actually emitted.
 
@@ -86,6 +86,9 @@ DEFAULT_MANIFEST = "verify_asm.toml"
 # The grades this tool is allowed to issue. `agrees` is not among them: nothing here runs anything.
 ISSUABLE = ("emits", "builds")
 
+# The name of a case that sets no label.
+UNLABELLED = "unlabelled"
+
 
 def manifest_path(cfg, named):
     """The manifest to read, and where it was asked for, from the command line then the config.
@@ -108,23 +111,24 @@ def disassemble(case, where, work, report):
     A failure to compile is a breaking finding: the manifest claims this source builds for this
     target, and it did not.
     """
+    label = case.get("label", UNLABELLED)
     compiler = case["compiler"]
     if shutil.which(compiler) is None:
         return "SKIP"
 
     source = os.path.join(where, case["source"])
     if not os.path.isfile(source):
-        report.breaking(case["source"], 0, "%s: no source at that path" % case["label"])
+        report.breaking(case["source"], 0, "%s: no source at that path" % label)
         return None
 
-    stem = re.sub(r"\W", "_", case["label"])
+    stem = re.sub(r"\W", "_", label)
     obj = os.path.join(work, stem + ".o")
     built = subprocess.run(
         [compiler] + list(case.get("flags", [])) + ["-c", source, "-o", obj], capture_output=True, text=True
     )
     if built.returncode != 0:
         first = (built.stderr.strip().splitlines() or ["no message"])[0]
-        report.breaking(case["source"], 0, "%s: did not compile: %s" % (case["label"], first[:120]))
+        report.breaking(case["source"], 0, "%s: did not compile: %s" % (label, first[:120]))
         return None
 
     dumper = case.get("objdump", "objdump")
@@ -141,7 +145,7 @@ def disassemble(case, where, work, report):
             return narrowed.stdout
     read = subprocess.run([dumper] + wanted + [obj], capture_output=True, text=True)
     if read.returncode != 0:
-        report.breaking(case["source"], 0, "%s: %s could not read the object" % (case["label"], dumper))
+        report.breaking(case["source"], 0, "%s: %s could not read the object" % (label, dumper))
         return None
     return read.stdout
 
@@ -182,7 +186,7 @@ def main():
     print("")
 
     for case in cases:
-        label = case.get("label", "unlabelled")
+        label = case.get("label", UNLABELLED)
         if showing and (label != showing):
             continue
 
