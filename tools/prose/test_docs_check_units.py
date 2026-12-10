@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for the parts of docs_check that the tree itself does not reach.
@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -378,6 +379,51 @@ class TheWalk(unittest.TestCase):
         self.assertEqual(found, docs_check.walk_markdown(roots))
         os.makedirs(os.path.join(tree, "folder.html"), exist_ok=True)
         self.assertFalse(files.generated_page(os.path.join(tree, "folder.html")))
+
+
+class TheSeparateProject(unittest.TestCase):
+    """A stand-in for vendored.py marks one file of the test tree as a file of a separate project."""
+
+    def setUp(self):
+        self.tree = os.path.join(WORK, "separate")
+        shutil.rmtree(self.tree, ignore_errors=True)
+        write(os.path.join(self.tree, "ours.md"), "text\n")
+        write(os.path.join(self.tree, "theirs.md"), "text\n")
+        self.kept = files.VENDORED
+        files.VENDORED = types.SimpleNamespace(is_vendored=lambda rel: rel.endswith("theirs.md"))
+
+    def tearDown(self):
+        files.VENDORED = self.kept
+
+    def test_the_walk_skips_a_file_of_a_separate_project_with_or_without_a_ledger(self):
+        held = ledger.Ledger()
+        ours = [os.path.join(self.tree, "ours.md")]
+        self.assertEqual(files.walk_markdown([self.tree], ledger=held), ours)
+        self.assertEqual(files.walk_markdown([self.tree]), ours)
+        self.assertIn("separate project", "\n".join(held.report()))
+
+    def test_a_path_with_no_relative_form_is_not_a_separate_project(self):
+        def no_relative_form(path, start):
+            raise ValueError("path is on mount 'D:', start on mount 'E:'")
+
+        kept = files.os.path.relpath
+        files.os.path.relpath = no_relative_form
+        try:
+            self.assertFalse(files._separate_project(os.path.join(self.tree, "theirs.md")))
+        finally:
+            files.os.path.relpath = kept
+
+    def test_no_vendored_list_means_no_separate_project(self):
+        files.VENDORED = None
+        self.assertFalse(files._separate_project(os.path.join(self.tree, "theirs.md")))
+
+    def test_a_repository_with_no_vendored_list_loads_none(self):
+        kept = files.REPOSITORY
+        files.REPOSITORY = self.tree
+        try:
+            self.assertIsNone(files._load_vendored())
+        finally:
+            files.REPOSITORY = kept
 
 
 class TheManifestAndTheFixes(unittest.TestCase):

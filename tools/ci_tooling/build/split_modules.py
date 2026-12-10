@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Give every .c/.h pair its own directory.
 
@@ -96,7 +96,7 @@ def apply_text(text, subs, in_filter, from_dir):
 
     def one(prefix, named, suffix, base_dir):
         target = subs.get(resolve_named(named, base_dir) or "")
-        if target and target != named:
+        if target:
             changed[0] += 1
             return prefix + target + suffix
         return prefix + named + suffix

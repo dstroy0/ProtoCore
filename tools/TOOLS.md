@@ -106,11 +106,12 @@ The entry point, the root finder, and the two measurements that belong to no fam
 
 One entry point for CI: `harness.py ci` passes the arguments to it as they are. Thus `harness.py ci help` is its whole surface.
 
-| Script        | W | Flags     | Shells out to                         |
-| ------------- | - | --------- | ------------------------------------- |
-| `ci.py`       |   | `--check` | clang-format, git, npx, python, shfmt |
-| `test_ci.py`  | W |           | python                                |
-| `vendored.py` |   |           |                                       |
+| Script             | W | Flags     | Shells out to                         |
+| ------------------ | - | --------- | ------------------------------------- |
+| `ci.py`            |   | `--check` | clang-format, git, npx, python, shfmt |
+| `test_ci.py`       | W |           | python                                |
+| `test_vendored.py` |   |           |                                       |
+| `vendored.py`      |   |           |                                       |
 
 ## check/ - fails CI, writes nothing
 
@@ -228,17 +229,19 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## build/
 
-| Script                     | W | Flags                                | Shells out to |
-| -------------------------- | - | ------------------------------------ | ------------- |
-| `ccache_wrap.sh`           | W |                                      | ccache, pio   |
-| `doxygen_config_filter.py` |   |                                      |               |
-| `gen_cmake.py`             | W | `--check --quiet`                    | python        |
-| `gen_modules.py`           |   | `--check --cycles --graph --unowned` |               |
-| `gen_suites.py`            | W | `--check --write`                    |               |
-| `split_modules.py`         | W | `--go --list`                        |               |
-| `test_gen_cmake.py`        | W |                                      | python        |
-| `test_gen_modules.py`      | W |                                      | python        |
-| `test_gen_suites.py`       | W |                                      | python        |
+| Script                          | W | Flags                                | Shells out to |
+| ------------------------------- | - | ------------------------------------ | ------------- |
+| `ccache_wrap.sh`                | W |                                      | ccache, pio   |
+| `doxygen_config_filter.py`      |   |                                      |               |
+| `gen_cmake.py`                  | W | `--check --quiet`                    | python        |
+| `gen_modules.py`                |   | `--check --cycles --graph --unowned` |               |
+| `gen_suites.py`                 | W | `--check --write`                    |               |
+| `split_modules.py`              | W | `--go --list`                        |               |
+| `test_doxygen_config_filter.py` | W |                                      |               |
+| `test_gen_cmake.py`             | W |                                      | python        |
+| `test_gen_modules.py`           | W |                                      | python        |
+| `test_gen_suites.py`            | W |                                      | python        |
+| `test_split_modules.py`         | W |                                      |               |
 
 ## crypto/ - generates test vectors and keys
 
@@ -264,32 +267,40 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## dev_env/ - the conversion tools and the readers
 
-| Script                   | W | Flags                                                                                                                    | Shells out to   |
-| ------------------------ | - | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| `build_envs.sh`          |   |                                                                                                                          | pio             |
-| `capsweep.py`            |   | `--quiet`                                                                                                                |                 |
-| `codemask.py`            |   |                                                                                                                          |                 |
-| `codemask_test.py`       |   |                                                                                                                          |                 |
-| `commit.py`              |   | `--amend --dry --no-signoff`                                                                                             | git             |
-| `gen_x509_fixture.py`    | W |                                                                                                                          | openssl         |
-| `gen_x509_fixture.sh`    | W |                                                                                                                          | openssl, python |
-| `move_code.py`           | W | `--anchor-after --anchor-before --append --back-over-comments --dry-run --dst --expect-end --expect-start --range --src` |                 |
-| `nodeset.py`             |   |                                                                                                                          |                 |
-| `nsconv.py`              |   |                                                                                                                          |                 |
-| `nsconv_test.py`         |   |                                                                                                                          |                 |
-| `nsmap.py`               | W | `--dry`                                                                                                                  |                 |
-| `nsmap_test.py`          | W |                                                                                                                          | python          |
-| `opcua_conform.py`       |   |                                                                                                                          |                 |
-| `readclean.py`           | W | `--keep --legend`                                                                                                        |                 |
-| `readclean_test.py`      | W |                                                                                                                          |                 |
-| `shapeaudit.py`          |   | `--quiet`                                                                                                                |                 |
-| `shapeaudit_test.py`     | W |                                                                                                                          |                 |
-| `src2png.py`             |   |                                                                                                                          |                 |
-| `strip_comments.py`      | W | `--exclude --ext --go --no-header`                                                                                       |                 |
-| `strip_comments_test.py` | W |                                                                                                                          |                 |
-| `uaspace.py`             |   |                                                                                                                          |                 |
-| `uatree.py`              |   |                                                                                                                          |                 |
-| `yank_includes.py`       | W | `--conditional --go --orphan`                                                                                            |                 |
+| Script                     | W | Flags                                                                                                                    | Shells out to   |
+| -------------------------- | - | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| `build_envs.sh`            |   |                                                                                                                          | pio             |
+| `capsweep.py`              |   | `--quiet`                                                                                                                |                 |
+| `capsweep_test.py`         | W |                                                                                                                          |                 |
+| `codemask.py`              |   |                                                                                                                          |                 |
+| `codemask_test.py`         |   |                                                                                                                          |                 |
+| `commit.py`                |   | `--amend --dry --no-signoff`                                                                                             | git             |
+| `commit_test.py`           |   |                                                                                                                          |                 |
+| `gen_x509_fixture.py`      | W |                                                                                                                          | openssl         |
+| `gen_x509_fixture.sh`      | W |                                                                                                                          | openssl, python |
+| `gen_x509_fixture_test.py` |   |                                                                                                                          |                 |
+| `move_code.py`             | W | `--anchor-after --anchor-before --append --back-over-comments --dry-run --dst --expect-end --expect-start --range --src` |                 |
+| `move_code_test.py`        | W |                                                                                                                          |                 |
+| `nodeset.py`               |   |                                                                                                                          |                 |
+| `nsconv.py`                |   |                                                                                                                          |                 |
+| `nsconv_test.py`           |   |                                                                                                                          |                 |
+| `nsmap.py`                 | W | `--dry`                                                                                                                  |                 |
+| `nsmap_test.py`            | W |                                                                                                                          | python          |
+| `opcua_conform.py`         |   |                                                                                                                          |                 |
+| `opcua_conform_test.py`    | W |                                                                                                                          |                 |
+| `readclean.py`             | W | `--keep --legend`                                                                                                        |                 |
+| `readclean_test.py`        | W |                                                                                                                          |                 |
+| `shapeaudit.py`            |   | `--quiet`                                                                                                                |                 |
+| `shapeaudit_test.py`       | W |                                                                                                                          |                 |
+| `src2png.py`               |   |                                                                                                                          |                 |
+| `src2png_test.py`          | W |                                                                                                                          |                 |
+| `strip_comments.py`        | W | `--exclude --ext --go --no-header`                                                                                       |                 |
+| `strip_comments_test.py`   | W |                                                                                                                          |                 |
+| `uaspace.py`               |   |                                                                                                                          |                 |
+| `uaspace_test.py`          | W |                                                                                                                          |                 |
+| `uatree.py`                |   |                                                                                                                          |                 |
+| `yank_includes.py`         | W | `--conditional --go --orphan`                                                                                            |                 |
+| `yank_includes_test.py`    | W |                                                                                                                          |                 |
 
 `nsconv.py`, `codemask.py` and `uaspace.py` are libraries. `gen_x509_fixture.py` is the second half of `gen_x509_fixture.sh`.
 
@@ -308,12 +319,13 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## git-hooks/
 
-| Script                | W | Flags | Shells out to                              |
-| --------------------- | - | ----- | ------------------------------------------ |
-| `add_cspell_words.py` | W |       |                                            |
-| `merge_dependabot.sh` | W |       | gh, git                                    |
-| `post-commit`         |   |       | bash, git                                  |
-| `pre-commit`          | W |       | clang-format, git, npx, python, sed, shfmt |
+| Script                     | W | Flags | Shells out to                              |
+| -------------------------- | - | ----- | ------------------------------------------ |
+| `add_cspell_words.py`      | W |       |                                            |
+| `merge_dependabot.sh`      | W |       | gh, git                                    |
+| `post-commit`              |   |       | bash, git                                  |
+| `pre-commit`               | W |       | clang-format, git, npx, python, sed, shfmt |
+| `test_add_cspell_words.py` | W |       |                                            |
 
 Installed when git points at the directory (`harness.py hooks install`), and never as a copy into .git/hooks. Thus the hooks that run are the tracked ones.
 

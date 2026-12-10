@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Move a header's #include lines down into the files that include it.
 
@@ -40,8 +40,8 @@ KEEP = {
     "src/config/platform/platform.h",
     "src/config/platform/types.h",
     "src/derived_sizing.h",
-    "ports/port_detect.h",
-    "ports/port_hal.h",
+    "src/ports/port_detect.h",
+    "src/ports/port_hal.h",
 }
 
 # Never yanked, whoever includes it. A header gates its own body on PROTOCORE_* - `#if
@@ -65,7 +65,7 @@ def rel(p):
 
 
 def sources(exts=(".c", ".h")):
-    for base in ("src", "test", "ports", "examples", "include"):
+    for base in ("src", "test", "examples"):
         d = os.path.join(ROOT, base)
         if not os.path.isdir(d):
             continue
@@ -148,15 +148,13 @@ def build_index():
 
 
 def consumers(header_rel):
-    """Every file that includes @p header_rel, by the tail of the path it names."""
+    """Every file that includes @p header_rel, by the file name at the end of the path it names."""
     name = header_rel.split("/")[-1]
     hits = []
     for p, i, named in build_index().get(name, []):
         if rel(p) == header_rel:
             continue
-        # the path a consumer names has to end with the header's own path tail
-        if header_rel.endswith(named) or named.endswith(name):
-            hits.append((p, i, named))
+        hits.append((p, i, named))
     return hits
 
 
