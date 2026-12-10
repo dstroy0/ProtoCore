@@ -450,7 +450,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
-| `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_zlib` | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
+| `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_zlib`, `unit/src/network_drivers/presentation/ssh/transport/test_inflate` | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
 | `native_stack_http` | `BODY_BUF_SIZE=512`, `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_STATS=1`, `PROTOCORE_ENABLE_METRICS=1`, `PROTOCORE_ENABLE_ETAG=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_HTTP_CLOCK=1` | - | Full HTTP/1.1 server stack through Layer 7. |
 | `native_stack_l46` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | - | Layers 4-6 stack: transport + session + presentation + the standalone parser, no app layer. |
 | `native_statsd` | `PROTOCORE_ENABLE_STATSD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/statsd/test_statsd` | StatsD metrics client (services/iot/statsd). |
@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6213 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6231 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -40228,7 +40228,7 @@ A full directory of all **6213 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_opcua (35 tests)</b></summary>
+<summary><b>test_opcua (53 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_part6_builtin_type_encodings</b> &mdash; <i>Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first.</i></summary>
@@ -40847,6 +40847,209 @@ A full directory of all **6213 test cases**, in **371** test suite directories. 
       * `Assert true (req.items[0].value.b)`
       * `Assert false (protocore_opcua_parse_write(g_msg, n, &req))`
       * `Assert false (protocore_opcua_parse_write(g_msg, n, &req))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_string_codec_edges</b></summary>
+
+    * **Assertions**:
+      * `Assert true (w.ok)`
+      * `Assert equal uint (4u, w.n)`
+      * `Assert false (protocore_ua_r_string(&empty, out, sizeof(out), NULL))`
+      * `Assert true (protocore_ua_r_string(&r, out, 0u, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_nodeid_forms_at_their_edges</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0x02, buf[0]);`
+      * `Assert equal uint (7u, w.n)`
+      * `Assert true (protocore_ua_r_nodeid(&r, &id))`
+      * `Assert false (id.numeric)`
+      * `Assert equal uint (sizeof(EMPTY_STRING), r.off)`
+      * `Assert false (protocore_ua_r_nodeid(&cut, &id))`
+      * `Assert true (cut.err)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_uacp_entries_need_their_inputs</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_opcua_parse_header(NULL, 8u, &h))`
+      * `Assert false (protocore_opcua_parse_header(buf, 8u, NULL))`
+      * `Assert false (protocore_opcua_parse_hello(buf, 8u, &hello))`
+      * `Assert equal uint (0u, protocore_opcua_build_ack(NULL, buf, sizeof(buf)))`
+      * `Assert equal uint (0u, protocore_opcua_build_ack(&hello, NULL, sizeof(buf)))`
+      * `Assert equal uint (0u, protocore_opcua_build_error(0u, "x", NULL, sizeof(buf)))`
+      * `Assert equal uint (0u, protocore_opcua_build_open_response(NULL, 1u, 1u, 1u, 0, 1u, buf, sizeof(buf)))`
+      * `Assert equal uint (0u, protocore_opcua_build_open_response(&open, 1u, 1u, 1u, 0, 1u, NULL, sizeof(buf)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_open_secure_channel_reads_past_its_certificates</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_open(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_UINT32(60000u, req.requested_lifetime);`
+      * `Assert false (protocore_opcua_parse_open(g_msg, n, &req))`
+      * `Assert false (protocore_opcua_parse_open(g_msg, n, &req))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_msg_reads_past_the_audit_id_and_the_additional_header</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_msg(g_msg, n, &m))`
+      * `TEST_ASSERT_EQUAL_UINT32(9u, m.request_handle);`
+      * `Assert false (protocore_opcua_parse_msg(g_msg, n - 1u, &m))`
+      * `Assert false (protocore_opcua_parse_read(g_msg, n - 1u, &rr))`
+      * `Assert false (protocore_opcua_parse_msg(g_msg, n, &m))`
+      * `Assert false (protocore_opcua_parse_read(g_msg, n, &rr))`
+      * `Assert true (protocore_opcua_parse_msg(g_msg, n, &m))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, m.type_id);`
+      * `Assert false (protocore_opcua_parse_msg(g_msg, n, &m))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_response_build_needs_its_request_and_a_buffer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT(0u, protocore_opcua_build_create_session_response(k == 0 ? NULL : &msg, 1u, 1u, 1.0,`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(0u,`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `TEST_ASSERT_EQUAL_UINT(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_endpoint_description_takes_the_default_of_each_missing_field</b></summary>
+
+    * **Assertions**:
+      * `Assert true (wa.ok)`
+      * `Assert equal uint (wa.n, wb.n)`
+      * `Assert equal memory (a, b, wa.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_variant_wide_types_round_trip</b></summary>
+
+    * **Assertions**:
+      * `Assert true (w.ok)`
+      * `Assert true (protocore_ua_r_variant(&r, &got))`
+      * `Assert equal int (types[k], got.type)`
+      * `Assert true (same_double((double)got.f32, 0.0) || got.type == OPCUA_VAR_NULL)`
+      * `Assert equal uint (1u, wn.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, buf[0]);`
+      * `Assert true (protocore_ua_r_variant(&rs, &got))`
+      * `TEST_ASSERT_EQUAL_INT32(0, got.str_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_datavalue_reads_past_each_optional_field</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_ua_r_datavalue(&r, &got, NULL))`
+      * `Assert equal uint (sizeof(ALL), r.off)`
+      * `Assert false (protocore_ua_r_datavalue(&bad, &got, &status))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_read_response_with_no_values_or_statuses</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_read(g_msg, n, &req))`
+      * `Assert not equal uint (0u, protocore_opcua_build_read_response(&req, NULL, NULL, 1u, 0, out, sizeof(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_write_request_fails_on_a_bad_value_and_keeps_its_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_opcua_parse_write(g_msg, n, &req))`
+      * `Assert true (protocore_opcua_parse_write(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_WRITE_MAX, req.count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_qualifiedname_and_localizedtext_with_missing_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (6u, w.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(0xFF, buf[2]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0x01, buf[0]);`
+      * `Assert equal uint (7u, wl.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_request_fails_closed_and_keeps_its_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_opcua_parse_browse(g_msg, n - 1u, &req))`
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_BROWSE_MAX, req.count);`
+      * `Assert false (protocore_opcua_parse_browse(g_msg, n, &req))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_next_request_at_its_edges</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_opcua_parse_browse_next(g_msg, n - 1u, &next))`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, next.total);`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_OPCUA_BROWSE_MAX, next.count);`
+      * `Assert false (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_points_at_their_edges</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, seen[0].token);`
+      * `Assert equal uint (0u, protocore_opcua_build_browse_response(&req, browse_handler, NULL, 61, 0, out, 64))`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, seen[0].status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_parse_fails_on_a_short_frame</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_opcua_parse_msg(SHORT, sizeof(SHORT), &m))`
+      * `Assert false (protocore_opcua_parse_hello(SHORT, sizeof(SHORT), &hello))`
+      * `Assert false (protocore_opcua_parse_open(SHORT, sizeof(SHORT), &open))`
+      * `Assert false (protocore_opcua_parse_read(SHORT, sizeof(SHORT), &read))`
+      * `Assert false (protocore_ua_r_string(&r, text, sizeof(text), NULL))`
+      * `Assert true (protocore_opcua_parse_read(g_msg, n, &read))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, read.msg.type_id);`
+      * `Assert false (protocore_opcua_parse_open(g_msg, n, &open))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_browse_next_on_a_list_that_shrank_gives_no_references</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_parse_browse(g_msg, n, &req))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `Assert true (protocore_opcua_parse_browse_next(g_msg, n, &next))`
+      * `TEST_ASSERT_EQUAL_INT32(1, read_browse_results(out, rn, seen, PROTOCORE_OPCUA_BROWSE_MAX));`
+      * `TEST_ASSERT_EQUAL_INT32(0, seen[0].count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_build_with_no_network_stack_has_no_handler</b></summary>
+
+    * **Assertions**:
+      * `Assert null (protocore_opcua_protocore_handler())`
   </details>
 
 </details>
