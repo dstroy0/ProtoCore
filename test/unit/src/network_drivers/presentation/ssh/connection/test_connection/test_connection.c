@@ -2479,3 +2479,94 @@ void test_sec5_2_data_goes_out_only_on_an_open_channel(void)
     TEST_ASSERT_EQUAL_INT(-1, build_data(0, local + 1u, 1u, out, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(-1, build_data(MAX_SSH_CONNS, local, 1u, out, sizeof(out)));
 }
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Bind SSH entry 0 to an accepted socket on the real stack of the host link.
+static void stream_claim(void)
+{
+    host_peer_begin();
+    ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = 2222;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2222u));
+    ssh_pkt_init(0);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetworkV.handle = 0;
+    SshNetworkV.stream.kind = SSH_STREAM_ACCEPTED;
+    SshNetwork.claim(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT(0, SshNetworkV.i32);
+}
+
+// Put a forwarded-tcpip CHANNEL_OPEN on the stream of connection 0. The call gives the result.
+static int send_open_forwarded(void)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.fwd.conn_addr = "127.0.0.1";
+    SshConnectionV.fwd.conn_port = 2022u;
+    SshConnectionV.fwd.orig_addr = "192.0.2.1";
+    SshConnectionV.fwd.orig_port = 50000u;
+    SshConnection.channel_send_open_forwarded(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+
+// Run the send @p send on the channel @p local of connection 0, and give the result.
+static int send_on(void (*send)(const uint8_t *), uint32_t local)
+{
+    static const uint8_t DATA[4] = {1u, 2u, 3u, 4u};
+    SshConnectionV.chan.slot = 0;
+    SshConnectionV.chan.channel = local;
+    SshConnectionV.chan.data = DATA;
+    SshConnectionV.chan.len = sizeof(DATA);
+    SshConnectionV.chan.exit_status = 3u;
+    send(protocore_ssh_connection_span());
+    return SshConnectionV.i32;
+}
+#endif
+
+// RFC 4254 sec 5.2, sec 5.3 and sec 6.10: data, EOF, CLOSE and exit-status go on the stream of an open channel. A
+// forwarded-tcpip open gives the channel that it took. A channel that is not open, a full channel table, or a
+// connection with no stream sends nothing and fails.
+void test_s5_each_send_puts_its_message_on_the_stream(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    const uint32_t local = open_session(7u, 32768u);
+    TEST_ASSERT_EQUAL_INT(4, send_on(SshConnection.channel_send_data, local));
+    TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_exit_status, local));
+    TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_eof, local));
+    TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_close, local));
+    void (*const sends[])(const uint8_t *) = {SshConnection.channel_send_data, SshConnection.channel_send_exit_status,
+                                              SshConnection.channel_send_eof, SshConnection.channel_send_close};
+    for (size_t k = 0u; k < sizeof(sends) / sizeof(sends[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_INT(-1, send_on(sends[k], local + 1u));
+    }
+
+    // Each forwarded open gives the channel that it took, and not the connection number. A full table gives -1.
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    for (int k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        TEST_ASSERT_EQUAL_INT(k, send_open_forwarded());
+    }
+    TEST_ASSERT_EQUAL_INT(-1, send_open_forwarded());
+
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    const uint32_t again = open_session(7u, 32768u);
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_data, again));
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_exit_status, again));
+    TEST_ASSERT_EQUAL_INT(-1, send_open_forwarded());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
