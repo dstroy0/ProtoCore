@@ -1169,7 +1169,7 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 969650,
+    "flash_bytes": 969630,
     "flash_capacity": 3342336,
     "ram_bytes": 216496,
     "ram_capacity": 327680
