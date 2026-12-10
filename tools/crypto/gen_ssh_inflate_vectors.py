@@ -38,6 +38,22 @@ OUT = os.path.join(
 #  - dynamic Huffman blocks (longer text with few distinct bytes),
 #  - stored blocks (bytes with no repeats),
 #  - back references across packets (a later packet repeats an earlier one, and the match reaches into the window).
+TEXT = (
+    b"Each packet of the SSH transport carries a payload that the sender compresses with zlib, and the receiver "
+    b"inflates it with the window that it kept from the earlier packets of the same direction. "
+)
+
+
+def lcg_bytes(count, seed):
+    """count octets with no repeats that deflate can use. Thus zlib writes them as a stored block."""
+    out = bytearray()
+    state = seed
+    for _ in range(count):
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF
+        out.append((state >> 16) & 0xFF)
+    return bytes(out)
+
+
 PACKETS = [
     b"GET / HTTP/1.1\r\nHost: device.local\r\n\r\n",
     b"the quick brown fox jumps over the lazy dog; " * 6,
@@ -47,6 +63,8 @@ PACKETS = [
     b"x",
     b"",
     b"final packet after an empty one, references the fox: the quick brown fox\n",
+    TEXT * 4,
+    lcg_bytes(600, 7),
 ]
 
 

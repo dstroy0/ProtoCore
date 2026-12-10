@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // transport/inflate.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) against golden vectors from real zlib. The packets
@@ -17,7 +17,7 @@ static uint8_t inflate_work[16]; // the borrow an entry takes; SshInflater never
 
 static uint8_t s_window[SSH_INFLATE_WINDOW];
 static SshInflate s_inflate;
-static uint8_t s_plain[512];
+static uint8_t s_plain[1024];
 
 void setUp(void)
 {
