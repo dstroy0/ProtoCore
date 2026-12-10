@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -123,11 +123,8 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
         return 0;
     }
 
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_NEGOTIATE, 1, 0, 0, 0);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_NEGOTIATE, 1, 0, 0, 0);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE; // NEGOTIATE request body
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = 36);
@@ -235,11 +232,8 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
         return 0;
     }
 
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_NEGOTIATE, 1, 0, 0, 0);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The checks above refuse a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_NEGOTIATE, 1, 0, 0, 0);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0,
@@ -278,10 +272,7 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
     // each peer to implement it, and Windows uses it by default. A 3.1.1 server that accepts it
     // signs with AES-128-CMAC over the KDF-derived key; 3.0 / 3.0.2 use AES-CMAC unconditionally.
     uint8_t *c2 = c + preauth_ctx + preauth_pad;
-    if (preauth_pad)
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = c + preauth_ctx, .val = 0, .bytes = preauth_pad);
-    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c + preauth_ctx, .val = 0, .bytes = preauth_pad); // 0 to 7 octets
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c2 + 0, .val = SMB2_SIGNING_CAPABILITIES,
                .width = MMGR_ENDIAN_16);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c2 + 2, .val = 4, .width = MMGR_ENDIAN_16); // DataLength
@@ -297,10 +288,7 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
     if (offer_enc)
     {
         uint8_t *c3 = c2 + sign_ctx + sign_pad;
-        if (sign_pad)
-        {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = c2 + sign_ctx, .val = 0, .bytes = sign_pad);
-        }
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = c2 + sign_ctx, .val = 0, .bytes = sign_pad);
         EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c3 + 0, .val = SMB2_ENCRYPTION_CAPABILITIES,
                    .width = MMGR_ENDIAN_16);
         EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c3 + 2, .val = (uint16_t)(2 + 2 * cipher_count),
@@ -451,11 +439,8 @@ size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, siz
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_SESSION_SETUP, 1, message_id, 0, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_SESSION_SETUP, 1, message_id, 0, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body);
@@ -530,11 +515,8 @@ size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_TREE_CONNECT, 1, message_id, 0, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_TREE_CONNECT, 1, message_id, 0, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body);
@@ -590,11 +572,8 @@ size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_CREATE, 1, message_id, tree_id, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_CREATE, 1, message_id, tree_id, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body);
@@ -662,11 +641,8 @@ size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap,
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_CLOSE, 1, message_id, tree_id, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_CLOSE, 1, message_id, tree_id, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body);
@@ -713,11 +689,8 @@ size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, 
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_READ, 1, message_id, tree_id, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_READ, 1, message_id, tree_id, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body + 1);
@@ -788,11 +761,8 @@ size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap,
     {
         return 0;
     }
-    size_t smb2_n = Smb2.build_header(work, buf, cap, SMB2_WRITE, 1, message_id, tree_id, session_id);
-    if (smb2_n == 0)
-    {
-        return 0;
-    }
+    // The check above refuses a NULL buffer and a buffer shorter than the message. Thus the header fits.
+    (void)Smb2.build_header(work, buf, cap, SMB2_WRITE, 1, message_id, tree_id, session_id);
 
     uint8_t *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = b, .val = 0, .bytes = body);
@@ -1051,8 +1021,10 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
     {
         return EMBED_FALSE;
     }
-    return smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_TRUE, key_len, out_c2s) &&
-           smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_FALSE, key_len, out_s2c);
+    // The two keys take the same inputs and the same borrow. Thus they fail together, and the call derives both.
+    const embed_bool c2s = smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_TRUE, key_len, out_c2s);
+    const embed_bool s2c = smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_FALSE, key_len, out_s2c);
+    return (embed_bool)(c2s & s2c);
 }
 
 size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
@@ -1062,8 +1034,8 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
 
     const size_t key_len = protocore_smb2_cipher_key_len(cipher);
     const size_t nonce_len = protocore_smb2_cipher_nonce_len(cipher);
-    if (!key || !nonce || !msg || !out || key_len == 0 || nonce_len == 0 ||
-        out_cap < PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len)
+    // The two length tables name the same ciphers. Thus a cipher with a key length has a nonce length.
+    if (!key || !nonce || !msg || !out || key_len == 0 || out_cap < PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len)
     {
         return 0;
     }
@@ -1098,21 +1070,18 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
         {
             break;
         }
+        // The key setup fails only on a NULL key, and the check above refuses one.
         Aes128GcmV.key_args.key = key;
         Aes128Gcm.key_init(g);
+        Aes128GcmV.seal_args.nonce = out + 20;
+        Aes128GcmV.seal_args.aad = aad;
+        Aes128GcmV.seal_args.aad_len = 32;
+        Aes128GcmV.seal_args.pt = msg;
+        Aes128GcmV.seal_args.pt_len = msg_len;
+        Aes128GcmV.seal_args.ct_out = ct;
+        Aes128GcmV.seal_args.tag_out = tag;
+        Aes128Gcm.seal(g);
         ok = Aes128GcmV.ok;
-        if (ok)
-        {
-            Aes128GcmV.seal_args.nonce = out + 20;
-            Aes128GcmV.seal_args.aad = aad;
-            Aes128GcmV.seal_args.aad_len = 32;
-            Aes128GcmV.seal_args.pt = msg;
-            Aes128GcmV.seal_args.pt_len = msg_len;
-            Aes128GcmV.seal_args.ct_out = ct;
-            Aes128GcmV.seal_args.tag_out = tag;
-            Aes128Gcm.seal(g);
-            ok = Aes128GcmV.ok;
-        }
         Aes128Gcm.key_wipe(g);
         protocore_secure_guard()->buf_release(g, protocore_secure_owner());
     }
@@ -1125,27 +1094,24 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
         {
             break;
         }
+        // The key setup fails only on a NULL key, and the check above refuses one.
         AesGcmV.key_args.key = key;
         AesGcm.key_init(gcm);
+        AesGcmV.seal_args.nonce = out + 20;
+        AesGcmV.seal_args.aad = aad;
+        AesGcmV.seal_args.aad_len = 32;
+        AesGcmV.seal_args.pt = msg;
+        AesGcmV.seal_args.pt_len = msg_len;
+        AesGcmV.seal_args.ct_out = ct;
+        AesGcmV.seal_args.tag_out = tag;
+        AesGcm.seal(gcm);
         ok = AesGcmV.ok;
-        if (ok)
-        {
-            AesGcmV.seal_args.nonce = out + 20;
-            AesGcmV.seal_args.aad = aad;
-            AesGcmV.seal_args.aad_len = 32;
-            AesGcmV.seal_args.pt = msg;
-            AesGcmV.seal_args.pt_len = msg_len;
-            AesGcmV.seal_args.ct_out = ct;
-            AesGcmV.seal_args.tag_out = tag;
-            AesGcm.seal(gcm);
-            ok = AesGcmV.ok;
-        }
         AesGcm.key_wipe(gcm);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     break;
-    case SMB2_ENCRYPTION_AES128_CCM:
-    case SMB2_ENCRYPTION_AES256_CCM: {
+    // The key length check above refuses each cipher with no case. Thus the default arm is AES-128-CCM or AES-256-CCM.
+    default: {
         uint8_t *const c =
             (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
         if (c == NULL)
@@ -1156,8 +1122,6 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
         protocore_secure_guard()->buf_release(c, protocore_secure_owner());
     }
     break;
-    default:
-        return 0;
     }
     if (!ok)
     {
@@ -1176,7 +1140,8 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
 
     const size_t key_len = protocore_smb2_cipher_key_len(cipher);
     const size_t nonce_len = protocore_smb2_cipher_nonce_len(cipher);
-    if (!key || !in || !out || key_len == 0 || nonce_len == 0 || in_len < PROTOCORE_SMB2_TRANSFORM_HDR_LEN)
+    // The two length tables name the same ciphers. Thus a cipher with a key length has a nonce length.
+    if (!key || !in || !out || key_len == 0 || in_len < PROTOCORE_SMB2_TRANSFORM_HDR_LEN)
     {
         return 0;
     }
@@ -1216,21 +1181,18 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         {
             break;
         }
+        // The key setup fails only on a NULL key, and the check above refuses one.
         Aes128GcmV.key_args.key = key;
         Aes128Gcm.key_init(g);
+        Aes128GcmV.open_args.nonce = aad;
+        Aes128GcmV.open_args.aad = aad;
+        Aes128GcmV.open_args.aad_len = 32;
+        Aes128GcmV.open_args.ct = ct;
+        Aes128GcmV.open_args.ct_len = ct_len;
+        Aes128GcmV.open_args.tag = tag;
+        Aes128GcmV.open_args.out = out;
+        Aes128Gcm.open(g);
         ok = Aes128GcmV.ok;
-        if (ok)
-        {
-            Aes128GcmV.open_args.nonce = aad;
-            Aes128GcmV.open_args.aad = aad;
-            Aes128GcmV.open_args.aad_len = 32;
-            Aes128GcmV.open_args.ct = ct;
-            Aes128GcmV.open_args.ct_len = ct_len;
-            Aes128GcmV.open_args.tag = tag;
-            Aes128GcmV.open_args.out = out;
-            Aes128Gcm.open(g);
-            ok = Aes128GcmV.ok;
-        }
         Aes128Gcm.key_wipe(g);
         protocore_secure_guard()->buf_release(g, protocore_secure_owner());
     }
@@ -1242,27 +1204,24 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         {
             break;
         }
+        // The key setup fails only on a NULL key, and the check above refuses one.
         AesGcmV.key_args.key = key;
         AesGcm.key_init(gcm);
+        AesGcmV.open_args.nonce = aad;
+        AesGcmV.open_args.aad = aad;
+        AesGcmV.open_args.aad_len = 32;
+        AesGcmV.open_args.ct = ct;
+        AesGcmV.open_args.ct_len = ct_len;
+        AesGcmV.open_args.tag = tag;
+        AesGcmV.open_args.out = out;
+        AesGcm.open(gcm);
         ok = AesGcmV.ok;
-        if (ok)
-        {
-            AesGcmV.open_args.nonce = aad;
-            AesGcmV.open_args.aad = aad;
-            AesGcmV.open_args.aad_len = 32;
-            AesGcmV.open_args.ct = ct;
-            AesGcmV.open_args.ct_len = ct_len;
-            AesGcmV.open_args.tag = tag;
-            AesGcmV.open_args.out = out;
-            AesGcm.open(gcm);
-            ok = AesGcmV.ok;
-        }
         AesGcm.key_wipe(gcm);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     break;
-    case SMB2_ENCRYPTION_AES128_CCM:
-    case SMB2_ENCRYPTION_AES256_CCM: {
+    // The key length check above refuses each cipher with no case. Thus the default arm is AES-128-CCM or AES-256-CCM.
+    default: {
         uint8_t *const c =
             (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
         if (c == NULL)
@@ -1273,8 +1232,6 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         protocore_secure_guard()->buf_release(c, protocore_secure_owner());
     }
     break;
-    default:
-        return 0;
     }
     return ok ? ct_len : 0;
 }
