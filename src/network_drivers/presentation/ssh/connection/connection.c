@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -203,7 +203,7 @@ void protocore_ssh_connection_flow_send_allows(const uint8_t *work)
 {
     (void)work;
     const SshFlow *f = SshConnectionV.flow.f;
-    size_t len = SshConnectionV.chan.len;
+    size_t len = SshConnectionV.flow.len;
 
     SshConnectionV.ok = len <= f->peer_window && len <= f->peer_max_pkt;
 
@@ -379,10 +379,6 @@ void protocore_ssh_connection_channel_pty(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
-    uint32_t *width_chars = &SshConnectionV.pty.width_chars;
-    uint32_t *height_rows = &SshConnectionV.pty.height_rows;
-    uint32_t *width_px = &SshConnectionV.pty.width_px;
-    uint32_t *height_px = &SshConnectionV.pty.height_px;
 
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.id = channel;
@@ -393,22 +389,10 @@ void protocore_ssh_connection_channel_pty(const uint8_t *work)
         SshConnectionV.ok = EMBED_FALSE;
         return;
     }
-    if (width_chars != NULL)
-    {
-        *width_chars = c->width_chars;
-    }
-    if (height_rows != NULL)
-    {
-        *height_rows = c->height_rows;
-    }
-    if (width_px != NULL)
-    {
-        *width_px = c->width_px;
-    }
-    if (height_px != NULL)
-    {
-        *height_px = c->height_px;
-    }
+    SshConnectionV.pty.width_chars = c->width_chars;
+    SshConnectionV.pty.height_rows = c->height_rows;
+    SshConnectionV.pty.width_px = c->width_px;
+    SshConnectionV.pty.height_px = c->height_px;
     SshConnectionV.ok = EMBED_TRUE;
     return;
 }
@@ -1080,7 +1064,6 @@ void protocore_ssh_connection_pty_modes_valid(const uint8_t *work)
     (void)work;
     const uint8_t *modes = SshConnectionV.pty.modes;
     const uint32_t len = SshConnectionV.pty.modes_len;
-    uint32_t *consumed = &SshConnectionV.pty.consumed;
 
     uint32_t k = 0;
     while (k < len)
@@ -1098,10 +1081,7 @@ void protocore_ssh_connection_pty_modes_valid(const uint8_t *work)
         }
         k += 5u;
     }
-    if (consumed != NULL)
-    {
-        *consumed = k;
-    }
+    SshConnectionV.pty.consumed = k;
     SshConnectionV.ok = EMBED_TRUE;
     return;
 }
