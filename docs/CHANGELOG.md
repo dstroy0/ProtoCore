@@ -4,8 +4,27 @@ This file records each important change to ProtoCore.
 
 ## [Unreleased]
 
-### Bug Fixes
+### CI / Build
 
+- update test report + coverage [skip ci] ([`cbd87f7`](https://github.com/dstroy0/ProtoCore/commit/cbd87f70e3b52e2e3020e7d552b8e4628a03bc20))
+- update CHANGELOG.md [skip ci] ([`08b0b84`](https://github.com/dstroy0/ProtoCore/commit/08b0b848209c92d1933cb6e3a16fc453fb9d5952))
+
+### Changes
+
+- Each file of the shared tool set has a test that covers each line and branch, and the viewer pages now carry their data. ([`803fdbb`](https://github.com/dstroy0/ProtoCore/commit/803fdbb61be3c4345a69fa492a22547ef6197fee))
+- Each tool of dev_env and core_package, each build script and the word hook has a test that covers each line and branch. ([`c7edf30`](https://github.com/dstroy0/ProtoCore/commit/c7edf30d13e497ddd374ca5e1759b5d8245daf68))
+- SonarCloud does not measure the coverage of MMgr, embedded_types and idemIP, because their own projects test them. ([`65963ce`](https://github.com/dstroy0/ProtoCore/commit/65963cec476b9dbfbdd8b14e1fb028461f19a0db))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`81d1f2b`](https://github.com/dstroy0/ProtoCore/commit/81d1f2bfe78e83f8ead455784147c5d4ebe11eab))
+
+## [2.0.0] - 2026-12-10
+
+<details>
+<summary><b>Show Changelog for version 2.0.0 - 2026-12-10</b></summary>
+
+<h3>Bug Fixes</h3>
 - SonarCloud bugs and vulnerabilities on main ([`a68727d`](https://github.com/dstroy0/ProtoCore/commit/a68727dea2d1b0c2a3685a60228a98343c7659d7))
 - an inbound accept could take the SSH entry the reverse tunnel kept ([`c4e2dd6`](https://github.com/dstroy0/ProtoCore/commit/c4e2dd6dfe3ce1cc3779cbee1205c0f92e37c7b6))
 - the client built its own KEXINIT, and the size of I_C / I_S was for one role only ([`91ded0d`](https://github.com/dstroy0/ProtoCore/commit/91ded0d9af6f1fd21ef17f998af31c5a76fc7a4b))
@@ -118,8 +137,7 @@ This file records each important change to ProtoCore.
 - gen_compiledb and compile_examples climbed two levels to the repo root, not three ([`bd31342`](https://github.com/dstroy0/ProtoCore/commit/bd313422ae190a01b208f9756224f78e25551db6))
 - select_envs resolved affected_common under the repo root, which the tools/ move broke ([`3cde0c1`](https://github.com/dstroy0/ProtoCore/commit/3cde0c185ea0f6abad835c3511a13acd5b943b65))
 
-### CI / Build
-
+<h3>CI / Build</h3>
 - update CHANGELOG.md [skip ci] ([`3c4b713`](https://github.com/dstroy0/ProtoCore/commit/3c4b713c82c2a26b166f28fc4f197919320e8514))
 - update CHANGELOG.md [skip ci] ([`e31381e`](https://github.com/dstroy0/ProtoCore/commit/e31381e4329a30739375f77014fb7b029fb27be6))
 - update CHANGELOG.md [skip ci] ([`fddde7d`](https://github.com/dstroy0/ProtoCore/commit/fddde7daba779352e570775c32cbfa4179445d16))
@@ -581,8 +599,7 @@ This file records each important change to ProtoCore.
 - update CHANGELOG.md [skip ci] ([`54cdbbd`](https://github.com/dstroy0/ProtoCore/commit/54cdbbdf02ff9af71a39e185b0488de9dca8612a))
 - update CHANGELOG.md [skip ci] ([`051fd92`](https://github.com/dstroy0/ProtoCore/commit/051fd92960872b187983e9e168c34be59304fceb))
 
-### Changes
-
+<h3>Changes</h3>
 - The prose check walks each directory in sorted order, and thus a sample holds the same files on Windows and on Linux. ([`f08b9c9`](https://github.com/dstroy0/ProtoCore/commit/f08b9c9fe1b7cc596293f09dacad1d2cdc7c7912))
 - The Ed25519 comb table and the ML-KEM vectors carry the stamp of 2.0.0. ([`ae5d7d2`](https://github.com/dstroy0/ProtoCore/commit/ae5d7d27fb7204c4a17306db38ad01ca533b4b94))
 - The ESP32 build job writes the BUILD-FOOTPRINT region of `docs/README.md` each time that it writes `docs/footprints.json`. ([`b13631b`](https://github.com/dstroy0/ProtoCore/commit/b13631bc7d7d19827362a4ff637905aaacf69be5))
@@ -1243,8 +1260,7 @@ This file records each important change to ProtoCore.
 - Merge the remote branch `origin/main` ([`09ccc40`](https://github.com/dstroy0/ProtoCore/commit/09ccc4090ad8102e01527664de92e6d6b6f35def))
 - Merge branch `main` of `https://github.com/dstroy0/ProtoCore` ([`a7fe37e`](https://github.com/dstroy0/ProtoCore/commit/a7fe37e22a16f509258958ff4685c77d31809691))
 
-### Documentation
-
+<h3>Documentation</h3>
 - update the ESP32 build footprint table [skip ci] ([`cfbbdd9`](https://github.com/dstroy0/ProtoCore/commit/cfbbdd98d60cf3976f5e51ff0aef1e1c1620f917))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ef0ee06`](https://github.com/dstroy0/ProtoCore/commit/ef0ee06c0d31342b2b5191ec01ff224f2a958eff))
 - update the ESP32 build footprint table [skip ci] ([`04c4a46`](https://github.com/dstroy0/ProtoCore/commit/04c4a46ec7f5e3701625dc8381befa7a16ae65a7))
@@ -1562,16 +1578,14 @@ This file records each important change to ProtoCore.
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`311c112`](https://github.com/dstroy0/ProtoCore/commit/311c11205d63298995141aa963aa5bf1d478197c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`00d7a9c`](https://github.com/dstroy0/ProtoCore/commit/00d7a9c37c8d7cb3c574d7375a4c2d2e88784429))
 
-### Features
-
+<h3>Features</h3>
 - `src2png` draws a directory tree, in pages by size ([`38a369b`](https://github.com/dstroy0/ProtoCore/commit/38a369b1ffb1600e14b37653995fd70bf77ef237))
 - outbound handshake fragments against the PMTU of each connection ([`29b0470`](https://github.com/dstroy0/ProtoCore/commit/29b04708456e736b8943a42294791d978a64ea9c))
 - application CONNECTION_CLOSE (0x1d), and the RFC 9114 H3 state rules ([`1725d75`](https://github.com/dstroy0/ProtoCore/commit/1725d750fd5eca0ecd6a444310c9cf4babeb6fc0))
 - RFC 9113 sec 8.2/8.3 request header validation, with a suite ([`21b5321`](https://github.com/dstroy0/ProtoCore/commit/21b532151484dd5851caf50d7f72a8a7c8ed748a))
 - password change (RFC 4252 sec 8) runs off the tick, not the worker ([`2ee3665`](https://github.com/dstroy0/ProtoCore/commit/2ee3665428ce087dd89f586a2c32eb15981e811a))
 
-### Refactor
-
+<h3>Refactor</h3>
 - the host key validator moves into the KEX processor ([`f8c544f`](https://github.com/dstroy0/ProtoCore/commit/f8c544f44e6024b1d7c40669a72399cc557ce74d))
 - remove the sec 7.2 derive wrapper that has no use, and fix four `.cpp` comments ([`fa7dc4a`](https://github.com/dstroy0/ProtoCore/commit/fa7dc4a19460526c2e75c80abe3daed98edeacd6))
 - the window adjust goes back to the signal owner ([`8c4fd53`](https://github.com/dstroy0/ProtoCore/commit/8c4fd53405280fce8806b8eb388e92f8a38ed4de))
@@ -1600,8 +1614,7 @@ This file records each important change to ProtoCore.
 - one wire format, read from RFC 5905 and not copied per role ([`275c910`](https://github.com/dstroy0/ProtoCore/commit/275c91024e8d137beacad7c893266951eb4232fe))
 - two paths, which the capability selects; remove `PROTOCORE_HOT` ([`ceef723`](https://github.com/dstroy0/ProtoCore/commit/ceef723b22dd2e81e919419010efbb95720d67e1))
 
-### Testing
-
+<h3>Testing</h3>
 - the report merge matches summary rows with no code span; the smbus rows pass ([`47bc8f3`](https://github.com/dstroy0/ProtoCore/commit/47bc8f3c3b78962b466bac1a4c7ac9668599b99f))
 - fix the `cryptobench` test ([`20885b1`](https://github.com/dstroy0/ProtoCore/commit/20885b1b862c6cd943d70a4aa0ba35e337d03175))
 - fix the references ([`8b7c934`](https://github.com/dstroy0/ProtoCore/commit/8b7c93409d66156b9fdc836a3558e471cec92a52))
@@ -1702,6 +1715,8 @@ This file records each important change to ProtoCore.
 - the crypto entry points take their working bytes from the caller ([`d61f471`](https://github.com/dstroy0/ProtoCore/commit/d61f471437d5b8cfbe577aa7881de4d674705f46))
 - the environments that use the `mem` access function link `protomem.c` ([`7cf1f07`](https://github.com/dstroy0/ProtoCore/commit/7cf1f07011596eb5cdea545067fb211e5b317f9f))
 - the tail goes into the old value; thus nothing past the span can move ([`7fecbfa`](https://github.com/dstroy0/ProtoCore/commit/7fecbfae22b5f9ec7c20a1e2a8a2aa524d2966b8))
+
+</details>
 
 ## [1.0.7] - 2026-08-08
 
