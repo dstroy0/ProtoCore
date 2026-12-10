@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -88,7 +88,7 @@ static embed_bool put_pl_hdr(uint8_t *buf, size_t cap, IkePayloadType next_paylo
 
 static size_t ike_hdr_build(uint8_t *buf, size_t cap, const IkeHeader *h)
 {
-    if (!buf || !h || cap < PROTOCORE_IKE_HDR_LEN)
+    if (!buf || cap < PROTOCORE_IKE_HDR_LEN)
     {
         return 0;
     }
@@ -242,6 +242,11 @@ void protocore_ike_payload_build(const uint8_t *work)
 // Typed payload builders (RFC 7296 sec 3.3 through sec 3.15)
 // ---------------------------------------------------------------------------
 
+// The largest SA payload: the generic header, the proposal header, an SPI of 255 octets, and 255 transforms that each
+// carry a Key Length. The Payload Length field of 16 bits holds it.
+_Static_assert(PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 255u + 255u * 12u <= 0xFFFFu,
+               "the largest SA payload passes the Payload Length field of 16 bits");
+
 // SA payload with one Proposal Substructure, with Last Substruc 0. Each transform but the last has Last Substruc 3.
 // A transform that asks for a key length carries a Key Length attribute in TV form (sec 3.3.5).
 static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, uint8_t proposal_num,
@@ -289,10 +294,6 @@ static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
 
     size_t prop_len = prop_hdr + spi_size + (off - tstart);
     size_t sa_total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + prop_len;
-    if (prop_len > 0xFFFF || sa_total > 0xFFFF)
-    {
-        return 0;
-    }
 
     buf[0] = (uint8_t)next_payload;
     buf[1] = 0;
@@ -533,6 +534,10 @@ void protocore_ike_delete_build(const uint8_t *work)
     IkeV.n = total;
 }
 
+// The largest TS payload: the header and 255 selectors of IPv6 addresses. The Payload Length field of 16 bits holds it.
+_Static_assert(PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4u + 255u * (8u + 2u * 16u) <= 0xFFFFu,
+               "the largest TS payload passes the Payload Length field of 16 bits");
+
 // TS payload: Number of TSs, three RESERVED octets, then each Traffic Selector (sec 3.13, sec 3.13.1).
 void protocore_ike_ts_build(const uint8_t *work)
 {
@@ -571,10 +576,6 @@ void protocore_ike_ts_build(const uint8_t *work)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off + 8, .src = s->start_addr, .bytes = s->addr_len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off + 8 + s->addr_len, .src = s->end_addr, .bytes = s->addr_len);
         off += sel_len;
-    }
-    if (off > 0xFFFF)
-    {
-        return;
     }
     buf[0] = (uint8_t)IkeV.pl.next_payload;
     buf[1] = 0;

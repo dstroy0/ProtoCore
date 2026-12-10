@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host tests for the PQ/T hybrid key exchanges of the SSH transport in its KEXINIT. The kex_algorithms list of RFC 4253
@@ -9,6 +9,9 @@
 // negotiation then refuses each classical method. With 0, the classical methods follow the hybrids.
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "crypto/asymmetric/curve25519/curve25519.h"
+#include "crypto/pqc/mlkem/mlkem.h"
+#include "crypto/pqc/sntrup761/sntrup761.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/extension/extension.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
@@ -26,6 +29,14 @@ static const char HYBRIDS[] = "mlkem768x25519-sha256,sntrup761x25519-sha512@open
 #define CLASSICAL "diffie-hellman-group14-sha256,ecdh-sha2-nistp256,curve25519-sha256,curve25519-sha256@libssh.org,"
 #endif
 
+// The classical methods when the server does not prefer the RSA suite. Curve25519 is then at the start.
+#if PROTOCORE_SSH_KEX_HYBRID_ONLY
+#define CLASSICAL_CURVE_FIRST ""
+#else
+#define CLASSICAL_CURVE_FIRST                                                                                          \
+    "curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256,"
+#endif
+
 // The KEXINIT of this end, and the expected kex_algorithms list.
 static uint8_t s_out[SSH_KEXINIT_MAX];
 static char s_want[256];
@@ -37,11 +48,19 @@ static const char *s_lists[KEXINIT_LISTS] = {
     "", "ssh-ed25519", "aes256-ctr", "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""};
 static uint8_t s_kexinit[SSH_KEXINIT_MAX];
 
+// The first_kex_packet_follows byte of the next KEXINIT of the client, and the number of bytes that the parse gets.
+// A cut of 0 gives the parse the whole message.
+static uint8_t s_guess;
+static size_t s_cut;
+
 void setUp(void)
 {
     ssh_transport_init(0);
     ssh_pkt_init(0);
     TEST_ASSERT_TRUE(ssh_pkt_slot_storage(&ssh_pkt[0]));
+    ssh_kex_set_prefer_rsa(EMBED_TRUE);
+    s_guess = 0u;
+    s_cut = 0u;
 }
 void tearDown(void)
 {
@@ -106,7 +125,7 @@ static int server_parses(const char *kex)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = s_lists[k], .bytes = len);
         n += 4u + len;
     }
-    s_kexinit[n] = 0u;
+    s_kexinit[n] = s_guess;
     n++;
     put_u32(s_kexinit + n, 0u);
     n += 4u;
@@ -119,7 +138,7 @@ static int server_parses(const char *kex)
     ssh_sess[0].kex_active = EMBED_FALSE;
     SshTransportV.slot = 0;
     SshTransportV.pkt.payload = s_kexinit;
-    SshTransportV.pkt.len = n;
+    SshTransportV.pkt.len = (s_cut != 0u) ? s_cut : n;
     SshTransport.kexinit_parse(protocore_ssh_transport_span());
     return SshTransportV.i32;
 }
@@ -178,4 +197,172 @@ void test_a_client_gets_sntrup761x25519(void)
     TEST_ASSERT_EQUAL_INT(0, server_parses("sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256"));
     TEST_ASSERT_EQUAL_UINT8(SSH_KEX_SNTRUP761_X25519, ssh_sess[0].kex_alg);
     TEST_ASSERT_TRUE(ssh_sess[0].kex_active);
+}
+
+// Without the RSA preference, the server lists Curve25519 first after the hybrids. The client list does the same.
+void test_without_the_rsa_preference_curve25519_comes_first(void)
+{
+    ssh_kex_set_prefer_rsa(EMBED_FALSE);
+    TEST_ASSERT_FALSE(ssh_kex_prefer_rsa());
+    want_of(CLASSICAL_CURVE_FIRST, EMBED_FALSE);
+    assert_kex_list_is_want(EMBED_FALSE);
+    want_of(CLASSICAL_CURVE_FIRST, EMBED_TRUE);
+    assert_kex_list_is_want(EMBED_TRUE);
+}
+
+// Sec 7.1: without the RSA preference, the server takes the first name of the client that it holds. Ed25519 is the
+// host key.
+void test_without_the_rsa_preference_the_client_still_decides(void)
+{
+    ssh_kex_set_prefer_rsa(EMBED_FALSE);
+    TEST_ASSERT_EQUAL_INT(0, server_parses("mlkem768x25519-sha256"));
+    TEST_ASSERT_EQUAL_UINT8(SSH_KEX_MLKEM768_X25519, ssh_sess[0].kex_alg);
+    TEST_ASSERT_EQUAL_UINT8(SSH_HOSTKEY_ED25519, ssh_sess[0].hostkey_alg);
+}
+
+// Sec 7.1: a guess that names the first method and the first host key of the server is right. The packet after the
+// KEXINIT is then the first packet of the exchange.
+void test_a_right_guess_keeps_the_next_packet(void)
+{
+    s_guess = 1u;
+    TEST_ASSERT_EQUAL_INT(0, server_parses("mlkem768x25519-sha256"));
+    TEST_ASSERT_FALSE(ssh_sess[0].drop_guessed_kex_pkt);
+}
+
+// Sec 7.1: a guess with another first method is wrong, and the server ignores the next packet. A name of the same
+// length with other text is also another name.
+void test_a_wrong_kex_guess_drops_the_next_packet(void)
+{
+    s_guess = 1u;
+    TEST_ASSERT_EQUAL_INT(0, server_parses("sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256"));
+    TEST_ASSERT_TRUE(ssh_sess[0].drop_guessed_kex_pkt);
+    TEST_ASSERT_EQUAL_INT(0, server_parses("mlkem768x25519-sha257,mlkem768x25519-sha256"));
+    TEST_ASSERT_TRUE(ssh_sess[0].drop_guessed_kex_pkt);
+}
+
+// Sec 7.1: a guess with the first method of the server and another first host key is wrong.
+void test_a_wrong_host_key_guess_drops_the_next_packet(void)
+{
+    s_guess = 1u;
+    s_lists[1] = "ecdsa-sha2-nistp256,ssh-ed25519";
+    const int parsed = server_parses("mlkem768x25519-sha256");
+    s_lists[1] = "ssh-ed25519";
+    TEST_ASSERT_EQUAL_INT(0, parsed);
+    TEST_ASSERT_TRUE(ssh_sess[0].drop_guessed_kex_pkt);
+}
+
+// The SSH_MSG_KEX_HYBRID_INIT of the client: byte 30, the length, then the KEM public key and Q_C. The KEM key fills
+// at most the ML-KEM key. That key is the larger of the two. The reply of the server goes to s_reply.
+#define INIT_MAX (5u + MLKEM768_EK_BYTES + 32u)
+static uint8_t s_init[INIT_MAX];
+static uint8_t s_reply[4096];
+static uint8_t s_mlkem_dk[MLKEM768_DK_BYTES];
+static uint8_t s_sntrup_sk[PROTOCORE_SNTRUP761_SK_BYTES];
+
+// Write the init of a client with a KEM key of @p kem_len bytes. The key comes from ML-KEM when @p kem_len is the
+// size of its key, and from sntrup761 otherwise. Q_C is the X25519 public of a fixed scalar. Returns the length.
+static size_t client_init(size_t kem_len)
+{
+    static const uint8_t D[32] = {0x21};
+    static const uint8_t Z[32] = {0x43};
+    static const uint8_t SCALAR[32] = {0x65, 0x01};
+    s_init[0] = SSH_MSG_KEXDH_INIT;
+    put_u32(s_init + 1u, (uint32_t)(kem_len + 32u));
+    if (kem_len == MLKEM768_EK_BYTES)
+    {
+        TEST_ASSERT_TRUE(MlKem.keygen(ssh_pkt[0].crypto_work, D, Z, s_init + 5u, s_mlkem_dk));
+    }
+    else
+    {
+        TEST_ASSERT_TRUE(Sntrup761.keypair(ssh_pkt[0].crypto_work, s_init + 5u, s_sntrup_sk));
+    }
+    Curve25519V.x25519_base_args.scalar = SCALAR;
+    Curve25519V.x25519_base_args.out = s_init + 5u + kem_len;
+    Curve25519.x25519_base(ssh_pkt[0].crypto_work);
+    return 5u + kem_len + 32u;
+}
+
+// The server negotiates @p kex, makes its X25519 share, and then answers @p len bytes of s_init. The result is the
+// result of the reply.
+static int server_replies(const char *kex, size_t len)
+{
+    TEST_ASSERT_EQUAL_INT(0, server_parses(kex));
+    SshTransportV.slot = 0;
+    SshTransport.kex_generate(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+    SshTransportV.slot = 0;
+    SshTransportV.pkt.payload = s_init;
+    SshTransportV.pkt.len = len;
+    SshTransportV.out_args.out = s_reply;
+    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.out_len = 0u;
+    SshTransport.kexdh_reply(protocore_ssh_transport_span());
+    return SshTransportV.i32;
+}
+
+// draft-ietf-sshm-mlkem-hybrid-kex: the server answers a well formed init with SSH_MSG_KEX_HYBRID_REPLY. Its S_REPLY
+// holds the ML-KEM ciphertext and Q_S. The decapsulation of the client gives the same K_PQ as the server.
+void test_the_server_answers_an_mlkem768x25519_init(void)
+{
+    const size_t len = client_init(MLKEM768_EK_BYTES);
+    TEST_ASSERT_EQUAL_INT(0, server_replies("mlkem768x25519-sha256", len));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
+    TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > MLKEM768_CT_BYTES + 32u);
+}
+
+// The server refuses a hybrid init with the wrong message number, a short message, a wrong length or a length past the
+// message. It also refuses a KEM key that fails the FIPS 203 modulus check, and a Q_C of low order.
+void test_the_server_refuses_a_bad_mlkem768x25519_init(void)
+{
+    const size_t len = client_init(MLKEM768_EK_BYTES);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", 4u));
+    s_init[0] = SSH_MSG_KEXINIT;
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len));
+    s_init[0] = SSH_MSG_KEXDH_INIT;
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len - 1u));
+    put_u32(s_init + 1u, MLKEM768_EK_BYTES);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len));
+    put_u32(s_init + 1u, MLKEM768_EK_BYTES + 32u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_init + 5u + MLKEM768_EK_BYTES, .val = 0, .bytes = 32u);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_init + 5u, .val = 0xFF, .bytes = 3u);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len));
+}
+
+// The server answers a well formed sntrup761x25519 init. Its S_REPLY holds the sntrup761 ciphertext and Q_S.
+void test_the_server_answers_an_sntrup761x25519_init(void)
+{
+    const size_t len = client_init(PROTOCORE_SNTRUP761_PK_BYTES);
+    TEST_ASSERT_EQUAL_INT(0, server_replies("sntrup761x25519-sha512@openssh.com", len));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
+    TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > PROTOCORE_SNTRUP761_CT_BYTES + 32u);
+}
+
+// The server refuses an sntrup761x25519 init with the wrong message number, a short message or a wrong length. It
+// also refuses a length past the message, or a Q_C of low order.
+void test_the_server_refuses_a_bad_sntrup761x25519_init(void)
+{
+    const size_t len = client_init(PROTOCORE_SNTRUP761_PK_BYTES);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", 4u));
+    s_init[0] = SSH_MSG_KEXINIT;
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", len));
+    s_init[0] = SSH_MSG_KEXDH_INIT;
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", len - 1u));
+    put_u32(s_init + 1u, PROTOCORE_SNTRUP761_PK_BYTES);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", len));
+    put_u32(s_init + 1u, PROTOCORE_SNTRUP761_PK_BYTES + 32u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_init + 5u + PROTOCORE_SNTRUP761_PK_BYTES, .val = 0, .bytes = 32u);
+    TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", len));
+}
+
+// Sec 7.1: a KEXINIT that ends before its last field fails, at each length short of the whole.
+void test_a_cut_kexinit_fails_at_each_length(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, server_parses("mlkem768x25519-sha256"));
+    const size_t whole = SshTransportV.pkt.len;
+    for (size_t cut = 1u + 16u; cut < whole; cut++)
+    {
+        s_cut = cut;
+        TEST_ASSERT_EQUAL_INT(-1, server_parses("mlkem768x25519-sha256"));
+    }
 }

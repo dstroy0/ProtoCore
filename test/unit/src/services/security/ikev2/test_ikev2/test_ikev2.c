@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host tests for the IKEv2 message and payload codec (ikev2.h). The suite also tests the exchange of its two roles,
@@ -2333,4 +2333,490 @@ void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
     TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(msg),
                                      EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = sizeof(msg), .val = 0),
                                      "the inner payloads stayed in the buffer of a failed build");
+}
+
+// Clear every operand, then point the output at g_out.
+static void operands_clear(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV, .val = 0, .bytes = sizeof(IkeV));
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+}
+
+// A length past the field of 16 bits. A build that reads it refuses before it copies a byte.
+#define PAST_U16 0x10000u
+
+// Run @p build, and require that it wrote nothing.
+static void assert_builds_nothing(void (*build)(const uint8_t *))
+{
+    IkeV.n = 1u;
+    build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
+}
+
+// Sec 3.1: the header build and parse refuse a NULL buffer and a buffer short of 28 octets. The length update does
+// the same.
+void test_rfc7296_header_refuses_a_missing_or_short_buffer(void)
+{
+    operands_clear();
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.hdr_build);
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = PROTOCORE_IKE_HDR_LEN - 1u;
+    assert_builds_nothing(Ike.hdr_build);
+    IkeV.ok = EMBED_TRUE;
+    Ike.set_length(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.buf = NULL;
+    IkeV.ok = EMBED_TRUE;
+    Ike.set_length(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.wire.msg = NULL;
+    IkeV.wire.len = PROTOCORE_IKE_HDR_LEN;
+    IkeV.ok = EMBED_TRUE;
+    Ike.hdr_parse(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// Sec 3.2: a walk with no iterator, or with no area, ends at once. A generic payload refuses a body it cannot read and
+// a length past 16 bits.
+void test_rfc7296_payload_chain_refuses_what_it_cannot_walk(void)
+{
+    operands_clear();
+    IkeV.walk.chain = NULL;
+    Ike.payload_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.payload_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkePayloadIter it;
+    IkeV.walk.chain = &it;
+    IkeV.walk.first_type = IKE_PL_NONCE;
+    IkeV.wire.msg = NULL;
+    IkeV.wire.len = 0u;
+    Ike.payload_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.payload_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.payload_build);
+    IkeV.out.buf = g_out;
+    IkeV.pl.data_len = 4u;
+    assert_builds_nothing(Ike.payload_build);
+    IkeV.pl.data = g_out;
+    IkeV.pl.data_len = PAST_U16;
+    assert_builds_nothing(Ike.payload_build);
+    IkeV.pl.data_len = 0u;
+    IkeV.pl.critical = EMBED_TRUE;
+    Ike.payload_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_PAYLOAD_HDR_LEN, IkeV.n);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_CRITICAL, g_out[1]);
+}
+
+// Sec 3.3: the SA build refuses a NULL buffer, a NULL transform list, and a buffer short of the proposal header or
+// of a transform.
+void test_rfc7296_sa_build_refuses_what_does_not_fit(void)
+{
+    static const IkeTransform TWO[2] = {{IKE_TRANSFORM_ENCR, 20u, 256}, {IKE_TRANSFORM_PRF, 5u, -1}};
+    operands_clear();
+    IkeV.prop.transforms = TWO;
+    IkeV.prop.num_transforms = 2u;
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.sa_build);
+    IkeV.out.buf = g_out;
+    IkeV.prop.transforms = NULL;
+    assert_builds_nothing(Ike.sa_build);
+    IkeV.prop.transforms = TWO;
+    IkeV.out.cap = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 7u;
+    assert_builds_nothing(Ike.sa_build);
+    IkeV.out.cap = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 12u + 7u;
+    assert_builds_nothing(Ike.sa_build);
+    IkeV.out.cap = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 12u + 8u;
+    Ike.sa_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 12u + 8u, IkeV.n);
+}
+
+// Sec 3.4 to sec 3.10: each typed build refuses a NULL buffer, a length with no data, and a payload past the
+// buffer. A payload with no data is the header and its fixed fields.
+void test_rfc7296_typed_builds_refuse_what_they_cannot_write(void)
+{
+    void (*const builds[])(const uint8_t *) = {Ike.ke_build,   Ike.nonce_build, Ike.id_build,
+                                               Ike.auth_build, Ike.cert_build,  Ike.notify_build};
+    static const size_t EMPTY[] = {8u, 4u, 8u, 8u, 5u, 8u};
+    for (size_t k = 0u; k < sizeof(builds) / sizeof(builds[0]); k++)
+    {
+        operands_clear();
+        IkeV.out.buf = NULL;
+        assert_builds_nothing(builds[k]);
+        IkeV.out.buf = g_out;
+        IkeV.pl.data_len = 4u;
+        assert_builds_nothing(builds[k]);
+        IkeV.pl.data = g_out;
+        IkeV.pl.data_len = PAST_U16;
+        assert_builds_nothing(builds[k]);
+        IkeV.pl.data_len = 4u;
+        IkeV.out.cap = 4u;
+        assert_builds_nothing(builds[k]);
+        IkeV.out.cap = sizeof(g_out);
+        IkeV.pl.data_len = 0u;
+        builds[k](ikev2_work);
+        TEST_ASSERT_EQUAL_size_t(EMPTY[k], IkeV.n);
+    }
+    operands_clear();
+    IkeV.prop.spi_size = 4u;
+    assert_builds_nothing(Ike.notify_build);
+}
+
+// Sec 3.11: the Delete build refuses a NULL buffer, a count of SPIs with no list, and a list past the buffer.
+void test_rfc7296_delete_build_refuses_what_it_cannot_write(void)
+{
+    operands_clear();
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.delete_build);
+    IkeV.out.buf = g_out;
+    IkeV.prop.spi_size = 4u;
+    IkeV.prop.num_spis = 2u;
+    assert_builds_nothing(Ike.delete_build);
+    IkeV.pl.data = g_out;
+    IkeV.out.cap = 15u;
+    assert_builds_nothing(Ike.delete_build);
+}
+
+// Sec 3.13.1: the TS build refuses a NULL buffer, no selectors, and a buffer short of the header or of a selector.
+// It also refuses a selector with a bad address length or a NULL address.
+void test_rfc7296_ts_build_refuses_a_bad_selector(void)
+{
+    static const uint8_t LOW[4] = {10u, 0u, 0u, 0u};
+    static const uint8_t HIGH[4] = {10u, 0u, 0u, 255u};
+    IkeTrafficSelector sel = {IKE_TS_IPV4_ADDR_RANGE, 0u, 0u, 65535u, LOW, HIGH, 4u};
+    operands_clear();
+    IkeV.ts.sels = &sel;
+    IkeV.ts.num = 1u;
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.ts_build);
+    IkeV.out.buf = g_out;
+    IkeV.ts.sels = NULL;
+    assert_builds_nothing(Ike.ts_build);
+    IkeV.ts.sels = &sel;
+    IkeV.ts.num = 0u;
+    assert_builds_nothing(Ike.ts_build);
+    IkeV.ts.num = 1u;
+    IkeV.out.cap = 7u;
+    assert_builds_nothing(Ike.ts_build);
+    IkeV.out.cap = 8u + 15u;
+    assert_builds_nothing(Ike.ts_build);
+    IkeV.out.cap = sizeof(g_out);
+    sel.addr_len = 5u;
+    assert_builds_nothing(Ike.ts_build);
+    sel.addr_len = 4u;
+    sel.start_addr = NULL;
+    assert_builds_nothing(Ike.ts_build);
+    sel.start_addr = LOW;
+    sel.end_addr = NULL;
+    assert_builds_nothing(Ike.ts_build);
+}
+
+// Sec 3.15: the CP build refuses a NULL buffer, a count with no attributes, an attribute length with no value, and a
+// payload past the buffer.
+void test_rfc7296_cp_build_refuses_what_it_cannot_write(void)
+{
+    IkeCfgAttr attr = {1u, NULL, 4u};
+    operands_clear();
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.cp_build);
+    IkeV.out.buf = g_out;
+    IkeV.cp.num_attrs = 1u;
+    assert_builds_nothing(Ike.cp_build);
+    IkeV.cp.attrs = &attr;
+    assert_builds_nothing(Ike.cp_build);
+    attr.value = g_out;
+    IkeV.out.cap = 15u;
+    assert_builds_nothing(Ike.cp_build);
+    IkeV.cp.attrs = NULL;
+    IkeV.cp.num_attrs = 0u;
+    Ike.cp_build(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(8u, IkeV.n);
+}
+
+// Sec 3.14 and RFC 7383 sec 2.5: the Encrypted and the Encrypted Fragment builds refuse a NULL buffer. They also
+// refuse a length with no field, and a payload past the buffer. A payload with all three lengths zero is the header.
+void test_rfc7296_sk_builds_refuse_what_they_cannot_write(void)
+{
+    void (*const builds[])(const uint8_t *) = {Ike.sk_build, Ike.skf_build};
+    static const size_t EMPTY[] = {4u, 8u};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        operands_clear();
+        IkeV.frag.frag_num = 1u;
+        IkeV.frag.total = 1u;
+        IkeV.out.buf = NULL;
+        assert_builds_nothing(builds[k]);
+        IkeV.out.buf = g_out;
+        IkeV.sk.iv_len = 8u;
+        assert_builds_nothing(builds[k]);
+        IkeV.sk.iv = g_out;
+        IkeV.sk.ct_len = 8u;
+        assert_builds_nothing(builds[k]);
+        IkeV.sk.ct = g_out;
+        IkeV.sk.icv_len = 16u;
+        assert_builds_nothing(builds[k]);
+        IkeV.sk.icv = g_out;
+        IkeV.out.cap = 16u;
+        assert_builds_nothing(builds[k]);
+        IkeV.out.cap = sizeof(g_out);
+        IkeV.sk.iv_len = 0u;
+        IkeV.sk.ct_len = 0u;
+        IkeV.sk.icv_len = 0u;
+        builds[k](ikev2_work);
+        TEST_ASSERT_EQUAL_size_t(EMPTY[k], IkeV.n);
+    }
+    operands_clear();
+    IkeV.frag.frag_num = 0u;
+    IkeV.frag.total = 1u;
+    assert_builds_nothing(Ike.skf_build);
+    IkeV.frag.frag_num = 1u;
+    IkeV.frag.total = 0u;
+    assert_builds_nothing(Ike.skf_build);
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.total = 1u;
+    assert_builds_nothing(Ike.skf_build);
+}
+
+// RFC 7383 sec 2.6: reassembly with no state, or with no pool, takes nothing. It refuses a fragment length with no
+// data, a zero counter, a number past the total and a total past the bound.
+void test_rfc7383_reassembly_refuses_a_missing_pool_or_counter(void)
+{
+    static uint8_t pool[64];
+    IkeFragReasm r;
+    operands_clear();
+    IkeV.frag.reasm = NULL;
+    Ike.frag_reasm_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.frag.reasm = &r;
+    IkeV.out.buf = NULL;
+    Ike.frag_reasm_init(ikev2_work);
+    IkeV.frag.frag_num = 1u;
+    IkeV.frag.total = 1u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.out.buf = pool;
+    IkeV.out.cap = sizeof(pool);
+    Ike.frag_reasm_init(ikev2_work);
+    IkeV.frag.chunk_len = 4u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.frag.chunk = pool;
+    IkeV.frag.total = 0u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.frag.total = PROTOCORE_IKE_FRAG_MAX + 1u;
+    IkeV.frag.frag_num = 1u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.frag.total = 2u;
+    IkeV.frag.chunk_len = 0u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    IkeV.frag.frag_num = 0u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.frag.frag_num = 3u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+
+    // The second fragment of four octets completes the message. Assembly with no output writes nothing. Assembly takes
+    // the empty first fragment and then the second.
+    IkeV.frag.frag_num = 2u;
+    IkeV.frag.chunk = SPI_I;
+    IkeV.frag.chunk_len = 4u;
+    Ike.frag_reasm_add(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.frag_reasm_assemble);
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = sizeof(g_out);
+    Ike.frag_reasm_assemble(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(4u, IkeV.n);
+    IkeV.frag.reasm = NULL;
+    IkeV.ok = EMBED_TRUE;
+    Ike.frag_reasm_complete(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// Run @p parse over @p len octets at @p msg, and return its verdict.
+static embed_bool parses(void (*parse)(const uint8_t *), const uint8_t *msg, size_t len)
+{
+    IkeV.wire.msg = msg;
+    IkeV.wire.len = len;
+    IkeV.ok = !EMBED_FALSE;
+    parse(ikev2_work);
+    return IkeV.ok;
+}
+
+// Sec 3.4 to sec 3.15: each body parse refuses a NULL body and a body short of its fixed fields.
+void test_rfc7296_parses_refuse_a_missing_or_short_body(void)
+{
+    void (*const each[])(const uint8_t *) = {Ike.ke_parse,     Ike.id_parse,     Ike.auth_parse,
+                                             Ike.notify_parse, Ike.delete_parse, Ike.cp_parse,
+                                             Ike.skf_parse,    Ike.sk_parse,     Ike.ts_get};
+    static const uint8_t BODY[8] = {0};
+    for (size_t k = 0u; k < sizeof(each) / sizeof(each[0]); k++)
+    {
+        operands_clear();
+        IkeV.sk.icv_len = 16u;
+        TEST_ASSERT_FALSE(parses(each[k], NULL, 8u));
+        TEST_ASSERT_FALSE(parses(each[k], BODY, 3u));
+    }
+    operands_clear();
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, NULL, 8u));
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, BODY, 7u));
+    IkeV.wire.msg = NULL;
+    IkeV.wire.len = 8u;
+    Ike.ts_count(ikev2_work);
+    TEST_ASSERT_EQUAL_UINT8(0u, IkeV.u8);
+    IkeV.wire.msg = BODY;
+    IkeV.wire.len = 3u;
+    Ike.ts_count(ikev2_work);
+    TEST_ASSERT_EQUAL_UINT8(0u, IkeV.u8);
+}
+
+// Sec 3.10 and sec 3.11: the parse refuses an SPI Size past the body. A Delete with an SPI Size and no SPIs names no
+// list. Sec 3.14: an Encrypted payload with IV and ICV lengths of zero is all ciphertext.
+void test_rfc7296_parses_read_the_spi_and_the_envelope(void)
+{
+    static const uint8_t NOTIFY[6] = {3u, 4u, 0x40u, 0x06u, 0u, 0u};
+    static const uint8_t DELETE[4] = {3u, 4u, 0u, 0u};
+    static const uint8_t SK[6] = {1u, 2u, 3u, 4u, 5u, 6u};
+    operands_clear();
+    TEST_ASSERT_FALSE(parses(Ike.notify_parse, NOTIFY, sizeof(NOTIFY)));
+    TEST_ASSERT_TRUE(parses(Ike.delete_parse, DELETE, sizeof(DELETE)));
+    TEST_ASSERT_NULL(IkeV.delete_ref.spis);
+    static const uint8_t DELETE_LONG[4] = {3u, 4u, 0u, 2u};
+    TEST_ASSERT_FALSE(parses(Ike.delete_parse, DELETE_LONG, sizeof(DELETE_LONG)));
+    TEST_ASSERT_TRUE(parses(Ike.sk_parse, SK, sizeof(SK)));
+    TEST_ASSERT_NULL(IkeV.sk_ref.iv);
+    TEST_ASSERT_NULL(IkeV.sk_ref.icv);
+    TEST_ASSERT_EQUAL_size_t(sizeof(SK), IkeV.sk_ref.ct_len);
+}
+
+// Sec 3.3.1: the parse refuses a proposal whose length is under 8, past the body, or short of its SPI.
+void test_rfc7296_a_bad_proposal_length_is_refused(void)
+{
+    uint8_t prop[12] = {0u, 0u, 0u, 7u, 1u, 1u, 0u, 0u, 0u, 0u, 0u, 0u};
+    operands_clear();
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+    prop[3] = 13u;
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+    prop[3] = 12u;
+    prop[6] = 8u;
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+}
+
+// Sec 3.3.2: the transform walk with no iterator, or with no proposal, reads nothing. A transform length under 8 or
+// past the area ends the walk. The walk steps over a TLV attribute, and ignores a TV attribute other than Key Length.
+void test_rfc7296_transform_walk_refuses_a_bad_transform(void)
+{
+    static const uint8_t TLV[16] = {0u, 0u, 0u, 16u, 1u, 0u, 0u, 20u, 0x00u, 0x05u, 0u, 0u, 0x80u, 0x02u, 0u, 1u};
+    uint8_t bad[8] = {0u, 0u, 0u, 7u, 1u, 0u, 0u, 20u};
+    IkeTransformIter it;
+    IkeProposalRef prop;
+    operands_clear();
+    Ike.transform_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.transform_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.walk.transforms = &it;
+    Ike.transform_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.transform_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prop, .val = 0, .bytes = sizeof(prop));
+    IkeV.walk.proposal = &prop;
+    prop.transforms = bad;
+    prop.transforms_len = sizeof(bad);
+    Ike.transform_iter_init(ikev2_work);
+    Ike.transform_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    bad[3] = 9u;
+    Ike.transform_iter_init(ikev2_work);
+    Ike.transform_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    prop.transforms = TLV;
+    prop.transforms_len = sizeof(TLV);
+    Ike.transform_iter_init(ikev2_work);
+    Ike.transform_next(ikev2_work);
+    TEST_ASSERT_TRUE(IkeV.ok);
+    TEST_ASSERT_EQUAL_INT32(-1, IkeV.transform.key_length);
+}
+
+// Sec 3.13.1: the parse refuses a selector index past the count and a selector past the body. It also refuses a
+// selector length under 8, past the body, or with an odd address part.
+void test_rfc7296_ts_get_refuses_a_bad_selector(void)
+{
+    uint8_t ts[20] = {1u, 0u, 0u, 0u, 7u, 0u, 0u, 16u, 0u, 0u, 0u, 0u, 10u, 0u, 0u, 0u, 10u, 0u, 0u, 9u};
+    operands_clear();
+    IkeV.ts.index = 1u;
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    IkeV.ts.index = 0u;
+    TEST_ASSERT_TRUE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, 11u));
+    ts[7] = 7u;
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    ts[7] = 17u;
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    ts[7] = 15u;
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+}
+
+// Sec 3.15.1: the attribute walk with no iterator, or with no area, reads nothing.
+void test_rfc7296_cp_attribute_walk_needs_an_iterator_and_an_area(void)
+{
+    IkeCfgAttrIter it;
+    operands_clear();
+    Ike.cp_attr_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.cp_attr_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+    IkeV.walk.attrs = &it;
+    IkeV.wire.msg = NULL;
+    Ike.cp_attr_iter_init(ikev2_work);
+    IkeV.ok = EMBED_TRUE;
+    Ike.cp_attr_next(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
+}
+
+// Sec 2.6: the cookie refuses a NULL or short output, a NULL SPIi, and a length with no data. With the lengths of Ni,
+// IPi and the secret at zero, the cookie is the hash of SPIi. A verify fails when the cookie cannot come again.
+void test_rfc7296_cookie_refuses_what_it_cannot_hash(void)
+{
+    operands_clear();
+    IkeV.work = g_work;
+    IkeV.notify.spii = SPI_I;
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = PROTOCORE_IKE_COOKIE_LEN - 1u;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.notify.spii = NULL;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.notify.spii = SPI_I;
+    IkeV.notify.ni_len = 4u;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.notify.ni_len = 0u;
+    IkeV.notify.ipi_len = 4u;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.notify.ipi_len = 0u;
+    IkeV.notify.secret_len = 4u;
+    assert_builds_nothing(Ike.cookie_compute);
+    IkeV.notify.secret_len = 0u;
+    Ike.cookie_compute(ikev2_work);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_COOKIE_LEN, IkeV.n);
+    IkeV.notify.cookie = g_out;
+    IkeV.notify.cookie_len = PROTOCORE_IKE_COOKIE_LEN;
+    IkeV.notify.spii = NULL;
+    IkeV.ok = EMBED_TRUE;
+    Ike.cookie_verify(ikev2_work);
+    TEST_ASSERT_FALSE(IkeV.ok);
 }
