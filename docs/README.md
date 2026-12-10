@@ -2246,10 +2246,10 @@ workflow makes this table again from `docs/footprints.json`.
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 880,876 | 67,380 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 880,892 | 67,412 |
 | `POWER_MGMT` | `L7-Application/PowerGovernor` | 881,092 | 67,904 |
-| `DIAG` | `L7-Application/Diagnostics` | 881,096 | 73,556 |
 | `TOTP` | `L7-Application/Totp` | 881,516 | 73,852 |
 | `JSON` | `L6-Presentation/Json` | 881,608 | 67,492 |
 | `MSGPACK` | `L6-Presentation/MsgPack` | 881,816 | 67,356 |
+| `DIAG` | `Foundation/Configuration` | 882,696 | 73,556 |
 | `OTA` | `L7-Application/OTA` | 883,640 | 118,828 |
 | `core/Advanced` | `Foundation/Advanced` | 884,016 | 67,412 |
 | `GRAPHQL` | `L7-Application/GraphQL` | 884,456 | 73,036 |
