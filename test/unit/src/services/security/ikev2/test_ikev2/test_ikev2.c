@@ -3239,3 +3239,594 @@ void test_rfc7296_sa_init_parse_refuses_a_bad_message(void)
     g_out[27] = (uint8_t)(PROTOCORE_IKE_HDR_LEN + sizeof(notify));
     TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN + sizeof(notify)));
 }
+
+// Fifty ENCR transforms with a Key Length each. An SA payload of them passes the 640 octets of a stored message.
+static IkeTransform s_wide[50];
+static void wide_transforms(void)
+{
+    for (size_t k = 0u; k < 50u; k++)
+    {
+        s_wide[k] = (IkeTransform){IKE_TRANSFORM_ENCR, 20u, 256};
+    }
+}
+
+// Write a generic payload at @p at with @p body_len octets of @p body. Returns the octets written.
+static size_t put_payload(uint8_t *at, uint8_t next, const uint8_t *body, size_t body_len)
+{
+    at[0] = next;
+    at[1] = 0u;
+    at[2] = (uint8_t)((body_len + 4u) >> 8);
+    at[3] = (uint8_t)(body_len + 4u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4, .src = body, .bytes = body_len);
+    return body_len + 4u;
+}
+
+// Sec 3.14: the sealed message refuses a NULL input, a length with no data, a message past 16 bits and a short buffer.
+// The post-auth builds need an SA, an IV and an output. The open refuses a NULL message, key or salt.
+void test_rfc7296_sealed_message_refuses_a_bad_input(void)
+{
+    static uint8_t key[36];
+    static uint8_t msg[256];
+    const void **const inputs[] = {(const void **)&IkeV.out.buf,      (const void **)&IkeV.msg.init_spi,
+                                   (const void **)&IkeV.msg.resp_spi, (const void **)&IkeV.sk.key,
+                                   (const void **)&IkeV.sk.salt,      (const void **)&IkeV.sk.iv,
+                                   (const void **)&IkeV.msg.inner};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    {
+        operands_clear();
+        IkeV.out.buf = msg;
+        IkeV.out.cap = sizeof(msg);
+        IkeV.msg.init_spi = SPI_I;
+        IkeV.msg.resp_spi = EX_SPI_R;
+        IkeV.msg.inner = EX_NI;
+        IkeV.msg.inner_len = 8u;
+        IkeV.sk.key = key;
+        IkeV.sk.salt = key + 32;
+        IkeV.sk.iv = EX_IV_I;
+        Ike.auth_msg_build(ikev2_work);
+        TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);
+        *inputs[k] = NULL;
+        assert_builds_nothing(Ike.auth_msg_build);
+    }
+    IkeV.msg.inner = EX_NI;
+    IkeV.msg.inner_len = PAST_U16;
+    assert_builds_nothing(Ike.auth_msg_build);
+    IkeV.msg.inner_len = 8u;
+    IkeV.out.cap = 16u;
+    assert_builds_nothing(Ike.auth_msg_build);
+    IkeV.sess.sa = NULL;
+    assert_builds_nothing(Ike.informational_build);
+    IkeSa sa;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = sizeof(sa));
+    IkeV.sess.sa = &sa;
+    IkeV.sk.iv = NULL;
+    assert_builds_nothing(Ike.informational_build);
+    IkeV.sk.iv = EX_IV_I;
+    IkeV.out.buf = NULL;
+    assert_builds_nothing(Ike.create_child_sa_build);
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        IkeV.sk.msg = (k == 0u) ? NULL : msg;
+        IkeV.sk.msg_len = sizeof(msg);
+        IkeV.sk.key = (k == 1u) ? NULL : key;
+        IkeV.sk.salt = (k == 2u) ? NULL : key;
+        TEST_ASSERT_FALSE(step_ok(Ike.auth_msg_open));
+    }
+}
+
+// Sec 2.14: the keys of SA_INIT need an SA, both public values and both nonces. They also need a suite with a known
+// PRF, and a KE of the length of the group.
+void test_rfc7296_sa_keys_from_init_refuse_a_bad_input(void)
+{
+    static IkeSa sa;
+    const void **const inputs[] = {(const void **)&IkeV.sess.sa, (const void **)&IkeV.ke.our_priv,
+                                   (const void **)&IkeV.ke.peer_pub, (const void **)&IkeV.keymat.ni,
+                                   (const void **)&IkeV.keymat.nr};
+    for (size_t k = 0u; k < 7u; k++)
+    {
+        operands_clear();
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = sizeof(sa));
+        sa.suite = EX_SUITE;
+        IkeV.sess.sa = &sa;
+        IkeV.ke.our_priv = X_A_PRIV;
+        IkeV.ke.our_priv_len = 32u;
+        IkeV.ke.peer_pub = X_B_PUB;
+        IkeV.ke.peer_pub_len = (k == 6u) ? 31u : 32u;
+        IkeV.keymat.ni = EX_NI;
+        IkeV.keymat.ni_len = 32u;
+        IkeV.keymat.nr = EX_NR;
+        IkeV.keymat.nr_len = 32u;
+        if (k < 5u)
+        {
+            *inputs[k] = NULL;
+        }
+        if (k == 5u)
+        {
+            sa.suite.prf = 0u;
+        }
+        TEST_ASSERT_FALSE(step_ok(Ike.sa_keys_from_init));
+    }
+}
+
+// Sec 1.2: the start of the initiator needs each input and a nonce of 1 to 256 octets. A message that does not fit the
+// buffer, or passes the 640 octets of the stored copy, fails the handshake.
+void test_rfc7296_initiator_start_refuses_a_bad_input(void)
+{
+    const void **const inputs[] = {(const void **)&IkeV.sess.hs,        (const void **)&IkeV.sess.our_spi,
+                                   (const void **)&IkeV.ke.our_priv,    (const void **)&IkeV.ke.our_pub,
+                                   (const void **)&IkeV.sess.our_nonce, (const void **)&IkeV.keymat.suite,
+                                   (const void **)&IkeV.prop.transforms};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 3u; k++)
+    {
+        operands_clear();
+        ex_initiator_start();
+        TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len1);
+        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        {
+            *inputs[k] = NULL;
+        }
+        else
+        {
+            const size_t past = k - sizeof(inputs) / sizeof(inputs[0]);
+            IkeV.prop.num_transforms = (past == 0u) ? 0u : 3u;
+            IkeV.sess.our_nonce_len = (past == 1u) ? 0u : ((past == 2u) ? PROTOCORE_IKE_NONCE_MAX + 1u : 32u);
+        }
+        assert_builds_nothing(Ike.initiator_start);
+    }
+    operands_clear();
+    ex_initiator_start();
+    IkeV.out.cap = 16u;
+    assert_builds_nothing(Ike.initiator_start);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+    wide_transforms();
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.buf = g_out;
+    IkeV.prop.transforms = s_wide;
+    IkeV.prop.num_transforms = 50u;
+    assert_builds_nothing(Ike.initiator_start);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+}
+
+// Build an SA_INIT response to the request of the example in g_out. It has the R flag @p response, the initiator SPI
+// @p init_spi and the group @p group. It has a KE of @p ke_len octets and a nonce of @p nonce_len octets. Returns
+// its length.
+static size_t sa_init_response(embed_bool response, const uint8_t *init_spi, uint16_t group, size_t ke_len,
+                               size_t nonce_len)
+{
+    static uint8_t nonce[PROTOCORE_IKE_NONCE_MAX + 1u];
+    operands_clear();
+    IkeV.msg.init_spi = init_spi;
+    IkeV.msg.resp_spi = EX_SPI_R;
+    IkeV.msg.is_response = response;
+    IkeV.prop.proposal_num = 1u;
+    IkeV.prop.transforms = EX_TRANSFORMS;
+    IkeV.prop.num_transforms = 3u;
+    IkeV.ke.dh_group = group;
+    IkeV.ke.our_pub = X_B_PUB;
+    IkeV.ke.our_pub_len = ke_len;
+    IkeV.sess.our_nonce = nonce;
+    IkeV.sess.our_nonce_len = nonce_len;
+    Ike.sa_init_build(ikev2_work);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);
+    return IkeV.n;
+}
+
+// Sec 1.2: the initiator takes a response only in its state. It fails on a message that does not parse, a request,
+// an echo of another SPI, or another group. It also fails on a nonce of no octets or past 256, a message past 640
+// octets, or a KE it cannot use.
+void test_rfc7296_initiator_refuses_a_bad_sa_init_response(void)
+{
+    static uint8_t other_spi[8] = {9u};
+    operands_clear();
+    ex_initiator_start();
+    IkeV.sess.hs = NULL;
+    TEST_ASSERT_FALSE(step_ok(Ike.initiator_on_sa_init));
+    IkeV.sess.hs = &ex_init;
+    IkeV.wire.msg = NULL;
+    TEST_ASSERT_FALSE(step_ok(Ike.initiator_on_sa_init));
+    ex_init.state = IKE_ST_INIT;
+    TEST_ASSERT_FALSE(ex_initiator_on_sa_init(ex_msg1, ex_len1));
+
+    const struct
+    {
+        embed_bool response;
+        const uint8_t *init_spi;
+        uint16_t group;
+        size_t ke_len;
+        size_t nonce_len;
+        size_t extra;
+    } cases[] = {
+        {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 32u, 32u, 0u},     {EMBED_FALSE, SPI_I, IKE_DH_CURVE25519, 32u, 32u, 0u},
+        {EMBED_TRUE, other_spi, IKE_DH_CURVE25519, 32u, 32u, 0u}, {EMBED_TRUE, SPI_I, 14u, 32u, 32u, 0u},
+        {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 32u, 0u, 0u},      {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 32u, 257u, 0u},
+        {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 32u, 32u, 640u},   {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 31u, 32u, 0u},
+    };
+    static uint8_t resp[PROTOCORE_IKE_MSG_MAX + 1u];
+    for (size_t k = 0u; k < sizeof(cases) / sizeof(cases[0]); k++)
+    {
+        size_t len =
+            sa_init_response(cases[k].response, cases[k].init_spi, cases[k].group, cases[k].ke_len, cases[k].nonce_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp, .src = g_out, .bytes = len);
+        if (k == 0u)
+        {
+            len = PROTOCORE_IKE_HDR_LEN - 1u;
+        }
+        if (cases[k].extra != 0u)
+        {
+            len = PROTOCORE_IKE_MSG_MAX + 1u;
+        }
+        operands_clear();
+        ex_initiator_start();
+        TEST_ASSERT_FALSE(ex_initiator_on_sa_init(resp, len));
+        TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+    }
+}
+
+// Sec 1.2: the responder needs each input, a nonce of 1 to 256 octets and a request of 640 octets at most. It ignores
+// a message that does not parse, a response, another group, and a peer nonce of no octets or past 256. A response that
+// does not fit the buffer or the stored copy, and a KE it cannot use, fail the handshake.
+void test_rfc7296_responder_refuses_a_bad_sa_init_request(void)
+{
+    const void **const inputs[] = {(const void **)&IkeV.sess.hs,      (const void **)&IkeV.wire.msg,
+                                   (const void **)&IkeV.sess.our_spi, (const void **)&IkeV.ke.our_priv,
+                                   (const void **)&IkeV.ke.our_pub,   (const void **)&IkeV.sess.our_nonce,
+                                   (const void **)&IkeV.keymat.suite, (const void **)&IkeV.prop.transforms};
+    operands_clear();
+    ex_initiator_start();
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 4u; k++)
+    {
+        operands_clear();
+        ex_responder_on_sa_init(ex_msg1, ex_len1);
+        TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len2);
+        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        {
+            *inputs[k] = NULL;
+        }
+        else
+        {
+            const size_t past = k - sizeof(inputs) / sizeof(inputs[0]);
+            IkeV.prop.num_transforms = (past == 0u) ? 0u : 3u;
+            IkeV.sess.our_nonce_len = (past == 1u) ? 0u : ((past == 2u) ? PROTOCORE_IKE_NONCE_MAX + 1u : 32u);
+            IkeV.wire.len = (past == 3u) ? PROTOCORE_IKE_MSG_MAX + 1u : ex_len1;
+        }
+        assert_builds_nothing(Ike.responder_on_sa_init);
+    }
+
+    const struct
+    {
+        embed_bool response;
+        uint16_t group;
+        size_t ke_len;
+        size_t nonce_len;
+    } ignored[] = {{EMBED_TRUE, IKE_DH_CURVE25519, 32u, 32u},
+                   {EMBED_FALSE, 14u, 32u, 32u},
+                   {EMBED_FALSE, IKE_DH_CURVE25519, 32u, 0u},
+                   {EMBED_FALSE, IKE_DH_CURVE25519, 32u, 257u}};
+    static uint8_t req[PROTOCORE_IKE_MSG_MAX];
+    for (size_t k = 0u; k < sizeof(ignored) / sizeof(ignored[0]); k++)
+    {
+        const size_t len =
+            sa_init_response(ignored[k].response, SPI_I, ignored[k].group, ignored[k].ke_len, ignored[k].nonce_len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = req, .src = g_out, .bytes = len);
+        operands_clear();
+        ex_responder_on_sa_init(req, len);
+        TEST_ASSERT_EQUAL_size_t(0u, ex_len2);
+    }
+    operands_clear();
+    ex_responder_on_sa_init(req, PROTOCORE_IKE_HDR_LEN - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len2);
+
+    const size_t short_ke = sa_init_response(EMBED_FALSE, SPI_I, IKE_DH_CURVE25519, 31u, 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = req, .src = g_out, .bytes = short_ke);
+    operands_clear();
+    ex_responder_on_sa_init(req, short_ke);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+
+    operands_clear();
+    ex_common();
+    IkeV.sess.hs = &ex_resp;
+    IkeV.wire.msg = ex_msg1;
+    IkeV.wire.len = ex_len1;
+    IkeV.sess.our_spi = EX_SPI_R;
+    IkeV.sess.our_nonce = EX_NR;
+    IkeV.sess.our_nonce_len = sizeof(EX_NR);
+    IkeV.ke.our_priv = X_B_PRIV;
+    IkeV.ke.our_pub = X_B_PUB;
+    IkeV.out.buf = g_out;
+    IkeV.out.cap = 16u;
+    assert_builds_nothing(Ike.responder_on_sa_init);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+    wide_transforms();
+    IkeV.out.cap = sizeof(g_out);
+    IkeV.prop.transforms = s_wide;
+    IkeV.prop.num_transforms = 50u;
+    assert_builds_nothing(Ike.responder_on_sa_init);
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+}
+
+// Sec 1.2: message 3 needs each input and the state after SA_INIT. An IDi that does not fit with its AUTH, or a message
+// past the buffer, builds nothing.
+void test_rfc7296_initiator_auth_refuses_a_bad_input(void)
+{
+    static uint8_t long_id[640];
+    const void **const inputs[] = {(const void **)&IkeV.sess.hs, (const void **)&IkeV.pl.data,
+                                   (const void **)&IkeV.auth.psk, (const void **)&IkeV.sk.iv,
+                                   (const void **)&IkeV.out.buf};
+    operands_clear();
+    ex_sa_init();
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 3u; k++)
+    {
+        operands_clear();
+        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);
+        ex_init.state = IKE_ST_SA_INIT_DONE;
+        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        {
+            *inputs[k] = NULL;
+        }
+        else
+        {
+            const size_t past = k - sizeof(inputs) / sizeof(inputs[0]);
+            IkeV.pl.data = long_id;
+            IkeV.pl.data_len = (past == 0u) ? sizeof(long_id) : ((past == 1u) ? 600u : 8u);
+            IkeV.out.cap = (past == 2u) ? 16u : sizeof(ex_msg3);
+        }
+        assert_builds_nothing(Ike.initiator_build_auth_psk);
+    }
+    ex_init.state = IKE_ST_INIT;
+    operands_clear();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, ex_len3);
+}
+
+// Seal @p inner as message 3 of the example, from the initiator to the responder. Returns its length.
+static size_t sealed_request(const uint8_t *inner, size_t inner_len, uint8_t first)
+{
+    operands_clear();
+    IkeV.out.buf = ex_msg3;
+    IkeV.out.cap = sizeof(ex_msg3);
+    IkeV.msg.init_spi = ex_init.sa.init_spi;
+    IkeV.msg.resp_spi = ex_init.sa.resp_spi;
+    IkeV.msg.message_id = 1u;
+    IkeV.msg.first_inner_type = (IkePayloadType)first;
+    IkeV.msg.inner = inner;
+    IkeV.msg.inner_len = inner_len;
+    IkeV.sk.key = ex_init.sa.keys.sk_ei;
+    IkeV.sk.salt = ex_init.sa.keys.sk_ei + PROTOCORE_IKE_AEAD_KEY_LEN;
+    IkeV.sk.iv = EX_IV_I;
+    Ike.auth_msg_build(ikev2_work);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);
+    return IkeV.n;
+}
+
+// Sec 2.15: the responder fails a message 3 without IDi, without AUTH, or with an AUTH body short of 4 octets. It also
+// fails one with a method other than the shared key, or with AUTH Data of the wrong length. It takes the first IDi
+// and AUTH.
+void test_rfc7296_responder_refuses_a_bad_id_or_auth(void)
+{
+    static const uint8_t ID[4] = {IKE_ID_FQDN, 0u, 0u, 0u};
+    static uint8_t psk_auth[36] = {IKE_AUTH_PSK};
+    static uint8_t rsa_auth[36] = {1u};
+    static uint8_t inner[160];
+    const struct
+    {
+        uint8_t first;
+        uint8_t second;
+        const uint8_t *body;
+        size_t body_len;
+        embed_bool twice;
+    } cases[] = {
+        {IKE_PL_IDI, IKE_PL_NONE, NULL, 0u, EMBED_FALSE},      {IKE_PL_AUTH, IKE_PL_NONE, NULL, 0u, EMBED_FALSE},
+        {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 2u, EMBED_FALSE},  {IKE_PL_IDI, IKE_PL_AUTH, rsa_auth, 36u, EMBED_FALSE},
+        {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 35u, EMBED_FALSE}, {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 36u, EMBED_TRUE},
+    };
+    for (size_t k = 0u; k < sizeof(cases) / sizeof(cases[0]); k++)
+    {
+        operands_clear();
+        ex_sa_init();
+        size_t n = 0u;
+        if (cases[k].first == IKE_PL_AUTH)
+        {
+            n += put_payload(inner, IKE_PL_NONE, psk_auth, sizeof(psk_auth));
+        }
+        else if (cases[k].twice)
+        {
+            n += put_payload(inner, IKE_PL_IDI, ID, sizeof(ID));
+            n += put_payload(inner + n, IKE_PL_AUTH, ID, sizeof(ID));
+            n += put_payload(inner + n, IKE_PL_AUTH, cases[k].body, cases[k].body_len);
+            n += put_payload(inner + n, IKE_PL_NONE, cases[k].body, cases[k].body_len);
+        }
+        else
+        {
+            n += put_payload(inner, cases[k].second, ID, sizeof(ID));
+            if (cases[k].second == IKE_PL_AUTH)
+            {
+                n += put_payload(inner + n, IKE_PL_NONE, cases[k].body, cases[k].body_len);
+            }
+        }
+        const size_t len = sealed_request(inner, n, cases[k].first);
+        operands_clear();
+        ex_responder_on_auth(ex_msg3, len, EX_PSK, sizeof(EX_PSK) - 1u);
+        TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
+        TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
+    }
+}
+
+// Sec 1.2: message 4 needs each input and the responder state after SA_INIT. A message 3 of no octets, past 640 octets,
+// or that does not open fails the handshake. An IDr that does not fit with its AUTH, or a message past the buffer, also
+// fails it.
+void test_rfc7296_responder_auth_refuses_a_bad_input(void)
+{
+    static uint8_t long_id[640];
+    const void **const inputs[] = {(const void **)&IkeV.sess.hs,  (const void **)&IkeV.wire.msg,
+                                   (const void **)&IkeV.auth.psk, (const void **)&IkeV.pl.data,
+                                   (const void **)&IkeV.sk.iv,    (const void **)&IkeV.out.buf};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 8u; k++)
+    {
+        operands_clear();
+        ex_sa_init();
+        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_common();
+        IkeV.sess.hs = &ex_resp;
+        IkeV.wire.msg = ex_msg3;
+        IkeV.wire.len = ex_len3;
+        IkeV.pl.data = EX_IDR;
+        IkeV.pl.data_len = sizeof(EX_IDR) - 1u;
+        IkeV.auth.psk = EX_PSK;
+        IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+        IkeV.sk.iv = EX_IV_R;
+        IkeV.out.buf = ex_msg4;
+        IkeV.out.cap = sizeof(ex_msg4);
+        embed_bool fails = EMBED_TRUE;
+        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        {
+            *inputs[k] = NULL;
+            fails = EMBED_FALSE;
+        }
+        else
+        {
+            const size_t past = k - sizeof(inputs) / sizeof(inputs[0]);
+            if (past == 0u)
+            {
+                ex_resp.state = IKE_ST_INIT;
+                fails = EMBED_FALSE;
+            }
+            if (past == 1u)
+            {
+                IkeV.sess.hs = &ex_init;
+                ex_init.state = IKE_ST_SA_INIT_DONE;
+                fails = EMBED_FALSE;
+            }
+            IkeV.wire.len = (past == 2u) ? 0u : ((past == 3u) ? PROTOCORE_IKE_MSG_MAX + 1u : ex_len3);
+            if (past == 4u)
+            {
+                IkeV.wire.len = PROTOCORE_IKE_HDR_LEN;
+            }
+            IkeV.pl.data = (past == 5u || past == 6u) ? long_id : EX_IDR;
+            IkeV.pl.data_len = (past == 5u) ? sizeof(long_id) : ((past == 6u) ? 600u : sizeof(EX_IDR) - 1u);
+            IkeV.out.cap = (past == 7u) ? 16u : sizeof(ex_msg4);
+        }
+        const IkeState before = ex_resp.state;
+        assert_builds_nothing(Ike.responder_on_auth_psk);
+        TEST_ASSERT_EQUAL_INT(fails ? IKE_ST_FAILED : before, ex_resp.state);
+    }
+}
+
+// Sec 1.2: the initiator takes message 4 only with each input and in its state. A message of no octets, past 640
+// octets, or that does not open fails the handshake.
+void test_rfc7296_initiator_refuses_a_bad_auth_response(void)
+{
+    const void **const inputs[] = {(const void **)&IkeV.sess.hs, (const void **)&IkeV.wire.msg,
+                                   (const void **)&IkeV.auth.psk};
+    for (size_t k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 4u; k++)
+    {
+        operands_clear();
+        ex_sa_init();
+        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_common();
+        IkeV.sess.hs = &ex_init;
+        IkeV.wire.msg = ex_msg3;
+        IkeV.wire.len = ex_len3;
+        IkeV.auth.psk = EX_PSK;
+        IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+        embed_bool fails = EMBED_TRUE;
+        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        {
+            *inputs[k] = NULL;
+            fails = EMBED_FALSE;
+        }
+        else
+        {
+            const size_t past = k - sizeof(inputs) / sizeof(inputs[0]);
+            if (past == 0u)
+            {
+                ex_init.state = IKE_ST_SA_INIT_DONE;
+                fails = EMBED_FALSE;
+            }
+            IkeV.wire.len = (past == 1u) ? 0u : ((past == 2u) ? PROTOCORE_IKE_MSG_MAX + 1u : PROTOCORE_IKE_HDR_LEN);
+        }
+        const IkeState before = ex_init.state;
+        TEST_ASSERT_FALSE(step_ok(Ike.initiator_on_auth_psk));
+        TEST_ASSERT_EQUAL_INT(fails ? IKE_ST_FAILED : before, ex_init.state);
+    }
+}
+
+// Sec 2.15: the initiator fails a message 4 that opens but holds no AUTH.
+void test_rfc7296_initiator_refuses_a_response_without_auth(void)
+{
+    static const uint8_t ID[4] = {IKE_ID_FQDN, 0u, 0u, 0u};
+    static uint8_t inner[8];
+    operands_clear();
+    ex_sa_init();
+    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    const size_t n = put_payload(inner, IKE_PL_NONE, ID, sizeof(ID));
+    operands_clear();
+    IkeV.out.buf = ex_msg4;
+    IkeV.out.cap = sizeof(ex_msg4);
+    IkeV.msg.init_spi = ex_init.sa.init_spi;
+    IkeV.msg.resp_spi = ex_init.sa.resp_spi;
+    IkeV.msg.message_id = 1u;
+    IkeV.msg.is_response = EMBED_TRUE;
+    IkeV.msg.first_inner_type = IKE_PL_IDR;
+    IkeV.msg.inner = inner;
+    IkeV.msg.inner_len = n;
+    IkeV.sk.key = ex_init.sa.keys.sk_er;
+    IkeV.sk.salt = ex_init.sa.keys.sk_er + PROTOCORE_IKE_AEAD_KEY_LEN;
+    IkeV.sk.iv = EX_IV_R;
+    Ike.auth_msg_build(ikev2_work);
+    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, IkeV.n, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
+}
+
+// RFC 5282 sec 3: a seal of no plaintext and no AAD is the ICV alone. An open of no ciphertext and no AAD checks the
+// ICV alone, and a wrong ICV fails it.
+void test_rfc5282_aead_of_no_data(void)
+{
+    static uint8_t key[36];
+    static uint8_t out[PROTOCORE_IKE_AEAD_ICV_LEN];
+    operands_clear();
+    IkeV.sk.key = key;
+    IkeV.sk.salt = key + 32;
+    IkeV.sk.iv = EX_IV_I;
+    IkeV.out.buf = out;
+    TEST_ASSERT_TRUE(step_ok(Ike.sk_aead_seal));
+    out[0] ^= 1u;
+    IkeV.sk.icv = out;
+    IkeV.out.buf = key;
+    TEST_ASSERT_FALSE(step_ok(Ike.sk_aead_open));
+}
+
+// Sec 1.2: an SA_INIT may carry a KE of no octets. A message with SA and Nonce and no KE, or with SA and KE and no
+// Nonce, does not parse.
+void test_rfc7296_sa_init_needs_ke_and_nonce(void)
+{
+    sa_init_example();
+    IkeV.ke.our_pub = NULL;
+    IkeV.ke.our_pub_len = 0u;
+    Ike.sa_init_build(ikev2_work);
+    TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);
+
+    sa_init_example();
+    Ike.sa_init_build(ikev2_work);
+    const size_t sa_len = ((size_t)g_out[PROTOCORE_IKE_HDR_LEN + 2u] << 8) | g_out[PROTOCORE_IKE_HDR_LEN + 3u];
+    const size_t ke_at = PROTOCORE_IKE_HDR_LEN + sa_len;
+    const size_t ke_len = ((size_t)g_out[ke_at + 2u] << 8) | g_out[ke_at + 3u];
+    const size_t nonce_at = ke_at + ke_len;
+    const size_t nonce_len = IkeV.n - nonce_at;
+
+    // SA and KE, and the KE ends the chain.
+    g_out[ke_at] = IKE_PL_NONE;
+    g_out[26] = (uint8_t)(nonce_at >> 8);
+    g_out[27] = (uint8_t)nonce_at;
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, nonce_at));
+
+    // SA and Nonce: the Nonce moves over the KE.
+    sa_init_example();
+    Ike.sa_init_build(ikev2_work);
+    g_out[PROTOCORE_IKE_HDR_LEN] = IKE_PL_NONCE;
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = g_out + ke_at, .src = g_out + nonce_at, .bytes = nonce_len);
+    const size_t shorter = ke_at + nonce_len;
+    g_out[26] = (uint8_t)(shorter >> 8);
+    g_out[27] = (uint8_t)shorter;
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, shorter));
+}
