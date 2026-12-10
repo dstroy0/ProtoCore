@@ -2317,7 +2317,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 964,018 | 68,736 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
-| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 969,650 | 216,496 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 969,630 | 216,496 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 980,438 | 72,840 |
