@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-10 06:16:04
+**Generated:** 2026-12-10 08:25:24
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7618 passed, 0 failed - 133s
+**Result:** ✅ 7673 passed, 0 failed - 4070s
 
 ---
 
@@ -244,7 +244,7 @@
 | test_observability      | native_observability        |    23 |   ✅   |        - |
 | test_ocit               | native_ocit_msg             |     9 |   ✅   |        - |
 | test_oidc               | native_oidc_rfc7515         |    28 |   ✅   |        - |
-| test_opcua              | native_opcua                |    35 |   ✅   |        - |
+| test_opcua              | native_opcua                |    53 |   ✅   |        - |
 | test_opcua_client       | native_opcua_client         |    31 |   ✅   |        - |
 | test_openadr            | native_openadr              |     7 |   ✅   |        - |
 | test_http_ota           | native_ota                  |     6 |   ✅   |        - |
@@ -323,7 +323,7 @@
 | test_signaling          | native_signaling            |     9 |   ✅   |        - |
 | test_simatic            | native_simatic              |    24 |   ✅   |        - |
 | test_sleep_sched        | native_sleep_sched          |    11 |   ✅   |        - |
-| test_smb2               | native_smb                  |    14 |   ✅   |        - |
+| test_smb2               | native_smb                  |    23 |   ✅   |        - |
 | test_smb_crypto         | native_smb                  |     7 |   ✅   |        - |
 | test_ntlm               | native_smb                  |    14 |   ✅   |        - |
 | test_ntlmssp            | native_smb                  |     9 |   ✅   |        - |
@@ -333,7 +333,7 @@
 | test_ntlm               | native_ntlm_v2              |    14 |   ✅   |        - |
 | test_ntlmssp            | native_ntlmssp              |     9 |   ✅   |        - |
 | test_spnego             | native_spnego               |     8 |   ✅   |        - |
-| test_smb2               | native_smb2_wire            |    14 |   ✅   |        - |
+| test_smb2               | native_smb2_wire            |    23 |   ✅   |        - |
 | test_pentest            | native_smb_pentest          |    10 |   ✅   |        - |
 | test_smbus              | native_smbus                |    41 |   ✅   |        - |
 | test_smtp               | native_smtp                 |    39 |   ✅   |        - |
@@ -390,6 +390,7 @@
 | test_ssh_sftp           | native_ssh_sftp             |    17 |   ✅   |        - |
 | test_ssh_sftp           | native_sftp_wire            |    17 |   ✅   |        - |
 | test_zlib               | native_ssh_zlib             |     6 |   ✅   |        - |
+| test_inflate            | native_ssh_zlib             |    17 |   ✅   |        - |
 | test_statsd             | native_statsd               |    16 |   ✅   |        - |
 | test_stomp              | native_stomp                |    21 |   ✅   |        - |
 | test_sunspec            | native_sunspec              |    12 |   ✅   |        - |
@@ -411,7 +412,7 @@
 | test_tls13_kdf          | native_tls13_kdf            |    13 |   ✅   |        - |
 | test_tls13_msg          | native_tls13_msg            |    35 |   ✅   |        - |
 | test_tls13_rpk          | native_tls13_msg            |     4 |   ✅   |        - |
-| test_tls_conn           | native_tls_conn             |    25 |   ✅   |        - |
+| test_tls_conn           | native_tls_conn             |    27 |   ✅   |        - |
 | test_tls_hybrid         | native_tls_pqc              |     5 |   ✅   |        - |
 | test_tls_resumption     | native_tls_resumption       |    10 |   ✅   |        - |
 | test_tls_policy         | native_tls_policy           |    14 |   ✅   |        - |
@@ -6904,48 +6905,66 @@
 
 ---
 
-## test_opcua - native_opcua - ✅ 35 passed
+## test_opcua - native_opcua - ✅ 53 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                       | Status | Description                                                                                             |
-| --: | :--------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------ |
-|   1 | `test_part6_builtin_type_encodings`                        |   ✅   | Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first. |
-|   2 | `test_reader_inverts_the_writer`                           |   ✅   |                                                                                                         |
-|   3 | `test_bounds_latch`                                        |   ✅   |                                                                                                         |
-|   4 | `test_string_decoding`                                     |   ✅   |                                                                                                         |
-|   5 | `test_nodeid_encoding_forms`                               |   ✅   |                                                                                                         |
-|   6 | `test_nodeid_round_trip`                                   |   ✅   |                                                                                                         |
-|   7 | `test_nodeid_non_numeric_forms_are_skipped`                |   ✅   | String form: 03, ns, Int32 length, bytes                                                                |
-|   8 | `test_datetime_epoch`                                      |   ✅   | one second later is exactly 10^7 ticks later                                                            |
-|   9 | `test_uacp_header`                                         |   ✅   | the size field is little-endian like every other integer                                                |
-|  10 | `test_hello_parse`                                         |   ✅   | a MessageSize that disagrees with the octets delivered is not a complete message                        |
-|  11 | `test_ack_negotiation`                                     |   ✅   | a client that asks for less than the server can hold gets what it asked for                             |
-|  12 | `test_error_message`                                       |   ✅   | a null reason is the null String form.                                                                  |
-|  13 | `test_service_nodeids_match_the_registry`                  |   ✅   | and the StatusCodes the services return                                                                 |
-|  14 | `test_open_secure_channel`                                 |   ✅   | a buffer that cannot hold the whole response writes nothing                                             |
-|  15 | `test_open_secure_channel_rejects_wrong_frames`            |   ✅   | rebuild with a CloseSecureChannel type id instead                                                       |
-|  16 | `test_msg_envelope`                                        |   ✅   |                                                                                                         |
-|  17 | `test_session_responses`                                   |   ✅   | an unknown service draws a ServiceFault with BadServiceUnsupported                                      |
-|  18 | `test_variant_round_trip`                                  |   ✅   | a null Variant is the encoding byte 0 alone                                                             |
-|  19 | `test_datavalue_mask`                                      |   ✅   | a Bad status sets bit 1 as well                                                                         |
-|  20 | `test_read_request_and_response`                           |   ✅   | the response carries one DataValue per captured node, in request order                                  |
-|  21 | `test_read_request_is_clamped`                             |   ✅   |                                                                                                         |
-|  22 | `test_browse_request_and_response`                         |   ✅   | Part 3 sec 8.30 NodeClass and Part 5 the standard ReferenceType / VariableType NodeIds                  |
-|  23 | `test_browse_window_keeps_its_range`                       |   ✅   |                                                                                                         |
-|  24 | `test_browse_next_continues_a_long_list`                   |   ✅   | the last part freed the point: the same ContinuationPoint is now invalid                                |
-|  25 | `test_browse_keeps_the_requested_bound`                    |   ✅   |                                                                                                         |
-|  26 | `test_browse_next_releases_and_refuses_points`             |   ✅   | the release freed the point                                                                             |
-|  27 | `test_browse_without_a_free_point_is_refused`              |   ✅   | a response that does not fit takes no point                                                             |
-|  28 | `test_browse_next_request_short_body`                      |   ✅   |                                                                                                         |
-|  29 | `test_write_request_and_response`                          |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
-|  30 | `test_resolver_registration`                               |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
-|  31 | `test_qualifiedname_and_localizedtext`                     |   ✅   |                                                                                                         |
-|  32 | `test_namespace_array_gives_each_uri_one_index`            |   ✅   |                                                                                                         |
-|  33 | `test_variant_codec_fails_closed`                          |   ✅   | a lost Reference fails the frame closed, and the writer writes nothing of it                            |
-|  34 | `test_read_request_reads_past_the_range_and_the_encoding`  |   ✅   |                                                                                                         |
-|  35 | `test_write_request_reads_past_the_range_and_fails_closed` |   ✅   |                                                                                                         |
+|   # | Test                                                                | Status | Description                                                                                             |
+| --: | :------------------------------------------------------------------ | :----: | :------------------------------------------------------------------------------------------------------ |
+|   1 | `test_part6_builtin_type_encodings`                                 |   ✅   | Sec 5.2.2.2: the encoding of all integer types is little-endian, with the least significant byte first. |
+|   2 | `test_reader_inverts_the_writer`                                    |   ✅   |                                                                                                         |
+|   3 | `test_bounds_latch`                                                 |   ✅   |                                                                                                         |
+|   4 | `test_string_decoding`                                              |   ✅   |                                                                                                         |
+|   5 | `test_nodeid_encoding_forms`                                        |   ✅   |                                                                                                         |
+|   6 | `test_nodeid_round_trip`                                            |   ✅   |                                                                                                         |
+|   7 | `test_nodeid_non_numeric_forms_are_skipped`                         |   ✅   | String form: 03, ns, Int32 length, bytes                                                                |
+|   8 | `test_datetime_epoch`                                               |   ✅   | one second later is exactly 10^7 ticks later                                                            |
+|   9 | `test_uacp_header`                                                  |   ✅   | the size field is little-endian like every other integer                                                |
+|  10 | `test_hello_parse`                                                  |   ✅   | a MessageSize that disagrees with the octets delivered is not a complete message                        |
+|  11 | `test_ack_negotiation`                                              |   ✅   | a client that asks for less than the server can hold gets what it asked for                             |
+|  12 | `test_error_message`                                                |   ✅   | a null reason is the null String form.                                                                  |
+|  13 | `test_service_nodeids_match_the_registry`                           |   ✅   | and the StatusCodes the services return                                                                 |
+|  14 | `test_open_secure_channel`                                          |   ✅   | a buffer that cannot hold the whole response writes nothing                                             |
+|  15 | `test_open_secure_channel_rejects_wrong_frames`                     |   ✅   | rebuild with a CloseSecureChannel type id instead                                                       |
+|  16 | `test_msg_envelope`                                                 |   ✅   |                                                                                                         |
+|  17 | `test_session_responses`                                            |   ✅   | an unknown service draws a ServiceFault with BadServiceUnsupported                                      |
+|  18 | `test_variant_round_trip`                                           |   ✅   | a null Variant is the encoding byte 0 alone                                                             |
+|  19 | `test_datavalue_mask`                                               |   ✅   | a Bad status sets bit 1 as well                                                                         |
+|  20 | `test_read_request_and_response`                                    |   ✅   | the response carries one DataValue per captured node, in request order                                  |
+|  21 | `test_read_request_is_clamped`                                      |   ✅   |                                                                                                         |
+|  22 | `test_browse_request_and_response`                                  |   ✅   | Part 3 sec 8.30 NodeClass and Part 5 the standard ReferenceType / VariableType NodeIds                  |
+|  23 | `test_browse_window_keeps_its_range`                                |   ✅   |                                                                                                         |
+|  24 | `test_browse_next_continues_a_long_list`                            |   ✅   | the last part freed the point: the same ContinuationPoint is now invalid                                |
+|  25 | `test_browse_keeps_the_requested_bound`                             |   ✅   |                                                                                                         |
+|  26 | `test_browse_next_releases_and_refuses_points`                      |   ✅   | the release freed the point                                                                             |
+|  27 | `test_browse_without_a_free_point_is_refused`                       |   ✅   | a response that does not fit takes no point                                                             |
+|  28 | `test_browse_next_request_short_body`                               |   ✅   |                                                                                                         |
+|  29 | `test_write_request_and_response`                                   |   ✅   | the two StatusCodes are the last eight octets before the empty DiagnosticInfos array                    |
+|  30 | `test_resolver_registration`                                        |   ✅   | the endpoint url the server advertises reaches the EndpointDescription encoder                          |
+|  31 | `test_qualifiedname_and_localizedtext`                              |   ✅   |                                                                                                         |
+|  32 | `test_namespace_array_gives_each_uri_one_index`                     |   ✅   |                                                                                                         |
+|  33 | `test_variant_codec_fails_closed`                                   |   ✅   | a lost Reference fails the frame closed, and the writer writes nothing of it                            |
+|  34 | `test_read_request_reads_past_the_range_and_the_encoding`           |   ✅   |                                                                                                         |
+|  35 | `test_write_request_reads_past_the_range_and_fails_closed`          |   ✅   |                                                                                                         |
+|  36 | `test_string_codec_edges`                                           |   ✅   |                                                                                                         |
+|  37 | `test_nodeid_forms_at_their_edges`                                  |   ✅   |                                                                                                         |
+|  38 | `test_uacp_entries_need_their_inputs`                               |   ✅   |                                                                                                         |
+|  39 | `test_open_secure_channel_reads_past_its_certificates`              |   ✅   |                                                                                                         |
+|  40 | `test_msg_reads_past_the_audit_id_and_the_additional_header`        |   ✅   |                                                                                                         |
+|  41 | `test_each_response_build_needs_its_request_and_a_buffer`           |   ✅   |                                                                                                         |
+|  42 | `test_endpoint_description_takes_the_default_of_each_missing_field` |   ✅   |                                                                                                         |
+|  43 | `test_variant_wide_types_round_trip`                                |   ✅   |                                                                                                         |
+|  44 | `test_datavalue_reads_past_each_optional_field`                     |   ✅   |                                                                                                         |
+|  45 | `test_read_response_with_no_values_or_statuses`                     |   ✅   |                                                                                                         |
+|  46 | `test_write_request_fails_on_a_bad_value_and_keeps_its_bound`       |   ✅   |                                                                                                         |
+|  47 | `test_qualifiedname_and_localizedtext_with_missing_parts`           |   ✅   |                                                                                                         |
+|  48 | `test_browse_request_fails_closed_and_keeps_its_bound`              |   ✅   |                                                                                                         |
+|  49 | `test_browse_next_request_at_its_edges`                             |   ✅   |                                                                                                         |
+|  50 | `test_browse_points_at_their_edges`                                 |   ✅   |                                                                                                         |
+|  51 | `test_each_parse_fails_on_a_short_frame`                            |   ✅   |                                                                                                         |
+|  52 | `test_browse_next_on_a_list_that_shrank_gives_no_references`        |   ✅   |                                                                                                         |
+|  53 | `test_a_build_with_no_network_stack_has_no_handler`                 |   ✅   |                                                                                                         |
 
 </details>
 
@@ -9020,27 +9039,36 @@
 
 ---
 
-## test_smb2 - native_smb - ✅ 14 passed
+## test_smb2 - native_smb - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                                                                            |
-| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_smb2_header_layout`                   |   ✅   |                                                                                        |
-|   2 | `test_header_parse_fails_closed`                   |   ✅   |                                                                                        |
-|   3 | `test_protocol_constants`                          |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
-|   4 | `test_direct_tcp_transport_framing`                |   ✅   | The three length octets are big-endian.                                                |
-|   5 | `test_negotiate_request_body`                      |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
-|   6 | `test_negotiate_response_parse`                    |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
-|   7 | `test_signing_round_trip_and_tamper_detection`     |   ✅   | Verification leaves the message as it found it.                                        |
-|   8 | `test_cmac_signing_is_a_distinct_algorithm`        |   ✅   |                                                                                        |
-|   9 | `test_transform_header_constants`                  |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
-|  10 | `test_transform_round_trip_for_every_cipher`       |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
-|  11 | `test_transform_fails_closed`                      |   ✅   |                                                                                        |
-|  12 | `test_key_derivation_separates_its_outputs`        |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
-|  13 | `test_smb30_keys_match_the_published_example`      |   ✅   |                                                                                        |
-|  14 | `test_a_full_secure_pool_fails_each_cipher_closed` |   ✅   |                                                                                        |
+|   # | Test                                                 | Status | Description                                                                            |
+| --: | :--------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_smb2_header_layout`                     |   ✅   |                                                                                        |
+|   2 | `test_header_parse_fails_closed`                     |   ✅   |                                                                                        |
+|   3 | `test_protocol_constants`                            |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
+|   4 | `test_direct_tcp_transport_framing`                  |   ✅   | The three length octets are big-endian.                                                |
+|   5 | `test_negotiate_request_body`                        |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
+|   6 | `test_negotiate_response_parse`                      |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
+|   7 | `test_signing_round_trip_and_tamper_detection`       |   ✅   | Verification leaves the message as it found it.                                        |
+|   8 | `test_cmac_signing_is_a_distinct_algorithm`          |   ✅   |                                                                                        |
+|   9 | `test_transform_header_constants`                    |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
+|  10 | `test_transform_round_trip_for_every_cipher`         |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
+|  11 | `test_transform_fails_closed`                        |   ✅   |                                                                                        |
+|  12 | `test_key_derivation_separates_its_outputs`          |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|  13 | `test_smb30_keys_match_the_published_example`        |   ✅   |                                                                                        |
+|  14 | `test_a_full_secure_pool_fails_each_cipher_closed`   |   ✅   |                                                                                        |
+|  15 | `test_negotiate_311_refuses_each_bad_input`          |   ✅   |                                                                                        |
+|  16 | `test_negotiate_311_with_no_cipher_and_no_pad`       |   ✅   |                                                                                        |
+|  17 | `test_negotiate_contexts_keep_each_whole_context`    |   ✅   |                                                                                        |
+|  18 | `test_negotiate_contexts_refuse_each_bad_response`   |   ✅   |                                                                                        |
+|  19 | `test_preauth_takes_each_edge_input`                 |   ✅   |                                                                                        |
+|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   |                                                                                        |
+|  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
+|  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
+|  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
 
 </details>
 
@@ -9306,27 +9334,36 @@
 
 ---
 
-## test_smb2 - native_smb2_wire - ✅ 14 passed
+## test_smb2 - native_smb2_wire - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                                                                            |
-| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_smb2_header_layout`                   |   ✅   |                                                                                        |
-|   2 | `test_header_parse_fails_closed`                   |   ✅   |                                                                                        |
-|   3 | `test_protocol_constants`                          |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
-|   4 | `test_direct_tcp_transport_framing`                |   ✅   | The three length octets are big-endian.                                                |
-|   5 | `test_negotiate_request_body`                      |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
-|   6 | `test_negotiate_response_parse`                    |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
-|   7 | `test_signing_round_trip_and_tamper_detection`     |   ✅   | Verification leaves the message as it found it.                                        |
-|   8 | `test_cmac_signing_is_a_distinct_algorithm`        |   ✅   |                                                                                        |
-|   9 | `test_transform_header_constants`                  |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
-|  10 | `test_transform_round_trip_for_every_cipher`       |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
-|  11 | `test_transform_fails_closed`                      |   ✅   |                                                                                        |
-|  12 | `test_key_derivation_separates_its_outputs`        |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
-|  13 | `test_smb30_keys_match_the_published_example`      |   ✅   |                                                                                        |
-|  14 | `test_a_full_secure_pool_fails_each_cipher_closed` |   ✅   |                                                                                        |
+|   # | Test                                                 | Status | Description                                                                            |
+| --: | :--------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_smb2_header_layout`                     |   ✅   |                                                                                        |
+|   2 | `test_header_parse_fails_closed`                     |   ✅   |                                                                                        |
+|   3 | `test_protocol_constants`                            |   ✅   | MS-ERREF sec 2.3.1 status codes the SESSION_SETUP exchange turns on.                   |
+|   4 | `test_direct_tcp_transport_framing`                  |   ✅   | The three length octets are big-endian.                                                |
+|   5 | `test_negotiate_request_body`                        |   ✅   | The header in front of it is a NEGOTIATE with no session and no tree, per sec 2.2.1.2. |
+|   6 | `test_negotiate_response_parse`                      |   ✅   | A StructureSize other than 65 is not a NEGOTIATE response body.                        |
+|   7 | `test_signing_round_trip_and_tamper_detection`       |   ✅   | Verification leaves the message as it found it.                                        |
+|   8 | `test_cmac_signing_is_a_distinct_algorithm`          |   ✅   |                                                                                        |
+|   9 | `test_transform_header_constants`                    |   ✅   | 4 + 16 + 16 + 4 + 2 + 2 + 8 = 52, the sum sec 2.2.41 lists.                            |
+|  10 | `test_transform_round_trip_for_every_cipher`         |   ✅   | The header sec 2.2.41 describes, at its own offsets.                                   |
+|  11 | `test_transform_fails_closed`                        |   ✅   |                                                                                        |
+|  12 | `test_key_derivation_separates_its_outputs`          |   ✅   | 3.1.1 requires the preauth hash: without it there is nothing to bind the key to.       |
+|  13 | `test_smb30_keys_match_the_published_example`        |   ✅   |                                                                                        |
+|  14 | `test_a_full_secure_pool_fails_each_cipher_closed`   |   ✅   |                                                                                        |
+|  15 | `test_negotiate_311_refuses_each_bad_input`          |   ✅   |                                                                                        |
+|  16 | `test_negotiate_311_with_no_cipher_and_no_pad`       |   ✅   |                                                                                        |
+|  17 | `test_negotiate_contexts_keep_each_whole_context`    |   ✅   |                                                                                        |
+|  18 | `test_negotiate_contexts_refuse_each_bad_response`   |   ✅   |                                                                                        |
+|  19 | `test_preauth_takes_each_edge_input`                 |   ✅   |                                                                                        |
+|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   |                                                                                        |
+|  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
+|  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
+|  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
 
 </details>
 
@@ -11410,6 +11447,35 @@
 
 ---
 
+## test_inflate - native_ssh_zlib - ✅ 17 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                        | Status | Description |
+| --: | :---------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_sec6_2_one_packet_round_trips`                        |   ✅   |             |
+|   2 | `test_sec6_2_successive_packets_round_trip_in_order`        |   ✅   |             |
+|   3 | `test_sec6_2_decompressor_history_resolves_back_references` |   ✅   |             |
+|   4 | `test_sec6_2_re_initialization_starts_a_fresh_stream`       |   ✅   |             |
+|   5 | `test_empty_payload_round_trips`                            |   ✅   |             |
+|   6 | `test_incompressible_payload_round_trips`                   |   ✅   |             |
+|   7 | `test_all_byte_values_round_trip`                           |   ✅   |             |
+|   8 | `test_garbage_input_is_refused`                             |   ✅   |             |
+|   9 | `test_each_bad_header_and_call_is_refused`                  |   ✅   |             |
+|  10 | `test_sec6_2_a_split_header_waits_for_the_next_packet`      |   ✅   |             |
+|  11 | `test_rfc1951_each_bad_fixed_or_stored_block_is_refused`    |   ✅   |             |
+|  12 | `test_output_past_the_buffer_is_refused`                    |   ✅   |             |
+|  13 | `test_sec6_2_a_block_that_stops_inside_a_field_waits`       |   ✅   |             |
+|  14 | `test_sec6_2_a_block_past_the_carry_is_refused`             |   ✅   |             |
+|  15 | `test_rfc1951_a_dynamic_block_repeats_a_length`             |   ✅   |             |
+|  16 | `test_rfc1951_each_bad_dynamic_block_is_refused`            |   ✅   |             |
+|  17 | `test_sec6_2_the_history_stops_at_the_window`               |   ✅   |             |
+
+</details>
+
+---
+
 ## test_statsd - native_statsd - ✅ 16 passed
 
 <details>
@@ -12081,7 +12147,7 @@
 
 ---
 
-## test_tls_conn - native_tls_conn - ✅ 25 passed
+## test_tls_conn - native_tls_conn - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12113,6 +12179,8 @@
 |  23 | `test_rfc8446_s4_an_unchanged_flight_through_the_middle_completes` |   ✅   |                                                                              |
 |  24 | `test_rfc8446_s4_4_3_a_bad_certificate_verify_is_refused`          |   ✅   |                                                                              |
 |  25 | `test_rfc8446_s4_4_4_a_bad_finished_or_order_is_refused`           |   ✅   |                                                                              |
+|  26 | `test_a_flight_past_the_output_is_an_internal_error`               |   ✅   |                                                                              |
+|  27 | `test_a_certificate_past_the_message_is_an_internal_error`         |   ✅   |                                                                              |
 
 </details>
 
