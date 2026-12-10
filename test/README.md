@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6207 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6213 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7586,7 +7586,7 @@ A full directory of all **6207 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (94 tests)</b></summary>
+<summary><b>test_connection (100 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8577,6 +8577,90 @@ A full directory of all **6207 test cases**, in **371** test suite directories. 
       * `Assert equal int (-1, send_on(SshConnection.channel_send_data, again))`
       * `Assert equal int (-1, send_on(SshConnection.channel_send_exit_status, again))`
       * `Assert equal int (-1, send_open_forwarded())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_the_forward_owner_refuses_what_it_cannot_bind</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", port, out, sizeof(out), &olen))`
+      * `Assert true message (refused, "a forward past the tables was granted")`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2999, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
+      * `Assert false (SshConnectionV.ok)`
+      * `Assert equal int (0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2030, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dispatch_answers_a_global_request_and_an_open_after_authentication</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, n))`
+      * `Assert equal int (0, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, n))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, 3u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_OPEN, pkt, n))`
+      * `Assert true (ssh_chan[0][0].open)`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_OPEN, pkt, 5u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (local >= 0)`
+      * `Assert equal int (0, open_confirm(pkt, sizeof(pkt)))`
+      * `Assert true (ssh_chan[0][local].open)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (ch >= 0, "the connection to the forwarded port opened no channel")`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_FALSE))`
+      * `Assert false (ssh_chan[0][ch].pending)`
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, channel_data(0, (uint32_t)ch, 4u, 13u, out, sizeof(out), &olen))`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `Assert true (ssh_chan[0][ch].eof_sent)`
+      * `Assert true (ssh_chan[0][ch].close_sent)`
+      * `Assert true (ch >= 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_build_with_no_port_forward_refuses_each_forward_entry</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, SshConnectionV.i32)`
+      * `Assert false (SshConnectionV.ok)`
+      * `Assert false (SshConnectionV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dispatch_routes_each_answer_request_and_data_after_authentication</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, pkt, 17u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_OPEN_FAILURE, pkt, 17u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_REQUEST, pkt, n))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_REQUEST, pkt, 3u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, pkt, 13u))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, pkt, 3u))`
+      * `Assert equal int (0, channel_build_close(0, local, out, &olen, sizeof(out)))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u))`
+      * `Assert false (ssh_chan[0][local].open)`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u))`
   </details>
 
 </details>
