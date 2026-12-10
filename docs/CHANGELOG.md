@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`220c4c5`](https://github.com/dstroy0/ProtoCore/commit/220c4c56e67a09b63d80c8c076385526cc8f46dd))
+- update CHANGELOG.md [skip ci] ([`def4f9c`](https://github.com/dstroy0/ProtoCore/commit/def4f9cddaf5ebe91d38bcd014cac6e69e5d0887))
 - update test report + coverage [skip ci] ([`42b463c`](https://github.com/dstroy0/ProtoCore/commit/42b463ccc40fb07a18a6b4f8d1869c895435efca))
 - update CHANGELOG.md [skip ci] ([`223b662`](https://github.com/dstroy0/ProtoCore/commit/223b662db5157bb5a2069789544b8191464cc1e6))
 - update test report + coverage [skip ci] ([`cbd87f7`](https://github.com/dstroy0/ProtoCore/commit/cbd87f70e3b52e2e3020e7d552b8e4628a03bc20))
@@ -13,6 +15,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH connection module drops the checks that its channel search already makes, and has tests for each channel message it refuses. ([`4ec97b4`](https://github.com/dstroy0/ProtoCore/commit/4ec97b4c6cf46f1c6e2181021da9097338e2e828))
+- The SSH data build checks its own length against the peer window, and the connection module has tests for each request it refuses. ([`cebb813`](https://github.com/dstroy0/ProtoCore/commit/cebb8131c9a309e2d87653cc1c5409b01bbf0f40))
 - Each line and branch of the IKEv2 module has a test, and the module drops the checks that no input can reach. ([`82022b6`](https://github.com/dstroy0/ProtoCore/commit/82022b6a6e53d3863d7c25127f7765440d0798e4))
 - The IKEv2 key schedule, its signature steps and the SA_INIT build and parse have tests for each case they refuse. ([`14d4d54`](https://github.com/dstroy0/ProtoCore/commit/14d4d54bb275b306c944ff777518a685fb7def7a))
 - The SSH hybrid key exchanges and each IKEv2 payload build and parse have tests for each case they refuse. ([`066e50c`](https://github.com/dstroy0/ProtoCore/commit/066e50caba2e539d8d5599805e425fba34533d1f))
@@ -22,6 +26,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`36315d4`](https://github.com/dstroy0/ProtoCore/commit/36315d42158a9d615ec24149fadfb0898d08d6cc))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`531cfd1`](https://github.com/dstroy0/ProtoCore/commit/531cfd1559de010b32d4636e28da41b8b130038c))
 - update the ESP32 build footprint table [skip ci] ([`81d1f2b`](https://github.com/dstroy0/ProtoCore/commit/81d1f2bfe78e83f8ead455784147c5d4ebe11eab))
 
 ## [2.0.0] - 2026-12-10
