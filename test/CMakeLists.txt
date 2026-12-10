@@ -12225,8 +12225,32 @@ protocore_env(native_ssh_sftp
 )
 
 # SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper).
-protocore_env(native_ssh_zlib
+protocore_env(native_ssh_zlib__test_zlib
   SUITE unit/src/network_drivers/presentation/ssh/transport/test_zlib
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/zlib/zlib.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/inflate/inflate.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_SSH_ZLIB=1"
+    "PROTOCORE_ENABLE_WS_DEFLATE=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_DEFLATE_RFC1951=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper).
+protocore_env(native_ssh_zlib__test_inflate
+  SUITE unit/src/network_drivers/presentation/ssh/transport/test_inflate
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/zlib/zlib.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/ssh/transport/inflate/inflate.c"

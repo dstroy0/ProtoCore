@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -20,6 +20,13 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_MAXBITS 15
 #define PROTOCORE_MAXLCODES 288
 #define PROTOCORE_MAXDCODES 32
+
+// RFC 1951 sec 3.2.7: a dynamic block has 286 literal and length codes at most, and 30 distance codes at most. The
+// 5-bit counts can name 288 and 32. Thus the decoder refuses a count past these bounds, as zlib does.
+#define PROTOCORE_HLIT_MAX 286
+#define PROTOCORE_HDIST_MAX 30
+_Static_assert(PROTOCORE_HLIT_MAX <= PROTOCORE_MAXLCODES, "PROTOCORE_HLIT_MAX must fit the literal table");
+_Static_assert(PROTOCORE_HDIST_MAX <= PROTOCORE_MAXDCODES, "PROTOCORE_HDIST_MAX must fit the distance table");
 
 // Block decode outcomes.
 #define PROTOCORE_BLK_OK 0   // a whole block decoded
@@ -214,7 +221,8 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
         {
             return PROTOCORE_BLK_NEED;
         }
-        if (dsym < 0 || dsym >= 30)
+        // Each distance code has PROTOCORE_HDIST_MAX symbols at most. Thus a symbol that decodes names a distance.
+        if (dsym < 0)
         {
             return PROTOCORE_BLK_ERR;
         }
@@ -223,7 +231,8 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
         {
             return PROTOCORE_BLK_NEED;
         }
-        if (dist == 0 || dist > o->z->whist)
+        // Each distance base is 1 or more. Thus the test reads only the history.
+        if (dist > o->z->whist)
         {
             return PROTOCORE_BLK_ERR; // back-reference before the start of the window history
         }
@@ -242,10 +251,8 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
 // Uncompressed (stored) block: align to the next byte, read LEN/NLEN, copy LEN literal bytes.
 static int do_stored(BitIn *b, OutCtx *o)
 {
-    if (b->bitpos & 7u)
-    {
-        b->bitpos = (b->bitpos + 7u) & ~(size_t)7u; // discard bits to the byte boundary
-    }
+    // Discard the bits to the byte boundary. A position on a boundary stays where it is.
+    b->bitpos = (b->bitpos + 7u) & ~(size_t)7u;
     if (b->bitpos + 32u > b->nbits)
     {
         return PROTOCORE_BLK_NEED;
@@ -317,7 +324,7 @@ static int do_dynamic(BitIn *b, OutCtx *o, Tables *t)
     {
         return PROTOCORE_BLK_NEED;
     }
-    if (nlen > PROTOCORE_MAXLCODES || ndist > PROTOCORE_MAXDCODES)
+    if (nlen > PROTOCORE_HLIT_MAX || ndist > PROTOCORE_HDIST_MAX)
     {
         return PROTOCORE_BLK_ERR;
     }
@@ -489,13 +496,10 @@ void protocore_ssh_inflate_packet(uint8_t *work)
     {
         if (b.nbits - b.bitpos < 16u)
         {
-            // Fewer than the 2 header bytes arrived; carry them whole and wait for more.
+            // Fewer than the 2 header bytes arrived; carry them whole and wait for more. Thus the carry holds 1 byte
+            // at most.
+            _Static_assert(SSH_INFLATE_CARRY >= 1u, "SSH_INFLATE_CARRY must hold the first header byte");
             size_t rem = (size_t)z->carry_len + src_len;
-            if (rem > SSH_INFLATE_CARRY)
-            {
-                SshInflaterV.n = -1;
-                return;
-            }
             uint8_t tmp[SSH_INFLATE_CARRY];
             for (size_t i = 0; i < rem; i++)
             {
