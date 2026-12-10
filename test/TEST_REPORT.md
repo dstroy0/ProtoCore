@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-10 05:51:28
+**Generated:** 2026-12-10 06:16:04
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7609 passed, 0 failed - 181s
+**Result:** ✅ 7618 passed, 0 failed - 133s
 
 ---
 
@@ -361,7 +361,7 @@
 | test_server             | native_ssh                  |    16 |   ✅   |        - |
 | test_network            | native_ssh                  |    20 |   ✅   |        - |
 | test_auth               | native_ssh                  |    57 |   ✅   |        - |
-| test_connection         | native_ssh                  |    94 |   ✅   |        - |
+| test_connection         | native_ssh                  |   100 |   ✅   |        - |
 | test_keys               | native_ssh_keys             |    22 |   ✅   |        - |
 | test_recv               | native_ssh_recv             |     8 |   ✅   |        - |
 | test_ssh_aesgcm         | native_aesgcm_kat           |    11 |   ✅   |        - |
@@ -369,7 +369,7 @@
 | test_ssh_chachapoly     | native_chachapoly_kat       |     8 |   ✅   |        - |
 | test_client             | native_ssh_client           |     9 |   ✅   |        - |
 | test_comp               | native_ssh_comp             |    14 |   ✅   |        - |
-| test_connection         | native_ssh_conn             |    94 |   ✅   |        - |
+| test_connection         | native_ssh_conn             |   100 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa            |    14 |   ✅   |        - |
 | test_ssh_rsa            | native_ssh_rsa              |    12 |   ✅   |        - |
 | test_ssh_ecdsa          | native_ssh_ecdsa_hw         |    14 |   ✅   |        - |
@@ -380,9 +380,9 @@
 | test_rsa_kat            | native_rsa_kat_hw           |    12 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14       |    10 |   ✅   |        - |
 | test_bignum_group14     | native_bignum_group14_hw    |    10 |   ✅   |        - |
-| test_connection         | native_ssh_flow             |    94 |   ✅   |        - |
-| test_connection         | native_ssh_flow_sw          |    94 |   ✅   |        - |
-| test_connection         | native_ssh_forward          |    94 |   ✅   |        - |
+| test_connection         | native_ssh_flow             |   100 |   ✅   |        - |
+| test_connection         | native_ssh_flow_sw          |   100 |   ✅   |        - |
+| test_connection         | native_ssh_forward          |   100 |   ✅   |        - |
 | test_inflate_golden     | native_ssh_inflate          |     2 |   ✅   |        - |
 | test_auth               | native_ssh_kbdint           |    70 |   ✅   |        - |
 | test_kex_hybrid         | native_ssh_pqc              |    16 |   ✅   |        - |
@@ -10214,7 +10214,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 94 passed
+## test_connection - native_ssh - ✅ 100 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10315,6 +10315,12 @@
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
 |  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -10487,7 +10493,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 94 passed
+## test_connection - native_ssh_conn - ✅ 100 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10588,6 +10594,12 @@
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
 |  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -10834,7 +10846,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 94 passed
+## test_connection - native_ssh_flow - ✅ 100 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10935,12 +10947,18 @@
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
 |  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 94 passed
+## test_connection - native_ssh_flow_sw - ✅ 100 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11041,12 +11059,18 @@
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
 |  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 94 passed
+## test_connection - native_ssh_forward - ✅ 100 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11147,6 +11171,12 @@
 |  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
 |  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
 |  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ✅   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ✅   |                                                                                                                                                                          |
+|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ✅   |                                                                                                                                                                          |
+|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ✅   |                                                                                                                                                                          |
+|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ✅   |                                                                                                                                                                          |
+|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
 
 </details>
 
