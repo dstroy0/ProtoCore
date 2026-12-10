@@ -562,7 +562,7 @@
     "example": "L5-Session/IKEv2",
     "flags": "-DPROTOCORE_ENABLE_IKEV2=1",
     "board": "esp32dev",
-    "flash_bytes": 843232,
+    "flash_bytes": 843200,
     "flash_capacity": 1310720,
     "ram_bytes": 47412,
     "ram_capacity": 327680
