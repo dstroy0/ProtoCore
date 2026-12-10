@@ -2570,3 +2570,237 @@ void test_s5_each_send_puts_its_message_on_the_stream(void)
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
 }
+
+// RFC 4254 sec 7.1: the forward owner refuses a forward to port 0, a second forward of one port, and a forward past its
+// tables. A cancel of a port with no forward fails, and a cancel of a forwarded port succeeds. A reset of the
+// connection ends each of its forwards.
+void test_s7_1_the_forward_owner_refuses_what_it_cannot_bind(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshForward.begin(NULL);
+    uint8_t out[16];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    embed_bool refused = EMBED_FALSE;
+    for (int32_t port = 2030; port < 2030 + PROTOCORE_SSH_RFWD_MAX + 1 && !refused; port++)
+    {
+        TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", port, out, sizeof(out), &olen));
+        refused = (embed_bool)(out[0] == SSH_MSG_REQUEST_FAILURE);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(refused, "a forward past the tables was granted");
+
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2999, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
+
+    SshConnectionV.fwd.listener_idx = 0xFFu;
+    SshConnection.forward_binding(protocore_ssh_connection_span());
+    TEST_ASSERT_FALSE(SshConnectionV.ok);
+
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "cancel-tcpip-forward", 1, "0.0.0.0", 2030, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    rfwd_hooks_install(NULL, NULL);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 4 and sec 5.1: after authentication, the dispatch answers a global request and a channel open on the
+// stream. A request that wants no reply sends nothing. A malformed request or open ends the connection.
+void test_dispatch_answers_a_global_request_and_an_open_after_authentication(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    ssh_sess[0].authed = EMBED_TRUE;
+    static uint8_t pkt[64];
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_GLOBAL_REQUEST;
+    n += put_string(pkt + n, "keepalive@example");
+    pkt[n++] = 1u;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, n));
+    pkt[n - 1u] = 0u;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, n));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_GLOBAL_REQUEST, pkt, 3u));
+
+    n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_OPEN;
+    n += put_string(pkt + n, "session");
+    wr_u32(pkt + n, 7u);
+    wr_u32(pkt + n + 4, 32768u);
+    wr_u32(pkt + n + 8, 32768u);
+    n += 12;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN, pkt, n));
+    TEST_ASSERT_TRUE(ssh_chan[0][0].open);
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_OPEN, pkt, 5u));
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.2: the answer of the client to a forwarded channel with no bridge changes no bridge. A bridge call for
+// a socket with no bridge does nothing.
+void test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    SshForward.begin(NULL);
+    uint8_t out[128];
+    const int local = open_forwarded_to_client(out, sizeof(out));
+    TEST_ASSERT_TRUE(local >= 0);
+    uint8_t pkt[17];
+    pkt[0] = SSH_MSG_CHANNEL_OPEN_CONFIRMATION;
+    wr_u32(pkt + 1, (uint32_t)local);
+    wr_u32(pkt + 5, 33u);
+    wr_u32(pkt + 9, 1000u);
+    wr_u32(pkt + 13, 500u);
+    TEST_ASSERT_EQUAL_INT(0, open_confirm(pkt, sizeof(pkt)));
+    SshConnectionV.fwd.conn_slot = 0;
+    SshConnection.rfwd_bridge_data(protocore_ssh_connection_span());
+    SshConnection.rfwd_bridge_close(protocore_ssh_connection_span());
+    SshConnection.rfwd_bridge_poll(protocore_ssh_connection_span());
+    TEST_ASSERT_TRUE(ssh_chan[0][local].open);
+    SshConnectionV.forward_confirm_cb = NULL;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Forward port 2022 for SSH connection 0, then connect to it. The call gives the forwarded-tcpip channel that waits for
+// the answer of the client, or -1.
+static int rfwd_bridge_pending(void)
+{
+    stream_claim();
+    SshServer.rfwd_proto_handler(protocore_ssh_server_span());
+    Protocols.register_builtins(protocore_session_span());
+    SshForward.begin(NULL);
+    uint8_t out[16];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2022u));
+    Session.tick(protocore_session_span());
+    host_peer_pump();
+    for (int k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        if (ssh_chan[0][k].pending && ssh_chan[0][k].type == SSH_CHAN_FORWARDED_TCPIP)
+        {
+            return k;
+        }
+    }
+    return -1;
+}
+
+// The answer of the client to the forwarded channel @p ch: a confirmation when @p ok, a failure if not.
+static int rfwd_answer(int ch, embed_bool ok)
+{
+    uint8_t pkt[17];
+    pkt[0] = ok ? SSH_MSG_CHANNEL_OPEN_CONFIRMATION : SSH_MSG_CHANNEL_OPEN_FAILURE;
+    wr_u32(pkt + 1, (uint32_t)ch);
+    wr_u32(pkt + 5, 9u);
+    wr_u32(pkt + 9, 32768u);
+    wr_u32(pkt + 13, 32768u);
+    return ok ? open_confirm(pkt, sizeof(pkt)) : open_failure(pkt, sizeof(pkt));
+}
+
+// Remove the forward of port 2022 and give back SSH entry 0.
+static void rfwd_bridge_end(void)
+{
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    rfwd_hooks_install(NULL, NULL);
+    SshConnectionV.forward_confirm_cb = NULL;
+    SshConnection.set_forward_confirm_cb(protocore_ssh_connection_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+}
+#endif
+
+// RFC 4254 sec 7.2: a client that refuses the forwarded channel ends its bridge. The data of the client on a channel
+// that waits goes nowhere. A poll of a confirmed bridge whose channel closed ends the bridge. A close of the socket
+// sends EOF and CLOSE on the channel. A reset of the connection ends each bridge that stays open.
+void test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE_MESSAGE(ch >= 0, "the connection to the forwarded port opened no channel");
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_FALSE));
+    TEST_ASSERT_FALSE(ssh_chan[0][ch].pending);
+    rfwd_bridge_end();
+
+    ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    uint8_t out[16];
+    size_t olen = 0;
+    ssh_chan[0][ch].open = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(0, channel_data(0, (uint32_t)ch, 4u, 13u, out, sizeof(out), &olen));
+    ssh_chan[0][ch].open = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        SshConnectionV.fwd.conn_slot = slot;
+        SshConnection.rfwd_bridge_poll(protocore_ssh_connection_span());
+    }
+    ssh_chan[0][ch].open = EMBED_FALSE;
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        SshConnectionV.fwd.conn_slot = slot;
+        SshConnection.rfwd_bridge_poll(protocore_ssh_connection_span());
+    }
+    rfwd_bridge_end();
+
+    ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        SshConnectionV.fwd.conn_slot = slot;
+        SshConnection.rfwd_bridge_close(protocore_ssh_connection_span());
+    }
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].eof_sent);
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].close_sent);
+    rfwd_bridge_end();
+
+    ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// A build with no port forward has no forward. Each forward entry refuses or does nothing.
+void test_a_build_with_no_port_forward_refuses_each_forward_entry(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    TEST_IGNORE_MESSAGE("the build has a port forward");
+#else
+    SshConnection.forward_binding(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+    SshConnectionV.ok = EMBED_TRUE;
+    SshConnection.forward_begin(protocore_ssh_connection_span());
+    TEST_ASSERT_FALSE(SshConnectionV.ok);
+    SshConnectionV.ok = EMBED_TRUE;
+    SshConnection.rfwd_bridge_open(protocore_ssh_connection_span());
+    TEST_ASSERT_FALSE(SshConnectionV.ok);
+    SshConnection.rfwd_bridge_data(protocore_ssh_connection_span());
+    SshConnection.rfwd_bridge_close(protocore_ssh_connection_span());
+    SshConnection.rfwd_bridge_poll(protocore_ssh_connection_span());
+    SshConnection.forward_pump(protocore_ssh_connection_span());
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+#endif
+}
