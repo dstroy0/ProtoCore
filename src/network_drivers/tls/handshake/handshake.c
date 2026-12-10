@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -76,7 +76,17 @@ static_assert(TLS_KEM_SECRET + TLS_KEM_SECRET_LEN <= PROTOCORE_TLS_CONN_KEM_CAP,
               "PROTOCORE_TLS_CONN_KEM_CAP must hold the share and the secret of X25519MLKEM768");
 static_assert(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
               "the sign work of a connection must hold the work of ML-KEM-768 Encaps");
+#define TLS_SERVER_SHARE_MAX TLS_KEM_SHARE_LEN
+#else
+#define TLS_SERVER_SHARE_MAX ((size_t)TLS_X25519_SHARE_LEN)
 #endif
+
+// RFC 8446 sec 4.1.3: the largest ServerHello of this end. It has 76 octets of fixed fields with a session id of 32
+// octets, then pre_shared_key (6), key_share (8 and the share) and supported_versions (6). A HelloRetryRequest with no
+// cookie has 88 octets, and a message_hash has 52 (sec 4.4.1). Thus TX holds each of the three.
+#define TLS_SERVER_HELLO_MAX (96u + TLS_SERVER_SHARE_MAX)
+static_assert(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
+              "PROTOCORE_TLS_CONN_MSG_CAP must hold the largest ServerHello of this end");
 
 // The subjectPublicKey of the peer, which lives longer than the message buffer of its Certificate: the algorithm of the
 // key, its length, then the octets.
@@ -434,13 +444,9 @@ static void server_flight(const uint8_t *work)
 #else
     const embed_bool certificate_sent = EMBED_TRUE;
 #endif
+    // TLS_SERVER_HELLO_MAX bounds the message, and TX holds that bound. Thus the build does not fail.
     Tls13Msg.build_server_hello(work);
     size_t message_length = Tls13MsgV.n;
-    if (message_length == 0u)
-    {
-        fail(TLS_ALERT_INTERNAL_ERROR);
-        return;
-    }
     transcript_add(conn->tx, message_length);
     TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
     TlsRecordV.plain.fragment = conn->tx;
@@ -605,13 +611,9 @@ static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t l
     Tls13MsgV.build_message_hash_args.out = c->tx;
     Tls13MsgV.build_message_hash_args.cap = PROTOCORE_TLS_CONN_MSG_CAP;
     Tls13MsgV.build_message_hash_args.ch1_hash = c->terms + TLS_TERM_HASH;
+    // TX holds the message_hash and the HelloRetryRequest. Thus neither build fails (see TLS_SERVER_HELLO_MAX).
     Tls13Msg.build_message_hash(work);
     size_t n = Tls13MsgV.n;
-    if (n == 0)
-    {
-        fail(TLS_ALERT_INTERNAL_ERROR);
-        return;
-    }
     transcript_add(c->tx, n);
 
     // No cookie: the stream side has a connection to bind the retry to. Thus there is nothing to
@@ -627,11 +629,6 @@ static void server_hello_retry(const uint8_t *work, const uint8_t *msg, size_t l
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(work);
     n = Tls13MsgV.n;
-    if (n == 0)
-    {
-        fail(TLS_ALERT_INTERNAL_ERROR);
-        return;
-    }
     transcript_add(c->tx, n);
 
     // A HelloRetryRequest travels as TLSPlaintext, like the ServerHello it shares its format with.
