@@ -120,7 +120,7 @@ class TheInflateVectors(unittest.TestCase):
         self.assertIn("STALE: ", text)
         status, text = self.main_into(out)
         self.assertEqual(0, status)
-        self.assertIn("(8 packets)", text)
+        self.assertIn("(%d packets)" % len(gen_ssh_inflate_vectors.PACKETS), text)
         self.assertEqual(read(out), read(gen_ssh_inflate_vectors.OUT))
         status, text = self.main_into(out, "--check")
         self.assertEqual(0, status)
