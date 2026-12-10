@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for the generators that run openssl and ssh-keygen: gen_ssh_host_key, gen_ssh_test_keys, gen_ssh_rsa_vectors,
@@ -128,8 +128,9 @@ class TheHostKey(unittest.TestCase):
         self.assertEqual(want, gen_ssh_host_key.rsa_pkcs1(self.der))
 
     def test_a_key_that_is_not_rsa_2048_stops(self):
+        key = pkcs8(384)
         with self.assertRaisesRegex(SystemExit, "not an RSA-2048 key"):
-            gen_ssh_host_key.rsa_parts(pkcs8(384))
+            gen_ssh_host_key.rsa_parts(key)
 
     def test_a_missing_tool_stops(self):
         self.assertIsNone(gen_ssh_host_key._need("openssl"))

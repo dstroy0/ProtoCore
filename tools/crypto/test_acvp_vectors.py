@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for acvp_vectors, the tool that converts the NIST and RFC 9881 vectors for the C suites.
@@ -296,12 +296,15 @@ class TheRfc9881Examples(unittest.TestCase):
         self.assertEqual((0, 0, 0, 0, 0, 0, 4, 1), out[9][1])
 
     def test_each_example_that_does_not_add_up_stops(self):
+        text = rfc_text(seeds=False)
         with self.assertRaisesRegex(SystemExit, "does not give one seed, one key and one pk of set 0"):
-            av.rfc9881_records(rfc_text(seeds=False))
+            av.rfc9881_records(text)
+        text = rfc_text(certs=[cert_of(0, b"pk", b"sig", unused=2)])
         with self.assertRaisesRegex(SystemExit, "signature is not a BIT STRING of whole octets"):
-            av.rfc9881_records(rfc_text(certs=[cert_of(0, b"pk", b"sig", unused=2)]))
+            av.rfc9881_records(text)
+        text = rfc_text(bad=2)
         with self.assertRaisesRegex(SystemExit, "three certificates and three bad keys"):
-            av.rfc9881_records(rfc_text(bad=2))
+            av.rfc9881_records(text)
 
 
 def drbg_case(tc_id, uses, entropy=""):
@@ -347,10 +350,12 @@ class TheHmacDrbg(unittest.TestCase):
 
     def test_each_case_this_tool_cannot_run_stops(self):
         group = {"mode": "SHA2-512", "tgId": 1, "predResistance": False}
+        document = {"testGroups": [dict(group, tests=[drbg_case(7, ["generate"])])]}
         with self.assertRaisesRegex(SystemExit, "tcId 7 has the steps \\['generate'\\]"):
-            av.drbg_acvp_records({"testGroups": [dict(group, tests=[drbg_case(7, ["generate"])])]})
+            av.drbg_acvp_records(document)
+        document = {"testGroups": [dict(group, tests=[drbg_case(8, ["generate", "generate"], "c0")])]}
         with self.assertRaisesRegex(SystemExit, "tcId 8 gives entropy to a generate step"):
-            av.drbg_acvp_records({"testGroups": [dict(group, tests=[drbg_case(8, ["generate", "generate"], "c0")])]})
+            av.drbg_acvp_records(document)
 
     def test_the_cavp_cases(self):
         text = "\n".join(

@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Curate external crypto known-answer-test (KAT) vectors into compact, auditable
@@ -33,14 +33,21 @@ from tools.ci_tooling.lib import doc_region as dr
 # The Wycheproof commit of each file. Each JSON file under test/vectors/ names the same commit. A refresh of one file
 # changes its row, runs the tool again, and reviews the JSON diff.
 WYCHEPROOF_REPO = "https://github.com/C2SP/wycheproof"
+AES_GCM_FILE = "aes_gcm_test.json"
+HMAC_SHA256_FILE = "hmac_sha256_test.json"
+HMAC_SHA512_FILE = "hmac_sha512_test.json"
+X25519_FILE = "x25519_test.json"
+ED25519_FILE = "ed25519_test.json"
+RSA_SHA256_FILE = "rsa_signature_2048_sha256_test.json"
+RSA_SHA512_FILE = "rsa_signature_2048_sha512_test.json"
 WYCHEPROOF_PINS = {
-    "aes_gcm_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
-    "hmac_sha256_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
-    "hmac_sha512_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
-    "x25519_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
-    "ed25519_test.json": "b61843a9a5115bb758134b6a1f5d5e502d445342",
-    "rsa_signature_2048_sha256_test.json": "5722833ca004983abd1a91bcb6c24596d50ac0f9",
-    "rsa_signature_2048_sha512_test.json": "5722833ca004983abd1a91bcb6c24596d50ac0f9",
+    AES_GCM_FILE: "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    HMAC_SHA256_FILE: "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    HMAC_SHA512_FILE: "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    X25519_FILE: "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    ED25519_FILE: "b61843a9a5115bb758134b6a1f5d5e502d445342",
+    RSA_SHA256_FILE: "5722833ca004983abd1a91bcb6c24596d50ac0f9",
+    RSA_SHA512_FILE: "5722833ca004983abd1a91bcb6c24596d50ac0f9",
 }
 
 CAP_FLAGGED = 40  # adversarial / edge-case vectors kept per primitive
@@ -472,8 +479,8 @@ def main(argv=None):
     write(
         "wycheproof_aes_128_gcm.json",
         curate_wycheproof(
-            checkout_of("aes_gcm_test.json"),
-            "aes_gcm_test.json",
+            checkout_of(AES_GCM_FILE),
+            AES_GCM_FILE,
             aes_gcm_128,
             {"key": "key", "iv": "iv", "aad": "aad", "msg": "msg", "ct": "ct", "tag": "tag"},
         ),
@@ -481,8 +488,8 @@ def main(argv=None):
     write(
         "wycheproof_hmac_sha256.json",
         curate_wycheproof(
-            checkout_of("hmac_sha256_test.json"),
-            "hmac_sha256_test.json",
+            checkout_of(HMAC_SHA256_FILE),
+            HMAC_SHA256_FILE,
             None,
             {"key": "key", "msg": "msg", "tag": "tag", "tagSize": "group:tagSize"},
         ),
@@ -490,8 +497,8 @@ def main(argv=None):
     write(
         "wycheproof_hmac_sha512.json",
         curate_wycheproof(
-            checkout_of("hmac_sha512_test.json"),
-            "hmac_sha512_test.json",
+            checkout_of(HMAC_SHA512_FILE),
+            HMAC_SHA512_FILE,
             None,
             {"key": "key", "msg": "msg", "tag": "tag", "tagSize": "group:tagSize"},
         ),
@@ -499,15 +506,15 @@ def main(argv=None):
     write(
         "wycheproof_x25519.json",
         curate_wycheproof(
-            checkout_of("x25519_test.json"),
-            "x25519_test.json",
+            checkout_of(X25519_FILE),
+            X25519_FILE,
             None,
             {"public": "public", "private": "private", "shared": "shared"},
         ),
     )
     # The pin gives ed25519_test.json. An older checkout on the command line can hold eddsa_test.json in its place.
     # Each test takes the public key of its group.
-    ed_name = "ed25519_test.json"
+    ed_name = ED25519_FILE
     ed_checkout = checkout_of(ed_name)
     try:
         _find(ed_checkout, ed_name)
@@ -535,15 +542,11 @@ def main(argv=None):
     }
     write(
         "wycheproof_rsa_2048_sha256.json",
-        curate_wycheproof(
-            checkout_of("rsa_signature_2048_sha256_test.json"), "rsa_signature_2048_sha256_test.json", None, rsa_fields
-        ),
+        curate_wycheproof(checkout_of(RSA_SHA256_FILE), RSA_SHA256_FILE, None, rsa_fields),
     )
     write(
         "wycheproof_rsa_2048_sha512.json",
-        curate_wycheproof(
-            checkout_of("rsa_signature_2048_sha512_test.json"), "rsa_signature_2048_sha512_test.json", None, rsa_fields
-        ),
+        curate_wycheproof(checkout_of(RSA_SHA512_FILE), RSA_SHA512_FILE, None, rsa_fields),
     )
     # The primes of the sign key come off the committed file. Thus each run derives the same
     # signatures again. It does not make a new key and a new expected answer on each run.

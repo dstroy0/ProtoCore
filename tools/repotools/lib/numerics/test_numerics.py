@@ -78,7 +78,9 @@ class TheFloatTransform(unittest.TestCase):
         self.assertEqual(len(dsp.spectrum(chunk, dsp.window("rect", 8), 32)), 16)
 
     def test_the_synth_is_the_same_for_one_seed(self):
-        self.assertEqual(dsp.synth(64, 8000), dsp.synth(64, 8000))
+        first = dsp.synth(64, 8000)
+        second = dsp.synth(64, 8000)
+        self.assertEqual(first, second)
         self.assertNotEqual(dsp.synth(64, 8000), dsp.synth(64, 8000, seed=8))
 
 

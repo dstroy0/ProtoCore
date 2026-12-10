@@ -1024,7 +1024,7 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
     // The two keys take the same inputs and the same borrow. Thus they fail together, and the call derives both.
     const embed_bool c2s = smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_TRUE, key_len, out_c2s);
     const embed_bool s2c = smb3_derive_cipher_key(session_key, dialect, preauth, EMBED_FALSE, key_len, out_s2c);
-    return (embed_bool)(c2s & s2c);
+    return (embed_bool)(c2s && s2c);
 }
 
 size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,

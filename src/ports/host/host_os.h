@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -70,7 +70,7 @@ extern "C"
                 : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
         return (h == INVALID_HANDLE_VALUE) ? (intptr_t)-1 : (intptr_t)h;
 #else
-    return (intptr_t)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644)
+    return (intptr_t)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                      : open(path, O_RDONLY));
 #endif
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for check_coverage_xml, the guard over test/coverage.xml.
@@ -73,7 +73,7 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         repo.commit(SOURCE, REPORT)
         repo.write(SOURCE, lines(5))
         repo.commit(SOURCE)
-        self.assertEqual(repo.check(), [])
+        self.assertEqual([], repo.check())
 
     def test_a_report_with_new_changes_reads_the_working_tree(self):
         repo = Repository("new_report")
@@ -84,7 +84,7 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         repo.commit(SOURCE)
         repo.write(REPORT, report_text(SOURCE, 9, 10))
         bad = repo.check()
-        self.assertEqual(len(bad), 2)
+        self.assertEqual(2, len(bad))
         self.assertIn("line 9 cited, the file has 5", bad[0])
 
     def test_a_staged_report_reads_the_working_tree(self):
@@ -95,7 +95,7 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         repo.write(SOURCE, lines(5))
         repo.write(REPORT, report_text(SOURCE, 7))
         repo.git("add", SOURCE, REPORT)
-        self.assertEqual(repo.check(), ["%s: line 7 cited, the file has 5 - the report predates an edit" % SOURCE])
+        self.assertEqual(["%s: line 7 cited, the file has 5 - the report predates an edit" % SOURCE], repo.check())
 
     def test_a_line_past_the_end_in_the_measured_tree_fails(self):
         repo = Repository("past_the_end")
@@ -104,7 +104,7 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         repo.commit(SOURCE, REPORT)
         repo.write(SOURCE, lines(10))
         repo.commit(SOURCE)
-        self.assertEqual(repo.check(), ["%s: line 5 cited, the file has 4 - the report predates an edit" % SOURCE])
+        self.assertEqual(["%s: line 5 cited, the file has 4 - the report predates an edit" % SOURCE], repo.check())
 
     def test_a_path_absent_from_the_measured_tree_fails(self):
         repo = Repository("absent_path")
@@ -114,20 +114,20 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         repo.write("src/later.c", lines(4))
         repo.commit("src/later.c")
         absent = "src/later.c: path does not resolve to a file in the tree that the report measured"
-        self.assertEqual(repo.check(), [absent])
+        self.assertEqual([absent], repo.check())
 
     def test_a_directory_at_the_path_fails(self):
         repo = Repository("directory_path")
         repo.write(SOURCE, lines(4))
         repo.write(REPORT, report_text("src", 1))
         repo.commit(SOURCE, REPORT)
-        self.assertEqual(repo.check(), ["src: path does not resolve to a file in the tree that the report measured"])
+        self.assertEqual(["src: path does not resolve to a file in the tree that the report measured"], repo.check())
 
     def test_a_report_that_no_commit_wrote_reads_the_working_tree(self):
         repo = Repository("no_commit")
         repo.write(SOURCE, lines(3))
         repo.write(REPORT, report_text(SOURCE, 3, 4))
-        self.assertEqual(repo.check(), ["%s: line 4 cited, the file has 3 - the report predates an edit" % SOURCE])
+        self.assertEqual(["%s: line 4 cited, the file has 3 - the report predates an edit" % SOURCE], repo.check())
 
     def test_each_path_of_many_reads_its_own_file(self):
         repo = Repository("many_paths")
@@ -143,7 +143,7 @@ class TheGuardReadsTheTreeThatTheReportMeasured(unittest.TestCase):
         for path in paths:
             repo.write(path, "")
         repo.commit(*paths)
-        self.assertEqual(repo.check(), [])
+        self.assertEqual([], repo.check())
 
 
 class TheSchema(unittest.TestCase):
@@ -284,7 +284,7 @@ class TheTreeReportIsClean(unittest.TestCase):
     def test_the_tree(self):
         report = os.path.join(check_coverage_xml.ROOT, *REPORT.split("/"))
         if os.path.isfile(report):
-            self.assertEqual(check_coverage_xml.check(report), [])
+            self.assertEqual([], check_coverage_xml.check(report))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -28,11 +28,11 @@ static void csub_ct(uint32_t *a, const uint32_t *m, uint32_t top, unsigned n)
         borrow = (difference >> 32) & 1u;
     }
     const uint32_t top_set = (top | (0u - top)) >> 31;
-    const uint32_t mask = 0u - (top_set | ((uint32_t)borrow ^ 1u));
+    const uint32_t subtract_mask = 0u - (top_set | ((uint32_t)borrow ^ 1u));
     borrow = 0u;
     for (unsigned i = 0; i < n; i++)
     {
-        const uint64_t difference = (uint64_t)a[i] - (m[i] & mask) - borrow;
+        const uint64_t difference = (uint64_t)a[i] - (m[i] & subtract_mask) - borrow;
         a[i] = (uint32_t)difference;
         borrow = (difference >> 32) & 1u;
     }
@@ -46,6 +46,8 @@ void protocore_rsa_hw_acquire(void)
 
 void protocore_rsa_hw_release(void)
 {
+    // The host has no clock and no reset to give back. The bracket is kept so the arm's shape is the same natively
+    // as on the part.
 }
 
 // One Montgomery multiply (CIOS): t = a*b*R^-1 mod m, R = 2^(32*words). Interleaving the reduction
@@ -126,10 +128,10 @@ void protocore_rsa_modexp(uint32_t *z, const uint32_t *x, const uint32_t *y, con
             montmul(acc, acc, acc, m, mprime, words);
             montmul(product, acc, base_mont, m, mprime, words);
             // The mask is all ones where the bit is 1 and zero where it is 0.
-            const uint32_t mask = 0u - ((y[limb] >> bit) & 1u);
+            const uint32_t bit_mask = 0u - ((y[limb] >> bit) & 1u);
             for (unsigned i = 0; i < words; i++)
             {
-                acc[i] ^= (acc[i] ^ product[i]) & mask;
+                acc[i] ^= (acc[i] ^ product[i]) & bit_mask;
             }
         }
     }

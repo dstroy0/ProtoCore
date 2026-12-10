@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for doc_region, which writes the generated regions of tracked documents.
@@ -81,8 +81,9 @@ class TheRegion(unittest.TestCase):
         )
 
     def test_a_document_with_no_markers_stops(self):
+        region = dr.Region("doc.md", "KEY", "tool.py")
         with self.assertRaisesRegex(SystemExit, "doc.md: missing markers for KEY"):
-            dr.Region("doc.md", "KEY", "tool.py").replace_in("no markers", "body")
+            region.replace_in("no markers", "body")
 
 
 class TheApply(unittest.TestCase):

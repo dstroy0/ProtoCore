@@ -337,16 +337,22 @@ def property_value(text, key):
     return None
 
 
-class TheCoverageExclusions(unittest.TestCase):
-    def test_the_exclusions_are_the_vendored_paths_under_src(self):
+class TheExclusions(unittest.TestCase):
+    def test_the_vendored_paths_under_src_are_the_src_exclusions_past_the_generated_files(self):
         from tools.ci_tooling import vendored
 
         with open(os.path.join(ROOT, "sonar-project.properties"), encoding="utf-8") as handle:
             text = handle.read()
-        listed = property_value(text, "sonar.coverage.exclusions").split(",")
+        generated = {
+            "src/network_drivers/application/web_assets.*",
+            "src/network_drivers/application/binary_asset_blobs.*",
+            "src/web_assets/**",
+        }
+        listed = [path for path in property_value(text, "sonar.exclusions").split(",") if path.startswith("src/")]
         wanted = [path + "**" for path in vendored.DIRS if path.startswith("src/")]
         wanted += [path for path in vendored.FILES if path.startswith("src/")]
-        self.assertEqual(sorted(listed), sorted(wanted))
+        self.assertEqual(sorted(wanted), sorted(set(listed) - generated))
+        self.assertIsNone(property_value(text, "sonar.coverage.exclusions"))
 
     def test_a_key_that_is_absent_gives_none(self):
         self.assertIsNone(property_value("a=1\n", "b"))

@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -368,7 +368,7 @@ extern DtlsServerVars DtlsServerV;
 typedef struct
 {
     void (*const init)(const uint8_t *work);
-    void (*const process)(uint8_t *work);
+    void (*const process)(const uint8_t *work);
     void (*const timeout_ms)(const uint8_t *work);
     void (*const on_timeout)(const uint8_t *work);
     void (*const established)(const uint8_t *work);
@@ -383,7 +383,7 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in DtlsServerV, or a region of the borrow at a fixed offset.
 void protocore_dtls_server_init(const uint8_t *work);
-void protocore_dtls_server_process(uint8_t *work);
+void protocore_dtls_server_process(const uint8_t *work);
 void protocore_dtls_server_timeout_ms(const uint8_t *work);
 void protocore_dtls_server_on_timeout(const uint8_t *work);
 void protocore_dtls_server_established(const uint8_t *work);

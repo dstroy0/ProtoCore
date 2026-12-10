@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for what docs_check can open and what its alphabet stage can see.
@@ -769,12 +769,12 @@ class AStringValueIsDataAndNotProse(unittest.TestCase):
     def test_each_prefix(self):
         for prefix in ("", "r", "rb", "f", "u", "BR"):
             lines = ["PAGE = %s%s" % (prefix, '"""<p>data</p>'), "/* a template comment */", '"""', "# a comment"]
-            self.assertEqual(["", "", "", "# a comment"], docs_check.prose_only("x/gen.py", lines), prefix)
+            self.assertEqual(docs_check.prose_only("x/gen.py", lines), ["", "", "", "# a comment"], prefix)
 
     def test_a_docstring_stays_prose(self):
         lines = ["def f(rb):", '    """A docstring', "    with two lines.", '    """', "    return rb"]
         self.assertEqual(
-            ["", '    """A docstring', "    with two lines.", '    """', ""], docs_check.prose_only("x/gen.py", lines)
+            docs_check.prose_only("x/gen.py", lines), ["", '    """A docstring', "    with two lines.", '    """', ""]
         )
 
 

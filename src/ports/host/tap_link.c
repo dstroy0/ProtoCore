@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -181,39 +181,41 @@ static TapLink s_tap = {.device = TAP_DEVICE_NONE};
 // A locally administered unicast address (IEEE 802 sec 8.2.2): the second bit of the first octet set, the first clear.
 static const uint8_t s_tap_mac[6] = {0x02u, 0x50u, 0x43u, 0x00u, 0x00u, 0x01u};
 
+// Reads one frame from the device into the free buffer @p slot, and puts the buffer on the ring. Returns false when the
+// device has no frame. A frame longer than the longest Ethernet frame drops, and the buffer stays free.
+static embed_bool tap_rx_fill(size_t slot)
+{
+    uint8_t *const frame = protocore_net_rx_frames() + (slot * IDEMIP_DMA_BUF_STRIDE);
+    const long len = tap_device_read(s_tap.device, frame, IDEMIP_DMA_FRAME_MAX + 1u);
+    if (len <= 0)
+    {
+        return EMBED_FALSE;
+    }
+    if ((size_t)len <= IDEMIP_DMA_FRAME_MAX)
+    {
+        (void)EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_tap_rx, .index = slot, .src = frame,
+                         .bytes = (size_t)len);
+        // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
+        const uint8_t number = (uint8_t)slot;
+        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_tap_rx, .src = &number, .bytes = 1u);
+    }
+    return EMBED_TRUE;
+}
+
 // Reads each frame that waits on the device into a free buffer, and then opens the pass on the frames of the ring. A
-// frame with no free buffer stays in the queue of the kernel for the next pass. A frame longer than the longest
-// Ethernet frame drops.
+// frame with no free buffer stays in the queue of the kernel for the next pass.
 static void tap_rx_open(void)
 {
     // A bit for each receive buffer. The shift is below the word, because the assert on MMGR_RING_LOCULI holds the
     // count of buffers from 1 to EMBED_WORD_BITS.
     const embed_word buffers = ~(embed_word)0u >> (EMBED_WORD_BITS - IDEMIP_RX_DESCRIPTORS);
-    for (uint32_t guard = 0u; s_tap.device != TAP_DEVICE_NONE && guard < IDEMIP_RX_DESCRIPTORS; guard++)
+    embed_bool more = EMBED_TRUE;
+    for (uint32_t guard = 0u; more && s_tap.device != TAP_DEVICE_NONE && guard < IDEMIP_RX_DESCRIPTORS; guard++)
     {
         const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_tap_rx);
         const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
-        if (slot < 0)
-        {
-            break;
-        }
-        // Explicit cast widens the index, which the test above holds at 0 or above
-        uint8_t *const frame = protocore_net_rx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
-        const long len = tap_device_read(s_tap.device, frame, IDEMIP_DMA_FRAME_MAX + 1u);
-        if (len <= 0)
-        {
-            break;
-        }
-        if ((size_t)len > IDEMIP_DMA_FRAME_MAX)
-        {
-            continue;
-        }
-        // Explicit cast widens the index, which the test above holds at 0 or above
-        (void)EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_tap_rx, .index = (size_t)slot, .src = frame,
-                         .bytes = (size_t)len);
-        // Explicit cast narrows the index, which IDEMIP_RX_DESCRIPTORS holds below 256
-        const uint8_t number = (uint8_t)slot;
-        (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_tap_rx, .src = &number, .bytes = 1u);
+        // Explicit cast widens the index, which the first test holds at 0 or above
+        more = slot >= 0 && tap_rx_fill((size_t)slot);
     }
     // The stream holds one octet for each filled buffer. Thus its count is the count of the frames that the pass can
     // claim.
@@ -292,7 +294,7 @@ static embed_bool tap_mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t *out)
 {
     (void)phy_addr;
     (void)reg;
-    (void)out;
+    *out = 0xFFFFu; // the value of a management bus where no PHY answers
     return EMBED_FALSE;
 }
 

@@ -1385,7 +1385,7 @@ def main(argv):
     if cmd == "selfcheck":
         # A check that the golden fails is a defect in the check. It marks each module divergent on a
         # question that the target of the conversion does not answer yes to.
-        gid, gh, gc = golden_designs()
+        _, gh, gc = golden_designs()
         bad = 0
         for (name, ans), (_, q, _) in zip(answers(gh, gc, gh, gc), CHECKS):
             bad += ans is not True

@@ -402,7 +402,7 @@ class TheSweep(Work):
         self.assertEqual(data["swept"], ["64", "128"])
         level = data["fields"][0]["rows"]
         departure = data["fields"][2]["rows"]
-        self.assertAlmostEqual(departure[0][1], round(level[0][1] - (level[0][1] + level[1][1]) / 2.0, 3), places=3)
+        self.assertAlmostEqual(departure[0][1], level[0][1] - (level[0][1] + level[1][1]) / 2.0, places=3)
 
     def test_pad_and_window_sweeps_of_the_generated_signal(self):
         code, _, _, data = self.sweep("--synth", "--sweep", "pad", "--fft", 32, "--grid", 4, "--average", 1)

@@ -57,11 +57,12 @@ def clean(text):
         encoding="utf-8",
         env=dict(os.environ, PYTHONIOENCODING="utf-8"),
     )
-    hits = [one.strip() for one in (done.stdout + done.stderr).split("\n") if "candidate.md:" in one]
+    tag = "candidate.md:"
+    hits = [one.strip() for one in (done.stdout + done.stderr).split("\n") if tag in one]
     if not hits:
         return True, ""
     said = hits[0]
-    return False, said[said.find("candidate.md:") + len("candidate.md:") :].strip()
+    return False, said[said.find(tag) + len(tag) :].strip()
 
 
 def endings(path):
