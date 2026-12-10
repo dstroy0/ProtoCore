@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6140 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6189 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27162,7 +27162,7 @@ A full directory of all **6140 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ikev2 (41 tests)</b></summary>
+<summary><b>test_ikev2 (80 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7296_ike_header_layout</b> &mdash; <i>The same octets read back give the same header.</i></summary>
@@ -27911,6 +27911,374 @@ A full directory of all **6140 test cases**, in **371** test suite directories. 
       * `Assert false (opened)`
       * `TEST_ASSERT_EQUAL_size_t(0u, built);`
       * `TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(msg),`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_header_refuses_a_missing_or_short_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_payload_chain_refuses_what_it_cannot_walk</b></summary>
+
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_PAYLOAD_HDR_LEN, IkeV.n);`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_CRITICAL, g_out[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_build_refuses_what_does_not_fit</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 12u + 8u, IkeV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_typed_builds_refuse_what_they_cannot_write</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(EMPTY[k], IkeV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_delete_build_refuses_what_it_cannot_write</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_ts_build_refuses_a_bad_selector</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_cp_build_refuses_what_it_cannot_write</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(8u, IkeV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sk_builds_refuse_what_they_cannot_write</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(EMPTY[k], IkeV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7383_reassembly_refuses_a_missing_pool_or_counter</b> &mdash; <i>The second fragment of four octets completes the message.</i></summary>
+
+    * **Objective**: The second fragment of four octets completes the message.
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(4u, IkeV.n);`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_parses_refuse_a_missing_or_short_body</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parses(each[k], NULL, 8u))`
+      * `Assert false (parses(each[k], BODY, 3u))`
+      * `Assert false (parses(Ike.sa_first_proposal, NULL, 8u))`
+      * `Assert false (parses(Ike.sa_first_proposal, BODY, 7u))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, IkeV.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, IkeV.u8);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_parses_read_the_spi_and_the_envelope</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parses(Ike.notify_parse, NOTIFY, sizeof(NOTIFY)))`
+      * `Assert true (parses(Ike.delete_parse, DELETE, sizeof(DELETE)))`
+      * `Assert null (IkeV.delete_ref.spis)`
+      * `Assert false (parses(Ike.delete_parse, DELETE_LONG, sizeof(DELETE_LONG)))`
+      * `Assert true (parses(Ike.sk_parse, SK, sizeof(SK)))`
+      * `Assert null (IkeV.sk_ref.iv)`
+      * `Assert null (IkeV.sk_ref.icv)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(SK), IkeV.sk_ref.ct_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_a_bad_proposal_length_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parses(Ike.sa_first_proposal, prop, sizeof(prop)))`
+      * `Assert false (parses(Ike.sa_first_proposal, prop, sizeof(prop)))`
+      * `Assert false (parses(Ike.sa_first_proposal, prop, sizeof(prop)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_transform_walk_refuses_a_bad_transform</b></summary>
+
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+      * `Assert true (IkeV.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(-1, IkeV.transform.key_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_ts_get_refuses_a_bad_selector</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parses(Ike.ts_get, ts, sizeof(ts)))`
+      * `Assert true (parses(Ike.ts_get, ts, sizeof(ts)))`
+      * `Assert false (parses(Ike.ts_get, ts, 11u))`
+      * `Assert false (parses(Ike.ts_get, ts, sizeof(ts)))`
+      * `Assert false (parses(Ike.ts_get, ts, sizeof(ts)))`
+      * `Assert false (parses(Ike.ts_get, ts, sizeof(ts)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_cp_attribute_walk_needs_an_iterator_and_an_area</b></summary>
+
+    * **Assertions**:
+      * `Assert false (IkeV.ok)`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_cookie_refuses_what_it_cannot_hash</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_IKE_COOKIE_LEN, IkeV.n);`
+      * `Assert false (IkeV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces</b></summary>
+
+    * **Assertions**:
+      * `Assert true (step_ok(Ike.derive_keys))`
+      * `Assert true (step_ok(Ike.prf_plus))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(sk_d, s_keys.sk_d, 32u);`
+      * `TEST_ASSERT_EQUAL_size_t(36u, s_keys.sk_e_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_derive_keys_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.derive_keys))`
+      * `Assert false (step_ok(Ike.derive_keys))`
+      * `Assert false (step_ok(Ike.derive_keys))`
+      * `Assert false (step_ok(Ike.derive_keys))`
+      * `Assert false (step_ok(Ike.derive_keys))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_prf_plus_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.prf_plus))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_rekey_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.rekey_derive_keys))`
+      * `Assert false (step_ok(Ike.rekey_derive_keys))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_child_keymat_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.child_keymat))`
+      * `Assert true (step_ok(Ike.child_keymat))`
+      * `Assert false (step_ok(Ike.suite_keylengths))`
+      * `Assert false (step_ok(Ike.suite_keylengths))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_auth_inputs_are_each_required</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (k == 6u, step_ok(Ike.auth_psk))`
+      * `TEST_ASSERT_EQUAL_size_t((k == 0u || k == 5u) ? sizeof(scratch) : 0u, IkeV.n);`
+      * `Assert false (step_ok(Ike.auth_psk))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7427_signature_steps_refuse_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.auth_sign_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_sign_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_sign_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_sign_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_verify_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_verify_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_verify_ecdsa_p256))`
+      * `Assert false (step_ok(Ike.auth_verify_rsa_sha256))`
+      * `Assert false (step_ok(Ike.auth_verify_rsa_sha256))`
+      * `Assert false (step_ok(Ike.auth_verify_rsa_sha256))`
+      * `Assert false (step_ok(Ike.auth_verify_rsa_sha256))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_dh_steps_refuse_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, made_public);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, made_shared);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5282_aead_steps_refuse_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.sk_aead_seal))`
+      * `Assert false (step_ok(Ike.sk_aead_open))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_init_build_and_parse</b></summary>
+
+    * **Assertions**:
+      * `Assert true (whole > PROTOCORE_IKE_HDR_LEN)`
+      * `Assert true (parses(Ike.sa_init_parse, g_out, whole))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(EX_NI), IkeV.sa_init.nonce_len);`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(X_A_PUB), IkeV.sa_init.ke_len);`
+      * `Assert false (IkeV.sa_init.is_response)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_init_parse_refuses_a_bad_message</b> &mdash; <i>The chain again after the Nonce, then a Notify.</i></summary>
+
+    * **Objective**: The chain again after the Nonce, then a Notify.
+    * **Assertions**:
+      * `Assert false (parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN - 1u))`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, whole))`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, whole))`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, whole))`
+      * `Assert true (parses(Ike.sa_init_parse, g_out, longer))`
+      * `Assert equal ptr (g_out + nonce_at + 4u, IkeV.sa_init.nonce)`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN + sizeof(notify)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sealed_message_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);`
+      * `Assert false (step_ok(Ike.auth_msg_open))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_keys_from_init_refuse_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.sa_keys_from_init))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_initiator_start_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len1);`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_initiator_refuses_a_bad_sa_init_response</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.initiator_on_sa_init))`
+      * `Assert false (step_ok(Ike.initiator_on_sa_init))`
+      * `Assert false (ex_initiator_on_sa_init(ex_msg1, ex_len1))`
+      * `Assert false (ex_initiator_on_sa_init(resp, len))`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_responder_refuses_a_bad_sa_init_request</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len2);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len2);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len2);`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_initiator_auth_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len3);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_responder_refuses_a_bad_id_or_auth</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, ex_len4);`
+      * `Assert equal int (IKE_ST_FAILED, ex_resp.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_responder_auth_refuses_a_bad_input</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (fails ? IKE_ST_FAILED : before, ex_resp.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_initiator_refuses_a_bad_auth_response</b></summary>
+
+    * **Assertions**:
+      * `Assert false (step_ok(Ike.initiator_on_auth_psk))`
+      * `Assert equal int (fails ? IKE_ST_FAILED : before, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_initiator_refuses_a_response_without_auth</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ex_initiator_on_auth(ex_msg4, IkeV.n, EX_PSK, sizeof(EX_PSK) - 1u))`
+      * `Assert equal int (IKE_ST_FAILED, ex_init.state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5282_aead_of_no_data</b></summary>
+
+    * **Assertions**:
+      * `Assert true (step_ok(Ike.sk_aead_seal))`
+      * `Assert false (step_ok(Ike.sk_aead_open))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7296_sa_init_needs_ke_and_nonce</b> &mdash; <i>SA and KE, and the KE ends the chain.</i></summary>
+
+    * **Objective**: SA and KE, and the KE ends the chain.
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_size_t(0u, IkeV.n);`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, nonce_at))`
+      * `Assert false (parses(Ike.sa_init_parse, g_out, shorter))`
   </details>
 
 </details>
@@ -29923,7 +30291,7 @@ A full directory of all **6140 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_kex_hybrid (6 tests)</b></summary>
+<summary><b>test_kex_hybrid (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_server_offers_the_hybrids_first</b></summary>
@@ -29969,6 +30337,97 @@ A full directory of all **6140 test cases**, in **371** test suite directories. 
       * `Assert equal int (0, server_parses("sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256"))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_SNTRUP761_X25519, ssh_sess[0].kex_alg);`
       * `Assert true (ssh_sess[0].kex_active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_without_the_rsa_preference_curve25519_comes_first</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ssh_kex_prefer_rsa())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_without_the_rsa_preference_the_client_still_decides</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("mlkem768x25519-sha256"))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_KEX_MLKEM768_X25519, ssh_sess[0].kex_alg);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_HOSTKEY_ED25519, ssh_sess[0].hostkey_alg);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_right_guess_keeps_the_next_packet</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("mlkem768x25519-sha256"))`
+      * `Assert false (ssh_sess[0].drop_guessed_kex_pkt)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_kex_guess_drops_the_next_packet</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("sntrup761x25519-sha512@openssh.com,mlkem768x25519-sha256"))`
+      * `Assert true (ssh_sess[0].drop_guessed_kex_pkt)`
+      * `Assert equal int (0, server_parses("mlkem768x25519-sha257,mlkem768x25519-sha256"))`
+      * `Assert true (ssh_sess[0].drop_guessed_kex_pkt)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_host_key_guess_drops_the_next_packet</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, parsed)`
+      * `Assert true (ssh_sess[0].drop_guessed_kex_pkt)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_answers_an_mlkem768x25519_init</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_replies("mlkem768x25519-sha256", len))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);`
+      * `Assert true (SshTransportV.out_args.out_len > MLKEM768_CT_BYTES + 32u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_refuses_a_bad_mlkem768x25519_init</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", 4u))`
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", len))`
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", len - 1u))`
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", len))`
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", len))`
+      * `Assert equal int (-1, server_replies("mlkem768x25519-sha256", len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_answers_an_sntrup761x25519_init</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_replies("sntrup761x25519-sha512@openssh.com", len))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);`
+      * `Assert true (SshTransportV.out_args.out_len > PROTOCORE_SNTRUP761_CT_BYTES + 32u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_refuses_a_bad_sntrup761x25519_init</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, server_replies("sntrup761x25519-sha512@openssh.com", 4u))`
+      * `Assert equal int (-1, server_replies("sntrup761x25519-sha512@openssh.com", len))`
+      * `Assert equal int (-1, server_replies("sntrup761x25519-sha512@openssh.com", len - 1u))`
+      * `Assert equal int (-1, server_replies("sntrup761x25519-sha512@openssh.com", len))`
+      * `Assert equal int (-1, server_replies("sntrup761x25519-sha512@openssh.com", len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cut_kexinit_fails_at_each_length</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_parses("mlkem768x25519-sha256"))`
+      * `Assert equal int (-1, server_parses("mlkem768x25519-sha256"))`
   </details>
 
 </details>
