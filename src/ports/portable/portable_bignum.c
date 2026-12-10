@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -154,7 +154,7 @@ static void bn_monpro(protocore_bignum *out, const protocore_bignum *a, const pr
         t[i + PROTOCORE_BN_LIMBS] = (uint32_t)mul_hi;
         t[i + PROTOCORE_BN_LIMBS + 1] += (uint32_t)(mul_hi >> 32);
 
-        // Reduction step: m = t[i] * p_inv = t[i] * 1 = t[i]
+        // The reduction step. The factor m is t[i] times p_inv, and p_inv is 1. Thus m is t[i].
         uint32_t m = t[i];
         carry = 0;
         for (int j = 0; j < PROTOCORE_BN_LIMBS; j++)

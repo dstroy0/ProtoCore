@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -204,15 +204,49 @@ typedef struct
 /** @brief The cells of the units of idemIP. */
 typedef struct
 {
-    uint8_t *netif, *loopif, *arp, *vlan, *ethip6;
-    uint8_t *ip4_route, *ip4_forward, *ip6_forward, *ip4_reass, *ip4_frag, *ip6_reass, *ip6_frag;
-    uint8_t *igmp, *mld6, *icmp_in, *icmp6_in, *ip4_addr, *ip6_addr, *ip6_select, *pmtu4;
-    uint8_t *raw_pcb, *udp_pcb, *udplite, *tcp_pcb, *tcp_in, *tcp_out, *tcp_isn;
-    uint8_t *dns, *timeouts, *tick, *dispatch, *stats;
-    uint8_t *phy[IDEMIP_NETIF_COUNT], *dma[IDEMIP_NETIF_COUNT], *nd6[IDEMIP_NETIF_COUNT];
-    uint8_t *acd[IDEMIP_NETIF_COUNT], *autoip[IDEMIP_NETIF_COUNT], *pmtu6[IDEMIP_NETIF_COUNT];
-    uint8_t *dhcp4[IDEMIP_NETIF_COUNT], *dhcp6[IDEMIP_NETIF_COUNT], *dad[IDEMIP_NETIF_COUNT];
-    uint8_t *slaac[IDEMIP_NETIF_COUNT], *rdnss[IDEMIP_NETIF_COUNT];
+    uint8_t *netif;
+    uint8_t *loopif;
+    uint8_t *arp;
+    uint8_t *vlan;
+    uint8_t *ethip6;
+    uint8_t *ip4_route;
+    uint8_t *ip4_forward;
+    uint8_t *ip6_forward;
+    uint8_t *ip4_reass;
+    uint8_t *ip4_frag;
+    uint8_t *ip6_reass;
+    uint8_t *ip6_frag;
+    uint8_t *igmp;
+    uint8_t *mld6;
+    uint8_t *icmp_in;
+    uint8_t *icmp6_in;
+    uint8_t *ip4_addr;
+    uint8_t *ip6_addr;
+    uint8_t *ip6_select;
+    uint8_t *pmtu4;
+    uint8_t *raw_pcb;
+    uint8_t *udp_pcb;
+    uint8_t *udplite;
+    uint8_t *tcp_pcb;
+    uint8_t *tcp_in;
+    uint8_t *tcp_out;
+    uint8_t *tcp_isn;
+    uint8_t *dns;
+    uint8_t *timeouts;
+    uint8_t *tick;
+    uint8_t *dispatch;
+    uint8_t *stats;
+    uint8_t *phy[IDEMIP_NETIF_COUNT];
+    uint8_t *dma[IDEMIP_NETIF_COUNT];
+    uint8_t *nd6[IDEMIP_NETIF_COUNT];
+    uint8_t *acd[IDEMIP_NETIF_COUNT];
+    uint8_t *autoip[IDEMIP_NETIF_COUNT];
+    uint8_t *pmtu6[IDEMIP_NETIF_COUNT];
+    uint8_t *dhcp4[IDEMIP_NETIF_COUNT];
+    uint8_t *dhcp6[IDEMIP_NETIF_COUNT];
+    uint8_t *dad[IDEMIP_NETIF_COUNT];
+    uint8_t *slaac[IDEMIP_NETIF_COUNT];
+    uint8_t *rdnss[IDEMIP_NETIF_COUNT];
 } NetUnits;
 
 /** @brief The stack task: the units, the control blocks, the send storage and the ticket of the next call. */
@@ -631,19 +665,23 @@ static void net_arp_request(struct IdemipNetStorage *n, uint32_t target);
 static NetHopWait *net_arp_park(struct IdemipNetStorage *n, uint32_t hop, size_t len)
 {
     NetHopWait *slot = NULL;
-    for (uint16_t i = 0u; i < NET_HOP_WAITS && slot == NULL; i++)
+    uint16_t i = 0u;
+    while (i < NET_HOP_WAITS && slot == NULL)
     {
         if (n->hop_wait[i].waiting && !n->hop_wait[i].v6 && n->hop_wait[i].hop == hop)
         {
             slot = &n->hop_wait[i];
         }
+        i++;
     }
-    for (uint16_t i = 0u; i < NET_HOP_WAITS && slot == NULL; i++)
+    i = 0u;
+    while (i < NET_HOP_WAITS && slot == NULL)
     {
         if (!n->hop_wait[i].waiting)
         {
             slot = &n->hop_wait[i];
         }
+        i++;
     }
     if (slot == NULL || len > IDEMIP_DMA_FRAME_MAX)
     {
@@ -732,12 +770,12 @@ static uint32_t net_ip4_word(const uint8_t *octets)
 // sec 6.2 keeps the path MTU of a destination on a per-host row of that table. Set_pmtu derives each such row from
 // the row that routes the destination. Thus the table holds the connected network and the default gateway. A new
 // address clears the table, and so each estimate of the last network goes. False where Netif refuses the address.
-static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, uint32_t mask, uint32_t gateway)
+static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, uint32_t netmask, uint32_t gateway)
 {
     NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
     ni->addr4_args.index = 0u;
     ni->addr4_args.addr = address;
-    ni->addr4_args.mask = mask;
+    ni->addr4_args.mask = netmask;
     ni->addr4_args.gw = gateway;
     Netif.set_addr4(n->u.netif);
     if (ni->status != IDEMIP_OK)
@@ -751,7 +789,7 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, ui
     }
     Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
     ri->now_ms = n->now_ms;
-    ri->add_args = (Ip4RouteAddArgs){.dst = address & mask, .mask = mask, .flags = IDEMIP_IP4_ROUTE_F_STATIC};
+    ri->add_args = (Ip4RouteAddArgs){.dst = address & netmask, .mask = netmask, .flags = IDEMIP_IP4_ROUTE_F_STATIC};
     Ip4Route.add(n->u.ip4_route);
     if (gateway != 0u)
     {
@@ -1281,27 +1319,25 @@ static uint16_t net_tcp_acked(struct IdemipNetStorage *n, uint16_t tcb)
     const uint32_t una = tp->vars.snd_una;
     uint16_t freed = 0u;
     uint16_t seg = tp->info.unacked;
-    while (seg != IDEMIP_TCP_PCB_NONE)
+    embed_bool covered = EMBED_TRUE;
+    while (seg != IDEMIP_TCP_PCB_NONE && covered)
     {
         tp->seg_args.index = seg;
         TcpPcb.seg_load(n->u.tcp_pcb);
-        if (tp->status != IDEMIP_OK)
-        {
-            break;
-        }
         const TcpPcbSegInfo info = tp->seg;
         const uint32_t end = info.seq + info.len + ((info.flags & (IDEMIP_TCP_SYN | IDEMIP_TCP_FIN)) != 0u ? 1u : 0u);
-        // A segment that SND.UNA does not cover stays. The difference has a sign because the sequence space wraps.
-        if ((int32_t)(una - end) < 0)
+        // A segment that does not load stays, and so does a segment that SND.UNA does not cover. The difference has a
+        // sign because the sequence space wraps.
+        covered = (embed_bool)(tp->status == IDEMIP_OK && (int32_t)(una - end) >= 0);
+        if (covered)
         {
-            break;
+            tp->seg_args.index = seg;
+            tp->seg_args.pcb = tcb;
+            TcpPcb.seg_free(n->u.tcp_pcb);
+            // Explicit cast narrows the length, which PROTOCORE_NET_SND_BYTES holds below 65536
+            freed = (uint16_t)(freed + info.len);
+            seg = info.next;
         }
-        tp->seg_args.index = seg;
-        tp->seg_args.pcb = tcb;
-        TcpPcb.seg_free(n->u.tcp_pcb);
-        // Explicit cast narrows the length, which PROTOCORE_NET_SND_BYTES holds below 65536
-        freed = (uint16_t)(freed + info.len);
-        seg = info.next;
     }
     NetSend *const s = &n->send[tcb];
     // Explicit cast narrows the sum, which the static_assert on PROTOCORE_NET_SND_BYTES holds below 65536
@@ -1508,7 +1544,7 @@ static void net_tcp_output(struct IdemipNetStorage *n, uint16_t tcb)
         }
         const TcpPcbSegInfo info = tp->seg;
         net_out_load(n);
-        to->send_args.queued = (uint32_t)n->send[tcb].write_seq - tp->vars.snd_nxt;
+        to->send_args.queued = n->send[tcb].write_seq - tp->vars.snd_nxt;
         to->send_args.eff_snd_mss = net_mss(n);
         to->send_args.now_ms = n->now_ms;
         to->send_args.push = EMBED_TRUE;
@@ -1688,7 +1724,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     const uint32_t acked = di->acked;
     const embed_bool deliver = (di->act & IDEMIP_DISPATCH_ACT_DELIVER) != 0u;
     protocore_pcb *const p = net_pcb_of(n, tcb);
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     if (p == NULL)
     {
         return;
@@ -1856,7 +1892,7 @@ static embed_bool net_tcb_reclaim(struct IdemipNetStorage *n)
 // The deadlines of each TCB: the RFC 6298 retransmission timer and the TIME-WAIT timeout of RFC 9293 sec 3.10.8.
 static void net_tcp_timers(struct IdemipNetStorage *n)
 {
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
     uint16_t free_tcbs = 0u;
     for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
@@ -2142,7 +2178,7 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
 
 // RFC 2131 sec 4.4.1: the unit leaves INIT with a new random 'xid', and the first DHCPDISCOVER waits one to ten
 // seconds. False where the unit stays in INIT: sec 3.1 waits ten seconds after a DHCPDECLINE.
-static embed_bool net_dhcp_begin(struct IdemipNetStorage *n)
+static embed_bool net_dhcp_begin(const struct IdemipNetStorage *n)
 {
     Dhcp4Io *const io = IDEMIP_DHCP4_IO(n->u.dhcp4[0]);
     io->start_args.xid = protocore_platform_rand_u32();
@@ -2751,20 +2787,24 @@ static void net6_link_up(struct IdemipNetStorage *n)
 static embed_bool net6_park(struct IdemipNetStorage *n, const uint8_t *hop, size_t len)
 {
     NetHopWait *slot = NULL;
-    for (uint16_t i = 0u; i < NET_HOP_WAITS && slot == NULL; i++)
+    uint16_t i = 0u;
+    while (i < NET_HOP_WAITS && slot == NULL)
     {
         if (n->hop_wait[i].waiting && n->hop_wait[i].v6 && net6_same(n->hop_wait[i].hop6, hop))
         {
             slot = &n->hop_wait[i];
         }
+        i++;
     }
-    for (uint16_t i = 0u; i < NET_HOP_WAITS && slot == NULL; i++)
+    i = 0u;
+    while (i < NET_HOP_WAITS && slot == NULL)
     {
         if (!n->hop_wait[i].waiting)
         {
             slot = &n->hop_wait[i];
             slot->tries = 0u;
         }
+        i++;
     }
     if (slot == NULL || len > IDEMIP_DMA_FRAME_MAX)
     {
@@ -2781,7 +2821,7 @@ static embed_bool net6_park(struct IdemipNetStorage *n, const uint8_t *hop, size
 
 // The cached link-layer address of the neighbor @p hop, into @p mac. RFC 4861 sec 7.3.3: a packet to a STALE
 // neighbor moves it to DELAY. False where the cache has no address for it.
-static embed_bool net6_neighbor_mac(struct IdemipNetStorage *n, const uint8_t *hop, uint8_t *mac)
+static embed_bool net6_neighbor_mac(const struct IdemipNetStorage *n, const uint8_t *hop, uint8_t *mac)
 {
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
     nd->tick_args.now_ms = n->now_ms;
@@ -2802,7 +2842,7 @@ static embed_bool net6_neighbor_mac(struct IdemipNetStorage *n, const uint8_t *h
 
 // RFC 4861 sec 5.2: the next hop toward @p dst, into @p hop. A link-local destination and one that a prefix of the
 // Prefix List covers are on the link. Each other one goes to a default router. False where the list knows none.
-static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *hop)
+static embed_bool net6_next_hop(const struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *hop)
 {
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
     nd->tick_args.now_ms = n->now_ms;
@@ -2907,6 +2947,35 @@ static embed_bool net6_send(struct IdemipNetStorage *n, const uint8_t *src, cons
     return EMBED_TRUE;
 }
 
+// Sends the parked frame of @p slot to @p mac. The frame stays parked where the driver has no free buffer.
+static void net6_parked_send(struct IdemipNetStorage *n, NetHopWait *slot, const uint8_t *mac)
+{
+    if (net_tx_hold(n))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = slot->octets, .bytes = slot->len);
+        // The destination address is the first field of the Ethernet header (RFC 894).
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = mac, .bytes = IDEMIP_MAC_LEN);
+        if (net_tx_post(n, slot->len))
+        {
+            slot->waiting = EMBED_FALSE;
+        }
+    }
+}
+
+// The hop of @p slot did not answer. Its frame drops, and the INCOMPLETE entry of the hop goes.
+static void net6_parked_fail(struct IdemipNetStorage *n, NetHopWait *slot)
+{
+    slot->waiting = EMBED_FALSE;
+    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
+    nd->neighbor_args.addr = slot->hop6;
+    Nd6.neighbor_find(n->u.nd6[0]);
+    if (nd->status == IDEMIP_OK && nd->state == IDEMIP_ND6_INCOMPLETE)
+    {
+        nd->neighbor_args.index = nd->neighbor;
+        Nd6.neighbor_remove(n->u.nd6[0]);
+    }
+}
+
 // Sends each parked frame whose hop Neighbor Discovery resolved. RFC 4861 sec 7.2.2: a hop that does not answer
 // MAX_MULTICAST_SOLICIT solicitations, RetransTimer apart, fails, and its frame drops.
 static void net6_flush(struct IdemipNetStorage *n)
@@ -2919,34 +2988,17 @@ static void net6_flush(struct IdemipNetStorage *n)
             continue;
         }
         uint8_t mac[IDEMIP_MAC_LEN];
+        const embed_bool due = (embed_bool)((n->now_ms - slot->asked) >= net6_retrans_ms(n));
         if (net6_neighbor_mac(n, slot->hop6, mac))
         {
-            if (net_tx_hold(n))
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = slot->octets, .bytes = slot->len);
-                // The destination address is the first field of the Ethernet header (RFC 894).
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = mac, .bytes = IDEMIP_MAC_LEN);
-                if (net_tx_post(n, slot->len))
-                {
-                    slot->waiting = EMBED_FALSE;
-                }
-            }
+            net6_parked_send(n, slot, mac);
         }
-        else if ((n->now_ms - slot->asked) >= net6_retrans_ms(n))
+        else if (due && slot->tries >= NET_ND_SOLICITS)
         {
-            if (slot->tries >= NET_ND_SOLICITS)
-            {
-                slot->waiting = EMBED_FALSE;
-                Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-                nd->neighbor_args.addr = slot->hop6;
-                Nd6.neighbor_find(n->u.nd6[0]);
-                if (nd->status == IDEMIP_OK && nd->state == IDEMIP_ND6_INCOMPLETE)
-                {
-                    nd->neighbor_args.index = nd->neighbor;
-                    Nd6.neighbor_remove(n->u.nd6[0]);
-                }
-                continue;
-            }
+            net6_parked_fail(n, slot);
+        }
+        else if (due)
+        {
             slot->tries++;
             slot->asked = n->now_ms;
             net6_ns_send(n, slot->hop6, EMBED_FALSE, NULL);
@@ -3433,7 +3485,7 @@ static void net_drain(struct IdemipNetStorage *n)
 // descriptor. A reply to a frame can take a region, and a later turn or the next pass takes it.
 static void net_loop_drain(struct IdemipNetStorage *n)
 {
-    LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);
+    const LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);
     for (uint16_t turn = 0u; turn < NET_LOOP_TURNS; turn++)
     {
         Loopif.claim(n->u.loopif);
@@ -3714,7 +3766,7 @@ embed_bool protocore_net_start(void)
         n->task_runs = EMBED_TRUE;
     }
 #else
-    (void)net_task;
+    (void)&net_task;
 #endif
     return EMBED_TRUE;
 }
@@ -3797,7 +3849,9 @@ protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_n
 typedef struct
 {
     protocore_net_call base;
-    uint32_t address, mask, gateway;
+    uint32_t address;
+    uint32_t netmask;
+    uint32_t gateway;
 } NetAddr4Call;
 
 // RFC 1122 sec 3.2.1.3: Netif refuses an address that the interface must not hold. RFC 5227 sec 2.1 then probes the
@@ -3811,7 +3865,7 @@ static protocore_net_err net_set_addr4_do(protocore_net_call *c)
     const embed_bool kept =
         (embed_bool)(k->address != 0u && n->static_addr && ai->ipaddr == k->address &&
                      (ai->state == IDEMIP_ACD_STATE_ANNOUNCING || ai->state == IDEMIP_ACD_STATE_ONGOING));
-    if (!net_addr4_put(n, k->address, k->mask, k->gateway))
+    if (!net_addr4_put(n, k->address, k->netmask, k->gateway))
     {
         return PROTOCORE_NET_ERR_VAL;
     }
@@ -3819,7 +3873,7 @@ static protocore_net_err net_set_addr4_do(protocore_net_call *c)
     // is not the lease. Thus the stop leaves it.
     n->static_addr = (embed_bool)(k->address != 0u);
     n->static_address = k->address;
-    n->static_mask = k->mask;
+    n->static_mask = k->netmask;
     n->static_gateway = k->gateway;
     n->lease_address = 0u;
     n->acd_conflict = EMBED_FALSE;
@@ -3839,20 +3893,22 @@ static protocore_net_err net_set_addr4_do(protocore_net_call *c)
     return PROTOCORE_NET_OK;
 }
 
-embed_bool protocore_net_set_addr4(uint32_t address, uint32_t mask, uint32_t gateway)
+embed_bool protocore_net_set_addr4(uint32_t address, uint32_t netmask, uint32_t gateway)
 {
     if (s_net == NULL || !s_net->started)
     {
         return EMBED_FALSE;
     }
-    NetAddr4Call k = {.address = address, .mask = mask, .gateway = gateway};
+    NetAddr4Call k = {.address = address, .netmask = netmask, .gateway = gateway};
     return protocore_net_call_marshal(net_set_addr4_do, &k.base) == PROTOCORE_NET_OK;
 }
 
 typedef struct
 {
     protocore_net_call base;
-    uint32_t address, mask, gateway;
+    uint32_t address;
+    uint32_t netmask;
+    uint32_t gateway;
 } NetGetAddr4Call;
 
 static protocore_net_err net_get_addr4_do(protocore_net_call *c)
@@ -3864,12 +3920,12 @@ static protocore_net_err net_get_addr4_do(protocore_net_call *c)
         return PROTOCORE_NET_ERR_CONN;
     }
     k->address = ni->addr;
-    k->mask = ni->mask;
+    k->netmask = ni->mask;
     k->gateway = ni->gw;
     return PROTOCORE_NET_OK;
 }
 
-embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *mask, uint32_t *gateway)
+embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *netmask, uint32_t *gateway)
 {
     if (s_net == NULL || !s_net->started)
     {
@@ -3884,9 +3940,9 @@ embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *mask, uint32_t *
     {
         *address = k.address;
     }
-    if (mask != NULL)
+    if (netmask != NULL)
     {
-        *mask = k.mask;
+        *netmask = k.netmask;
     }
     if (gateway != NULL)
     {
@@ -4026,7 +4082,7 @@ static embed_bool net_ip_overlap(const protocore_net_ip *left, const protocore_n
 // set PROTOCORE_NET_OPT_REUSEADDR, the bind goes on, and the listen of idemIP then refuses a second listener.
 protocore_net_err protocore_net_bind(protocore_pcb *p, const protocore_net_ip *a, uint16_t port)
 {
-    struct IdemipNetStorage *const n = s_net;
+    const struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL || p->kind != NET_PCB_NEW)
     {
         return PROTOCORE_NET_ERR_ARG;
@@ -4139,15 +4195,18 @@ static embed_bool net_tcb_open_at(struct IdemipNetStorage *n, uint16_t tcb, uint
     uint16_t held[IDEMIP_TCP_PCBS];
     uint16_t count = 0u;
     embed_bool reached = EMBED_FALSE;
-    for (uint16_t guard = 0u; guard < (uint16_t)IDEMIP_TCP_PCBS && !reached; guard++)
+    embed_bool opened = EMBED_TRUE;
+    uint16_t guard = 0u;
+    while (guard < (uint16_t)IDEMIP_TCP_PCBS && opened && !reached)
     {
+        guard++;
         tp->open_args.ip_version = version;
         TcpPcb.open(n->u.tcp_pcb);
         if (tp->status != IDEMIP_OK)
         {
-            break;
+            opened = EMBED_FALSE;
         }
-        if (tp->index == tcb)
+        else if (tp->index == tcb)
         {
             reached = EMBED_TRUE;
         }
@@ -4174,7 +4233,7 @@ protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip
     {
         return PROTOCORE_NET_ERR_ARG;
     }
-    const embed_bool v6 = (embed_bool)protocore_net_ip_is_v6(a);
+    const embed_bool v6 = protocore_net_ip_is_v6(a);
     uint8_t local[IDEMIP_TCP_PCB_ADDR_BYTES] = {0};
     if (v6)
     {
@@ -4294,7 +4353,7 @@ protocore_net_err protocore_net_close(protocore_pcb *p)
         return PROTOCORE_NET_OK;
     }
     const uint16_t tcb = p->index;
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     if (!net_tcb_load(n, tcb))
     {
         net_pcb_free(n, p, EMBED_FALSE);
@@ -4338,7 +4397,7 @@ void protocore_net_abort(protocore_pcb *p)
     if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
     {
         const uint16_t tcb = p->index;
-        TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+        const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
         // RFC 9293 sec 3.10.5 ABORT: "Send a reset segment: <SEQ=SND.NXT><CTL=RST>".
         if (net_tcb_load(n, tcb) && tp->state != IDEMIP_TCP_STATE_SYN_SENT)
         {
@@ -4397,17 +4456,20 @@ static uint16_t net_unsent_tail(struct IdemipNetStorage *n, TcpPcbSegInfo *last)
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     uint16_t tail = IDEMIP_TCP_PCB_NONE;
     uint16_t seg = tp->info.unsent;
-    for (uint16_t guard = 0u; guard < IDEMIP_TCP_SEGS && seg != IDEMIP_TCP_PCB_NONE; guard++)
+    embed_bool loaded = EMBED_TRUE;
+    uint16_t guard = 0u;
+    while (guard < IDEMIP_TCP_SEGS && seg != IDEMIP_TCP_PCB_NONE && loaded)
     {
+        guard++;
         tp->seg_args.index = seg;
         TcpPcb.seg_load(n->u.tcp_pcb);
-        if (tp->status != IDEMIP_OK)
+        loaded = tp->status == IDEMIP_OK;
+        if (loaded)
         {
-            break;
+            *last = tp->seg;
+            tail = seg;
+            seg = tp->seg.next;
         }
-        *last = tp->seg;
-        tail = seg;
-        seg = tp->seg.next;
     }
     return tail;
 }
@@ -4447,7 +4509,7 @@ static embed_bool net_seg_queue(struct IdemipNetStorage *n, uint16_t tcb, const 
     return (embed_bool)(tp->status == IDEMIP_OK);
 }
 
-protocore_net_err protocore_net_write(protocore_pcb *p, const void *data, uint16_t len, uint8_t flags)
+protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, uint16_t len, uint8_t flags)
 {
     (void)flags;
     struct IdemipNetStorage *const n = s_net;
@@ -4525,7 +4587,7 @@ protocore_net_err protocore_net_write(protocore_pcb *p, const void *data, uint16
     return PROTOCORE_NET_OK;
 }
 
-protocore_net_err protocore_net_output(protocore_pcb *p)
+protocore_net_err protocore_net_output(const protocore_pcb *p)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL || (p->kind != NET_PCB_CONN && p->kind != NET_PCB_CLOSED))
@@ -4536,7 +4598,7 @@ protocore_net_err protocore_net_output(protocore_pcb *p)
     return PROTOCORE_NET_OK;
 }
 
-void protocore_net_recved(protocore_pcb *p, uint16_t len)
+void protocore_net_recved(const protocore_pcb *p, uint16_t len)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL || p->kind != NET_PCB_CONN || !net_tcb_load(n, p->index))
@@ -4555,7 +4617,7 @@ void protocore_net_recved(protocore_pcb *p, uint16_t len)
     }
 }
 
-uint16_t protocore_net_sndbuf(protocore_pcb *p)
+uint16_t protocore_net_sndbuf(const protocore_pcb *p)
 {
     const struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL || p->kind != NET_PCB_CONN)
@@ -4594,7 +4656,7 @@ protocore_udp_pcb *protocore_net_udp_find(uint16_t local_port)
     return NULL;
 }
 
-void protocore_net_nagle_disable(protocore_pcb *p)
+void protocore_net_nagle_disable(const protocore_pcb *p)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n != NULL && p != NULL && p->kind == NET_PCB_CONN)
@@ -4603,7 +4665,7 @@ void protocore_net_nagle_disable(protocore_pcb *p)
     }
 }
 
-void protocore_net_rcv_wnd_update(protocore_pcb *p, uint16_t len)
+void protocore_net_rcv_wnd_update(const protocore_pcb *p, uint16_t len)
 {
     (void)p;
     (void)len;
@@ -4640,7 +4702,7 @@ void protocore_net_opt_set(void *p, uint32_t opt)
 // The packet buffer calls
 // ---------------------------------------------------------------------------
 
-void protocore_net_pbuf_free(protocore_pbuf *p)
+void protocore_net_pbuf_free(const protocore_pbuf *p)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL)
@@ -4760,7 +4822,7 @@ protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_n
     // The bind takes a port that another binding holds where both set PROTOCORE_NET_OPT_REUSEADDR. The block then
     // shares the entry of the holder, and its own entry goes back. The first block that names the entry takes each
     // datagram.
-    protocore_udp_pcb *const holder =
+    const protocore_udp_pcb *const holder =
         (p->so_options & PROTOCORE_NET_OPT_REUSEADDR) != 0u ? net_udp_reuse_holder(n, p, port) : NULL;
     if (holder != NULL)
     {
@@ -4815,8 +4877,8 @@ void protocore_net_udp_recv(protocore_udp_pcb *p, protocore_net_udp_recv_fn fn, 
     }
 }
 
-protocore_net_err protocore_net_udp_sendto(protocore_udp_pcb *p, protocore_pbuf *b, const protocore_net_ip *a,
-                                           uint16_t port)
+protocore_net_err protocore_net_udp_sendto(const protocore_udp_pcb *p, const protocore_pbuf *b,
+                                           const protocore_net_ip *a, uint16_t port)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL || b == NULL || a == NULL || !p->in_use ||
@@ -4964,7 +5026,7 @@ protocore_net_err protocore_net_mld6_join(const protocore_net_ip *nif, const pro
     }
     uint8_t group[IDEMIP_IP6_ADDR_LEN];
     net6_copy(group, grp->bytes);
-    Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
+    const Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
     net6_join(n, group);
     return mi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
 }

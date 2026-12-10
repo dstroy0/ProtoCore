@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for covmap, covplan, dedupe_sonar_cov and cmake_coverage.
 
@@ -353,17 +353,21 @@ class TheCmakeCoverage(unittest.TestCase):
         self.assertNotIn("-DCMAKE_C_COMPILER=gcc", tools.commands[0])
 
     def test_the_stops(self):
+        tools = Tools()
         with self.assertRaises(SystemExit) as stop:
-            self.main(Tools(), which=None)
+            self.main(tools, which=None)
         self.assertEqual("gcovr not on PATH", stop.exception.code)
+        tools = Tools(configure=1)
         with self.assertRaises(SystemExit) as stop:
-            self.main(Tools(configure=1))
+            self.main(tools)
         self.assertIn("configure failed", stop.exception.code)
+        tools = Tools(broken=("native_a",))
         with self.assertRaises(SystemExit) as stop:
-            self.main(Tools(broken=("native_a",)), "--report-only", "--envs", "native_a")
+            self.main(tools, "--report-only", "--envs", "native_a")
         self.assertEqual("no tracefiles; nothing to union", stop.exception.code)
+        tools = Tools(union=1)
         with self.assertRaises(SystemExit) as stop:
-            self.main(Tools(union=1), "--report-only", "--envs", "native_a")
+            self.main(tools, "--report-only", "--envs", "native_a")
         self.assertEqual("union failed: union refused", stop.exception.code)
 
     def test_the_script(self):

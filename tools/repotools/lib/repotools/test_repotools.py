@@ -196,8 +196,9 @@ class TheConfig(unittest.TestCase):
         bare = a_config(project={"name": "P"})
         self.assertEqual(bare.header(), ["P"])
         self.assertEqual((bare.version(), bare.spdx(), bare.copyright_holder(), bare.prefix()), ("", "", "", ""))
+        nameless = a_config()
         with self.assertRaises(SystemExit):
-            a_config().project_name()
+            nameless.project_name()
 
     def test_layout(self):
         cfg = a_config(
@@ -216,8 +217,9 @@ class TheConfig(unittest.TestCase):
     def test_existing_refuses_when_every_root_is_absent(self):
         cfg = a_config()
         self.assertEqual(cfg.existing(()), ())
+        absent = os.path.join(WORK, "none")
         with self.assertRaises(SystemExit) as stop:
-            cfg.existing((os.path.join(WORK, "none"),))
+            cfg.existing((absent,))
         self.assertIn("check nothing", str(stop.exception))
 
     def test_the_walks_skip_the_excluded_and_another_repository(self):

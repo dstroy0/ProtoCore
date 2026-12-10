@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for ci.py, the one entry point of each CI operation.
@@ -85,35 +85,35 @@ class EachTableNamesAModule(unittest.TestCase):
 class TheParserDispatches(unittest.TestCase):
     def test_list_prints_each_module(self):
         status, text = run("list")
-        self.assertEqual(status, 0)
+        self.assertEqual(0, status)
         for table in TABLES:
             for suffix in table.values():
                 self.assertIn(suffix, text)
 
     def test_help_prints_each_command(self):
         status, text = run("help")
-        self.assertEqual(status, 0)
+        self.assertEqual(0, status)
         for command in ("list", "help", "gen", "check", "baseline", "cov", "sonar", "fmt"):
             self.assertIn("### ci.py %s" % command, text)
 
     def test_help_of_one_command(self):
         status, text = run("help", "fmt")
-        self.assertEqual(status, 0)
+        self.assertEqual(0, status)
         self.assertIn("shfmt", text)
 
     def test_help_of_an_unknown_command_is_2(self):
         status, text = run("help", "no_such_command")
-        self.assertEqual(status, 2)
+        self.assertEqual(2, status)
         self.assertIn("no such command: no_such_command", text)
 
     def test_an_unknown_guard_is_2(self):
         status, text = run("check", "no_such_guard")
-        self.assertEqual(status, 2)
+        self.assertEqual(2, status)
         self.assertIn("unknown: no_such_guard", text)
 
     def test_an_unknown_name_does_not_stop_the_next_one(self):
         status, text = run("check", "no_such_guard", "frame_specs")
-        self.assertEqual(status, 2)
+        self.assertEqual(2, status)
         self.assertIn("ok   frame_specs", text)
 
 
@@ -304,7 +304,7 @@ class TheProgram(unittest.TestCase):
 class TheTreePassesEachGuardThatCiRuns(unittest.TestCase):
     def test_check(self):
         status, text = run("check")
-        self.assertEqual(status, 0, text[-4000:])
+        self.assertEqual(0, status, text[-4000:])
         for name in ci.CHECK_DEFAULT:
             self.assertIn("ok   %s" % name, text)
 

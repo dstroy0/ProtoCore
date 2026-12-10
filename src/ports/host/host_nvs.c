@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -118,7 +118,7 @@ embed_bool protocore_nvs_has(const char *ns, const char *key)
 
 size_t protocore_nvs_get_blob(const char *ns, const char *key, void *out, size_t cap)
 {
-    HostNvsEntry *e = lookup(ns, key);
+    const HostNvsEntry *e = lookup(ns, key);
     if (!e || !out || cap == 0)
     {
         return 0;
@@ -143,7 +143,7 @@ size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t 
     {
         return 0;
     }
-    HostNvsEntry *e = lookup(ns, key);
+    const HostNvsEntry *e = lookup(ns, key);
     if (!e)
     {
         out[0] = '\0';
@@ -177,7 +177,7 @@ embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *va
 // representation with this one either.
 uint32_t protocore_nvs_get_u32(const char *ns, const char *key, uint32_t def)
 {
-    HostNvsEntry *e = lookup(ns, key);
+    const HostNvsEntry *e = lookup(ns, key);
     if (!e || e->len != sizeof(uint32_t))
     {
         return def;

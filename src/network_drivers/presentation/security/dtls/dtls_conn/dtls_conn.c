@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -847,7 +847,7 @@ void protocore_dtls_server_init(const uint8_t *work)
     DtlsHandshake.reasm_init(work, &c->reasm, 0, c->reasm_buf + 4, PROTOCORE_DTLS_CONN_REASM_CAP);
 }
 
-void protocore_dtls_server_process(uint8_t *work)
+void protocore_dtls_server_process(const uint8_t *work)
 {
     DtlsConn *c = DtlsServerV.process_args.c;
     const uint8_t *dgram = DtlsServerV.process_args.dgram;

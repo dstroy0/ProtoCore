@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -256,19 +256,19 @@ extern "C"
     void protocore_net_on_sent(protocore_pcb *p, protocore_net_sent_fn fn);
     void protocore_net_on_accept(protocore_pcb *p, protocore_net_accept_fn fn);
     void protocore_net_on_err(protocore_pcb *p, protocore_net_err_fn fn);
-    protocore_net_err protocore_net_write(protocore_pcb *p, const void *data, uint16_t len, uint8_t flags);
-    protocore_net_err protocore_net_output(protocore_pcb *p);
-    void protocore_net_recved(protocore_pcb *p, uint16_t len);
-    uint16_t protocore_net_sndbuf(protocore_pcb *p);
-    void protocore_net_nagle_disable(protocore_pcb *p);
-    void protocore_net_rcv_wnd_update(protocore_pcb *p, uint16_t len);
+    protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, uint16_t len, uint8_t flags);
+    protocore_net_err protocore_net_output(const protocore_pcb *p);
+    void protocore_net_recved(const protocore_pcb *p, uint16_t len);
+    uint16_t protocore_net_sndbuf(const protocore_pcb *p);
+    void protocore_net_nagle_disable(const protocore_pcb *p);
+    void protocore_net_rcv_wnd_update(const protocore_pcb *p, uint16_t len);
     void protocore_net_opt_set(void *p, uint32_t opt);
 
     // ---------------------------------------------------------------------------
     // The packet buffer calls
     // ---------------------------------------------------------------------------
 
-    void protocore_net_pbuf_free(protocore_pbuf *p);
+    void protocore_net_pbuf_free(const protocore_pbuf *p);
     uint16_t protocore_net_pbuf_copy(const protocore_pbuf *p, void *dst, uint16_t len, uint16_t off);
     protocore_pbuf *protocore_net_pbuf_alloc(int layer, uint16_t len, int type);
 
@@ -279,8 +279,8 @@ extern "C"
     protocore_udp_pcb *protocore_net_udp_new(void);
     protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_net_ip *a, uint16_t port);
     void protocore_net_udp_recv(protocore_udp_pcb *p, protocore_net_udp_recv_fn fn, void *arg);
-    protocore_net_err protocore_net_udp_sendto(protocore_udp_pcb *p, protocore_pbuf *b, const protocore_net_ip *a,
-                                               uint16_t port);
+    protocore_net_err protocore_net_udp_sendto(const protocore_udp_pcb *p, const protocore_pbuf *b,
+                                               const protocore_net_ip *a, uint16_t port);
     void protocore_net_udp_remove(protocore_udp_pcb *p);
 
 #define PROTOCORE_NET_HAS_IGMP 1

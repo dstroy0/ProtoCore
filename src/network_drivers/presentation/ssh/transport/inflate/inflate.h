@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -102,14 +102,14 @@ extern SshInflaterVars SshInflaterV;
 /** @brief The entries. */
 typedef struct
 {
-    void (*const init)(uint8_t *work);
-    void (*const packet)(uint8_t *work);
+    void (*const init)(const uint8_t *work);
+    void (*const packet)(const uint8_t *work);
 } SshInflaterNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshInflaterV, or a region of the borrow at a fixed offset.
-void protocore_ssh_inflate_init(uint8_t *work);
-void protocore_ssh_inflate_packet(uint8_t *work);
+void protocore_ssh_inflate_init(const uint8_t *work);
+void protocore_ssh_inflate_packet(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `SshInflater.init(work)` resolves to a named

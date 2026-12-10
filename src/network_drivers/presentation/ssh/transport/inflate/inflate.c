@@ -443,7 +443,7 @@ static int do_block(BitIn *b, OutCtx *o, Tables *t)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ssh_inflate_init(uint8_t *work)
+void protocore_ssh_inflate_init(const uint8_t *work)
 {
     (void)work;
     SshInflate *z = SshInflaterV.init_args.z;
@@ -457,7 +457,7 @@ void protocore_ssh_inflate_init(uint8_t *work)
     z->header_seen = EMBED_FALSE;
 }
 
-void protocore_ssh_inflate_packet(uint8_t *work)
+void protocore_ssh_inflate_packet(const uint8_t *work)
 {
     (void)work;
     SshInflate *z = SshInflaterV.packet_args.z;
@@ -535,34 +535,33 @@ void protocore_ssh_inflate_packet(uint8_t *work)
     Tables tbl;
     size_t boundary = b.bitpos; // bit position of the last decoded block boundary
 
-    for (;;)
+    // The loop stops when the input ends at a boundary, or when a block does not decode whole.
+    int st = PROTOCORE_BLK_OK;
+    while (st == PROTOCORE_BLK_OK && b.bitpos < b.nbits)
     {
-        if (b.bitpos >= b.nbits)
-        {
-            break; // input exhausted exactly at a boundary
-        }
-        size_t cp_bit = b.bitpos;
-        size_t cp_cnt = o.cnt;
-        uint32_t cp_wpos = z->wpos;
-        uint32_t cp_whist = z->whist;
+        const size_t cp_bit = b.bitpos;
+        const size_t cp_cnt = o.cnt;
+        const uint32_t cp_wpos = z->wpos;
+        const uint32_t cp_whist = z->whist;
 
-        int st = do_block(&b, &o, &tbl);
+        st = do_block(&b, &o, &tbl);
         if (st == PROTOCORE_BLK_OK)
         {
             boundary = b.bitpos;
-            continue;
         }
-        if (st == PROTOCORE_BLK_NEED)
+        else if (st == PROTOCORE_BLK_NEED)
         {
-            // Roll the incomplete block back to its boundary and stop; it re-decodes next packet.
+            // Roll the incomplete block back to its boundary. It decodes again with the next packet.
             b.bitpos = cp_bit;
             o.cnt = cp_cnt;
             z->wpos = cp_wpos;
             z->whist = cp_whist;
             boundary = cp_bit;
-            break;
         }
-        SshInflaterV.n = -1; // PROTOCORE_BLK_ERR
+    }
+    if (st == PROTOCORE_BLK_ERR)
+    {
+        SshInflaterV.n = -1;
         return;
     }
 

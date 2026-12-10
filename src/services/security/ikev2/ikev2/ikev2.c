@@ -1745,15 +1745,11 @@ void protocore_ike_dh_compute(const uint8_t *work)
 
 // AUTH = prf( prf(Shared Secret, "Key Pad for IKEv2"), SignedOctets ) where SignedOctets is
 // RealMessage | NonceData | MACedID and MACedID = prf(SK_p, RestOfIDPayload).
-static embed_bool ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len, const uint8_t *real_msg,
-                               size_t real_len, const uint8_t *peer_nonce, size_t nonce_len, const uint8_t *sk_p,
-                               size_t sk_p_len, const uint8_t *id_body, size_t id_body_len, uint8_t *out)
+// Each input holds an address: the public entry tests them, and the handshake passes its own buffers.
+static void ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len, const uint8_t *real_msg, size_t real_len,
+                         const uint8_t *peer_nonce, size_t nonce_len, const uint8_t *sk_p, size_t sk_p_len,
+                         const uint8_t *id_body, size_t id_body_len, uint8_t *out)
 {
-    if (!psk || !real_msg || !peer_nonce || !sk_p || !id_body || !out)
-    {
-        return EMBED_FALSE;
-    }
-
     uint8_t macid[PROTOCORE_IKE_AUTH_LEN];
     HmacSha256.mac(work, sk_p, sk_p_len, id_body, id_body_len, macid);
 
@@ -1767,16 +1763,19 @@ static embed_bool ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len
     HmacSha256.update(work, peer_nonce, nonce_len);
     HmacSha256.update(work, macid, sizeof(macid));
     HmacSha256.final(work, out);
-    return EMBED_TRUE;
 }
 
 void protocore_ike_auth_psk(const uint8_t *work)
 {
     (void)work;
-    IkeV.ok = IkeV.out.cap >= PROTOCORE_IKE_AUTH_LEN &&
-              ike_auth_psk(IkeV.work, IkeV.auth.psk, IkeV.auth.psk_len, IkeV.auth.real_msg, IkeV.auth.real_len,
-                           IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p, IkeV.auth.sk_p_len,
-                           IkeV.id.id_body, IkeV.id.id_body_len, IkeV.out.buf);
+    IkeV.ok = IkeV.out.cap >= PROTOCORE_IKE_AUTH_LEN && IkeV.auth.psk && IkeV.auth.real_msg && IkeV.auth.peer_nonce &&
+              IkeV.auth.sk_p && IkeV.id.id_body && IkeV.out.buf;
+    if (IkeV.ok)
+    {
+        ike_auth_psk(IkeV.work, IkeV.auth.psk, IkeV.auth.psk_len, IkeV.auth.real_msg, IkeV.auth.real_len,
+                     IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p, IkeV.auth.sk_p_len,
+                     IkeV.id.id_body, IkeV.id.id_body_len, IkeV.out.buf);
+    }
 }
 
 // SignedOctets = RealMessage | NonceData | MACedID, assembled whole because a signer hashes it whole.
@@ -2356,9 +2355,8 @@ void protocore_ike_initiator_build_auth_psk(const uint8_t *work)
     const uint8_t *idi_body = inner + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     size_t idi_body_len = idn - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     uint8_t auth[PROTOCORE_IKE_AUTH_LEN];
-    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
-    (void)ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
-                       hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth);
+    ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
+                 hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth);
     size_t an = ike_auth_build(inner + idn, sizeof(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, sizeof(auth));
     if (an == 0)
     {
@@ -2413,9 +2411,8 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
     }
 
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
-    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
-    (void)ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->resp_msg, hs->resp_msg_len, hs->our_nonce,
-                       hs->our_nonce_len, hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, idr_body, idr_body_len, expect);
+    ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->resp_msg, hs->resp_msg_len, hs->our_nonce, hs->our_nonce_len,
+                 hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, idr_body, idr_body_len, expect);
     if (!ike_ct_eq32(expect, authdata))
     {
         hs->state = IKE_ST_FAILED;
@@ -2546,9 +2543,8 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
 
     // The initiator's AUTH covers RealMessage1 | NonceRData | prf(SK_pi, RestOfInitIDPayload).
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
-    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
-    (void)ike_auth_psk(hs->sa.work, psk, psk_len, hs->init_msg, hs->init_msg_len, hs->our_nonce, hs->our_nonce_len,
-                       hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, expect);
+    ike_auth_psk(hs->sa.work, psk, psk_len, hs->init_msg, hs->init_msg_len, hs->our_nonce, hs->our_nonce_len,
+                 hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, expect);
     if (!ike_ct_eq32(expect, authdata))
     {
         hs->state = IKE_ST_FAILED;
@@ -2564,9 +2560,9 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
         return;
     }
     uint8_t rauth[PROTOCORE_IKE_AUTH_LEN];
-    (void)ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
-                       hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
-                       ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth);
+    ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
+                 hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
+                 ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth);
     size_t ran = ike_auth_build(rinner + ridn, sizeof(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth, sizeof(rauth));
     if (ran == 0)
     {

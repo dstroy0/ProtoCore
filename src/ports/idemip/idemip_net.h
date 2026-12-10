@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -76,10 +76,10 @@ void protocore_net_link_notify(void);
  *
  * @return EMBED_FALSE where the stack did not start, or where the interface must not hold the address
  */
-embed_bool protocore_net_set_addr4(uint32_t address, uint32_t mask, uint32_t gateway);
+embed_bool protocore_net_set_addr4(uint32_t address, uint32_t netmask, uint32_t gateway);
 
 /** @brief The IPv4 address, mask and gateway of interface 0, in host order. False when it has no address. */
-embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *mask, uint32_t *gateway);
+embed_bool protocore_net_get_addr4(uint32_t *address, uint32_t *netmask, uint32_t *gateway);
 
 /** @brief The RFC 4862 sec 2 states of an IPv6 address, as ::protocore_net_get_addr6 reports them. */
 #define PROTOCORE_NET_ADDR6_TENTATIVE 1u

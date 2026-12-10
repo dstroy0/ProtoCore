@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -38,8 +38,8 @@ static HwRegHostCtx s_hw = {{0}, {{0}}, {0}, {0}, PROTOCORE_HW_BUS_BITS, PROTOCO
 // The four octets a register lives in, claimed on first sight.
 static uint8_t *slot_of(uintptr_t addr)
 {
-    const uintptr_t mask = (uintptr_t)PROTOCORE_HW_REG_HOST_SLOTS - 1u;
-    uintptr_t i = (addr >> 2) & mask; // word index, folded into the window
+    const uintptr_t window_mask = (uintptr_t)PROTOCORE_HW_REG_HOST_SLOTS - 1u;
+    uintptr_t i = (addr >> 2) & window_mask; // word index, folded into the window
     for (uint32_t probe = 0; probe < PROTOCORE_HW_REG_HOST_SLOTS; probe++)
     {
         if (!s_hw.used[i])
@@ -56,7 +56,7 @@ static uint8_t *slot_of(uintptr_t addr)
         {
             return s_hw.octet[i];
         }
-        i = (i + 1u) & mask;
+        i = (i + 1u) & window_mask;
     }
     return s_hw.discard; // window full: absorb the access and not alias another register
 }

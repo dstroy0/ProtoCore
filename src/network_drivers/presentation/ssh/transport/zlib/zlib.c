@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -37,14 +37,11 @@ static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, size_t i, 
 {
     *best_len = 0;
     *best_dist = 0;
-    while (cand != PROTOCORE_NONE && chain > 0)
+    // The chain is newest-first. Thus the walk stops at the first candidate past the window, and at a match of max_len.
+    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (size_t)PROTOCORE_WINDOW && (size_t)*best_len < max_len)
     {
         chain--;
-        size_t dist = i - cand;
-        if (dist > (size_t)PROTOCORE_WINDOW)
-        {
-            break; // chain is newest-first; everything past here is farther
-        }
+        const size_t dist = i - cand;
         size_t l = 0;
         while (l < max_len && buf[cand + l] == buf[i + l])
         {
@@ -54,10 +51,6 @@ static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, size_t i, 
         {
             *best_len = (int)l;
             *best_dist = (int)dist;
-            if (l >= max_len)
-            {
-                break;
-            }
         }
         cand = z->prev[cand];
     }
@@ -68,8 +61,8 @@ static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, size_t i, 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_zlib_init(uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *head, uint16_t *prev, uint16_t *ll_code,
-                         uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
+void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *head, uint16_t *prev,
+                         uint16_t *ll_code, uint8_t *ll_len, uint16_t *d_code, uint8_t *d_len)
 {
 
     z->work = win;
@@ -88,7 +81,7 @@ void protocore_zlib_init(uint8_t *work, SshDeflate *z, uint8_t *win, uint16_t *h
     Rfc1951.build_fixed(work);
 }
 
-int protocore_zlib_packet(uint8_t *work, SshDeflate *z, const uint8_t *src, size_t src_len, uint8_t *dst,
+int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, size_t src_len, uint8_t *dst,
                           size_t dst_cap, size_t *out_len)
 {
     int n = 0;

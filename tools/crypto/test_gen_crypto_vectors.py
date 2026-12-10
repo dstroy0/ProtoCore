@@ -72,12 +72,12 @@ class EachTableMatchesTheTree(unittest.TestCase):
 
     def test_a_field_takes_its_kind(self):
         vector = {"result": "valid", "count": "7", "msg": "00ff"}
-        self.assertEqual(gen_crypto_vectors.emit_field(vector, "result", "valid"), "1")
-        self.assertEqual(gen_crypto_vectors.emit_field({"result": "invalid"}, "result", "valid"), "0")
-        self.assertEqual(gen_crypto_vectors.emit_field(vector, "count", "int"), "7")
-        self.assertEqual(gen_crypto_vectors.emit_field({}, "count", "int"), "0")
-        self.assertEqual(gen_crypto_vectors.emit_field(vector, "msg", "hex"), '"00ff"')
-        self.assertEqual(gen_crypto_vectors.emit_field({}, "msg", "hex"), '""')
+        self.assertEqual("1", gen_crypto_vectors.emit_field(vector, "result", "valid"))
+        self.assertEqual("0", gen_crypto_vectors.emit_field({"result": "invalid"}, "result", "valid"))
+        self.assertEqual("7", gen_crypto_vectors.emit_field(vector, "count", "int"))
+        self.assertEqual("0", gen_crypto_vectors.emit_field({}, "count", "int"))
+        self.assertEqual('"00ff"', gen_crypto_vectors.emit_field(vector, "msg", "hex"))
+        self.assertEqual('""', gen_crypto_vectors.emit_field({}, "msg", "hex"))
 
 
 class TheInflateVectors(unittest.TestCase):

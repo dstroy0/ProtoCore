@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for feature_budget and gen_hardware_ref.
 
@@ -181,8 +181,8 @@ class TheBudgetReadme(unittest.TestCase):
             fb.main(["readme", self.ranges])
 
     def test_it_runs_as_main(self):
-        with argv("readme", self.ranges, self.footprints, self.readme), self.assertRaises(SystemExit) as stopped:
-            with contextlib.redirect_stdout(io.StringIO()):
+        with argv("readme", self.ranges, self.footprints, self.readme), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as stopped:
                 runpy.run_path(fb.__file__, run_name="__main__")
         self.assertEqual(0, stopped.exception.code)
 
@@ -299,8 +299,8 @@ class TheHardwareTable(unittest.TestCase):
 
 class TheHardwareProgram(unittest.TestCase):
     def test_it_runs_as_main_on_the_tree(self):
-        with argv("--check"), self.assertRaises(SystemExit) as stopped:
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        with argv("--check"), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as stopped:
                 runpy.run_path(ghr.__file__, run_name="__main__")
         self.assertEqual(0, stopped.exception.code)
 

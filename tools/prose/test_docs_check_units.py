@@ -248,8 +248,9 @@ class TheRatchet(unittest.TestCase):
 class TheRepository(unittest.TestCase):
     def test_a_missing_root_stops_the_run(self):
         repository.refuse_missing([ROOT])
+        absent = os.path.join(WORK, "absent")
         with self.assertRaises(SystemExit):
-            repository.refuse_missing([ROOT, os.path.join(WORK, "absent")])
+            repository.refuse_missing([ROOT, absent])
 
     def test_git_with_no_directory_gives_no_answer(self):
         self.assertIsNone(repository.git_say(os.path.join(WORK, "absent"), ("status",)))
@@ -568,7 +569,7 @@ class TheOracle(unittest.TestCase):
         self.assertIsNone(oracle.pick("after", []))
         self.assertTrue(oracle.pick("after", ["of"]))
         self.assertTrue(oracle.pick("before", ["the"]))
-        self.assertTrue(oracle.pick("between", ["of", "the"]) is not None)
+        self.assertIsNotNone(oracle.pick("between", ["of", "the"]))
         self.assertIsNone(oracle.pick("between", ["of"]))
         self.assertIsNone(oracle.pick("sideways", ["of"]))
         self.assertEqual([("in the vicinity of", "near", "2.5.1")], oracle.plain_for(["in the  vicinity of it"]))

@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -45,18 +45,6 @@
 // linkage from here, and not from each header. System and vendor headers state their own; an extern "C" already inside
 // one nests harmlessly.
 EMBED_BEGIN_DECLS
-
-/**
- * @brief Runtime-tunable server parameters.
- *
- * Its declaration can be `const PROGMEM` (flash), or a mutable variable (RAM). Pass a pointer to proto_begin() /
- * begin_http() / begin_tls(), which hand it to Tcp.conn->init().
- */
-typedef struct WebServerConfig
-{
-    /** Milliseconds with no activity before the server closes a connection. */
-    embed_u32 conn_timeout_ms;
-} WebServerConfig;
 
 // Ordered by layer. Thus a header only needs what is above it. A gate is the feature's own
 // PROTOCORE_ENABLE_, never a parent's: PROTOCORE_ENABLE_<A>_NEEDS_<B> already makes a child unsettable alone.
@@ -363,6 +351,18 @@ typedef struct WebServerConfig
 #include "services/transportation/ocit/ocit.h"
 #include "services/transportation/utmc/utmc.h"
 #include "services/transportation/wave/wave.h"
+
+/**
+ * @brief Runtime-tunable server parameters.
+ *
+ * Its declaration can be `const PROGMEM` (flash), or a mutable variable (RAM). Pass a pointer to proto_begin() /
+ * begin_http() / begin_tls(), which hand it to Tcp.conn->init().
+ */
+typedef struct WebServerConfig
+{
+    /** Milliseconds with no activity before the server closes a connection. */
+    embed_u32 conn_timeout_ms;
+} WebServerConfig;
 
 /**
  * @brief A storage backend (server/storage/mnt.h), named here only as a pointer.

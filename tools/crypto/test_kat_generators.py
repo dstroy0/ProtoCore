@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Tests for gen_tls_record_kat, gen_mlkem_kat and gen_ed25519_comb: the generators of the TLS record and ML-KEM
@@ -193,10 +193,14 @@ class TheMlKemVector(unittest.TestCase):
         self.assertEqual((b"s" * 32, b"c" * 1088), gen_mlkem_kat.encaps(StandInKem(refuse=(1184,)), ek, m))
 
     def test_encaps_refuses_output_of_other_sizes(self):
+        key = bytes(1184)
+        message = bytes(32)
+        kem = StandInKem(sizes=(16, 16))
         with self.assertRaisesRegex(RuntimeError, "unexpected encaps output sizes 16, 16"):
-            gen_mlkem_kat.encaps(StandInKem(sizes=(16, 16)), bytes(1184), bytes(32))
+            gen_mlkem_kat.encaps(kem, key, message)
+        kem = StandInKem(refuse=(1184, 32))
         with self.assertRaisesRegex(RuntimeError, "refused"):
-            gen_mlkem_kat.encaps(StandInKem(refuse=(1184, 32)), bytes(1184), bytes(32))
+            gen_mlkem_kat.encaps(kem, key, message)
 
     def test_liboqs_decaps_without_and_with_liboqs(self):
         with modules(oqs=None):
