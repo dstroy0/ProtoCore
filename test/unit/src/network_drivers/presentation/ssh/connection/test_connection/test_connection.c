@@ -2804,3 +2804,49 @@ void test_a_build_with_no_port_forward_refuses_each_forward_entry(void)
     SshConnection.forward_reset(protocore_ssh_connection_span());
 #endif
 }
+
+// RFC 4254 sec 5: after authentication, the dispatch routes the answers to an open, a request, data and a CLOSE to
+// their channel. A malformed request or data ends the connection. A CLOSE after this end sent its own draws no second
+// CLOSE.
+void test_dispatch_routes_each_answer_request_and_data_after_authentication(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    ssh_sess[0].authed = EMBED_TRUE;
+    uint8_t pkt[32] = {0};
+    pkt[0] = SSH_MSG_CHANNEL_OPEN_CONFIRMATION;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, pkt, 17u));
+    pkt[0] = SSH_MSG_CHANNEL_OPEN_FAILURE;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN_FAILURE, pkt, 17u));
+
+    const uint32_t local = open_session(7u, 32768u);
+    size_t n = 0;
+    pkt[n++] = SSH_MSG_CHANNEL_REQUEST;
+    wr_u32(pkt + n, local);
+    n += 4u;
+    n += put_string(pkt + n, "shell");
+    pkt[n++] = 1u;
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_REQUEST, pkt, n));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_REQUEST, pkt, 3u));
+
+    pkt[0] = SSH_MSG_CHANNEL_DATA;
+    wr_u32(pkt + 1, local);
+    wr_u32(pkt + 5, 4u);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, pkt, 13u));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, pkt, 3u));
+
+    uint8_t out[16];
+    size_t olen = 0;
+    TEST_ASSERT_EQUAL_INT(0, channel_build_close(0, local, out, &olen, sizeof(out)));
+    pkt[0] = SSH_MSG_CHANNEL_CLOSE;
+    wr_u32(pkt + 1, local);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u));
+    TEST_ASSERT_FALSE(ssh_chan[0][local].open);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_CLOSE, pkt, 5u));
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
