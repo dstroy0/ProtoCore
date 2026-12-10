@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ea5b165`](https://github.com/dstroy0/ProtoCore/commit/ea5b165e24b85ba706a5cd3ac270e0d53d82a155))
 - update CHANGELOG.md [skip ci] ([`286b93a`](https://github.com/dstroy0/ProtoCore/commit/286b93a505890f91c01eeabcce9df970f81c4486))
 - update test report + coverage [skip ci] ([`f46d3bb`](https://github.com/dstroy0/ProtoCore/commit/f46d3bbd76634e30124ba06ab8d3c474a5e53def))
 - update CHANGELOG.md [skip ci] ([`cf2fbf3`](https://github.com/dstroy0/ProtoCore/commit/cf2fbf38ee065ba8958b0eef21cc99f5fe585b89))
@@ -22,6 +23,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The test README puts the environments in tables of 100 rows so that doxygen can read it. ([`3c6d83c`](https://github.com/dstroy0/ProtoCore/commit/3c6d83c7e4387869d9b3836adcf55dca6f026eee))
 - The SMB2 codec drops the checks that cannot fail, and each of its lines and branches has a test. ([`309aa1b`](https://github.com/dstroy0/ProtoCore/commit/309aa1b94e8250a7e2384b9c2828b16c4831e116))
 - The test of the inflate vector tool counts the packets that the tool lists. ([`69ca791`](https://github.com/dstroy0/ProtoCore/commit/69ca79140d5ea9a7fdd06ae635b058d37747f3b9))
 - The SSH inflate refuses a dynamic block past the RFC 1951 code counts, and each of its lines and branches has a test. ([`cc5bec6`](https://github.com/dstroy0/ProtoCore/commit/cc5bec660dcffcada315355317da0da67025a4e6))
@@ -40,6 +42,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3098b3f`](https://github.com/dstroy0/ProtoCore/commit/3098b3f1f30a3e931ccecda939a490c907502b80))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d034b46`](https://github.com/dstroy0/ProtoCore/commit/d034b46d974e45c40867b511c73faef2f130181f))
 - update the ESP32 build footprint table [skip ci] ([`79fa517`](https://github.com/dstroy0/ProtoCore/commit/79fa51799438a1792671b0c8a56104fcb77ac808))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`71831e6`](https://github.com/dstroy0/ProtoCore/commit/71831e63dab26203738600936d8332d1ca31fbb8))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c812ae9`](https://github.com/dstroy0/ProtoCore/commit/c812ae997dc1ad07e00d3b2e0284f1a6b969a4a8))
