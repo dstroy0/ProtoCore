@@ -762,7 +762,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6240 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6242 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63572,7 +63572,7 @@ A full directory of all **6240 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (25 tests)</b></summary>
+<summary><b>test_tls_conn (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -63874,6 +63874,23 @@ A full directory of all **6240 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
       * `Assert equal int (-1, run_edited_flight(edit_type))`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_flight_past_the_output_is_an_internal_error</b></summary>
+
+    * **Assertions**:
+      * `Assert greater than int (0, answer_hello(ch, ch_len, sizeof(g_srv_out)))`
+      * `Assert equal int (-1, answer_hello(ch, ch_len, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_past_the_message_is_an_internal_error</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, answer_hello(ch, ch_len, sizeof(g_srv_out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());`
   </details>
 
 </details>
