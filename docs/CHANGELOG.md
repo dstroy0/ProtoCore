@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`f46d3bb`](https://github.com/dstroy0/ProtoCore/commit/f46d3bbd76634e30124ba06ab8d3c474a5e53def))
+- update CHANGELOG.md [skip ci] ([`cf2fbf3`](https://github.com/dstroy0/ProtoCore/commit/cf2fbf38ee065ba8958b0eef21cc99f5fe585b89))
 - update test report + coverage [skip ci] ([`3fe7494`](https://github.com/dstroy0/ProtoCore/commit/3fe74942e4955152a08e6ef87041eb49d0a2a8ee))
 - update CHANGELOG.md [skip ci] ([`e51da6c`](https://github.com/dstroy0/ProtoCore/commit/e51da6c4fb56e4527de9aaeb13b9c56b0b534ba9))
 - update test report + coverage [skip ci] ([`4aef54e`](https://github.com/dstroy0/ProtoCore/commit/4aef54eed1718a6443a0d9249b0324fc49405b6c))
@@ -19,6 +21,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH inflate refuses a dynamic block past the RFC 1951 code counts, and each of its lines and branches has a test. ([`cc5bec6`](https://github.com/dstroy0/ProtoCore/commit/cc5bec660dcffcada315355317da0da67025a4e6))
+- Each line and branch of the OPC UA server codec has a test. ([`ba38872`](https://github.com/dstroy0/ProtoCore/commit/ba388724b0b88cbc6bd1852c057af40c964a149f))
 - The SSH connection dispatch has a test for each message it routes after authentication. ([`4dfd300`](https://github.com/dstroy0/ProtoCore/commit/4dfd3003cf51e664f5c8c334606ff870003bad29))
 - The SSH remote forward has tests for each binding it refuses and for each way its bridge ends. ([`f9b2a7c`](https://github.com/dstroy0/ProtoCore/commit/f9b2a7ca5a592038d3754cd1d2415e24be891f19))
 - The send of a forwarded SSH channel open gives the channel that the open took, and fails when the open fails. ([`f1972ba`](https://github.com/dstroy0/ProtoCore/commit/f1972ba685440302f1150d6756bf07c70b8fafc0))
@@ -33,6 +37,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c812ae9`](https://github.com/dstroy0/ProtoCore/commit/c812ae997dc1ad07e00d3b2e0284f1a6b969a4a8))
 - update the ESP32 build footprint table [skip ci] ([`5e51566`](https://github.com/dstroy0/ProtoCore/commit/5e51566717beca522971478d67d66c7d65c118ff))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bc7c972`](https://github.com/dstroy0/ProtoCore/commit/bc7c972bd0ccde6623e8bfd37cfe0d51079de208))
 - update the ESP32 build footprint table [skip ci] ([`56eca4d`](https://github.com/dstroy0/ProtoCore/commit/56eca4d1e1f4d6b95f9d3fd005eb62fc5d4d722a))
