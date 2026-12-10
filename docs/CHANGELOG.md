@@ -120,6 +120,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`e31381e`](https://github.com/dstroy0/ProtoCore/commit/e31381e4329a30739375f77014fb7b029fb27be6))
 - update CHANGELOG.md [skip ci] ([`fddde7d`](https://github.com/dstroy0/ProtoCore/commit/fddde7daba779352e570775c32cbfa4179445d16))
 - update CHANGELOG.md [skip ci] ([`5af7951`](https://github.com/dstroy0/ProtoCore/commit/5af7951a3c752ad77c5cb930d4df4fb26dcb3d8e))
 - update CHANGELOG.md [skip ci] ([`576e44b`](https://github.com/dstroy0/ProtoCore/commit/576e44ba9f9db5dbdfedb522ef1c68b204a928b6))
@@ -581,6 +582,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The Ed25519 comb table and the ML-KEM vectors carry the stamp of 2.0.0. ([`ae5d7d2`](https://github.com/dstroy0/ProtoCore/commit/ae5d7d27fb7204c4a17306db38ad01ca533b4b94))
 - The ESP32 build job writes the BUILD-FOOTPRINT region of `docs/README.md` each time that it writes `docs/footprints.json`. ([`b13631b`](https://github.com/dstroy0/ProtoCore/commit/b13631bc7d7d19827362a4ff637905aaacf69be5))
 - The PostQuantumSigner README states that the sketch needs a core with `.bss` in PSRAM, because the standard core stops before `setup()` on an S3. ([`c3b7429`](https://github.com/dstroy0/ProtoCore/commit/c3b742992285fee74cd56859602d9a9bd5b18003))
 - The SSH inflate vectors come from zlib, as OpenSSH links it, and the profile generator walks `src/` in sorted order. ([`6fc59b9`](https://github.com/dstroy0/ProtoCore/commit/6fc59b9c398398db015e098a98dd03e0284008e1))
@@ -1241,6 +1243,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ef0ee06`](https://github.com/dstroy0/ProtoCore/commit/ef0ee06c0d31342b2b5191ec01ff224f2a958eff))
 - update the ESP32 build footprint table [skip ci] ([`04c4a46`](https://github.com/dstroy0/ProtoCore/commit/04c4a46ec7f5e3701625dc8381befa7a16ae65a7))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`043d637`](https://github.com/dstroy0/ProtoCore/commit/043d637497000be66e24b56f8502d02580126224))
 - update the ESP32 build footprint table [skip ci] ([`0857e36`](https://github.com/dstroy0/ProtoCore/commit/0857e3671d904ce337d04ae766efd43794ed956e))
