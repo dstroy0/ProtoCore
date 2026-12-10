@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`8f2a607`](https://github.com/dstroy0/ProtoCore/commit/8f2a607e21e0e8701d3960eaae5b4302f58d4300))
 - update CHANGELOG.md [skip ci] ([`ea5b165`](https://github.com/dstroy0/ProtoCore/commit/ea5b165e24b85ba706a5cd3ac270e0d53d82a155))
 - update CHANGELOG.md [skip ci] ([`286b93a`](https://github.com/dstroy0/ProtoCore/commit/286b93a505890f91c01eeabcce9df970f81c4486))
 - update test report + coverage [skip ci] ([`f46d3bb`](https://github.com/dstroy0/ProtoCore/commit/f46d3bbd76634e30124ba06ab8d3c474a5e53def))
@@ -23,6 +24,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The TLS server bounds its fixed messages at build time, and each record of its flight that does not fit has a test. ([`0c25148`](https://github.com/dstroy0/ProtoCore/commit/0c2514847d7db3877901c9b4d2bd43ff5a5ae79c))
 - The test README puts the environments in tables of 100 rows so that doxygen can read it. ([`3c6d83c`](https://github.com/dstroy0/ProtoCore/commit/3c6d83c7e4387869d9b3836adcf55dca6f026eee))
 - The SMB2 codec drops the checks that cannot fail, and each of its lines and branches has a test. ([`309aa1b`](https://github.com/dstroy0/ProtoCore/commit/309aa1b94e8250a7e2384b9c2828b16c4831e116))
 - The test of the inflate vector tool counts the packets that the tool lists. ([`69ca791`](https://github.com/dstroy0/ProtoCore/commit/69ca79140d5ea9a7fdd06ae635b058d37747f3b9))
