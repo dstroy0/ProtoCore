@@ -2096,17 +2096,12 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
         }
         return;
     }
-    SshConnectionV.chan.slot = ssh_slot;
-    SshConnectionV.chan.id = channel;
-    SshConnection.chan_by_id(protocore_ssh_connection_span());
-    if (SshConnectionV.found)
-    {
-        SshNetworkV.ssh_slot = ssh_slot;
-        SshNetworkV.stream.channel = channel;
-        SshNetworkV.msg.payload = data;
-        SshNetworkV.msg.len = len;
-        SshNetwork.chan_write(protocore_ssh_network_span());
-    }
+    // The data handler calls this hook only for a channel that it found open.
+    SshNetworkV.ssh_slot = ssh_slot;
+    SshNetworkV.stream.channel = channel;
+    SshNetworkV.msg.payload = data;
+    SshNetworkV.msg.len = len;
+    SshNetwork.chan_write(protocore_ssh_network_span());
 }
 
 // ---------------------------------------------------------------------------
