@@ -2963,7 +2963,7 @@ static void net6_parked_send(struct IdemipNetStorage *n, NetHopWait *slot, const
 }
 
 // The hop of @p slot did not answer. Its frame drops, and the INCOMPLETE entry of the hop goes.
-static void net6_parked_fail(struct IdemipNetStorage *n, NetHopWait *slot)
+static void net6_parked_fail(const struct IdemipNetStorage *n, NetHopWait *slot)
 {
     slot->waiting = EMBED_FALSE;
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
