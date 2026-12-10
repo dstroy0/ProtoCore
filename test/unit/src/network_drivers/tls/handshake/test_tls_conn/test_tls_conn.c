@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Host tests for the TLS 1.3 stream handshake driver (network_drivers/tls/tls.h).
@@ -1584,4 +1584,81 @@ void test_rfc8446_s4_4_4_a_bad_finished_or_order_is_refused(void)
     g_edit_type = TLS_HS_ENCRYPTED_EXTENSIONS;
     TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_type));
     TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+}
+
+// The record of @p ch through a server under g_cfg, with room for @p out_cap octets of answer.
+static int answer_hello(const uint8_t *ch, size_t ch_len, size_t out_cap)
+{
+    uint8_t rec[1024];
+    init_server();
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+    TlsRecordV.plain.fragment = ch;
+    TlsRecordV.plain.frag_len = ch_len;
+    TlsRecordV.out_args.out = rec;
+    TlsRecordV.out_args.out_cap = sizeof(rec);
+    TlsRecord.plaintext_build(NULL);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_conn.rx, .src = rec, .bytes = TlsRecordV.n);
+    TlsConnectionV.conn = &g_conn;
+    TlsConnectionV.io.rx_len = TlsRecordV.n;
+    TlsConnectionV.out_args.out = g_srv_out;
+    TlsConnectionV.out_args.out_cap = out_cap;
+    TlsConnection.process(NULL);
+    return TlsConnectionV.i32;
+}
+
+// The answer of the server under g_cfg cut one octet short of the end of each of its records.
+static void cut_each_record_of_the_flight(void)
+{
+    uint8_t ch[512];
+    const size_t ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    const int full = answer_hello(ch, ch_len, sizeof(g_srv_out));
+    TEST_ASSERT_GREATER_THAN_INT(0, full);
+    size_t ends[8];
+    size_t count = 0u;
+    for (size_t off = 0u; off < (size_t)full;)
+    {
+        off += record_len(g_srv_out + off, (size_t)full - off);
+        TEST_ASSERT_LESS_THAN_size_t(8u, count);
+        ends[count] = off;
+        count++;
+    }
+    for (size_t k = 0u; k < count; k++)
+    {
+        TEST_ASSERT_EQUAL_INT(-1, answer_hello(ch, ch_len, ends[k] - 1u));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());
+    }
+}
+
+// RFC 8446 sec 6.2: a server that cannot write its flight into the room it has ends with internal_error. This holds
+// for each record of a flight under a raw public key and under a certificate, and for a HelloRetryRequest.
+void test_a_flight_past_the_output_is_an_internal_error(void)
+{
+    cut_each_record_of_the_flight();
+    TlsConnConfig cli;
+    x509_configs(&cli, &g_cfg, "leaf.example.com");
+    cut_each_record_of_the_flight();
+
+    setUp();
+    uint8_t ch[512];
+    const size_t ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_FALSE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    TEST_ASSERT_GREATER_THAN_INT(0, answer_hello(ch, ch_len, sizeof(g_srv_out)));
+    TEST_ASSERT_EQUAL_INT(-1, answer_hello(ch, ch_len, 0u));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());
+}
+
+// RFC 8446 sec 4.4.2: a certificate that does not fit one Certificate message of this end ends with internal_error.
+void test_a_certificate_past_the_message_is_an_internal_error(void)
+{
+    static uint8_t big[PROTOCORE_TLS_CONN_MSG_CAP];
+    TlsConnConfig cli;
+    x509_configs(&cli, &g_cfg, "leaf.example.com");
+    g_cfg.cert_der = big;
+    g_cfg.cert_len = sizeof(big);
+    uint8_t ch[512];
+    const size_t ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    TEST_ASSERT_EQUAL_INT(-1, answer_hello(ch, ch_len, sizeof(g_srv_out)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());
 }
