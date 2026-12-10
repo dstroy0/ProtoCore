@@ -2184,7 +2184,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 749,684 | 45,276 |
 | `ESPNOW` | `L7-Application/EspNow` | 762,232 | 44,580 |
 | `PROMISC+UDP+FORWARD+ETHERNET` | `Peripherals/WifiCapture` | 839,144 | 50,828 |
-| `IKEV2` | `L5-Session/IKEv2` | 843,232 | 47,412 |
+| `IKEV2` | `L5-Session/IKEv2` | 843,200 | 47,412 |
 | `STATSD+UDP` | `L7-Application/StatsdMetrics` | 844,760 | 47,796 |
 | `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 846,236 | 48,980 |
 | `UDP_TELEMETRY+UDP` | `L7-Application/UdpTelemetry` | 846,368 | 47,412 |
