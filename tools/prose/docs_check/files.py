@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Which files are read, which are walked past, and how a tree is walked.
@@ -204,8 +204,9 @@ def walk_markdown(roots, ledger=None):
                 found.append(root)
             continue
         for here, dirs, names in os.walk(root):
-            dirs[:] = retained_dirs(here, dirs)
-            found.extend(os.path.join(here, name) for name in names if checked_file(os.path.join(here, name)))
+            # A sorted walk takes the files in the same order on each filesystem.
+            dirs[:] = sorted(retained_dirs(here, dirs))
+            found.extend(os.path.join(here, name) for name in sorted(names) if checked_file(os.path.join(here, name)))
     # This package writes down every phrase it bans and matches itself on nearly all of them.
     # Quieting them one pair at a time with the markers below buries the table under its own
     # pragmas, and a reader scrolling past a hundred of them stops reading them. The whole
