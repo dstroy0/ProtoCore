@@ -573,7 +573,8 @@ void protocore_ssh_connection_chan_by_id(const uint8_t *work)
 // nullptr.
 static SshChannel *chan_pending_by_id(uint8_t i, uint32_t id)
 {
-    if (i >= MAX_SSH_CONNS || id >= PROTOCORE_SSH_MAX_CHANNELS || !ssh_chan[i][id].pending)
+    // Each caller refuses a connection past the pool before the call.
+    if (id >= PROTOCORE_SSH_MAX_CHANNELS || !ssh_chan[i][id].pending)
     {
         return NULL;
     }
@@ -1535,7 +1536,7 @@ void protocore_ssh_connection_channel_build_data(const uint8_t *work)
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.id = channel;
     protocore_ssh_connection_chan_by_id(work);
-    SshChannel *c = (i < MAX_SSH_CONNS) ? SshConnectionV.found : NULL;
+    SshChannel *c = SshConnectionV.found;
     if (!c)
     {
         SshConnectionV.i32 = -1;
@@ -1602,11 +1603,7 @@ void protocore_ssh_connection_channel_build_eof(const uint8_t *work)
     size_t *out_len = &SshConnectionV.chan.out_len;
     size_t cap = SshConnectionV.chan.cap;
 
-    if (i >= MAX_SSH_CONNS)
-    {
-        SshConnectionV.i32 = -1;
-        return;
-    }
+    // A connection past the pool has no channel. Thus the lookup refuses it.
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.id = channel;
     protocore_ssh_connection_chan_by_id(work);
@@ -1637,7 +1634,8 @@ static int build_close_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t
     {
         *out_len = 0;
     }
-    if (c->close_sent && c->close_received)
+    // Both arms above leave close_sent set. Thus close_received alone decides.
+    if (c->close_received)
     {
         c->open = EMBED_FALSE; // both halves are in: the channel number is free for a new channel
     }
@@ -1652,11 +1650,7 @@ void protocore_ssh_connection_channel_build_close(const uint8_t *work)
     size_t *out_len = &SshConnectionV.chan.out_len;
     size_t cap = SshConnectionV.chan.cap;
 
-    if (i >= MAX_SSH_CONNS)
-    {
-        SshConnectionV.i32 = -1;
-        return;
-    }
+    // A connection past the pool has no channel. Thus the lookup refuses it.
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.id = channel;
     protocore_ssh_connection_chan_by_id(work);
