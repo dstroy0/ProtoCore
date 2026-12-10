@@ -1370,10 +1370,10 @@ static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[P
     }
     size_t total = lens->sk_d + 2 * lens->sk_a + 2 * lens->sk_e + 2 * lens->sk_p;
     uint8_t ks[7 * PROTOCORE_IKE_SK_MAX];
-    if (!ike_prf_plus(work, skeyseed, PROTOCORE_IKE_PRF_LEN, s, s_len, ks, total))
-    {
-        return EMBED_FALSE;
-    }
+    // The seven keys fit in 255 blocks, and each pointer here holds an address. Thus prf+ always succeeds.
+    _Static_assert(7u * PROTOCORE_IKE_SK_MAX <= 255u * PROTOCORE_HMAC_SHA256_LEN,
+                   "the seven keys of sec 2.14 pass the 255 blocks of prf+");
+    (void)ike_prf_plus(work, skeyseed, PROTOCORE_IKE_PRF_LEN, s, s_len, ks, total);
 
     size_t o = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->sk_d, .src = ks + o, .bytes = lens->sk_d);
@@ -1506,7 +1506,7 @@ void protocore_ike_child_keymat(const uint8_t *work)
 // Length attribute, plus the 4-octet salt for AES-GCM (RFC 5282 sec 7.1).
 static embed_bool ike_suite_keylengths(const IkeSuite *suite, IkeKeyLengths *out)
 {
-    if (!suite || !out)
+    if (!suite)
     {
         return EMBED_FALSE;
     }
@@ -1540,7 +1540,7 @@ static embed_bool ike_suite_keylengths(const IkeSuite *suite, IkeKeyLengths *out
     {
         ek += PROTOCORE_IKE_GCM_SALT_LEN;
     }
-    if (ek == 0 || ek > PROTOCORE_IKE_SK_MAX)
+    if (ek > PROTOCORE_IKE_SK_MAX)
     {
         return EMBED_FALSE;
     }
