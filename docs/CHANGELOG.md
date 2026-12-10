@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5f2ca66`](https://github.com/dstroy0/ProtoCore/commit/5f2ca66adee7c80f82eda132a66e48e89006d7e6))
 - update test report + coverage [skip ci] ([`6e78710`](https://github.com/dstroy0/ProtoCore/commit/6e787109ee413027c538ec2e9d97b248338eae73))
 - update CHANGELOG.md [skip ci] ([`22bffbb`](https://github.com/dstroy0/ProtoCore/commit/22bffbbb40101e7575ac513132d0c5c13c2c4242))
 - update CHANGELOG.md [skip ci] ([`8f2a607`](https://github.com/dstroy0/ProtoCore/commit/8f2a607e21e0e8701d3960eaae5b4302f58d4300))
@@ -26,6 +27,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Fix the six SonarCloud issues that the const pointers of the last change brought up. ([`258013b`](https://github.com/dstroy0/ProtoCore/commit/258013b6bb65cef5279d148cecd7048796c1edd4))
 - Fix the open SonarCloud issues in the library, the ports and the tools, and leave MMgr, embedded_types and idemIP to their own analysis. ([`7cdab0d`](https://github.com/dstroy0/ProtoCore/commit/7cdab0d9cf94b7084a8da746fe3b8fa2303fb364))
 - The TLS server bounds its fixed messages at build time, and each record of its flight that does not fit has a test. ([`0c25148`](https://github.com/dstroy0/ProtoCore/commit/0c2514847d7db3877901c9b4d2bd43ff5a5ae79c))
 - The test README puts the environments in tables of 100 rows so that doxygen can read it. ([`3c6d83c`](https://github.com/dstroy0/ProtoCore/commit/3c6d83c7e4387869d9b3836adcf55dca6f026eee))
