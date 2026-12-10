@@ -102,7 +102,7 @@
     "example": "L7-Application/CoapObserve",
     "flags": "-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_OBSERVE=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 860956,
+    "flash_bytes": 861976,
     "flash_capacity": 1310720,
     "ram_bytes": 58196,
     "ram_capacity": 327680
@@ -171,10 +171,10 @@
     "ram_capacity": 327680
   },
   "DIAG": {
-    "example": "Foundation/Configuration",
+    "example": "L7-Application/Diagnostics",
     "flags": "-DPROTOCORE_ENABLE_DIAG=1",
     "board": "esp32dev",
-    "flash_bytes": 882696,
+    "flash_bytes": 881096,
     "flash_capacity": 1310720,
     "ram_bytes": 73556,
     "ram_capacity": 327680
@@ -341,7 +341,7 @@
     "example": "L7-Application/HiSlip",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_HISLIP=1",
     "board": "esp32dev",
-    "flash_bytes": 857496,
+    "flash_bytes": 858796,
     "flash_capacity": 1310720,
     "ram_bytes": 78148,
     "ram_capacity": 327680
@@ -501,9 +501,9 @@
     "example": "L7-Application/GraphQL",
     "flags": "-DPROTOCORE_ENABLE_GRAPHQL=1",
     "board": "esp32dev",
-    "flash_bytes": 887008,
+    "flash_bytes": 884456,
     "flash_capacity": 1310720,
-    "ram_bytes": 73004,
+    "ram_bytes": 73036,
     "ram_capacity": 327680
   },
   "GUARDRAILS": {
