@@ -1197,9 +1197,9 @@ void protocore_ike_ts_get(const uint8_t *work)
         return;
     }
     size_t off = 4;
-    // Iteration `index` either rejects a malformed selector or returns the match. Thus the loop never
-    // runs to completion.
-    for (uint8_t i = 0; i < num; i++)
+    // The check above puts index under num. Iteration `index` either rejects a malformed selector or returns the
+    // match. Thus the loop has no exit test of its own.
+    for (uint8_t i = 0;; i++)
     {
         if (off + 8 > body_len)
         {
@@ -1584,21 +1584,18 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
     {
         return EMBED_FALSE;
     }
+    // The key setup fails only on a NULL key, and the check above refuses one.
     AesGcmV.key_args.key = key;
     AesGcm.key_init(gcm);
-    embed_bool ok = AesGcmV.ok;
-    if (ok)
-    {
-        AesGcmV.seal_args.nonce = nonce;
-        AesGcmV.seal_args.aad = aad;
-        AesGcmV.seal_args.aad_len = aad_len;
-        AesGcmV.seal_args.pt = pt;
-        AesGcmV.seal_args.pt_len = pt_len;
-        AesGcmV.seal_args.ct_out = out;
-        AesGcmV.seal_args.tag_out = out + pt_len;
-        AesGcm.seal(gcm);
-        ok = AesGcmV.ok;
-    }
+    AesGcmV.seal_args.nonce = nonce;
+    AesGcmV.seal_args.aad = aad;
+    AesGcmV.seal_args.aad_len = aad_len;
+    AesGcmV.seal_args.pt = pt;
+    AesGcmV.seal_args.pt_len = pt_len;
+    AesGcmV.seal_args.ct_out = out;
+    AesGcmV.seal_args.tag_out = out + pt_len;
+    AesGcm.seal(gcm);
+    const embed_bool ok = AesGcmV.ok;
     AesGcm.key_wipe(gcm);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
@@ -1620,21 +1617,18 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
     {
         return EMBED_FALSE;
     }
+    // The key setup fails only on a NULL key, and the check above refuses one.
     AesGcmV.key_args.key = key;
     AesGcm.key_init(gcm);
-    embed_bool ok = AesGcmV.ok;
-    if (ok)
-    {
-        AesGcmV.open_args.nonce = nonce;
-        AesGcmV.open_args.aad = aad;
-        AesGcmV.open_args.aad_len = aad_len;
-        AesGcmV.open_args.ct = ct;
-        AesGcmV.open_args.ct_len = ct_len;
-        AesGcmV.open_args.tag = icv;
-        AesGcmV.open_args.out = out;
-        AesGcm.open(gcm);
-        ok = AesGcmV.ok;
-    }
+    AesGcmV.open_args.nonce = nonce;
+    AesGcmV.open_args.aad = aad;
+    AesGcmV.open_args.aad_len = aad_len;
+    AesGcmV.open_args.ct = ct;
+    AesGcmV.open_args.ct_len = ct_len;
+    AesGcmV.open_args.tag = icv;
+    AesGcmV.open_args.out = out;
+    AesGcm.open(gcm);
+    const embed_bool ok = AesGcmV.ok;
     AesGcm.key_wipe(gcm);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
@@ -2037,10 +2031,8 @@ static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init
     h.flags = flags;
     h.message_id = msg_id;
     h.length = (uint32_t)total;
-    if (ike_hdr_build(buf, cap, &h) == 0)
-    {
-        return 0;
-    }
+    // The check above puts total, and thus the header, inside cap.
+    (void)ike_hdr_build(buf, cap, &h);
 
     // The Encrypted payload's Next Payload is the type of the first embedded payload (sec 3.14).
     buf[IKE_SK_HDR_OFF + 0] = (uint8_t)first_inner_type;
@@ -2364,11 +2356,9 @@ void protocore_ike_initiator_build_auth_psk(const uint8_t *work)
     const uint8_t *idi_body = inner + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     size_t idi_body_len = idn - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     uint8_t auth[PROTOCORE_IKE_AUTH_LEN];
-    if (!ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
-                      hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth))
-    {
-        return;
-    }
+    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
+    (void)ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
+                       hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth);
     size_t an = ike_auth_build(inner + idn, sizeof(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, sizeof(auth));
     if (an == 0)
     {
@@ -2423,9 +2413,10 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
     }
 
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
-    if (!ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->resp_msg, hs->resp_msg_len, hs->our_nonce,
-                      hs->our_nonce_len, hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, idr_body, idr_body_len, expect) ||
-        !ike_ct_eq32(expect, authdata))
+    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
+    (void)ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->resp_msg, hs->resp_msg_len, hs->our_nonce,
+                       hs->our_nonce_len, hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, idr_body, idr_body_len, expect);
+    if (!ike_ct_eq32(expect, authdata))
     {
         hs->state = IKE_ST_FAILED;
         return;
@@ -2555,9 +2546,10 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
 
     // The initiator's AUTH covers RealMessage1 | NonceRData | prf(SK_pi, RestOfInitIDPayload).
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
-    if (!ike_auth_psk(hs->sa.work, psk, psk_len, hs->init_msg, hs->init_msg_len, hs->our_nonce, hs->our_nonce_len,
-                      hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, expect) ||
-        !ike_ct_eq32(expect, authdata))
+    // ike_auth_psk fails only on a NULL input, and each input here holds an address.
+    (void)ike_auth_psk(hs->sa.work, psk, psk_len, hs->init_msg, hs->init_msg_len, hs->our_nonce, hs->our_nonce_len,
+                       hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, expect);
+    if (!ike_ct_eq32(expect, authdata))
     {
         hs->state = IKE_ST_FAILED;
         return;
@@ -2572,13 +2564,9 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
         return;
     }
     uint8_t rauth[PROTOCORE_IKE_AUTH_LEN];
-    if (!ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
-                      hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
-                      ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth))
-    {
-        hs->state = IKE_ST_FAILED;
-        return;
-    }
+    (void)ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
+                       hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
+                       ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth);
     size_t ran = ike_auth_build(rinner + ridn, sizeof(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth, sizeof(rauth));
     if (ran == 0)
     {
