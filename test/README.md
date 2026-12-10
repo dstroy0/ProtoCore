@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6231 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6240 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -53599,7 +53599,7 @@ A full directory of all **6231 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smb2 (14 tests)</b></summary>
+<summary><b>test_smb2 (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_smb2_header_layout</b></summary>
@@ -53898,6 +53898,163 @@ A full directory of all **6231 test cases**, in **371** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(back[i]),`
       * `Assert false (signed_key)`
       * `Assert false (cipher_keys)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_negotiate_311_refuses_each_bad_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(`
+      * `TEST_ASSERT_EQUAL_size_t(`
+      * `TEST_ASSERT_EQUAL_size_t(`
+      * `TEST_ASSERT_EQUAL_size_t(0,`
+      * `TEST_ASSERT_EQUAL_size_t(`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT,`
+      * `TEST_ASSERT_EQUAL_size_t(`
+      * `Assert not equal (0u, n)`
+      * `TEST_ASSERT_EQUAL_size_t(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_negotiate_311_with_no_cipher_and_no_pad</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(2, le16(b + 32));`
+      * `TEST_ASSERT_EQUAL_UINT16(SMB2_PREAUTH_INTEGRITY_CAPABILITIES, le16(buf + ctx));`
+      * `TEST_ASSERT_EQUAL_UINT16(8, le16(buf + ctx + 2));`
+      * `TEST_ASSERT_EQUAL_UINT16(SMB2_SIGNING_CAPABILITIES, le16(buf + ctx + 16));`
+      * `TEST_ASSERT_EQUAL_size_t(ctx + 16u + 12u, n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_negotiate_contexts_keep_each_whole_context</b></summary>
+
+    * **Assertions**:
+      * `Assert true (found.have_preauth)`
+      * `TEST_ASSERT_EQUAL_UINT16(2, found.salt_len);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA1, found.salt[0]);`
+      * `Assert true (found.have_preauth)`
+      * `Assert null (found.salt)`
+      * `Assert false (one_context(SMB2_PREAUTH_INTEGRITY_CAPABILITIES, 6u, PREAUTH_NO_HASH).have_preauth)`
+      * `Assert false (one_context(SMB2_PREAUTH_INTEGRITY_CAPABILITIES, 6u, PREAUTH_LONG_SALT).have_preauth)`
+      * `Assert false (one_context(SMB2_PREAUTH_INTEGRITY_CAPABILITIES, 4u, PREAUTH_SALT).have_preauth)`
+      * `Assert true (found.have_signing)`
+      * `TEST_ASSERT_EQUAL_UINT16(1, found.signing_algorithm);`
+      * `Assert false (one_context(SMB2_SIGNING_CAPABILITIES, 2u, ONE).have_signing)`
+      * `Assert false (one_context(SMB2_SIGNING_CAPABILITIES, 4u, NONE).have_signing)`
+      * `Assert false (one_context(SMB2_SIGNING_CAPABILITIES, 4u, TWO).have_signing)`
+      * `Assert true (found.have_encryption)`
+      * `TEST_ASSERT_EQUAL_UINT16(1, found.cipher);`
+      * `Assert false (one_context(SMB2_ENCRYPTION_CAPABILITIES, 2u, ONE).have_encryption)`
+      * `Assert false (one_context(SMB2_ENCRYPTION_CAPABILITIES, 4u, NONE).have_encryption)`
+      * `Assert false (one_context(SMB2_ENCRYPTION_CAPABILITIES, 4u, TWO).have_encryption)`
+      * `Assert false (found.have_preauth || found.have_signing || found.have_encryption)`
+      * `Assert true (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+      * `Assert true (found.have_preauth && found.have_signing)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_negotiate_contexts_refuse_each_bad_response</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, NULL, end, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, NULL))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, 63u, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, 127u, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, 135u, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end - 1u, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+      * `Assert false (Smb2.parse_negotiate_contexts(smb2_work, g_reply, end, &found))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_preauth_takes_each_edge_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(pre.hash),`
+      * `Assert not equal (sizeof(pre.hash)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_request_build_refuses_each_bad_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, NULL, cap, 1, 1, 0, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, NULL, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, TOKEN, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, TOKEN, 0x10000u));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, 64u + 24u + 3u, 1, 1, 0, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_tree_connect(smb2_work, NULL, cap, 1, 1, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_tree_connect(smb2_work, buf, cap, 1, 1, NULL, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_tree_connect(smb2_work, buf, cap, 1, 1, TOKEN, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_tree_connect(smb2_work, buf, cap, 1, 1, TOKEN, 0x10000u));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_tree_connect(smb2_work, buf, 64u + 8u + 3u, 1, 1, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_create(smb2_work, NULL, cap, 1, 1, 1, 0, 0, 0, 0, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_create(smb2_work, buf, cap, 1, 1, 1, 0, 0, 0, 0, NULL, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_create(smb2_work, buf, cap, 1, 1, 1, 0, 0, 0, 0, TOKEN, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_create(smb2_work, buf, cap, 1, 1, 1, 0, 0, 0, 0, TOKEN, 0x10000u));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_create(smb2_work, buf, 64u + 56u + 3u, 1, 1, 1, 0, 0, 0, 0, TOKEN, 4));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_close(smb2_work, NULL, cap, 1, 1, 1, FILE_ID));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_close(smb2_work, buf, cap, 1, 1, 1, NULL));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_close(smb2_work, buf, 64u + 23u, 1, 1, 1, FILE_ID));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_read(smb2_work, NULL, cap, 1, 1, 1, FILE_ID, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_read(smb2_work, buf, cap, 1, 1, 1, NULL, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_read(smb2_work, buf, 64u + 48u, 1, 1, 1, FILE_ID, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, NULL, cap, 1, 1, 1, FILE_ID, TOKEN, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, NULL, TOKEN, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, FILE_ID, NULL, 4, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, FILE_ID, TOKEN, 0, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0,`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, 64u + 48u + 3u, 1, 1, 1, FILE_ID, TOKEN, 4, 0));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_response_parse_refuses_each_bad_response</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse_response(command, g_reply, n, EMBED_TRUE))`
+      * `Assert false (parse_response(command, NULL, n, EMBED_TRUE))`
+      * `Assert false (parse_response(command, g_reply, n, EMBED_FALSE))`
+      * `Assert false (parse_response(command, g_reply, 63u, EMBED_TRUE))`
+      * `Assert false (parse_response(command, g_reply, n - 1u, EMBED_TRUE))`
+      * `Assert false (parse_response(command, g_reply, n, EMBED_TRUE))`
+      * `Assert false (parse_response(command, g_reply, n, EMBED_TRUE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_response_buffers_stay_inside_the_message</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Smb2.parse_session_setup_response(smb2_work, g_reply, n, &session))`
+      * `Assert equal ptr (g_reply + 72, session.sec_buf)`
+      * `Assert false (Smb2.parse_session_setup_response(smb2_work, g_reply, n - 1u, &session))`
+      * `Assert false (Smb2.parse_session_setup_response(smb2_work, g_reply, n, &session))`
+      * `Assert true (Smb2.parse_read_response(smb2_work, g_reply, n, &read))`
+      * `Assert equal ptr (g_reply + 80, read.data)`
+      * `Assert false (Smb2.parse_read_response(smb2_work, g_reply, n - 1u, &read))`
+      * `Assert false (Smb2.parse_read_response(smb2_work, g_reply, n, &read))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_signing_keys_and_aead_refuse_each_null_input</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(msg),`
+      * `Assert false (Smb2.verify(smb2_work, g_work, NULL, msg, sizeof(msg)))`
+      * `Assert false (Smb2.verify(smb2_work, g_work, KEY, NULL, sizeof(msg)))`
+      * `Assert false (Smb2.verify_cmac(smb2_work, g_work, KEY, msg, sizeof(msg) - 1u))`
+      * `Assert false (Smb2.derive_signing_key(smb2_work, KEY, SMB2_DIALECT_0300, NULL, NULL))`
+      * `Assert false (Smb2.derive_encryption_keys(smb2_work, KEY, SMB2_DIALECT_0300, NULL, 16, NULL, s2c))`
+      * `Assert false (Smb2.derive_encryption_keys(smb2_work, KEY, SMB2_DIALECT_0300, NULL, 16, c2s, NULL))`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.encrypt(smb2_work, cipher, KEY, NULL, 0, msg, sizeof(msg), blob, sizeof(blob)));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, NULL, sizeof(msg), blob, sizeof(blob)));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, msg, sizeof(msg), NULL, sizeof(blob)));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(blob), n);`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, NULL, blob, n, back, sizeof(back)));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, KEY, blob, n, NULL, sizeof(back)));`
   </details>
 
 </details>
