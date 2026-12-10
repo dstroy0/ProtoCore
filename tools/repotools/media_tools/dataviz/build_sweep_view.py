@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Sweeps the analysis and draws every setting at once. Thus an artifact of the analysis is visible.
 
@@ -251,7 +251,7 @@ def main():
         page = handle.read()
     if "</script>" not in page:
         raise SystemExit("template is truncated: the script tag is never closed")
-    page = page.replace("/*VOXEL_DATA*/null", json.dumps(payload, separators=(",", ":")))
+    page = page.replace("/*VOXEL_DATA*/ null", json.dumps(payload, separators=(",", ":")))
 
     target = text("--out") or os.path.join(HERE, "sweep_view.html")
     with io.open(target, "w", encoding="utf-8", newline="\n") as handle:

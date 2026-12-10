@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Turns a table into a flat chart: lines, time series, scatter, steps or bars.
 
@@ -190,7 +190,7 @@ def main():
         page = handle.read()
     if "</script>" not in page:
         raise SystemExit("template is truncated: the script tag is never closed")
-    page = page.replace("/*CHART_DATA*/null", json.dumps(payload, separators=(",", ":")))
+    page = page.replace("/*CHART_DATA*/ null", json.dumps(payload, separators=(",", ":")))
 
     target = one("--out")
     if target is None:

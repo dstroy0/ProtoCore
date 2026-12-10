@@ -1,5 +1,3 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
 """Render source files to numbered PNG pages, for surveying at image density.
 
     src2png.py <file> <out_stem> [lines_per_page] [pt] [start] [end]
@@ -7,7 +5,7 @@
 
 The directory form walks <dir>, renders every file whose extension is in
 WALK_EXTS, and writes <dest>/<name>_<ext>_<n>.png. Pages break on whole lines
-once the page holds kb_per_page kilobytes, and a line never splits across two.
+once the page holds kb_per_page kilobytes. Thus a line never splits across two.
 """
 
 import os
@@ -64,7 +62,7 @@ def by_bytes(lines, kb_per_page):
 
 
 def write_page(chunk, first_lineno, name, font, cw, size):
-    """One page: the line number in grey, the line in black, clipped at 160 columns."""
+    """One page: the line number in gray, the line in black, clipped at 160 columns."""
     lh = size + 5
     widest = min(max((len(x) for x in chunk), default=1), 160)
     W = int(cw * (widest + 7)) + 24
@@ -116,6 +114,12 @@ def render_tree(root, dest, kb_per_page, size, font, cw):
 
 
 def main():
+    # Both forms take a source and a destination. A call with fewer arguments gets the usage text
+    # and exit code 2, and not an IndexError.
+    if len(sys.argv) < 3:
+        sys.stderr.write(__doc__)
+        return 2
+
     src = sys.argv[1]
     dst = sys.argv[2]
 
@@ -134,7 +138,8 @@ def main():
 
     for name, W, H in pages:
         print("{0}  {1}x{2}".format(name, W, H))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

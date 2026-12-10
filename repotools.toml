@@ -17,7 +17,7 @@ copyright = "Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>"
 prefix = "PROTOCORE"
 
 [layout]
-source = ["src", "include"]
+source = ["src"]
 docs = ["docs"]
 examples = ["examples"]
 tests = ["test"]

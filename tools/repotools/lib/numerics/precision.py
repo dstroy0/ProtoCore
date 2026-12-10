@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Arbitrary-precision transform, for when float64 is the thing being measured.
 
@@ -54,8 +54,6 @@ def pi_at(prec):
                 term = -term / square
                 step += 2
                 add = term / step
-                if add == 0:
-                    break
                 before = total
                 total += add
                 if total == before:

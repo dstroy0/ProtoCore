@@ -1,4 +1,4 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Plots one or more expressions over a grid and hands them to the shape viewer.
 
@@ -126,15 +126,12 @@ def main():
     def text(name):
         return argv[argv.index(name) + 1] if name in argv else None
 
-    # Everything before the first option is an expression.
+    # Everything before the first option is an expression. The check above makes the first argument one.
     sources = []
     for one in argv:
         if one.startswith("-"):
             break
         sources.append(one)
-    if not sources:
-        sys.stderr.write("give at least one expression\n")
-        return 1
 
     x_low, x_high = pair("--x", -math.pi, math.pi)
     y_low, y_high = pair("--y", -math.pi, math.pi)
@@ -181,7 +178,7 @@ def main():
         page = handle.read()
     if "</script>" not in page:
         raise SystemExit("template is truncated: the script tag is never closed")
-    page = page.replace("/*VOXEL_DATA*/null", json.dumps(payload, separators=(",", ":")))
+    page = page.replace("/*VOXEL_DATA*/ null", json.dumps(payload, separators=(",", ":")))
 
     target = text("--out") or os.path.join(HERE, "plot_view.html")
     with io.open(target, "w", encoding="utf-8", newline="\n") as handle:
