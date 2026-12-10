@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for the scripts beside the SonarCloud scan, and for the SVG tooltip script.
 
@@ -321,6 +321,35 @@ class TheTooltips(unittest.TestCase):
         )
         self.assertEqual(1, done.returncode)
         self.assertIn("SONAR_TOKEN not set", done.stderr)
+
+
+def property_value(text, key):
+    """Gives the value of one key of a properties file, with its continued lines joined."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if not line.startswith(key + "="):
+            continue
+        value = line[len(key) + 1 :]
+        while value.endswith("\\"):
+            index += 1
+            value = value[:-1] + lines[index].strip()
+        return value
+    return None
+
+
+class TheCoverageExclusions(unittest.TestCase):
+    def test_the_exclusions_are_the_vendored_paths_under_src(self):
+        from tools.ci_tooling import vendored
+
+        with open(os.path.join(ROOT, "sonar-project.properties"), encoding="utf-8") as handle:
+            text = handle.read()
+        listed = property_value(text, "sonar.coverage.exclusions").split(",")
+        wanted = [path + "**" for path in vendored.DIRS if path.startswith("src/")]
+        wanted += [path for path in vendored.FILES if path.startswith("src/")]
+        self.assertEqual(sorted(listed), sorted(wanted))
+
+    def test_a_key_that_is_absent_gives_none(self):
+        self.assertIsNone(property_value("a=1\n", "b"))
 
 
 if __name__ == "__main__":
