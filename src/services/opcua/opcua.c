@@ -1,4 +1,4 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -330,15 +330,11 @@ static embed_bool r_ext_object_skip(UaReader *r)
 static embed_bool r_request_header(UaReader *r, uint32_t *request_handle)
 {
     UaNodeId auth;
-    protocore_ua_r_nodeid(r, &auth);     // AuthenticationToken
-    (void)protocore_ua_r_u64(r);         // Timestamp (DateTime)
-    uint32_t rh = protocore_ua_r_u32(r); // RequestHandle
-    if (request_handle)
-    {
-        *request_handle = rh;
-    }
-    (void)protocore_ua_r_u32(r);         // ReturnDiagnostics
-    int32_t aid = protocore_ua_r_i32(r); // AuditEntryId (String)
+    protocore_ua_r_nodeid(r, &auth);         // AuthenticationToken
+    (void)protocore_ua_r_u64(r);             // Timestamp (DateTime)
+    *request_handle = protocore_ua_r_u32(r); // RequestHandle. Each caller gives the address of a field.
+    (void)protocore_ua_r_u32(r);             // ReturnDiagnostics
+    int32_t aid = protocore_ua_r_i32(r);     // AuditEntryId (String)
     if (aid > 0)
     {
         r_skip(r, (size_t)aid);
