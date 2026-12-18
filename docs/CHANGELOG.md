@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`1ee0719`](https://github.com/dstroy0/ProtoCore/commit/1ee07196582ce0b93a8238f3074facdf8c45c9b4))
+- update CHANGELOG.md [skip ci] ([`12967ca`](https://github.com/dstroy0/ProtoCore/commit/12967cacbb52243df364b215ae879b7e519c4b3a))
 - update CHANGELOG.md [skip ci] ([`3cd0e1e`](https://github.com/dstroy0/ProtoCore/commit/3cd0e1e6dca5a6d4efb937c6f0b7af62c47d2542))
 - update test report + coverage [skip ci] ([`45489d3`](https://github.com/dstroy0/ProtoCore/commit/45489d3daabba91c8f4e8d7a005679a23e1bebc3))
 - update CHANGELOG.md [skip ci] ([`44d0713`](https://github.com/dstroy0/ProtoCore/commit/44d071385ddb3c44410489233acbee7b14930c56))
@@ -37,6 +39,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP b0e848e, bound the quote of an ICMP error by its RFC 4884 length, and test the RFC 6936 zero checksum discard. ([`0235fdb`](https://github.com/dstroy0/ProtoCore/commit/0235fdba72ac22d5e508cd291ecd170012de8e5c))
 - Take idemIP 6c58674, and take each IPv4 Identification from its RFC 6864 source. ([`effab60`](https://github.com/dstroy0/ProtoCore/commit/effab60792b3d7a2c558c579dc1b63a49fd466e5))
 - Take idemIP f73c437, and state that the DHCPv4 client of the stack is not IPv6-only capable. ([`73289f6`](https://github.com/dstroy0/ProtoCore/commit/73289f6e54ad968f956cb666c3d9ab26c49ea071))
 - Fix the CI checks of the host driver, the changelog, the layer guard and the ESP32 library layout. ([`8cb3825`](https://github.com/dstroy0/ProtoCore/commit/8cb3825565855f6531480fd13506ff1358ba26c8))
@@ -73,6 +76,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6e75f82`](https://github.com/dstroy0/ProtoCore/commit/6e75f82a858cc209adbc7cb607454e86d00a5f39))
+- update the ESP32 build footprint table [skip ci] ([`0c42e36`](https://github.com/dstroy0/ProtoCore/commit/0c42e363dd82c2a8f259c722030c883849891f36))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e55d012`](https://github.com/dstroy0/ProtoCore/commit/e55d01225f6150cd91ba081bf8c508866b2ee4ef))
 - update the ESP32 build footprint table [skip ci] ([`48d4077`](https://github.com/dstroy0/ProtoCore/commit/48d4077e6b1ead126f0eff1cfe667665fe377636))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ca5df25`](https://github.com/dstroy0/ProtoCore/commit/ca5df2550657cc489df387a3e01f3374c75438a2))
 - update the ESP32 build footprint table [skip ci] ([`c3f8d74`](https://github.com/dstroy0/ProtoCore/commit/c3f8d74d5049f688f043f0958a077a8101f20089))
