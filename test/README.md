@@ -765,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6261 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6266 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -26676,7 +26676,7 @@ A full directory of all **6261 test cases**, in **374** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (4 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -26718,6 +26718,61 @@ A full directory of all **6261 test cases**, in **374** test suite directories. 
       * `Assert true message (send_to_peer(pcb), "a frame to an UNREACHABLE neighbor did not go")`
       * `Assert true message (last >= first + 3u && last <= HOST_PEER_NS_LOG, "too few multicast solicitations")`
       * `Assert true message (after > before, "a time between two solicitations did not grow")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_dad_solicitation_carries_a_nonce</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (sent >= 1u)`
+      * `Assert equal uint (sent, with_nonce)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_own_solicitation_come_back_is_no_duplicate</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dad_solicits(nonce, &with_nonce) >= 1u + IDEMIP_ND6_MAX_MULTICAST_SOLICIT)`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `Assert true (addresses_in(PROTOCORE_NET_ADDR6_PREFERRED) >= 2u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_another_nodes_solicitation_makes_a_duplicate</b></summary>
+
+    * **Assertions**:
+      * `Assert false (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_source_goes_to_the_router_of_its_prefix</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (address_of(first_prefix, &first))`
+      * `Assert true (address_of(second_prefix, &second))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, &first, ND6_TEST_PORT))`
+      * `Assert false message (send_off_link(pcb, src), "the first prefix went to the second router")`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(first.bytes, src, IDEMIP_IP6_ADDR_LEN);`
+      * `Assert not null (other)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(other, &second, ND6_TEST_PORT))`
+      * `Assert true message (send_off_link(other, src), "the second prefix did not go to the second router")`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_source_is_in_a_prefix_of_the_next_hop</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (address_of(second_prefix, &second))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT))`
+      * `Assert true message (send_off_link(pcb, src), "the datagram did not go to the next hop")`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);`
   </details>
 
 </details>

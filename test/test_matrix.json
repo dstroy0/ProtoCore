@@ -8544,7 +8544,7 @@
     },
     
     "native_idemip_net_nd6": {
-      "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor.",
+      "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection. It covers the RFC 8028 choice of the router and the source in a link with two prefixes.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1"

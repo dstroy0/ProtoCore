@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-17 20:41:31
+**Generated:** 2026-12-17 22:24:47
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7772 passed - 0s
+**Result:** ✅ 7777 passed - 0s
 
 ---
 
@@ -459,7 +459,7 @@
 | test_zigbee             | native_radio_zigbee         |    12 |   ✅   |        - |
 | test_zwave              | native_radio_zwave          |    11 |   ✅   |        - |
 | test_idemip_net_dhcp6   | native_idemip_net_dhcp6     |     4 |   ✅   |        - |
-| test_idemip_net_nd6     | native_idemip_net_nd6       |     4 |   ✅   |        - |
+| test_idemip_net_nd6     | native_idemip_net_nd6       |     9 |   ✅   |        - |
 | test_gpio_map_routes    | native_gpio_map_routes      |     5 |   ✅   |        - |
 
 ---
@@ -13611,7 +13611,7 @@
 
 </details>
 
-## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 4 passed
+## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 9 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13622,6 +13622,11 @@
 |   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                   |
 |   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                   |
 |   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE. |
+|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                   |
+|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                   |
+|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                   |
+|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                   |
+|   9 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                   |
 
 </details>
 
