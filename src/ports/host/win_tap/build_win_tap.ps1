@@ -61,11 +61,12 @@ $define = @(
     '/D_AMD64_', '/DAMD64', '/D_WIN64', '/DNTDDI_VERSION=0x0A000000', '/D_WIN32_WINNT=0x0A00', '/DWINVER=0x0A00',
     '/DNDIS_MINIPORT_DRIVER=1', '/DNDIS630_MINIPORT=1'
 )
+# The three MMgr sources come from the submodule under include/. The shims of src/ give the driver their headers.
 $sources = @(
     "$repo\src\ports\host\win_tap\win_tap_driver.c",
-    "$repo\src\memoria_operor\memoria_operor.c",
-    "$repo\src\proximus_operor\proximus_operor.c",
-    "$repo\src\verbum_scrutor\verbum_scrutor.c"
+    "$repo\include\MMgr\src\memoria_operor\memoria_operor.c",
+    "$repo\include\MMgr\src\proximus_operor\proximus_operor.c",
+    "$repo\include\MMgr\src\verbum_scrutor\verbum_scrutor.c"
 )
 # C4324 reports the padding of a structure to its alignment. The turnstiles give each lane a cache line of its own,
 # and that padding is their layout. Thus /wd4324 stays.

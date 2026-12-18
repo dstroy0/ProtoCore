@@ -32,15 +32,15 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
-- Merge Dependabot #59: Bump cspell from 10.6.0 to 10.7.0 ([`55f2c05`](https://github.com/dstroy0/ProtoCore/commit/55f2c05dde86a11db651b968aa5c61e54b352505))
-- Bump cspell from 10.6.0 to 10.7.0 ([`eeeee44`](https://github.com/dstroy0/ProtoCore/commit/eeeee44727cd0aea64875c61e75e1ddde89c24bf))
+- Merge Dependabot #59: Bump `cspell` from `10.6.0` to `10.7.0` ([`55f2c05`](https://github.com/dstroy0/ProtoCore/commit/55f2c05dde86a11db651b968aa5c61e54b352505))
+- Bump `cspell` from `10.6.0` to `10.7.0` ([`eeeee44`](https://github.com/dstroy0/ProtoCore/commit/eeeee44727cd0aea64875c61e75e1ddde89c24bf))
 - Take idemIP 9d2277a, and add the DAD nonce, the choice of the router by the source prefix and the bound UDP source. ([`9d6881d`](https://github.com/dstroy0/ProtoCore/commit/9d6881d69cdda8eefde758e705c631a647c01308))
-- Merge Dependabot #60: Bump streetsidesoftware/cspell-action from 9 to 10 ([`05eb7cf`](https://github.com/dstroy0/ProtoCore/commit/05eb7cffe122509c21505154621c7d92ae97dd43))
-- Bump streetsidesoftware/cspell-action from 9 to 10 ([`e1f2759`](https://github.com/dstroy0/ProtoCore/commit/e1f275961e01ff993a9de17324b0fa2733f6938c))
-- Merge Dependabot #62: Bump SonarSource/sonarqube-scan-action from 8 to 9 ([`e243813`](https://github.com/dstroy0/ProtoCore/commit/e2438139daf181dbf3f97140f30513cd5ba67bf6))
-- Bump SonarSource/sonarqube-scan-action from 8 to 9 ([`3d2bf6b`](https://github.com/dstroy0/ProtoCore/commit/3d2bf6bb3952e5c05d355be50faf90e7e471a081))
-- Merge Dependabot #63: Bump github/codeql-action from 4.39.5 to 4.39.7 ([`e42f742`](https://github.com/dstroy0/ProtoCore/commit/e42f7422ef1b96fbb6d79275f9ba4f53fa794727))
-- Bump github/codeql-action from 4.39.5 to 4.39.7 ([`b58a3d6`](https://github.com/dstroy0/ProtoCore/commit/b58a3d6233e18742be8ba549da31ae122bba2499))
+- Merge Dependabot #60: Bump `streetsidesoftware/cspell-action` from `9` to `10` ([`05eb7cf`](https://github.com/dstroy0/ProtoCore/commit/05eb7cffe122509c21505154621c7d92ae97dd43))
+- Bump `streetsidesoftware/cspell-action` from `9` to `10` ([`e1f2759`](https://github.com/dstroy0/ProtoCore/commit/e1f275961e01ff993a9de17324b0fa2733f6938c))
+- Merge Dependabot #62: Bump `SonarSource/sonarqube-scan-action` from `8` to `9` ([`e243813`](https://github.com/dstroy0/ProtoCore/commit/e2438139daf181dbf3f97140f30513cd5ba67bf6))
+- Bump `SonarSource/sonarqube-scan-action` from `8` to `9` ([`3d2bf6b`](https://github.com/dstroy0/ProtoCore/commit/3d2bf6bb3952e5c05d355be50faf90e7e471a081))
+- Merge Dependabot #63: Bump `github/codeql-action` from `4.39.5` to `4.39.7` ([`e42f742`](https://github.com/dstroy0/ProtoCore/commit/e42f7422ef1b96fbb6d79275f9ba4f53fa794727))
+- Bump `github/codeql-action` from `4.39.5` to `4.39.7` ([`b58a3d6`](https://github.com/dstroy0/ProtoCore/commit/b58a3d6233e18742be8ba549da31ae122bba2499))
 - Take MMgr, embedded_types and idemIP 9f61f06 as dependencies, and add the DHCPv6 client, the new neighbor behavior and the GPIO map route tests. ([`c823034`](https://github.com/dstroy0/ProtoCore/commit/c82303470bf5d2f91e206bd1e59971be96020f2f))
 - Fix the last open SonarCloud issue, in the shape audit tool. ([`54caf3f`](https://github.com/dstroy0/ProtoCore/commit/54caf3ff07e3282bc8cd53bad166472c18473d6d))
 - Fix the six SonarCloud issues that the const pointers of the last change brought up. ([`258013b`](https://github.com/dstroy0/ProtoCore/commit/258013b6bb65cef5279d148cecd7048796c1edd4))
