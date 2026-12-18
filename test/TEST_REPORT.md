@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-17 22:24:47
-**Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7777 passed - 0s
+**Generated:** 2026-12-18 05:10:27
+**Command:** `harness.py run` over 424 native envs
+**Result:** ✅ 7697 passed, 0 failed - 5701s
 
 ---
 
@@ -148,6 +148,7 @@
 | test_goose              | native_goose                |    10 |   ✅   |        - |
 | test_gpib               | native_gpib                 |    15 |   ✅   |        - |
 | test_gpio_map           | native_gpio_map             |    23 |   ✅   |        - |
+| test_gpio_map_routes    | native_gpio_map_routes      |     5 |   ✅   |        - |
 | test_graphql            | native_graphql_exec         |    27 |   ✅   |        - |
 | test_grpcweb            | native_grpcweb_frame        |    13 |   ✅   |        - |
 | test_guardrails         | native_guardrails           |    13 |   ✅   |        - |
@@ -425,7 +426,9 @@
 | test_concurrency        | native_tsan                 |     2 |   ✅   |        - |
 | test_ubx                | native_ubx_codec            |    18 |   ✅   |        - |
 | test_udp                | native_udp                  |    23 |   ✅   |        - |
-| test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     6 |   ✅   |        - |
+| test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     7 |   ✅   |        - |
+| test_idemip_net_dhcp6   | native_idemip_net_dhcp6     |     4 |   ✅   |        - |
+| test_idemip_net_nd6     | native_idemip_net_nd6       |     9 |   ✅   |        - |
 | test_idemip_net_static4 | native_idemip_net_static4   |     4 |   ✅   |        - |
 | test_idemip_net_ip4     | native_idemip_net_ip4       |     7 |   ✅   |        - |
 | test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     6 |   ✅   |        - |
@@ -458,9 +461,6 @@
 | test_xmpp               | native_xmpp                 |    18 |   ✅   |        - |
 | test_zigbee             | native_radio_zigbee         |    12 |   ✅   |        - |
 | test_zwave              | native_radio_zwave          |    11 |   ✅   |        - |
-| test_idemip_net_dhcp6   | native_idemip_net_dhcp6     |     4 |   ✅   |        - |
-| test_idemip_net_nd6     | native_idemip_net_nd6       |     9 |   ✅   |        - |
-| test_gpio_map_routes    | native_gpio_map_routes      |     5 |   ✅   |        - |
 
 ---
 
@@ -4178,6 +4178,23 @@
 |  21 | `test_a_sample_reads_the_seam_back_into_the_table`                 |   ✅   |             |
 |  22 | `test_a_missing_table_is_walked_zero_times`                        |   ✅   |             |
 |  23 | `test_begin_without_the_route_installer_changes_nothing`           |   ✅   |             |
+
+</details>
+
+---
+
+## test_gpio_map_routes - native_gpio_map_routes - ✅ 5 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                        | Status | Description |
+| --: | :------------------------------------------ | :----: | :---------- |
+|   1 | `test_a_get_gives_the_pin_table_as_json`    |   ✅   |             |
+|   2 | `test_a_post_drives_an_output_pin`          |   ✅   |             |
+|   3 | `test_a_post_that_does_not_parse_draws_400` |   ✅   |             |
+|   4 | `test_a_post_to_an_input_pin_draws_403`     |   ✅   |             |
+|   5 | `test_the_caller_names_the_path`            |   ✅   |             |
 
 </details>
 
@@ -12578,19 +12595,57 @@
 
 ---
 
-## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 6 passed
+## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 7 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                   | Status | Description |
-| --: | :----------------------------------------------------- | :----: | :---------- |
-|   1 | `test_a_lease_is_probed_before_the_interface_takes_it` |   ✅   |             |
-|   2 | `test_a_probe_conflict_declines_the_lease`             |   ✅   |             |
-|   3 | `test_a_second_conflict_gives_the_lease_up`            |   ✅   |             |
-|   4 | `test_a_dhcpnak_restarts_the_configuration`            |   ✅   |             |
-|   5 | `test_option_42_gives_the_time_server`                 |   ✅   |             |
-|   6 | `test_an_option_121_route_gives_the_next_hop`          |   ✅   |             |
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_lease_is_probed_before_the_interface_takes_it`     |   ✅   |             |
+|   2 | `test_a_probe_conflict_declines_the_lease`                 |   ✅   |             |
+|   3 | `test_a_second_conflict_gives_the_lease_up`                |   ✅   |             |
+|   4 | `test_a_dhcpnak_restarts_the_configuration`                |   ✅   |             |
+|   5 | `test_option_42_gives_the_time_server`                     |   ✅   |             |
+|   6 | `test_an_option_121_route_gives_the_next_hop`              |   ✅   |             |
+|   7 | `test_each_message_carries_the_rfc_4361_client_identifier` |   ✅   |             |
+
+</details>
+
+---
+
+## test_idemip_net_dhcp6 - native_idemip_net_dhcp6 - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_an_m_flag_takes_the_address_of_the_ia_na`         |   ✅   |             |
+|   2 | `test_an_o_flag_alone_takes_the_servers_and_no_address` |   ✅   |             |
+|   3 | `test_no_flag_starts_no_client`                         |   ✅   |             |
+|   4 | `test_an_address_in_use_draws_a_decline`                |   ✅   |             |
+
+</details>
+
+---
+
+## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 9 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description                                       |
+| --: | :------------------------------------------------------ | :----: | :------------------------------------------------ |
+|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                   |
+|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                   |
+|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                   |
+|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE. |
+|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                   |
+|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                   |
+|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                   |
+|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                   |
+|   9 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                   |
 
 </details>
 
@@ -13594,55 +13649,5 @@
 |   9 | `test_control_octets`                         |   ✅   |             |
 |  10 | `test_build_bounds`                           |   ✅   |             |
 |  11 | `test_parse_accepts_null_out_parameters`      |   ✅   |             |
-
-</details>
-
-## test_idemip_net_dhcp6 - native_idemip_net_dhcp6 - ✅ 4 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                                    | Status | Description |
-| --: | :------------------------------------------------------ | :----: | :---------- |
-|   1 | `test_an_m_flag_takes_the_address_of_the_ia_na`         |   ✅   |             |
-|   2 | `test_an_o_flag_alone_takes_the_servers_and_no_address` |   ✅   |             |
-|   3 | `test_no_flag_starts_no_client`                         |   ✅   |             |
-|   4 | `test_an_address_in_use_draws_a_decline`                |   ✅   |             |
-
-</details>
-
-## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 9 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                                    | Status | Description                                       |
-| --: | :------------------------------------------------------ | :----: | :------------------------------------------------ |
-|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                   |
-|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                   |
-|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                   |
-|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE. |
-|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                   |
-|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                   |
-|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                   |
-|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                   |
-|   9 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                   |
-
-</details>
-
----
-
-## test_gpio_map_routes - native_gpio_map_routes - ✅ 5 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                        | Status | Description |
-| --: | :------------------------------------------ | :----: | :---------- |
-|   1 | `test_a_get_gives_the_pin_table_as_json`    |   ✅   |             |
-|   2 | `test_a_post_drives_an_output_pin`          |   ✅   |             |
-|   3 | `test_a_post_that_does_not_parse_draws_400` |   ✅   |             |
-|   4 | `test_a_post_to_an_input_pin_draws_403`     |   ✅   |             |
-|   5 | `test_the_caller_names_the_path`            |   ✅   |             |
 
 </details>
