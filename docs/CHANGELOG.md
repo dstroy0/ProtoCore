@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`a43a104`](https://github.com/dstroy0/ProtoCore/commit/a43a10443b3c4c0845e5171db3275f5847b1bfee))
+- update CHANGELOG.md [skip ci] ([`74a2866`](https://github.com/dstroy0/ProtoCore/commit/74a286641b2517daf9c1042da2037817bcb94edf))
 - update CHANGELOG.md [skip ci] ([`0deec2f`](https://github.com/dstroy0/ProtoCore/commit/0deec2f418e172a8f6071e6343c17159890958b0))
 - update test report + coverage [skip ci] ([`498ceb0`](https://github.com/dstroy0/ProtoCore/commit/498ceb0ff3711ce8eda1f07bed7d5f183baca0df))
 - update test report + coverage [skip ci] ([`74a1e7d`](https://github.com/dstroy0/ProtoCore/commit/74a1e7d650dab9059bb3a4e0d099135e94cb8ae4))
@@ -32,6 +34,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Fix the CI checks of the host driver, the changelog, the layer guard and the ESP32 library layout. ([`8cb3825`](https://github.com/dstroy0/ProtoCore/commit/8cb3825565855f6531480fd13506ff1358ba26c8))
 - Merge Dependabot #59: Bump `cspell` from `10.6.0` to `10.7.0` ([`55f2c05`](https://github.com/dstroy0/ProtoCore/commit/55f2c05dde86a11db651b968aa5c61e54b352505))
 - Bump `cspell` from `10.6.0` to `10.7.0` ([`eeeee44`](https://github.com/dstroy0/ProtoCore/commit/eeeee44727cd0aea64875c61e75e1ddde89c24bf))
 - Take idemIP 9d2277a, and add the DAD nonce, the choice of the router by the source prefix and the bound UDP source. ([`9d6881d`](https://github.com/dstroy0/ProtoCore/commit/9d6881d69cdda8eefde758e705c631a647c01308))
