@@ -855,6 +855,7 @@ src/
 │   │   │   ├── icmp/
 │   │   │   │   ├── icmp.c
 │   │   │   │   ├── icmp6_in.c
+│   │   │   │   ├── icmp_ext.c
 │   │   │   │   ├── icmp_in.c
 │   │   │   │   └── icmpv6.c
 │   │   │   ├── igmp/
@@ -2110,6 +2111,7 @@ src/
 │   │   ├── icmp.h
 │   │   ├── icmp6_in.h
 │   │   ├── icmp_defines.h
+│   │   ├── icmp_ext.h
 │   │   ├── icmp_in.h
 │   │   ├── icmpv6.h
 │   │   └── icmpv6_defines.h
