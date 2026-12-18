@@ -8607,7 +8607,7 @@
     },
     
     "native_idemip_net_pmtu4": {
-      "desc": "Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. It covers DF on TCP and the Datagram Too Big of RFC 1191. It also covers the check of RFC 5927 sec 7.2, and the timeout of sec 6.3.",
+      "desc": "Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. It covers DF on TCP and the Datagram Too Big of RFC 1191. It also covers the check of RFC 5927 sec 7.2, and the timeout of sec 6.3. It covers the RFC 6864 sec 5.2 limit of the Identification, where a datagram goes with DF or the send refuses it.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1",

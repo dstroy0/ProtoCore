@@ -765,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6266 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6268 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -26778,7 +26778,7 @@ A full directory of all **6266 test cases**, in **374** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_pmtu4 (6 tests)</b></summary>
+<summary><b>test_idemip_net_pmtu4 (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_tcp_segment_goes_with_df</b></summary>
@@ -26792,8 +26792,6 @@ A full directory of all **6266 test cases**, in **374** test suite directories. 
     <summary><b>test_a_udp_datagram_goes_without_df_and_with_its_own_id</b></summary>
 
     * **Assertions**:
-      * `Assert not null (pcb)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, PMTU4_UDP_PORT))`
       * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
       * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
       * `Assert equal uint (2u, protocore_net_host_dgram_n)`
@@ -26839,6 +26837,27 @@ A full directory of all **6266 test cases**, in **374** test suite directories. 
       * `Assert not null (second)`
       * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
       * `Assert equal uint (PMTU4_WRITE, host_peer_tcp_text_max())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_held_back_datagram_that_fits_the_path_goes_atomic</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
+      * `Assert true message (only_datagram()->df, "a held-back datagram went without DF")`
+      * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
+      * `Assert false message (only_datagram()->df, "a datagram after one MDL took no value")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_held_back_datagram_past_the_path_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (tcp)`
+      * `Assert true (host_peer_too_bigs() >= 1u)`
+      * `Assert equal int (PROTOCORE_NET_ERR_CONN, send_octets(pcb, (uint16_t)PMTU4_LONG))`
+      * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
+      * `Assert true (only_datagram()->df)`
   </details>
 
 </details>
