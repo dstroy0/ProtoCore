@@ -6,6 +6,9 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`498ceb0`](https://github.com/dstroy0/ProtoCore/commit/498ceb0ff3711ce8eda1f07bed7d5f183baca0df))
+- update test report + coverage [skip ci] ([`74a1e7d`](https://github.com/dstroy0/ProtoCore/commit/74a1e7d650dab9059bb3a4e0d099135e94cb8ae4))
+- update CHANGELOG.md [skip ci] ([`1384ff7`](https://github.com/dstroy0/ProtoCore/commit/1384ff71bff5afbf2a652d6265216cf5e175c66c))
 - update CHANGELOG.md [skip ci] ([`c8387ad`](https://github.com/dstroy0/ProtoCore/commit/c8387ad1371de480bea9196ea7bb2aa91291955e))
 - update CHANGELOG.md [skip ci] ([`5f2ca66`](https://github.com/dstroy0/ProtoCore/commit/5f2ca66adee7c80f82eda132a66e48e89006d7e6))
 - update test report + coverage [skip ci] ([`6e78710`](https://github.com/dstroy0/ProtoCore/commit/6e787109ee413027c538ec2e9d97b248338eae73))
@@ -28,6 +31,13 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Merge Dependabot #60: Bump streetsidesoftware/cspell-action from 9 to 10 ([`05eb7cf`](https://github.com/dstroy0/ProtoCore/commit/05eb7cffe122509c21505154621c7d92ae97dd43))
+- Bump streetsidesoftware/cspell-action from 9 to 10 ([`e1f2759`](https://github.com/dstroy0/ProtoCore/commit/e1f275961e01ff993a9de17324b0fa2733f6938c))
+- Merge Dependabot #62: Bump SonarSource/sonarqube-scan-action from 8 to 9 ([`e243813`](https://github.com/dstroy0/ProtoCore/commit/e2438139daf181dbf3f97140f30513cd5ba67bf6))
+- Bump SonarSource/sonarqube-scan-action from 8 to 9 ([`3d2bf6b`](https://github.com/dstroy0/ProtoCore/commit/3d2bf6bb3952e5c05d355be50faf90e7e471a081))
+- Merge Dependabot #63: Bump github/codeql-action from 4.39.5 to 4.39.7 ([`e42f742`](https://github.com/dstroy0/ProtoCore/commit/e42f7422ef1b96fbb6d79275f9ba4f53fa794727))
+- Bump github/codeql-action from 4.39.5 to 4.39.7 ([`b58a3d6`](https://github.com/dstroy0/ProtoCore/commit/b58a3d6233e18742be8ba549da31ae122bba2499))
+- Take MMgr, embedded_types and idemIP 9f61f06 as dependencies, and add the DHCPv6 client, the new neighbor behavior and the GPIO map route tests. ([`c823034`](https://github.com/dstroy0/ProtoCore/commit/c82303470bf5d2f91e206bd1e59971be96020f2f))
 - Fix the last open SonarCloud issue, in the shape audit tool. ([`54caf3f`](https://github.com/dstroy0/ProtoCore/commit/54caf3ff07e3282bc8cd53bad166472c18473d6d))
 - Fix the six SonarCloud issues that the const pointers of the last change brought up. ([`258013b`](https://github.com/dstroy0/ProtoCore/commit/258013b6bb65cef5279d148cecd7048796c1edd4))
 - Fix the open SonarCloud issues in the library, the ports and the tools, and leave MMgr, embedded_types and idemIP to their own analysis. ([`7cdab0d`](https://github.com/dstroy0/ProtoCore/commit/7cdab0d9cf94b7084a8da746fe3b8fa2303fb364))
@@ -51,6 +61,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`c3f8d74`](https://github.com/dstroy0/ProtoCore/commit/c3f8d74d5049f688f043f0958a077a8101f20089))
 - update the ESP32 build footprint table [skip ci] ([`67003cb`](https://github.com/dstroy0/ProtoCore/commit/67003cb0c723d9958cf3b8b53719b1ee577309e0))
 - update the ESP32 build footprint table [skip ci] ([`3c3497d`](https://github.com/dstroy0/ProtoCore/commit/3c3497dfa4bd7107f8f1ed19da09d39633a965eb))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`5e2913c`](https://github.com/dstroy0/ProtoCore/commit/5e2913ca93b7ded4e3badb794d6f53a523bee2b4))
