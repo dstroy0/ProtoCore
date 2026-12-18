@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // ESP32-P4 (Waveshare P4-POE-ETH) physical (L1) link bring-up test anchor: the twin of the S3 pio
 // rig_s3_linktest, exercising the reorganized physical/esp backend's wired-Ethernet path on real silicon.

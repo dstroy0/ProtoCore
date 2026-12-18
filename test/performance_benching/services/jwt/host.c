@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for JWT HS256 bearer-auth verification, the per-request auth hot op. The call
 // pc_jwt_verify_hs256() splits the compact token, and enforces alg==HS256 (it refuses alg=none / RS256 / HS384). It

@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/udp/client/client.h"
 #include "network_drivers/transport/udp/server/server.h"
@@ -200,6 +200,31 @@ void test_client_sends_both_families()
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V6, protocore_net_host_udp_at(1)->type);
 }
 
+// RFC 4191 sec 3.2: a destination off the link goes to the router of the longest route that matches it. The router
+// of the link is no default router here, and its advertisement gives a route to 2001:db8:77::/48. Thus a datagram
+// into that prefix goes, and a datagram to a destination that no route matches does not.
+void test_a_route_information_option_gives_the_next_hop_off_the_link(void)
+{
+    static const uint8_t route[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0x77u};
+    uint8_t pay[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0x44), .bytes = (sizeof(pay)));
+    host_peer_ra_route_send(route, 48u);
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    UdpClientV.dst = addr("2001:db8:77::9");
+    UdpClientV.dst_port = 99;
+    UdpClientV.data = pay;
+    UdpClientV.len = sizeof(pay);
+    UdpClient.sendto(protocore_udp_client_span());
+    TEST_ASSERT_TRUE_MESSAGE(UdpClientV.ok, "the route gave no next hop");
+    UdpClientV.dst = addr("2001:db8:99::9");
+    UdpClientV.dst_port = 99;
+    UdpClientV.data = pay;
+    UdpClientV.len = sizeof(pay);
+    UdpClient.sendto(protocore_udp_client_span());
+    TEST_ASSERT_FALSE_MESSAGE(UdpClientV.ok, "a destination that no route matches went out");
+    TEST_ASSERT_EQUAL_UINT(1, protocore_net_host_udp_count());
+}
+
 // RFC 1112 sec 6.1: where the sender names no TTL, a datagram to a host group goes out with a TTL of 1. RFC 3493 sec
 // 5.2 gives IPv6 the same default hop limit. A datagram to one host keeps the default TTL.
 void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
@@ -256,6 +281,58 @@ void test_a_group_bind_sends_with_the_ttl_that_it_names()
     }
     UdpListenerV.bind.group_ip = NULL;
     UdpListenerV.bind.multicast_ttl = 0u;
+}
+
+// RFC 3376 sec 5.1: a join of a group sends a State-Change Report with a CHANGE_TO_EXCLUDE_MODE record, and the leave
+// sends one with a CHANGE_TO_INCLUDE_MODE record. Each Report goes to 224.0.0.22 with a TTL of 1, the Type of Service
+// 0xc0 and the Router Alert option (sec 4).
+void test_a_group_bind_and_close_send_igmpv3_state_change_reports(void)
+{
+    UdpListenerV.port = 5401;
+    UdpListenerV.bind.handler = on_dgram;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.group_ip = "239.1.2.3";
+    UdpListener.listen_multicast(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
+    uint32_t group = 0u;
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_igmp_reports() >= 1u, "the join sent no IGMPv3 Report");
+    TEST_ASSERT_EQUAL_UINT8(4u, host_peer_igmp_record(&group));
+    TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);
+    const unsigned joined = host_peer_igmp_reports();
+    UdpListenerV.port = 5401;
+    UdpListener.close(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_igmp_reports() > joined, "the leave sent no IGMPv3 Report");
+    TEST_ASSERT_EQUAL_UINT8(3u, host_peer_igmp_record(&group));
+    TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_igmp_malformed());
+    UdpListenerV.bind.group_ip = NULL;
+}
+
+// RFC 3376 sec 5.2: a General Query draws a Current-State Report within its Max Resp Time. The record of a group that
+// the host joined is MODE_IS_EXCLUDE with no sources.
+void test_a_general_query_draws_an_igmpv3_current_state_report(void)
+{
+    UdpListenerV.port = 5402;
+    UdpListenerV.bind.handler = on_dgram;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.group_ip = "239.1.2.4";
+    UdpListener.listen_multicast(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(UdpListenerV.ok);
+    // RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval
+    // times the Robustness Variable.
+    host_peer_advance(3000u);
+    const unsigned before = host_peer_igmp_reports();
+    host_peer_igmp_query();
+    host_peer_advance(1500u);
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_igmp_reports() > before, "the query drew no IGMPv3 Report");
+    uint32_t group = 0u;
+    TEST_ASSERT_EQUAL_UINT8(2u, host_peer_igmp_record(&group));
+    TEST_ASSERT_EQUAL_HEX32(0xEF010204u, group);
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_igmp_malformed());
+    UdpListenerV.port = 5402;
+    UdpListener.close(protocore_udp_listener_span());
+    UdpListenerV.bind.group_ip = NULL;
 }
 
 void test_a_spent_pbuf_pool_drops_the_datagram()
@@ -533,10 +610,11 @@ void test_an_mld_report_for_a_global_group_goes_from_the_link_local_address(void
     TEST_ASSERT_EQUAL_UINT8_ARRAY_MESSAGE(link_local, source, 16u, "the report did not go from the link-local address");
 }
 
-// RFC 3590 sec 4: where the interface has no valid link-local address, a Report or a Done goes from the unspecified
-// address (::). Thus a leave while the link-local address is still tentative sends its Done from ::. RFC 4862 sec 5.4
-// runs Duplicate Address Detection again when the link comes back up, and the address is tentative until it ends.
-void test_an_mld_done_goes_from_the_unspecified_address_before_a_link_local_one(void)
+// RFC 3810 sec 5.2.13: where the interface has no valid link-local address, a Report goes from the unspecified
+// address (::). Thus a leave while the link-local address is still tentative sends its TO_IN({}) record from ::. RFC
+// 4862 sec 5.4 runs Duplicate Address Detection again when the link comes back up, and the address is tentative until
+// it ends.
+void test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one(void)
 {
     host_peer_begin();
     protocore_host_link_set_up(EMBED_FALSE);
@@ -548,7 +626,7 @@ void test_an_mld_done_goes_from_the_unspecified_address_before_a_link_local_one(
     uint8_t link_local[16];
     TEST_ASSERT_FALSE_MESSAGE(stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local),
                               "the link-local address is already preferred");
-    const unsigned before = host_peer_mld_dones();
+    const unsigned before = host_peer_mld_leaves();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, group));
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(before + 1u, host_peer_mld_dones(), "the leave sent no Done");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(before + 1u, host_peer_mld_leaves(), "the leave sent no report");
 }

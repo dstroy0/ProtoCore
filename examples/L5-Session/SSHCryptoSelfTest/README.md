@@ -57,7 +57,7 @@ The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same
 
 ```cpp
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file SSHCryptoSelfTest.ino

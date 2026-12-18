@@ -1,5 +1,5 @@
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Sweeps the analysis and draws every setting at once. Thus an artifact of the analysis is visible.
 
 A spectrogram is a picture of a signal and a picture of the window that made it, and nothing in the

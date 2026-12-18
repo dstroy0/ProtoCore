@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """FTP (RFC 959 + RFC 2428/3659) interop: drive the device as an FTP client against a real pyftpdlib server.
 
 Role: the *device is the client*. This peer starts a real `pyftpdlib` FTP server (the reference implementation) in a

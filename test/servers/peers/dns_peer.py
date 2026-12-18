@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """DNS (RFC 1035) interop: query the device's authoritative DNS server with a real dnspython client.
 
 Role: the *device is the server*. The device answers A/IN queries for its built-in table on UDP/53

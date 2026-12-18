@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The PlatformIO extra script of the library: binds the format calls of the vendor archives before the link.
 
 library.json names this script in build.extraScript. Thus PlatformIO runs it for each build of the library. It finds

@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Does a namespace struct cost anything? Built twice from one source (see ../build_s3_nsbench.sh):
 // PROTOCORE_NS_FORM=0 calls three of twenty-four leaves by name, PROTOCORE_NS_FORM=1 calls the same three through

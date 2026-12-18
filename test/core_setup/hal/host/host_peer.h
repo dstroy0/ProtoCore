@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file host_peer.h
@@ -204,6 +204,19 @@ embed_bool host_peer_dhcp_lease(uint32_t address, uint32_t dns);
 /** @brief Answer each of the next @p count DHCPREQUEST messages with a DHCPNAK (RFC 2131 sec 4.3.2). */
 void host_peer_dhcp_nak(unsigned count);
 
+/**
+ * @brief Add two options to each later DHCPOFFER and DHCPACK of the peer. The call comes before host_peer_dhcp_lease.
+ *
+ * @param ntp          the time server of option 42 (RFC 2132 sec 8.3), host order, 0 for no option 42
+ * @param route_dest   the subnet of one RFC 3442 option 121 route, host order
+ * @param route_bits   the width of that route, 0 for no option 121
+ * @param route_router the router of that route, host order, 0 for a subnet on the link
+ */
+void host_peer_dhcp_options(uint32_t ntp, uint32_t route_dest, uint8_t route_bits, uint32_t route_router);
+
+/** @brief The target address of the last ARP REQUEST that the stack sent to resolve an address (RFC 826). */
+uint32_t host_peer_arp_target(void);
+
 /** @brief The DHCPDECLINE messages that the stack sent (RFC 2131 sec 4.4.1). */
 unsigned host_peer_dhcp_declines(void);
 
@@ -270,12 +283,81 @@ void host_peer_advance(uint32_t ms);
  */
 void host_peer_ra_send(uint32_t retrans_ms);
 
+/**
+ * @brief Send one Router Advertisement with a Router Lifetime of 0, so that the peer is no default router. It carries
+ *        an RFC 4191 sec 2.3 Route Information option for @p prefix of @p prefix_bits bits. Each later advertisement
+ *        of the peer is the same.
+ */
+void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
+
+/**
+ * @brief Make the peer the DHCPv6 server of the link (RFC 8415 sec 18.3). Each Reply carries @p dns in option 23
+ *        (RFC 3646 sec 3) and @p ntp in option 56 (RFC 5908 sec 4.1).
+ *
+ * @param address the address of each IA_NA of the server, NULL for no IA_NA
+ * @param dns     the name server of each Reply
+ * @param ntp     the time server of each Reply
+ */
+void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], const uint8_t ntp[16]);
+
+/**
+ * @brief Send one Router Advertisement with the M and O flags @p flags (RFC 4861 sec 4.2). Each later advertisement
+ *        of the peer is the same.
+ */
+void host_peer_ra_flags_send(uint8_t flags);
+
+/**
+ * @brief Option 61 of the last DHCP message of the stack (RFC 2132 sec 9.14), into @p out.
+ *
+ * @return the octets of the option, 0 for no option 61 or for an option longer than @p cap
+ */
+size_t host_peer_dhcp_client_id(uint8_t *out, size_t cap);
+
+/** @brief The Router Solicitations (RFC 4861 sec 6.3.7) that the stack sent since the case began. */
+unsigned host_peer_router_solicits(void);
+
+/**
+ * @brief The unsolicited Neighbor Advertisements to the all-routers group (RFC 9131 sec 6.1.2) that the stack sent
+ *        since the case began. The flags octet of the last one goes into @p flags.
+ */
+unsigned host_peer_unsolicited_nas(uint8_t *flags);
+
+/** @brief With @p silent true, the peer answers no Neighbor Solicitation for an address of the link. */
+void host_peer_ns_silent(embed_bool silent);
+
+/**
+ * @brief The Neighbor Solicitations to a solicited-node group that the stack sent since the case began, but those of
+ *        Duplicate Address Detection.
+ */
+unsigned host_peer_ns_multicasts(void);
+
+/** @brief The time of the solicitation @p index of host_peer_ns_multicasts, for the first HOST_PEER_NS_LOG of them. */
+uint32_t host_peer_ns_multicast_ms(unsigned index);
+
+/** @brief The Neighbor Solicitations to a solicited-node group whose time the peer keeps. */
+#define HOST_PEER_NS_LOG 8u
+
+/** @brief The Router Solicitations whose time the peer keeps. */
+#define HOST_PEER_RS_LOG 8u
+
+/** @brief The time of Router Solicitation @p index of the case, 0 past the first HOST_PEER_RS_LOG. */
+uint32_t host_peer_router_solicit_ms(unsigned index);
+
+/** @brief The DHCPv6 Request messages (RFC 8415 sec 18.2.2) that the stack sent since the case began. */
+unsigned host_peer_dhcp6_requests(void);
+
+/** @brief The DHCPv6 Information-request messages (RFC 8415 sec 18.2.6) that the stack sent since the case began. */
+unsigned host_peer_dhcp6_info_requests(void);
+
+/** @brief The DHCPv6 Decline messages (RFC 8415 sec 18.2.8) that the stack sent since the case began. */
+unsigned host_peer_dhcp6_declines(void);
+
 /** @brief The Multicast Listener Reports that the peer keeps a record of. */
 #define HOST_PEER_MLD_LOG 8u
 
 /**
- * @brief EMBED_TRUE where the stack sent a Multicast Listener Report for @p group (RFC 2710 sec 4) since the case
- *        began.
+ * @brief EMBED_TRUE where the stack sent a report for @p group since the case began. That is an MLDv1 Report (RFC
+ *        2710 sec 4), or a record of an MLDv2 Report (RFC 3810 sec 5.2).
  */
 embed_bool host_peer_mld_reported(const uint8_t group[16]);
 
@@ -286,8 +368,32 @@ embed_bool host_peer_mld_reported(const uint8_t group[16]);
  */
 embed_bool host_peer_mld_report_source(const uint8_t group[16], uint8_t source[16]);
 
-/** @brief The Multicast Listener Done messages (RFC 2710 sec 4) that the stack sent since the case began. */
-unsigned host_peer_mld_dones(void);
+/**
+ * @brief The leaves of a group that the stack sent since the case began. Each MLDv1 Done (RFC 2710 sec 4) is one, and
+ *        each MLDv2 TO_IN({}) record (RFC 3810 sec 6.1) is one.
+ */
+unsigned host_peer_mld_leaves(void);
+
+/** @brief The IGMPv3 Reports (RFC 3376 sec 4.2) that the stack sent since the case began. */
+unsigned host_peer_igmp_reports(void);
+
+/**
+ * @brief The IGMP messages since the case began whose IPv4 header or checksum breaks RFC 3376 sec 4. Each message has a
+ *        TTL of 1, the Type of Service 0xc0, the Router Alert option, and a Report goes to 224.0.0.22.
+ */
+unsigned host_peer_igmp_malformed(void);
+
+/**
+ * @brief The Record Type (RFC 3376 sec 4.2.12) of the last record of the last IGMPv3 Report, with its Multicast Address
+ *        in host order into @p group. 0 where no Report came.
+ */
+uint8_t host_peer_igmp_record(uint32_t *group);
+
+/**
+ * @brief Send one IGMPv3 General Query (RFC 3376 sec 4.1) from the gateway to 224.0.0.1, with the Router Alert option
+ *        and a Max Resp Time of one second.
+ */
+void host_peer_igmp_query(void);
 
 /**
  * @brief Send one UDP datagram from the global IPv6 address of the peer to the IPv6 address @p dst, at @p dst_port.

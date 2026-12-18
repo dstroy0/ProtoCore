@@ -1,5 +1,5 @@
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Arbitrary-precision transform, for when float64 is the thing being measured.
 
 A double carries 53 bits of mantissa. That puts the arithmetic's own noise floor around 300 dB

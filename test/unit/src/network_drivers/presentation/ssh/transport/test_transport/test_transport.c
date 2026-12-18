@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The cases of transport/transport.c (RFC 4253 sec 4.2, sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4). They
 // check the identification string, the binary packet protocol and the keys of a key exchange. They also check the

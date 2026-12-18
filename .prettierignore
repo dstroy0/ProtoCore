@@ -10,6 +10,11 @@ docs/SSH.md
 docs/TODO.md
 test/README.md
 
+# The submodules MMgr, embedded_types and idemIP, which format their own files.
+include/MMgr/
+include/embedded_types/
+include/idemIP/
+
 # Generated data: the compiler dependency graph is written by ci_tooling/generate/gen_dep_graph.py (compact
 # json.dump) and regenerated verbatim by CI; Prettier would reformat it and cause churn.
 test/dep_graph.json

@@ -1,5 +1,5 @@
 // ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PQ/T hybrid key exchanges of the SSH transport in its KEXINIT. The kex_algorithms list of RFC 4253
 // sec 7.1 names mlkem768x25519-sha256 (draft-ietf-sshm-mlkem-hybrid-kex) and sntrup761x25519-sha512@openssh.com first.

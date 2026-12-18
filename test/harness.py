@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 harness.py - the single entry point for the native test matrix.
 
@@ -1141,51 +1141,44 @@ def _flag_split(flags):
     # The CMake build gives every target these. A define that the env sets itself keeps the env's value.
     named = {define[2:].split("=", 1)[0] for define in defs}
     defs.extend(define for define in CMAKE_GLOBAL_DEFINES if define[2:].split("=", 1)[0] not in named)
-    # src/ holds protocore.h, the MMgr and embedded_types headers, and the idemIP tree at src/src/. The set is the
-    # same as tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES.
+    # The set is the same as tools/ci_tooling/build/gen_cmake.py BASE_INCLUDES, and the include directories of pc_deps
+    # in src/CMakeLists.txt.
     for base in (
         "-Itest/core_setup/hal/host",
         "-Itest/support",
         "-Isrc",
         "-I.",
-    ):
+    ) + DEP_INCLUDES:
         if base not in incs:
             incs.append(base)
     return incs, defs
 
 
-# The sources include/CMakeLists.txt builds as pc_mmgr. Every env links them. Thus no env names them.
-MMGR_SOURCES = [
-    "src/clz/clz.c",
-    "src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-    "src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-    "src/ascii_persona_bitorum/ascii_persona_bitorum.c",
-    "src/bitorum_introitus_exitus/bitorum_introitus_exitus.c",
-    "src/endian/endian.c",
-    "src/proximus_operor/proximus_operor.c",
-    "src/verbum_scrutor/verbum_scrutor.c",
-    "src/memoria_operor/memoria_operor.c",
-    "src/cellularum_laboro/cellularum_laboro.c",
-    "src/spatium/spatium.c",
-    "src/octetus_introitus_exitus/octetus_introitus_exitus.c",
-    "src/locus_carcerum/locus_carcerum.c",
-    "src/memoria_anularis/memoria_anularis.c",
-    "src/memoria_vector/memoria_vector.c",
-    "src/memoria_externa/memoria_externa.c",
-    "src/transformo/transformo.c",
-    "src/memoriam_praetereo/memoriam_praetereo.c",
-    "src/memoriam_praetereo/praet_ordo.c",
-    "src/memoriam_praetereo/praet_descriptor.c",
-    "src/fractio/fractio.c",
-    "src/verba_scribo/verba_scribo.c",
-    "src/verba_scribo/verba_linea.c",
-    "src/numeros_scribo/numeros_scribo.c",
-]
+# MMgr, embedded_types and idemIP, the submodules under include/. src/CMakeLists.txt reads the same directory.
+DEPS = "include"
+# cmake/ProtoCoreDeps.cmake lists the sources and the include directories of the submodules for every build.
+DEPS_CMAKE = os.path.join(ROOT, "cmake", "ProtoCoreDeps.cmake")
+
+
+def deps_list(name):
+    """The quoted entries of the set(name ...) of cmake/ProtoCoreDeps.cmake, in their order."""
+    with open(DEPS_CMAKE, encoding="utf-8") as f:
+        block = re.search(r"^set\(" + name + r"\b(.*?)\)", f.read(), re.MULTILINE | re.DOTALL)
+    return re.findall(r'"([^"]+)"', block.group(1))
+
+
+DEP_INCLUDES = tuple("-I" + DEPS + "/" + path for path in deps_list("PROTOCORE_DEP_INCLUDE_DIRS"))
+
+
+def mmgr_sources():
+    """The sources of MMgr, from cmake/ProtoCoreDeps.cmake, which lists them for pc_mmgr. Every env links them."""
+    return [DEPS + "/MMgr/src/" + s for s in deps_list("PROTOCORE_MMGR_SOURCES")]
+
 
 # The host hooks of the turnstiles, which include/CMakeLists.txt builds as pc_mmgr_host_hooks. Every
 # env links them beside MMgr. On Windows the hooks call into the synchronization library.
-MMGR_HOST_HOOKS = "test/core_setup/mmgr_host/host_wait.c"
-MMGR_HOST_HOOKS_INCLUDE = "-Itest/core_setup/mmgr_host"
+MMGR_HOST_HOOKS = DEPS + "/MMgr/test/support/host_wait.c"
+MMGR_HOST_HOOKS_INCLUDE = "-I" + DEPS + "/MMgr/test/support"
 MMGR_HOST_LIBS = ["-lm", "-lsynchronization"] if os.name == "nt" else ["-lm"]
 # On a MinGW target, a reference to a weak name keeps the offset of the weak default in its section.
 # One section for each function and object puts every weak default at offset 0, as the CMake build does.
@@ -1193,13 +1186,12 @@ WEAK_SECTION_FLAGS = ["-ffunction-sections", "-fdata-sections"] if os.name == "n
 
 
 def idemip_sources():
-    """The sources of idemIP, from include/CMakeLists.txt, which lists them for pc_idemip.
+    """The sources of idemIP, from cmake/ProtoCoreDeps.cmake, which lists them for pc_idemip.
 
     The direct compile reads the same list, and thus builds the same idemIP as the CMake build. The
     capabilities come from src/idemip_capabilities.h, on the include path of each build.
     """
-    with open(os.path.join(ROOT, "include", "CMakeLists.txt"), encoding="utf-8") as f:
-        return ["src/src/" + s for s in re.findall(r'"\$\{_pc_idemip_src\}/([^"]+\.c)"', f.read())]
+    return [DEPS + "/idemIP/src/" + s for s in deps_list("PROTOCORE_IDEMIP_SOURCES")]
 
 
 def _resolve_src(globs):
@@ -1755,7 +1747,10 @@ def cmd_readme_gen(a):
 
 # The host build's third-party libraries. platformio.ini declared them per native env. The envs are
 # CMake's now. Thus the list lives here and one install under .pio/libdeps/host serves every env.
-HOST_LIBS = ("throwtheswitch/Unity", "anurag3301/littlefs@^2.11.6")
+HOST_LIBS = (
+    "throwtheswitch/Unity",
+    "anurag3301/littlefs@^2.11.6",
+)
 HOST_LIBDEPS = os.path.join(ROOT, ".pio", "libdeps", "host")
 
 
@@ -1984,7 +1979,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
     for d in lib_incs:
         incs.append("-I" + os.path.relpath(d, ROOT).replace("\\", "/"))
     tus = _resolve_src(e["src"])
-    tus += [source for source in MMGR_SOURCES if source not in tus]
+    tus += [source for source in mmgr_sources() if source not in tus]
     tus += [source for source in idemip_sources() if source not in tus]
     tus.append(MMGR_HOST_HOOKS)
     incs.append(MMGR_HOST_HOOKS_INCLUDE)
@@ -2086,7 +2081,10 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
     return rc_total, "\n".join(out_lines)
 
 
-UNITY_LINE = re.compile(r"^(?P<file>[^:]*[/\\][^:]+\.c):(?P<line>\d+):(?P<test>[A-Za-z_]\w*):(?P<st>PASS|FAIL|IGNORE)")
+# A Windows path starts with a drive and its colon, as in D:\repo\test\x.c. The pattern takes that one colon.
+UNITY_LINE = re.compile(
+    r"^(?P<file>(?:[A-Za-z]:)?[^:]*[/\\][^:]+\.c):(?P<line>\d+):(?P<test>[A-Za-z_]\w*):(?P<st>PASS|FAIL|IGNORE)"
+)
 
 
 def parse_unity(text):

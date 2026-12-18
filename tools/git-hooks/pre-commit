@@ -39,11 +39,15 @@ cd "$(git rev-parse --show-toplevel)" 2>/dev/null || exit 0
 # Staged (added/copied/modified) paths that match the given pathspecs, without build_opt.h.
 staged() { git diff --cached --name-only --diff-filter=ACM -- "$@" 2>/dev/null | grep -v '/build_opt\.h$'; }
 
+# A list of paths goes to a tool in groups through xargs, and to git add on stdin. A long list on
+# the command line passes the limit of the host. xargs fails when one group fails.
+restage() { printf '%s\n' "$@" | git add --pathspec-from-file=-; }
+
 # 1) clang-format the STAGED C/C++/.ino files, then re-stage them.
 mapfile -t CF < <(staged '*.c' '*.cpp' '*.h' '*.hpp' '*.cc' '*.ino')
 if [ "${#CF[@]}" -gt 0 ] && command -v clang-format >/dev/null 2>&1; then
     printf '%s\n' "${CF[@]}" | xargs -d '\n' -P4 -n40 clang-format -i --style=file
-    git add -- "${CF[@]}"
+    restage "${CF[@]}"
 fi
 
 # 1b) Read-only drift check over the tracked C/C++/.ino files NOT in this commit. CI lints the
@@ -77,7 +81,7 @@ fi
 # 2) black (the default Python formatter; line-length from pyproject.toml)
 mapfile -t PY < <(staged '*.py')
 if [ "${#PY[@]}" -gt 0 ] && python -m black --version >/dev/null 2>&1; then
-    python -m black -q "${PY[@]}" 2>/dev/null && git add -- "${PY[@]}"
+    printf '%s\n' "${PY[@]}" | xargs -d '\n' -n200 python -m black -q 2>/dev/null && restage "${PY[@]}"
 fi
 
 # 3) prettier over every type that it owns, with the CRLF-safe end of line. Thus Windows checkouts
@@ -88,21 +92,22 @@ fi
 # shape never gets to a blob.
 mapfile -t PF < <(staged '*.md' '*.json' '*.yml' '*.yaml' '*.css' '*.html' '*.js' '*.cjs' '*.mjs')
 if [ "${#PF[@]}" -gt 0 ]; then
-    npx --no-install prettier --write --end-of-line auto "${PF[@]}" >/dev/null 2>&1 && git add -- "${PF[@]}"
+    printf '%s\n' "${PF[@]}" | xargs -d '\n' -n200 npx --no-install prettier --write --end-of-line auto >/dev/null 2>&1 &&
+        restage "${PF[@]}"
 fi
 
 # 3b) shfmt on the staged shell, and on the hooks themselves, which are shell with no extension.
 # The tree uses -i 4 -ci, and `ci.py fmt` runs the same flags over the whole tree.
 mapfile -t SH < <(staged '*.sh' 'tools/git-hooks/pre-commit' 'tools/git-hooks/post-commit')
 if [ "${#SH[@]}" -gt 0 ] && command -v shfmt >/dev/null 2>&1; then
-    shfmt -i 4 -ci -w "${SH[@]}" >/dev/null 2>&1 && git add -- "${SH[@]}"
+    printf '%s\n' "${SH[@]}" | xargs -d '\n' -n200 shfmt -i 4 -ci -w >/dev/null 2>&1 && restage "${SH[@]}"
 fi
 
 # 4) cspell: add unknown words from the scanned files (README.md + docs/**/*.md) to cspell.json
 mapfile -t MD < <(staged 'README.md' 'docs' | grep -E '^(README\.md|docs/.*\.md)$')
 if [ "${#MD[@]}" -gt 0 ] && [ -f cspell.json ]; then
-    WORDS=$(npx --no-install cspell --no-progress --no-summary --words-only --unique --config cspell.json \
-        "${MD[@]}" 2>/dev/null | tr -d '\r' | sort -u)
+    WORDS=$(printf '%s\n' "${MD[@]}" | xargs -d '\n' -n200 npx --no-install cspell --no-progress --no-summary \
+        --words-only --unique --config cspell.json 2>/dev/null | tr -d '\r' | sort -u)
     if [ -n "$WORDS" ]; then
         # shellcheck disable=SC2086
         if python tools/git-hooks/add_cspell_words.py $WORDS; then
@@ -154,7 +159,8 @@ if [ "${PROTOCORE_HOOK_NO_BANNED_SCAN:-0}" != "1" ]; then
     mapfile -t SB < <(staged '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' '*.ino')
     if [ "${#SB[@]}" -gt 0 ]; then
         PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
-        if [ -n "$PYBIN" ] && ! "$PYBIN" -m tools.ci_tooling.check.check_src_banned "${SB[@]}"; then
+        if [ -n "$PYBIN" ] && ! printf '%s\n' "${SB[@]}" |
+            xargs -d '\n' -n200 "$PYBIN" -m tools.ci_tooling.check.check_src_banned; then
             echo "pre-commit: BLOCKED - fix the banned construct(s) above before committing (docs/SRCBANNED.md)."
             exit 1
         fi
@@ -180,8 +186,9 @@ fi
 mapfile -t VS < <(staged 'src' 'test' 'core_setup' 'include' 'tools')
 if [ "${#VS[@]}" -gt 0 ]; then
     PYBIN=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
-    if [ -n "$PYBIN" ] && "$PYBIN" -m tools.ci_tooling.check.stamp_version --write --quiet "${VS[@]}"; then
-        git add -- "${VS[@]}"
+    if [ -n "$PYBIN" ] && printf '%s\n' "${VS[@]}" |
+        xargs -d '\n' -n200 "$PYBIN" -m tools.ci_tooling.check.stamp_version --write --quiet; then
+        restage "${VS[@]}"
     fi
 fi
 

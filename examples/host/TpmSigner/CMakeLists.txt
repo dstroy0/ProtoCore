@@ -1,5 +1,5 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # A signature service with an ML-DSA-65 key in a TPM 2.0, as a program of the host on a TAP device. The TPM is the
 # model of test/core_setup/hal/host/devices/tpm_device.h, on the bus calls of the host platform.

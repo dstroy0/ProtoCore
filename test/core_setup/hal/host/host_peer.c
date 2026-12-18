@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file host_peer.c
@@ -56,37 +56,67 @@ typedef struct
 typedef struct
 {
     PeerConn conn[HOST_PEER_CONNS];
-    uint16_t next_port;         ///< the next ephemeral port that the peer opens from
-    int resets;                 ///< the RST segments that the stack sent
-    int unreachables;           ///< the ICMP Destination Unreachable messages that the stack sent
-    protocore_pcb *accepted;    ///< the control block that the test listener took last
-    protocore_pcb *listener;    ///< the test listener of the stack
-    const uint8_t *reply;       ///< the response that the peer sends as a server [BORROWS], NULL for none
-    size_t reply_len;           ///< the octets of the response
-    size_t reply_at;            ///< the octets of the response that went out
-    int reply_conn;             ///< the connection that the response goes out on, -1 before the request
-    embed_bool pumping;         ///< a pump runs: a wait inside a pass does not start a second one
-    uint16_t syn_port;          ///< the port of the peer that the SYN rule names, 0 for none
-    uint8_t syn_answer;         ///< what the peer does with a SYN to syn_port: a HostPeerSynAnswer
-    uint32_t dhcp_address;      ///< the address of the lease that the peer serves, 0 for no DHCP server
-    uint32_t dhcp_dns;          ///< the name server of option 6 of the lease, 0 for no option 6
-    unsigned dhcp_naks;         ///< the DHCPREQUEST messages that the peer still answers with a DHCPNAK
-    unsigned dhcp_declines;     ///< the DHCPDECLINE messages that the stack sent
-    unsigned arp_probes;        ///< the ARP Probes that the stack sent (RFC 5227 sec 1.1)
-    unsigned arp_announcements; ///< the ARP Announcements that the stack sent (RFC 5227 sec 1.1)
-    unsigned arp_requests;      ///< the other ARP REQUESTs that the stack sent (RFC 826)
-    embed_bool router6;         ///< the peer is the IPv6 router of the link, and answers each solicitation
-    unsigned mld_reports;       ///< the Multicast Listener Reports that the stack sent
-    unsigned na_seen;           ///< the Neighbor Advertisements that the stack sent
-    uint32_t ra_retrans_ms;     ///< the Retrans Timer of each advertisement of the peer, 0 for unspecified
+    uint16_t next_port;          ///< the next ephemeral port that the peer opens from
+    int resets;                  ///< the RST segments that the stack sent
+    int unreachables;            ///< the ICMP Destination Unreachable messages that the stack sent
+    protocore_pcb *accepted;     ///< the control block that the test listener took last
+    protocore_pcb *listener;     ///< the test listener of the stack
+    const uint8_t *reply;        ///< the response that the peer sends as a server [BORROWS], NULL for none
+    size_t reply_len;            ///< the octets of the response
+    size_t reply_at;             ///< the octets of the response that went out
+    int reply_conn;              ///< the connection that the response goes out on, -1 before the request
+    embed_bool pumping;          ///< a pump runs: a wait inside a pass does not start a second one
+    uint16_t syn_port;           ///< the port of the peer that the SYN rule names, 0 for none
+    uint8_t syn_answer;          ///< what the peer does with a SYN to syn_port: a HostPeerSynAnswer
+    uint32_t dhcp_address;       ///< the address of the lease that the peer serves, 0 for no DHCP server
+    uint32_t dhcp_dns;           ///< the name server of option 6 of the lease, 0 for no option 6
+    uint32_t dhcp_ntp;           ///< the time server of option 42 of the lease, 0 for no option 42
+    uint32_t dhcp_route_dest;    ///< the subnet of the option 121 route of the lease
+    uint32_t dhcp_route_router;  ///< the router of that route, 0 for a subnet on the link
+    uint8_t dhcp_route_bits;     ///< the width of that route, 0 for no option 121
+    uint32_t arp_target;         ///< the target of the last ARP REQUEST that the stack sent
+    uint8_t dhcp_client_id[255]; ///< option 61 of the last DHCP message of the stack (RFC 2132 sec 9.14)
+    uint8_t dhcp_client_id_len;  ///< the octets of that option, 0 for no option 61
+    unsigned router_solicits;    ///< the Router Solicitations that the stack sent (RFC 4861 sec 6.3.7)
+    uint32_t router_solicit_ms[HOST_PEER_RS_LOG]; ///< the time of each of the first HOST_PEER_RS_LOG of them
+    unsigned dhcp_naks;           ///< the DHCPREQUEST messages that the peer still answers with a DHCPNAK
+    unsigned dhcp_declines;       ///< the DHCPDECLINE messages that the stack sent
+    unsigned arp_probes;          ///< the ARP Probes that the stack sent (RFC 5227 sec 1.1)
+    unsigned arp_announcements;   ///< the ARP Announcements that the stack sent (RFC 5227 sec 1.1)
+    unsigned arp_requests;        ///< the other ARP REQUESTs that the stack sent (RFC 826)
+    embed_bool router6;           ///< the peer is the IPv6 router of the link, and answers each solicitation
+    unsigned mld_reports;         ///< the MLDv1 Reports and the MLDv2 records that the stack sent
+    unsigned na_seen;             ///< the Neighbor Advertisements that the stack sent
+    unsigned na_unsolicited;      ///< those of them to the all-routers group (RFC 9131 sec 6.1.2)
+    uint8_t na_unsolicited_flags; ///< the R, S and O flags of the last of those
+    embed_bool ns_silent;         ///< the peer answers no solicitation for an address of the link
+    unsigned ns_multicasts;       ///< the solicitations of the stack to a solicited-node group, but those of DAD
+    uint32_t ns_multicast_ms[HOST_PEER_NS_LOG]; ///< the time of each of the first of those
+    uint32_t ra_retrans_ms;       ///< the Retrans Timer of each advertisement of the peer, 0 for unspecified
+    embed_bool ra_no_default;     ///< each advertisement has a Router Lifetime of 0 (RFC 4861 sec 4.2)
+    uint8_t ra_route_bits;        ///< the Prefix Length of the Route Information option, 0 for no option
+    uint8_t ra_route[16];         ///< the Prefix of that option (RFC 4191 sec 2.3)
+    uint8_t ra_flags;             ///< the M and O flags of each advertisement (RFC 4861 sec 4.2)
+    embed_bool dhcp6_on;          ///< the peer is the DHCPv6 server of the link (RFC 8415)
+    embed_bool dhcp6_assigns;     ///< the server gives the address dhcp6_address in an IA_NA
+    uint8_t dhcp6_address[16];    ///< the address of the IA_NA (RFC 8415 sec 21.6)
+    uint8_t dhcp6_dns[16];        ///< the name server of option 23 (RFC 3646 sec 3)
+    uint8_t dhcp6_ntp[16];        ///< the time server of option 56 (RFC 5908 sec 4.1)
+    unsigned dhcp6_requests;      ///< the Request messages that the stack sent
+    unsigned dhcp6_info_requests; ///< the Information-request messages that the stack sent
+    unsigned dhcp6_declines;      ///< the Decline messages that the stack sent
     uint8_t mld_groups[HOST_PEER_MLD_LOG][16];  ///< the group of each of the first HOST_PEER_MLD_LOG reports
     uint8_t mld_sources[HOST_PEER_MLD_LOG][16]; ///< the IPv6 source of each of those reports
-    unsigned mld_dones;                         ///< the Multicast Listener Done messages that the stack sent
-    uint16_t path_mtu;     ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
-    uint32_t too_big_seq;  ///< what each Datagram Too Big adds to the quoted sequence number
-    unsigned too_bigs;     ///< the Datagram Too Big messages that the peer sent
-    uint16_t tcp_text_max; ///< the longest TCP text of the stack that the path carried, since the last read
-    embed_bool tcp_df;     ///< the last IPv4 TCP segment of the stack had DF set
+    unsigned mld_leaves;     ///< the MLDv1 Done messages and the MLDv2 TO_IN({}) records that the stack sent
+    unsigned igmp_reports;   ///< the IGMPv3 Reports that the stack sent (RFC 3376 sec 4.2)
+    unsigned igmp_malformed; ///< the IGMP messages whose IPv4 header or checksum breaks RFC 3376 sec 4
+    uint8_t igmp_record;     ///< the Record Type of the last record of the last IGMPv3 Report
+    uint32_t igmp_group;     ///< the Multicast Address of that record, in host order
+    uint16_t path_mtu;       ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
+    uint32_t too_big_seq;    ///< what each Datagram Too Big adds to the quoted sequence number
+    unsigned too_bigs;       ///< the Datagram Too Big messages that the peer sent
+    uint16_t tcp_text_max;   ///< the longest TCP text of the stack that the path carried, since the last read
+    embed_bool tcp_df;       ///< the last IPv4 TCP segment of the stack had DF set
     embed_bool capture_on;
     embed_bool started;
 } Peer;
@@ -421,8 +451,9 @@ static void peer_udp_put(uint32_t src, uint32_t dst, uint16_t src_port, uint16_t
     peer_put(frame, IDEMIP_IPV4_HDR_LEN + udp_len);
 }
 
-// The value of option 53 of the DHCP message @p msg (RFC 2132 sec 9.6), 0 where it has none.
-static uint8_t peer_dhcp_type(const uint8_t *msg, size_t len)
+// The data of option @p code of the DHCP message @p msg (RFC 2132 sec 2), and its length into @p option_len. NULL
+// where the message has no such option, or the option runs past the message.
+static const uint8_t *peer_dhcp_option(const uint8_t *msg, size_t len, uint8_t code, uint8_t *option_len)
 {
     size_t at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
     while (at < len && msg[at] != IDEMIP_DHCP4_OPT_END)
@@ -432,17 +463,26 @@ static uint8_t peer_dhcp_type(const uint8_t *msg, size_t len)
             at++;
             continue;
         }
-        if (at + 2u >= len)
+        if (at + 2u >= len || at + 2u + msg[at + 1u] > len)
         {
-            return 0u;
+            return NULL;
         }
-        if (msg[at] == IDEMIP_DHCP4_OPT_MSG_TYPE)
+        if (msg[at] == code)
         {
-            return msg[at + 2u];
+            *option_len = msg[at + 1u];
+            return msg + at + 2u;
         }
         at += 2u + msg[at + 1u];
     }
-    return 0u;
+    return NULL;
+}
+
+// The value of option 53 of the DHCP message @p msg (RFC 2132 sec 9.6), 0 where it has none.
+static uint8_t peer_dhcp_type(const uint8_t *msg, size_t len)
+{
+    uint8_t option_len = 0u;
+    const uint8_t *const type = peer_dhcp_option(msg, len, IDEMIP_DHCP4_OPT_MSG_TYPE, &option_len);
+    return (type != NULL && option_len != 0u) ? type[0] : 0u;
 }
 
 // Writes the option @p code with the four octets of @p value at @p at, and gives the octet after it.
@@ -465,6 +505,14 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
         return;
     }
     const uint8_t type = peer_dhcp_type(msg, len);
+    // RFC 2132 sec 9.14: the peer keeps the client identifier of the last message, for host_peer_dhcp_client_id.
+    uint8_t client_id_len = 0u;
+    const uint8_t *const client_id = peer_dhcp_option(msg, len, IDEMIP_DHCP4_OPT_CLIENT_ID, &client_id_len);
+    s_peer.dhcp_client_id_len = client_id != NULL ? client_id_len : 0u;
+    if (client_id != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp_client_id, .src = client_id, .bytes = client_id_len);
+    }
     uint8_t answer = 0u;
     if (type == IDEMIP_DHCP4_DISCOVER)
     {
@@ -518,6 +566,24 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
     {
         at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_DNS_SERVER, s_peer.dhcp_dns);
     }
+    if (!nak && s_peer.dhcp_ntp != 0u)
+    {
+        at = peer_dhcp_opt32(out, at, IDEMIP_DHCP4_OPT_NTP_SERVER, s_peer.dhcp_ntp);
+    }
+    if (!nak && s_peer.dhcp_route_bits != 0u)
+    {
+        // RFC 3442: the width, the significant octets of the subnet number, then the router.
+        // Explicit casts narrow counts that are at most 9 octets
+        const uint8_t octets = (uint8_t)((s_peer.dhcp_route_bits + 7u) / 8u);
+        uint8_t dest[4];
+        idemip_wr32(dest, s_peer.dhcp_route_dest);
+        out[at] = IDEMIP_DHCP4_OPT_ROUTES;
+        out[at + 1u] = (uint8_t)(1u + octets + 4u);
+        out[at + 2u] = s_peer.dhcp_route_bits;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at + 3u, .src = dest, .bytes = octets);
+        idemip_wr32(out + at + 3u + octets, s_peer.dhcp_route_router);
+        at += 3u + octets + 4u;
+    }
     out[at] = IDEMIP_DHCP4_OPT_END;
     peer_udp_put(HOST_PEER_GATEWAY, 0xFFFFFFFFu, IDEMIP_DHCP4_PORT_SERVER, IDEMIP_DHCP4_PORT_CLIENT, out, sizeof(out));
 }
@@ -561,7 +627,7 @@ static void peer_udp_in(const uint8_t *frame, const uint8_t *ip, size_t ip_len)
 }
 
 // ---------------------------------------------------------------------------
-// IPv6: the peer is a host of the link and its router (RFC 4861)
+// IPv6: the peer is a host on the link, and the router of the link (RFC 4861)
 // ---------------------------------------------------------------------------
 
 static const uint8_t s_peer_ip6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_IP6;
@@ -611,15 +677,18 @@ static void peer6_icmp_sum(uint8_t *msg, size_t len, const uint8_t *src, const u
 }
 
 // RFC 4861 sec 6.2.3: one Router Advertisement from the link-local address of the peer to the all-nodes group. It
-// carries the Source Link-Layer Address option, and the prefix of the link with the L and A flags (sec 4.6.2).
+// carries the Source Link-Layer Address option, and the prefix of the link with the L and A flags (sec 4.6.2). Where
+// ra_route_bits is not 0, an RFC 4191 sec 2.3 Route Information option follows.
 static void peer6_ra_send(void)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_ROUTER_ADVERT, 0u);
-    msg[4] = 64u;                   // Cur Hop Limit
-    msg[6] = (uint8_t)(1800u >> 8); // Router Lifetime, seconds
-    msg[7] = (uint8_t)1800u;
+    msg[4] = 64u; // Cur Hop Limit
+    msg[5] = s_peer.ra_flags;
+    const uint16_t lifetime = s_peer.ra_no_default ? 0u : 1800u;
+    msg[6] = (uint8_t)(lifetime >> 8); // Router Lifetime, seconds
+    msg[7] = (uint8_t)lifetime;
     idemip_wr32(msg + 12u, s_peer.ra_retrans_ms); // Retrans Timer, milliseconds (sec 4.2)
     size_t at = IDEMIP_ICMP6_RA_HDR_LEN;
     msg[at] = IDEMIP_ICMP6_ND_OPT_SLLA;
@@ -637,6 +706,18 @@ static void peer6_ra_send(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX, .src = s_peer_prefix6,
                .bytes = IDEMIP_IP6_ADDR_LEN);
     at += 32u;
+    if (s_peer.ra_route_bits != 0u)
+    {
+        // RFC 4191 sec 2.3: Length 3 holds a Prefix of each length. The preference is Medium, 00.
+        uint8_t *const rio = msg + at;
+        rio[0] = IDEMIP_ICMP6_ND_OPT_ROUTE_INFO;
+        rio[1] = IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX;
+        rio[IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX_LEN] = s_peer.ra_route_bits;
+        idemip_wr32(rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_LIFETIME, 1800u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX, .src = s_peer.ra_route,
+                   .bytes = IDEMIP_IP6_ADDR_LEN);
+        at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
+    }
     peer6_icmp_sum(msg, at, s_peer_ll6, s_peer_all_nodes);
     uint8_t mac[IDEMIP_MAC_LEN];
     peer6_group_mac(s_peer_all_nodes, mac);
@@ -644,13 +725,14 @@ static void peer6_ra_send(void)
 }
 
 // RFC 4861 sec 7.2.4: the Neighbor Advertisement of the peer for its address @p target, to @p dst at @p mac. The
-// peer is a router. Thus the R flag is set (sec 4.4).
-static void peer6_na_send(const uint8_t *target, const uint8_t *dst, const uint8_t *mac)
+// peer is a router. Thus it sets the R flag (sec 4.4). The S flag is @p solicited. An answer to a solicitation from
+// the unspecified address clears it.
+static void peer6_na_send(const uint8_t *target, const uint8_t *dst, const uint8_t *mac, embed_bool solicited)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_NEIGHBOR_ADVERT, 0u);
-    msg[4] = (uint8_t)(IDEMIP_ICMP6_NA_FLAG_R | IDEMIP_ICMP6_NA_FLAG_S | IDEMIP_ICMP6_NA_FLAG_O);
+    msg[4] = (uint8_t)(IDEMIP_ICMP6_NA_FLAG_R | (solicited ? IDEMIP_ICMP6_NA_FLAG_S : 0u) | IDEMIP_ICMP6_NA_FLAG_O);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + 8u, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
     msg[IDEMIP_ICMP6_NA_HDR_LEN] = IDEMIP_ICMP6_ND_OPT_TLLA;
     msg[IDEMIP_ICMP6_NA_HDR_LEN + 1u] = 1u;
@@ -686,8 +768,156 @@ static void peer6_udp_put(const uint8_t *src, const uint8_t *dst, uint16_t src_p
     peer6_put(frame, src, dst, IDEMIP_IP6_NH_UDP, 64u, udp_len, mac);
 }
 
+// The report for @p group from the IPv6 source @p src, into the log of the first HOST_PEER_MLD_LOG reports.
+static void peer6_mld_log(const uint8_t *group, const uint8_t *src)
+{
+    if (s_peer.mld_reports >= HOST_PEER_MLD_LOG)
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.mld_groups[s_peer.mld_reports], .src = group, .bytes = 16u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.mld_sources[s_peer.mld_reports], .src = src, .bytes = 16u);
+    s_peer.mld_reports++;
+}
+
+// RFC 3810 sec 5.2: one Version 2 Multicast Listener Report of @p len octets from @p src. Each Multicast Address
+// Record goes into the log of reports. Sec 6.1 states a leave of a group as TO_IN({}), a CHANGE_TO_INCLUDE_MODE record
+// with no sources.
+static void peer6_mld2_in(const uint8_t *msg, size_t len, const uint8_t *src)
+{
+    const uint16_t records = idemip_rd16(msg + IDEMIP_ICMP6_OFF_MLD2_NREC);
+    size_t at = IDEMIP_ICMP6_MLD2_REPORT_HDR;
+    for (uint16_t k = 0u; k < records && at + IDEMIP_ICMP6_MLD2_REC_HDR <= len; k++)
+    {
+        const uint8_t *const record = msg + at;
+        const uint16_t nsrc = idemip_rd16(record + IDEMIP_ICMP6_OFF_MLD2_REC_NSRC);
+        if (record[IDEMIP_ICMP6_OFF_MLD2_REC_TYPE] == (uint8_t)IDEMIP_ICMP6_MLD2_TO_IN && nsrc == 0u)
+        {
+            s_peer.mld_leaves++;
+        }
+        peer6_mld_log(record + IDEMIP_ICMP6_OFF_MLD2_REC_ADDR, src);
+        // Sec 5.2.6: the Aux Data Len counts units of 32 bits.
+        at += IDEMIP_ICMP6_MLD2_REC_HDR + ((size_t)nsrc * 16u) + ((size_t)record[IDEMIP_ICMP6_OFF_MLD2_REC_AUX] * 4u);
+    }
+}
+
+// RFC 8415 sec 21.1: one option of @p len octets at @p at in @p out. It gives the octet after the option.
+static size_t peer6_dhcp6_option(uint8_t *out, size_t at, uint16_t code, const uint8_t *data, uint16_t len)
+{
+    idemip_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_CODE, code);
+    idemip_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_LEN, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at + IDEMIP_DHCP6_OPT_OFF_DATA, .src = data, .bytes = len);
+    return at + IDEMIP_DHCP6_OPT_HDR_LEN + len;
+}
+
+// RFC 8415 sec 18.3: the peer as the DHCPv6 server of the link. A Solicit draws an Advertise with a Preference of
+// 255, thus the client sends its Request at once (sec 18.2.1). A Request, a Renew, a Rebind, a Decline or an
+// Information-request draws a Reply. The Reply holds the name server of RFC 3646 sec 3 and the time server of RFC 5908
+// sec 4.1. Each message of the peer goes from its link-local address to port 546 of @p src.
+static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
+{
+    if (!s_peer.dhcp6_on || len < IDEMIP_DHCP6_FIXED_LEN)
+    {
+        return;
+    }
+    const uint8_t type = msg[IDEMIP_DHCP6_MSG_OFF_TYPE];
+    // Sec 18.3.8: the server marks a declined address as not available, and answers the Decline with a Reply.
+    if (type == (uint8_t)IDEMIP_DHCP6_DECLINE)
+    {
+        s_peer.dhcp6_declines++;
+        s_peer.dhcp6_assigns = EMBED_FALSE;
+    }
+    if (type == (uint8_t)IDEMIP_DHCP6_REQUEST)
+    {
+        s_peer.dhcp6_requests++;
+    }
+    if (type == (uint8_t)IDEMIP_DHCP6_INFORMATION_REQUEST)
+    {
+        s_peer.dhcp6_info_requests++;
+    }
+    if (type != (uint8_t)IDEMIP_DHCP6_SOLICIT && type != (uint8_t)IDEMIP_DHCP6_REQUEST &&
+        type != (uint8_t)IDEMIP_DHCP6_RENEW && type != (uint8_t)IDEMIP_DHCP6_REBIND &&
+        type != (uint8_t)IDEMIP_DHCP6_INFORMATION_REQUEST && type != (uint8_t)IDEMIP_DHCP6_DECLINE)
+    {
+        return;
+    }
+    const uint8_t *client = NULL;
+    uint16_t client_len = 0u;
+    uint32_t iaid = 0u;
+    embed_bool has_ia = EMBED_FALSE;
+    size_t at = IDEMIP_DHCP6_MSG_OFF_OPTIONS;
+    while (at + IDEMIP_DHCP6_OPT_HDR_LEN <= len)
+    {
+        const uint16_t code = idemip_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_CODE);
+        const uint16_t option_len = idemip_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_LEN);
+        if (at + IDEMIP_DHCP6_OPT_HDR_LEN + option_len > len)
+        {
+            return;
+        }
+        if (code == IDEMIP_DHCP6_OPT_CLIENTID)
+        {
+            client = msg + at + IDEMIP_DHCP6_OPT_OFF_DATA;
+            client_len = option_len;
+        }
+        if (code == IDEMIP_DHCP6_OPT_IA_NA && option_len >= 4u)
+        {
+            iaid = idemip_rd32(msg + at + IDEMIP_DHCP6_OPT_OFF_DATA);
+            has_ia = EMBED_TRUE;
+        }
+        at += IDEMIP_DHCP6_OPT_HDR_LEN + option_len;
+    }
+    if (client == NULL || client_len > IDEMIP_DHCP6_DUID_MAX)
+    {
+        return;
+    }
+    uint8_t out[IDEMIP_DHCP6_FIXED_LEN + 4u * 6u + 10u + IDEMIP_DHCP6_DUID_MAX + 40u + 1u + 16u + 20u] = {0};
+    out[IDEMIP_DHCP6_MSG_OFF_TYPE] =
+        (uint8_t)(type == (uint8_t)IDEMIP_DHCP6_SOLICIT ? IDEMIP_DHCP6_ADVERTISE : IDEMIP_DHCP6_REPLY);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + IDEMIP_DHCP6_MSG_OFF_XID, .src = msg + IDEMIP_DHCP6_MSG_OFF_XID,
+               .bytes = 3u);
+    // RFC 8415 sec 11.4: the DUID-LL of the peer, type 3 and hardware type 1, then its link-layer address.
+    uint8_t server[4u + IDEMIP_MAC_LEN] = {0u, 3u, 0u, 1u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server + 4u, .src = PEER_MAC, .bytes = IDEMIP_MAC_LEN);
+    size_t put = peer6_dhcp6_option(out, IDEMIP_DHCP6_MSG_OFF_OPTIONS, IDEMIP_DHCP6_OPT_SERVERID, server,
+                                    (uint16_t)sizeof(server));
+    put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_CLIENTID, client, client_len);
+    if (has_ia && s_peer.dhcp6_assigns)
+    {
+        // Sec 21.4: the IAID, then T1 and T2 of 0, thus the client chooses the times. Sec 21.6: one IA Address
+        // option follows, with a preferred lifetime of 3600 s and a valid lifetime of 7200 s.
+        uint8_t ia[IDEMIP_DHCP6_IA_NA_FIXED_LEN + IDEMIP_DHCP6_OPT_HDR_LEN + IDEMIP_DHCP6_IAADDR_FIXED_LEN] = {0};
+        idemip_wr32(ia, iaid);
+        idemip_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN, IDEMIP_DHCP6_OPT_IAADDR);
+        idemip_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN + 2u, IDEMIP_DHCP6_IAADDR_FIXED_LEN);
+        uint8_t *const address = ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN + IDEMIP_DHCP6_OPT_HDR_LEN;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address, .src = s_peer.dhcp6_address, .bytes = 16u);
+        idemip_wr32(address + 16u, 3600u);
+        idemip_wr32(address + 20u, 7200u);
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_IA_NA, ia, (uint16_t)sizeof(ia));
+    }
+    if (type == (uint8_t)IDEMIP_DHCP6_SOLICIT)
+    {
+        const uint8_t preference = 255u;
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_PREFERENCE, &preference, 1u);
+    }
+    else
+    {
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_DNS_SERVERS, s_peer.dhcp6_dns, 16u);
+        uint8_t ntp[IDEMIP_DHCP6_OPT_HDR_LEN + 16u] = {0};
+        idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_CODE, IDEMIP_DHCP6_NTP_SRV_ADDR);
+        idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_LEN, 16u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ntp + IDEMIP_DHCP6_OPT_OFF_DATA, .src = s_peer.dhcp6_ntp,
+                   .bytes = 16u);
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_NTP_SERVER, ntp, (uint16_t)sizeof(ntp));
+    }
+    uint8_t to[16];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = src, .bytes = 16u);
+    peer6_udp_put(s_peer_ll6, to, IDEMIP_DHCP6_PORT_SERVER, IDEMIP_DHCP6_PORT_CLIENT, out, put);
+}
+
 // One IPv6 packet from the stack. The peer answers a solicitation for one of its two addresses and, as the router,
-// each Router Solicitation. It takes each UDP datagram, as it takes one over IPv4.
+// each Router Solicitation. It takes each UDP datagram, as it takes one over IPv4. A datagram to port 547 goes to
+// the DHCPv6 server of the peer.
 static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
 {
     uint8_t nh = idemip_ip6_next_hdr(ip6);
@@ -707,6 +937,11 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = src, .bytes = 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = idemip_ip6_dst(ip6), .bytes = 16u);
         peer_tcp_seg(upper, idemip_ip6_payload_len(ip6), 0u, from, to);
+        return;
+    }
+    if (nh == IDEMIP_IP6_NH_UDP && idemip_udp_dst_port(upper) == IDEMIP_DHCP6_PORT_SERVER)
+    {
+        peer6_dhcp6_in(src, upper + IDEMIP_UDP_HDR_LEN, idemip_udp_payload_len(upper));
         return;
     }
     if (nh == IDEMIP_IP6_NH_UDP)
@@ -735,12 +970,16 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         return;
     }
     const uint8_t type = idemip_icmp6_type(upper);
-    if (type == (uint8_t)IDEMIP_ICMP6_MLD_REPORT && s_peer.mld_reports < HOST_PEER_MLD_LOG)
+    if (type == (uint8_t)IDEMIP_ICMP6_MLD_REPORT)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.mld_groups[s_peer.mld_reports],
-                   .src = idemip_icmp6_mld_group(upper), .bytes = 16u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.mld_sources[s_peer.mld_reports], .src = src, .bytes = 16u);
-        s_peer.mld_reports++;
+        peer6_mld_log(idemip_icmp6_mld_group(upper), src);
+        return;
+    }
+    if (type == (uint8_t)IDEMIP_ICMP6_MLD2_REPORT)
+    {
+        // The octets of the ICMPv6 message: the Payload Length less the Hop-by-Hop Options header.
+        const size_t len = (size_t)idemip_ip6_payload_len(ip6) - (size_t)(upper - (ip6 + IDEMIP_IPV6_HDR_LEN));
+        peer6_mld2_in(upper, len, src);
         return;
     }
     if (type == (uint8_t)IDEMIP_ICMP6_DEST_UNREACHABLE)
@@ -750,17 +989,33 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     }
     if (type == (uint8_t)IDEMIP_ICMP6_MLD_DONE)
     {
-        s_peer.mld_dones++;
+        s_peer.mld_leaves++;
         return;
     }
     if (type == (uint8_t)IDEMIP_ICMP6_NEIGHBOR_ADVERT)
     {
         s_peer.na_seen++;
+        // RFC 9131 sec 6.1.2: an unsolicited advertisement of a new address goes to the all-routers group.
+        static const uint8_t all_routers[IDEMIP_IP6_ADDR_LEN] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u,
+                                                                 0u,    0u,    0u, 0u, 0u, 0u, 0u, 0x02u};
+        if (peer6_same(idemip_ip6_dst(ip6), all_routers))
+        {
+            s_peer.na_unsolicited++;
+            s_peer.na_unsolicited_flags = upper[4];
+        }
         return;
     }
-    if (type == (uint8_t)IDEMIP_ICMP6_ROUTER_SOLICIT && s_peer.router6)
+    if (type == (uint8_t)IDEMIP_ICMP6_ROUTER_SOLICIT)
     {
-        peer6_ra_send();
+        if (s_peer.router_solicits < HOST_PEER_RS_LOG)
+        {
+            s_peer.router_solicit_ms[s_peer.router_solicits] = (uint32_t)millis();
+        }
+        s_peer.router_solicits++;
+        if (s_peer.router6)
+        {
+            peer6_ra_send();
+        }
         return;
     }
     if (type != (uint8_t)IDEMIP_ICMP6_NEIGHBOR_SOLICIT)
@@ -769,10 +1024,18 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     }
     const uint8_t *const target = idemip_icmp6_nd_target(upper);
     static const uint8_t unspecified[IDEMIP_IP6_ADDR_LEN] = {0u};
-    // A solicitation of Duplicate Address Detection comes from the unspecified address. The peer holds no address of
-    // the stack, and so it lets the stack keep each one (RFC 4862 sec 5.4.3).
+    // A solicitation of Duplicate Address Detection comes from the unspecified address. RFC 4862 sec 5.4.3: the peer
+    // defends its own two addresses with an advertisement to all-nodes, and lets the stack keep each other address.
     if (peer6_same(src, unspecified))
     {
+        if (peer6_same(target, s_peer_ip6) || peer6_same(target, s_peer_ll6))
+        {
+            uint8_t own[IDEMIP_IP6_ADDR_LEN];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
+            uint8_t mac[IDEMIP_MAC_LEN];
+            peer6_group_mac(s_peer_all_nodes, mac);
+            peer6_na_send(own, s_peer_all_nodes, mac, EMBED_FALSE);
+        }
         return;
     }
     // The peer answers for each address of the link but an address of the stack, as it answers ARP. That is its own two
@@ -786,12 +1049,26 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
             return;
         }
     }
+    // RFC 4861 sec 7.2.2 sends a solicitation of address resolution to the solicited-node group. RFC 7048 sec 3 sends
+    // the solicitations of an UNREACHABLE entry there too. The peer keeps the time of each one.
+    if (idemip_ip6_dst(ip6)[0] == 0xFFu)
+    {
+        if (s_peer.ns_multicasts < HOST_PEER_NS_LOG)
+        {
+            s_peer.ns_multicast_ms[s_peer.ns_multicasts] = (uint32_t)millis();
+        }
+        s_peer.ns_multicasts++;
+    }
+    if (s_peer.ns_silent)
+    {
+        return;
+    }
     // The answer goes to the link source of the solicitation (RFC 4861 sec 7.2.4).
     uint8_t to[IDEMIP_IP6_ADDR_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = src, .bytes = IDEMIP_IP6_ADDR_LEN);
     uint8_t own[IDEMIP_IP6_ADDR_LEN];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
-    peer6_na_send(own, to, idemip_eth_src(frame));
+    peer6_na_send(own, to, idemip_eth_src(frame), EMBED_TRUE);
 }
 
 static embed_bool peer6_stack_addr(const uint8_t *peer, protocore_net_ip *out);
@@ -825,6 +1102,47 @@ static void peer_too_big(const uint8_t *ip)
     s_peer.too_bigs++;
 }
 
+// RFC 3376 sec 4: one IGMP message of the stack, in the IPv4 datagram at @p ip of @p ip_len octets. Each message has a
+// TTL of 1, the Type of Service 0xc0, the Router Alert option and a valid checksum. A Version 3 Report goes to
+// 224.0.0.22, and the peer keeps the type and the group of its last record (RFC 3376 sec 4.2).
+static void peer_igmp_in(const uint8_t *ip, size_t ip_len)
+{
+    const size_t ihl = idemip_ip4_hdr_len(ip);
+    const uint8_t *const options = ip + IDEMIP_IPV4_HDR_LEN;
+    const uint8_t *const msg = ip + ihl;
+    const size_t len = ip_len - ihl;
+    const embed_bool header_ok =
+        (embed_bool)(idemip_ip4_ttl(ip) == IDEMIP_IGMP_TTL && idemip_ip4_tos(ip) == IDEMIP_IGMP_TOS &&
+                     ihl == IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN && options[0] == IDEMIP_IGMP_RA_TYPE &&
+                     options[1] == IDEMIP_IGMP_RA_LEN);
+    if (!header_ok || len < IDEMIP_IGMP_MSG_LEN || idemip_cksum(msg, len) != 0u)
+    {
+        s_peer.igmp_malformed++;
+        return;
+    }
+    if (msg[IDEMIP_IGMP_OFF_TYPE] != IDEMIP_IGMP_TYPE_REPORT_V3)
+    {
+        return;
+    }
+    if (idemip_ip4_dst(ip) != IDEMIP_IGMP_V3_ROUTERS)
+    {
+        s_peer.igmp_malformed++;
+        return;
+    }
+    s_peer.igmp_reports++;
+    const uint16_t records = idemip_rd16(msg + IDEMIP_IGMP_OFF_V3_NREC);
+    size_t at = IDEMIP_IGMP_V3_REPORT_HDR;
+    for (uint16_t index = 0u; index < records && at + IDEMIP_IGMP_REC_HDR <= len; index++)
+    {
+        const uint8_t *const record = msg + at;
+        s_peer.igmp_record = record[IDEMIP_IGMP_OFF_REC_TYPE];
+        s_peer.igmp_group = idemip_rd32(record + IDEMIP_IGMP_OFF_REC_ADDR);
+        // RFC 3376 sec 4.2.6: the Aux Data Len counts 32-bit words.
+        at += IDEMIP_IGMP_REC_HDR + (size_t)idemip_rd16(record + IDEMIP_IGMP_OFF_REC_NSRC) * IDEMIP_IGMP_ADDR_LEN +
+              (size_t)record[IDEMIP_IGMP_OFF_REC_AUX] * 4u;
+    }
+}
+
 // One frame from the stack. False where it was not a frame the peer acts on.
 static void peer_frame_in(const uint8_t *frame, size_t len)
 {
@@ -850,6 +1168,7 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
         else if (request)
         {
             s_peer.arp_requests++;
+            s_peer.arp_target = idemip_arp_tpa(payload);
         }
         // The peer answers for each address of the network but the address of the stack. That is its own, the gateway,
         // and each other host that a suite names. Thus a probe for any other address draws a conflict.
@@ -897,6 +1216,10 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
     else if (proto == IDEMIP_IP4_PROTO_ICMP && payload[idemip_ip4_hdr_len(payload)] == 3u)
     {
         s_peer.unreachables++;
+    }
+    else if (proto == IDEMIP_IGMP_IP_PROTO)
+    {
+        peer_igmp_in(payload, ip_len);
     }
 }
 
@@ -1670,11 +1993,164 @@ embed_bool host_peer_mld_reported(const uint8_t group[16])
     return EMBED_FALSE;
 }
 
-unsigned host_peer_mld_dones(void)
+unsigned host_peer_mld_leaves(void)
 {
     peer_ensure();
     host_peer_pump();
-    return s_peer.mld_dones;
+    return s_peer.mld_leaves;
+}
+
+void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], const uint8_t ntp[16])
+{
+    peer_ensure();
+    s_peer.dhcp6_on = EMBED_TRUE;
+    s_peer.dhcp6_assigns = (embed_bool)(address != NULL);
+    if (address != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_address, .src = address, .bytes = 16u);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_dns, .src = dns, .bytes = 16u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_ntp, .src = ntp, .bytes = 16u);
+}
+
+void host_peer_ra_flags_send(uint8_t flags)
+{
+    peer_ensure();
+    s_peer.router6 = EMBED_TRUE;
+    s_peer.ra_flags = flags;
+    host_peer_pump();
+    peer6_ra_send();
+    host_peer_pump();
+}
+
+size_t host_peer_dhcp_client_id(uint8_t *out, size_t cap)
+{
+    peer_ensure();
+    host_peer_pump();
+    if (s_peer.dhcp_client_id_len > cap)
+    {
+        return 0u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_peer.dhcp_client_id, .bytes = s_peer.dhcp_client_id_len);
+    return s_peer.dhcp_client_id_len;
+}
+
+unsigned host_peer_router_solicits(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.router_solicits;
+}
+
+void host_peer_ns_silent(embed_bool silent)
+{
+    peer_ensure();
+    s_peer.ns_silent = silent;
+}
+
+unsigned host_peer_ns_multicasts(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.ns_multicasts;
+}
+
+uint32_t host_peer_ns_multicast_ms(unsigned index)
+{
+    peer_ensure();
+    return (index < HOST_PEER_NS_LOG) ? s_peer.ns_multicast_ms[index] : 0u;
+}
+
+unsigned host_peer_unsolicited_nas(uint8_t *flags)
+{
+    peer_ensure();
+    host_peer_pump();
+    *flags = s_peer.na_unsolicited_flags;
+    return s_peer.na_unsolicited;
+}
+
+uint32_t host_peer_router_solicit_ms(unsigned index)
+{
+    peer_ensure();
+    return index < HOST_PEER_RS_LOG ? s_peer.router_solicit_ms[index] : 0u;
+}
+
+unsigned host_peer_dhcp6_requests(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.dhcp6_requests;
+}
+
+unsigned host_peer_dhcp6_info_requests(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.dhcp6_info_requests;
+}
+
+unsigned host_peer_dhcp6_declines(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.dhcp6_declines;
+}
+
+unsigned host_peer_igmp_reports(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.igmp_reports;
+}
+
+unsigned host_peer_igmp_malformed(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.igmp_malformed;
+}
+
+uint8_t host_peer_igmp_record(uint32_t *group)
+{
+    peer_ensure();
+    host_peer_pump();
+    *group = s_peer.igmp_group;
+    return s_peer.igmp_record;
+}
+
+void host_peer_igmp_query(void)
+{
+    peer_ensure();
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const ip = frame + IDEMIP_ETH_HDR_LEN;
+    uint8_t *const msg = ip + IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN;
+    // RFC 3376 sec 4.1: a General Query has a Group Address of zero and no sources. A Max Resp Code of 10 is one
+    // second, the QRV is 2, and a QQIC of 125 is 125 seconds.
+    msg[IDEMIP_IGMP_OFF_TYPE] = IDEMIP_IGMP_TYPE_QUERY;
+    msg[IDEMIP_IGMP_OFF_MAX_RESP] = 10u;
+    msg[IDEMIP_IGMP_OFF_QRV] = 2u;
+    msg[IDEMIP_IGMP_OFF_QQIC] = 125u;
+    idemip_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, idemip_cksum(msg, IDEMIP_IGMP_V3_QUERY_LEN));
+    const size_t ip_len = IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN + IDEMIP_IGMP_V3_QUERY_LEN;
+    IdemIpIp4Fields fields = {0};
+    fields.tos = IDEMIP_IGMP_TOS;
+    // Explicit cast narrows the length, which is 36 octets
+    fields.total_len = (uint16_t)ip_len;
+    fields.ttl = IDEMIP_IGMP_TTL;
+    fields.proto = IDEMIP_IGMP_IP_PROTO;
+    fields.src = HOST_PEER_GATEWAY;
+    fields.dst = IDEMIP_IGMP_ALL_SYSTEMS;
+    idemip_ip4_build(ip, &fields);
+    // RFC 3376 sec 4: the Query carries the Router Alert option of RFC 2113, one 32-bit word.
+    idemip_ip4_set_ver_ihl(ip, (uint8_t)(IDEMIP_IP4_IHL_MIN + 1u));
+    ip[IDEMIP_IPV4_HDR_LEN] = IDEMIP_IGMP_RA_TYPE;
+    ip[IDEMIP_IPV4_HDR_LEN + 1u] = IDEMIP_IGMP_RA_LEN;
+    idemip_ip4_recksum(ip);
+    uint8_t mac[IDEMIP_MAC_LEN];
+    idemip_ip4_addr_mcast_mac(mac, IDEMIP_IGMP_ALL_SYSTEMS);
+    idemip_eth_build(frame, mac, PEER_MAC, IDEMIP_ETHERTYPE_IPV4);
+    peer_put(frame, ip_len);
+    host_peer_pump();
 }
 
 embed_bool host_peer_mld_report_source(const uint8_t group[16], uint8_t source[16])
@@ -1773,6 +2249,18 @@ void host_peer_ra_send(uint32_t retrans_ms)
     host_peer_pump();
 }
 
+void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits)
+{
+    peer_ensure();
+    s_peer.router6 = EMBED_TRUE;
+    s_peer.ra_no_default = EMBED_TRUE;
+    s_peer.ra_route_bits = prefix_bits;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.ra_route, .src = prefix, .bytes = IDEMIP_IP6_ADDR_LEN);
+    host_peer_pump();
+    peer6_ra_send();
+    host_peer_pump();
+}
+
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len)
 {
     peer_ensure();
@@ -1837,6 +2325,22 @@ void host_peer_dhcp_nak(unsigned count)
 {
     peer_ensure();
     s_peer.dhcp_naks = count;
+}
+
+void host_peer_dhcp_options(uint32_t ntp, uint32_t route_dest, uint8_t route_bits, uint32_t route_router)
+{
+    peer_ensure();
+    s_peer.dhcp_ntp = ntp;
+    s_peer.dhcp_route_dest = route_dest;
+    s_peer.dhcp_route_bits = route_bits;
+    s_peer.dhcp_route_router = route_router;
+}
+
+uint32_t host_peer_arp_target(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.arp_target;
 }
 
 unsigned host_peer_dhcp_declines(void)

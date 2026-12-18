@@ -26,7 +26,7 @@
 # The two differ only in whether arduino-esp32 is required; the IDF components below are needed
 # either way, because the library #includes them directly across its feature set (the station
 # link -> esp_wifi, TLS/crypto -> mbedtls, OTA -> app_update, config -> nvs_flash, sensors ->
-# esp_driver_*). The IP stack is idemIP, in this tree.
+# esp_driver_*).
 # arduino-esp32 re-exports most of them, but declaring the direct dependencies is IDF best
 # practice and keeps a feature build from missing an include path.
 option(PROTOCORE_WITH_ARDUINO "Build against arduino-esp32 (Arduino-as-component). OFF = plain ESP-IDF." ON)
@@ -39,6 +39,17 @@ option(PROTOCORE_WITH_ARDUINO "Build against arduino-esp32 (Arduino-as-component
 # (cmake -P) to extract REQUIRES, and CONFIGURE_DEPENDS is illegal there. The glob is therefore
 # evaluated at configure time - run `idf.py reconfigure` after adding or removing a source file.
 file(GLOB_RECURSE PROTOCORE_SRCS "src/*.c" "src/*.cpp")
+# The sources under src/ports/arduino/ give Arduino the dependency sources below. This component builds those from
+# the list, and so it does not build the shims.
+list(FILTER PROTOCORE_SRCS EXCLUDE REGEX "/src/ports/arduino/")
+
+# MMgr, embedded_types and idemIP are the submodules under include/. The component builds the MMgr and idemIP sources
+# of cmake/ProtoCoreDeps.cmake, which the host build also builds.
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/ProtoCoreDeps.cmake")
+list(TRANSFORM PROTOCORE_MMGR_SOURCES PREPEND "include/MMgr/src/" OUTPUT_VARIABLE PROTOCORE_MMGR_FILES)
+list(TRANSFORM PROTOCORE_IDEMIP_SOURCES PREPEND "include/idemIP/src/" OUTPUT_VARIABLE PROTOCORE_IDEMIP_FILES)
+list(TRANSFORM PROTOCORE_DEP_INCLUDE_DIRS PREPEND "include/" OUTPUT_VARIABLE PROTOCORE_DEP_INCLUDES)
+list(APPEND PROTOCORE_SRCS ${PROTOCORE_MMGR_FILES} ${PROTOCORE_IDEMIP_FILES})
 
 set(PROTOCORE_REQUIRES
     mbedtls
@@ -68,7 +79,7 @@ endif()
 
 idf_component_register(
     SRCS ${PROTOCORE_SRCS}
-    INCLUDE_DIRS "src" "."
+    INCLUDE_DIRS "src" "." ${PROTOCORE_DEP_INCLUDES}
     REQUIRES ${PROTOCORE_REQUIRES}
 )
 

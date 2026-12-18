@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file ntp_service.c
@@ -24,6 +24,7 @@ static uint8_t http_date_work[16];      // the borrow an entry takes; HttpDate n
 #include "network_drivers/application/ntp_service/ntp_service.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
+#include "config/platform/platform.h"                    // protocore_net_ntp_server_get: the time server of the lease
 #include "endian/endian.h"                               // endian.rd32be / endian.wr32be: the timestamp fields
 #include "network_drivers/application/ntp/ntp.h"         // the packet this role asks with
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the client port and the ask
@@ -193,13 +194,18 @@ void protocore_ntp_service_begin(uint8_t *work)
         NtpServiceV.ok = EMBED_FALSE; // no storage
         return;
     }
-    IpV.args.text = host;
-    IpV.args.out = &dst;
-    Ip.parse(work);
-    if (!IpV.ok)
+    // RFC 2132 sec 8.3 and RFC 5908 sec 4: with no server named, the time server of the lease goes before
+    // PROTOCORE_NTP_SERVER1.
+    if (server1 != NULL || !protocore_net_ntp_server_get(&dst))
     {
-        NtpServiceV.ok = EMBED_FALSE; // a name, and this client has no resolver of its own
-        return;
+        IpV.args.text = host;
+        IpV.args.out = &dst;
+        Ip.parse(work);
+        if (!IpV.ok)
+        {
+            NtpServiceV.ok = EMBED_FALSE; // a name, and this client has no resolver of its own
+            return;
+        }
     }
     // Bind every time and not remembering: the listener rebinds a port it already holds, and a
     // port closed underneath this client is exactly the case a remembered flag would send a datagram

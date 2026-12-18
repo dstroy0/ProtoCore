@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Owner-context guard: fail if a library .c carries a loose file-scope mutable.
 
 The security model of the library is least privilege / object-capability. The mutable state of
@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 from tools import findroot
-from tools.ci_tooling import vendored
+from tools.ci_tooling import ports
 from tools.ci_tooling.lib import baseline as bl
 
 # findroot walks to the real root at each depth. A count of `.parent` levels from this file stops
@@ -231,7 +231,7 @@ def scan_extern_ctx():
     """Headers must not publish a context type through `extern`, because that makes it shared state."""
     out = []
     for hdr in sorted(SRC.rglob("*.h")):
-        if vendored.skipped_by_src_checks(str(hdr.relative_to(ROOT))):
+        if ports.is_port(str(hdr.relative_to(ROOT))):
             continue
         for i, line in enumerate(hdr.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             m = EXTERN_CTX_RE.match(line)
@@ -246,9 +246,7 @@ def main(argv) -> int:
     loose = []  # not a context at all - absolute, fails on sight
     linkage = []  # a context, but external linkage - ratcheted
     for cpp in sorted(
-        p
-        for p in SRC.rglob("*")
-        if p.suffix in (".c", ".cpp") and not vendored.skipped_by_src_checks(str(p.relative_to(ROOT)))
+        p for p in SRC.rglob("*") if p.suffix in (".c", ".cpp") and not ports.is_port(str(p.relative_to(ROOT)))
     ):
         anon_depth = -1  # brace depth at which an anonymous namespace opened, or -1
         depth = 0

@@ -3,7 +3,7 @@
   "version": "v0.0.0",
   "private": true,
   "description": "Dev/CI tooling manifest for ProtoCore.",
-  "license": "AGPL-3.0-or-later",
+  "license": "AGPL-3.0-or-later WITH AdditionRef-Game-exception",
   "homepage": "https://dstroy0.github.io/ProtoCore/",
   "repository": {
     "type": "git",

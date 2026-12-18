@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-10 08:25:24
+**Generated:** 2026-12-17 20:41:31
 **Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 7673 passed, 0 failed - 4070s
+**Result:** ✅ 7772 passed - 0s
 
 ---
 
@@ -424,8 +424,8 @@
 | test_transport          | native_transport            |    85 |   ✅   |        - |
 | test_concurrency        | native_tsan                 |     2 |   ✅   |        - |
 | test_ubx                | native_ubx_codec            |    18 |   ✅   |        - |
-| test_udp                | native_udp                  |    20 |   ✅   |        - |
-| test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     4 |   ✅   |        - |
+| test_udp                | native_udp                  |    23 |   ✅   |        - |
+| test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     6 |   ✅   |        - |
 | test_idemip_net_static4 | native_idemip_net_static4   |     4 |   ✅   |        - |
 | test_idemip_net_ip4     | native_idemip_net_ip4       |     7 |   ✅   |        - |
 | test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     6 |   ✅   |        - |
@@ -458,6 +458,9 @@
 | test_xmpp               | native_xmpp                 |    18 |   ✅   |        - |
 | test_zigbee             | native_radio_zigbee         |    12 |   ✅   |        - |
 | test_zwave              | native_radio_zwave          |    11 |   ✅   |        - |
+| test_idemip_net_dhcp6   | native_idemip_net_dhcp6     |     4 |   ✅   |        - |
+| test_idemip_net_nd6     | native_idemip_net_nd6       |     4 |   ✅   |        - |
+| test_gpio_map_routes    | native_gpio_map_routes      |     5 |   ✅   |        - |
 
 ---
 
@@ -12540,39 +12543,42 @@
 
 ---
 
-## test_udp - native_udp - ✅ 20 passed
+## test_udp - native_udp - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                         | Status | Description                                                                                             |
-| --: | :--------------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------ |
-|   1 | `test_listener_delivers_in_order_with_boundaries`                            |   ✅   |                                                                                                         |
-|   2 | `test_listener_peer_carries_v6`                                              |   ✅   |                                                                                                         |
-|   3 | `test_a_v6_datagram_to_no_binding_draws_port_unreachable`                    |   ✅   |                                                                                                         |
-|   4 | `test_listener_sends_from_a_bound_port`                                      |   ✅   |                                                                                                         |
-|   5 | `test_client_refuses_a_malformed_address_without_sending`                    |   ✅   |                                                                                                         |
-|   6 | `test_client_sends_both_families`                                            |   ✅   | The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it. |
-|   7 | `test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one`                      |   ✅   |                                                                                                         |
-|   8 | `test_a_group_bind_sends_with_the_ttl_that_it_names`                         |   ✅   |                                                                                                         |
-|   9 | `test_a_spent_pbuf_pool_drops_the_datagram`                                  |   ✅   | Each buffer of the pool is out, and the send finds none.                                                |
-|  10 | `test_every_send_returns_its_pbuf`                                           |   ✅   |                                                                                                         |
-|  11 | `test_capture_renders_a_v4_datagram`                                         |   ✅   |                                                                                                         |
-|  12 | `test_capture_renders_a_v6_datagram`                                         |   ✅   |                                                                                                         |
-|  13 | `test_capture_refuses_a_buffer_that_cannot_hold_it`                          |   ✅   |                                                                                                         |
-|  14 | `test_a_valid_neighbor_solicitation_draws_an_advertisement`                  |   ✅   |                                                                                                         |
-|  15 | `test_an_invalid_dad_solicitation_draws_no_advertisement`                    |   ✅   |                                                                                                         |
-|  16 | `test_a_multicast_solicited_advertisement_is_discarded`                      |   ✅   | A fresh stack holds no address.                                                                         |
-|  17 | `test_dad_waits_the_retrans_timer_of_the_advertisement`                      |   ✅   |                                                                                                         |
-|  18 | `test_a_reset_returns_retrans_timer_to_the_default`                          |   ✅   |                                                                                                         |
-|  19 | `test_an_mld_report_for_a_global_group_goes_from_the_link_local_address`     |   ✅   |                                                                                                         |
-|  20 | `test_an_mld_done_goes_from_the_unspecified_address_before_a_link_local_one` |   ✅   |                                                                                                         |
+|   # | Test                                                                          | Status | Description                                                                                                                                 |
+| --: | :---------------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------------------ |
+|   1 | `test_listener_delivers_in_order_with_boundaries`                             |   ✅   |                                                                                                                                             |
+|   2 | `test_listener_peer_carries_v6`                                               |   ✅   |                                                                                                                                             |
+|   3 | `test_a_v6_datagram_to_no_binding_draws_port_unreachable`                     |   ✅   |                                                                                                                                             |
+|   4 | `test_listener_sends_from_a_bound_port`                                       |   ✅   |                                                                                                                                             |
+|   5 | `test_client_refuses_a_malformed_address_without_sending`                     |   ✅   |                                                                                                                                             |
+|   6 | `test_client_sends_both_families`                                             |   ✅   | The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.                                     |
+|   7 | `test_a_route_information_option_gives_the_next_hop_off_the_link`             |   ✅   |                                                                                                                                             |
+|   8 | `test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one`                       |   ✅   |                                                                                                                                             |
+|   9 | `test_a_group_bind_sends_with_the_ttl_that_it_names`                          |   ✅   |                                                                                                                                             |
+|  10 | `test_a_group_bind_and_close_send_igmpv3_state_change_reports`                |   ✅   |                                                                                                                                             |
+|  11 | `test_a_general_query_draws_an_igmpv3_current_state_report`                   |   ✅   | RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval times the Robustness Variable. |
+|  12 | `test_a_spent_pbuf_pool_drops_the_datagram`                                   |   ✅   | Each buffer of the pool is out, and the send finds none.                                                                                    |
+|  13 | `test_every_send_returns_its_pbuf`                                            |   ✅   |                                                                                                                                             |
+|  14 | `test_capture_renders_a_v4_datagram`                                          |   ✅   |                                                                                                                                             |
+|  15 | `test_capture_renders_a_v6_datagram`                                          |   ✅   |                                                                                                                                             |
+|  16 | `test_capture_refuses_a_buffer_that_cannot_hold_it`                           |   ✅   |                                                                                                                                             |
+|  17 | `test_a_valid_neighbor_solicitation_draws_an_advertisement`                   |   ✅   |                                                                                                                                             |
+|  18 | `test_an_invalid_dad_solicitation_draws_no_advertisement`                     |   ✅   |                                                                                                                                             |
+|  19 | `test_a_multicast_solicited_advertisement_is_discarded`                       |   ✅   | A fresh stack holds no address.                                                                                                             |
+|  20 | `test_dad_waits_the_retrans_timer_of_the_advertisement`                       |   ✅   |                                                                                                                                             |
+|  21 | `test_a_reset_returns_retrans_timer_to_the_default`                           |   ✅   |                                                                                                                                             |
+|  22 | `test_an_mld_report_for_a_global_group_goes_from_the_link_local_address`      |   ✅   |                                                                                                                                             |
+|  23 | `test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one` |   ✅   |                                                                                                                                             |
 
 </details>
 
 ---
 
-## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 4 passed
+## test_idemip_net_dhcp4 - native_idemip_net_dhcp4 - ✅ 6 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12583,6 +12589,8 @@
 |   2 | `test_a_probe_conflict_declines_the_lease`             |   ✅   |             |
 |   3 | `test_a_second_conflict_gives_the_lease_up`            |   ✅   |             |
 |   4 | `test_a_dhcpnak_restarts_the_configuration`            |   ✅   |             |
+|   5 | `test_option_42_gives_the_time_server`                 |   ✅   |             |
+|   6 | `test_an_option_121_route_gives_the_next_hop`          |   ✅   |             |
 
 </details>
 
@@ -13586,5 +13594,50 @@
 |   9 | `test_control_octets`                         |   ✅   |             |
 |  10 | `test_build_bounds`                           |   ✅   |             |
 |  11 | `test_parse_accepts_null_out_parameters`      |   ✅   |             |
+
+</details>
+
+## test_idemip_net_dhcp6 - native_idemip_net_dhcp6 - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_an_m_flag_takes_the_address_of_the_ia_na`         |   ✅   |             |
+|   2 | `test_an_o_flag_alone_takes_the_servers_and_no_address` |   ✅   |             |
+|   3 | `test_no_flag_starts_no_client`                         |   ✅   |             |
+|   4 | `test_an_address_in_use_draws_a_decline`                |   ✅   |             |
+
+</details>
+
+## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description                                       |
+| --: | :------------------------------------------------------ | :----: | :------------------------------------------------ |
+|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                   |
+|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                   |
+|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                   |
+|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE. |
+
+</details>
+
+---
+
+## test_gpio_map_routes - native_gpio_map_routes - ✅ 5 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                        | Status | Description |
+| --: | :------------------------------------------ | :----: | :---------- |
+|   1 | `test_a_get_gives_the_pin_table_as_json`    |   ✅   |             |
+|   2 | `test_a_post_drives_an_output_pin`          |   ✅   |             |
+|   3 | `test_a_post_that_does_not_parse_draws_400` |   ✅   |             |
+|   4 | `test_a_post_to_an_input_pin_draws_403`     |   ✅   |             |
+|   5 | `test_the_caller_names_the_path`            |   ✅   |             |
 
 </details>

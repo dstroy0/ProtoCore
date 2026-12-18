@@ -695,7 +695,7 @@ closes the TCP connection and tells the client.
 <details>
 <summary><b>Expand 7.9 Secure Wipe Details</b></summary>
 
-**Source:** `src/locus_carcerum/locus_carcerum.h`
+**Source:** [MMgr `locus_carcerum.h`](https://github.com/dstroy0/MMgr/blob/main/src/locus_carcerum/locus_carcerum.h)
 
 ```c
 /**

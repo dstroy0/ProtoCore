@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DHCPv4 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
 // test/core_setup/hal/host plays the DHCP server and the other hosts.
@@ -10,7 +10,8 @@
 
 #include "ports/idemip/idemip_net.h" // protocore_net_set_addr4, protocore_net_get_addr4
 #include "protocore_net_host.h"
-#include "src/idemip.h" // IDEMIP_ACD_PROBE_NUM, IDEMIP_ACD_ANNOUNCE_NUM
+#include "src/idemip.h"                         // IDEMIP_ACD_PROBE_NUM, IDEMIP_ACD_ANNOUNCE_NUM
+#include "test/core_setup/hal/host/host_link.h" // protocore_host_link_mac
 
 #include <unity.h>
 
@@ -32,6 +33,12 @@ static uint32_t held_address(void)
         return 0u;
     }
     return address;
+}
+
+// The four octets at @p bytes as one word in host order.
+static uint32_t net_word(const uint8_t *bytes)
+{
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
 }
 
 // RFC 5227 sec 2.1: the host sends PROBE_NUM ARP Probes before it uses the address. Sec 2.3 then announces it
@@ -79,4 +86,52 @@ void test_a_dhcpnak_restarts_the_configuration(void)
 {
     host_peer_dhcp_nak(1u);
     TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+}
+
+// RFC 2132 sec 8.3: option 42 lists the NTP servers in order of preference. The first one is the time server of the
+// lease.
+void test_option_42_gives_the_time_server(void)
+{
+    host_peer_dhcp_options(HOST_PEER_IP, 0u, 0u, 0u);
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, net_word(server.bytes));
+}
+
+// RFC 3442: a datagram into the subnet of an option 121 route goes to the router of that route, and not to the
+// default gateway. The router is an address that the stack has not resolved. Thus the stack resolves it.
+void test_an_option_121_route_gives_the_next_hop(void)
+{
+    const uint32_t router = 0xC000024Du;
+    host_peer_dhcp_options(0u, 0xC6336400u, 24u, router);
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    protocore_udp_pcb *const pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(pcb);
+    protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
+    TEST_ASSERT_NOT_NULL(b);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
+    protocore_net_ip to;
+    protocore_net_ip4_set(&to, 198u, 51u, 100u, 9u);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_sendto(pcb, b, &to, 9u));
+    protocore_net_pbuf_free(b);
+    protocore_net_udp_remove(pcb);
+    TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());
+}
+
+// RFC 4361 sec 6.1: each message carries option 61 of type 255, then the IAID, then the DUID. The DUID is the DUID-LL
+// of RFC 8415 sec 11.4, which the DHCPv6 client sends too. The IAID is the last four octets of the link-layer address.
+void test_each_message_carries_the_rfc_4361_client_identifier(void)
+{
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u));
+    const uint8_t *const mac = protocore_host_link_mac();
+    uint8_t expected[1u + 4u + 4u + IDEMIP_MAC_LEN] = {IDEMIP_DHCP4_CLIENT_ID_TYPE_DUID};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected + 1u, .src = mac + IDEMIP_MAC_LEN - 4u, .bytes = 4u);
+    expected[6] = 3u;
+    expected[8] = 1u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected + 9u, .src = mac, .bytes = IDEMIP_MAC_LEN);
+    uint8_t sent[255];
+    TEST_ASSERT_EQUAL_UINT(sizeof(expected), host_peer_dhcp_client_id(sent, sizeof(sent)));
+    TEST_ASSERT_EQUAL_MEMORY(expected, sent, sizeof(expected));
 }

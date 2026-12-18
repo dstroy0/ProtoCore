@@ -43,7 +43,7 @@ import pathlib
 import re
 import sys
 
-from tools.ci_tooling import vendored
+from tools.ci_tooling import ports
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 from tools.ci_tooling.lib import src_symbols
@@ -316,17 +316,11 @@ def _norm(path):
 
 def collect(argv):
     if "--all" in argv:
-        return [
-            p
-            for p in SRC.rglob("*")
-            if p.suffix in EXTS and not vendored.skipped_by_src_checks(str(p.relative_to(SRC.parent)))
-        ]
+        return [p for p in SRC.rglob("*") if p.suffix in EXTS and not ports.is_port(str(p.relative_to(SRC.parent)))]
     return [
         f
         for f in argv
-        if pathlib.Path(f).suffix in EXTS
-        and _norm(f).startswith("src/")
-        and not vendored.skipped_by_src_checks(_norm(f))
+        if pathlib.Path(f).suffix in EXTS and _norm(f).startswith("src/") and not ports.is_port(_norm(f))
     ]
 
 

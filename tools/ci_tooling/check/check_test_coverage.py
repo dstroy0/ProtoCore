@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Every translation unit under src/ is exercised by a named test env.
 
 `src/` is protocol logic and nothing else. Thus every file in it runs on the host. The vendor seam
@@ -28,7 +28,7 @@ import os
 import re
 import sys
 
-from tools.ci_tooling import vendored
+from tools.ci_tooling import ports
 from tools.ci_tooling.lib import baseline
 from tools.ci_tooling.lib import doc_region as dr
 
@@ -47,7 +47,7 @@ def translation_units():
         if any(rel.startswith(e.rstrip("/")) for e in EXEMPT):
             continue
         for f in filenames:
-            if f.endswith(EXTS) and not vendored.skipped_by_src_checks(rel + "/" + f):
+            if f.endswith(EXTS) and not ports.is_port(rel + "/" + f):
                 out.append(rel + "/" + f)
     return sorted(out)
 

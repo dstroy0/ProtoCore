@@ -1,0 +1,108 @@
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+#
+# The sources of MMgr and idemIP that ProtoCore builds. The file include/CMakeLists.txt builds them for the host, and
+# the root CMakeLists.txt builds them for the ESP-IDF component. Each name is under the src/ of its submodule.
+#
+# impensa_ancorae_acus has one profile here, generic. mmgr_settings.h and idemip_capabilities.h are at the top of src/.
+# The pool placement of the board profile is under src/ports/.
+set(PROTOCORE_MMGR_SOURCES
+  "clz/clz.c"
+  "impensa_ancorae_acus/impensa_ancorae_acus.c"
+  "impensa_ancorae_acus/impensa_ancorae_acus_generic.c"
+  "ascii_persona_bitorum/ascii_persona_bitorum.c"
+  "bitorum_introitus_exitus/bitorum_introitus_exitus.c"
+  "endian/endian.c"
+  "proximus_operor/proximus_operor.c"
+  "verbum_scrutor/verbum_scrutor.c"
+  "memoria_operor/memoria_operor.c"
+  "cellularum_laboro/cellularum_laboro.c"
+  "spatium/spatium.c"
+  "octetus_introitus_exitus/octetus_introitus_exitus.c"
+  "locus_carcerum/locus_carcerum.c"
+  "memoria_anularis/memoria_anularis.c"
+  "memoria_vector/memoria_vector.c"
+  "memoria_externa/memoria_externa.c"
+  "transformo/transformo.c"
+  "memoriam_praetereo/memoriam_praetereo.c"
+  "memoriam_praetereo/praet_ordo.c"
+  "memoriam_praetereo/praet_descriptor.c"
+  "fractio/fractio.c"
+  "verba_scribo/verba_scribo.c"
+  "verba_scribo/verba_linea.c"
+  "verba_scribo/verba_forma.c"
+  "numeros_scribo/numeros_scribo.c")
+
+# The idemIP sources are the ones that its own build selects, capability for capability. All five capabilities are
+# on, and src/idemip_capabilities.h gives each IDEMIP_ENABLE_* value.
+set(PROTOCORE_IDEMIP_SOURCES
+  "common.c"
+  "checksum.c"
+  "sha256.c"
+  "ms.c"
+  "clock.c"
+  "core/dispatch.c"
+  "core/stats.c"
+  "core/tick.c"
+  "core/timeouts.c"
+  "ethernet/ethernet.c"
+  "ethernet/mii.c"
+  "ethernet/phy.c"
+  "ethernet/vlan.c"
+  "netif/dma.c"
+  "netif/loopif.c"
+  "netif/netif.c"
+  "acd/acd.c"
+  "arp/arp.c"
+  "arp/arp_table.c"
+  "autoip/autoip.c"
+  "dhcp/dhcp4.c"
+  "icmp/icmp.c"
+  "icmp/icmp_in.c"
+  "igmp/igmp.c"
+  "ip/ipv4.c"
+  "ip/ip4_addr.c"
+  "ip/ip4_forward.c"
+  "ip/ip4_frag.c"
+  "ip/ip4_reass.c"
+  "ip/ip4_route.c"
+  "pmtu/pmtu4.c"
+  "dhcp/dhcp6.c"
+  "ethernet/ethip6.c"
+  "icmp/icmpv6.c"
+  "icmp/icmp6_in.c"
+  "ip/flow6.c"
+  "ip/ipv6.c"
+  "ip/ip6_addr.c"
+  "ip/ip6_forward.c"
+  "ip/ip6_frag.c"
+  "ip/ip6_reass.c"
+  "ip/ip6_select.c"
+  "mld/mld6.c"
+  "nd/dad.c"
+  "nd/iid.c"
+  "nd/nd6.c"
+  "nd/rdnss.c"
+  "nd/slaac.c"
+  "pmtu/pmtu6.c"
+  "tcp/tcp.c"
+  "tcp/tcp_in.c"
+  "tcp/tcp_isn.c"
+  "tcp/tcp_out.c"
+  "tcp/tcp_pcb.c"
+  "dns/dns.c"
+  "udp/udp.c"
+  "udp/udp_pcb.c"
+  "udp/udplite.c"
+  "raw/raw_pcb.c"
+  "ip/pseudo.c"
+  "ip/pseudo_v4.c"
+  "ip/pseudo_v6.c")
+
+# The include directories of the three submodules, under include/. idemIP includes its own headers as "src/...". Thus
+# its root is an include directory.
+set(PROTOCORE_DEP_INCLUDE_DIRS
+  "embedded_types/include"
+  "MMgr/include"
+  "MMgr/src"
+  "idemIP")

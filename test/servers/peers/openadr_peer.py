@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """OpenADR 3.0 interop: read the device's demand-response objects as a spec consumer.
 
 Role: the *device is the server* (an OpenADR 3.0 VEN, per openadr.h). The rig serves the two core OpenADR 3.0 JSON

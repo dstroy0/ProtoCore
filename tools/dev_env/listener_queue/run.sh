@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Checks that the event queue of each listener row exists only when PROTOCORE_WORKER_COUNT == 1.
 #
@@ -41,10 +41,12 @@ echo
 echo "=============================================================="
 echo " 2. size: the cost of the queue at each worker count"
 echo "=============================================================="
-# The headers of the probe emit tables of MMgr functions, and thus the probe links MMgr. MMGR_SOURCES of
-# test/harness.py is the list, and the probe reads it from there.
-MMGR=$(sed -n '/^MMGR_SOURCES = \[/,/^\]/p' "$ROOT/test/harness.py" | grep -o '"src/[^"]*"' | tr -d '"' |
-    sed "s|^|$ROOT/|")
+# The headers of the probe emit tables of MMgr functions, and thus the probe links MMgr. The file
+# cmake/ProtoCoreDeps.cmake lists the sources of MMgr for pc_mmgr, and the probe reads them from there. MMgr,
+# embedded_types and idemIP are the submodules under DEPS.
+DEPS="$ROOT/include"
+MMGR=$(sed -n '/^set(PROTOCORE_MMGR_SOURCES/,/)$/p' "$ROOT/cmake/ProtoCoreDeps.cmake" | grep -o '"[^"]*\.c"' |
+    tr -d '"' | sed "s|^|$DEPS/MMgr/src/|")
 HOST_LIBS="-lm"
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*) HOST_LIBS="-lm -lsynchronization" ;;
@@ -56,10 +58,11 @@ for n in 1 2 4 8; do
     # block types, as for the native environments.
     # shellcheck disable=SC2086
     cc -std=c11 -I "$ROOT/test/core_setup/hal/host" -I "$ROOT/test/support" -I "$SRC" -I "$ROOT" \
-        -I "$ROOT/test/core_setup/mmgr_host" \
+        -I "$DEPS/embedded_types/include" -I "$DEPS/MMgr/include" -I "$DEPS/MMgr/src" -I "$DEPS/idemIP" \
+        -I "$DEPS/MMgr/test/support" \
         -include "$ROOT/test/core_setup/hal/host/protocore_net_host.h" \
         -DPROTOCORE_WORKER_COUNT="$n" \
-        "$(dirname "$0")/probe.c" $MMGR "$ROOT/test/core_setup/mmgr_host/host_wait.c" $HOST_LIBS \
+        "$(dirname "$0")/probe.c" $MMGR "$DEPS/MMgr/test/support/host_wait.c" $HOST_LIBS \
         -ffunction-sections -fdata-sections -Wl,--gc-sections \
         -o "$OUT/probe_$n" 2>"$OUT/err_$n"
     if [ $? -ne 0 ]; then

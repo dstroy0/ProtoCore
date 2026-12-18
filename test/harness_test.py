@@ -52,5 +52,11 @@ check("the base chain is followed through a middle env", HW in H.inherited_src(e
 check("an env with no base inherits nothing", H.inherited_src(envs, envs["base_env"]) == set())
 check("a base cycle terminates", isinstance(H.inherited_src(envs, envs["loop_a"]), set))
 
+# The report reads each case line of Unity. A Windows binary writes the path with its drive.
+posix_line = "/repo/test/unit/x/test_x/test_x.c:12:test_one:PASS"
+windows_line = "D:\\repo\\test\\unit\\x\\test_x\\test_x.c:12:test_one:FAIL: Expected 1 Was 0"
+check("a POSIX case line gives its suite", H.parse_unity(posix_line) == [("test_x", "test_one", "PASS")])
+check("a Windows case line gives its suite", H.parse_unity(windows_line) == [("test_x", "test_one", "FAIL")])
+
 print("\nFAILURES: %d" % FAIL)
 sys.exit(1 if FAIL else 0)

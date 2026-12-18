@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the tree guards of ci_tooling: each guard runs over a small tree under build/, and each verdict shows.
 
 Usage: python -m tools.ci_tooling.check.test_check_guards
@@ -577,7 +577,6 @@ class TheStampVersion(unittest.TestCase):
         write(self.at("src", "late.c"), "\n" * 12 + 'char *s = "%s";\n' % OWNER_LINE)
         write(self.at("src", "obj.o"), "// %s\n" % OWNER_LINE)
         write(self.at("src", "build", "out.c"), "// %s\n" % OWNER_LINE)
-        write(self.at("src", "src", "s.c"), "// %s\n" % OWNER_LINE)
         write(self.at("tools", "prose", "ste_check.py"), "# %s\n" % OWNER_LINE)
         self.patch = Patched(stamp, ROOT=self.where, CFG=self.at(".bumpversion.cfg"))
         self.patch.__enter__()

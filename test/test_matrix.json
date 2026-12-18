@@ -2554,6 +2554,22 @@
       "tests": ["unit/src/server/signaling/gpio_map/test_gpio_map"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
+    
+    "native_gpio_map_routes": {
+      "desc": "The GPIO map routes over the HTTP server. A GET gives the pins as JSON, and a POST drives an output pin. A body that does not parse gets 400. A pin that is not a mapped output gets 403. The caller can name the path.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_GPIO_MAP=1"
+      ],
+      "src": [
+        "+<server/signaling/gpio_map_routes/gpio_map_routes.c>",
+        "+<server/signaling/gpio_map/gpio_map.c>",
+        "+<server/io/http_clock/http_clock.c>"
+      ],
+      "tests": [
+        "unit/src/server/signaling/gpio_map_routes/test_gpio_map_routes"
+      ]
+    },
     "native_graphql_exec": {
       "desc": "GraphQL executor (services/iot/graphql), GraphQL spec October 2021 release: the sec 1 Example No. 3 / No. 4 query and result pair, the sec 2.3 query shorthand, sec 2.4 selection-set order, sec 2.5 nesting, sec 2.6 arguments (in scope down the path, unordered, read by name and scalar kind), the sec 7.1.1 data entry and sec 7.2.1 JSON forms of the sec 3.5 scalars, and the sec 7.1.2 request errors for malformed and out-of-scope grammar (mutations, fragments, variables, directives, aliases, list and input-object values) plus the compile-time bounds. Pure host tests.",
       "flags": [
@@ -4810,7 +4826,7 @@
         "-DPROTOCORE_DMA_CHANNELS=2"
       ],
       "src": [
-        "+<src/memoriam_praetereo/memoriam_praetereo.c>",
+        "+<include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c>",
         "+<server/core/preempt_queue/preempt_queue.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
@@ -8503,6 +8519,48 @@
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_dhcp4"
+      ]
+    },
+    
+    "native_idemip_net_dhcp6": {
+      "desc": "The DHCPv6 client of the idemIP adapter on the host, against the peer. It covers the RFC 8415 Solicit and Request at an M flag, the Information-request at an O flag, and the Decline of an address in use.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_dhcp6"
+      ]
+    },
+    
+    "native_idemip_net_nd6": {
+      "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_nd6"
       ]
     },
     

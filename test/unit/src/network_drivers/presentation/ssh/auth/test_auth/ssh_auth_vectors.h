@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The publickey vectors of the SSH auth suite (RFC 4252 sec 7). The key is the Ed25519 key of RFC 8032 sec 7.1
 // TEST 2. The Python cryptography package made the signature over string(AUTH_SESSION_ID) and the request.

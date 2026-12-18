@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """JWT (RFC 7519, HS256) interop: validate the device's bearer-auth verifier with a real PyJWT client.
 
 Role: the *device is the server*. For auth, the device verifies each HS256 bearer token that it gets (jwt_verify_hs256 /
