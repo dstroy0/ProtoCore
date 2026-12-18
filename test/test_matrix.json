@@ -44,7 +44,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_accept_gate"
@@ -385,7 +387,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_client"
@@ -444,7 +448,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coap/test_coap"
@@ -474,7 +480,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coap/test_coap"
@@ -520,7 +528,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps/test_coaps"
@@ -567,7 +577,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps_server/test_coaps_server"
@@ -614,7 +626,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps_server/test_coaps_server"
@@ -1211,7 +1225,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/diffserv/test_diffserv"
@@ -1808,7 +1824,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/udp/test_dns_resolver"
@@ -1837,7 +1855,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/dns/dns_server/test_dns_server"
@@ -2052,7 +2072,9 @@
         "+<server/io/http_clock/http_clock.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/web/edge_cache/test_edge_cache_proxy"
@@ -2471,7 +2493,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/file_transfer/ftp/test_ftp_session"
@@ -3144,7 +3168,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/net/iface_bridge/test_iface_bridge_hw"
@@ -3452,7 +3478,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/server/test_keepalive"
@@ -3664,7 +3692,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive"
@@ -3695,7 +3725,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/mdns_service/test_mdns_service"
@@ -3780,7 +3812,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/fieldbus/modbus/test_modbus"
@@ -3814,7 +3848,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master"
@@ -4083,7 +4119,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/ntp_server/test_ntp_server"
@@ -4114,7 +4152,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/ntp_service/test_ntp_service"
@@ -4231,7 +4271,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/security/oauth2/test_oauth2_transport"
@@ -4260,7 +4302,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_observability"
@@ -4407,7 +4451,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/storage/partition_monitor/test_partition_monitor"
@@ -4456,7 +4502,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/storage/partition_monitor/test_partition_monitor"
@@ -4628,7 +4676,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_pentest"
@@ -4946,7 +4996,9 @@
         "+<server/io/http_clock/http_clock.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/core/provisioning_service/test_provisioning"
@@ -5138,7 +5190,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server"
@@ -5351,7 +5405,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/server/test_range"
@@ -5458,7 +5514,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/net/relay/test_relay_listener"
@@ -5629,7 +5687,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/southbound/sb_modbus/test_sb_modbus"
@@ -5745,7 +5805,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/scp/test_ssh_scp"
@@ -5909,7 +5971,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/sftp/test_ssh_sftp"
@@ -6218,7 +6282,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/net/snmp/test_snmp_ber",
@@ -6315,7 +6381,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/net/snmp/snmp_v3/test_snmp_v3"
@@ -6456,7 +6524,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/transport/test_extension",
@@ -6538,9 +6608,13 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_keys"],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/transport/test_keys"
+      ],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
       ]
@@ -6606,9 +6680,13 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_recv"],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/transport/test_recv"
+      ],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
       ]
@@ -6729,7 +6807,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/client/test_client"
@@ -6797,9 +6877,13 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_comp"],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/transport/test_comp"
+      ],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
       ]
@@ -6868,7 +6952,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/connection/test_connection"
@@ -7066,7 +7152,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/connection/test_connection"
@@ -7122,7 +7210,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/connection/test_connection"
@@ -7206,7 +7296,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/connection/test_connection"
@@ -7265,7 +7357,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [],
       "extra_scripts": [
@@ -7343,7 +7437,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/auth/test_auth"
@@ -7409,7 +7505,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": []
     },
@@ -7470,7 +7568,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid"
@@ -7538,7 +7638,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid"
@@ -7673,7 +7775,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": []
     },
@@ -7710,7 +7814,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": []
     },
@@ -7733,7 +7839,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/iot/statsd/test_statsd"
@@ -7776,7 +7884,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/services/net/syslog/test_syslog"
@@ -7805,7 +7915,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_tcp_callbacks"
@@ -7845,7 +7957,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/tcp/client/test_tcp_client"
@@ -7872,7 +7986,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn"
@@ -7903,7 +8019,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/tcp/test_tcp_evt"
@@ -7949,7 +8067,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener"
@@ -7976,7 +8096,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/tcp/test_tcp"
@@ -8022,7 +8144,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/telnet/test_telnet"
@@ -8391,7 +8515,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/test_tls_seam"
@@ -8494,7 +8620,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/transport/udp/test_udp"
@@ -8515,7 +8643,9 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_dhcp4"
@@ -8536,7 +8666,9 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_dhcp6"
@@ -8557,10 +8689,61 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_nd6"
+      ]
+    },
+    
+    "native_idemip_net_iid": {
+      "desc": "The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. It covers the RFC 7217 identifiers that RFC 8064 sec 3 makes the default, one for each prefix. It covers the secret key that the store keeps, the key of a boot with no store, and the write of that key after a later mount. It covers the RFC 7217 sec 6 retries after a duplicate, and the RFC 4862 sec 5.4 DAD at each link-up.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_MNT=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<src/server/storage/mnt_ram/mnt_ram.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_iid"
+      ]
+    },
+    
+    "native_idemip_net_iid_eui64": {
+      "desc": "The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. It covers the PROTOCORE_NET_IID_EUI64 option, and the RFC 4862 sec 5.4.5 duplicate that stays.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_NET_IID_EUI64=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_iid_eui64"
       ]
     },
     
@@ -8578,7 +8761,9 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_static4"
@@ -8599,7 +8784,9 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_ip4"
@@ -8621,7 +8808,9 @@
         "+<ports/portable/portable_platform.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_pmtu4"
@@ -8678,7 +8867,9 @@
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>"
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_udp_transport"
@@ -8766,7 +8957,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/server/test_upload"
@@ -8966,7 +9159,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/server/io/webdav_handler/test_webdav_handler"
@@ -9065,7 +9260,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_workers"
@@ -9095,7 +9292,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "env/transport/test_workers"
@@ -9191,7 +9390,9 @@
         "+<network_drivers/transport/tcp/lower/lower.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/websocket/test_websocket"

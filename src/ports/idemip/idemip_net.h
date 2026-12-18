@@ -27,6 +27,23 @@ EMBED_BEGIN_DECLS
 #endif
 
 /**
+ * @brief 1 where the interface identifier of each IPv6 address is the RFC 2464 sec 4 EUI-64 of the MAC. 0 forms each
+ *        one by RFC 7217, which RFC 8064 sec 3 makes the default. RFC 7217 sec 5 asks for this choice.
+ */
+#ifndef PROTOCORE_NET_IID_EUI64
+#define PROTOCORE_NET_IID_EUI64 0
+#endif
+
+/**
+ * @brief The file at the root of the mounted store that keeps the RFC 7217 sec 5 secret key across reboots. Where the
+ *        mount seam holds no store, the key serves until the next reboot. The stack writes it at the first pass after
+ *        a mount.
+ */
+#ifndef PROTOCORE_NET_IID_KEY_FILE
+#define PROTOCORE_NET_IID_KEY_FILE "ipv6_iid.key"
+#endif
+
+/**
  * @brief The link driver of interface 0. The platform defines it.
  *
  * The driver gives the receive frames to the stack task through rx_claim and takes them back through

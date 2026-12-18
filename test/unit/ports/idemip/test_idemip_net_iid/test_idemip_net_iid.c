@@ -1,0 +1,324 @@
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+//
+// Host tests for the interface identifiers of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
+// test/core_setup/hal/host plays the router of the link, and the RAM store of server/storage/mnt_ram keeps the key.
+//
+// RFC 7217 sec 5 forms each identifier from a secret key, the prefix, the interface and a DAD_Counter. RFC 8064 sec 3
+// makes that the default. RFC 7217 sec 6 forms the next address after a duplicate, up to IDEMIP_IID_IDGEN_RETRIES
+// times.
+
+#include "host_link.h"
+#include "ports/idemip/idemip_net.h"
+#include "protocore_net_host.h"
+#include "src/idemip.h"
+
+#include "server/storage/filesystem/filesystem.h"
+#include "server/storage/mnt/mnt.h"
+#include "server/storage/mnt_ram/mnt_ram.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+#include <unity.h>
+
+static uint8_t suite_mnt_work[16]; // the borrow an entry takes; Mnt never reads it
+
+// The RAM store, mounted and empty.
+static void store_mount(void)
+{
+    MntV.args.backend = MntRam.backend(suite_mnt_work);
+    Mnt.mount(suite_mnt_work);
+    MntRam.format(suite_mnt_work);
+}
+
+// The mount seam holds no store.
+static void store_unmount(void)
+{
+    MntV.args.backend = NULL;
+    Mnt.mount(suite_mnt_work);
+}
+
+void setUp(void)
+{
+    store_mount();
+    host_peer_begin();
+}
+
+void tearDown(void)
+{
+    store_mount();
+}
+
+// The key file of the store at its root, for the next call of the accessor.
+static void key_path(void)
+{
+    Fs.mount = "/";
+    Fs.begin(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.i32 >= 0);
+    Fs.path = (FsPathArgs){.root = Fs.i32, .dir = "/", .name = PROTOCORE_NET_IID_KEY_FILE};
+}
+
+// The octets of the key file into @p key, at most IDEMIP_IID_SECRET_BYTES. The count, or -1 where the file is absent.
+static long key_read(uint8_t *key)
+{
+    key_path();
+    Fs.io.buf = key;
+    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
+    Fs.read_file(protocore_filesystem_span());
+    return Fs.len;
+}
+
+// The key file holds @p key.
+static void key_write(const uint8_t *key)
+{
+    key_path();
+    Fs.io.wbuf = key;
+    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
+    Fs.write_file(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+}
+
+// The link-local address of interface 0 into @p out. Its state, a PROTOCORE_NET_ADDR6_* value, or 0 where it has none.
+static uint8_t link_local_of(protocore_net_ip *out)
+{
+    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    {
+        uint8_t held = 0u;
+        if (protocore_net_get_addr6(slot, out, &held) && idemip_ip6_addr_type(out->bytes) == IDEMIP_IP6_TYPE_LINK_LOCAL)
+        {
+            return held;
+        }
+    }
+    return 0u;
+}
+
+// The count of IPv6 addresses of interface 0 in the state @p state, a PROTOCORE_NET_ADDR6_* value.
+static unsigned addresses_in(uint8_t state)
+{
+    unsigned count = 0u;
+    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    {
+        protocore_net_ip entry;
+        uint8_t held = 0u;
+        if (protocore_net_get_addr6(slot, &entry, &held) && held == state)
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
+// The preferred address of interface 0 in the 64-bit prefix @p prefix, into @p out. False where it holds none.
+static embed_bool address_of(const uint8_t *prefix, protocore_net_ip *out)
+{
+    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
+    {
+        uint8_t held = 0u;
+        if (protocore_net_get_addr6(slot, out, &held) && held == PROTOCORE_NET_ADDR6_PREFERRED &&
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->bytes, .other = prefix, .bytes = 8u) == 0)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// True where the interface identifiers of @p a and @p b, their last 64 bits, are the same.
+static embed_bool same_iid(const protocore_net_ip *a, const protocore_net_ip *b)
+{
+    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes + 8, .other = b->bytes + 8,
+                                   .bytes = IDEMIP_IID_LEN) == 0);
+}
+
+// The link goes down and comes up again with @p contends solicitations of another node due. RFC 4862 sec 5.4: DAD runs
+// again on the link-local address. The peer answers the next @p contends solicitations of DAD with one of its own.
+static void relink(unsigned contends)
+{
+    protocore_host_link_set_up(EMBED_FALSE);
+    host_peer_advance(500u);
+    host_peer_dad_contend(contends);
+    protocore_host_link_set_up(EMBED_TRUE);
+    host_peer_advance(10000u);
+}
+
+/** @brief The RFC 2464 sec 4 identifier of the MAC 02:00:00:00:00:01 of the host link, its U/L bit inverted. */
+static const uint8_t s_eui64[IDEMIP_IID_LEN] = {0x00u, 0x00u, 0x00u, 0xFFu, 0xFEu, 0x00u, 0x00u, 0x01u};
+
+// RFC 8064 sec 3: a node does not form its identifier from the link-layer address by default.
+void test_the_link_local_identifier_is_not_the_eui64(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    TEST_ASSERT_NOT_EQUAL(
+        0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = link_local.bytes + 8, .other = s_eui64, .bytes = IDEMIP_IID_LEN));
+}
+
+// RFC 7217 sec 5: the Prefix is an input of F(). Thus each prefix, the link-local one too, has an identifier of its
+// own.
+void test_each_prefix_has_its_own_identifier(void)
+{
+    static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
+    protocore_net_ip first;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&first));
+    host_peer_router2_advertise();
+    host_peer_advance(5000u);
+    protocore_net_ip second;
+    TEST_ASSERT_TRUE(address_of(second_prefix, &second));
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    TEST_ASSERT_FALSE(same_iid(&first, &second));
+    TEST_ASSERT_FALSE(same_iid(&first, &link_local));
+    TEST_ASSERT_FALSE(same_iid(&second, &link_local));
+}
+
+// RFC 7217 sec 5: the store keeps the secret key. A start of the stack after the first takes it again, and each address
+// is the same as before.
+void test_a_restart_keeps_each_address(void)
+{
+    protocore_net_ip global;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global));
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    host_peer_begin();
+    protocore_net_ip global_again;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global_again));
+    protocore_net_ip link_local_again;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local_again));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(link_local.bytes, link_local_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+// With no store, the key serves until the next reboot. A start of the stack after the first, in the same boot, takes
+// that key again. Thus each address is the same as before.
+void test_a_restart_with_no_store_keeps_each_address(void)
+{
+    store_unmount();
+    host_peer_begin();
+    protocore_net_ip global;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global));
+    host_peer_begin();
+    protocore_net_ip global_again;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global_again));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+// RFC 7217 sec 5: a store that holds no key gets the one that the CSPRNG gave.
+void test_the_store_keeps_a_new_key(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    uint8_t key[IDEMIP_IID_SECRET_BYTES];
+    TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
+}
+
+// RFC 7217 sec 5: the key in the store forms the addresses. Another key forms other ones, and the first key forms the
+// first ones again.
+void test_the_key_in_the_store_forms_the_addresses(void)
+{
+    uint8_t first_key[IDEMIP_IID_SECRET_BYTES];
+    uint8_t second_key[IDEMIP_IID_SECRET_BYTES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = first_key, .val = 0x11u, .bytes = sizeof(first_key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = second_key, .val = 0x22u, .bytes = sizeof(second_key));
+    key_write(first_key);
+    host_peer_begin();
+    protocore_net_ip first;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&first));
+    key_write(second_key);
+    host_peer_begin();
+    protocore_net_ip second;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&second));
+    key_write(first_key);
+    host_peer_begin();
+    protocore_net_ip first_again;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&first_again));
+    TEST_ASSERT_FALSE(same_iid(&first, &second));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(first.bytes, first_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+// A store that a mount brings after the start gets the key of this boot at the next pass. A start after that takes it
+// from the store, and the addresses are the same as before.
+void test_a_later_mount_gets_the_key_of_the_boot(void)
+{
+    store_unmount();
+    host_peer_begin();
+    protocore_net_ip global;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global));
+    store_mount();
+    host_peer_advance(1000u);
+    uint8_t key[IDEMIP_IID_SECRET_BYTES];
+    TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));
+    host_peer_begin();
+    protocore_net_ip global_again;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&global_again));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+// RFC 4862 sec 5.4: DAD runs again when the link comes up again, and the address becomes preferred again.
+void test_dad_runs_again_when_the_link_comes_up(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
+    unsigned with_nonce = 0u;
+    const unsigned before = host_peer_dad_solicits(nonce, &with_nonce);
+    relink(0u);
+    TEST_ASSERT_EQUAL_UINT(before + 1u, host_peer_dad_solicits(nonce, &with_nonce));
+    protocore_net_ip link_local_again;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local_again));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(link_local.bytes, link_local_again.bytes, IDEMIP_IP6_ADDR_LEN);
+}
+
+// RFC 7217 sec 6: a duplicate link-local address leaves, and the next DAD_Counter forms another one at once.
+void test_a_duplicate_link_local_address_forms_the_next(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    relink(1u);
+    protocore_net_ip next;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&next));
+    TEST_ASSERT_FALSE(same_iid(&link_local, &next));
+    TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
+}
+
+// RFC 7217 sec 6: the last of IDEMIP_IID_IDGEN_RETRIES tries still forms an address.
+void test_the_last_retry_forms_an_address(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    relink(IDEMIP_IID_IDGEN_RETRIES);
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));
+    TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
+}
+
+// RFC 7217 sec 6: past IDEMIP_IID_IDGEN_RETRIES tries, the node stops. The last duplicate stays, as RFC 4862 sec 5.4.5
+// leaves it.
+void test_a_duplicate_past_the_retries_stays(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    relink(1u + IDEMIP_IID_IDGEN_RETRIES);
+    protocore_net_ip link_local;
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_DUPLICATE, link_local_of(&link_local));
+    TEST_ASSERT_EQUAL_UINT(1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
+}
+
+// RFC 7217 sec 6: a duplicate global address leaves. The next Router Advertisement of its prefix forms the next one,
+// which the next DAD_Counter makes another.
+void test_a_duplicate_global_address_forms_again_at_the_next_advertisement(void)
+{
+    static const uint8_t prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    protocore_net_ip first;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&first));
+    host_peer_begin();
+    host_peer_dad_contend(1u);
+    TEST_ASSERT_FALSE(host_peer_ipv6_up(NULL));
+    protocore_net_ip none;
+    TEST_ASSERT_FALSE(address_of(prefix, &none));
+    TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
+    host_peer_ra_send(0u);
+    host_peer_advance(5000u);
+    protocore_net_ip next;
+    TEST_ASSERT_TRUE(address_of(prefix, &next));
+    TEST_ASSERT_FALSE(same_iid(&first, &next));
+}

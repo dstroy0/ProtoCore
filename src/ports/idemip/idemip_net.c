@@ -23,8 +23,11 @@
 #include "embed_ticket_ring.h"                 // The call ring and its turnstiles.
 #include "memoria_operor/memoria_operor.h"     // The copies into the send storage and the frame buffers (memor).
 #include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_TOP: the end of the run of pools of the stack
-#include "server/core/worker/worker.h"         // mmgr_buf_zero, and the owners of the units
-#include "shared/ip/ip.h"                      // Ip: the text of an address
+#include "server/core/worker/worker.h"         // mmgr_buf_zero, and the owners of the units.
+
+#include "server/storage/filesystem/filesystem.h" // Fs: the file that keeps the RFC 7217 secret key.
+#include "server/storage/mnt/mnt.h"               // Mnt.active: the mount seam holds a store.
+#include "shared/ip/ip.h"                         // Ip: the text of an address
 
 EMBED_BEGIN_DECLS
 
@@ -219,6 +222,7 @@ typedef struct
     uint8_t *arp;
     uint8_t *vlan;
     uint8_t *ethip6;
+    uint8_t *iid;
     uint8_t *ip4_route;
     uint8_t *ip4_forward;
     uint8_t *ip6_forward;
@@ -260,6 +264,19 @@ typedef struct
     uint8_t *rdnss[IDEMIP_NETIF_COUNT];
 } NetUnits;
 
+#if !PROTOCORE_NET_IID_EUI64
+/**
+ * @brief RFC 7217 sec 5: the DAD_Counter of the address of interface 0 in one prefix. Only a prefix where DAD found a
+ *        duplicate has a row. Each other prefix has the counter 0.
+ */
+typedef struct
+{
+    uint8_t prefix[IDEMIP_IP6_ADDR_LEN]; ///< the prefix, its bits past prefix_len not read
+    uint8_t prefix_len;                  ///< its length in bits
+    uint8_t dad_counter;                 ///< the DAD_Counter that formed the current address in it
+} NetIidTry;
+#endif
+
 /** @brief The stack task: the units, the control blocks, the send storage and the ticket of the next call. */
 struct IdemipNetStorage
 {
@@ -268,12 +285,19 @@ struct IdemipNetStorage
     NetSend *send; ///< the send storage of each TCB, IDEMIP_TCP_PCBS of them, in a cellblock of its own
     protocore_udp_pcb udp[IDEMIP_UDP_PCBS];
     NetPbuf pbufs[PROTOCORE_NET_PBUFS];
-    protocore_pbuf rx;                          ///< the run that a receive callback gets
-    uint8_t *transmit;                          ///< the transmit buffer that interface 0 holds, NULL for none
-    uint8_t transmit_index;                     ///< its descriptor
-    NetHopWait hop_wait[NET_HOP_WAITS];         ///< the frames that wait on the address of their next hop
-    IdemIpDadCfg dad_cfg;                       ///< the configuration that Dad.bind takes
-    uint8_t iid[IDEMIP_ETHIP6_IID_LEN];         ///< the interface identifier of interface 0 (RFC 2464 sec 4)
+    protocore_pbuf rx;                  ///< the run that a receive callback gets
+    uint8_t *transmit;                  ///< the transmit buffer that interface 0 holds, NULL for none
+    uint8_t transmit_index;             ///< its descriptor
+    NetHopWait hop_wait[NET_HOP_WAITS]; ///< the frames that wait on the address of their next hop
+    IdemIpDadCfg dad_cfg;               ///< the configuration that Dad.bind takes
+#if PROTOCORE_NET_IID_EUI64
+    uint8_t iid[IDEMIP_ETHIP6_IID_LEN]; ///< the interface identifier of interface 0 (RFC 2464 sec 4)
+#else
+    NetIidTry iid_tries[IDEMIP_IP6_ADDRESSES]; ///< the prefixes where DAD found a duplicate (RFC 7217 sec 6)
+    uint8_t iid_try_count;                     ///< rows in iid_tries
+    uint8_t *iid_key;      ///< a key of this boot only, in the secure pool, until a store keeps it. NULL for none
+    embed_bool iid_seeded; ///< Iid took its two keys (RFC 7217 sec 5, RFC 8981 sec 3.3.2)
+#endif
     uint8_t hop_limit6;                         ///< CurHopLimit (RFC 4861 sec 6.3.4), 0 for the default of 64
     uint32_t retrans6_ms;                       ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
     uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
@@ -315,6 +339,12 @@ struct IdemipNetStorage
 // the stack runs from its start to the end of the program.
 // The cells that net_take_all takes, each with the cost of its cell.
 #define NET_UNIT_CELL(borrow_) PROTOCORE_CELLBLOCK_BYTES(borrow_)
+// The RFC 7217 generator only where the identifiers do not come from the EUI-64
+#if PROTOCORE_NET_IID_EUI64
+#define NET_IID_CELL 0u
+#else
+#define NET_IID_CELL NET_UNIT_CELL(IDEMIP_IID_BORROW)
+#endif
 #define NET_UNIT_BYTES                                                                                                 \
     (NET_UNIT_CELL(IDEMIP_NETIF_BORROW) + NET_UNIT_CELL(IDEMIP_ARP_BORROW) + NET_UNIT_CELL(IDEMIP_VLAN_BORROW) +       \
      NET_UNIT_CELL(IDEMIP_IP4_REASS_BORROW) + NET_UNIT_CELL(IDEMIP_IGMP_BORROW) +                                      \
@@ -329,7 +359,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
-     NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW))
+     NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW) + NET_IID_CELL)
 #define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
 #define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
@@ -454,6 +484,14 @@ static embed_bool net_take_all(NetUnits *u)
     u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac);
     u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif);
     u->ip4_ident = net_take(IDEMIP_IP4_IDENT_BORROW, idemip_owner_ip4_ident);
+#if !PROTOCORE_NET_IID_EUI64
+    // The generator holds the two RFC 7217 sec 5 keys, as the ISN unit holds its RFC 6528 key, and clear zeroes them
+    u->iid = net_take(IDEMIP_IID_BORROW, idemip_owner_iid);
+    if (u->iid == NULL)
+    {
+        return EMBED_FALSE;
+    }
+#endif
     return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
            u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
            u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 && u->ethip6 &&
@@ -470,6 +508,9 @@ static void net_clear_all(const NetUnits *u)
     ArpTable.clear(u->arp);
     Vlan.clear(u->vlan);
     Ethip6.clear(u->ethip6);
+#if !PROTOCORE_NET_IID_EUI64
+    Iid.clear(u->iid);
+#endif
     Ip4Route.clear(u->ip4_route);
     Ip4Forward.clear(u->ip4_forward);
     Ip6Forward.clear(u->ip6_forward);
@@ -3045,6 +3086,9 @@ static uint32_t net6_retrans_ms(const struct IdemipNetStorage *net)
 
 static void net_dhcp6_duplicate(struct IdemipNetStorage *n, const uint8_t *addr);
 static void net_dhcp6_want(struct IdemipNetStorage *n, embed_bool managed, embed_bool other);
+#if !PROTOCORE_NET_IID_EUI64
+static void net6_iid_retry(struct IdemipNetStorage *n, const uint8_t *target);
+#endif
 
 // The work that one event of the DAD unit asks for. That is the solicitation it owes, the join of the solicited-node
 // group, and the state of the address once the procedure ends (RFC 4862 sec 5.4).
@@ -3094,6 +3138,12 @@ static void net6_dad_event(struct IdemipNetStorage *n)
     {
         net6_addr_put(n, target, IDEMIP_NETIF_ADDR6_DUPLICATE);
         net_dhcp6_duplicate(n, target);
+#if !PROTOCORE_NET_IID_EUI64
+        // The retry starts DAD on the next address, which runs its own first event. A duplicate sends no
+        // advertisement. Thus nothing below is due for this one.
+        net6_iid_retry(n, target);
+        return;
+#endif
     }
     // RFC 9131 sec 6.1.2: an unsolicited Neighbor Advertisement for a new address that is not link-local goes to the
     // all-routers group, from that address. The host is no router, and the address is in the preferred state. Thus the
@@ -3106,6 +3156,21 @@ static void net6_dad_event(struct IdemipNetStorage *n)
     }
 }
 
+// The address @p addr leaves interface 0. The DAD unit keeps an entry for each address after its procedure ends. Thus
+// the entry goes too, and the DAD unit has room for the next address.
+static void net6_addr_drop(struct IdemipNetStorage *n, const uint8_t *addr)
+{
+    uint8_t own[IDEMIP_IP6_ADDR_LEN];
+    net6_copy(own, addr);
+    NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
+    ni->addr6_args.addr = own;
+    ni->addr6_args.index = 0u;
+    Netif.remove_addr6(n->u.netif);
+    DadIo *const dd = IDEMIP_DAD_IO(n->u.dad[0]);
+    dd->addr_args.addr = own;
+    Dad.stop(n->u.dad[0]);
+}
+
 // RFC 4862 sec 5.4: gives interface 0 the tentative address @p addr, and starts Duplicate Address Detection on it.
 // Where @p delay is EMBED_TRUE, the first solicitation waits for the random delay of sec 5.4.2. The first address of
 // a link takes that delay. @p hw_derived tells sec 5.4.5 that the interface identifier comes from the hardware
@@ -3116,6 +3181,10 @@ static void net6_addr_begin(struct IdemipNetStorage *n, const uint8_t *addr, emb
     net6_copy(own, addr);
     net6_addr_put(n, own, IDEMIP_NETIF_ADDR6_TENTATIVE);
     DadIo *const dd = IDEMIP_DAD_IO(n->u.dad[0]);
+    // RFC 4862 sec 5.4: DAD runs again each time the interface comes up. The DAD unit refuses an address that it
+    // holds. Thus the entry of an earlier procedure on the address goes first. Where it holds none, the stop refuses.
+    dd->addr_args.addr = own;
+    Dad.stop(n->u.dad[0]);
     dd->start_args = (DadStartArgs){.addr = own,
                                     .retrans_ms = net6_retrans_ms(n),
                                     .rand = protocore_platform_rand_u32(),
@@ -3130,6 +3199,232 @@ static void net6_addr_begin(struct IdemipNetStorage *n, const uint8_t *addr, emb
     }
 }
 
+#if !PROTOCORE_NET_IID_EUI64
+/** @brief The prefix FE80::/64 of each link-local address (RFC 4291 sec 2.5.6). */
+static const uint8_t s_net6_link_local[IDEMIP_IP6_ADDR_LEN] = {0xFEu, 0x80u};
+
+/** @brief The length of that prefix, and of each prefix that SLAAC forms an address in over Ethernet (RFC 2464 sec 4).
+ */
+#define NET6_PREFIX_LEN 64u
+
+// RFC 7217 sec 5: the file PROTOCORE_NET_IID_KEY_FILE of the mounted store, bound to the root of the store. False where
+// the mount seam holds no store. The accessor takes its cell at its first call. Thus a board with no store does not pay
+// for it.
+static embed_bool net6_iid_key_path(void)
+{
+    Mnt.active(NULL);
+    if (MntV.backend == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    Fs.mount = "/";
+    Fs.begin(protocore_filesystem_span());
+    if (Fs.i32 < 0)
+    {
+        return EMBED_FALSE;
+    }
+    Fs.path = (FsPathArgs){.root = Fs.i32, .dir = "/", .name = PROTOCORE_NET_IID_KEY_FILE};
+    return EMBED_TRUE;
+}
+
+// RFC 7217 sec 5: the secret key that the mounted store keeps, into @p key. False where the mount seam holds no store,
+// or where the file holds no whole key.
+static embed_bool net6_iid_key_load(uint8_t *key)
+{
+    if (!net6_iid_key_path())
+    {
+        return EMBED_FALSE;
+    }
+    Fs.io.buf = key;
+    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
+    Fs.read_file(protocore_filesystem_span());
+    return (embed_bool)(Fs.len == (long)IDEMIP_IID_SECRET_BYTES);
+}
+
+// RFC 7217 sec 5: the mounted store keeps the secret key @p key. False where the mount seam holds no store, or where
+// the store refuses the file.
+static embed_bool net6_iid_key_store(const uint8_t *key)
+{
+    if (!net6_iid_key_path())
+    {
+        return EMBED_FALSE;
+    }
+    Fs.io.wbuf = key;
+    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
+    Fs.write_file(protocore_filesystem_span());
+    return Fs.ok;
+}
+
+// RFC 7217 sec 5 and RFC 8981 sec 3.3.2: Iid takes its two secret keys, once for each start of the stack. The stable
+// key comes from the mounted store. Where the store holds none, the CSPRNG gives one, and the store keeps it. Where the
+// mount seam holds no store, that key serves this boot, and the pass gives it to a store that a later mount brings. The
+// temporary key is new at each boot. False where the secure pool or the seed refuses.
+static embed_bool net6_iid_seed(struct IdemipNetStorage *n)
+{
+    if (n->iid_seeded)
+    {
+        return EMBED_TRUE;
+    }
+    // The two keys are a working set of this call. The release zeroes them on each path out.
+    uint8_t *const keys = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(2u * IDEMIP_IID_SECRET_BYTES,
+                                                                                   protocore_secure_owner());
+    if (keys == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t *const stable = keys;
+    uint8_t *const temporary = keys + IDEMIP_IID_SECRET_BYTES;
+    const embed_bool loaded = net6_iid_key_load(stable);
+    if (!loaded && n->iid_key != NULL)
+    {
+        // A start of the stack after the first, in the same boot, takes the key of this boot again
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stable, .src = n->iid_key, .bytes = IDEMIP_IID_SECRET_BYTES);
+    }
+    else if (!loaded)
+    {
+        protocore_platform_rand_fill(stable, IDEMIP_IID_SECRET_BYTES);
+        if (!net6_iid_key_store(stable))
+        {
+            // The key outlives this call until a store keeps it. Nothing else holds that lifetime. Thus the cell is
+            // persistent, and its release zeroes it. With no cell, the key serves this start and no store keeps it.
+            n->iid_key = (uint8_t *)protocore_secure_guard()->persistent_buf_alloc(IDEMIP_IID_SECRET_BYTES,
+                                                                                   protocore_secure_owner());
+            if (n->iid_key != NULL)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->iid_key, .src = stable, .bytes = IDEMIP_IID_SECRET_BYTES);
+            }
+        }
+    }
+    protocore_platform_rand_fill(temporary, IDEMIP_IID_SECRET_BYTES);
+    IidIo *const io = IDEMIP_IID_IO(n->u.iid);
+    io->seed_args = (IidSeedArgs){.stable_key = stable, .temporary_key = temporary};
+    Iid.seed(n->u.iid);
+    io->seed_args = (IidSeedArgs){0};
+    n->iid_seeded = (embed_bool)(io->status == IDEMIP_OK);
+    protocore_secure_guard()->buf_release(keys, protocore_secure_owner());
+    return n->iid_seeded;
+}
+
+// RFC 7217 sec 5: a store that a mount brings after the seed keeps the key of this boot. The release zeroes the copy.
+static void net6_iid_key_keep(struct IdemipNetStorage *n)
+{
+    if (n->iid_key == NULL || !net6_iid_key_store(n->iid_key))
+    {
+        return;
+    }
+    protocore_secure_guard()->buf_release(n->iid_key, protocore_secure_owner());
+    n->iid_key = NULL;
+}
+
+// The row of @p prefix of @p prefix_len bits in the DAD_Counter table, or NULL where it has none. The compare reads
+// only the bits of the prefix. Thus an address in the prefix finds the row too.
+static NetIidTry *net6_iid_try_of(struct IdemipNetStorage *n, const uint8_t *prefix, uint8_t prefix_len)
+{
+    for (uint8_t row = 0u; row < n->iid_try_count; row++)
+    {
+        NetIidTry *const t = &n->iid_tries[row];
+        if (t->prefix_len == prefix_len && idemip_ip6_addr_prefix_eq(t->prefix, prefix, prefix_len))
+        {
+            return t;
+        }
+    }
+    return NULL;
+}
+
+// RFC 7217 sec 5: the interface identifier of interface 0 in @p prefix of @p prefix_len bits, from the DAD_Counter of
+// the prefix. Net_Iface is the MAC of the interface: sec 5 needs a stable identifier for each interface. The
+// DAD_Counter that formed the identifier goes into @p used. Iid steps it past a reserved identifier. NULL where Iid
+// refuses.
+static const uint8_t *net6_iid_form(struct IdemipNetStorage *n, const uint8_t *prefix, uint8_t prefix_len,
+                                    uint8_t dad_counter, uint8_t *used)
+{
+    const NetifIo *const ni = net_netif(n);
+    if (ni == NULL || !net6_iid_seed(n))
+    {
+        return NULL;
+    }
+    IidIo *const io = IDEMIP_IID_IO(n->u.iid);
+    io->gen_args = (IidGenArgs){.prefix = prefix,
+                                .net_iface = ni->hwaddr,
+                                .prefix_len = prefix_len,
+                                .net_iface_len = (uint8_t)IDEMIP_MAC_LEN,
+                                .dad_counter = dad_counter};
+    Iid.stable(n->u.iid);
+    if (io->status != IDEMIP_OK)
+    {
+        return NULL;
+    }
+    *used = io->dad_counter;
+    return io->iid;
+}
+
+// The interface identifier of interface 0 in @p prefix: the one that the DAD_Counter of the prefix forms.
+static const uint8_t *net6_iid_of(struct IdemipNetStorage *n, const uint8_t *prefix, uint8_t prefix_len)
+{
+    const NetIidTry *const row = net6_iid_try_of(n, prefix, prefix_len);
+    uint8_t used = 0u;
+    return net6_iid_form(n, prefix, prefix_len, row != NULL ? row->dad_counter : 0u, &used);
+}
+
+// RFC 7217 sec 6: DAD found @p target a duplicate. The prefix takes the next DAD_Counter, up to
+// IDEMIP_IID_IDGEN_RETRIES, and the duplicate leaves the interface and the list of SLAAC. A link-local address forms
+// again at once and starts DAD. A global address forms again from the next Router Advertisement of its prefix, which
+// carries the lifetimes. Past the limit, or with a full table, the duplicate stays, as RFC 4862 sec 5.4.5 leaves it.
+// An address that SLAAC did not form, as one of DHCPv6 is, stays as it is.
+static void net6_iid_retry(struct IdemipNetStorage *n, const uint8_t *target)
+{
+    SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
+    si->addr_args = (SlaacAddrArgs){.addr = target};
+    Slaac.find(n->u.slaac[0]);
+    if (si->status != IDEMIP_OK || si->temporary)
+    {
+        return;
+    }
+    // SLAAC keeps a link-local address under FE80::/10. Its identifier came from FE80::/64, as net6_link_up forms it.
+    const embed_bool link_local = (embed_bool)(idemip_ip6_addr_type(target) == IDEMIP_IP6_TYPE_LINK_LOCAL);
+    const uint8_t *const prefix = link_local ? s_net6_link_local : target;
+    const uint8_t prefix_len = link_local ? (uint8_t)NET6_PREFIX_LEN : si->prefix_len;
+    NetIidTry *row = net6_iid_try_of(n, prefix, prefix_len);
+    uint8_t used = 0u;
+    if (net6_iid_form(n, prefix, prefix_len, row != NULL ? row->dad_counter : 0u, &used) == NULL ||
+        used >= (uint8_t)IDEMIP_IID_IDGEN_RETRIES)
+    {
+        return;
+    }
+    if (row == NULL)
+    {
+        if (n->iid_try_count >= (uint8_t)IDEMIP_IP6_ADDRESSES)
+        {
+            return;
+        }
+        row = &n->iid_tries[n->iid_try_count];
+        n->iid_try_count++;
+        net6_copy(row->prefix, prefix);
+        row->prefix_len = prefix_len;
+    }
+    // Explicit cast keeps the counter in its octet, which the test above holds below IDEMIP_IID_IDGEN_RETRIES
+    const uint8_t next = (uint8_t)(used + 1u);
+    const uint8_t *const iid = net6_iid_form(n, prefix, prefix_len, next, &used);
+    row->dad_counter = used;
+    si->addr_args = (SlaacAddrArgs){.addr = target};
+    Slaac.remove(n->u.slaac[0]);
+    net6_addr_drop(n, target);
+    if (iid == NULL || !link_local)
+    {
+        return;
+    }
+    si->link_local_args = (SlaacLinkLocalArgs){.iid = iid, .iid_bits = (uint8_t)(IDEMIP_IID_LEN * 8u)};
+    Slaac.link_local(n->u.slaac[0]);
+    if (si->status != IDEMIP_OK)
+    {
+        return;
+    }
+    uint8_t addr[IDEMIP_IP6_ADDR_LEN];
+    net6_copy(addr, si->addr);
+    net6_addr_begin(n, addr, EMBED_FALSE, EMBED_FALSE);
+}
+#endif
+
 // RFC 4862 sec 5.3: the link-local address of interface 0, formed from its interface identifier when the link comes
 // up. RFC 4291 sec 2.8: the host joins the all-nodes group, which Dispatch receives with no table entry.
 static void net6_link_up(struct IdemipNetStorage *n)
@@ -3139,6 +3434,7 @@ static void net6_link_up(struct IdemipNetStorage *n)
     {
         return;
     }
+#if PROTOCORE_NET_IID_EUI64
     Ethip6Io *const ei = IDEMIP_ETHIP6_IO(n->u.ethip6);
     ei->mac_args.mac = ni->hwaddr;
     Ethip6.eui64(n->u.ethip6);
@@ -3147,8 +3443,16 @@ static void net6_link_up(struct IdemipNetStorage *n)
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->iid, .src = ei->iid, .bytes = IDEMIP_ETHIP6_IID_LEN);
+    const uint8_t *const iid = n->iid;
+#else
+    const uint8_t *const iid = net6_iid_of(n, s_net6_link_local, NET6_PREFIX_LEN);
+    if (iid == NULL)
+    {
+        return;
+    }
+#endif
     SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
-    si->link_local_args = (SlaacLinkLocalArgs){.iid = n->iid, .iid_bits = (uint8_t)(IDEMIP_ETHIP6_IID_LEN * 8u)};
+    si->link_local_args = (SlaacLinkLocalArgs){.iid = iid, .iid_bits = (uint8_t)(IDEMIP_ETHIP6_IID_LEN * 8u)};
     Slaac.link_local(n->u.slaac[0]);
     if (si->status != IDEMIP_OK)
     {
@@ -3157,7 +3461,8 @@ static void net6_link_up(struct IdemipNetStorage *n)
     n->v6_up = EMBED_TRUE;
     uint8_t addr[IDEMIP_IP6_ADDR_LEN];
     net6_copy(addr, si->addr);
-    net6_addr_begin(n, addr, EMBED_TRUE, EMBED_TRUE);
+    // RFC 4862 sec 5.4.5 disables the interface at a duplicate only where the identifier comes from the hardware
+    net6_addr_begin(n, addr, EMBED_TRUE, (embed_bool)PROTOCORE_NET_IID_EUI64);
 }
 
 // Parks the frame of @p len octets in the kept buffer until Neighbor Discovery resolves @p hop (RFC 4861 sec 7.2.2).
@@ -3673,9 +3978,19 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
         {
             continue;
         }
+#if PROTOCORE_NET_IID_EUI64
+        const uint8_t *const iid = n->iid;
+#else
+        // RFC 7217 sec 5: each prefix has an identifier of its own
+        const uint8_t *const iid = net6_iid_of(n, prefix, plen);
+        if (iid == NULL)
+        {
+            continue;
+        }
+#endif
         SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
         si->prefix_args = (SlaacPrefixArgs){.prefix = prefix,
-                                            .iid = n->iid,
+                                            .iid = iid,
                                             .valid_s = valid,
                                             .preferred_s = preferred,
                                             .now_ms = n->now_ms,
@@ -3688,7 +4003,7 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
         {
             uint8_t addr[IDEMIP_IP6_ADDR_LEN];
             net6_copy(addr, si->addr);
-            net6_addr_begin(n, addr, EMBED_FALSE, EMBED_TRUE);
+            net6_addr_begin(n, addr, EMBED_FALSE, (embed_bool)PROTOCORE_NET_IID_EUI64);
         }
     }
 }
@@ -3796,10 +4111,7 @@ static void net6_pass(struct IdemipNetStorage *n)
         }
         if (si->invalidated)
         {
-            NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
-            ni->addr6_args.addr = si->addr;
-            ni->addr6_args.index = 0u;
-            Netif.remove_addr6(n->u.netif);
+            net6_addr_drop(n, si->addr);
         }
         else if (si->deprecated)
         {
@@ -3819,6 +4131,9 @@ static void net6_pass(struct IdemipNetStorage *n)
         const embed_bool unicast = net6_neighbor_mac(n, target, mac);
         net6_ns_send(n, target, EMBED_FALSE, unicast ? mac : NULL);
     }
+#if !PROTOCORE_NET_IID_EUI64
+    net6_iid_key_keep(n);
+#endif
     net6_flush(n);
 }
 
@@ -3900,10 +4215,7 @@ static void net_dhcp6_apply(struct IdemipNetStorage *n)
     }
     if (n->dhcp6_addr_held)
     {
-        NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
-        ni->addr6_args.addr = n->dhcp6_addr;
-        ni->addr6_args.index = 0u;
-        Netif.remove_addr6(n->u.netif);
+        net6_addr_drop(n, n->dhcp6_addr);
         n->dhcp6_addr_held = EMBED_FALSE;
     }
     if (bound)
@@ -4033,10 +4345,7 @@ static void net_dhcp6_duplicate(struct IdemipNetStorage *n, const uint8_t *addr)
     {
         return;
     }
-    NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
-    ni->addr6_args.addr = n->dhcp6_addr;
-    ni->addr6_args.index = 0u;
-    Netif.remove_addr6(n->u.netif);
+    net6_addr_drop(n, n->dhcp6_addr);
     n->dhcp6_addr_held = EMBED_FALSE;
     Dhcp6.decline(n->u.dhcp6[0]);
 }
@@ -4365,6 +4674,12 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->v6_up = EMBED_FALSE;
     n->hop_limit6 = 0u;
     n->retrans6_ms = 0u;
+#if !PROTOCORE_NET_IID_EUI64
+    // The clear above took the keys out of Iid, and the next identifier seeds it again. A key of this boot that no
+    // store keeps yet stays in iid_key, and that seed takes it again.
+    n->iid_seeded = EMBED_FALSE;
+    n->iid_try_count = 0u;
+#endif
     // RFC 4862 sec 5.1: DupAddrDetectTransmits "Default: 1".
     n->dad_cfg = (IdemIpDadCfg){.transmits = IDEMIP_DAD_TRANSMITS_DEFAULT, .loopback = EMBED_FALSE};
     DadIo *const dd = IDEMIP_DAD_IO(n->u.dad[0]);
