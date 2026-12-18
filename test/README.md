@@ -765,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6268 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6272 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -26778,7 +26778,7 @@ A full directory of all **6268 test cases**, in **374** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_pmtu4 (8 tests)</b></summary>
+<summary><b>test_idemip_net_pmtu4 (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_tcp_segment_goes_with_df</b></summary>
@@ -26835,6 +26835,26 @@ A full directory of all **6268 test cases**, in **374** test suite directories. 
     * **Assertions**:
       * `Assert not null (first)`
       * `Assert not null (second)`
+      * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
+      * `Assert equal uint (PMTU4_WRITE, host_peer_tcp_text_max())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_too_big_with_an_extension_structure_lowers_the_segment_size</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (pcb)`
+      * `Assert true (host_peer_too_bigs() >= 1u)`
+      * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
+      * `Assert true (host_peer_tcp_text_max() <= PMTU4_TEXT_MAX)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_too_big_with_a_length_past_its_end_is_discarded</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (pcb)`
+      * `Assert true (host_peer_too_bigs() >= 1u)`
       * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
       * `Assert equal uint (PMTU4_WRITE, host_peer_tcp_text_max())`
   </details>
@@ -66576,7 +66596,7 @@ A full directory of all **6268 test cases**, in **374** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_udp (23 tests)</b></summary>
+<summary><b>test_udp (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_listener_delivers_in_order_with_boundaries</b></summary>
@@ -66611,6 +66631,23 @@ A full directory of all **6268 test cases**, in **374** test suite directories. 
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(NULL))`
       * `Assert equal int (0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal int (1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)))`
+      * `Assert equal int (0, g_calls)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_v6_datagram_with_a_zero_checksum_to_no_binding_draws_no_unreachable</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal int (1, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)))`
   </details>
 
   <details style="margin-left: 20px;">

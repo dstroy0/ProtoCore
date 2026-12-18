@@ -1656,7 +1656,9 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
     const uint8_t *const ip = frame + di->ip_off;
     const size_t header = idemip_ip4_hdr_len(ip);
     const uint8_t *const message = ip + header;
-    const size_t len = idemip_ip4_total_len(ip) - header;
+    // RFC 4884 sec 4: the length attribute bounds the "original datagram" field, and an ICMP Extension Structure can
+    // follow it. The quote reads stay inside the field.
+    const size_t len = IDEMIP_ICMP_ERR_HDR_LEN + ic->quote_len;
     const uint8_t *const quoted = message + IDEMIP_ICMP_ERR_HDR_LEN;
     // RFC 792: the quote holds the internet header and the first 64 bits of the data. In a TCP segment, those bits
     // hold the ports and the sequence number.

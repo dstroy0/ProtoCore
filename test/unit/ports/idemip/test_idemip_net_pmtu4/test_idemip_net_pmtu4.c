@@ -201,6 +201,43 @@ void test_the_estimate_goes_with_the_last_connection(void)
     TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, host_peer_tcp_text_max());
 }
 
+// RFC 4884 sec 4: a Datagram Too Big can carry an ICMP Extension Structure behind the "original datagram" field. The
+// length attribute bounds the field, and the stack reads the quote inside it. Thus the estimate goes down as for the
+// plain form.
+void test_a_too_big_with_an_extension_structure_lowers_the_segment_size(void)
+{
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    host_peer_too_big_form(HOST_PEER_TOO_BIG_EXTENSION);
+    host_peer_path_mtu(PMTU4_PATH_MTU, 0u);
+    tcp_capture_reset();
+    (void)host_peer_tcp_text_max();
+    write_text(pcb);
+    host_peer_advance(5000u);
+    TEST_ASSERT_TRUE(host_peer_too_bigs() >= 1u);
+    TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, tcp_captured_len());
+    TEST_ASSERT_TRUE(host_peer_tcp_text_max() <= PMTU4_TEXT_MAX);
+}
+
+// RFC 4884 sec 9: "Improperly specified length attributes and other syntax problems may result in buffer overruns."
+// The stack discards a message whose length attribute passes its end. Thus the segments keep the size of the link.
+void test_a_too_big_with_a_length_past_its_end_is_discarded(void)
+{
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    host_peer_too_big_form(HOST_PEER_TOO_BIG_PAST_END);
+    host_peer_path_mtu(PMTU4_PATH_MTU, 0u);
+    tcp_capture_reset();
+    write_text(pcb);
+    host_peer_advance(500u);
+    TEST_ASSERT_TRUE(host_peer_too_bigs() >= 1u);
+    host_peer_path_mtu(0u, 0u);
+    (void)host_peer_tcp_text_max();
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, host_peer_tcp_text_max());
+}
+
 // RFC 6864 sec 5.2: a source that used each Identification within one MDL holds back. A datagram that fits the path
 // then goes with DF set, as an atomic datagram that takes no value (sec 4.1). After one MDL, a datagram takes a value
 // again, and goes without DF.

@@ -116,16 +116,18 @@ typedef struct
     unsigned dhcp6_declines;      ///< the Decline messages that the stack sent
     uint8_t mld_groups[HOST_PEER_MLD_LOG][16];  ///< the group of each of the first HOST_PEER_MLD_LOG reports
     uint8_t mld_sources[HOST_PEER_MLD_LOG][16]; ///< the IPv6 source of each of those reports
-    unsigned mld_leaves;     ///< the MLDv1 Done messages and the MLDv2 TO_IN({}) records that the stack sent
-    unsigned igmp_reports;   ///< the IGMPv3 Reports that the stack sent (RFC 3376 sec 4.2)
-    unsigned igmp_malformed; ///< the IGMP messages whose IPv4 header or checksum breaks RFC 3376 sec 4
-    uint8_t igmp_record;     ///< the Record Type of the last record of the last IGMPv3 Report
-    uint32_t igmp_group;     ///< the Multicast Address of that record, in host order
-    uint16_t path_mtu;       ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
-    uint32_t too_big_seq;    ///< what each Datagram Too Big adds to the quoted sequence number
-    unsigned too_bigs;       ///< the Datagram Too Big messages that the peer sent
-    uint16_t tcp_text_max;   ///< the longest TCP text of the stack that the path carried, since the last read
-    embed_bool tcp_df;       ///< the last IPv4 TCP segment of the stack had DF set
+    unsigned mld_leaves;             ///< the MLDv1 Done messages and the MLDv2 TO_IN({}) records that the stack sent
+    unsigned igmp_reports;           ///< the IGMPv3 Reports that the stack sent (RFC 3376 sec 4.2)
+    unsigned igmp_malformed;         ///< the IGMP messages whose IPv4 header or checksum breaks RFC 3376 sec 4
+    uint8_t igmp_record;             ///< the Record Type of the last record of the last IGMPv3 Report
+    uint32_t igmp_group;             ///< the Multicast Address of that record, in host order
+    uint16_t path_mtu;               ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
+    uint32_t too_big_seq;            ///< what each Datagram Too Big adds to the quoted sequence number
+    HostPeerTooBigForm too_big_form; ///< the RFC 4884 form of each Datagram Too Big
+    embed_bool udp6_zero_cksum;      ///< each IPv6 UDP datagram of the peer carries a zero Checksum (RFC 6936 sec 4)
+    unsigned too_bigs;               ///< the Datagram Too Big messages that the peer sent
+    uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
+    embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
     embed_bool capture_on;
     embed_bool started;
 } Peer;
@@ -800,7 +802,8 @@ static void peer6_udp_put(const uint8_t *src, const uint8_t *dst, uint16_t src_p
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = data, .bytes = len);
     const uint32_t sum = idemip_ip6_pseudo_accum(0u, src, dst, udp_len, IDEMIP_IP6_NH_UDP);
     const uint16_t c = idemip_cksum_final(idemip_cksum_accum(sum, dgram, udp_len));
-    idemip_udp_set_cksum(dgram, c == 0u ? 0xFFFFu : c);
+    // RFC 768: a sum of zero goes as all ones, so that zero stays the mark of no checksum
+    idemip_udp_set_cksum(dgram, s_peer.udp6_zero_cksum ? 0u : (c == 0u ? 0xFFFFu : c));
     // A group takes the Ethernet address of the group (RFC 2464 sec 7), and a unicast address that of the stack.
     uint8_t mac[IDEMIP_MAC_LEN];
     if (dst[0] == 0xFFu)
@@ -1152,6 +1155,35 @@ static embed_bool peer6_stack_addr(const uint8_t *peer, protocore_net_ip *out);
 /** @brief RFC 792: the Type of a Destination Unreachable message. */
 #define PEER_ICMP_DEST_UNREACHABLE 3u
 
+/** @brief The octets of the one ICMP extension object of the gateway: its header and one 32-bit word. */
+#define PEER_EXT_OBJECT_LEN 8u
+
+/** @brief RFC 4950 sec 7: Class-Num 1 and C-Type 1, the MPLS Label Stack object. */
+#define PEER_EXT_CLASS_MPLS 1u
+
+// RFC 4884 sec 4.1 and sec 7: the ICMP Extension Structure behind the "original datagram" field of the message at
+// @p message. The field is IDEMIP_ICMP_EXT_QUOTE_MIN octets, and the frame holds zero in its padding. The structure
+// holds one MPLS Label Stack object of zero. The length of the message, or 0 where the form adds no structure.
+static size_t peer_too_big_extension(uint8_t *message)
+{
+    if (s_peer.too_big_form != HOST_PEER_TOO_BIG_EXTENSION)
+    {
+        return 0u;
+    }
+    uint8_t *const ext = message + IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN;
+    const size_t ext_len = (size_t)IDEMIP_ICMP_EXT_HDR_LEN + PEER_EXT_OBJECT_LEN;
+    ext[0] = (uint8_t)(IDEMIP_ICMP_EXT_VERSION << IDEMIP_ICMP_EXT_VERSION_SHIFT);
+    uint8_t *const object = ext + IDEMIP_ICMP_EXT_HDR_LEN;
+    object[1] = (uint8_t)PEER_EXT_OBJECT_LEN;
+    object[2] = (uint8_t)PEER_EXT_CLASS_MPLS;
+    object[3] = (uint8_t)PEER_EXT_CLASS_MPLS;
+    const uint16_t sum = idemip_cksum(ext, ext_len);
+    // Explicit casts take one octet each out of the checksum
+    ext[IDEMIP_ICMP_EXT_OFF_CKSUM] = (uint8_t)(sum >> 8);
+    ext[IDEMIP_ICMP_EXT_OFF_CKSUM + 1u] = (uint8_t)sum;
+    return (size_t)IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN + ext_len;
+}
+
 // RFC 1191 sec 2 and sec 4: the gateway drops the datagram at @p ip, which has DF set and does not fit the path. It
 // answers with a Datagram Too Big that carries the MTU of the path, and quotes the datagram. A suite can move the
 // quoted sequence number of a TCP segment out of the window, as a forged message does (RFC 5927 sec 7.2).
@@ -1172,9 +1204,16 @@ static void peer_too_big(const uint8_t *ip)
             quoted[4u + i] = (uint8_t)(seq >> (24u - 8u * i));
         }
     }
-    icmp_build.error(message, PEER_ICMP_DEST_UNREACHABLE, IDEMIP_ICMP_DU_FRAG_NEEDED, s_peer.path_mtu, len);
-    peer_ip4_frame(frame, HOST_PEER_GATEWAY, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
-    peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
+    const size_t sent = peer_too_big_extension(message);
+    // RFC 4884 sec 4: the length attribute is the octet at IDEMIP_ICMP_OFF_LENGTH, above the 16-bit Next-Hop MTU
+    const uint32_t field_words = s_peer.too_big_form == HOST_PEER_TOO_BIG_PLAIN
+                                     ? 0u
+                                     : (uint32_t)(IDEMIP_ICMP_EXT_QUOTE_MIN / IDEMIP_ICMP_LENGTH_UNIT);
+    const size_t message_len = sent != 0u ? sent : len;
+    icmp_build.error(message, PEER_ICMP_DEST_UNREACHABLE, IDEMIP_ICMP_DU_FRAG_NEEDED,
+                     (field_words << 16) | s_peer.path_mtu, message_len);
+    peer_ip4_frame(frame, HOST_PEER_GATEWAY, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, message_len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + message_len);
     s_peer.too_bigs++;
 }
 
@@ -2385,6 +2424,12 @@ void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_
     host_peer_pump();
 }
 
+void host_peer_udp6_zero_cksum(embed_bool zero)
+{
+    peer_ensure();
+    s_peer.udp6_zero_cksum = zero;
+}
+
 embed_bool host_peer_ipv6_up(protocore_net_ip *global)
 {
     peer_ensure();
@@ -2496,6 +2541,12 @@ void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift)
     peer_ensure();
     s_peer.path_mtu = mtu;
     s_peer.too_big_seq = quote_shift;
+}
+
+void host_peer_too_big_form(HostPeerTooBigForm form)
+{
+    peer_ensure();
+    s_peer.too_big_form = form;
 }
 
 unsigned host_peer_too_bigs(void)
