@@ -2668,13 +2668,26 @@ static embed_bool net6_link_local(const struct IdemipNetStorage *net, uint8_t *o
     return EMBED_FALSE;
 }
 
-// RFC 6724 sec 5 over the addresses of interface 0, by Rule 2 and Rule 3. Sec 4 puts each address of the link in the
-// candidate set. A tentative address is never a source (RFC 4862 sec 5.4). False where no address may go.
+static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t *hop);
+
+// RFC 8028 sec 3: true where the router @p router advertised a prefix that holds @p addr.
+static embed_bool net6_advertised(struct IdemipNetStorage *n, const uint8_t *router, const uint8_t *addr)
+{
+    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
+    nd->tick_args.now_ms = n->now_ms;
+    nd->prefix_args = (Nd6PrefixArgs){.prefix = addr, .router = router};
+    Nd6.router_prefix_find(n->u.nd6[0]);
+    return (embed_bool)(nd->status == IDEMIP_OK && nd->advertised);
+}
+
+// RFC 6724 sec 5 over the addresses of interface 0, by Rule 2, Rule 3 and Rule 5.5. Sec 4 puts each address of the
+// link in the candidate set. A tentative address is never a source (RFC 4862 sec 5.4). False where no address may go.
 //
 // Rule 2 prefers the scope of @p dst. A link-local destination, or a multicast group of link scope or less, takes the
 // link-local address before a global one. Each other destination takes a global address before the link-local one.
-// Rule 3 prefers a preferred address to a deprecated one.
-static embed_bool net6_source(const struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *out)
+// Rule 3 prefers a preferred address to a deprecated one. Rule 5.5 prefers an address in a prefix that the next hop
+// advertised. RFC 8028 sec 3 makes that rule a SHOULD.
+static embed_bool net6_source(struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *out)
 {
     const IdemIpIp6Type type = idemip_ip6_addr_type(dst);
     const embed_bool local = (embed_bool)(type == IDEMIP_IP6_TYPE_LINK_LOCAL ||
@@ -2683,6 +2696,12 @@ static embed_bool net6_source(const struct IdemipNetStorage *n, const uint8_t *d
     {
         return EMBED_TRUE;
     }
+    // Rule 5.5 reads the next hop that the ND unit selects with no source.
+    uint8_t hop[IDEMIP_IP6_ADDR_LEN];
+    const embed_bool routed =
+        (embed_bool)(!local && type != IDEMIP_IP6_TYPE_MULTICAST && net6_next_hop(n, NULL, dst, hop));
+    uint8_t preferred[IDEMIP_IP6_ADDR_LEN];
+    embed_bool have_preferred = EMBED_FALSE;
     uint8_t deprecated[IDEMIP_IP6_ADDR_LEN];
     embed_bool have_deprecated = EMBED_FALSE;
     for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
@@ -2693,16 +2712,26 @@ static embed_bool net6_source(const struct IdemipNetStorage *n, const uint8_t *d
         {
             continue;
         }
-        if (state == IDEMIP_NETIF_ADDR6_PREFERRED)
+        if (state == IDEMIP_NETIF_ADDR6_PREFERRED && routed && net6_advertised(n, hop, addr))
         {
             net6_copy(out, addr);
             return EMBED_TRUE;
+        }
+        if (state == IDEMIP_NETIF_ADDR6_PREFERRED && !have_preferred)
+        {
+            net6_copy(preferred, addr);
+            have_preferred = EMBED_TRUE;
         }
         if (state == IDEMIP_NETIF_ADDR6_DEPRECATED && !have_deprecated)
         {
             net6_copy(deprecated, addr);
             have_deprecated = EMBED_TRUE;
         }
+    }
+    if (have_preferred)
+    {
+        net6_copy(out, preferred);
+        return EMBED_TRUE;
     }
     if (have_deprecated)
     {
@@ -2764,10 +2793,23 @@ static void net6_llao_put(const NetifIo *ni, uint8_t *at, uint8_t type)
                .bytes = IDEMIP_MAC_LEN);
 }
 
+// Fills @p len octets at @p out from the random source of the platform, four octets for each word.
+static void net_random_fill(uint8_t *out, size_t len)
+{
+    for (size_t at = 0u; at < len; at += sizeof(uint32_t))
+    {
+        const uint32_t word = protocore_platform_rand_u32();
+        const size_t left = len - at;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = &word,
+                   .bytes = left < sizeof(uint32_t) ? left : sizeof(uint32_t));
+    }
+}
+
 // RFC 4861 sec 7.2.2 and RFC 4862 sec 5.4.2: one Neighbor Solicitation for @p target. A solicitation of Duplicate
-// Address Detection goes from the unspecified address, with no Source Link-Layer Address option. Each other one goes
-// from an address of interface 0, with that option. @p mac is the cached link-layer address for a unicast probe. It
-// is NULL for the solicited-node group of the target.
+// Address Detection goes from the unspecified address, with no Source Link-Layer Address option. RFC 7527 sec 4.1: it
+// carries the nonce of the DAD unit in a Nonce option of RFC 3971 sec 5.3.2. Each other one goes from an address of
+// interface 0, with that option. @p mac is the cached link-layer address for a unicast probe. It is NULL for the
+// solicited-node group of the target.
 static void net6_ns_send(struct IdemipNetStorage *n, const uint8_t *target, embed_bool dad, const uint8_t *mac)
 {
     const NetifIo *const ni = net_netif(n);
@@ -2805,6 +2847,15 @@ static void net6_ns_send(struct IdemipNetStorage *n, const uint8_t *target, embe
     {
         net6_llao_put(ni, msg + len, IDEMIP_ICMP6_ND_OPT_SLLA);
         len += NET_ND_LLAO_LEN;
+    }
+    const uint8_t *const nonce = IDEMIP_DAD_IO(n->u.dad[0])->nonce;
+    if (dad && nonce != NULL)
+    {
+        msg[len] = (uint8_t)IDEMIP_ICMP6_ND_OPT_NONCE;
+        msg[len + 1u] = (uint8_t)((IDEMIP_DAD_NONCE_LEN + IDEMIP_ICMP6_ND_OPT_HDR_LEN) / 8u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + len + IDEMIP_ICMP6_ND_OPT_HDR_LEN, .src = nonce,
+                   .bytes = IDEMIP_DAD_NONCE_LEN);
+        len += IDEMIP_DAD_NONCE_LEN + IDEMIP_ICMP6_ND_OPT_HDR_LEN;
     }
     net6_cksum_put(msg + 2u, net6_cksum(msg, len, src, dst, IDEMIP_IP6_NH_ICMPV6));
     (void)net6_post(n, src, dst, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, 0u, len, dst_mac);
@@ -3118,11 +3169,13 @@ static embed_bool net6_neighbor_mac(const struct IdemipNetStorage *n, const uint
 
 // RFC 4861 sec 5.2: the next hop toward @p dst, into @p hop. A link-local destination and one that a prefix of the
 // Prefix List covers are on the link. RFC 4191 sec 3.2 sends each other one to the router of the longest route that
-// matches, by preference and then by reachability. False where the ND unit knows no route and no default router.
+// matches, by preference and then by reachability. RFC 8028 sec 3 puts a router that advertised a prefix of @p src
+// first. @p src is NULL where the caller has no source yet. False where the ND unit knows no route and no default
+// router.
 //
 // The ND unit can skip a router that is not reachable. That router gets the probe of sec 3.5 in the next pass. The
 // transmit buffer holds the frame of this call until then.
-static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *hop)
+static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t *hop)
 {
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
     nd->tick_args.now_ms = n->now_ms;
@@ -3139,6 +3192,7 @@ static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *dst, 
         return EMBED_TRUE;
     }
     nd->router_args.dst = dst;
+    nd->router_args.src = src;
     Nd6.router_select(n->u.nd6[0]);
     if (nd->status == IDEMIP_OK && nd->probe && nd->target != NULL)
     {
@@ -3171,7 +3225,7 @@ static embed_bool net6_send(struct IdemipNetStorage *n, const uint8_t *src, cons
         return net6_post(n, src, dst, nh, hop_limit, tclass, payload_len, mac);
     }
     uint8_t hop[IDEMIP_IP6_ADDR_LEN];
-    if (!net6_next_hop(n, dst, hop))
+    if (!net6_next_hop(n, src, dst, hop))
     {
         return EMBED_FALSE;
     }
@@ -3346,9 +3400,25 @@ static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *frame, const u
             return;
         }
     }
+    // RFC 7527 sec 4.2: the Nonce option of a solicitation from the unspecified address goes to the DAD unit. That unit
+    // knows each nonce that this node sent.
+    const uint8_t *const nonce_opt =
+        from_dad ? net6_opt(msg + IDEMIP_ICMP6_NS_HDR_LEN, len - IDEMIP_ICMP6_NS_HDR_LEN, IDEMIP_ICMP6_ND_OPT_NONCE)
+                 : NULL;
     DadIo *const dd = IDEMIP_DAD_IO(n->u.dad[0]);
     dd->ns_in_args = (DadNsInArgs){.target = target, .unspecified = from_dad};
+    if (nonce_opt != NULL)
+    {
+        dd->ns_in_args.nonce = nonce_opt + IDEMIP_ICMP6_ND_OPT_HDR_LEN;
+        // Explicit cast narrows the option length less its header, which is below 2040 octets, to the octet field.
+        dd->ns_in_args.nonce_len = (uint8_t)(idemip_icmp6_nd_opt_len(nonce_opt) - IDEMIP_ICMP6_ND_OPT_HDR_LEN);
+    }
     Dad.ns_in(n->u.dad[0]);
+    // RFC 7527 sec 4.2: a solicitation that carries a nonce of this node is its own, come back. The node MUST drop it.
+    if (dd->looped)
+    {
+        return;
+    }
     if (dd->tentative)
     {
         // RFC 4862 sec 5.4.3: a node "MUST NOT respond to a Neighbor Solicitation for a tentative address".
@@ -3534,6 +3604,9 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
         const uint32_t valid = net6_rd32(o + IDEMIP_ICMP6_ND_OPT_OFF_VALID);
         const uint32_t preferred = net6_rd32(o + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED);
         const uint8_t *const prefix = o + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX;
+        // RFC 8028 sec 3: the host keeps each prefix that each router advertised, whatever the L and A flags.
+        nd->prefix_args = (Nd6PrefixArgs){.prefix = prefix, .router = src, .lifetime_s = valid, .prefix_len = plen};
+        Nd6.router_prefix_set(n->u.nd6[0]);
         if ((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_L) != 0u)
         {
             nd->prefix_args =
@@ -3643,9 +3716,14 @@ static void net6_pass(struct IdemipNetStorage *n)
         net6_link_up(n);
     }
     DadIo *const dd = IDEMIP_DAD_IO(n->u.dad[0]);
+    // RFC 7527 sec 4.1: "the sender MUST generate a random nonce". Each tick takes fresh octets, which the solicitation
+    // of that tick carries.
+    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
     for (uint8_t guard = 0u; guard < (uint8_t)IDEMIP_IP6_ADDRESSES; guard++)
     {
+        net_random_fill(nonce, sizeof(nonce));
         dd->tick_args.now_ms = n->now_ms;
+        dd->tick_args.nonce = nonce;
         Dad.tick(n->u.dad[0]);
         if (dd->status != IDEMIP_OK)
         {
@@ -3692,15 +3770,28 @@ static void net6_pass(struct IdemipNetStorage *n)
     net6_flush(n);
 }
 
-// RFC 768 over IPv6 (RFC 8200 sec 8.1): one datagram of @p len octets to @p dst, from the source that RFC 6724
+// RFC 768 over IPv6 (RFC 8200 sec 8.1): one datagram of @p len octets to @p dst. It goes from @p bound, the address
+// that the binding holds. Where @p bound is NULL or the unspecified address, it goes from the source that RFC 6724
 // chooses. RFC 8200 sec 8.1: a computed checksum of zero goes out as all ones. A datagram to a group carries the Hop
 // Limit @p multicast_hops (RFC 3493 sec 5.2), and each other one carries CurHopLimit. False where it did not go.
-static embed_bool net6_udp_send(struct IdemipNetStorage *n, uint16_t src_port, uint8_t tclass, uint8_t multicast_hops,
-                                const uint8_t *dst, uint16_t dst_port, const void *data, uint16_t len)
+static embed_bool net6_udp_send(struct IdemipNetStorage *n, const uint8_t *bound, uint16_t src_port, uint8_t tclass,
+                                uint8_t multicast_hops, const uint8_t *dst, uint16_t dst_port, const void *data,
+                                uint16_t len)
 {
+    if ((size_t)len > (size_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN))
+    {
+        return EMBED_FALSE;
+    }
     uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    if ((size_t)len > (size_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN) ||
-        !net6_source(n, dst, src) || !net_tx_hold(n))
+    if (bound != NULL && !net6_same(bound, s_net6_unspecified))
+    {
+        net6_copy(src, bound);
+    }
+    else if (!net6_source(n, dst, src))
+    {
+        return EMBED_FALSE;
+    }
+    if (!net_tx_hold(n))
     {
         return EMBED_FALSE;
     }
@@ -3738,7 +3829,7 @@ static void net_dhcp6_send(struct IdemipNetStorage *n)
     uint8_t dst[IDEMIP_IP6_ADDR_LEN];
     net6_copy(dst, io->dst);
     // Explicit cast narrows the length, which NET_DHCP_MSG_BYTES holds below 65536
-    (void)net6_udp_send(n, IDEMIP_DHCP6_PORT_CLIENT, 0u, 1u, dst, io->dst_port, n->dhcp_msg, (uint16_t)io->len);
+    (void)net6_udp_send(n, NULL, IDEMIP_DHCP6_PORT_CLIENT, 0u, 1u, dst, io->dst_port, n->dhcp_msg, (uint16_t)io->len);
 }
 
 // RFC 8415 sec 18.2.10.1: the address of the IA_NA goes to interface 0 through Duplicate Address Detection, once a
@@ -5428,8 +5519,13 @@ protocore_net_err protocore_net_udp_sendto(const protocore_udp_pcb *p, const pro
     }
     if (protocore_net_ip_is_v6(a))
     {
+        // RFC 6724 sec 4: an address that the application bound is the source. The IPv6 entry of the binding holds it.
+        UdpPcbIo *const ui = IDEMIP_UDP_PCB_IO(n->u.udp_pcb);
+        ui->pcb_args.index = p->index6;
+        UdpPcb.load(n->u.udp_pcb);
+        const uint8_t *const bound = ui->status == IDEMIP_OK ? ui->info.local_ip : NULL;
         // The seam reports a refusal where no route names a hop.
-        return net6_udp_send(n, p->local_port, p->tos, p->multicast_ttl, a->bytes, port, b->payload, b->len)
+        return net6_udp_send(n, bound, p->local_port, p->tos, p->multicast_ttl, a->bytes, port, b->payload, b->len)
                    ? PROTOCORE_NET_OK
                    : PROTOCORE_NET_ERR_CONN;
     }

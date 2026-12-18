@@ -24,6 +24,8 @@
 EMBED_BEGIN_DECLS
 
 static const uint8_t PEER_MAC[IDEMIP_MAC_LEN] = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x02u};
+/** @brief The Ethernet address of the second router of the link. */
+static const uint8_t PEER_ROUTER2_MAC[IDEMIP_MAC_LEN] = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x03u};
 
 /** @brief One TCP connection of the peer. */
 typedef struct
@@ -79,18 +81,25 @@ typedef struct
     uint8_t dhcp_client_id_len;  ///< the octets of that option, 0 for no option 61
     unsigned router_solicits;    ///< the Router Solicitations that the stack sent (RFC 4861 sec 6.3.7)
     uint32_t router_solicit_ms[HOST_PEER_RS_LOG]; ///< the time of each of the first HOST_PEER_RS_LOG of them
-    unsigned dhcp_naks;           ///< the DHCPREQUEST messages that the peer still answers with a DHCPNAK
-    unsigned dhcp_declines;       ///< the DHCPDECLINE messages that the stack sent
-    unsigned arp_probes;          ///< the ARP Probes that the stack sent (RFC 5227 sec 1.1)
-    unsigned arp_announcements;   ///< the ARP Announcements that the stack sent (RFC 5227 sec 1.1)
-    unsigned arp_requests;        ///< the other ARP REQUESTs that the stack sent (RFC 826)
-    embed_bool router6;           ///< the peer is the IPv6 router of the link, and answers each solicitation
-    unsigned mld_reports;         ///< the MLDv1 Reports and the MLDv2 records that the stack sent
-    unsigned na_seen;             ///< the Neighbor Advertisements that the stack sent
-    unsigned na_unsolicited;      ///< those of them to the all-routers group (RFC 9131 sec 6.1.2)
-    uint8_t na_unsolicited_flags; ///< the R, S and O flags of the last of those
-    embed_bool ns_silent;         ///< the peer answers no solicitation for an address of the link
-    unsigned ns_multicasts;       ///< the solicitations of the stack to a solicited-node group, but those of DAD
+    unsigned dhcp_naks;                      ///< the DHCPREQUEST messages that the peer still answers with a DHCPNAK
+    unsigned dhcp_declines;                  ///< the DHCPDECLINE messages that the stack sent
+    unsigned arp_probes;                     ///< the ARP Probes that the stack sent (RFC 5227 sec 1.1)
+    unsigned arp_announcements;              ///< the ARP Announcements that the stack sent (RFC 5227 sec 1.1)
+    unsigned arp_requests;                   ///< the other ARP REQUESTs that the stack sent (RFC 826)
+    embed_bool router6;                      ///< the peer is the IPv6 router of the link, and answers each solicitation
+    unsigned mld_reports;                    ///< the MLDv1 Reports and the MLDv2 records that the stack sent
+    unsigned na_seen;                        ///< the Neighbor Advertisements that the stack sent
+    unsigned na_unsolicited;                 ///< those of them to the all-routers group (RFC 9131 sec 6.1.2)
+    uint8_t na_unsolicited_flags;            ///< the R, S and O flags of the last of those
+    embed_bool ns_silent;                    ///< the peer answers no solicitation for an address of the link
+    uint8_t udp6_src[IDEMIP_IP6_ADDR_LEN];   ///< the source of the last IPv6 datagram of the stack
+    embed_bool udp6_router2;                 ///< that datagram went to the Ethernet address of the second router
+    unsigned dad_solicits;                   ///< the solicitations of Duplicate Address Detection that the stack sent
+    unsigned dad_nonces;                     ///< those of them with a Nonce option (RFC 7527 sec 4.1)
+    uint8_t dad_nonce[IDEMIP_DAD_NONCE_LEN]; ///< the nonce of the last of those
+    unsigned dad_echoes;                     ///< the next solicitations of DAD that the peer sends back to the stack
+    unsigned dad_contends;  ///< the next solicitations of DAD that the peer answers with one of its own
+    unsigned ns_multicasts; ///< the solicitations of the stack to a solicited-node group, but those of DAD
     uint32_t ns_multicast_ms[HOST_PEER_NS_LOG]; ///< the time of each of the first of those
     uint32_t ra_retrans_ms;       ///< the Retrans Timer of each advertisement of the peer, 0 for unspecified
     embed_bool ra_no_default;     ///< each advertisement has a Router Lifetime of 0 (RFC 4861 sec 4.2)
@@ -633,6 +642,8 @@ static void peer_udp_in(const uint8_t *frame, const uint8_t *ip, size_t ip_len)
 static const uint8_t s_peer_ip6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_IP6;
 static const uint8_t s_peer_ll6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_LL6;
 static const uint8_t s_peer_prefix6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+static const uint8_t s_peer_router2_ll6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_LL6;
+static const uint8_t s_peer_router2_prefix6[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
 static const uint8_t s_peer_all_nodes[IDEMIP_IP6_ADDR_LEN] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u,
                                                               0u,    0u,    0u, 0u, 0u, 0u, 0u, 0x01u};
 
@@ -662,7 +673,9 @@ static void peer6_put(uint8_t *frame, const uint8_t *src, const uint8_t *dst, ui
                                        .next_hdr = nh,
                                        .hop_limit = hop_limit};
     idemip_ip6_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
-    idemip_eth_build(frame, mac, PEER_MAC, IDEMIP_ETHERTYPE_IPV6);
+    // The second router of the link sends from its own Ethernet address, and each other packet from that of the peer.
+    idemip_eth_build(frame, mac, peer6_same(src, s_peer_router2_ll6) ? PEER_ROUTER2_MAC : PEER_MAC,
+                     IDEMIP_ETHERTYPE_IPV6);
     peer_put(frame, IDEMIP_IPV6_HDR_LEN + upper_len);
 }
 
@@ -676,16 +689,48 @@ static void peer6_icmp_sum(uint8_t *msg, size_t len, const uint8_t *src, const u
     msg[3] = (uint8_t)sum;
 }
 
+// RFC 4862 sec 5.4.2 and RFC 7527 sec 4.1: one solicitation of Duplicate Address Detection for @p target, from the
+// unspecified address to the solicited-node group of the target. It carries @p nonce in a Nonce option.
+static void peer6_dad_ns_send(const uint8_t *target, const uint8_t *nonce)
+{
+    static const uint8_t unspecified[IDEMIP_IP6_ADDR_LEN] = {0u};
+    // RFC 4291 sec 2.7.1: the solicited-node group is ff02::1:ff00:0/104 and the low 24 bits of the address.
+    uint8_t group[IDEMIP_IP6_ADDR_LEN] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0xFFu};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = group + 13u, .src = target + 13u, .bytes = 3u);
+    uint8_t mac[IDEMIP_MAC_LEN];
+    peer6_group_mac(group, mac);
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+    idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_NEIGHBOR_SOLICIT, 0u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + 8u, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
+    msg[IDEMIP_ICMP6_NS_HDR_LEN] = (uint8_t)IDEMIP_ICMP6_ND_OPT_NONCE;
+    msg[IDEMIP_ICMP6_NS_HDR_LEN + 1u] = 1u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NS_HDR_LEN + 2u, .src = nonce,
+               .bytes = IDEMIP_DAD_NONCE_LEN);
+    const size_t len = IDEMIP_ICMP6_NS_HDR_LEN + 8u;
+    peer6_icmp_sum(msg, len, unspecified, group);
+    peer6_put(frame, unspecified, group, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, len, mac);
+}
+
 // RFC 4861 sec 6.2.3: one Router Advertisement from the link-local address of the peer to the all-nodes group. It
 // carries the Source Link-Layer Address option, and the prefix of the link with the L and A flags (sec 4.6.2). Where
 // ra_route_bits is not 0, an RFC 4191 sec 2.3 Route Information option follows.
+static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags);
+
 static void peer6_ra_send(void)
+{
+    peer6_ra_from(s_peer_ll6, PEER_MAC, s_peer_prefix6, s_peer.ra_flags);
+}
+
+// RFC 4861 sec 6.2.3: one Router Advertisement from the router at @p router and @p router_mac, to all-nodes. It gives
+// the prefix @p prefix, and has the flags octet @p flags.
+static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_ROUTER_ADVERT, 0u);
     msg[4] = 64u; // Cur Hop Limit
-    msg[5] = s_peer.ra_flags;
+    msg[5] = flags;
     const uint16_t lifetime = s_peer.ra_no_default ? 0u : 1800u;
     msg[6] = (uint8_t)(lifetime >> 8); // Router Lifetime, seconds
     msg[7] = (uint8_t)lifetime;
@@ -693,7 +738,7 @@ static void peer6_ra_send(void)
     size_t at = IDEMIP_ICMP6_RA_HDR_LEN;
     msg[at] = IDEMIP_ICMP6_ND_OPT_SLLA;
     msg[at + 1u] = 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + at + 2u, .src = PEER_MAC, .bytes = IDEMIP_MAC_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + at + 2u, .src = router_mac, .bytes = IDEMIP_MAC_LEN);
     at += 8u;
     uint8_t *const pio = msg + at;
     pio[0] = IDEMIP_ICMP6_ND_OPT_PREFIX;
@@ -703,7 +748,7 @@ static void peer6_ra_send(void)
         (uint8_t)(IDEMIP_ICMP6_ND_PREFIX_FLAG_L | IDEMIP_ICMP6_ND_PREFIX_FLAG_A);
     idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_VALID, 86400u);
     idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED, 14400u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX, .src = s_peer_prefix6,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX, .src = prefix,
                .bytes = IDEMIP_IP6_ADDR_LEN);
     at += 32u;
     if (s_peer.ra_route_bits != 0u)
@@ -718,10 +763,10 @@ static void peer6_ra_send(void)
                    .bytes = IDEMIP_IP6_ADDR_LEN);
         at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
     }
-    peer6_icmp_sum(msg, at, s_peer_ll6, s_peer_all_nodes);
+    peer6_icmp_sum(msg, at, router, s_peer_all_nodes);
     uint8_t mac[IDEMIP_MAC_LEN];
     peer6_group_mac(s_peer_all_nodes, mac);
-    peer6_put(frame, s_peer_ll6, s_peer_all_nodes, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, at, mac);
+    peer6_put(frame, router, s_peer_all_nodes, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, at, mac);
 }
 
 // RFC 4861 sec 7.2.4: the Neighbor Advertisement of the peer for its address @p target, to @p dst at @p mac. The
@@ -736,8 +781,9 @@ static void peer6_na_send(const uint8_t *target, const uint8_t *dst, const uint8
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + 8u, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
     msg[IDEMIP_ICMP6_NA_HDR_LEN] = IDEMIP_ICMP6_ND_OPT_TLLA;
     msg[IDEMIP_ICMP6_NA_HDR_LEN + 1u] = 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NA_HDR_LEN + 2u, .src = PEER_MAC,
-               .bytes = IDEMIP_MAC_LEN);
+    // The second router of the link gives its own Ethernet address for its link-local address.
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NA_HDR_LEN + 2u,
+               .src = peer6_same(target, s_peer_router2_ll6) ? PEER_ROUTER2_MAC : PEER_MAC, .bytes = IDEMIP_MAC_LEN);
     const size_t len = IDEMIP_ICMP6_NA_HDR_LEN + 8u;
     peer6_icmp_sum(msg, len, target, dst);
     peer6_put(frame, target, dst, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, len, mac);
@@ -947,6 +993,10 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     if (nh == IDEMIP_IP6_NH_UDP)
     {
         protocore_net_host_dgram_sent++;
+        // RFC 8028 sec 3: the source of the last datagram, and whether it went to the second router of the link.
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.udp6_src, .src = src, .bytes = IDEMIP_IP6_ADDR_LEN);
+        s_peer.udp6_router2 = (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = idemip_eth_dst(frame),
+                                                      .other = PEER_ROUTER2_MAC, .bytes = IDEMIP_MAC_LEN) == 0);
         if (protocore_net_host_dgram_n >= PROTOCORE_NET_HOST_DGRAMS)
         {
             return;
@@ -1028,6 +1078,32 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     // defends its own two addresses with an advertisement to all-nodes, and lets the stack keep each other address.
     if (peer6_same(src, unspecified))
     {
+        s_peer.dad_solicits++;
+        // RFC 7527 sec 4.1: the solicitation carries its nonce in a Nonce option, the one option it has.
+        const embed_bool has_nonce = (embed_bool)(idemip_ip6_payload_len(ip6) >= IDEMIP_ICMP6_NS_HDR_LEN + 8u &&
+                                                  upper[IDEMIP_ICMP6_NS_HDR_LEN] == IDEMIP_ICMP6_ND_OPT_NONCE);
+        if (has_nonce)
+        {
+            s_peer.dad_nonces++;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dad_nonce, .src = upper + IDEMIP_ICMP6_NS_HDR_LEN + 2u,
+                       .bytes = IDEMIP_DAD_NONCE_LEN);
+        }
+        uint8_t tentative[IDEMIP_IP6_ADDR_LEN];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tentative, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
+        // A link that loops gives the stack its own solicitation back, with the same nonce.
+        if (has_nonce && s_peer.dad_echoes > 0u)
+        {
+            s_peer.dad_echoes--;
+            peer6_dad_ns_send(tentative, s_peer.dad_nonce);
+        }
+        // Another node that tries the same address sends a solicitation of its own, with another nonce.
+        if (s_peer.dad_contends > 0u)
+        {
+            s_peer.dad_contends--;
+            uint8_t other[IDEMIP_DAD_NONCE_LEN];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = other, .val = 0xA5u, .bytes = sizeof(other));
+            peer6_dad_ns_send(tentative, other);
+        }
         if (peer6_same(target, s_peer_ip6) || peer6_same(target, s_peer_ll6))
         {
             uint8_t own[IDEMIP_IP6_ADDR_LEN];
@@ -2040,6 +2116,43 @@ unsigned host_peer_router_solicits(void)
     peer_ensure();
     host_peer_pump();
     return s_peer.router_solicits;
+}
+
+unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce)
+{
+    peer_ensure();
+    host_peer_pump();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce, .src = s_peer.dad_nonce, .bytes = IDEMIP_DAD_NONCE_LEN);
+    *with_nonce = s_peer.dad_nonces;
+    return s_peer.dad_solicits;
+}
+
+void host_peer_router2_advertise(void)
+{
+    peer_ensure();
+    const uint8_t high = (uint8_t)(IDEMIP_ICMP6_PRF_HIGH << IDEMIP_ICMP6_RA_PRF_SHIFT);
+    peer6_ra_from(s_peer_router2_ll6, PEER_ROUTER2_MAC, s_peer_router2_prefix6, high);
+    host_peer_pump();
+}
+
+embed_bool host_peer_udp6_last(uint8_t *src)
+{
+    peer_ensure();
+    host_peer_pump();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = src, .src = s_peer.udp6_src, .bytes = IDEMIP_IP6_ADDR_LEN);
+    return s_peer.udp6_router2;
+}
+
+void host_peer_dad_echo(unsigned count)
+{
+    peer_ensure();
+    s_peer.dad_echoes = count;
+}
+
+void host_peer_dad_contend(unsigned count)
+{
+    peer_ensure();
+    s_peer.dad_contends = count;
 }
 
 void host_peer_ns_silent(embed_bool silent)

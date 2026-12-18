@@ -55,6 +55,10 @@ EMBED_BEGIN_DECLS
 #define HOST_PEER_LL6 {0xFEu, 0x80u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFFu, 0xFEu, 0u, 0u, 0x02u}
 /** @brief The prefix of the link, 64 bits: 2001:db8::/64. */
 #define HOST_PEER_PREFIX6 {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}
+/** @brief fe80::ff:fe00:3, the link-local address of the second router of the link, from its MAC. */
+#define HOST_PEER_ROUTER2_LL6 {0xFEu, 0x80u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xFFu, 0xFEu, 0u, 0u, 0x03u}
+/** @brief The prefix that the second router advertises, 64 bits: 2001:db8:1::/64. */
+#define HOST_PEER_ROUTER2_PREFIX6 {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0x01u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}
 
 /** @brief The connections that the peer holds at one time. */
 #define HOST_PEER_CONNS 8u
@@ -321,6 +325,36 @@ unsigned host_peer_router_solicits(void);
  *        since the case began. The flags octet of the last one goes into @p flags.
  */
 unsigned host_peer_unsolicited_nas(uint8_t *flags);
+
+/**
+ * @brief The solicitations of Duplicate Address Detection that the stack sent since the case began.
+ *
+ * The count of those with an RFC 7527 Nonce option goes into @p with_nonce. The IDEMIP_DAD_NONCE_LEN octets of the
+ * last nonce go into @p nonce.
+ */
+unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce);
+
+/**
+ * @brief Send one Router Advertisement from the second router of the link. It gives the prefix
+ *        HOST_PEER_ROUTER2_PREFIX6 with the L and A flags, and the High preference of RFC 4191 sec 2.2.
+ */
+void host_peer_router2_advertise(void);
+
+/**
+ * @brief The source address of the last IPv6 datagram of the stack goes into @p src.
+ *
+ * @return EMBED_TRUE where that datagram went to the Ethernet address of the second router
+ */
+embed_bool host_peer_udp6_last(uint8_t *src);
+
+/** @brief The peer sends the next @p count solicitations of DAD of the stack back to it, as a link that loops does. */
+void host_peer_dad_echo(unsigned count);
+
+/**
+ * @brief The peer answers the next @p count solicitations of DAD of the stack with one of its own for the same
+ *        address, with another nonce. That is another node that tries the same address (RFC 4862 sec 5.4.3).
+ */
+void host_peer_dad_contend(unsigned count);
 
 /** @brief With @p silent true, the peer answers no Neighbor Solicitation for an address of the link. */
 void host_peer_ns_silent(embed_bool silent);
