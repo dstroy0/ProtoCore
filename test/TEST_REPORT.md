@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-18 05:10:27
+**Generated:** 2026-12-18 19:03:50
 **Command:** `harness.py run` over 424 native envs
-**Result:** ✅ 7697 passed, 0 failed - 5701s
+**Result:** ✅ 7699 passed, 0 failed - 6895s
 
 ---
 
@@ -431,7 +431,7 @@
 | test_idemip_net_nd6     | native_idemip_net_nd6       |     9 |   ✅   |        - |
 | test_idemip_net_static4 | native_idemip_net_static4   |     4 |   ✅   |        - |
 | test_idemip_net_ip4     | native_idemip_net_ip4       |     7 |   ✅   |        - |
-| test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     6 |   ✅   |        - |
+| test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     8 |   ✅   |        - |
 | test_worker_arena       | native_worker_arena         |     2 |   ✅   |        - |
 | test_udp_telemetry      | native_udp_telemetry        |    17 |   ✅   |        - |
 | test_udp_transport      | native_udp_transport        |    24 |   ✅   |        - |
@@ -12686,19 +12686,21 @@
 
 ---
 
-## test_idemip_net_pmtu4 - native_idemip_net_pmtu4 - ✅ 6 passed
+## test_idemip_net_pmtu4 - native_idemip_net_pmtu4 - ✅ 8 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                      | Status | Description |
-| --: | :-------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_a_tcp_segment_goes_with_df`                         |   ✅   |             |
-|   2 | `test_a_udp_datagram_goes_without_df_and_with_its_own_id` |   ✅   |             |
-|   3 | `test_a_too_big_lowers_the_segment_size`                  |   ✅   |             |
-|   4 | `test_a_too_big_that_quotes_no_sent_octet_is_ignored`     |   ✅   |             |
-|   5 | `test_the_estimate_returns_to_the_link_after_the_timeout` |   ✅   |             |
-|   6 | `test_the_estimate_goes_with_the_last_connection`         |   ✅   |             |
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_tcp_segment_goes_with_df`                          |   ✅   |             |
+|   2 | `test_a_udp_datagram_goes_without_df_and_with_its_own_id`  |   ✅   |             |
+|   3 | `test_a_too_big_lowers_the_segment_size`                   |   ✅   |             |
+|   4 | `test_a_too_big_that_quotes_no_sent_octet_is_ignored`      |   ✅   |             |
+|   5 | `test_the_estimate_returns_to_the_link_after_the_timeout`  |   ✅   |             |
+|   6 | `test_the_estimate_goes_with_the_last_connection`          |   ✅   |             |
+|   7 | `test_a_held_back_datagram_that_fits_the_path_goes_atomic` |   ✅   |             |
+|   8 | `test_a_held_back_datagram_past_the_path_is_refused`       |   ✅   |             |
 
 </details>
 
