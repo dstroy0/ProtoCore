@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0deec2f`](https://github.com/dstroy0/ProtoCore/commit/0deec2f418e172a8f6071e6343c17159890958b0))
 - update test report + coverage [skip ci] ([`498ceb0`](https://github.com/dstroy0/ProtoCore/commit/498ceb0ff3711ce8eda1f07bed7d5f183baca0df))
 - update test report + coverage [skip ci] ([`74a1e7d`](https://github.com/dstroy0/ProtoCore/commit/74a1e7d650dab9059bb3a4e0d099135e94cb8ae4))
 - update CHANGELOG.md [skip ci] ([`1384ff7`](https://github.com/dstroy0/ProtoCore/commit/1384ff71bff5afbf2a652d6265216cf5e175c66c))
@@ -31,6 +32,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Merge Dependabot #59: Bump cspell from 10.6.0 to 10.7.0 ([`55f2c05`](https://github.com/dstroy0/ProtoCore/commit/55f2c05dde86a11db651b968aa5c61e54b352505))
+- Bump cspell from 10.6.0 to 10.7.0 ([`eeeee44`](https://github.com/dstroy0/ProtoCore/commit/eeeee44727cd0aea64875c61e75e1ddde89c24bf))
+- Take idemIP 9d2277a, and add the DAD nonce, the choice of the router by the source prefix and the bound UDP source. ([`9d6881d`](https://github.com/dstroy0/ProtoCore/commit/9d6881d69cdda8eefde758e705c631a647c01308))
 - Merge Dependabot #60: Bump streetsidesoftware/cspell-action from 9 to 10 ([`05eb7cf`](https://github.com/dstroy0/ProtoCore/commit/05eb7cffe122509c21505154621c7d92ae97dd43))
 - Bump streetsidesoftware/cspell-action from 9 to 10 ([`e1f2759`](https://github.com/dstroy0/ProtoCore/commit/e1f275961e01ff993a9de17324b0fa2733f6938c))
 - Merge Dependabot #62: Bump SonarSource/sonarqube-scan-action from 8 to 9 ([`e243813`](https://github.com/dstroy0/ProtoCore/commit/e2438139daf181dbf3f97140f30513cd5ba67bf6))
@@ -61,6 +65,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ca5df25`](https://github.com/dstroy0/ProtoCore/commit/ca5df2550657cc489df387a3e01f3374c75438a2))
 - update the ESP32 build footprint table [skip ci] ([`c3f8d74`](https://github.com/dstroy0/ProtoCore/commit/c3f8d74d5049f688f043f0958a077a8101f20089))
 - update the ESP32 build footprint table [skip ci] ([`67003cb`](https://github.com/dstroy0/ProtoCore/commit/67003cb0c723d9958cf3b8b53719b1ee577309e0))
 - update the ESP32 build footprint table [skip ci] ([`3c3497d`](https://github.com/dstroy0/ProtoCore/commit/3c3497dfa4bd7107f8f1ed19da09d39633a965eb))
