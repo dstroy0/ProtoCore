@@ -154,6 +154,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `example_footprints.py`                    | W |                                    |               |
 | `feature_budget.py`                        | W |                                    |               |
 | `gen_api_flow.py`                          |   | `--check`                          |               |
+| `gen_arduino_shims.py`                     | W | `--check`                          |               |
 | `gen_build_opt.py`                         | W | `--check`                          |               |
 | `gen_configurator.py`                      | W | `--check`                          |               |
 | `gen_dep_graph.py`                         | W | `--build-dir --envs --merge --out` |               |
@@ -175,6 +176,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_example_footprints.py`               | W |                                    |               |
 | `test_feature_generators.py`               | W |                                    |               |
 | `test_gen_api_flow.py`                     | W |                                    |               |
+| `test_gen_arduino_shims.py`                | W |                                    |               |
 | `test_gen_configurator.py`                 | W |                                    |               |
 | `test_gen_flag_deps.py`                    | W |                                    |               |
 | `test_gen_profile_primitives.py`           | W |                                    |               |
@@ -321,13 +323,13 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 
 ## git-hooks/
 
-| Script                     | W | Flags | Shells out to                              |
-| -------------------------- | - | ----- | ------------------------------------------ |
-| `add_cspell_words.py`      | W |       |                                            |
-| `merge_dependabot.sh`      | W |       | gh, git                                    |
-| `post-commit`              |   |       | bash, git                                  |
-| `pre-commit`               | W |       | clang-format, git, npx, python, sed, shfmt |
-| `test_add_cspell_words.py` | W |       |                                            |
+| Script                     | W | Flags | Shells out to                       |
+| -------------------------- | - | ----- | ----------------------------------- |
+| `add_cspell_words.py`      | W |       |                                     |
+| `merge_dependabot.sh`      | W |       | gh, git                             |
+| `post-commit`              |   |       | bash, git                           |
+| `pre-commit`               | W |       | clang-format, git, npx, python, sed |
+| `test_add_cspell_words.py` | W |       |                                     |
 
 Installed when git points at the directory (`harness.py hooks install`), and never as a copy into .git/hooks. Thus the hooks that run are the tracked ones.
 
