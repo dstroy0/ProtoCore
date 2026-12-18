@@ -76,6 +76,6 @@ jobs:
 
       - name: SonarQube Scan
         if: ${{ !cancelled() && steps.compiledb.outcome == 'success' && steps.trim.outcome == 'success' }}
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         env:
           SONAR_HOST_URL: https://sonarcloud.io
