@@ -2427,6 +2427,8 @@ static void net_duid_fill(struct IdemipNetStorage *n)
 }
 
 // RFC 2131 sec 4.4.1: the client begins in INIT. RFC 4361 sec 6.1: each message carries the IAID and the DUID.
+// RFC 8925 sec 3.2: the interface is not IPv6-only capable. The stack has no CLAT, and thus it cannot reach an
+// IPv4-only destination over IPv6. The client does not ask for option 108.
 static void net_dhcp_start(struct IdemipNetStorage *n)
 {
     if (n->dhcp_udp == NULL)
@@ -2454,7 +2456,8 @@ static void net_dhcp_start(struct IdemipNetStorage *n)
                                    .broadcast = EMBED_TRUE,
                                    .duid = n->duid,
                                    .iaid = n->iaid,
-                                   .duid_len = NET_DHCP6_DUID_LEN};
+                                   .duid_len = NET_DHCP6_DUID_LEN,
+                                   .v6only = EMBED_FALSE};
     Dhcp4.clear(n->u.dhcp4[0]);
     Dhcp4Io *const io = IDEMIP_DHCP4_IO(n->u.dhcp4[0]);
     io->bind_args.cfg = &n->dhcp_cfg;
