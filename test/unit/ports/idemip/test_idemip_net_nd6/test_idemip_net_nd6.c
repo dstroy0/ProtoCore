@@ -169,13 +169,15 @@ void test_an_own_solicitation_come_back_is_no_duplicate(void)
 }
 
 // RFC 4862 sec 5.4.3: a solicitation of another node for a tentative address, with a nonce that this node did not
-// send, makes the address a duplicate. The address does not become preferred.
+// send, makes the address a duplicate. The address does not become preferred. RFC 7217 sec 6 takes it off the
+// interface. test_idemip_net_iid covers the address that forms next. Thus only the link-local address stays.
 void test_another_nodes_solicitation_makes_a_duplicate(void)
 {
     host_peer_dad_contend(1u);
     TEST_ASSERT_FALSE(host_peer_ipv6_up(NULL));
     host_peer_advance(10000u);
-    TEST_ASSERT_EQUAL_UINT(1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE));
+    TEST_ASSERT_EQUAL_UINT(1u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
+    TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE));
 }
 
 /** @brief An address that neither prefix of the link covers: 2001:db8:ff::1. */

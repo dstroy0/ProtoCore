@@ -142,6 +142,8 @@ protocore_env(native_accept_gate
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_ACCEPT_THROTTLE=1"
@@ -582,6 +584,8 @@ protocore_env(native_base64
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -975,6 +979,8 @@ protocore_env(native_client
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -1049,6 +1055,8 @@ protocore_env(native_coap
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_COAP=1"
     "PROTOCORE_ENABLE_COAP_BLOCK=1"
@@ -1083,6 +1091,8 @@ protocore_env(native_coap_observe
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_COAP=1"
     "PROTOCORE_ENABLE_COAP_BLOCK=1"
@@ -1136,6 +1146,8 @@ protocore_env(native_coaps
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -1188,6 +1200,8 @@ protocore_env(native_coaps_server
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -1240,6 +1254,8 @@ protocore_env(native_coaps_server_nostack
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -2285,6 +2301,8 @@ protocore_env(native_diffserv
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DIFFSERV=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -2672,6 +2690,8 @@ protocore_env(native_dns_resolver
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -2703,6 +2723,8 @@ protocore_env(native_dns_server
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_DNS_SERVER=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -3698,6 +3720,8 @@ protocore_env(native_ftp_session
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -4707,6 +4731,8 @@ protocore_env(native_http_parser
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -4786,6 +4812,8 @@ protocore_env(native_idemip_net_dhcp4
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -4811,9 +4839,68 @@ protocore_env(native_idemip_net_dhcp6
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store.
+protocore_env(native_idemip_net_iid
+  SUITE unit/ports/idemip/test_idemip_net_iid
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt_ram/mnt_ram.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_MNT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer.
+protocore_env(native_idemip_net_iid_eui64
+  SUITE unit/ports/idemip/test_idemip_net_iid_eui64
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_NET_IID_EUI64=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -4836,6 +4923,8 @@ protocore_env(native_idemip_net_ip4
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -4861,6 +4950,8 @@ protocore_env(native_idemip_net_nd6
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -4886,6 +4977,8 @@ protocore_env(native_idemip_net_pmtu4
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -4912,6 +5005,8 @@ protocore_env(native_idemip_net_static4
     "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -5083,6 +5178,8 @@ protocore_env(native_iface_bridge_hw
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_IFACE_BRIDGE=1"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
@@ -5526,6 +5623,7 @@ protocore_env(native_keepalive
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_KEEPALIVE=1"
@@ -5920,6 +6018,8 @@ protocore_env(native_mdns_adaptive
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_MDNS_ADAPTIVE=1"
     "PROTOCORE_ENABLE_MDNS=1"
@@ -5955,6 +6055,8 @@ protocore_env(native_mdns_service
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_MDNS=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -6178,6 +6280,8 @@ protocore_env(native_modbus
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_MODBUS=1"
     "PROTOCORE_ENABLE_MODBUS_RTU=1"
@@ -6217,6 +6321,8 @@ protocore_env(native_modbus_master
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_MODBUS=1"
     "PROTOCORE_ENABLE_MODBUS_MASTER=1"
@@ -6608,6 +6714,8 @@ protocore_env(native_ntp_server
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_NTP_SERVER=1"
     "PROTOCORE_ENABLE_TIME_SOURCE=1"
@@ -6642,6 +6750,8 @@ protocore_env(native_ntp_service
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_NTP=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -6749,6 +6859,8 @@ protocore_env(native_oauth2_transport
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -6789,6 +6901,8 @@ protocore_env(native_observability
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_OBSERVABILITY=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -6998,6 +7112,7 @@ protocore_env(native_partition
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
   DEFINES
     "PROTOCORE_ENABLE_PARTITION_MONITOR=1"
     "PROTOCORE_ENABLE_HTTP_ROUTE=1"
@@ -7047,6 +7162,7 @@ protocore_env(native_partition_ota
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
   DEFINES
     "PROTOCORE_ENABLE_PARTITION_MONITOR=1"
     "PROTOCORE_HAS_VENDOR_OTA=1"
@@ -7260,6 +7376,8 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_MODBUS=1"
     "PROTOCORE_ENABLE_MODBUS_MASTER=1"
@@ -7544,6 +7662,8 @@ protocore_env(native_presentation
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -7945,6 +8065,8 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -8487,6 +8609,8 @@ protocore_env(native_relay_listener
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_RELAY=1"
     "PROTOCORE_ENABLE_TCP=1"
@@ -8773,6 +8897,8 @@ protocore_env(native_sb_modbus
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SOUTHBOUND=1"
     "PROTOCORE_ENABLE_MODBUS=1"
@@ -9079,6 +9205,8 @@ protocore_env(native_session
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -10109,6 +10237,8 @@ protocore_env(native_snmp__test_snmp_ber
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -10141,6 +10271,8 @@ protocore_env(native_snmp__test_snmp_agent
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -10242,6 +10374,8 @@ protocore_env(native_snmp_v3
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_ENABLE_SNMP_V3=1"
@@ -10441,6 +10575,8 @@ protocore_env(native_sse
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -10508,6 +10644,8 @@ protocore_env(native_ssh__transport_test_extension
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10579,6 +10717,8 @@ protocore_env(native_ssh__transport_test_comp
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10650,6 +10790,8 @@ protocore_env(native_ssh__transport_test_zlib
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10721,6 +10863,8 @@ protocore_env(native_ssh__transport_test_inflate
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10792,6 +10936,8 @@ protocore_env(native_ssh__transport_test_phase_machine
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10863,6 +11009,8 @@ protocore_env(native_ssh__transport_test_transport
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -10934,6 +11082,8 @@ protocore_env(native_ssh__ssh_test_ssh
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11005,6 +11155,8 @@ protocore_env(native_ssh__client_test_client
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11076,6 +11228,8 @@ protocore_env(native_ssh__app_test_client
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11147,6 +11301,8 @@ protocore_env(native_ssh__server_test_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11218,6 +11374,8 @@ protocore_env(native_ssh__network_test_network
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11289,6 +11447,8 @@ protocore_env(native_ssh__auth_test_auth
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11360,6 +11520,8 @@ protocore_env(native_ssh__connection_test_connection
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11431,6 +11593,8 @@ protocore_env(native_ssh__app_test_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11520,6 +11684,8 @@ protocore_env(native_ssh_client
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_SSH_CLIENT=1"
@@ -11595,6 +11761,8 @@ protocore_env(native_ssh_comp
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "MAX_SSH_CONNS=2"
     "PROTOCORE_ENABLE_SSH=1"
@@ -11673,6 +11841,8 @@ protocore_env(native_ssh_conn
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -11779,6 +11949,8 @@ protocore_env(native_ssh_flow
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -11839,6 +12011,8 @@ protocore_env(native_ssh_flow_sw
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -11922,6 +12096,8 @@ protocore_env(native_ssh_forward
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_SSH_PORT_FORWARD=1"
@@ -12014,6 +12190,8 @@ protocore_env(native_ssh_kbdint
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1"
@@ -12085,6 +12263,8 @@ protocore_env(native_ssh_kex_hybrid_only
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_SSH_MAX_CHANNELS=3"
@@ -12152,6 +12332,8 @@ protocore_env(native_ssh_keys
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_SSH_MAX_CHANNELS=3"
     "PROTOCORE_ENABLE_SSH=1"
@@ -12225,6 +12407,8 @@ protocore_env(native_ssh_pqc
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SSH=1"
     "PROTOCORE_SSH_MAX_CHANNELS=3"
@@ -12291,6 +12475,8 @@ protocore_env(native_ssh_recv
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "MAX_SSH_CONNS=2"
     "PROTOCORE_SSH_MAX_CHANNELS=3"
@@ -12426,6 +12612,8 @@ protocore_env(native_statsd
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_STATSD=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -12507,6 +12695,8 @@ protocore_env(native_syslog
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_SYSLOG=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -12602,6 +12792,8 @@ protocore_env(native_tcp
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TCP=1"
@@ -12642,6 +12834,8 @@ protocore_env(native_tcp_client
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_CLIENT=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -12680,6 +12874,8 @@ protocore_env(native_tcp_conn
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TCP=1"
@@ -12713,6 +12909,8 @@ protocore_env(native_tcp_evt
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TCP=1"
@@ -12747,6 +12945,8 @@ protocore_env(native_tcp_listener
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_ACCEPT_THROTTLE=1"
     "PROTOCORE_ENABLE_PER_IP_THROTTLE=1"
@@ -12790,6 +12990,8 @@ protocore_env(native_tcp_ns
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TCP=1"
@@ -12841,6 +13043,8 @@ protocore_env(native_telnet
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_TELNET=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -13290,6 +13494,8 @@ protocore_env(native_tls_seam
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENABLE_TLS=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -13391,6 +13597,8 @@ protocore_env(native_transport
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -13451,6 +13659,8 @@ protocore_env(native_udp
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -13501,6 +13711,8 @@ protocore_env(native_udp_transport
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
@@ -13588,6 +13800,7 @@ protocore_env(native_upload
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_UPLOAD=1"
@@ -14009,6 +14222,8 @@ protocore_env(native_websocket
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
@@ -14092,6 +14307,8 @@ protocore_env(native_workers
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_WORKER_COUNT=2"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -14127,6 +14344,8 @@ protocore_env(native_workers_stack
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_WORKER_COUNT=2"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -14202,6 +14421,8 @@ protocore_env(native_ws_deflate
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
   DEFINES
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_WS_DEFLATE=1"

@@ -3,6 +3,7 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "host_peer.h"          // host_peer_pump: one pass of the stack before the capture starts
 #include "mnt_mock.h"
 #include "network_drivers/application/upload_service/upload_service.h"
 #include "network_drivers/presentation/http/sse/sse.h"
@@ -38,6 +39,8 @@ void setUp()
     mock_mnt_reset();
     MntV.args.backend = mock_mnt();
     Mnt.mount(mnt_work);
+    // The next pass of the stack writes its RFC 7217 key into the new store. The capture then holds only the upload.
+    host_peer_pump();
     mock_mnt_write_reset();
     tcp_capture_reset();
 }

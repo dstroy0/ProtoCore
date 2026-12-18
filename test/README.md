@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **433 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **435 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -246,6 +246,8 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_iccp` | `PROTOCORE_ENABLE_ICCP=1` | `unit/src/services/energy/iccp/test_iccp` | ICCP / TASE.2 (IEC 60870-6) Data_Value codec (services/energy/iccp): the StateQ (state + quality) and RealQ (scaled INTEGER + quality) indication-point BER structures with optional timestamp. |
 | `native_idemip_net_dhcp4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp4` | The DHCPv4 client of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_dhcp6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp6` | The DHCPv6 client of the idemIP adapter on the host, against the peer. |
+| `native_idemip_net_iid` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/ports/idemip/test_idemip_net_iid` | The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. |
+| `native_idemip_net_iid_eui64` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_NET_IID_EUI64=1` | `unit/ports/idemip/test_idemip_net_iid_eui64` | The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. |
 | `native_idemip_net_ip4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_ip4` | The IPv4 send path of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_nd6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_nd6` | The Neighbor Discovery of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_pmtu4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu4` | Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. |
@@ -288,11 +290,11 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
-| `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
-| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
+| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
 | `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
@@ -391,11 +393,11 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
-| `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
-| `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
+| `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
@@ -494,11 +496,11 @@ The native test matrix has **433 environments**, one for each feature. [`harness
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
 | `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
-| `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
-| `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
+| `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
 | `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
 | `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
@@ -765,7 +767,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6272 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6286 test cases**, in **376** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -26604,6 +26606,157 @@ A full directory of all **6272 test cases**, in **374** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_idemip_net_iid (12 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_link_local_identifier_is_not_the_eui64</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `TEST_ASSERT_NOT_EQUAL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_prefix_has_its_own_identifier</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&first))`
+      * `Assert true (address_of(second_prefix, &second))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `Assert false (same_iid(&first, &second))`
+      * `Assert false (same_iid(&first, &link_local))`
+      * `Assert false (same_iid(&second, &link_local))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_restart_keeps_each_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&global))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `Assert true (host_peer_ipv6_up(&global_again))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local_again));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(link_local.bytes, link_local_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_restart_with_no_store_keeps_each_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&global))`
+      * `Assert true (host_peer_ipv6_up(&global_again))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_store_keeps_a_new_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_key_in_the_store_forms_the_addresses</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&first))`
+      * `Assert true (host_peer_ipv6_up(&second))`
+      * `Assert true (host_peer_ipv6_up(&first_again))`
+      * `Assert false (same_iid(&first, &second))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(first.bytes, first_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_later_mount_gets_the_key_of_the_boot</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&global))`
+      * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(key));`
+      * `Assert true (host_peer_ipv6_up(&global_again))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(global.bytes, global_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dad_runs_again_when_the_link_comes_up</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `Assert equal uint (before + 1u, host_peer_dad_solicits(nonce, &with_nonce))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local_again));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(link_local.bytes, link_local_again.bytes, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_link_local_address_forms_the_next</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&next));`
+      * `Assert false (same_iid(&link_local, &next))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_last_retry_forms_an_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_past_the_retries_stays</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_DUPLICATE, link_local_of(&link_local));`
+      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_global_address_forms_again_at_the_next_advertisement</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&first))`
+      * `Assert false (host_peer_ipv6_up(NULL))`
+      * `Assert false (address_of(prefix, &none))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `Assert true (address_of(prefix, &next))`
+      * `Assert false (same_iid(&first, &next))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_iid_eui64 (2 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_identifier_is_the_eui64</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&global))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(s_eui64, link_local.bytes + 8, IDEMIP_IID_LEN);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(s_eui64, global.bytes + 8, IDEMIP_IID_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_stays</b></summary>
+
+    * **Assertions**:
+      * `Assert false (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_idemip_net_ip4 (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -26743,7 +26896,8 @@ A full directory of all **6272 test cases**, in **374** test suite directories. 
 
     * **Assertions**:
       * `Assert false (host_peer_ipv6_up(NULL))`
-      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE))`
   </details>
 
   <details style="margin-left: 20px;">

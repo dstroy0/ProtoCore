@@ -39,7 +39,7 @@
   "dependencies": {
     "MMgr": "https://github.com/dstroy0/MMgr.git",
     "embedded_types": "https://github.com/dstroy0/embedded_types.git",
-    "idemIP": "https://github.com/dstroy0/idemIP.git"
+    "idemIP": "https://github.com/dstroy0/idemIP.git#7306b159e31a8ea30fa3ec6b6e62199fcda42707"
   },
   "export": {
     "exclude": [
