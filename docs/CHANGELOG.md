@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`3cd0e1e`](https://github.com/dstroy0/ProtoCore/commit/3cd0e1e6dca5a6d4efb937c6f0b7af62c47d2542))
 - update test report + coverage [skip ci] ([`45489d3`](https://github.com/dstroy0/ProtoCore/commit/45489d3daabba91c8f4e8d7a005679a23e1bebc3))
 - update CHANGELOG.md [skip ci] ([`44d0713`](https://github.com/dstroy0/ProtoCore/commit/44d071385ddb3c44410489233acbee7b14930c56))
 - update test report + coverage [skip ci] ([`a43a104`](https://github.com/dstroy0/ProtoCore/commit/a43a10443b3c4c0845e5171db3275f5847b1bfee))
@@ -36,6 +37,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP 6c58674, and take each IPv4 Identification from its RFC 6864 source. ([`effab60`](https://github.com/dstroy0/ProtoCore/commit/effab60792b3d7a2c558c579dc1b63a49fd466e5))
 - Take idemIP f73c437, and state that the DHCPv4 client of the stack is not IPv6-only capable. ([`73289f6`](https://github.com/dstroy0/ProtoCore/commit/73289f6e54ad968f956cb666c3d9ab26c49ea071))
 - Fix the CI checks of the host driver, the changelog, the layer guard and the ESP32 library layout. ([`8cb3825`](https://github.com/dstroy0/ProtoCore/commit/8cb3825565855f6531480fd13506ff1358ba26c8))
 - Merge Dependabot #59: Bump `cspell` from `10.6.0` to `10.7.0` ([`55f2c05`](https://github.com/dstroy0/ProtoCore/commit/55f2c05dde86a11db651b968aa5c61e54b352505))
