@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-18 19:03:50
+**Generated:** 2026-12-18 22:35:54
 **Command:** `harness.py run` over 424 native envs
-**Result:** ✅ 7699 passed, 0 failed - 6895s
+**Result:** ✅ 7703 passed, 0 failed - 3357s
 
 ---
 
@@ -425,13 +425,13 @@
 | test_transport          | native_transport            |    85 |   ✅   |        - |
 | test_concurrency        | native_tsan                 |     2 |   ✅   |        - |
 | test_ubx                | native_ubx_codec            |    18 |   ✅   |        - |
-| test_udp                | native_udp                  |    23 |   ✅   |        - |
+| test_udp                | native_udp                  |    25 |   ✅   |        - |
 | test_idemip_net_dhcp4   | native_idemip_net_dhcp4     |     7 |   ✅   |        - |
 | test_idemip_net_dhcp6   | native_idemip_net_dhcp6     |     4 |   ✅   |        - |
 | test_idemip_net_nd6     | native_idemip_net_nd6       |     9 |   ✅   |        - |
 | test_idemip_net_static4 | native_idemip_net_static4   |     4 |   ✅   |        - |
 | test_idemip_net_ip4     | native_idemip_net_ip4       |     7 |   ✅   |        - |
-| test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |     8 |   ✅   |        - |
+| test_idemip_net_pmtu4   | native_idemip_net_pmtu4     |    10 |   ✅   |        - |
 | test_worker_arena       | native_worker_arena         |     2 |   ✅   |        - |
 | test_udp_telemetry      | native_udp_telemetry        |    17 |   ✅   |        - |
 | test_udp_transport      | native_udp_transport        |    24 |   ✅   |        - |
@@ -12560,7 +12560,7 @@
 
 ---
 
-## test_udp - native_udp - ✅ 23 passed
+## test_udp - native_udp - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12570,26 +12570,28 @@
 |   1 | `test_listener_delivers_in_order_with_boundaries`                             |   ✅   |                                                                                                                                             |
 |   2 | `test_listener_peer_carries_v6`                                               |   ✅   |                                                                                                                                             |
 |   3 | `test_a_v6_datagram_to_no_binding_draws_port_unreachable`                     |   ✅   |                                                                                                                                             |
-|   4 | `test_listener_sends_from_a_bound_port`                                       |   ✅   |                                                                                                                                             |
-|   5 | `test_client_refuses_a_malformed_address_without_sending`                     |   ✅   |                                                                                                                                             |
-|   6 | `test_client_sends_both_families`                                             |   ✅   | The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.                                     |
-|   7 | `test_a_route_information_option_gives_the_next_hop_off_the_link`             |   ✅   |                                                                                                                                             |
-|   8 | `test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one`                       |   ✅   |                                                                                                                                             |
-|   9 | `test_a_group_bind_sends_with_the_ttl_that_it_names`                          |   ✅   |                                                                                                                                             |
-|  10 | `test_a_group_bind_and_close_send_igmpv3_state_change_reports`                |   ✅   |                                                                                                                                             |
-|  11 | `test_a_general_query_draws_an_igmpv3_current_state_report`                   |   ✅   | RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval times the Robustness Variable. |
-|  12 | `test_a_spent_pbuf_pool_drops_the_datagram`                                   |   ✅   | Each buffer of the pool is out, and the send finds none.                                                                                    |
-|  13 | `test_every_send_returns_its_pbuf`                                            |   ✅   |                                                                                                                                             |
-|  14 | `test_capture_renders_a_v4_datagram`                                          |   ✅   |                                                                                                                                             |
-|  15 | `test_capture_renders_a_v6_datagram`                                          |   ✅   |                                                                                                                                             |
-|  16 | `test_capture_refuses_a_buffer_that_cannot_hold_it`                           |   ✅   |                                                                                                                                             |
-|  17 | `test_a_valid_neighbor_solicitation_draws_an_advertisement`                   |   ✅   |                                                                                                                                             |
-|  18 | `test_an_invalid_dad_solicitation_draws_no_advertisement`                     |   ✅   |                                                                                                                                             |
-|  19 | `test_a_multicast_solicited_advertisement_is_discarded`                       |   ✅   | A fresh stack holds no address.                                                                                                             |
-|  20 | `test_dad_waits_the_retrans_timer_of_the_advertisement`                       |   ✅   |                                                                                                                                             |
-|  21 | `test_a_reset_returns_retrans_timer_to_the_default`                           |   ✅   |                                                                                                                                             |
-|  22 | `test_an_mld_report_for_a_global_group_goes_from_the_link_local_address`      |   ✅   |                                                                                                                                             |
-|  23 | `test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one` |   ✅   |                                                                                                                                             |
+|   4 | `test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding`                  |   ✅   |                                                                                                                                             |
+|   5 | `test_a_v6_datagram_with_a_zero_checksum_to_no_binding_draws_no_unreachable`  |   ✅   |                                                                                                                                             |
+|   6 | `test_listener_sends_from_a_bound_port`                                       |   ✅   |                                                                                                                                             |
+|   7 | `test_client_refuses_a_malformed_address_without_sending`                     |   ✅   |                                                                                                                                             |
+|   8 | `test_client_sends_both_families`                                             |   ✅   | The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.                                     |
+|   9 | `test_a_route_information_option_gives_the_next_hop_off_the_link`             |   ✅   |                                                                                                                                             |
+|  10 | `test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one`                       |   ✅   |                                                                                                                                             |
+|  11 | `test_a_group_bind_sends_with_the_ttl_that_it_names`                          |   ✅   |                                                                                                                                             |
+|  12 | `test_a_group_bind_and_close_send_igmpv3_state_change_reports`                |   ✅   |                                                                                                                                             |
+|  13 | `test_a_general_query_draws_an_igmpv3_current_state_report`                   |   ✅   | RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval times the Robustness Variable. |
+|  14 | `test_a_spent_pbuf_pool_drops_the_datagram`                                   |   ✅   | Each buffer of the pool is out, and the send finds none.                                                                                    |
+|  15 | `test_every_send_returns_its_pbuf`                                            |   ✅   |                                                                                                                                             |
+|  16 | `test_capture_renders_a_v4_datagram`                                          |   ✅   |                                                                                                                                             |
+|  17 | `test_capture_renders_a_v6_datagram`                                          |   ✅   |                                                                                                                                             |
+|  18 | `test_capture_refuses_a_buffer_that_cannot_hold_it`                           |   ✅   |                                                                                                                                             |
+|  19 | `test_a_valid_neighbor_solicitation_draws_an_advertisement`                   |   ✅   |                                                                                                                                             |
+|  20 | `test_an_invalid_dad_solicitation_draws_no_advertisement`                     |   ✅   |                                                                                                                                             |
+|  21 | `test_a_multicast_solicited_advertisement_is_discarded`                       |   ✅   | A fresh stack holds no address.                                                                                                             |
+|  22 | `test_dad_waits_the_retrans_timer_of_the_advertisement`                       |   ✅   |                                                                                                                                             |
+|  23 | `test_a_reset_returns_retrans_timer_to_the_default`                           |   ✅   |                                                                                                                                             |
+|  24 | `test_an_mld_report_for_a_global_group_goes_from_the_link_local_address`      |   ✅   |                                                                                                                                             |
+|  25 | `test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one` |   ✅   |                                                                                                                                             |
 
 </details>
 
@@ -12686,21 +12688,23 @@
 
 ---
 
-## test_idemip_net_pmtu4 - native_idemip_net_pmtu4 - ✅ 8 passed
+## test_idemip_net_pmtu4 - native_idemip_net_pmtu4 - ✅ 10 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                       | Status | Description |
-| --: | :--------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_a_tcp_segment_goes_with_df`                          |   ✅   |             |
-|   2 | `test_a_udp_datagram_goes_without_df_and_with_its_own_id`  |   ✅   |             |
-|   3 | `test_a_too_big_lowers_the_segment_size`                   |   ✅   |             |
-|   4 | `test_a_too_big_that_quotes_no_sent_octet_is_ignored`      |   ✅   |             |
-|   5 | `test_the_estimate_returns_to_the_link_after_the_timeout`  |   ✅   |             |
-|   6 | `test_the_estimate_goes_with_the_last_connection`          |   ✅   |             |
-|   7 | `test_a_held_back_datagram_that_fits_the_path_goes_atomic` |   ✅   |             |
-|   8 | `test_a_held_back_datagram_past_the_path_is_refused`       |   ✅   |             |
+|   # | Test                                                                 | Status | Description |
+| --: | :------------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_tcp_segment_goes_with_df`                                    |   ✅   |             |
+|   2 | `test_a_udp_datagram_goes_without_df_and_with_its_own_id`            |   ✅   |             |
+|   3 | `test_a_too_big_lowers_the_segment_size`                             |   ✅   |             |
+|   4 | `test_a_too_big_that_quotes_no_sent_octet_is_ignored`                |   ✅   |             |
+|   5 | `test_the_estimate_returns_to_the_link_after_the_timeout`            |   ✅   |             |
+|   6 | `test_the_estimate_goes_with_the_last_connection`                    |   ✅   |             |
+|   7 | `test_a_too_big_with_an_extension_structure_lowers_the_segment_size` |   ✅   |             |
+|   8 | `test_a_too_big_with_a_length_past_its_end_is_discarded`             |   ✅   |             |
+|   9 | `test_a_held_back_datagram_that_fits_the_path_goes_atomic`           |   ✅   |             |
+|  10 | `test_a_held_back_datagram_past_the_path_is_refused`                 |   ✅   |             |
 
 </details>
 
