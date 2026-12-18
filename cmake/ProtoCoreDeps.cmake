@@ -64,6 +64,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ip/ip4_addr.c"
   "ip/ip4_forward.c"
   "ip/ip4_frag.c"
+  "ip/ip4_ident.c"
   "ip/ip4_reass.c"
   "ip/ip4_route.c"
   "pmtu/pmtu4.c"

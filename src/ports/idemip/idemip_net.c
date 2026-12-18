@@ -224,6 +224,7 @@ typedef struct
     uint8_t *ip6_forward;
     uint8_t *ip4_reass;
     uint8_t *ip4_frag;
+    uint8_t *ip4_ident;
     uint8_t *ip6_reass;
     uint8_t *ip6_frag;
     uint8_t *igmp;
@@ -303,7 +304,6 @@ struct IdemipNetStorage
     Dhcp4Route dhcp_routes[IDEMIP_DHCP4_ROUTE_MAX]; ///< the RFC 3442 routes of the last DHCPACK
     uint16_t dhcp_route_count;                      ///< routes in dhcp_routes
     uint32_t now_ms;
-    uint16_t ip4_id;         ///< the Identification of the next IPv4 datagram without DF
     embed_bool dhcp_started; ///< the DHCPv4 client runs on this link
     embed_bool acd_conflict; ///< RFC 5227 found another host on the address of the lease
     embed_bool static_addr;  ///< the caller set the address of interface 0, and DHCPv4 does not run
@@ -328,7 +328,8 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +                                        \
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
-     NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW))
+     NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
+     NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW))
 #define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
 #define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
@@ -452,10 +453,12 @@ static embed_bool net_take_all(NetUnits *u)
     u->dad[0] = net_take(IDEMIP_DAD_BORROW, idemip_owner_dad);
     u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac);
     u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif);
+    u->ip4_ident = net_take(IDEMIP_IP4_IDENT_BORROW, idemip_owner_ip4_ident);
     return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
            u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
            u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 && u->ethip6 &&
-           u->ip6_addr && u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] && u->dad[0] && u->slaac[0] && u->loopif;
+           u->ip6_addr && u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] && u->dad[0] && u->slaac[0] &&
+           u->loopif && u->ip4_ident;
 }
 
 // Clears each unit. Each entry of a unit refuses a borrow that its clear did not run on. The PHY unit has no
@@ -472,6 +475,10 @@ static void net_clear_all(const NetUnits *u)
     Ip6Forward.clear(u->ip6_forward);
     Ip4Reass.clear(u->ip4_reass);
     Ip4Frag.clear(u->ip4_frag);
+    // The counter of the IPv4 Identification starts at a random value.
+    // Explicit cast keeps the low 16 bits of the random word, the width of the field
+    IDEMIP_IP4_IDENT_IO(u->ip4_ident)->start = (uint16_t)protocore_platform_rand_u32();
+    Ip4Ident.clear(u->ip4_ident);
     Ip6Reass.clear(u->ip6_reass);
     Ip6Frag.clear(u->ip6_frag);
     Igmp.clear(u->igmp);
@@ -915,20 +922,47 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
     return EMBED_FALSE;
 }
 
-// The Identification and the flags of one IPv4 datagram of @p proto (RFC 791 sec 3.1). TCP runs Path MTU Discovery.
-// Thus its segments go with DF set (RFC 1191 sec 3), and RFC 6864 sec 4.1 lets them carry any Identification. Each
-// other datagram goes without DF, so that a gateway can fragment it. It takes the next Identification of the counter,
-// and so no two datagrams in flight share one.
-static void net_ip4_fragment_fields(struct IdemipNetStorage *n, uint8_t proto, IdemIpIp4Fields *fields)
+static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
+
+// RFC 1191 sec 6.2: the estimate of the path to @p dst on its per-host row. With no estimate, the MTU of the first hop.
+static size_t net_ip4_path_mtu(struct IdemipNetStorage *n, uint32_t dst)
+{
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
+    Ip4Route.lookup(n->u.ip4_route);
+    return (ri->status == IDEMIP_OK && ri->pmtu != 0u) ? (size_t)ri->pmtu : (size_t)IDEMIP_ETH_MAX_PAYLOAD;
+}
+
+// The Identification and the flags of one IPv4 datagram of @p proto to @p dst (RFC 791 sec 3.1). TCP runs Path MTU
+// Discovery. Thus its segments go with DF set (RFC 1191 sec 3), and RFC 6864 sec 4.1 lets them carry any
+// Identification. Each other datagram goes without DF, so that a gateway can fragment it. It takes its Identification
+// from Ip4Ident, and so no value comes again within one MDL (RFC 6864 sec 4.3).
+//
+// RFC 6864 sec 5.2: the source holds back its output while each value is in use. A datagram that fits the path then
+// goes with DF set, as an atomic datagram that takes no value. A datagram that does not fit stays here. False for that
+// datagram, and the caller can send it again later.
+static embed_bool net_ip4_fragment_fields(struct IdemipNetStorage *n, uint8_t proto, uint32_t dst,
+                                          IdemIpIp4Fields *fields)
 {
     if (proto == IDEMIP_IP4_PROTO_TCP)
     {
         fields->flags_frag = IDEMIP_IP4_FLAG_DF;
-        return;
+        return EMBED_TRUE;
     }
-    fields->id = n->ip4_id;
-    // Explicit cast keeps the sum in 16 bits, and the counter wraps as RFC 6864 sec 4.2 allows
-    n->ip4_id = (uint16_t)(n->ip4_id + 1u);
+    Ip4IdentIo *const ii = IDEMIP_IP4_IDENT_IO(n->u.ip4_ident);
+    ii->now_ms = n->now_ms;
+    Ip4Ident.take(n->u.ip4_ident);
+    if (ii->status == IDEMIP_OK)
+    {
+        fields->id = ii->id;
+        return EMBED_TRUE;
+    }
+    if ((size_t)fields->total_len > net_ip4_path_mtu(n, dst))
+    {
+        return EMBED_FALSE;
+    }
+    fields->flags_frag = IDEMIP_IP4_FLAG_DF;
+    return EMBED_TRUE;
 }
 
 // Puts the frame of @p len octets in the kept transmit buffer into a region of the loopback interface. The loopif keeps
@@ -972,7 +1006,10 @@ static embed_bool net_ip4_send(struct IdemipNetStorage *n, uint32_t src, uint32_
     fields.tos = tos;
     // Explicit cast narrows the length, which IDEMIP_ETH_MAX_PAYLOAD holds below 65536
     fields.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + upper_len);
-    net_ip4_fragment_fields(n, proto, &fields);
+    if (!net_ip4_fragment_fields(n, proto, dst, &fields))
+    {
+        return EMBED_FALSE;
+    }
     fields.ttl = ttl;
     fields.proto = proto;
     fields.src = src;
@@ -1028,7 +1065,12 @@ static void net_igmp_post(struct IdemipNetStorage *n, uint32_t dst, size_t len)
     fields.tos = IDEMIP_IGMP_TOS;
     // Explicit cast narrows the length, which NET_IGMP_V3_CAP holds below 65536
     fields.total_len = (uint16_t)ip_len;
-    net_ip4_fragment_fields(n, IDEMIP_IGMP_IP_PROTO, &fields);
+    // RFC 3376 sec 8.1: the Robustness Variable sends each Report more than once. Thus the port drops a Report that
+    // Ip4Ident holds back.
+    if (!net_ip4_fragment_fields(n, IDEMIP_IGMP_IP_PROTO, dst, &fields))
+    {
+        return;
+    }
     fields.ttl = IDEMIP_IGMP_TTL;
     fields.proto = IDEMIP_IGMP_IP_PROTO;
     fields.src = ni->addr;
@@ -1168,7 +1210,12 @@ static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
     IdemIpIp4Fields fields = {0};
     // Explicit cast narrows the length, which the request frame holds below IDEMIP_DMA_FRAME_MAX
     fields.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + ic->out_len);
-    net_ip4_fragment_fields(n, IDEMIP_IP4_PROTO_ICMP, &fields);
+    // RFC 1122 sec 3.2.2.6: the requester sends its next Echo Request. Thus the port drops a reply that Ip4Ident holds
+    // back.
+    if (!net_ip4_fragment_fields(n, IDEMIP_IP4_PROTO_ICMP, ic->dst, &fields))
+    {
+        return;
+    }
     fields.ttl = IDEMIP_IP_DEFAULT_TTL;
     fields.proto = IDEMIP_IP4_PROTO_ICMP;
     fields.src = ic->src;
