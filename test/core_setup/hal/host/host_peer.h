@@ -244,6 +244,17 @@ unsigned host_peer_arp_requests(void);
  */
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
 
+/** @brief The forms of a Datagram Too Big that the gateway sends (RFC 4884 sec 4). */
+typedef enum
+{
+    HOST_PEER_TOO_BIG_PLAIN = 0,     ///< length attribute 0, and the quote runs to the end of the message
+    HOST_PEER_TOO_BIG_EXTENSION = 1, ///< a quote of IDEMIP_ICMP_EXT_QUOTE_MIN octets, then an ICMP Extension Structure
+    HOST_PEER_TOO_BIG_PAST_END = 2,  ///< a length attribute past the end of the message (RFC 4884 sec 9)
+} HostPeerTooBigForm;
+
+/** @brief The form of each later Datagram Too Big. host_peer_begin sets HOST_PEER_TOO_BIG_PLAIN. */
+void host_peer_too_big_form(HostPeerTooBigForm form);
+
 /** @brief The Datagram Too Big messages that the gateway sent (RFC 1191 sec 2). */
 unsigned host_peer_too_bigs(void);
 
@@ -434,6 +445,12 @@ void host_peer_igmp_query(void);
  *        The address @p dst is a group or a unicast address.
  */
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
+
+/**
+ * @brief Each later IPv6 UDP datagram of the peer carries a zero Checksum where @p zero is EMBED_TRUE (RFC 6936 sec
+ *        4). host_peer_begin sets EMBED_FALSE.
+ */
+void host_peer_udp6_zero_cksum(embed_bool zero);
 
 // ---------------------------------------------------------------------------
 // The capture calls that the suites name

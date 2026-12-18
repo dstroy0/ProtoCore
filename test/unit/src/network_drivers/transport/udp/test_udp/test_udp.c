@@ -43,6 +43,7 @@ void setUp()
 }
 void tearDown()
 {
+    host_peer_udp6_zero_cksum(EMBED_FALSE);
 }
 
 static void on_dgram(const uint8_t *d, size_t n, const struct protocore_udp_peer *peer, void *ctx)
@@ -125,6 +126,29 @@ void test_a_v6_datagram_to_no_binding_draws_port_unreachable()
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     const uint8_t d[] = {0x01};
     TEST_ASSERT_EQUAL_INT(0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+}
+
+// RFC 6936 sec 4 item 5: "The default IPv6 node receiver behavior MUST be to discard all IPv6 packets carrying
+// datagrams with a zero UDP checksum." No binding of the stack enables the mode, and so the listener gets nothing.
+void test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding()
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    ensure_listening();
+    host_peer_udp6_zero_cksum(EMBED_TRUE);
+    const uint8_t d[] = {0x5A};
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+    UdpListener.poll(protocore_udp_listener_span());
+    TEST_ASSERT_EQUAL_INT(0, g_calls);
+}
+
+// RFC 6936 sec 4 item 5 discards the datagram before the port matters. The stack never verified it. Thus a port with
+// no binding draws no Destination Unreachable.
+void test_a_v6_datagram_with_a_zero_checksum_to_no_binding_draws_no_unreachable()
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_udp6_zero_cksum(EMBED_TRUE);
+    const uint8_t d[] = {0x01};
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
 }
 
 void test_listener_sends_from_a_bound_port()
