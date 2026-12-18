@@ -100,10 +100,12 @@ jobs:
           export PLATFORMIO_BUILD_CACHE_DIR="$HOME/.pio-build-cache"
           mapfile -t EX_SOURCES < <(find "$(dirname "$EX_INO")" -maxdepth 1 -type f \
             \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) ! -name build_opt.h | sort)
+          # lib_deps installs ProtoCore in .pio/libdeps/, beside MMgr, embedded_types and idemIP, as it does for a
+          # user. The shims of src/ find each dependency there.
           pio ci --board="$EX_BOARD" \
             --project-option="framework=arduino" \
             --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
-            --lib="." \
+            --project-option="lib_deps=file://$GITHUB_WORKSPACE" \
             --project-option="build_flags=$EX_FLAGS" \
             "$EX_INO" "${EX_SOURCES[@]}" 2>&1 | tee build.log
           mkdir -p frag

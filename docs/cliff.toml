@@ -30,7 +30,7 @@ filter_unconventional = false  # include all commits, not just conventional ones
 split_commits = false
 # Each name and version in a generated subject goes into a code span, where ASD-STE100 reads it as a technical name.
 commit_preprocessors = [
-  { pattern = 'bump (\S+) from (\S+) to (\S+)',          replace = 'bump `${1}` from `${2}` to `${3}`' },
+  { pattern = '([Bb]ump) (\S+) from (\S+) to (\S+)',      replace = '${1} `${2}` from `${3}` to `${4}`' },
   { pattern = "Merge pull request (#\\d+) from (\\S+)",    replace = 'Merge pull request ${1} from `${2}`' },
   { pattern = "Merge branch '([^']+)' into (\\S+)",        replace = 'Merge branch `${1}` into `${2}`' },
   # A <name> outside a code span is an HTML tag to the documentation build. Thus it goes into a code span.

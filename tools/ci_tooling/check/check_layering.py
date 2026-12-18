@@ -31,6 +31,7 @@ from pathlib import Path
 
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
+from tools.ci_tooling.ports import is_shim
 
 # Walks up to the root markers and not counting directory levels. Thus moving this file does
 # not silently point it at a directory that does not exist.
@@ -150,12 +151,16 @@ def resolve(inc, from_rel, known):
 
 
 def sources():
-    """The files of ProtoCore under src/, keyed from src/. The ports are not part of the stack."""
+    """The files of ProtoCore under src/, keyed from src/. The ports are not part of the stack.
+
+    An Arduino shim of a dependency is a port, also where it is outside src/ports/. An include of it is an include of
+    a dependency header, which carries no layer.
+    """
     for dirpath, dirs, files in os.walk(SRC):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and Path(dirpath) / d != PORTS]
         for fn in sorted(files):
-            if fn.endswith((".c", ".h")):
-                p = Path(dirpath) / fn
+            p = Path(dirpath) / fn
+            if fn.endswith((".c", ".h")) and not is_shim(str(p)):
                 yield str(p.relative_to(SRC)).replace(os.sep, "/"), p
 
 
