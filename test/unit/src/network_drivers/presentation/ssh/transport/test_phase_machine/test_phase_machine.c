@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The file transport/phase_machine.c: the order of the RFC 4253 messages. It is the only location that decides what a
 // connection accepts next. Sec 4.2 identification, sec 7.1 negotiation, sec 8 exchange, sec 7.3 NEWKEYS, and sec 10

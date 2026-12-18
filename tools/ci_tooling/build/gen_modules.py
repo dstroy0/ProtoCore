@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Audit the module declarations of the tree against what the sources of each module include.
 
 A module is a directory: one .c, the .h beside it, and the CMakeLists.txt that states them with
@@ -34,7 +34,7 @@ SRC = os.path.join(ROOT, "src")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tools.ci_tooling import vendored  # noqa: E402
+from tools.ci_tooling import ports  # noqa: E402
 
 INC = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 # The WHOLE condition, not a bare flag. A module can open with a compound one -
@@ -130,7 +130,7 @@ def discover():
             if not f.endswith(".c"):
                 continue
             c = os.path.join(dirpath, f)
-            if vendored.skipped_by_src_checks(rel(c)):
+            if ports.is_port(rel(c)):
                 continue
             name = target_name(c)
             h = c[:-2] + ".h"
@@ -153,7 +153,7 @@ def discover():
                 continue
             h = os.path.join(dirpath, f)
             key = rel(h, SRC)
-            if key in owner or key in ENTRY or vendored.skipped_by_src_checks(rel(h)):
+            if key in owner or key in ENTRY or ports.is_port(rel(h)):
                 continue
             name = target_name(h[:-2] + ".c")
             mods[name] = {
@@ -461,7 +461,7 @@ def audit(mods, unowned, strict):
     src_decl = {
         p: d
         for p, d in decl.items()
-        if (d["dir"].startswith("src/") or d["dir"] == "src") and not (d["dir"] + "/").startswith(vendored.PORTS)
+        if (d["dir"].startswith("src/") or d["dir"] == "src") and not (d["dir"] + "/").startswith(ports.PORTS)
     }
     missing_decl = sorted(set(by_path) - set(src_decl))
     extra_decl = sorted(set(src_decl) - set(by_path))

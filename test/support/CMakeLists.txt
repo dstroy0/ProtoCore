@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # What a suite is given, and not what it tests. Header-only: a fixture, a key, and a feed a
 # suite drives a socket from - no definitions of this tree's own.

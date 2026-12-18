@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """AMQP 0-9-1 interop: drive the device as an AMQP client against a spec broker (stdlib).
 
 Role: the *device is the client* (an AMQP publisher, per amqp.h). This peer starts its own AMQP 0-9-1 broker in a

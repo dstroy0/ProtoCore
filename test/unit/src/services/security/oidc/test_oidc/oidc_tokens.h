@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // RS256 ID Tokens for the OIDC suite. Each token has the JOSE Header {"alg":"RS256"} and the JWS Payload of the
 // PAYLOAD_ macro with the same name. OpenSSL 3.5 signed each JWS Signing Input with RSASSA-PKCS1-v1_5 SHA-256 under

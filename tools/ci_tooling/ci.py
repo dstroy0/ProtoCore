@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """One entry point for each CI operation. Thus the whole surface is in one place.
 
 ```
@@ -31,7 +31,7 @@ import shutil
 import subprocess
 import sys
 
-from tools.ci_tooling import vendored
+from tools.ci_tooling import submodules
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -97,6 +97,7 @@ CHECK_DEFAULT = [
     "test_matrix",
     "matrix_outputs",
     "module_graph",
+    "arduino_shims",
 ]
 
 CHECK = {
@@ -117,10 +118,11 @@ CHECK = {
     "module_graph": "check.check_module_graph",
     "test_matrix": "check.check_test_matrix",
     "matrix_outputs": "check.check_matrix_outputs",
+    "arduino_shims": "generate.gen_arduino_shims",
 }
 
 # Flags a guard needs to match how the workflow invokes it.
-CHECK_ARGS = {"src_banned": ["--all"], "version_stamps": ["--check"]}
+CHECK_ARGS = {"src_banned": ["--all"], "version_stamps": ["--check"], "arduino_shims": ["--check"]}
 
 # The ratcheted guards. Each records its current violations as a floor, and then fails only on
 # new ones. A new floor is a deliberate act. It keeps the gate of a conversion in progress useful,
@@ -290,7 +292,7 @@ def source_files():
             if fn == "build_opt.h" or not fn.endswith((".c", ".cpp", ".h", ".ino")):
                 continue
             path = os.path.join(dirpath, fn)
-            if vendored.is_vendored(os.path.relpath(path, ROOT)):
+            if submodules.is_submodule(os.path.relpath(path, ROOT)):
                 continue
             out.append(path)
     return out

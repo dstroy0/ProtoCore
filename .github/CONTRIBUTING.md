@@ -1,5 +1,8 @@
 # Contributing
 
+This project does not accept contributions. Suggestions and feature asks are welcome: open an
+[issue](https://github.com/dstroy0/ProtoCore/issues).
+
 Thanks for your interest in ProtoCore. This is a zero-heap,
 OSI-layered, RFC-faithful network server for the ESP32. The bar for changes is
 high because the whole point of the library is predictability: fixed buffers, no
@@ -8,13 +11,11 @@ specification. The notes below keep contributions aligned with that.
 
 ## Ground rules
 
-- The project is licensed **AGPL-3.0-or-later**. By contributing you agree your
-  contribution is licensed under the same terms.
 - Every new source file starts with the standard header:
 
     ```c
     // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-    // SPDX-License-Identifier: AGPL-3.0-or-later
+    // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
     ```
 
 - Be excellent to each other. See the [Code of Conduct](CODE_OF_CONDUCT.md).

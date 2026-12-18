@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for verify_asm, which reads what the assembler emitted for each case of a manifest.
 
 Usage: python tools/repotools/code/code_verify/test_verify_asm.py

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The version a source file was last edited against, carried on its copyright line.
 
 A release bump rewrites the nine sites in .bumpversion.cfg and nothing else. Thus a file's own
@@ -19,7 +19,7 @@ Inserting before `Copyright` keeps whatever comment syntax the file already open
 Python, shell, markdown, linker scripts and assembly all take the same edit with no per-type table.
 
 Scope is scripts and source under src/, test/, include/ and tools/. Build output, __pycache__
-and the files of MMgr, embedded_types and idemIP are not source. Generated files carry a stamp emitted by their
+and the submodules MMgr, embedded_types and idemIP are not source. Generated files carry a stamp emitted by their
 generator. Thus this tool skips them and not writing a stamp the next regeneration would drop.
 
 Modes:
@@ -40,7 +40,7 @@ _ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from tools.ci_tooling import vendored  # noqa: E402
+from tools.ci_tooling import submodules  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -66,7 +66,6 @@ SKIP_EXTS = {".pyc", ".pyo", ".merged", ".bin", ".elf", ".o", ".a"}
 # The ASD-STE100 checker that embedded_types, MMgr, orior and ProtoCore hold as the same bytes. A stamp
 # here makes this copy differ from the others, and a change to it goes into embedded_types first.
 SKIP_FILES = {"tools/prose/ste_check.py"}
-
 OWNER = "Copyright (C) 2026 Douglas Quigg"
 COPYRIGHT = OWNER + " (dstroy0) <dquigg123@gmail.com>"
 # The stamp, and the copyright it sits in front of. Group `pre` keeps the comment opener.
@@ -125,9 +124,11 @@ def walk():
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             for fn in filenames:
                 path = os.path.join(dirpath, fn)
-                if os.path.splitext(fn)[1].lower() in SKIP_EXTS or rel(path) in SKIP_FILES:
-                    continue
-                if vendored.is_vendored(rel(path)):
+                if (
+                    os.path.splitext(fn)[1].lower() in SKIP_EXTS
+                    or rel(path) in SKIP_FILES
+                    or submodules.is_submodule(rel(path))
+                ):
                     continue
                 yield path
 

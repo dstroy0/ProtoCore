@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Data-driven external known-answer tests for the library's shared crypto primitives: HMAC-SHA256,
 // HMAC-SHA512, AEAD_AES_128_GCM (crypto/aead/aes128gcm.h), X25519, Ed25519, HKDF-SHA256, the

@@ -1,5 +1,5 @@
 # ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # An SSH server whose key exchange is post-quantum: mlkem768x25519-sha256 or sntrup761x25519-sha512@openssh.com, and
 # no classical method. It echoes each byte of a session channel, as a program of the host on a TAP device.

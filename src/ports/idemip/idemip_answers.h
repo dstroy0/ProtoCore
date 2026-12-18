@@ -1,5 +1,5 @@
 // ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file idemip_answers.h
@@ -312,6 +312,13 @@ extern "C"
      *        gave. False where neither gave one.
      */
     embed_bool protocore_net_dns_server_get(protocore_net_ip *server);
+
+    /**
+     * @brief The time server of the lease. That is the first one of option 42 of the last DHCPACK (RFC 2132 sec
+     *        8.3). Or it is the first one of option 56 of the last DHCPv6 Reply (RFC 5908 sec 4). False where neither
+     *        gave one.
+     */
+    embed_bool protocore_net_ntp_server_get(protocore_net_ip *server);
 
     // ---------------------------------------------------------------------------
     // The marshal into the stack task

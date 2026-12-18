@@ -1,5 +1,5 @@
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Turns a table into a flat chart: lines, time series, scatter, steps or bars.
 
 The other viewers here build a solid you turn. This one is the ordinary two-axis chart, and it is

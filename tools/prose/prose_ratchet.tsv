@@ -2,7 +2,7 @@
 # A count may fall and never rise: a commit that raises one is stopped, and a commit that
 # lowers one writes the lower number here. Regenerate by hand with --ratchet-write only when a
 # file moves, since a moved file starts again at zero under its new name.
-CMakeLists.txt	19
+CMakeLists.txt	18
 cmake/ProtoCoreModule.cmake	30
 cmake/ProtoCoreSuite.cmake	19
 docs/ARCHITECTURE.md	31
@@ -52,7 +52,7 @@ examples/esp-idf/conversion_canary/main/main.c	4
 examples/esp-idf/minimal/CMakeLists.txt	2
 examples/esp-idf/minimal/main/CMakeLists.txt	1
 examples/esp-idf/minimal/main/main.cpp	1
-include/CMakeLists.txt	6
+include/CMakeLists.txt	5
 src/CMakeLists.txt	9
 src/config/hardware_capabilities/hw_caps_prototypes.h	17
 src/config/platform/platform_prototypes.h	2
@@ -654,7 +654,6 @@ test/core_setup/hal/host/devices/pca9685_device.h	7
 test/core_setup/hal/host/devices/vl53l0x_device.h	17
 test/core_setup/hal/host/freertos/queue.h	2
 test/core_setup/hal/host/freertos/task.h	6
-test/core_setup/hal/host/host_peer.c	2
 test/core_setup/hal/host/host_platform.c	14
 test/core_setup/hal/host/host_platform.h	5
 test/core_setup/hal/host/mnt_mock.h	12
@@ -663,21 +662,6 @@ test/core_setup/hal/host/physical/physical_mock.c	12
 test/core_setup/hal/host/protocore_dma_host.c	2
 test/core_setup/hal/host/protocore_dma_host.h	14
 test/core_setup/hal/host/protocore_net_pcap.h	6
-test/core_setup/idemIP/CMakeLists.txt	5
-test/core_setup/idemIP/arp/arp.h	6
-test/core_setup/idemIP/checksum.h	14
-test/core_setup/idemIP/common.h	1
-test/core_setup/idemIP/endian.h	6
-test/core_setup/idemIP/ethernet/CMakeLists.txt	2
-test/core_setup/idemIP/ethernet/ethernet.h	2
-test/core_setup/idemIP/ethernet/mii.h	9
-test/core_setup/idemIP/ethernet/phy.c	3
-test/core_setup/idemIP/ethernet/phy.h	6
-test/core_setup/idemIP/icmp/icmp.h	1
-test/core_setup/idemIP/icmp/icmpv6.h	8
-test/core_setup/idemIP/ip/ipv4.h	3
-test/core_setup/idemIP/tcp/tcp.h	10
-test/core_setup/idemIP/udp/udp.h	5
 test/env/application/test_response_headers/test_response_headers.c	5
 test/env/http/test_h3_e2e/test_h3_e2e.c	2
 test/env/server/test_range/test_range.c	2

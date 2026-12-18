@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/client/client.h"
@@ -142,7 +142,7 @@ void test_counts_repeated_announcements()
     TEST_ASSERT_EQUAL_INT(12, g_calls);
 }
 
-// An IPv6 group joins through MLD. The stack reports its membership (RFC 2710 sec 4), and a datagram to the group
+// An IPv6 group joins through MLD. The stack reports its membership (RFC 3810 sec 6.1), and a datagram to the group
 // reaches the handler. The group of Multicast DNS is ff02::fb (RFC 6762 sec 3).
 void test_an_ipv6_group_is_joined_and_its_datagram_reaches_the_handler()
 {

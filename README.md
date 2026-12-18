@@ -173,6 +173,9 @@ Set `SSID` / `PASSWORD`, flash, and open Serial at 115200 for the IP. Full walkt
 
 <!-- END GENERATED QUICK START -->
 
+MMgr, embedded_types and idemIP are in `include/MMgr`, `include/embedded_types` and `include/idemIP`.
+Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in a clone.
+
 ## 📚 Documentation
 
 **[Read the Full Documentation Here 📖](https://dstroy0.github.io/ProtoCore/)**
@@ -298,6 +301,13 @@ The examples for each feature are under [`examples/`](examples/).
 This library is dual-licensed.
 
 **Open Source.** This library is, and will **ALWAYS REMAIN, FULLY OPEN-SOURCE** under the AGPLv3 (or later). We commit to maintaining a fully featured, parity-matched open-source version available to everyone - from hobbyists and educators to professionals - without hiding any non-proprietary (e.g. custom protocols, intellectual property, confidential telemetry configurations, etc.) feature behind a commercial paywall. It will always be free to use under the AGPLv3 (or later) in any environment that complies with the AGPLv3 (or later) terms. See the `LICENSE` file.
+
+**A consumer game** takes the AGPL with the consumer game exception, and needs no permission. A
+gambling program, a program that sells a chance at a random reward such as a loot box, a machine
+that a venue runs, or a program for an organization is not a consumer game. The game can convey its
+own code under any terms, and it can keep that code closed. A change to ProtoCore itself stays
+under the AGPL, and each person who receives the game can get the source of the change.
+See [`LICENSES/AdditionRef-Game-exception.txt`](LICENSES/AdditionRef-Game-exception.txt).
 
 **Commercial.** For teams and applications that cannot meet the AGPLv3 copyleft requirements, a commercial license is available. Contact: Douglas Quigg (dstroy0), dquigg123@gmail.com
 

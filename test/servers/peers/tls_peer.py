@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """TLS interop: complete a real TLS handshake with the device's HTTPS listener and fetch a page (stdlib).
 
 Role: the *device is the server*. The device terminates TLS on :443 (static-pool mbedTLS, the arena in PSRAM

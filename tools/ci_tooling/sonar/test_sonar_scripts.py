@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the scripts beside the SonarCloud scan, and for the SVG tooltip script.
 
 Usage: python tools/ci_tooling/sonar/test_sonar_scripts.py
@@ -338,9 +338,7 @@ def property_value(text, key):
 
 
 class TheExclusions(unittest.TestCase):
-    def test_the_vendored_paths_under_src_are_the_src_exclusions_past_the_generated_files(self):
-        from tools.ci_tooling import vendored
-
+    def test_the_src_exclusions_are_the_generated_files(self):
         with open(os.path.join(ROOT, "sonar-project.properties"), encoding="utf-8") as handle:
             text = handle.read()
         generated = {
@@ -348,10 +346,8 @@ class TheExclusions(unittest.TestCase):
             "src/network_drivers/application/binary_asset_blobs.*",
             "src/web_assets/**",
         }
-        listed = [path for path in property_value(text, "sonar.exclusions").split(",") if path.startswith("src/")]
-        wanted = [path + "**" for path in vendored.DIRS if path.startswith("src/")]
-        wanted += [path for path in vendored.FILES if path.startswith("src/")]
-        self.assertEqual(sorted(wanted), sorted(set(listed) - generated))
+        listed = {path for path in property_value(text, "sonar.exclusions").split(",") if path.startswith("src/")}
+        self.assertEqual(generated, listed)
         self.assertIsNone(property_value(text, "sonar.coverage.exclusions"))
 
     def test_a_key_that_is_absent_gives_none(self):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Every place the project version is written is registered in .bumpversion.cfg.
 
 bump2version rewrites exactly the files its config names, using each entry's `search` string. A
@@ -40,6 +40,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 CFG = os.path.join(ROOT, ".bumpversion.cfg")
+# The hook runs this file as a module, and a test runs it as a script. Both reach the package from the repo root.
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tools.ci_tooling import submodules  # noqa: E402
 
 SKIP_DIRS = {
     ".git",
@@ -54,8 +59,9 @@ SKIP_DIRS = {
     ".codeql-local",
 }
 # Build output the toolchains write in place, named as .gitignore names them. `build` is only
-# output at these paths - tools/ci_tooling/build holds a script and stays in the scan.
-SKIP_PATHS = ("build", "docs/html", "docs/favicons/dist")
+# output at these paths - tools/ci_tooling/build holds a script and stays in the scan. The submodules carry the
+# versions of MMgr, embedded_types and idemIP.
+SKIP_PATHS = ("build", "docs/html", "docs/favicons/dist") + tuple(path.rstrip("/") for path in submodules.PATHS)
 # Their own version histories, which legitimately name every release this project ever cut.
 SKIP_FILES = {".bumpversion.cfg", "docs/CHANGELOG.md", "CHANGELOG.md", "package-lock.json"}
 # Resolved dependency locks, which name the versions of what they pin, wherever they are written.

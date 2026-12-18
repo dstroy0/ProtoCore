@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # rebuild_arduino_core_psram.sh - rebuild the arduino-esp32 core for ESP32-S3 with
 # CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y so a static EXT_RAM_BSS_ATTR array (the

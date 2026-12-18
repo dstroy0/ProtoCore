@@ -61,6 +61,8 @@ jobs:
           ]
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr, include/embedded_types and include/idemIP, which this tree tracks as commits and not as files
 
       # sshpass gives the password to the OpenSSH clients of the ssh and sftp interop peers (test/servers/peers). The
       # check of SSHReverseTunnel runs the OpenSSH server as its relay. The check of EdgeCache runs its origin itself.
@@ -91,6 +93,8 @@ jobs:
     runs-on: windows-2022 # Visual Studio 2022 and the whole Windows Driver Kit, which only this image installs
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr, include/embedded_types and include/idemIP, which this tree tracks as commits and not as files
 
       - name: Build and sign
         shell: pwsh

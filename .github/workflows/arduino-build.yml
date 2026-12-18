@@ -83,6 +83,8 @@ jobs:
         example: ${{ fromJson(needs.discover.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true # include/MMgr, include/embedded_types and include/idemIP, which this tree tracks as commits and not as files
       - uses: arduino/setup-arduino-cli@v2
       # Restore-only: the build job wraps the toolchain in place for ccache, so it must never
       # save ~/.arduino15 back (a wrapped/half-wrapped tree in the cache is what broke every
@@ -106,9 +108,9 @@ jobs:
       # shim, which breaks the dynconfig lookup: the driver falls back to the stock big-endian
       # xtensa default and the link fails with "libstdc++.a compiled for a big endian system and
       # target is little endian". Each example does a full compile.
-      # Arduino compiles a library's src/ and nothing else, and src/ is the only include path it gives the library.
-      # The tree has that layout: the entry header, the ports, MMgr, embedded_types and idemIP are all under src/.
-      # Thus each example compiles against the checkout, as Library Manager installs it from a tag.
+      # MMgr, embedded_types and idemIP are dependencies, as library.properties states. Arduino reaches them through the
+      # shims of src/, which find the submodules under include/.
+      # Each example compiles against the checkout, as Library Manager installs it from a tag.
       - name: Point at the library
         run: echo "PROTOCORE_LIB=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - name: Compile ${{ matrix.example.name }} (Arduino IDE, esp32 3.x)

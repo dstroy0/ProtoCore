@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 bare.py - cross-compile the core as a bare-metal image, and report what it cannot satisfy.
 
@@ -177,7 +177,7 @@ BARE_RUNTIME = [
     "src/mmgr/swar.c",
 ]
 
-# A TU that only wants the types of the network arm waits for idemIP (test/core_setup/idemIP). That is the low-level
+# A TU that only wants the types of the network arm waits for idemIP (include/idemIP). That is the low-level
 # stack, and it does not exist yet. A TU that only wants the scheduler seam waits for a platform task arm. Both are
 # holes that we know of, and not findings. Thus the count keeps them apart from a TU that fails for its own reasons.
 NET_PENDING = re.compile(r"'(protocore_net_err|protocore_pcb|protocore_net_ip|protocore_pbuf|protocore_net_call)'")

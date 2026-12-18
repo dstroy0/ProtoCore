@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of SLH-DSA (crypto/pqc/slhdsa/slhdsa.h). The suite runs every case of the NIST ACVP vectors of FIPS 205,
 // at the commit that tools/crypto/acvp_vectors.py pins. That tool writes build/acvp/slhdsa.bin. The suite fails

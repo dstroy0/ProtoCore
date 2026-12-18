@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """gRPC-web interop: exchange a unary Greeter call with the device through an independent spec client.
 
 Role: the *device is the server*. It runs a gRPC-web "Greeter/SayHello" echo behind POST /grpc. It parses a gRPC-web

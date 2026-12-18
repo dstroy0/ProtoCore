@@ -1,5 +1,5 @@
-/* ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
- * SPDX-License-Identifier: AGPL-3.0-or-later
+/* ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+ * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
  *
  * The riscv32 entry. Reset jumps here with no register set, so this establishes the two the ABI
  * needs before C is legal - gp for small-data addressing and sp for the frame - points mtvec at a

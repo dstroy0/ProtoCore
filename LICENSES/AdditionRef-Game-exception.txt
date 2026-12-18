@@ -1,0 +1,86 @@
+ProtoCore Consumer Game Exception
+
+Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+
+Everyone is permitted to copy and distribute verbatim copies of this license document, but changing
+it is not allowed.
+
+This Consumer Game Exception ("Exception") is an additional permission under section 7 of the GNU
+Affero General Public License, version 3 or any later version ("AGPLv3"). It applies to a given file
+of ProtoCore (the "Runtime Library") that bears a notice placed by the copyright holder of the
+file stating that the file is governed by AGPLv3 along with this Exception. The SPDX expression
+"AGPL-3.0-or-later WITH AdditionRef-Game-exception" in the header of a file is such a notice.
+
+When you compile a program that uses ProtoCore, the compiler combines portions of its header
+files with the compiled program. The purpose of this Exception is to allow a Consumer Game, including
+a proprietary Consumer Game, to use the Runtime Library in this way. The Runtime Library itself stays
+under AGPLv3. This Exception gives nothing to a program that is not a Consumer Game.
+
+
+0. Definitions.
+
+A "Consumer Game" is a program whose principal purpose is interactive entertainment, in which one or
+more players play by the rules of the program, and which is offered to the general public, for a
+player to play for personal entertainment on a device the player owns or controls, or through a
+service the player accesses. The servers, tools and engine of a Consumer Game are part of the
+Consumer Game only as the Consumer Game conveys or runs them. A game engine, a library or a tool
+conveyed apart from a Consumer Game is not a Consumer Game.
+
+None of the following is a Consumer Game, even where it meets the definition above:
+
+  (a)  a program in which a player stakes money, or anything else of value, on an outcome for a
+       chance to win money or anything else of value, such as a casino game, a slot machine, a
+       betting program or a sweepstakes;
+
+  (b)  a program that offers a player a chance at a random reward, in return for money or for
+       anything that the player can buy with money, directly or through any currency, item, ticket
+       or credit of the program. A loot box, a gacha, a paid pack of random cards or items, and a
+       paid spin of a wheel are each such an offer. An offer that the publisher makes in connection
+       with the program, inside it or outside it, counts as an offer of the program. The reward
+       need have no value outside the program, and one such offer puts the whole program under this
+       clause;
+
+  (c)  a program that an operator runs on a machine or an installation in a venue for the customers
+       of the venue, such as an arcade cabinet, a casino machine, or a location-based or theme-park
+       attraction;
+
+  (d)  a program made for, or offered to, an organization for use in its operations, such as a
+       simulator, a serious game, a training program, an education platform, or a gamified product
+       for military, medical, corporate or educational use.
+
+A file is an "Independent Module" if it is part of a Consumer Game, and it either requires the
+Runtime Library for execution after a Compilation Process, or makes use of an interface provided by
+the Runtime Library, but is not otherwise based on the Runtime Library.
+
+"Target Code" refers to output from any compiler for a real or virtual target processor
+architecture, in executable form or suitable for input to an assembler, loader, linker and/or
+execution phase. Notwithstanding that, Target Code does not include data in any format that is used
+as a compiler intermediate representation, or used for producing a compiler intermediate
+representation.
+
+The "Compilation Process" transforms code entirely represented in non-intermediate languages
+designed for human-written code into Target Code. Thus, for example, use of source code generators
+and preprocessors need not be considered part of the Compilation Process, since the Compilation
+Process can be understood as starting with the output of the generators or preprocessors.
+
+
+1. Grant of Additional Permission.
+
+You have permission to propagate a work of Target Code formed by combining the Runtime Library with
+Independent Modules, even if such propagation would otherwise violate the terms of AGPLv3, including
+section 13 of AGPLv3. You may then convey such a combination under terms of your choice, consistent
+with the licensing of the Independent Modules.
+
+
+2. Modifications to the Runtime Library.
+
+This Exception does not extend to modifications of the Runtime Library. If the Runtime Library in a
+combination under Section 1 is modified, you must convey the Corresponding Source of the modified
+Runtime Library under AGPLv3, in one of the ways that section 6 of AGPLv3 permits, to each person
+who receives the combination.
+
+
+3. No Weakening of ProtoCore Copyleft.
+
+The availability of this Exception does not imply any general presumption that third-party software
+is unaffected by the copyleft requirements of the license of ProtoCore.

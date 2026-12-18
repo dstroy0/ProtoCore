@@ -15,7 +15,7 @@ url: "https://github.com/dstroy0/ProtoCore"
 repository: "https://github.com/dstroy0/ProtoCore.git"
 documentation: "https://dstroy0.github.io/ProtoCore/"
 issues: "https://github.com/dstroy0/ProtoCore/issues"
-license: "AGPL-3.0-or-later"
+license: "AGPL-3.0-or-later WITH AdditionRef-Game-exception"
 tags:
   - http
   - http2

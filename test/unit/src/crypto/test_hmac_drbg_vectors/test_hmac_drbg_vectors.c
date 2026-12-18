@@ -1,5 +1,5 @@
-// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of HMAC_DRBG with SHA-512 (crypto/hmac_drbg/hmac_drbg.h). The suite runs each SHA-512 case of the ACVP
 // hmacDRBG vectors. It also runs each SHA-512 case of the CAVP DRBG vectors of SP 800-90A.

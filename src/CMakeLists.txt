@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
 # list of modules. Thus there is nothing else to keep in step.
@@ -21,6 +21,21 @@ add_library(pc_config INTERFACE)
 target_include_directories(pc_config INTERFACE
   "${PROTOCORE_ROOT}/src"
   "${PROTOCORE_ROOT}")
+
+# MMgr, embedded_types and idemIP are dependencies, and their submodules are include/MMgr, include/embedded_types and
+# include/idemIP. The file cmake/ProtoCoreDeps.cmake gives their include directories and the sources that ProtoCore
+# builds.
+include(ProtoCoreDeps)
+set(PROTOCORE_DEPS_DIR "${PROTOCORE_ROOT}/include" CACHE PATH "The directory of MMgr, embedded_types and idemIP")
+foreach(_pc_dep MMgr embedded_types idemIP)
+  if(NOT EXISTS "${PROTOCORE_DEPS_DIR}/${_pc_dep}/library.json")
+    message(FATAL_ERROR "ProtoCore needs ${_pc_dep} at ${PROTOCORE_DEPS_DIR}/${_pc_dep}: git submodule update --init")
+  endif()
+endforeach()
+list(TRANSFORM PROTOCORE_DEP_INCLUDE_DIRS PREPEND "${PROTOCORE_DEPS_DIR}/" OUTPUT_VARIABLE _pc_dep_include_dirs)
+add_library(pc_deps INTERFACE)
+target_include_directories(pc_deps INTERFACE ${_pc_dep_include_dirs})
+target_link_libraries(pc_config INTERFACE pc_deps)
 
 # Every feature flag, and the -D that carries each one to the compiler. Read here, before the module
 # directories below: protocore_add_module() returns early when its GATE is off. Thus the options have

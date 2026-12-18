@@ -101,10 +101,6 @@ name. The tree gives the count of the generated web asset blobs, and does not li
 
 ```text
 src/
-├── ascii_persona_bitorum/  (ascii_persona_bitorum.h, ascii_persona_bitorum.c)
-├── bitorum_introitus_exitus/  (bitorum_introitus_exitus.h, bitorum_introitus_exitus.c)
-├── cellularum_laboro/  (cellularum_laboro.h, cellularum_laboro.c)
-├── clz/  (clz.h, clz.c)
 ├── config/
 │   ├── features/
 │   │   ├── feature_dependency_en.h
@@ -115,17 +111,14 @@ src/
 │   │   └── hw_caps_prototypes.h
 │   ├── memory_sizing/
 │   │   └── buffer_sizing.h
-│   ├── platform/
-│   │   ├── compiler_directives.h
-│   │   ├── ns_contract.h
-│   │   ├── platform.h
-│   │   ├── platform_defines.h
-│   │   ├── platform_error.h
-│   │   ├── platform_prototypes.h
-│   │   └── types.h
-│   ├── mmgr_config.h
-│   ├── mmgr_string_shim.c
-│   └── mmgr_string_shim.h
+│   └── platform/
+│       ├── compiler_directives.h
+│       ├── ns_contract.h
+│       ├── platform.h
+│       ├── platform_defines.h
+│       ├── platform_error.h
+│       ├── platform_prototypes.h
+│       └── types.h
 ├── crypto/
 │   ├── aead/
 │   │   ├── aes128gcm/
@@ -320,28 +313,6 @@ src/
 │   │   │   └── x509_verify.h
 │   │   └── CMakeLists.txt
 │   └── CMakeLists.txt
-├── endian/  (endian.h, endian.c)
-├── fractio/  (fractio.h, fractio.c)
-├── impensa_ancorae_acus/
-│   ├── impensa_ancorae_acus.c
-│   ├── impensa_ancorae_acus.h
-│   └── impensa_ancorae_acus_generic.c
-├── locus_carcerum/  (locus_carcerum.h, locus_carcerum.c)
-├── memoria_anularis/  (memoria_anularis.h, memoria_anularis.c)
-├── memoria_externa/  (memoria_externa.h, memoria_externa.c)
-├── memoria_operor/  (memoria_operor.h, memoria_operor.c)
-├── memoria_vector/  (memoria_vector.h, memoria_vector.c)
-├── memoriam_praetereo/
-│   ├── memoriam_praetereo.c
-│   ├── memoriam_praetereo.h
-│   ├── praet_descriptor.c
-│   ├── praet_descriptor.h
-│   ├── praet_iudex.h
-│   ├── praet_ordo.c
-│   ├── praet_ordo.h
-│   ├── praet_praefinitum.h
-│   ├── praet_procurator.h
-│   └── praet_tabula_vexillorum.h
 ├── network_drivers/
 │   ├── application/
 │   │   ├── binary_asset_blobs/
@@ -817,8 +788,6 @@ src/
 │   │   │   └── udp.h
 │   │   └── CMakeLists.txt
 │   └── CMakeLists.txt
-├── numeros_scribo/  (numeros_scribo.h, numeros_scribo.c)
-├── octetus_introitus_exitus/  (octetus_introitus_exitus.h, octetus_introitus_exitus.c)
 ├── ports/
 │   ├── board_profiles/
 │   │   ├── esp/
@@ -922,12 +891,9 @@ src/
 │   ├── nvs.h
 │   ├── port_detect.h
 │   └── port_hal.h
-├── pow5/
-│   └── pow5.h
 ├── protocore/
 │   ├── CMakeLists.txt
 │   └── protocore.c
-├── proximus_operor/  (proximus_operor.h, proximus_operor.c)
 ├── server/
 │   ├── clock/
 │   │   ├── time_source/
@@ -1940,156 +1906,6 @@ src/
 │   │   ├── utf8.c
 │   │   └── utf8.h
 │   └── CMakeLists.txt
-├── spatium/  (spatium.h, spatium.c)
-├── src/
-│   ├── acd/  (acd.h, acd.c)
-│   ├── arp/
-│   │   ├── arp.c
-│   │   ├── arp.h
-│   │   ├── arp_defines.h
-│   │   ├── arp_table.c
-│   │   └── arp_table.h
-│   ├── autoip/  (autoip.h, autoip.c)
-│   ├── core/
-│   │   ├── dispatch.c
-│   │   ├── dispatch.h
-│   │   ├── stats.c
-│   │   ├── stats.h
-│   │   ├── tick.c
-│   │   ├── tick.h
-│   │   ├── timeouts.c
-│   │   └── timeouts.h
-│   ├── dhcp/
-│   │   ├── dhcp4.c
-│   │   ├── dhcp4.h
-│   │   ├── dhcp6.c
-│   │   └── dhcp6.h
-│   ├── dns/  (dns.h, dns.c)
-│   ├── ethernet/
-│   │   ├── ethernet.c
-│   │   ├── ethernet.h
-│   │   ├── ethernet_defines.h
-│   │   ├── ethip6.c
-│   │   ├── ethip6.h
-│   │   ├── mii.c
-│   │   ├── mii.h
-│   │   ├── mii_defines.h
-│   │   ├── phy.c
-│   │   ├── phy.h
-│   │   ├── vlan.c
-│   │   ├── vlan.h
-│   │   └── vlan_defines.h
-│   ├── icmp/
-│   │   ├── icmp.c
-│   │   ├── icmp.h
-│   │   ├── icmp6_in.c
-│   │   ├── icmp6_in.h
-│   │   ├── icmp_defines.h
-│   │   ├── icmp_in.c
-│   │   ├── icmp_in.h
-│   │   ├── icmpv6.c
-│   │   ├── icmpv6.h
-│   │   └── icmpv6_defines.h
-│   ├── igmp/  (igmp.h, igmp.c)
-│   ├── ip/
-│   │   ├── ip4_addr.c
-│   │   ├── ip4_addr.h
-│   │   ├── ip4_forward.c
-│   │   ├── ip4_forward.h
-│   │   ├── ip4_frag.c
-│   │   ├── ip4_frag.h
-│   │   ├── ip4_reass.c
-│   │   ├── ip4_reass.h
-│   │   ├── ip4_route.c
-│   │   ├── ip4_route.h
-│   │   ├── ip6_addr.c
-│   │   ├── ip6_addr.h
-│   │   ├── ip6_forward.c
-│   │   ├── ip6_forward.h
-│   │   ├── ip6_frag.c
-│   │   ├── ip6_frag.h
-│   │   ├── ip6_reass.c
-│   │   ├── ip6_reass.h
-│   │   ├── ip6_select.c
-│   │   ├── ip6_select.h
-│   │   ├── ipv4.c
-│   │   ├── ipv4.h
-│   │   ├── ipv4_defines.h
-│   │   ├── ipv6.c
-│   │   ├── ipv6.h
-│   │   ├── ipv6_defines.h
-│   │   ├── pseudo.c
-│   │   ├── pseudo.h
-│   │   ├── pseudo_v4.c
-│   │   └── pseudo_v6.c
-│   ├── mld/  (mld6.h, mld6.c)
-│   ├── nd/
-│   │   ├── dad.c
-│   │   ├── dad.h
-│   │   ├── nd6.c
-│   │   ├── nd6.h
-│   │   ├── rdnss.c
-│   │   ├── rdnss.h
-│   │   ├── slaac.c
-│   │   └── slaac.h
-│   ├── netif/
-│   │   ├── dma.c
-│   │   ├── dma.h
-│   │   ├── loopif.c
-│   │   ├── loopif.h
-│   │   ├── netif.c
-│   │   └── netif.h
-│   ├── pmtu/
-│   │   ├── pmtu4.c
-│   │   ├── pmtu4.h
-│   │   ├── pmtu6.c
-│   │   └── pmtu6.h
-│   ├── raw/  (raw_pcb.h, raw_pcb.c)
-│   ├── tcp/
-│   │   ├── tcp.c
-│   │   ├── tcp.h
-│   │   ├── tcp_defines.h
-│   │   ├── tcp_in.c
-│   │   ├── tcp_in.h
-│   │   ├── tcp_isn.c
-│   │   ├── tcp_isn.h
-│   │   ├── tcp_out.c
-│   │   ├── tcp_out.h
-│   │   ├── tcp_pcb.c
-│   │   └── tcp_pcb.h
-│   ├── udp/
-│   │   ├── udp.c
-│   │   ├── udp.h
-│   │   ├── udp_defines.h
-│   │   ├── udp_pcb.c
-│   │   ├── udp_pcb.h
-│   │   ├── udplite.c
-│   │   └── udplite.h
-│   ├── checksum.c
-│   ├── checksum.h
-│   ├── clock.c
-│   ├── clock.h
-│   ├── common.c
-│   ├── common.h
-│   ├── common_defines.h
-│   ├── endian.h
-│   ├── idemip.h
-│   ├── idemip_config.h
-│   ├── idemip_owners.h
-│   ├── ms.c
-│   ├── ms.h
-│   ├── time_determinism.c
-│   ├── time_determinism.h
-│   └── time_determinism_defines.h
-├── transformo/  (transformo.h, transformo.c)
-├── verba_scribo/
-│   ├── verba_forma.c
-│   ├── verba_forma.h
-│   ├── verba_linea.c
-│   ├── verba_linea.h
-│   ├── verba_scribo.c
-│   └── verba_scribo.h
-├── verbum_scrutor/  (verbum_scrutor.h, verbum_scrutor.c)
 ├── web_assets/
 │   ├── favicons/  (288 generated files)
 │   ├── input/
@@ -2111,19 +1927,8 @@ src/
 │   └── README.md
 ├── CMakeLists.txt
 ├── derived_sizing.h
-├── embed_atomic.h
-├── embed_clock.h
-├── embed_compiler_directives.h
-├── embed_dispatch_layout.h
-├── embed_lane.h
-├── embed_ticket_ring.h
-├── embed_turnstile.h
-├── embed_types.h
 ├── idemip_capabilities.h
-├── mmgr.h
 ├── mmgr_settings.h
-├── mmgr_stdio_shim.h
-├── mmgr_string_shim.h
 ├── protocore.h
 └── protocore_config.h
 ```

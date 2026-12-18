@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **430 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **433 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -210,6 +210,7 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_goose` | `PROTOCORE_ENABLE_GOOSE=1` | `unit/src/services/energy/goose/test_goose` | IEC 61850 GOOSE publisher codec (services/energy/goose). |
 | `native_gpib` | `PROTOCORE_ENABLE_GPIB=1` | `unit/src/services/instrumentation/gpib/test_gpib` | GPIB-over-LAN (Prologix-style) controller command codec (services/instrumentation/gpib). |
 | `native_gpio_map` | `PROTOCORE_ENABLE_GPIO_MAP=1` | `unit/src/server/signaling/gpio_map/test_gpio_map` | GPIO pin-mapper / browser diag core (`server/signaling/gpio_map`): direction names, JSON serializer, control-POST parser, output guard - all pure and host-tested. |
+| `native_gpio_map_routes` | `PROTOCORE_ENABLE_GPIO_MAP=1` | `unit/src/server/signaling/gpio_map_routes/test_gpio_map_routes` | The GPIO map routes over the HTTP server. |
 | `native_graphql_exec` | `PROTOCORE_ENABLE_GRAPHQL=1` | `unit/src/services/iot/graphql/test_graphql` | GraphQL executor (services/iot/graphql), GraphQL spec October 2021 release: the sec 1 Example No. |
 | `native_grpcweb_frame` | `PROTOCORE_ENABLE_GRPC_WEB=1` | `unit/src/services/iot/grpcweb/test_grpcweb` | gRPC-Web framing codec (services/iot/grpcweb), grpc/grpc doc/PROTOCOL-HTTP2.md and doc/PROTOCOL-WEB.md. |
 | `native_guardrails` | `PROTOCORE_ENABLE_GUARDRAILS=1` | `unit/src/server/core/guardrails/test_guardrails` | Heap/stack guardrails (server/core/guardrails): threshold evaluator + JSON, host-tested. |
@@ -244,7 +245,9 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_hw_health` | `PROTOCORE_ENABLE_HW_HEALTH=1` | `unit/src/server/signaling/test_hw_health` | Hardware-health diagnostics (`server/signaling/hw_health`). |
 | `native_iccp` | `PROTOCORE_ENABLE_ICCP=1` | `unit/src/services/energy/iccp/test_iccp` | ICCP / TASE.2 (IEC 60870-6) Data_Value codec (services/energy/iccp): the StateQ (state + quality) and RealQ (scaled INTEGER + quality) indication-point BER structures with optional timestamp. |
 | `native_idemip_net_dhcp4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp4` | The DHCPv4 client of the idemIP adapter on the host, against the peer. |
+| `native_idemip_net_dhcp6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp6` | The DHCPv6 client of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_ip4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_ip4` | The IPv4 send path of the idemIP adapter on the host, against the peer. |
+| `native_idemip_net_nd6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_nd6` | The Neighbor Discovery of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_pmtu4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu4` | Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. |
 | `native_idemip_net_static4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_static4` | The static IPv4 address of the idemIP adapter on the host, against the peer. |
 | `native_iec60870` | `PROTOCORE_ENABLE_IEC60870=1` | `unit/src/services/energy/iec60870/test_iec60870` | IEC 60870-5-101/-104 codec (services/energy/iec60870): the -104 APCI (I/S/U), the ASDU header + 3-octet IOA, and the -101 FT1.2 fixed/variable link frames (sum checksum). |
@@ -287,12 +290,12 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
-| `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
-| `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
-| `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
+| `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
+| `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
@@ -390,12 +393,12 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
-| `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
-| `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
-| `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
+| `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
+| `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 | `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
@@ -493,12 +496,12 @@ The native test matrix has **430 environments**, one for each feature. [`harness
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
-| `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
-| `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
-| `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_ubx_codec` | `PROTOCORE_ENABLE_UBX=1` | `unit/src/services/timing_position/ubx/test_ubx` | u-blox UBX binary protocol codec (services/timing_position/ubx). |
+| `native_udp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_udp` | The UDP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
+| `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/transport/test_udp_transport` | UDP transport multicast receive (network_drivers/transport/udp.c). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
 | `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
@@ -762,7 +765,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6242 test cases**, in **371** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6261 test cases**, in **374** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -20821,6 +20824,54 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_gpio_map_routes (5 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_get_gives_the_pin_table_as_json</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "200 OK"))`
+      * `Assert not null (found(r, "application/json"))`
+      * `Assert not null (found(r, "\"led\""))`
+      * `Assert not null (found(r, "\"button\""))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_post_drives_an_output_pin</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "200 OK"))`
+      * `Assert not null (found(r, "application/json"))`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, protocore_platform_gpio_read(5u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_post_that_does_not_parse_draws_400</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "400"))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_platform_gpio_read(5u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_post_to_an_input_pin_draws_403</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(r, "403"))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_platform_gpio_read(6u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_caller_names_the_path</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (found(http_request("GET /io HTTP/1.1\r\nHost: x\r\n\r\n"), "200 OK"))`
+      * `Assert null (found(http_request("GET /gpio HTTP/1.1\r\nHost: x\r\n\r\n"), "200 OK"))`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_graphql (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -26429,7 +26480,7 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_dhcp4 (4 tests)</b></summary>
+<summary><b>test_idemip_net_dhcp4 (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_lease_is_probed_before_the_interface_takes_it</b></summary>
@@ -26467,6 +26518,87 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
 
     * **Assertions**:
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_option_42_gives_the_time_server</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `Assert true (protocore_net_ntp_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v4(&server))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, net_word(server.bytes));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_option_121_route_gives_the_next_hop</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `Assert not null (pcb)`
+      * `Assert not null (b)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_sendto(pcb, b, &to, 9u))`
+      * `TEST_ASSERT_EQUAL_HEX32(router, host_peer_arp_target());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_message_carries_the_rfc_4361_client_identifier</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
+      * `Assert equal uint (sizeof(expected), host_peer_dhcp_client_id(sent, sizeof(sent)))`
+      * `Assert equal memory (expected, sent, sizeof(expected))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_dhcp6 (4 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_m_flag_takes_the_address_of_the_ia_na</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (1u, host_peer_dhcp6_requests())`
+      * `Assert equal uint (0u, host_peer_dhcp6_info_requests())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v6(&server))`
+      * `Assert equal memory (s_dns, server.bytes, 16u)`
+      * `Assert true (protocore_net_ntp_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v6(&server))`
+      * `Assert equal memory (s_ntp, server.bytes, 16u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_o_flag_alone_takes_the_servers_and_no_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (1u, host_peer_dhcp6_info_requests())`
+      * `Assert equal uint (0u, host_peer_dhcp6_requests())`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));`
+      * `Assert true (protocore_net_ntp_server_get(&server))`
+      * `Assert equal memory (s_ntp, server.bytes, 16u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_flag_starts_no_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (0u, host_peer_dhcp6_requests())`
+      * `Assert equal uint (0u, host_peer_dhcp6_info_requests())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_address_in_use_draws_a_decline</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (1u, host_peer_dhcp6_declines())`
+      * `Assert not equal (PROTOCORE_NET_ADDR6_PREFERRED, held_state(taken))`
   </details>
 
 </details>
@@ -26539,6 +26671,53 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, send_to(IP4_UNRESOLVED))`
       * `Assert equal uint (1u, host_peer_arp_requests())`
       * `Assert not null (taken())`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_nd6 (4 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_router_solicitations_back_off</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (last >= first + 3u && last <= HOST_PEER_RS_LOG, "too few Router Solicitations to measure")`
+      * `Assert true message (after * 10u >= before * 19u - 10u * 100u, "a time between two did not double")`
+      * `Assert true message (after * 10u <= before * 21u + 10u * 100u, "a time between two grew past double")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_router_advertisement_stops_the_solicitations</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (sent, host_peer_router_solicits())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_global_address_is_announced_to_the_routers</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, host_peer_unsolicited_nas(&flags))`
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (IDEMIP_ND6_MAX_NEIGHBOR_ADVERTISEMENT, host_peer_unsolicited_nas(&flags))`
+      * `TEST_ASSERT_EQUAL_HEX8(0u, flags);`
+      * `Assert equal uint (IDEMIP_ND6_MAX_NEIGHBOR_ADVERTISEMENT, host_peer_unsolicited_nas(&flags))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unanswered_neighbor_goes_unreachable</b> &mdash; <i>ReachableTime runs out, and the entry goes STALE.</i></summary>
+
+    * **Objective**: ReachableTime runs out, and the entry goes STALE.
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT))`
+      * `Assert true (send_to_peer(pcb))`
+      * `Assert true (send_to_peer(pcb))`
+      * `Assert true message (send_to_peer(pcb), "a frame to an UNREACHABLE neighbor did not go")`
+      * `Assert true message (last >= first + 3u && last <= HOST_PEER_NS_LOG, "too few multicast solicitations")`
+      * `Assert true message (after > before, "a time between two solicitations did not grow")`
   </details>
 
 </details>
@@ -66323,7 +66502,7 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_udp (20 tests)</b></summary>
+<summary><b>test_udp (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_listener_delivers_in_order_with_boundaries</b></summary>
@@ -66393,6 +66572,16 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_route_information_option_gives_the_next_hop_off_the_link</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true message (UdpClientV.ok, "the route gave no next hop")`
+      * `Assert false message (UdpClientV.ok, "a destination that no route matches went out")`
+      * `Assert equal uint (1, protocore_net_host_udp_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one</b></summary>
 
     * **Assertions**:
@@ -66412,6 +66601,33 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
       * `Assert equal uint (index + 1u, protocore_net_host_udp_count())`
       * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(255u, protocore_net_host_udp_at(index)->ttl, groups[index]);`
       * `Assert true (UdpListenerV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_group_bind_and_close_send_igmpv3_state_change_reports</b></summary>
+
+    * **Assertions**:
+      * `Assert true (UdpListenerV.ok)`
+      * `Assert true message (host_peer_igmp_reports() >= 1u, "the join sent no IGMPv3 Report")`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, host_peer_igmp_record(&group));`
+      * `TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);`
+      * `Assert true (UdpListenerV.ok)`
+      * `Assert true message (host_peer_igmp_reports() > joined, "the leave sent no IGMPv3 Report")`
+      * `TEST_ASSERT_EQUAL_UINT8(3u, host_peer_igmp_record(&group));`
+      * `TEST_ASSERT_EQUAL_HEX32(0xEF010203u, group);`
+      * `Assert equal uint (0u, host_peer_igmp_malformed())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_general_query_draws_an_igmpv3_current_state_report</b> &mdash; <i>RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval times the Robustness Variable.</i></summary>
+
+    * **Objective**: RFC 3376 sec 8.11: the retransmissions of the State-Change Report end within the Unsolicited Report Interval times the Robustness Variable.
+    * **Assertions**:
+      * `Assert true (UdpListenerV.ok)`
+      * `Assert true message (host_peer_igmp_reports() > before, "the query drew no IGMPv3 Report")`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, host_peer_igmp_record(&group));`
+      * `TEST_ASSERT_EQUAL_HEX32(0xEF010204u, group);`
+      * `Assert equal uint (0u, host_peer_igmp_malformed())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66541,13 +66757,13 @@ A full directory of all **6242 test cases**, in **371** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_mld_done_goes_from_the_unspecified_address_before_a_link_local_one</b></summary>
+    <summary><b>test_an_mld_leave_goes_from_the_unspecified_address_before_a_link_local_one</b></summary>
 
     * **Assertions**:
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, group))`
       * `Assert false message (stack_addr6(EMBED_TRUE, PROTOCORE_NET_ADDR6_PREFERRED, link_local)`
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, group))`
-      * `Assert equal uint message (before + 1u, host_peer_mld_dones(), "the leave sent no Done")`
+      * `Assert equal uint message (before + 1u, host_peer_mld_leaves(), "the leave sent no report")`
   </details>
 
 </details>

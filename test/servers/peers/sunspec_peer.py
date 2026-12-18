@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """SunSpec interop: read the device's SunSpec Common model over Modbus TCP with pysunspec2.
 
 Role: the *device is the server* (a SunSpec Modbus slave). The rig puts a SunSpec device-information map into its Modbus

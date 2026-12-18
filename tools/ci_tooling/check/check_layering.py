@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The `check_layering` guard: fail if a file includes a header from a higher layer.
 
 The stack is the stack of docs/ARCHITECTURE.md. It goes in one direction: a layer includes what
@@ -29,7 +29,6 @@ import re
 import sys
 from pathlib import Path
 
-from tools.ci_tooling import vendored
 from tools.ci_tooling.lib import baseline as bl
 from tools.ci_tooling.lib import doc_region as dr
 
@@ -83,7 +82,7 @@ ORPHAN_ALLOW = {
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"
     ),
     "idemip_capabilities.h": (
-        "src/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; src/src/idemip_config.h"
+        "src/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; the src/idemip_config.h of idemIP"
         " reads it through the include path"
     ),
     "shared/console/console.h": (
@@ -151,15 +150,12 @@ def resolve(inc, from_rel, known):
 
 
 def sources():
-    """The files of ProtoCore under src/, keyed from src/. The ports and the files of MMgr, embedded_types and idemIP
-    are not part of the stack."""
+    """The files of ProtoCore under src/, keyed from src/. The ports are not part of the stack."""
     for dirpath, dirs, files in os.walk(SRC):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and Path(dirpath) / d != PORTS]
         for fn in sorted(files):
             if fn.endswith((".c", ".h")):
                 p = Path(dirpath) / fn
-                if vendored.is_vendored(str(p.relative_to(ROOT))):
-                    continue
                 yield str(p.relative_to(SRC)).replace(os.sep, "/"), p
 
 

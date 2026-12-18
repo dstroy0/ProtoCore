@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Write test/CMakeLists.txt from test/test_matrix.json.
 
 The matrix is the single statement of what an env compiles. That is its flags, its `+<glob>` source filter, the base
@@ -36,9 +36,7 @@ MATRIX = os.path.join(ROOT, "test", "test_matrix.json")
 OUT = os.path.join(ROOT, "test", "CMakeLists.txt")
 OWED = os.path.join(ROOT, "test", "yanked_includes.json")
 
-# The include dirs of every env, for each name that it gives. src/ holds protocore.h, mmgr.h, the embedded_types
-# headers and each MMgr module as <module>/<module>.h. idemIP includes its own headers as "src/...", and its tree is
-# src/src/. Thus src/ is its root too.
+# The include dirs of every env, for each name that it gives. src/ holds protocore.h.
 BASE_INCLUDES = [
     "test/core_setup/hal/host",
     "test/support",

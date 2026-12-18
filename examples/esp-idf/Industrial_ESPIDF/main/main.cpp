@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Industrial edge gateway on ProtoCore, built with the ESP-IDF CMake toolchain
 // (idf.py) instead of Arduino/PlatformIO. One device exposes three industrial-facing services at once:

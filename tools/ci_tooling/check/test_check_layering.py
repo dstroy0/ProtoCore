@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_layering.
 
 Usage: python tools/ci_tooling/check/test_check_layering.py
@@ -103,7 +103,6 @@ TREE = {
     "src/ports/board/board.h": "int board;\n",
     "src/ports/board/board.c": "int board_c;\n",
     "src/ports/__pycache__/x.h": "int cache;\n",
-    "src/src/ip/ip.h": "int vendored;\n",
 }
 BROKEN = lines("#ifndef PROTOCORE_BAD_H", "#else", "#endif", "#endif", "#elif Z", "#if A // open")
 

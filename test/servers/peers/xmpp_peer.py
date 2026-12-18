@@ -1,5 +1,5 @@
-# ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """XMPP (RFC 6120) interop: drive the device as an XMPP client against a spec c2s server (stdlib).
 
 Role: the *device is the client* (an IoT XMPP client, per xmpp.h). This peer starts its own RFC 6120 client-to-server

@@ -1,0 +1,110 @@
+// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+//
+// Host tests for the DHCPv6 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
+// test/core_setup/hal/host plays the router and the DHCPv6 server of the link.
+//
+// RFC 4861 sec 4.2: the M flag of a Router Advertisement says that addresses come from DHCPv6. The O flag says that
+// other configuration does. RFC 8415 sec 18.2.1 takes an address by Solicit and Request. Sec 18.2.6 takes the other
+// configuration alone by Information-request. Sec 18.2.8 declines an address that Duplicate Address Detection finds in
+// use.
+
+#include "memoria_operor/memoria_operor.h" // memor.cmp
+#include "ports/idemip/idemip_net.h"       // protocore_net_get_addr6
+#include "protocore_net_host.h"
+#include "src/idemip.h" // IDEMIP_ICMP6_RA_FLAG_M, IDEMIP_ICMP6_RA_FLAG_O
+
+#include <unity.h>
+
+void setUp(void)
+{
+    host_peer_begin();
+}
+
+void tearDown(void)
+{
+}
+
+// The address of each IA_NA of the server, inside the prefix of the peer.
+static const uint8_t s_assigned[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xD6u};
+
+// The name server and the time server of each Reply.
+static const uint8_t s_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x53u};
+static const uint8_t s_ntp[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x7Bu};
+
+// The state of @p address on interface 0, 0 where the interface does not hold it.
+static uint8_t held_state(const uint8_t *address)
+{
+    for (uint8_t slot = 0u; slot < 16u; slot++)
+    {
+        protocore_net_ip entry;
+        uint8_t state = 0u;
+        if (protocore_net_get_addr6(slot, &entry, &state) && protocore_net_ip_is_v6(&entry) &&
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.bytes, .other = address, .bytes = 16u) == 0)
+        {
+            return state;
+        }
+    }
+    return 0u;
+}
+
+// RFC 8415 sec 18.2.1: an M flag starts the client with a Solicit. The Advertise of the peer has a Preference of 255.
+// Thus the Request goes at once. Sec 18.2.10.1 gives the address of the IA_NA to the interface through Duplicate
+// Address Detection. The Reply also gives the name server and the time server.
+void test_an_m_flag_takes_the_address_of_the_ia_na(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
+    host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_dhcp6_requests());
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_dhcp6_info_requests());
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&server));
+    TEST_ASSERT_EQUAL_MEMORY(s_dns, server.bytes, 16u);
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&server));
+    TEST_ASSERT_EQUAL_MEMORY(s_ntp, server.bytes, 16u);
+}
+
+// RFC 8415 sec 18.2.6: an O flag without M starts the client with an Information-request. It takes no address, and
+// the Reply gives the time server.
+void test_an_o_flag_alone_takes_the_servers_and_no_address(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(NULL, s_dns, s_ntp);
+    host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_O);
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_dhcp6_info_requests());
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_dhcp6_requests());
+    TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_EQUAL_MEMORY(s_ntp, server.bytes, 16u);
+}
+
+// An advertisement with neither flag starts no client (RFC 4861 sec 4.2).
+void test_no_flag_starts_no_client(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
+    host_peer_ra_flags_send(0u);
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_dhcp6_requests());
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_dhcp6_info_requests());
+}
+
+// RFC 8415 sec 18.2.8: the server gives the address of the peer itself. The peer answers the solicitation of
+// Duplicate Address Detection. Thus the client declines the address, and the interface does not use it.
+void test_an_address_in_use_draws_a_decline(void)
+{
+    static const uint8_t taken[16] = HOST_PEER_IP6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(taken, s_dns, s_ntp);
+    host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_dhcp6_declines());
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_NET_ADDR6_PREFERRED, held_state(taken));
+}
