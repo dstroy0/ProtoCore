@@ -37,9 +37,9 @@
   "platforms": ["espressif32"],
   "headers": ["protocore.h"],
   "dependencies": {
-    "MMgr": "https://github.com/dstroy0/MMgr.git#83db5adaa6e266e6e76813868dc287ebacc3371f",
-    "embedded_types": "https://github.com/dstroy0/embedded_types.git#7c80f50623cee73601d8cb907a99eb77e1463e44",
-    "idemIP": "https://github.com/dstroy0/idemIP.git#7306b159e31a8ea30fa3ec6b6e62199fcda42707"
+    "MMgr": "https://github.com/dstroy0/MMgr.git",
+    "embedded_types": "https://github.com/dstroy0/embedded_types.git",
+    "idemIP": "https://github.com/dstroy0/idemIP.git"
   },
   "export": {
     "exclude": [
