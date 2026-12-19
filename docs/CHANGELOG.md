@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5b6b1bb`](https://github.com/dstroy0/ProtoCore/commit/5b6b1bb59f93709659326fafb602ab096c4f2bdd))
 - update CHANGELOG.md [skip ci] ([`50397e6`](https://github.com/dstroy0/ProtoCore/commit/50397e633fe9dd9971c7505be2680414609e93dc))
 - update test report + coverage [skip ci] ([`e81763f`](https://github.com/dstroy0/ProtoCore/commit/e81763f75d82c79537e4757e7fe58aa9f8645553))
 - update CHANGELOG.md [skip ci] ([`5a19601`](https://github.com/dstroy0/ProtoCore/commit/5a19601fe1a45ead28f5b71d2420a91542c67609))
@@ -42,6 +43,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Name each PlatformIO dependency with no commit, thus each one pulls from main. ([`352a796`](https://github.com/dstroy0/ProtoCore/commit/352a7961718156ce5cdd8f2ed2b2d93b47bc820d))
 - Pin the PlatformIO MMgr and embedded_types dependencies, each to its submodule. ([`0b7c396`](https://github.com/dstroy0/ProtoCore/commit/0b7c3962d929a1729eeeef964b4ae3f835e73531))
 - Take idemIP 7306b15, form IPv6 interface identifiers by RFC 7217 with a stored key, and pin the PlatformIO idemIP dependency to the submodule. ([`51e3682`](https://github.com/dstroy0/ProtoCore/commit/51e36821b0b7dd53f619c621e527c32b57bb1235))
 - Take idemIP b0e848e, bound the quote of an ICMP error by its RFC 4884 length, and test the RFC 6936 zero checksum discard. ([`0235fdb`](https://github.com/dstroy0/ProtoCore/commit/0235fdba72ac22d5e508cd291ecd170012de8e5c))
@@ -81,6 +83,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`802cf7f`](https://github.com/dstroy0/ProtoCore/commit/802cf7f94f11fea5c1085252e5777e2c07e89f86))
 - update the ESP32 build footprint table [skip ci] ([`464f1ae`](https://github.com/dstroy0/ProtoCore/commit/464f1ae3136a234dcd3d7cb6e3fe8dcf355b9000))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`9c5a906`](https://github.com/dstroy0/ProtoCore/commit/9c5a906e9be3cbdbb97a814e84d435b3bae22959))
 - update the ESP32 build footprint table [skip ci] ([`6e75f82`](https://github.com/dstroy0/ProtoCore/commit/6e75f82a858cc209adbc7cb607454e86d00a5f39))
