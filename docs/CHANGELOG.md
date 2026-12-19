@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`50397e6`](https://github.com/dstroy0/ProtoCore/commit/50397e633fe9dd9971c7505be2680414609e93dc))
 - update test report + coverage [skip ci] ([`e81763f`](https://github.com/dstroy0/ProtoCore/commit/e81763f75d82c79537e4757e7fe58aa9f8645553))
 - update CHANGELOG.md [skip ci] ([`5a19601`](https://github.com/dstroy0/ProtoCore/commit/5a19601fe1a45ead28f5b71d2420a91542c67609))
 - update test report + coverage [skip ci] ([`1ee0719`](https://github.com/dstroy0/ProtoCore/commit/1ee07196582ce0b93a8238f3074facdf8c45c9b4))
@@ -41,6 +42,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Pin the PlatformIO MMgr and embedded_types dependencies, each to its submodule. ([`0b7c396`](https://github.com/dstroy0/ProtoCore/commit/0b7c3962d929a1729eeeef964b4ae3f835e73531))
 - Take idemIP 7306b15, form IPv6 interface identifiers by RFC 7217 with a stored key, and pin the PlatformIO idemIP dependency to the submodule. ([`51e3682`](https://github.com/dstroy0/ProtoCore/commit/51e36821b0b7dd53f619c621e527c32b57bb1235))
 - Take idemIP b0e848e, bound the quote of an ICMP error by its RFC 4884 length, and test the RFC 6936 zero checksum discard. ([`0235fdb`](https://github.com/dstroy0/ProtoCore/commit/0235fdba72ac22d5e508cd291ecd170012de8e5c))
 - Take idemIP 6c58674, and take each IPv4 Identification from its RFC 6864 source. ([`effab60`](https://github.com/dstroy0/ProtoCore/commit/effab60792b3d7a2c558c579dc1b63a49fd466e5))
