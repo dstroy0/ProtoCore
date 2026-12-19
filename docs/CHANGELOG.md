@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`cc47328`](https://github.com/dstroy0/ProtoCore/commit/cc4732867bcfd37e64827265a43d7106069573c9))
 - update CHANGELOG.md [skip ci] ([`5b6b1bb`](https://github.com/dstroy0/ProtoCore/commit/5b6b1bb59f93709659326fafb602ab096c4f2bdd))
 - update CHANGELOG.md [skip ci] ([`50397e6`](https://github.com/dstroy0/ProtoCore/commit/50397e633fe9dd9971c7505be2680414609e93dc))
 - update test report + coverage [skip ci] ([`e81763f`](https://github.com/dstroy0/ProtoCore/commit/e81763f75d82c79537e4757e7fe58aa9f8645553))
@@ -43,6 +44,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take MMgr and idemIP at main, and give CUBIC the flight of its own connection at each ACK and at each retransmission timeout. ([`b5c49ba`](https://github.com/dstroy0/ProtoCore/commit/b5c49baaa54702e6bd9159bae963c30a19bb38fd))
 - Name each PlatformIO dependency with no commit, thus each one pulls from main. ([`352a796`](https://github.com/dstroy0/ProtoCore/commit/352a7961718156ce5cdd8f2ed2b2d93b47bc820d))
 - Pin the PlatformIO MMgr and embedded_types dependencies, each to its submodule. ([`0b7c396`](https://github.com/dstroy0/ProtoCore/commit/0b7c3962d929a1729eeeef964b4ae3f835e73531))
 - Take idemIP 7306b15, form IPv6 interface identifiers by RFC 7217 with a stored key, and pin the PlatformIO idemIP dependency to the submodule. ([`51e3682`](https://github.com/dstroy0/ProtoCore/commit/51e36821b0b7dd53f619c621e527c32b57bb1235))
