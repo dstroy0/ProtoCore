@@ -2011,6 +2011,9 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
             to->timer_args.now_ms = n->now_ms;
             to->timer_args.acked = acked;
             to->timer_args.smss = net_mss(n);
+            // RFC 9438 sec 4.2: an ACK is application limited where FlightSize before it, plus one SMSS, does not
+            // fill cwnd. SND.UNA moved past the acked octets, and FlightSize before the ACK holds them too.
+            to->timer_args.flight = (to->vars.snd_nxt - to->vars.snd_una) + acked;
             // RFC 5681 sec 3.2 step 6: an ACK of new data ends fast recovery. RFC 5681 sec 3.1: the window then
             // grows by the octets that the ACK covers.
             TcpOut.cc_recover(n->u.tcp_out);
@@ -2152,6 +2155,10 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
         }
         net_out_load(n);
         to->timer_args.now_ms = n->now_ms;
+        // RFC 5681 sec 3.1 equation (4) and RFC 9438 sec 4.6: the RTO cuts ssthresh from FlightSize and SMSS of this
+        // connection. The operand block holds the values of the last call, which can be of another connection.
+        to->timer_args.smss = net_mss(n);
+        to->timer_args.flight = to->vars.snd_nxt - to->vars.snd_una;
         TcpOut.rtx_expire(n->u.tcp_out);
         if (to->res.r2)
         {

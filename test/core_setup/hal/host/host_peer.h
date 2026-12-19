@@ -157,6 +157,13 @@ embed_bool host_peer_segments(protocore_pcb *pcb, uint16_t left);
 /** @brief The octets of data and of SYN and FIN that the peer sent on connection @p conn and the stack did not ACK. */
 uint32_t host_peer_unacked(int conn);
 
+/**
+ * @brief The octets of data that the stack sent on connection @p conn, and that the peer holds its ACK of.
+ *
+ * @return the octets, or 0 where the peer does not hold its ACKs back on @p conn
+ */
+uint32_t host_peer_held(int conn);
+
 /** @brief EMBED_TRUE when the stack sent a FIN on connection @p conn. */
 embed_bool host_peer_fin_seen(int conn);
 
