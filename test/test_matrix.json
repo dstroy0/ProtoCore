@@ -8816,6 +8816,31 @@
         "unit/ports/idemip/test_idemip_net_pmtu4"
       ]
     },
+    
+    "native_idemip_net_congestion": {
+      "desc": "The congestion control of TCP in the idemIP adapter on the host. After a retransmission timeout, the window of the stack grows past the flight of that timeout while its storage holds data, by RFC 9438 sec 4.2 and sec 4.6.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_NET_SND_BYTES=23360u"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/filesystem/filesystem.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_congestion"
+      ]
+    },
     "native_worker_arena": {
       "desc": "The two arenas of the ghost worker (server/core/worker). Each arena is pinned two octets past a word boundary, and a temporary borrow from each starts on a word. The temporary tier starts at the top of a cellblock, and the owner word of each cell takes atomic stores.",
       "flags": [

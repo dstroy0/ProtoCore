@@ -4,6 +4,7 @@
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
 # list of suites. Thus there is nothing else to keep in step.
 
+add_subdirectory(test_idemip_net_congestion)
 add_subdirectory(test_idemip_net_dhcp4)
 add_subdirectory(test_idemip_net_dhcp6)
 add_subdirectory(test_idemip_net_iid)

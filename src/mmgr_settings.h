@@ -39,6 +39,14 @@
 #define MMGR_RING_WORDS 106u
 #endif
 
+/**
+ * @brief The anchor profile of impensa_ancorae_acus: the generic table. cmake/ProtoCoreDeps.cmake compiles only the
+ *        generic profile file. The other profile files compile no table under this value.
+ */
+#ifndef MMGR_ANCORAE_FORMA
+#define MMGR_ANCORAE_FORMA MMGR_ANCORAE_FORMA_GENERIC
+#endif
+
 #include "ports/board_profiles/pool_placement.h" // MMGR_ENABLE_EXTRAM, MMGR_EXTRAM_ATTR: the PSRAM of the board
 
 #endif // PROTOCORE_MMGR_SETTINGS_H

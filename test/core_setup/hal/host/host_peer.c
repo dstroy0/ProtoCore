@@ -1735,6 +1735,17 @@ uint32_t host_peer_unacked(int conn)
     return s_peer.conn[conn].snd_nxt - s_peer.conn[conn].snd_una;
 }
 
+uint32_t host_peer_held(int conn)
+{
+    if (conn < 0 || conn >= (int)HOST_PEER_CONNS || !s_peer.conn[conn].used || !s_peer.conn[conn].hold)
+    {
+        return 0u;
+    }
+    host_peer_pump();
+    const PeerConn *const c = &s_peer.conn[conn];
+    return c->rcv_nxt - c->rcv_acked;
+}
+
 embed_bool host_peer_fin_seen(int conn)
 {
     host_peer_pump();
