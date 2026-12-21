@@ -465,7 +465,7 @@
     "example": "L7-Application/CoreDump",
     "flags": "-DPROTOCORE_ENABLE_EXC_DECODER=1 -DPROTOCORE_ENABLE_FTP=1 -DPROTOCORE_ENABLE_FTP_SESSION=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1011122,
+    "flash_bytes": 1011778,
     "flash_capacity": 1310720,
     "ram_bytes": 87904,
     "ram_capacity": 327680
@@ -483,7 +483,7 @@
     "example": "L7-Application/FileUpload",
     "flags": "-DPROTOCORE_ENABLE_FILE_SERVING=1 -DPROTOCORE_ENABLE_MNT=1 -DPROTOCORE_ENABLE_UPLOAD=1",
     "board": "esp32dev",
-    "flash_bytes": 964736,
+    "flash_bytes": 965348,
     "flash_capacity": 1310720,
     "ram_bytes": 107612,
     "ram_capacity": 327680
@@ -965,12 +965,12 @@
     "ram_capacity": 327680
   },
   "PREEMPT_QUEUE": {
-    "example": "Foundation/PreemptLanes",
+    "example": "Foundation/PreemptQueue",
     "flags": "-DPROTOCORE_ENABLE_PREEMPT_QUEUE=1",
     "board": "esp32dev",
-    "flash_bytes": 317200,
+    "flash_bytes": 323092,
     "flash_capacity": 1310720,
-    "ram_bytes": 27548,
+    "ram_bytes": 27580,
     "ram_capacity": 327680
   },
   "PROMISC+UDP+FORWARD+ETHERNET": {
@@ -1347,7 +1347,7 @@
     "example": "L6-Presentation/WebTerminal",
     "flags": "-DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_WEB_TERMINAL=1 -DPROTOCORE_ENABLE_WEBSOCKET=1",
     "board": "esp32dev",
-    "flash_bytes": 925188,
+    "flash_bytes": 925800,
     "flash_capacity": 1310720,
     "ram_bytes": 81540,
     "ram_capacity": 327680
@@ -1455,9 +1455,9 @@
     "example": "L7-Application/MediaStreaming",
     "flags": "",
     "board": "esp32-s3-devkitc-1",
-    "flash_bytes": 988768,
+    "flash_bytes": 989364,
     "flash_capacity": 3342336,
-    "ram_bytes": 219288,
+    "ram_bytes": 222616,
     "ram_capacity": 327680
   },
   "core/Middleware": {
