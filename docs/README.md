@@ -2253,7 +2253,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `NMEA0183+UBX` | `Drivers/UbloxGnss` | 306,168 | 23,212 |
 | `ZWAVE+GATEWAY` | `Drivers/ZWaveGateway` | 316,860 | 24,764 |
 | `ENOCEAN+GATEWAY` | `Drivers/EnOceanGateway` | 316,956 | 24,788 |
-| `PREEMPT_QUEUE` | `Foundation/PreemptLanes` | 317,200 | 27,548 |
 | `DMA+PREEMPT_QUEUE+DMA_SIMULATE` | `Peripherals/DmaIngest` | 317,464 | 27,548 |
 | `ZIGBEE+GATEWAY` | `Drivers/ZigbeeGateway` | 317,588 | 25,044 |
 | `SEN0192` | `Drivers/Sen0192` | 319,648 | 24,268 |
@@ -2261,6 +2260,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `DMA+PREEMPT_QUEUE+FORWARD+DMA_SIMULATE` | `Foundation/InterfaceForward` | 321,132 | 29,860 |
 | `LD2410` | `Drivers/Ld2410` | 322,192 | 24,684 |
 | `THREAD+GATEWAY` | `Drivers/ThreadGateway` | 322,328 | 31,828 |
+| `PREEMPT_QUEUE` | `Foundation/PreemptQueue` | 323,092 | 27,580 |
 | `PCA9685` | `Drivers/Pca9685` | 324,828 | 27,404 |
 | `NRF24+GATEWAY` | `Drivers/Nrf24Gateway` | 326,232 | 24,604 |
 | `ADS1115` | `Drivers/Ads1115` | 326,312 | 27,372 |
@@ -2355,10 +2355,10 @@ workflow makes this table again from `docs/footprints.json`.
 | `TELEMETRY` | `L7-Application/Telemetry` | 922,356 | 77,660 |
 | `AUTH` | `L6-Presentation/DigestAuth` | 924,152 | 80,684 |
 | `NTP+TIME_SOURCE+UDP` | `L7-Application/TimeSourceFallback` | 924,512 | 85,972 |
-| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 925,188 | 81,540 |
 | `NTP+UDP` | `L7-Application/SNTP` | 925,704 | 85,980 |
 | `DNS_RESOLVER+UDP` | `L7-Application/DnsResolver` | 925,708 | 86,420 |
 | `PROVISIONING+UDP+WEB_ASSETS` | `L7-Application/Provisioning` | 925,796 | 85,612 |
+| `WEB_ASSETS+WEB_TERMINAL+WEBSOCKET` | `L6-Presentation/WebTerminal` | 925,800 | 81,540 |
 | `DEFLATE_RFC1951+WEBSOCKET+WS_DEFLATE` | `L6-Presentation/WebSocketCompression` | 926,040 | 87,260 |
 | `AUTH+AUTH_LOCKOUT` | `L6-Presentation/AuthLockout` | 926,148 | 82,004 |
 | `LMS+XMSS` | `L7-Application/PostQuantumUpdateCheck` | 926,608 | 100,964 |
@@ -2401,7 +2401,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `MNT` | `L7-Application/Mnt` | 959,640 | 77,596 |
 | `DNS_RESOLVER+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 963,340 | 119,240 |
 | `FILE_SERVING+MNT` | `L7-Application/FileServing` | 963,720 | 78,412 |
-| `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 964,736 | 107,612 |
+| `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 965,348 | 107,612 |
 | `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 966,020 | 78,412 |
 | `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 967,540 | 78,460 |
 | `DNS_RESOLVER` | `L7-Application/DnsResolver` | 968,208 | 74,168 |
@@ -2412,14 +2412,14 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 982,104 | 122,972 |
 | `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 986,198 | 265,424 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
-| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 988,768 | 219,288 |
+| `core/MediaStreaming` | `L7-Application/MediaStreaming` | 989,364 | 222,616 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 999,738 | 78,808 |
 | `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 1,001,310 | 228,808 |
-| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,011,122 | 87,904 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,011,538 | 79,112 |
+| `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,011,778 | 87,904 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 1,027,758 | 122,816 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
