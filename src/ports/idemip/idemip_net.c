@@ -25,9 +25,8 @@
 #include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_TOP: the end of the run of pools of the stack
 #include "server/core/worker/worker.h"         // mmgr_buf_zero, and the owners of the units.
 
-#include "server/storage/filesystem/filesystem.h" // Fs: the file that keeps the RFC 7217 secret key.
-#include "server/storage/mnt/mnt.h"               // Mnt.active: the mount seam holds a store.
-#include "shared/ip/ip.h"                         // Ip: the text of an address
+#include "server/storage/mnt/mnt.h" // Mnt.active: the store that keeps the RFC 7217 secret key.
+#include "shared/ip/ip.h"           // Ip: the text of an address
 
 EMBED_BEGIN_DECLS
 
@@ -3214,52 +3213,62 @@ static const uint8_t s_net6_link_local[IDEMIP_IP6_ADDR_LEN] = {0xFEu, 0x80u};
  */
 #define NET6_PREFIX_LEN 64u
 
-// RFC 7217 sec 5: the file PROTOCORE_NET_IID_KEY_FILE of the mounted store, bound to the root of the store. False where
-// the mount seam holds no store. The accessor takes its cell at its first call. Thus a board with no store does not pay
-// for it.
-static embed_bool net6_iid_key_path(void)
-{
-    Mnt.active(NULL);
-    if (MntV.backend == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    Fs.mount = "/";
-    Fs.begin(protocore_filesystem_span());
-    if (Fs.i32 < 0)
-    {
-        return EMBED_FALSE;
-    }
-    Fs.path = (FsPathArgs){.root = Fs.i32, .dir = "/", .name = PROTOCORE_NET_IID_KEY_FILE};
-    return EMBED_TRUE;
-}
+/** @brief The path of the key file in the mounted store. */
+#define NET6_IID_KEY_PATH "/" PROTOCORE_NET_IID_KEY_FILE
 
 // RFC 7217 sec 5: the secret key that the mounted store keeps, into @p key. False where the mount seam holds no store,
-// or where the file holds no whole key.
+// or where the file holds no whole key. The stack is in each image, and the span of the file system accessor is static
+// RAM. Thus the two calls on the key use the store of the mount seam directly.
 static embed_bool net6_iid_key_load(uint8_t *key)
 {
-    if (!net6_iid_key_path())
+    Mnt.active(NULL);
+    const protocore_mnt_backend *const store = MntV.backend;
+    if (store == NULL || store->size(NET6_IID_KEY_PATH) != (long)IDEMIP_IID_SECRET_BYTES)
     {
         return EMBED_FALSE;
     }
-    Fs.io.buf = key;
-    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
-    Fs.read_file(protocore_filesystem_span());
-    return (embed_bool)(Fs.len == (long)IDEMIP_IID_SECRET_BYTES);
+    const int file = store->open(NET6_IID_KEY_PATH, PROTOCORE_MNT_READ);
+    if (file < 0)
+    {
+        return EMBED_FALSE;
+    }
+    size_t total = 0u;
+    int taken = 1;
+    while (taken > 0 && total < IDEMIP_IID_SECRET_BYTES)
+    {
+        taken = store->read(file, key + total, IDEMIP_IID_SECRET_BYTES - total);
+        // Explicit cast widens a count above zero
+        total += (taken > 0) ? (size_t)taken : 0u;
+    }
+    store->close(file);
+    return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
 }
 
 // RFC 7217 sec 5: the mounted store keeps the secret key @p key. False where the mount seam holds no store, or where
 // the store refuses the file.
 static embed_bool net6_iid_key_store(const uint8_t *key)
 {
-    if (!net6_iid_key_path())
+    Mnt.active(NULL);
+    const protocore_mnt_backend *const store = MntV.backend;
+    if (store == NULL)
     {
         return EMBED_FALSE;
     }
-    Fs.io.wbuf = key;
-    Fs.io.n = IDEMIP_IID_SECRET_BYTES;
-    Fs.write_file(protocore_filesystem_span());
-    return Fs.ok;
+    const int file = store->open(NET6_IID_KEY_PATH, PROTOCORE_MNT_WRITE);
+    if (file < 0)
+    {
+        return EMBED_FALSE;
+    }
+    size_t total = 0u;
+    int taken = 1;
+    while (taken > 0 && total < IDEMIP_IID_SECRET_BYTES)
+    {
+        taken = store->write(file, key + total, IDEMIP_IID_SECRET_BYTES - total);
+        // Explicit cast widens a count above zero
+        total += (taken > 0) ? (size_t)taken : 0u;
+    }
+    store->close(file);
+    return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
 }
 
 // RFC 7217 sec 5 and RFC 8981 sec 3.3.2: Iid takes its two secret keys, once for each start of the stack. The stable

@@ -80,4 +80,14 @@
 #define IDEMIP_IP4_ROUTES (2u + IDEMIP_TCP_PCBS)
 #endif
 
+/**
+ * @brief RFC 8985 RACK-TLP loss detection of idemIP: off.
+ *
+ * RFC 8985 sec 4 needs SACK on the connection, and the adapter negotiates no SACK. The segment table of RACK-TLP
+ * doubles the entry of each TCB, thus it takes static RAM that no connection reads.
+ */
+#ifndef IDEMIP_ENABLE_TCP_RACK
+#define IDEMIP_ENABLE_TCP_RACK 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
