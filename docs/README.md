@@ -883,6 +883,7 @@ src/
 │   │   │   ├── nd/
 │   │   │   │   ├── dad.c
 │   │   │   │   ├── iid.c
+│   │   │   │   ├── nat64.c
 │   │   │   │   ├── nd6.c
 │   │   │   │   ├── rdnss.c
 │   │   │   │   └── slaac.c
@@ -2141,6 +2142,7 @@ src/
 │   ├── nd/
 │   │   ├── dad.h
 │   │   ├── iid.h
+│   │   ├── nat64.h
 │   │   ├── nd6.h
 │   │   ├── rdnss.h
 │   │   └── slaac.h

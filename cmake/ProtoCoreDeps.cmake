@@ -84,6 +84,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "mld/mld6.c"
   "nd/dad.c"
   "nd/iid.c"
+  "nd/nat64.c"
   "nd/nd6.c"
   "nd/rdnss.c"
   "nd/slaac.c"
