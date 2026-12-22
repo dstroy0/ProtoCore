@@ -45,7 +45,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -388,7 +387,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -449,7 +447,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -481,7 +478,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -529,7 +525,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -578,7 +573,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -627,7 +621,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -1226,7 +1219,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -1825,7 +1817,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -1856,7 +1847,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -2073,7 +2063,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -2494,7 +2483,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3169,7 +3157,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3479,7 +3466,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3693,7 +3679,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3726,7 +3711,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3813,7 +3797,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -3849,7 +3832,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4120,7 +4102,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4153,7 +4134,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4272,7 +4252,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4303,7 +4282,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4452,7 +4430,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4503,7 +4480,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4677,7 +4653,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -4997,7 +4972,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -5191,7 +5165,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -5515,7 +5488,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -5688,7 +5660,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6283,7 +6254,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6382,7 +6352,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6525,7 +6494,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6609,7 +6577,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6681,7 +6648,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6808,7 +6774,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6878,7 +6843,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -6953,7 +6917,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7153,7 +7116,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7211,7 +7173,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7297,7 +7258,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7358,7 +7318,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [],
@@ -7438,7 +7397,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7506,7 +7464,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": []
@@ -7569,7 +7526,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7639,7 +7595,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7815,7 +7770,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": []
@@ -7840,7 +7794,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7885,7 +7838,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7916,7 +7868,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7958,7 +7909,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -7987,7 +7937,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8020,7 +7969,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8068,7 +8016,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8097,7 +8044,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8145,7 +8091,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8516,7 +8461,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8621,7 +8565,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8644,7 +8587,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8667,7 +8609,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8690,7 +8631,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8714,9 +8654,9 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<src/server/storage/mnt_ram/mnt_ram.c>"
+        "+<src/server/storage/mnt_ram/mnt_ram.c>",
+        "+<src/server/storage/filesystem/filesystem.c>"
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_iid"
@@ -8739,7 +8679,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8762,7 +8701,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8785,7 +8723,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8809,7 +8746,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8834,7 +8770,6 @@
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8893,7 +8828,6 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -8983,7 +8917,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -9286,7 +9219,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -9318,7 +9250,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
@@ -9416,7 +9347,6 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/filesystem/filesystem.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [

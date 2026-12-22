@@ -11,6 +11,5 @@ protocore_add_module(ports/idemip
     shared/ip
   PRIVATE_DEPS
     server/core/worker
-    server/storage/filesystem
     server/storage/mnt
 )
