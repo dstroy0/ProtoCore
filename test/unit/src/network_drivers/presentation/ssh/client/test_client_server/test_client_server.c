@@ -15,8 +15,10 @@
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/client/client.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
+#include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "network_drivers/session/session.h"
+#include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "server/core/proto_handler/proto_handler.h"
@@ -47,6 +49,10 @@ static int s_to_server;
 
 // The login that the server takes. A case clears it, and the server then refuses the key.
 static embed_bool s_login_ok;
+
+// The user and the bind address of the next start.
+static const char *s_user;
+static const char *s_bind_addr;
 
 // The octet of the client stream, or of the server stream, that the suite inverts one time. A 0 changes nothing.
 static size_t s_damage_client_at;
@@ -98,6 +104,8 @@ void setUp(void)
     SshAuthV.cbs.pubkey_cb = login_check;
     SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
     s_login_ok = EMBED_TRUE;
+    s_user = "device";
+    s_bind_addr = "";
     s_damage_client_at = 0u;
     s_damage_server_at = 0u;
     s_client_octets = 0u;
@@ -169,10 +177,10 @@ static void start(const uint8_t *pin)
 {
     const protocore_ssh_client_cfg cfg = {.ipv4 = HOST_PEER_IP,
                                           .port = RELAY_PORT,
-                                          .user = "device",
+                                          .user = s_user,
                                           .auth_seed = LOGIN_SEED,
                                           .host_pin = pin,
-                                          .bind_addr = "",
+                                          .bind_addr = s_bind_addr,
                                           .bind_port = FORWARD_PORT,
                                           .local_port = 80u};
     tcp_capture_reset();
@@ -326,6 +334,201 @@ static void test_a_closed_connection_ends_the_handshake(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
 
+// Send @p len octets of @p payload from the server to the client, as one packet of the connection of the server.
+static void server_sends(const uint8_t *payload, size_t len)
+{
+    protocore_worker_set_self(0);
+    SshNetworkV.ssh_slot = SERVER_SLOT;
+    SshNetworkV.msg.payload = payload;
+    SshNetworkV.msg.len = len;
+    SshNetwork.write_msg(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, SshNetworkV.i32, "the server did not send the message");
+}
+
+// Bring the client up, or fail the case.
+static void open_the_tunnel(void)
+{
+    start(s_pin);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+}
+
+// RFC 4253 sec 11.1: after SSH_MSG_DISCONNECT, the receiver takes no more data. The client closes and reports it.
+static void test_a_disconnect_message_ends_the_client(void)
+{
+    static const uint8_t BYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, SSH_DISCONNECT_BY_APPLICATION};
+    open_the_tunnel();
+    server_sends(BYE, sizeof(BYE));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
+// RFC 4252 sec 5.4: a banner is text for a person. The client has no screen, and the tunnel stays up.
+static void test_a_banner_changes_nothing(void)
+{
+    static const uint8_t BANNER[11] = {SSH_MSG_USERAUTH_BANNER, 0, 0, 0, 2, 'h', 'i', 0, 0, 0, 0};
+    open_the_tunnel();
+    server_sends(BANNER, sizeof(BANNER));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+}
+
+// RFC 4253 sec 6.4: a packet of the server with a changed octet ends the connection at the client.
+static void test_a_changed_packet_of_the_server_ends_the_client(void)
+{
+    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
+    open_the_tunnel();
+    s_damage_server_at = s_server_octets + 8u;
+    server_sends(IGNORE, sizeof(IGNORE));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
+// RFC 4253 sec 4.2: the protocol version of the server must be 2.0, or 1.99. The client refuses another version.
+static void test_an_old_protocol_version_ends_the_client(void)
+{
+    static const char OLD[] = "SSH-1.5-old\r\n";
+    start(s_pin);
+    TEST_ASSERT_EQUAL_size_t(sizeof(OLD) - 1u, host_peer_send(host_peer_conn_to(RELAY_PORT), OLD, sizeof(OLD) - 1u));
+    SshClient.poll(protocore_ssh_client_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
+// RFC 4253 sec 7.1: a name-list that is longer than its message is not a KEXINIT. The packet has 4 octets of length, 1
+// of padding length, 1 of message number and 16 of cookie. Octet 23 is thus the first of the length of the list.
+static void test_a_malformed_kexinit_ends_the_client(void)
+{
+    start(s_pin);
+    relay_pass();
+    s_damage_server_at = s_server_octets + 23u;
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
+}
+
+// RFC 4253 sec 8: a host key that is longer than its message is not a KEXDH_REPLY. Octet 7 of the packet is the first
+// of the length of the host key.
+static void test_a_malformed_kexdh_reply_ends_the_client(void)
+{
+    start(s_pin);
+    relay_pass();
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_CONNECTING, client_state());
+    s_damage_server_at = s_server_octets + 7u;
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
+}
+
+// A text of 'd' that is longer than each message buffer of the client.
+static char s_long_text[400];
+
+// Start the client with @p user and @p bind_addr, and run it to its end.
+static protocore_ssh_client_state run_with(const char *user, const char *bind_addr)
+{
+    s_user = user;
+    s_bind_addr = bind_addr;
+    start(s_pin);
+    return relay_to_the_end();
+}
+
+// A user name that does not fit the login request ends the client. The request does not go out with a part of the name.
+static void test_a_user_name_past_the_request_ends_the_client(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = sizeof(s_long_text) - 1u);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, run_with(s_long_text, ""));
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].authed);
+}
+
+// A bind address that does not fit the forward request ends the client.
+static void test_a_bind_address_past_the_request_ends_the_client(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = sizeof(s_long_text) - 1u);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, run_with("device", s_long_text));
+}
+
+// A configuration with no bind address asks for each address of the server (RFC 4254 sec 7.1).
+static void test_no_bind_address_binds_each_address(void)
+{
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, run_with("device", NULL));
+}
+
+// RFC 4253 sec 4.1: the port of SSH is 22. A configuration with a port of 0 dials it.
+static void test_a_port_of_zero_dials_port_22(void)
+{
+    const protocore_ssh_client_cfg cfg = {
+        .ipv4 = HOST_PEER_IP, .port = 0u, .user = "device", .auth_seed = LOGIN_SEED, .host_pin = s_pin};
+    SshClient.cfg = &cfg;
+    SshClient.begin(protocore_ssh_client_span());
+    TEST_ASSERT_TRUE_MESSAGE(SshClient.ok, "the client did not start");
+    host_peer_pump();
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_conn_to(22u));
+}
+
+// The client needs one outbound connection. With each one in use, it does not start.
+static void test_no_free_connection_stops_the_start(void)
+{
+    int held[PROTOCORE_CLIENT_CONNS];
+    for (size_t i = 0u; i < PROTOCORE_CLIENT_CONNS; i++)
+    {
+        TcpClientV.dial.ipv4 = HOST_PEER_IP;
+        TcpClientV.dial.port = 9u;
+        TcpClientV.dial.timeout_ms = 1000u;
+        TcpClient.open(protocore_tcp_client_span());
+        held[i] = TcpClientV.i32;
+        TEST_ASSERT_TRUE(held[i] >= 0);
+    }
+    const protocore_ssh_client_cfg cfg = {
+        .ipv4 = HOST_PEER_IP, .port = RELAY_PORT, .user = "device", .auth_seed = LOGIN_SEED, .host_pin = s_pin};
+    SshClient.cfg = &cfg;
+    SshClient.begin(protocore_ssh_client_span());
+    const embed_bool started = SshClient.ok;
+    const protocore_ssh_client_state state = client_state();
+    for (size_t i = 0u; i < PROTOCORE_CLIENT_CONNS; i++)
+    {
+        TcpClientV.cid = held[i];
+        TcpClient.close(protocore_tcp_client_span());
+    }
+    TEST_ASSERT_FALSE(started);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, state);
+}
+
+// The channels of the client that carry a forwarded connection.
+static unsigned forwarded_channels(void)
+{
+    unsigned count = 0u;
+    for (size_t k = 0u; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        count += (ssh_chan[CLIENT_SLOT][k].open && ssh_chan[CLIENT_SLOT][k].type == SSH_CHAN_FORWARDED_TCPIP) ? 1u : 0u;
+    }
+    return count;
+}
+
+// RFC 4254 sec 7.2: the client refuses a forwarded channel for a port that it did not ask for. It opens one for the
+// port of its request. Each open gets one answer.
+static void test_a_forwarded_open_needs_the_port_of_the_request(void)
+{
+    // byte 90, string "forwarded-tcpip", uint32 channel, window and packet, string address, uint32 port, string
+    // originator, uint32 port.
+    uint8_t open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open + 5u, .src = "forwarded-tcpip", .bytes = 15u);
+    open[23] = 1u;    // channel 1
+    open[26] = 0x10u; // a window of 4096
+    open[30] = 0x04u; // a packet of 1024
+    open[39] = 9u;    // port 9, which the client did not ask for
+    open_the_tunnel();
+    const uint32_t before = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    server_sends(open, 48u);
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
+
+    // Explicit casts narrow the two octets of the port.
+    open[38] = (uint8_t)(FORWARD_PORT >> 8);
+    open[39] = (uint8_t)FORWARD_PORT;
+    server_sends(open, 48u);
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    TEST_ASSERT_EQUAL_UINT32(before + 2u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT(1u, forwarded_channels());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -339,5 +542,17 @@ int main(void)
     RUN_TEST(test_a_changed_encrypted_packet_closes_the_connection);
     RUN_TEST(test_a_silent_server_ends_the_handshake);
     RUN_TEST(test_a_closed_connection_ends_the_handshake);
+    RUN_TEST(test_a_disconnect_message_ends_the_client);
+    RUN_TEST(test_a_banner_changes_nothing);
+    RUN_TEST(test_a_changed_packet_of_the_server_ends_the_client);
+    RUN_TEST(test_an_old_protocol_version_ends_the_client);
+    RUN_TEST(test_a_malformed_kexinit_ends_the_client);
+    RUN_TEST(test_a_malformed_kexdh_reply_ends_the_client);
+    RUN_TEST(test_a_user_name_past_the_request_ends_the_client);
+    RUN_TEST(test_a_bind_address_past_the_request_ends_the_client);
+    RUN_TEST(test_no_bind_address_binds_each_address);
+    RUN_TEST(test_a_port_of_zero_dials_port_22);
+    RUN_TEST(test_no_free_connection_stops_the_start);
+    RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
     return UNITY_END();
 }
