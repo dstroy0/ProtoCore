@@ -120,4 +120,14 @@
 #define IDEMIP_ENABLE_DHCP4_FORCERENEW 0
 #endif
 
+/**
+ * @brief RFC 8415 prefix delegation of idemIP for DHCPv6: off.
+ *
+ * The adapter has no downstream interface, thus it asks for an address and for no prefix. The table of delegated
+ * prefixes takes RAM in the block of each interface, and no code reads it.
+ */
+#ifndef IDEMIP_ENABLE_DHCP6_PD
+#define IDEMIP_ENABLE_DHCP6_PD 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
