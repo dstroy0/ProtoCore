@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`a724e31`](https://github.com/dstroy0/ProtoCore/commit/a724e319c663c471d6b55208f579d73af98ae997))
 - update test report + coverage [skip ci] ([`6ed5bf7`](https://github.com/dstroy0/ProtoCore/commit/6ed5bf74e70f9bf54546eac9aa42705713faae38))
 - update test report + coverage [skip ci] ([`63699c8`](https://github.com/dstroy0/ProtoCore/commit/63699c861881ba76431ea3dae632fa7f6b2af56a))
 - update CHANGELOG.md [skip ci] ([`929284d`](https://github.com/dstroy0/ProtoCore/commit/929284dee9a58a2a4c817ec109a7e0a45faaa707))
@@ -47,6 +48,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Merge Dependabot #64: Bump `prettier` from `3.10.1` to `3.10.3` ([`3ee2ec8`](https://github.com/dstroy0/ProtoCore/commit/3ee2ec84f3126e20972adbc943628177ae3af400))
+- Bump `prettier` from `3.10.1` to `3.10.3` ([`724dbc3`](https://github.com/dstroy0/ProtoCore/commit/724dbc31568ac6ef09c8ffa3110f6a36a134e40a))
+- Test each NMEA 0183 decoder, and define the path functions in one file. ([`70dd9c2`](https://github.com/dstroy0/ProtoCore/commit/70dd9c27101397ba1d1ac210a1d911515da8f8bd))
+- Take idemIP ed9beb4, and give slow start the round-trip sample of each ACK. ([`b5c0a65`](https://github.com/dstroy0/ProtoCore/commit/b5c0a6509454eda6cca1d9926a6c27f6ae98437b))
 - Fit three examples in the static RAM of the ESP32. ([`e40cc39`](https://github.com/dstroy0/ProtoCore/commit/e40cc39e32ee90428a9c3bd35b8f003cac3916a9))
 - Take MMgr and idemIP at main, and give CUBIC the flight of its own connection at each ACK and at each retransmission timeout. ([`b5c49ba`](https://github.com/dstroy0/ProtoCore/commit/b5c49baaa54702e6bd9159bae963c30a19bb38fd))
 - Name each PlatformIO dependency with no commit, thus each one pulls from main. ([`352a796`](https://github.com/dstroy0/ProtoCore/commit/352a7961718156ce5cdd8f2ed2b2d93b47bc820d))
@@ -89,6 +94,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e1a9305`](https://github.com/dstroy0/ProtoCore/commit/e1a9305df036e09569abfd5ed0cb5d9aa98a5795))
 - update the ESP32 build footprint table [skip ci] ([`bc3587f`](https://github.com/dstroy0/ProtoCore/commit/bc3587fb71e60f0317348f0c1ec3a409f8d1ad08))
 - update the ESP32 build footprint table [skip ci] ([`a890fa3`](https://github.com/dstroy0/ProtoCore/commit/a890fa304c2ea334dd242e886a12b9ec237d89bd))
 - update the ESP32 build footprint table [skip ci] ([`802cf7f`](https://github.com/dstroy0/ProtoCore/commit/802cf7f94f11fea5c1085252e5777e2c07e89f86))
