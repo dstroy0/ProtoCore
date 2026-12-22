@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`8077e4e`](https://github.com/dstroy0/ProtoCore/commit/8077e4ee3219f8074ef217db871ce576a1293865))
 - update CHANGELOG.md [skip ci] ([`1f19c99`](https://github.com/dstroy0/ProtoCore/commit/1f19c99380ec2beb10977bfebde893d8828565ea))
 - update CHANGELOG.md [skip ci] ([`f39fee4`](https://github.com/dstroy0/ProtoCore/commit/f39fee417b723a3bf661b69ab1d34b4d54ea3d7e))
 - update CHANGELOG.md [skip ci] ([`77a3250`](https://github.com/dstroy0/ProtoCore/commit/77a325038a1de37a78a8bb7bee34d78056001001))
@@ -53,6 +54,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Fix SSH with sntrup761 as the only hybrid, and test the SSH client against the SSH server. ([`de7338f`](https://github.com/dstroy0/ProtoCore/commit/de7338f2371b2465578a2eb74c28bd1afaa2aa52))
+- Take idemIP a8c0131, and keep its NAT64 table at one prefix. ([`ebd6eb1`](https://github.com/dstroy0/ProtoCore/commit/ebd6eb166374071ca68a96b270269b7fef9c4f26))
 - Take idemIP 98d96cf. ([`7b64f89`](https://github.com/dstroy0/ProtoCore/commit/7b64f892016548adbfa24b60d7289dae28e1b853))
 - Find the idemIP headers from its own directory in a PlatformIO build. ([`481737c`](https://github.com/dstroy0/ProtoCore/commit/481737cff2bc0381184a780968dcd71ea6ea976f))
 - Take idemIP 57207c4, and leave the DHCPv6 prefix option off. ([`c7a88e5`](https://github.com/dstroy0/ProtoCore/commit/c7a88e55328ec72c9b678ff9a43d1cc1d4247714))
@@ -107,6 +110,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3834cb9`](https://github.com/dstroy0/ProtoCore/commit/3834cb95a757d7cfb84feb3a19ab5e00ae1d936e))
 - update the ESP32 build footprint table [skip ci] ([`b4f73b4`](https://github.com/dstroy0/ProtoCore/commit/b4f73b45a47d72cfc339a8bd20165c7ab15dfbce))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ef1e3c1`](https://github.com/dstroy0/ProtoCore/commit/ef1e3c1257c8163b8dc52fc3553d5db8ff13e7d1))
 - update the ESP32 build footprint table [skip ci] ([`9a2bc9d`](https://github.com/dstroy0/ProtoCore/commit/9a2bc9d7913b7731be732f5d5cbc324392ac6b49))
