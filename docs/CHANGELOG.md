@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`a340adc`](https://github.com/dstroy0/ProtoCore/commit/a340adcea103c9de4310c6acc285998439d0077f))
 - update CHANGELOG.md [skip ci] ([`8ec38c9`](https://github.com/dstroy0/ProtoCore/commit/8ec38c990c12e2cae65663fd8e2d719e7d2e654a))
 - update CHANGELOG.md [skip ci] ([`a724e31`](https://github.com/dstroy0/ProtoCore/commit/a724e319c663c471d6b55208f579d73af98ae997))
 - update test report + coverage [skip ci] ([`6ed5bf7`](https://github.com/dstroy0/ProtoCore/commit/6ed5bf74e70f9bf54546eac9aa42705713faae38))
@@ -49,6 +50,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP efe961d, and leave the host name option of DHCPv4 off. ([`8910649`](https://github.com/dstroy0/ProtoCore/commit/8910649d945d8d762f0ad454f10bb7ff768d3ef0))
 - Clear the text of a query pair that has no name, and test the limits of the HTTP parser. ([`38d6c4b`](https://github.com/dstroy0/ProtoCore/commit/38d6c4b98d3db14d0332d2b30a3f9d40ee768094))
 - Test each failure of the store in the file system functions. ([`1cd7e99`](https://github.com/dstroy0/ProtoCore/commit/1cd7e99dafb5652fe5b73dd2125c5ed1e9dde671))
 - Merge Dependabot #64: Bump `prettier` from `3.10.1` to `3.10.3` ([`3ee2ec8`](https://github.com/dstroy0/ProtoCore/commit/3ee2ec84f3126e20972adbc943628177ae3af400))
@@ -97,6 +99,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`a84372e`](https://github.com/dstroy0/ProtoCore/commit/a84372eade6d4f99655f0fdfe9c5831a7b6181b6))
+- update the ESP32 build footprint table [skip ci] ([`a4add73`](https://github.com/dstroy0/ProtoCore/commit/a4add73956eebd82ce0015abb34b2068b6285268))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`0015687`](https://github.com/dstroy0/ProtoCore/commit/00156873a2887ce37e50edcbc88806e259688328))
 - update the ESP32 build footprint table [skip ci] ([`e1a9305`](https://github.com/dstroy0/ProtoCore/commit/e1a9305df036e09569abfd5ed0cb5d9aa98a5795))
 - update the ESP32 build footprint table [skip ci] ([`bc3587f`](https://github.com/dstroy0/ProtoCore/commit/bc3587fb71e60f0317348f0c1ec3a409f8d1ad08))
