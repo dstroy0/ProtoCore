@@ -110,4 +110,14 @@
 #define IDEMIP_ENABLE_DHCP4_FQDN 0
 #endif
 
+/**
+ * @brief RFC 3203 DHCPFORCERENEW of idemIP, with the RFC 6704 authentication: off.
+ *
+ * The adapter does not ask a server for the key of this message. The key and its hash state take RAM in the block of
+ * each interface, and no code reads them.
+ */
+#ifndef IDEMIP_ENABLE_DHCP4_FORCERENEW
+#define IDEMIP_ENABLE_DHCP4_FORCERENEW 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
