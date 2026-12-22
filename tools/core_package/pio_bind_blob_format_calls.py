@@ -1,9 +1,13 @@
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
-"""The PlatformIO extra script of the library: binds the format calls of the vendor archives before the link.
+"""The PlatformIO extra script of the library: finds the headers of idemIP, and binds the vendor archives.
 
-library.json names this script in build.extraScript. Thus PlatformIO runs it for each build of the library. It finds
-the vendor archives of the die in the framework-arduinoespressif32-libs package. It finds the binutils of the die in
+library.json names this script in build.extraScript. Thus PlatformIO runs it for each build of the library.
+
+idemIP includes its own headers as "src/...". Thus the directory of idemIP must be an include directory of each library.
+The script adds it. A header that idemIP adds is then in reach with no change here.
+
+The script also binds the format calls of the vendor archives before the link. It finds the vendor archives of the die in the framework-arduinoespressif32-libs package. It finds the binutils of the die in
 its toolchain package. bind_blob_format_calls.bind_package then renames the references. An archive with no reference
 stays as it is. Thus each build after the first changes nothing.
 """
@@ -11,6 +15,8 @@ stays as it is. Thus each build after the first changes nothing.
 import importlib.util
 import inspect
 import os
+
+from SCons.Script import DefaultEnvironment
 
 Import("env")  # noqa: F821 - PlatformIO gives Import to an extra script
 
@@ -34,6 +40,21 @@ def bind_module():
     specification.loader.exec_module(module)
     return module
 
+
+def add_idemip_includes(shared):
+    """Adds each installed idemIP to the include path of @p shared, and of each library that exists already.
+
+    PlatformIO copies the shared environment into a library when it makes that library. Thus a library that it makes
+    after this script takes the path from the copy, and one from before this script takes it here.
+    """
+    found = [os.path.join(os.path.abspath(storage), "idemIP") for storage in shared.GetLibSourceDirs()]
+    found = [path for path in found if os.path.isfile(os.path.join(path, "src", "idemip.h"))]
+    if found:
+        for target in [shared] + [library.env for library in shared.get("__PIO_LIB_BUILDERS") or []]:
+            target.AppendUnique(CPPPATH=found)
+
+
+add_idemip_includes(DefaultEnvironment())
 
 platform = env.PioPlatform()  # noqa: F821
 die = env.BoardConfig().get("build.mcu", "esp32")  # noqa: F821

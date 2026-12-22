@@ -19,6 +19,7 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -140,10 +141,53 @@ class Env(object):
         self.appended.append(values)
 
 
-def run_extra_script(env):
-    with contextlib.redirect_stdout(io.StringIO()) as out:
+class Shared(object):
+    """The shared environment of PlatformIO, with the storage directories and the libraries that it made already."""
+
+    def __init__(self, storages=(), libraries=None):
+        self.storages = storages
+        self.libraries = libraries
+        self.paths = []
+
+    def GetLibSourceDirs(self):
+        return self.storages
+
+    def get(self, name):
+        return self.libraries if name == "__PIO_LIB_BUILDERS" else None
+
+    def AppendUnique(self, CPPPATH):
+        self.paths += [path for path in CPPPATH if path not in self.paths]
+
+
+def run_extra_script(env, shared=None):
+    scons = types.ModuleType("SCons.Script")
+    scons.DefaultEnvironment = lambda: shared or Shared()
+    modules = {"SCons": types.ModuleType("SCons"), "SCons.Script": scons}
+    with mock.patch.dict(sys.modules, modules), contextlib.redirect_stdout(io.StringIO()) as out:
         runpy.run_path(PIO_SCRIPT, init_globals={"Import": lambda name: None, "env": env})
     return out.getvalue()
+
+
+class TheIncludePathOfIdemip(unittest.TestCase):
+    def test_each_library_finds_the_headers(self):
+        storage = package("idemIP/src/idemip.h")
+        made = types.SimpleNamespace(env=Shared())
+        shared = Shared([os.path.join(WORK, "no_such_storage"), storage], [made])
+        run_extra_script(Env({}, "esp32"), shared)
+        want = [os.path.join(os.path.abspath(storage), "idemIP")]
+        self.assertEqual((shared.paths, made.env.paths), (want, want))
+
+    def test_a_build_with_no_library_yet_sets_the_shared_path(self):
+        storage = package("idemIP/src/idemip.h")
+        shared = Shared([storage])
+        run_extra_script(Env({}, "esp32"), shared)
+        self.assertEqual(len(shared.paths), 1)
+
+    def test_a_storage_with_no_idemip_adds_nothing(self):
+        made = types.SimpleNamespace(env=Shared())
+        shared = Shared([package("MMgr/src/a.h")], [made])
+        run_extra_script(Env({}, "esp32"), shared)
+        self.assertEqual((shared.paths, made.env.paths), ([], []))
 
 
 class TheExtraScript(unittest.TestCase):
