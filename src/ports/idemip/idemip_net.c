@@ -2013,16 +2013,19 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
             // RFC 9438 sec 4.2: an ACK is application limited where FlightSize before it, plus one SMSS, does not
             // fill cwnd. SND.UNA moved past the acked octets, and FlightSize before the ACK holds them too.
             to->timer_args.flight = (to->vars.snd_nxt - to->vars.snd_una) + acked;
+            // RFC 6298 sec 2: the ACK that covers the timed segment ends the sample. RFC 9406 sec 4.2 reads the sample
+            // of this ACK in slow start, and 0 is no sample.
+            NetSend *const s = &n->send[tcb];
+            const embed_bool sampled = (embed_bool)(s->rtt_timing && (int32_t)(to->vars.snd_una - to->ctl.rtseq) >= 0);
+            to->timer_args.sample_ms = sampled ? n->now_ms - s->rtt_start_ms : 0u;
             // RFC 5681 sec 3.2 step 6: an ACK of new data ends fast recovery. RFC 5681 sec 3.1: the window then
             // grows by the octets that the ACK covers.
             TcpOut.cc_recover(n->u.tcp_out);
             TcpOut.cc_ack(n->u.tcp_out);
-            // RFC 6298 sec 2: the ACK that covers the timed segment ends the sample. The sample comes before the
-            // timer restart, which clears the backoff that Karn's algorithm reads.
-            NetSend *const s = &n->send[tcb];
-            if (s->rtt_timing && (int32_t)(to->vars.snd_una - to->ctl.rtseq) >= 0)
+            // The sample goes to the RTO before the timer restart, which clears the backoff that Karn's algorithm
+            // reads.
+            if (sampled)
             {
-                to->timer_args.sample_ms = n->now_ms - s->rtt_start_ms;
                 TcpOut.rtt(n->u.tcp_out);
                 s->rtt_timing = EMBED_FALSE;
             }
@@ -2770,7 +2773,7 @@ static embed_bool net6_link_local(const struct IdemipNetStorage *net, uint8_t *o
 static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t *hop);
 
 // RFC 8028 sec 3: true where the router @p router advertised a prefix that holds @p addr.
-static embed_bool net6_advertised(struct IdemipNetStorage *n, const uint8_t *router, const uint8_t *addr)
+static embed_bool net6_advertised(const struct IdemipNetStorage *n, const uint8_t *router, const uint8_t *addr)
 {
     Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
     nd->tick_args.now_ms = n->now_ms;
