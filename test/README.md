@@ -240,7 +240,7 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_http_clock` | `PROTOCORE_ENABLE_HTTP_CLOCK=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/io/http_clock/test_http_clock` | The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it. |
 | `native_http_date` | default | `unit/src/shared/http_date/test_http_date` | IMF-fixdate formatter (shared/http_date). |
 | `native_http_delivery` | `PROTOCORE_ENABLE_HTTP_DELIVERY=1` | `unit/src/services/file_transfer/http_delivery/test_http_delivery` | HTTP delivery optimizations (services/file_transfer/http_delivery). |
-| `native_http_parser` | default | `unit/src/network_drivers/presentation/http/http_parser/test_http_parser` | test_http_parser against the native_stack_l46 stack. |
+| `native_http_parser` | `PROTOCORE_ENABLE_JWT=1` | `unit/src/network_drivers/presentation/http/http_parser/test_http_parser` | test_http_parser against the native_stack_l46 stack. |
 | `native_httpcache` | `PROTOCORE_ENABLE_HTTP_CACHE=1` | `unit/src/network_drivers/presentation/http/httpcache/test_httpcache` | HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache, RFC 9111 + 8246 + 5861). |
 | `native_hw_health` | `PROTOCORE_ENABLE_HW_HEALTH=1` | `unit/src/server/signaling/test_hw_health` | Hardware-health diagnostics (`server/signaling/hw_health`). |
 | `native_iccp` | `PROTOCORE_ENABLE_ICCP=1` | `unit/src/services/energy/iccp/test_iccp` | ICCP / TASE.2 (IEC 60870-6) Data_Value codec (services/energy/iccp): the StateQ (state + quality) and RealQ (scaled INTEGER + quality) indication-point BER structures with optional timestamp. |
@@ -298,7 +298,7 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
 | `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
-| `native_mnt` | `PROTOCORE_ENABLE_MNT=1` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
+| `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
@@ -768,7 +768,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6299 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6308 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -34519,7 +34519,7 @@ A full directory of all **6299 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mnt (37 tests)</b></summary>
+<summary><b>test_mnt (46 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_bound_root_is_a_directory_of_the_store</b></summary>
@@ -34952,6 +34952,100 @@ A full directory of all **6299 test cases**, in **377** test suite directories. 
       * `Assert true (b->exists("/a"))`
       * `Assert true (b->exists(LONG))`
       * `Assert false (b->exists("/abcdefghij"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_fault_of_the_store_fails_the_operation</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (fired ? EMBED_FALSE : EMBED_TRUE, Fs.ok)`
+      * `TEST_ASSERT_GREATER_THAN_UINT32(2u, at); // more than one call failed, and the last run failed none`
+      * `TEST_ASSERT_LESS_THAN_UINT32(64u, at);`
+      * `Assert true (present("/u/d/g"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_whose_open_fails_gives_no_length</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tree_copies_into_the_root</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Fs.ok)`
+      * `Assert true (present("/f"))`
+      * `Assert true (present("/d/g"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_tree_past_the_bounds_is_refused</b> &mdash; <i>The path of the destination has no room for the child</i></summary>
+
+    * **Objective**: The path of the destination has no room for the child
+    * **Assertions**:
+      * `Assert false (Fs.ok)`
+      * `Assert false (tree_copy("/t", "/u"))`
+      * `Assert false (tree_copy("/", "/u"))`
+      * `Assert false (tree_copy("/t", long_path(PROTOCORE_FILESYSTEM_PATH_MAX - 3u)))`
+      * `Assert true (Fs.ok)`
+      * `Assert true (tree_copy(long_path(PROTOCORE_FILESYSTEM_PATH_MAX - 2u), "/u"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_path_entry_refuses_a_bad_path_and_no_store</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Fs.ok)`
+      * `Assert equal int (-1, Fs.i32)`
+      * `TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);`
+      * `Assert true (present("/t/f"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_with_no_root_or_no_text_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert null (Fs.text)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_seek_moves_the_position_of_a_handle</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal int (0, file)`
+      * `Assert true (Fs.ok)`
+      * `Assert equal int (1, Fs.i32)`
+      * `Assert equal char ('t', out[0])`
+      * `Assert false (Fs.ok)`
+      * `Assert false (Fs.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_directory_read_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal int (0, directory)`
+      * `Assert true (Fs.ok)`
+      * `Assert equal string ("g", name)`
+      * `Assert false (Fs.ok)`
+      * `Assert false (Fs.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bind_makes_and_bounds_its_roots</b> &mdash; <i>The store refuses a directory with no parent.</i></summary>
+
+    * **Objective**: The store refuses a directory with no parent.
+    * **Assertions**:
+      * `Assert equal int (0, Fs.i32)`
+      * `Assert equal int (0, Fs.i32)`
+      * `Assert equal int (1, Fs.i32)`
+      * `Assert true (present("/a/b/c"))`
+      * `Assert equal int (-1, Fs.i32)`
+      * `Assert equal int (-1, Fs.i32)`
+      * `Assert equal int (root, Fs.i32)`
+      * `Assert equal int (-1, Fs.i32)`
   </details>
 
 </details>

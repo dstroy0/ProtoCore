@@ -162,8 +162,8 @@ static const protocore_mnt_backend *store(uint8_t *work)
 static size_t walk_push(char *path, size_t len, const char *child)
 {
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
-    // The root already IS the separator. Thus it is the only path that does not get another.
-    embed_bool need_sep = !(len == 1 && path[0] == '/');
+    // Each path is absolute. Thus a path of one octet is the root, which already IS the separator.
+    embed_bool need_sep = len != 1;
     if (len + (need_sep ? 1 : 0) + n + 1 > PROTOCORE_FILESYSTEM_PATH_MAX)
     {
         return 0;
@@ -243,10 +243,12 @@ static void root_directory_make(uint8_t *work, int id)
     // The bind asks the mount directly. A bind with no store is not a failed request, and records nothing in the mask.
     Mnt.active(work);
     const protocore_mnt_backend *b = MntV.backend;
-    if (b == NULL || resolve_into(work, 0, id, "", "") == NULL)
+    if (b == NULL)
     {
         return;
     }
+    // The bind proved that the path of the root fits. Thus this resolve cannot fail.
+    (void)resolve_into(work, 0, id, "", "");
     char *const path = FILESYSTEM_CTX(work)->path[0];
     protocore_mnt_stat st = {0};
     if (b->stat(path, &st) || b->mkdir(path))
@@ -466,17 +468,15 @@ static void fs_remove(uint8_t *work)
     // the write. A Destination that resolves here (a mount with an empty fs_root, target "/") then means "remove all".
     // The copy then fails, and answers 409 over an empty volume.
     const char *rp = FILESYSTEM_CTX(work)->root[root].path;
-    size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rp, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    // The root always carries the separator at its end. A resolved path carries it only where the path is "/".
+    const size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rp, .cap = PROTOCORE_FILESYSTEM_PATH_MAX) - 1u;
     size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
-    if (rlen > 0 && rp[rlen - 1] == '/') // the root always carries the separator; a resolve may not
-    {
-        rlen--;
-    }
-    if (plen > 0 && p[plen - 1] == '/')
+    if (p[plen - 1] == '/')
     {
         plen--;
     }
-    if (plen == rlen && EMBED_CALL(memor.cmp, MemoriaCfg, .src = p, .other = rp, .bytes = plen) == 0)
+    // Each resolved path starts with its root. Thus a path of the same length is the root.
+    if (plen == rlen)
     {
         FILESYSTEM_CTX(work)->status |= PROTOCORE_FS_BAD_ROOT;
         Fs.ok = EMBED_FALSE;
@@ -504,11 +504,6 @@ static void fs_remove(uint8_t *work)
     size_t len =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->walk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(p)}, .nvals = 1);
-    if (len == 0)
-    {
-        Fs.ok = EMBED_FALSE;
-        return;
-    }
 
     int lvl = 0;
     for (;;)
@@ -520,9 +515,9 @@ static void fs_remove(uint8_t *work)
             return;
         }
         // The code reads the name of the entry directly onto the end of the path, one byte after the separator. Thus a
-        // matched child is already a full path, and an empty directory costs no assembly.
-        embed_bool sep = !(len == 1 && FILESYSTEM_CTX(work)->walk[0] == '/');
-        size_t at = len + (sep ? 1 : 0);
+        // matched child is already a full path, and an empty directory costs no assembly. The walk never starts at "/",
+        // because the test above refuses each root.
+        const size_t at = len + 1u;
         protocore_mnt_stat cst;
         embed_bool got = (at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX) &&
                          b->readdir(d, &cst, FILESYSTEM_CTX(work)->walk + at, PROTOCORE_FILESYSTEM_PATH_MAX - at);
@@ -545,10 +540,7 @@ static void fs_remove(uint8_t *work)
             lvl--;
             continue;
         }
-        if (sep)
-        {
-            FILESYSTEM_CTX(work)->walk[len] = '/'; // commit the separator before the written name
-        }
+        FILESYSTEM_CTX(work)->walk[len] = '/'; // commit the separator before the written name
 
         if (!cst.is_dir)
         {
@@ -658,11 +650,6 @@ static void fs_copy(uint8_t *work)
     size_t dlen =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->dwalk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(dp)}, .nvals = 1);
-    if (slen == 0 || dlen == 0)
-    {
-        Fs.ok = EMBED_FALSE;
-        return;
-    }
     if (!b->mkdir(FILESYSTEM_CTX(work)->dwalk))
     {
         Fs.ok = EMBED_FALSE;
@@ -685,7 +672,9 @@ static void fs_copy(uint8_t *work)
         }
         // The code reads the name onto the end of the source path. The destination takes the same name through
         // walk_push, after the code knows that the entry exists.
-        embed_bool sep = !(slen == 1 && FILESYSTEM_CTX(work)->walk[0] == '/');
+        //
+        // A path of one octet is the root, and the root is the separator.
+        const embed_bool sep = slen != 1;
         size_t at = slen + (sep ? 1 : 0);
         protocore_mnt_stat cst;
         // Read past the entries that the walk already did, and stop at the next one. A path with no room reads nothing.

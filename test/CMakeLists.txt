@@ -4724,6 +4724,7 @@ protocore_env(native_http_parser
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_MULTIPART=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_JWT=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -6255,6 +6256,7 @@ protocore_env(native_mnt
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
   DEFINES
     "PROTOCORE_ENABLE_MNT=1"
+    "PROTOCORE_MNT_RAM_FILES=16"
   LIBS
     pc_idemip
   INCLUDES

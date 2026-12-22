@@ -3041,7 +3041,12 @@
       "tests": [
         "unit/src/network_drivers/presentation/http/http_parser/test_http_parser"
       ],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
+      "extra_scripts": [
+        "pre:test/gen_test_runners.py"
+      ],
+      "flags": [
+        "-DPROTOCORE_ENABLE_JWT=1"
+      ]
     },
     "native_httpcache": {
       "desc": "HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache, RFC 9111 + 8246 + 5861). The suite covers the\nstructured directive builder + first-class origin presets (immutable asset / shared / no-store /\nrevalidatable), the tolerant directive parser (case-insensitive, quoted deltas, unknown ignored),\nand the RFC 9111 freshness-lifetime precedence. Pure host tests incl. a build->parse round-trip.",
@@ -3755,7 +3760,8 @@
     "native_mnt": {
       "desc": "Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend,\nhost-tested through that backend (the Arduino FS backend is board-layer and HW-verified).\nFiles, directories, stat, and the readdir cursor. Pure, no heap.",
       "flags": [
-        "-DPROTOCORE_ENABLE_MNT=1"
+        "-DPROTOCORE_ENABLE_MNT=1",
+        "-DPROTOCORE_MNT_RAM_FILES=16"
       ],
       "src": [
         "+<server/storage/mnt/mnt.c>",
