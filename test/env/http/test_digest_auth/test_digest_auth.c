@@ -9,6 +9,7 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
 #include "server/clock/clock.h"
+#include "server/security/auth_lockout/auth_lockout.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -118,6 +119,7 @@ static void compute_response(const char *user, const char *realm, const char *pa
 void setUp()
 {
     protocore_server_reset();
+    AuthLockout.reset(protocore_auth_lockout_span()); // each case starts with no failed attempt
     g_called = EMBED_FALSE;
     for (int i = 0; i < MAX_CONNS; i++)
     {

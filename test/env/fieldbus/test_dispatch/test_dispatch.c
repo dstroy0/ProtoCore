@@ -338,6 +338,50 @@ void test_streaming_body_upload_not_reaped_past_deadline()
 }
 #endif
 
+// A method that does not fit leaves the Allow list as it was, and the list always ends in a NUL.
+void test_an_allow_list_with_no_room_keeps_its_text(void)
+{
+    char list[8] = "";
+    HttpV.allow.buf = list;
+    HttpV.allow.cap = 4u;
+    HttpV.method_args.token = "DELETE";
+    Http.allow_append(protocore_http_span());
+    TEST_ASSERT_EQUAL_STRING("", list);
+
+    HttpV.allow.cap = sizeof(list);
+    HttpV.method_args.token = "GET";
+    Http.allow_append(protocore_http_span());
+    TEST_ASSERT_EQUAL_STRING("GET", list);
+    HttpV.method_args.token = "POST";
+    Http.allow_append(protocore_http_span());
+    TEST_ASSERT_EQUAL_STRING("GET", list);
+}
+
+static void ws_message(uint8_t ws_id)
+{
+    (void)ws_id;
+}
+
+// RFC 6455 sec 4.2.2 step 4: a service that is not available gets an HTTP error, and the handshake stops.
+void test_a_websocket_route_with_no_handler_set_is_not_found(void)
+{
+    set_millis(1); // the connections of setUp have no activity yet, and a later time makes them idle
+    WsV.route.on_connect = NULL;
+    WsV.route.on_message = ws_message;
+    WsV.route.on_close = NULL;
+    for (uint32_t i = 0u; i < MAX_ROUTES; i++)
+    {
+        Ws.route_add(protocore_ws_span());
+        TEST_ASSERT_NOT_EQUAL_UINT8(PROTOCORE_WS_NONE, WsV.u8);
+    }
+    on_ws("/ws", NULL, ws_message, NULL); // the table of handler sets has no room for this one
+    feed_and_handle(0, "GET /ws HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                       "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = "404 Not Found",
+                                    .other_cap = MMGR_CARCER_MAX));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -360,5 +404,7 @@ int main()
     RUN_TEST(test_completed_slow_request_not_reaped);
     RUN_TEST(test_streaming_body_upload_not_reaped_past_deadline);
 #endif
+    RUN_TEST(test_an_allow_list_with_no_room_keeps_its_text);
+    RUN_TEST(test_a_websocket_route_with_no_handler_set_is_not_found);
     return UNITY_END();
 }

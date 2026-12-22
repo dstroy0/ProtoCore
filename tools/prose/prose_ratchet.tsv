@@ -1251,7 +1251,7 @@ test/unit/src/server/signaling/test_signaling/test_signaling.c	28
 test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	23
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
-test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	17
+test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	9
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	22
 test/unit/src/services/energy/goose/test_goose/test_goose.c	14
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
