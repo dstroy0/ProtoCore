@@ -1429,3 +1429,443 @@ void test_a_directory_rename_past_the_name_bound_changes_nothing()
     TEST_ASSERT_TRUE(b->exists(LONG));
     TEST_ASSERT_FALSE(b->exists("/abcdefghij"));
 }
+
+// ---------------------------------------------------------------------------
+// A store that fails
+// ---------------------------------------------------------------------------
+
+// The RAM store, with one call that fails: the call number s_fault_at, counted from 1. 0 fails none.
+static const protocore_mnt_backend *s_ram;
+static uint32_t s_fault_at;
+static uint32_t s_calls;
+
+static embed_bool faults(void)
+{
+    s_calls++;
+    return (embed_bool)(s_calls == s_fault_at);
+}
+
+static int faulty_open(const char *path, int mode)
+{
+    return faults() ? -1 : s_ram->open(path, mode);
+}
+
+static int faulty_write(int handle, const void *buf, size_t n)
+{
+    return faults() ? -1 : s_ram->write(handle, buf, n);
+}
+
+static embed_bool faulty_remove(const char *path)
+{
+    return faults() ? EMBED_FALSE : s_ram->remove(path);
+}
+
+// "/" always exists. A store can answer a make of it with success, and this one does.
+static embed_bool faulty_mkdir(const char *path)
+{
+    return faults() ? EMBED_FALSE : (embed_bool)(path[1] == '\0' || s_ram->mkdir(path));
+}
+
+static embed_bool faulty_rmdir(const char *path)
+{
+    return faults() ? EMBED_FALSE : s_ram->rmdir(path);
+}
+
+static embed_bool faulty_stat(const char *path, protocore_mnt_stat *out)
+{
+    return faults() ? EMBED_FALSE : s_ram->stat(path, out);
+}
+
+static int faulty_opendir(const char *path)
+{
+    return faults() ? -1 : s_ram->opendir(path);
+}
+
+static protocore_mnt_backend s_faulty;
+
+// Mounts the store that fails at its call @p at, from now on.
+static void mount_faulty(uint32_t at)
+{
+    s_ram = MntRam.backend(mnt_work);
+    s_faulty = *s_ram;
+    s_faulty.open = faulty_open;
+    s_faulty.write = faulty_write;
+    s_faulty.remove = faulty_remove;
+    s_faulty.mkdir = faulty_mkdir;
+    s_faulty.rmdir = faulty_rmdir;
+    s_faulty.stat = faulty_stat;
+    s_faulty.opendir = faulty_opendir;
+    s_fault_at = at;
+    s_calls = 0u;
+    MntV.args.backend = &s_faulty;
+    Mnt.mount(mnt_work);
+}
+
+static void mount_ram(void)
+{
+    MntV.args.backend = MntRam.backend(mnt_work);
+    Mnt.mount(mnt_work);
+}
+
+static void name_path(const char *path)
+{
+    Fs.path = (FsPathArgs){.root = s_root, .dir = path, .name = ""};
+}
+
+static embed_bool present(const char *path)
+{
+    name_path(path);
+    Fs.exists(protocore_filesystem_span());
+    return Fs.ok;
+}
+
+static void put_file(const char *path)
+{
+    name_path(path);
+    Fs.io.wbuf = path;
+    Fs.io.n = 2u;
+    Fs.write_file(protocore_filesystem_span());
+    TEST_ASSERT_TRUE_MESSAGE(Fs.ok, path);
+}
+
+static void put_dir(const char *path)
+{
+    name_path(path);
+    Fs.mkdir(protocore_filesystem_span());
+    TEST_ASSERT_TRUE_MESSAGE(Fs.ok, path);
+}
+
+// A directory "/t" with one file, and one directory that holds a file.
+static void make_tree(void)
+{
+    mount_ram();
+    MntRam.format(mnt_work);
+    put_dir("/t");
+    put_file("/t/f");
+    put_dir("/t/d");
+    put_file("/t/d/g");
+}
+
+// Each call of the store can fail. A tree remove, a tree copy and a whole write then report a failure, for each call.
+void test_each_fault_of_the_store_fails_the_operation(void)
+{
+    for (uint32_t operation = 0u; operation < 3u; operation++)
+    {
+        embed_bool fired = EMBED_TRUE;
+        uint32_t at = 0u;
+        while (fired && at < 64u)
+        {
+            at++;
+            make_tree();
+            mount_faulty(at);
+            name_path("/t");
+            if (operation == 0u)
+            {
+                Fs.remove(protocore_filesystem_span());
+            }
+            else if (operation == 1u)
+            {
+                Fs.dest.dir = "/u";
+                Fs.dest.name = "";
+                Fs.copy(protocore_filesystem_span());
+            }
+            else
+            {
+                name_path("/w");
+                Fs.io.wbuf = "abcd";
+                Fs.io.n = 4u;
+                Fs.write_file(protocore_filesystem_span());
+            }
+            fired = (embed_bool)(s_calls >= at);
+            TEST_ASSERT_EQUAL_INT(fired ? EMBED_FALSE : EMBED_TRUE, Fs.ok);
+        }
+        TEST_ASSERT_GREATER_THAN_UINT32(2u, at); // more than one call failed, and the last run failed none
+        TEST_ASSERT_LESS_THAN_UINT32(64u, at);
+        mount_ram();
+        if (operation == 1u)
+        {
+            TEST_ASSERT_TRUE(present("/u/d/g"));
+        }
+    }
+}
+
+// A file whose open fails after its size gives no length.
+void test_a_read_whose_open_fails_gives_no_length(void)
+{
+    make_tree();
+    mount_faulty(1u);
+    char out[8];
+    name_path("/t/f");
+    Fs.io.buf = out;
+    Fs.io.n = sizeof(out);
+    Fs.read_file(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);
+    mount_ram();
+}
+
+// The destination of a copy can be the root of the store. Its path is one octet, and each child of it takes no
+// second separator.
+void test_a_tree_copies_into_the_root(void)
+{
+    make_tree();
+    mount_faulty(0u);
+    name_path("/t");
+    Fs.dest.dir = "/";
+    Fs.dest.name = "";
+    Fs.copy(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    mount_ram();
+    TEST_ASSERT_TRUE(present("/f"));
+    TEST_ASSERT_TRUE(present("/d/g"));
+}
+
+// ---------------------------------------------------------------------------
+// A store with no end
+// ---------------------------------------------------------------------------
+
+// Each path is a directory, and each directory holds one directory with the name s_child.
+static const char *s_child;
+
+static embed_bool endless_true(const char *path)
+{
+    (void)path;
+    return EMBED_TRUE;
+}
+
+static embed_bool endless_stat(const char *path, protocore_mnt_stat *out)
+{
+    (void)path;
+    *out = (protocore_mnt_stat){.is_dir = EMBED_TRUE};
+    return EMBED_TRUE;
+}
+
+static int endless_opendir(const char *path)
+{
+    (void)path;
+    return 0;
+}
+
+static embed_bool endless_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+{
+    (void)handle;
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_child, .cap = MMGR_CARCER_MAX);
+    if (len + 1u > name_cap)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_child, .bytes = len + 1u);
+    *out = (protocore_mnt_stat){.is_dir = EMBED_TRUE};
+    return EMBED_TRUE;
+}
+
+static void endless_close(int handle)
+{
+    (void)handle;
+}
+
+static const protocore_mnt_backend ENDLESS = {.close = endless_close,
+                                              .mkdir = endless_true,
+                                              .rmdir = endless_true,
+                                              .stat = endless_stat,
+                                              .opendir = endless_opendir,
+                                              .readdir = endless_readdir};
+
+// A path of @p len octets: a separator, then one name.
+static const char *long_path(size_t len)
+{
+    static char path[PROTOCORE_FILESYSTEM_PATH_MAX + 8];
+    TEST_ASSERT_LESS_THAN_size_t(sizeof(path), len);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = 'a', .bytes = len);
+    path[0] = '/';
+    path[len] = '\0';
+    return path;
+}
+
+static embed_bool tree_copy(const char *from, const char *to)
+{
+    name_path(from);
+    Fs.dest.dir = to;
+    Fs.dest.name = "";
+    Fs.copy(protocore_filesystem_span());
+    return Fs.ok;
+}
+
+// A walk stops at PROTOCORE_FS_MAX_DEPTH levels, and at the end of the path buffer.
+void test_a_tree_past_the_bounds_is_refused(void)
+{
+    MntV.args.backend = &ENDLESS;
+    Mnt.mount(mnt_work);
+    s_child = "c";
+    name_path("/t");
+    Fs.remove(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    TEST_ASSERT_FALSE(tree_copy("/t", "/u"));
+    TEST_ASSERT_FALSE(tree_copy("/", "/u")); // the source is the root, and its child takes no second separator
+
+    // The path of the destination has no room for the child
+    s_child = "child";
+    TEST_ASSERT_FALSE(tree_copy("/t", long_path(PROTOCORE_FILESYSTEM_PATH_MAX - 3u)));
+
+    // The path of the directory has no room for any child. Thus the walk reads none.
+    name_path(long_path(PROTOCORE_FILESYSTEM_PATH_MAX - 2u));
+    Fs.remove(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    TEST_ASSERT_TRUE(tree_copy(long_path(PROTOCORE_FILESYSTEM_PATH_MAX - 2u), "/u"));
+    mount_ram();
+}
+
+// ---------------------------------------------------------------------------
+// The guards of each entry
+// ---------------------------------------------------------------------------
+
+// Each entry that takes a path refuses a traversal with a store, and a good path with no store.
+void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
+{
+    void (*const ENTRY[])(uint8_t *) = {Fs.open, Fs.size,  Fs.exists, Fs.stat,    Fs.remove,    Fs.rename,
+                                        Fs.copy, Fs.mkdir, Fs.rmdir,  Fs.opendir, Fs.read_file, Fs.write_file};
+    make_tree();
+    for (size_t i = 0u; i < sizeof(ENTRY) / sizeof(ENTRY[0]); i++)
+    {
+        for (uint32_t bad = 0u; bad < 3u; bad++)
+        {
+            protocore_mnt_stat st;
+            char out[8];
+            name_path(bad == 0u ? "/../t" : "/t/f");
+            Fs.dest.dir = (bad == 1u) ? "/../u" : "/u";
+            Fs.dest.name = "";
+            Fs.io.stat = &st;
+            Fs.io.buf = out;
+            Fs.io.wbuf = out;
+            Fs.io.n = 0u;
+            Fs.io.mode = PROTOCORE_MNT_READ;
+            if (bad == 1u && ENTRY[i] != Fs.rename && ENTRY[i] != Fs.copy)
+            {
+                continue; // only these two read the destination
+            }
+            MntV.args.backend = (bad == 2u) ? NULL : MntRam.backend(mnt_work);
+            Mnt.mount(mnt_work);
+            Fs.ok = EMBED_FALSE;
+            Fs.i32 = -1;
+            Fs.len = -1;
+            ENTRY[i](protocore_filesystem_span());
+            TEST_ASSERT_FALSE(Fs.ok);
+            TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
+            TEST_ASSERT_EQUAL_INT32(-1, (int32_t)Fs.len);
+        }
+    }
+    mount_ram();
+    TEST_ASSERT_TRUE(present("/t/f"));
+}
+
+void test_a_path_with_no_root_or_no_text_is_refused(void)
+{
+    static const FsPathArgs BAD[] = {{.root = -1, .dir = "/t", .name = ""},
+                                     {.root = PROTOCORE_FS_MAX_ROOTS, .dir = "/t", .name = ""},
+                                     {.root = 0, .dir = NULL, .name = ""},
+                                     {.root = 0, .dir = "/t", .name = NULL}};
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        Fs.path = BAD[i];
+        Fs.text = "";
+        Fs.resolve(protocore_filesystem_span());
+        TEST_ASSERT_NULL(Fs.text);
+    }
+}
+
+void test_seek_moves_the_position_of_a_handle(void)
+{
+    make_tree();
+    name_path("/t/f");
+    Fs.io.mode = PROTOCORE_MNT_READ;
+    Fs.open(protocore_filesystem_span());
+    const int file = Fs.i32;
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, file);
+    char out[2] = {0};
+    Fs.io.handle = file;
+    Fs.io.off = 1u;
+    Fs.seek(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    Fs.io.buf = out;
+    Fs.io.n = 1u;
+    Fs.read(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(1, Fs.i32);
+    TEST_ASSERT_EQUAL_CHAR('t', out[0]);
+    Fs.io.off = PROTOCORE_MNT_RAM_FILE_SIZE + 1u; // past the end of each file of the store
+    Fs.seek(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    MntV.args.backend = NULL;
+    Mnt.mount(mnt_work);
+    Fs.seek(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    mount_ram();
+    Fs.io.handle = file;
+    Fs.close(protocore_filesystem_span());
+}
+
+void test_a_directory_read_ends(void)
+{
+    make_tree();
+    name_path("/t/d");
+    Fs.opendir(protocore_filesystem_span());
+    const int directory = Fs.i32;
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, directory);
+    protocore_mnt_stat st;
+    char name[PROTOCORE_FILESYSTEM_PATH_MAX];
+    Fs.io.handle = directory;
+    Fs.io.stat = &st;
+    Fs.io.name_out = name;
+    Fs.io.name_cap = sizeof(name);
+    Fs.readdir(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    TEST_ASSERT_EQUAL_STRING("g", name);
+    Fs.readdir(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    MntV.args.backend = NULL;
+    Mnt.mount(mnt_work);
+    Fs.readdir(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    mount_ram();
+    Fs.close(protocore_filesystem_span());
+}
+
+// The bind of a root, in a borrow with no root yet.
+void test_a_bind_makes_and_bounds_its_roots(void)
+{
+    static _Alignas(16) uint8_t work[PROTOCORE_FILESYSTEM_BORROW];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .val = 0, .bytes = sizeof(work));
+    make_tree();
+    Fs.mount = NULL;
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(0, Fs.i32);
+    Fs.mount = "";
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(0, Fs.i32); // each of the two is "/"
+
+    // The store refuses a directory with no parent. Thus the bind makes each directory above the root first.
+    Fs.mount = "a/b/c";
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(1, Fs.i32);
+    TEST_ASSERT_TRUE(present("/a/b/c"));
+
+    Fs.mount = "a/name/longer/than/the/bound";
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
+    Fs.mount = long_path(PROTOCORE_FILESYSTEM_PATH_MAX + 1u);
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
+
+    // A bind with no store still takes a root
+    MntV.args.backend = NULL;
+    Mnt.mount(mnt_work);
+    for (int root = 2; root < PROTOCORE_FS_MAX_ROOTS; root++)
+    {
+        static const char *const NAME[] = {"/r2/", "/r3", "/r4", "/r5"};
+        Fs.mount = NAME[root - 2];
+        Fs.begin(work);
+        TEST_ASSERT_EQUAL_INT(root, Fs.i32);
+    }
+    Fs.mount = "/one/more";
+    Fs.begin(work);
+    TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
+    mount_ram();
+}
