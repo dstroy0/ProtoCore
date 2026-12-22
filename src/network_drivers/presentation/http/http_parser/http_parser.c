@@ -206,6 +206,10 @@ static void parse_query_params(HttpReq *req)
             }
         }
 
+        // A pair with no name does not count, and the next pair takes its entry. Thus each pair ends its two texts, and
+        // no octet of the pair before it stays in them.
+        qp->key[key_idx] = '\0';
+        qp->val[val_idx] = '\0';
         if (key_idx > 0)
         {
             req->query_count++;
@@ -702,8 +706,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
                                    .cap = MAX_VAL_LEN); // a matchable cookie-name span cannot exceed a header value
 
     size_t at = 0;
-    size_t g = 0;
-    while (g < clen && at < clen) // each pair consumes at least its ';'. Thus clen bounds the trips
+    while (at < clen) // each pair consumes at least its ';'. Thus clen bounds the trips
     {
         const char *semi = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + at, .cap = clen - at, .other = ";",
                                       .other_cap = sizeof(";"), .ci = EMBED_FALSE);
@@ -744,7 +747,6 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
             return EMBED_TRUE;
         }
         at = stop + 1u;
-        ++g;
     }
     return EMBED_FALSE;
 }
@@ -842,8 +844,7 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
 static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
 {
     size_t at = i + 1u;
-    size_t g = 0;
-    while (g < n && at < n)
+    while (at < n) // each trip moves past one quoted-pair
     {
         const char *dq = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = "\"",
                                     .other_cap = sizeof("\""), .ci = EMBED_FALSE);
@@ -860,7 +861,6 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
             return (size_t)(dq - s) + 1u;
         }
         at = (size_t)(bs - s) + 2u;
-        ++g;
     }
     return n;
 }
@@ -870,8 +870,7 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
 static size_t fwd_split(const char *s, size_t n, const char *stop)
 {
     size_t at = 0;
-    size_t g = 0;
-    while (g < n && at < n)
+    while (at < n) // each trip moves past one `quoted-string`
     {
         const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = stop,
                                      .other_cap = 2u, .ci = EMBED_FALSE);
@@ -888,7 +887,6 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
             return (size_t)(hit - s);
         }
         at = fwd_skip_quoted(s, n, (size_t)(dq - s));
-        ++g;
     }
     return n;
 }
@@ -900,8 +898,7 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
 static const char *fwd_param(const char *el, size_t n, const char *name, size_t nlen, size_t *vlen)
 {
     size_t at = 0;
-    size_t g = 0;
-    while (g < n && at < n)
+    while (at < n) // each trip moves past one ';'
     {
         const size_t stop = at + fwd_split(el + at, n - at, ";");
         const size_t eq = at + fwd_split(el + at, stop - at, "=");
@@ -913,7 +910,6 @@ static const char *fwd_param(const char *el, size_t n, const char *name, size_t 
             return el + eq + 1u;
         }
         at = stop + 1u;
-        ++g;
     }
     return NULL;
 }
@@ -1064,13 +1060,8 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
             }
             ve = i;
         }
-        // The code never gets to body[i] != '&' here. If the first scan above stopped because body[i]=='&' (no '='
-        // before it), that is already the '&' that we check for. If it stopped on '=', the own scan of the '=' block
-        // stops early only on '&', because it has no '=' check. Thus it also can only leave body[i]=='&' when i<len.
-        //
-        // The other stop condition for both scans is i==len, and the i<len test itself excludes it. Thus when i < len
-        // still holds at this point, body[i] can only be '&'.
-        if (i < len && body[i] == '&')
+        // Each scan above stops at a '&' or at the end. Thus an index inside the body is at a '&'.
+        if (i < len)
         {
             i++;
         }
