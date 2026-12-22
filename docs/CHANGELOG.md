@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`3cc3902`](https://github.com/dstroy0/ProtoCore/commit/3cc390294cb43661958b9b08ab88fc029b4e671b))
 - update CHANGELOG.md [skip ci] ([`8077e4e`](https://github.com/dstroy0/ProtoCore/commit/8077e4ee3219f8074ef217db871ce576a1293865))
 - update CHANGELOG.md [skip ci] ([`1f19c99`](https://github.com/dstroy0/ProtoCore/commit/1f19c99380ec2beb10977bfebde893d8828565ea))
 - update CHANGELOG.md [skip ci] ([`f39fee4`](https://github.com/dstroy0/ProtoCore/commit/f39fee417b723a3bf661b69ab1d34b4d54ea3d7e))
@@ -54,6 +55,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP e672199, and keep its Router Advertisement table at one item. ([`76a9549`](https://github.com/dstroy0/ProtoCore/commit/76a954924b44602ffd16db2834d096ffa48d949b))
+- Test how the SSH client ends on a bad server, a bad packet and a bad configuration. ([`3cec191`](https://github.com/dstroy0/ProtoCore/commit/3cec191dd3e5335a8ec4b7d7c027075ca81df95d))
 - Fix SSH with sntrup761 as the only hybrid, and test the SSH client against the SSH server. ([`de7338f`](https://github.com/dstroy0/ProtoCore/commit/de7338f2371b2465578a2eb74c28bd1afaa2aa52))
 - Take idemIP a8c0131, and keep its NAT64 table at one prefix. ([`ebd6eb1`](https://github.com/dstroy0/ProtoCore/commit/ebd6eb166374071ca68a96b270269b7fef9c4f26))
 - Take idemIP 98d96cf. ([`7b64f89`](https://github.com/dstroy0/ProtoCore/commit/7b64f892016548adbfa24b60d7289dae28e1b853))
@@ -110,6 +113,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`c027432`](https://github.com/dstroy0/ProtoCore/commit/c0274328b94649508f2fddea42179f15dfb2bf04))
 - update the ESP32 build footprint table [skip ci] ([`3834cb9`](https://github.com/dstroy0/ProtoCore/commit/3834cb95a757d7cfb84feb3a19ab5e00ae1d936e))
 - update the ESP32 build footprint table [skip ci] ([`b4f73b4`](https://github.com/dstroy0/ProtoCore/commit/b4f73b45a47d72cfc339a8bd20165c7ab15dfbce))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ef1e3c1`](https://github.com/dstroy0/ProtoCore/commit/ef1e3c1257c8163b8dc52fc3553d5db8ff13e7d1))
