@@ -1536,9 +1536,12 @@ size_t host_peer_send(int conn, const void *data, size_t len)
     size_t sent = 0u;
     while (sent < len && c->used)
     {
+        // RFC 9293 sec 3.8.6.2.1: the usable window is SND.UNA + SND.WND - SND.NXT.
+        const uint32_t in_flight = c->snd_nxt - c->snd_una;
+        const size_t usable = c->stack_wnd > in_flight ? (size_t)(c->stack_wnd - in_flight) : 0u;
         size_t take = len - sent;
         take = take < 1400u ? take : 1400u;
-        take = take < c->stack_wnd ? take : c->stack_wnd;
+        take = take < usable ? take : usable;
         if (take == 0u)
         {
             break;
