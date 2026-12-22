@@ -38,6 +38,7 @@ set(PROTOCORE_MMGR_SOURCES
 set(PROTOCORE_IDEMIP_SOURCES
   "common.c"
   "checksum.c"
+  "md5.c"
   "sha256.c"
   "ms.c"
   "clock.c"
