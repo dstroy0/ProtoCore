@@ -90,4 +90,14 @@
 #define IDEMIP_ENABLE_TCP_RACK 0
 #endif
 
+/**
+ * @brief RFC 7413 TCP Fast Open of idemIP: off.
+ *
+ * The adapter opens no connection with Fast Open and accepts none. Thus no connection reads the cookie cache, and the
+ * cache takes static RAM.
+ */
+#ifndef IDEMIP_ENABLE_TCP_FASTOPEN
+#define IDEMIP_ENABLE_TCP_FASTOPEN 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
