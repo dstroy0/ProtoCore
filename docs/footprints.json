@@ -3,7 +3,7 @@
     "example": "L4-Transport/AcceptThrottle",
     "flags": "-DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1",
     "board": "esp32dev",
-    "flash_bytes": 908880,
+    "flash_bytes": 909880,
     "flash_capacity": 1310720,
     "ram_bytes": 73580,
     "ram_capacity": 327680
@@ -84,7 +84,7 @@
     "example": "L6-Presentation/Cbor",
     "flags": "-DPROTOCORE_ENABLE_CBOR=1",
     "board": "esp32dev",
-    "flash_bytes": 912324,
+    "flash_bytes": 913328,
     "flash_capacity": 1310720,
     "ram_bytes": 73660,
     "ram_capacity": 327680
@@ -314,7 +314,7 @@
     "example": "L7-Application/AdsClient",
     "flags": "-DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_ADS=1",
     "board": "esp32dev",
-    "flash_bytes": 893724,
+    "flash_bytes": 894736,
     "flash_capacity": 1310720,
     "ram_bytes": 85020,
     "ram_capacity": 327680
@@ -562,7 +562,7 @@
     "example": "L5-Session/IKEv2",
     "flags": "-DPROTOCORE_ENABLE_IKEV2=1",
     "board": "esp32dev",
-    "flash_bytes": 875700,
+    "flash_bytes": 876744,
     "flash_capacity": 1310720,
     "ram_bytes": 55540,
     "ram_capacity": 327680
@@ -580,7 +580,7 @@
     "example": "Foundation/IPv6",
     "flags": "-DPROTOCORE_ENABLE_IPV6=1",
     "board": "esp32dev",
-    "flash_bytes": 911468,
+    "flash_bytes": 912484,
     "flash_capacity": 1310720,
     "ram_bytes": 73636,
     "ram_capacity": 327680
@@ -598,7 +598,7 @@
     "example": "L6-Presentation/Json",
     "flags": "-DPROTOCORE_ENABLE_JSON=1",
     "board": "esp32dev",
-    "flash_bytes": 913576,
+    "flash_bytes": 914588,
     "flash_capacity": 1310720,
     "ram_bytes": 73796,
     "ram_capacity": 327680
@@ -1036,7 +1036,7 @@
     "example": "Drivers/Rtc",
     "flags": "-DPROTOCORE_ENABLE_RTC=1 -DPROTOCORE_ENABLE_TIME_SOURCE=1 -DPROTOCORE_ENABLE_NTP=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 895020,
+    "flash_bytes": 896016,
     "flash_capacity": 1310720,
     "ram_bytes": 64844,
     "ram_capacity": 327680
@@ -1232,7 +1232,7 @@
     "example": "L5-Session/Telnet",
     "flags": "-DPROTOCORE_ENABLE_TELNET=1",
     "board": "esp32dev",
-    "flash_bytes": 912392,
+    "flash_bytes": 913400,
     "flash_capacity": 1310720,
     "ram_bytes": 75700,
     "ram_capacity": 327680
@@ -1392,7 +1392,7 @@
     "example": "Foundation/Advanced",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 915932,
+    "flash_bytes": 916924,
     "flash_capacity": 1310720,
     "ram_bytes": 73708,
     "ram_capacity": 327680
@@ -1410,7 +1410,7 @@
     "example": "L7-Application/CORS",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 909188,
+    "flash_bytes": 910184,
     "flash_capacity": 1310720,
     "ram_bytes": 73580,
     "ram_capacity": 327680
@@ -1428,7 +1428,7 @@
     "example": "Foundation/Expert",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 911244,
+    "flash_bytes": 912256,
     "flash_capacity": 1310720,
     "ram_bytes": 73604,
     "ram_capacity": 327680
@@ -1516,7 +1516,7 @@
     "example": "Foundation/Sysadmin",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 922760,
+    "flash_bytes": 923776,
     "flash_capacity": 1310720,
     "ram_bytes": 73588,
     "ram_capacity": 327680
