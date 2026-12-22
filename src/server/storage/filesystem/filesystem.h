@@ -36,16 +36,6 @@
 
 EMBED_BEGIN_DECLS
 
-// The root, the dir, and the name. A whole path is these three pieces. Thus it is ONE build. A caller that joined
-// dir+name itself would frame the same bytes twice, into two buffers, for the same result. A mount root ends with '/',
-// and a dir that carries a name ends with '/'. Thus both separators are already in the strings, and the spec needs no
-// literal between the fields.
-static const mmgr_field FILESYSTEM_JOIN[] = {MMGR_STR, MMGR_STR, MMGR_STR, MMGR_END};
-
-// The mount root, as a copy. Thus this file owns the '/' at its end, and does not assume it (refer to
-// protocore_fs_begin).
-static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
-
 /**
  * @brief Roots that can be bound at once (see protocore_fs_begin).
  *
@@ -100,33 +90,7 @@ static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
  * @return bytes written, or 0 on overflow. The engine already knows the length. Thus it gives the
  *         length back, and the caller does not scan for it again. */
 
-// C only, with protocore_fs_resolve below: the join's values are an array compound literal, which C++
-// has no form of, and no C++ file calls either.
-#ifndef __cplusplus
-EMBED_INLINE size_t protocore_fs_join(const char *root, const char *dir, const char *name, char *out, size_t cap)
-{
-    if (dir[0] == '/')
-    {
-        dir++; // the root carries the separator; a second one would be "//"
-    }
-    return EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = cap, .spec = FILESYSTEM_JOIN,
-                      .vals = (const mmgr_fval[]){MMGR_VSTR(root), MMGR_VSTR(dir), MMGR_VSTR(name)}, .nvals = 3);
-}
-
-/** @brief True if @p s contains a `..` traversal.
- *
- * ".." is two bytes at one offset, not a pattern to search for: compare the pair and advance. */
-EMBED_INLINE embed_bool protocore_fs_has_dotdot(const char *s)
-{
-    for (const char *p = s; p[0] != '\0' && p[1] != '\0'; p++)
-    {
-        if (p[0] == '.' && p[1] == '.')
-        {
-            return EMBED_TRUE;
-        }
-    }
-    return EMBED_FALSE;
-}
+size_t protocore_fs_join(const char *root, const char *dir, const char *name, char *out, size_t cap);
 
 /**
  * @brief Resolve a mount @p root + a request @p dir + a leaf @p name to an on-disk path in @p out. Refuse any `..`
@@ -139,25 +103,7 @@ EMBED_INLINE embed_bool protocore_fs_has_dotdot(const char *s)
  * @return 0 on success, -1 on a traversal attempt (`..` present), -2 if the joined path would
  *         overflow @p out.
  */
-EMBED_INLINE int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap)
-{
-    // The call checks both pieces from the request; the root is ours.
-    if (protocore_fs_has_dotdot(dir) || protocore_fs_has_dotdot(name))
-    {
-        return -1; // path traversal - refuse before any access to the filesystem
-    }
-    size_t fpl = protocore_fs_join(root, dir, name, out, cap);
-    if (fpl == 0)
-    {
-        return -2;
-    }
-    if (fpl > 1 && out[fpl - 1] == '/')
-    {
-        out[fpl - 1] = '\0';
-    }
-    return 0;
-}
-#endif
+int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap);
 
 // --- status ---------------------------------------------------------------------------------
 //

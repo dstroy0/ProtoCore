@@ -500,3 +500,257 @@ void test_hemisphere_letters_set_the_sign(void)
     deg_close(48.1173000, g.lat_deg);
     deg_close(-11.5166667, g.lon_deg);
 }
+
+// The sentence that make_sentence() builds. The fields of a parsed sentence point into it.
+static char s_sentence[256];
+
+// The parsed sentence of @p body.
+static Nmea0183 make_sentence(const char *body)
+{
+    Nmea0183 m;
+    TEST_ASSERT_GREATER_THAN_size_t(0u, protocore_nmea0183_build(s_sentence, sizeof(s_sentence), body));
+    TEST_ASSERT_TRUE_MESSAGE(parse(s_sentence, &m), body);
+    return m;
+}
+
+// Each decoder refuses a null sentence, a null result, and a sentence of its type with a field too few.
+#define REFUSES(parse_, type_, short_)                                                                                 \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        type_ result;                                                                                                  \
+        const Nmea0183 sentence = make_sentence(short_);                                                               \
+        TEST_ASSERT_FALSE(parse_(NULL, &result));                                                                      \
+        TEST_ASSERT_FALSE(parse_(&sentence, NULL));                                                                    \
+        TEST_ASSERT_FALSE(parse_(&sentence, &result));                                                                 \
+    } while (0)
+
+void test_each_decoder_refuses_a_null_and_a_short_sentence(void)
+{
+    REFUSES(protocore_nmea0183_parse_gga, protocore_nmea_gga, "GPGGA,,,,,,,,");
+    REFUSES(protocore_nmea0183_parse_rmc, protocore_nmea_rmc, "GPRMC,,,,,,,,");
+    REFUSES(protocore_nmea0183_parse_gsv, protocore_nmea_gsv, "GPGSV,,");
+    REFUSES(protocore_nmea0183_parse_zda, protocore_nmea_zda, "GPZDA,,,");
+    REFUSES(protocore_nmea0183_parse_vtg, protocore_nmea_vtg, "GPVTG,,,,,,,");
+    REFUSES(protocore_nmea0183_parse_gsa, protocore_nmea_gsa, "GPGSA,,,,,,,,,,,,,,,,");
+    REFUSES(protocore_nmea0183_parse_mwv, protocore_nmea_mwv, "WIMWV,,,,");
+    REFUSES(protocore_nmea0183_parse_dpt, protocore_nmea_dpt, "INDPT,");
+    REFUSES(protocore_nmea0183_parse_hdg, protocore_nmea_hdg, "HCHDG,,,,");
+    REFUSES(protocore_nmea0183_parse_gll, protocore_nmea_gll, "GPGLL,,,,,");
+    REFUSES(protocore_nmea0183_parse_vhw, protocore_nmea_vhw, "VWVHW,,,,,,");
+    REFUSES(protocore_nmea0183_parse_vlw, protocore_nmea_vlw, "VWVLW,,");
+}
+
+// A receiver with no fix sends its fields empty. Each value then stays at zero.
+void test_empty_fields_decode_as_zero(void)
+{
+    Nmea0183 m = make_sentence("GPGGA,,,,,,,,,");
+    protocore_nmea_gga gga;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
+    TEST_ASSERT_EQUAL_UINT8(0u, gga.hour);
+    TEST_ASSERT_EQUAL_UINT8(0u, gga.fix_quality);
+    TEST_ASSERT_EQUAL_UINT8(0u, gga.num_sats);
+    deg_close(0.0, gga.lat_deg);
+
+    m = make_sentence("GPRMC,,,,,,,,,");
+    protocore_nmea_rmc rmc;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
+    TEST_ASSERT_FALSE(rmc.valid);
+    TEST_ASSERT_EQUAL_UINT8(0u, rmc.day);
+    deg_close(0.0, rmc.lon_deg);
+
+    m = make_sentence("GPGSV,,,,,,,");
+    protocore_nmea_gsv gsv;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gsv(&m, &gsv));
+    TEST_ASSERT_EQUAL_UINT8(0u, gsv.total_msgs);
+    TEST_ASSERT_EQUAL_UINT8(1u, gsv.sat_count);
+    TEST_ASSERT_EQUAL_UINT8(0u, gsv.sats[0].prn);
+    TEST_ASSERT_FALSE(gsv.sats[0].snr_valid);
+
+    m = make_sentence("GPZDA,,,,");
+    protocore_nmea_zda zda;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_zda(&m, &zda));
+    TEST_ASSERT_EQUAL_UINT16(0u, zda.year);
+    TEST_ASSERT_EQUAL_INT8(0, zda.zone_hours);
+
+    m = make_sentence("GPGSA,,,,,,,,,,,,,,,,,");
+    protocore_nmea_gsa gsa;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gsa(&m, &gsa));
+    TEST_ASSERT_EQUAL_CHAR('\0', gsa.mode);
+    TEST_ASSERT_EQUAL_UINT8(0u, gsa.fix_type);
+    TEST_ASSERT_EQUAL_UINT8(0u, gsa.sat_count);
+
+    m = make_sentence("WIMWV,,,,,");
+    protocore_nmea_mwv mwv;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_mwv(&m, &mwv));
+    TEST_ASSERT_EQUAL_CHAR('\0', mwv.reference);
+    TEST_ASSERT_EQUAL_CHAR('\0', mwv.speed_units);
+    TEST_ASSERT_FALSE(mwv.valid);
+
+    m = make_sentence("HCHDG,,,,,");
+    protocore_nmea_hdg hdg;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_hdg(&m, &hdg));
+    f_close(0.0f, hdg.deviation_deg);
+    f_close(0.0f, hdg.variation_deg);
+
+    m = make_sentence("GPGLL,,,,,,");
+    protocore_nmea_gll gll;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &gll));
+    TEST_ASSERT_FALSE(gll.valid);
+    TEST_ASSERT_EQUAL_CHAR('\0', gll.mode);
+}
+
+// A coordinate with no hemisphere letter has no sign. Thus the decoder leaves it at zero.
+void test_a_coordinate_with_no_hemisphere_stays_at_zero(void)
+{
+    Nmea0183 m = make_sentence("GPGGA,,4404.0,,12118.0,,,,,");
+    protocore_nmea_gga gga;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gga(&m, &gga));
+    deg_close(0.0, gga.lat_deg);
+    deg_close(0.0, gga.lon_deg);
+
+    m = make_sentence("GPRMC,,V,4404.0,,12118.0,,,,");
+    protocore_nmea_rmc rmc;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
+    TEST_ASSERT_FALSE(rmc.valid);
+    deg_close(0.0, rmc.lat_deg);
+    deg_close(0.0, rmc.lon_deg);
+
+    m = make_sentence("GPGLL,4404.0,,12118.0,,,V,");
+    protocore_nmea_gll gll;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &gll));
+    TEST_ASSERT_FALSE(gll.valid);
+    TEST_ASSERT_EQUAL_CHAR('\0', gll.mode);
+    deg_close(0.0, gll.lat_deg);
+    deg_close(0.0, gll.lon_deg);
+}
+
+// The decoders take a letter in either case.
+void test_lower_case_letters_decode_as_upper_case(void)
+{
+    Nmea0183 m = make_sentence("GPRMC,010203,a,4430.0,s,12130.0,w,,,040506");
+    protocore_nmea_rmc rmc;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_rmc(&m, &rmc));
+    TEST_ASSERT_TRUE(rmc.valid);
+    deg_close(-44.5, rmc.lat_deg);
+    deg_close(-121.5, rmc.lon_deg);
+    TEST_ASSERT_EQUAL_UINT8(4u, rmc.day);
+    TEST_ASSERT_EQUAL_UINT8(5u, rmc.month);
+    TEST_ASSERT_EQUAL_UINT8(6u, rmc.year);
+
+    m = make_sentence("GPGLL,4430.0,s,12130.0,w,010203,a");
+    protocore_nmea_gll gll;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gll(&m, &gll));
+    TEST_ASSERT_TRUE(gll.valid);
+    deg_close(-44.5, gll.lat_deg);
+
+    m = make_sentence("WIMWV,1.0,T,2.0,N,a");
+    protocore_nmea_mwv mwv;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_mwv(&m, &mwv));
+    TEST_ASSERT_TRUE(mwv.valid);
+    m = make_sentence("WIMWV,1.0,T,2.0,N,V");
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_mwv(&m, &mwv));
+    TEST_ASSERT_FALSE(mwv.valid);
+}
+
+// HDG gives the sign of the deviation and of the variation in the next field. West is negative, and no letter is East.
+void test_heading_corrections_take_their_sign(void)
+{
+    static const struct
+    {
+        const char *body;
+        float deviation;
+        float variation;
+    } CASE[] = {
+        {"HCHDG,10.0,2.0,W,3.0,W", -2.0f, -3.0f},
+        {"HCHDG,10.0,2.0,w,3.0,w", -2.0f, -3.0f},
+        {"HCHDG,10.0,2.0,E,3.0,E", 2.0f, 3.0f},
+        {"HCHDG,10.0,2.0,,3.0,", 2.0f, 3.0f},
+    };
+    for (size_t i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    {
+        const Nmea0183 m = make_sentence(CASE[i].body);
+        protocore_nmea_hdg hdg;
+        TEST_ASSERT_TRUE(protocore_nmea0183_parse_hdg(&m, &hdg));
+        f_close(CASE[i].deviation, hdg.deviation_deg);
+        f_close(CASE[i].variation, hdg.variation_deg);
+    }
+}
+
+// NMEA 2.3 added the mode field. An older receiver sends none, and a newer one can leave it empty.
+void test_the_mode_field_is_optional(void)
+{
+    protocore_nmea_vtg vtg;
+    Nmea0183 m = make_sentence("GPVTG,1.0,T,,M,2.0,N,3.0,K");
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_vtg(&m, &vtg));
+    TEST_ASSERT_EQUAL_CHAR('\0', vtg.mode);
+    m = make_sentence("GPVTG,1.0,T,,M,2.0,N,3.0,K,");
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_vtg(&m, &vtg));
+    TEST_ASSERT_EQUAL_CHAR('\0', vtg.mode);
+    protocore_nmea_dpt dpt;
+    TEST_ASSERT_FALSE(protocore_nmea0183_parse_dpt(&m, &dpt));
+}
+
+// The field table holds PROTOCORE_NMEA0183_MAX_FIELDS fields, and a GSV result holds 4 satellites. The rest goes.
+void test_a_sentence_with_too_many_fields_keeps_the_first(void)
+{
+    const Nmea0183 m = make_sentence("GPGSV,1,1,06,01,1,1,1,02,1,1,1,03,1,1,1,04,1,1,1,05,1,1,1,06,1,1,1");
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NMEA0183_MAX_FIELDS, m.field_count);
+    protocore_nmea_gsv gsv;
+    TEST_ASSERT_TRUE(protocore_nmea0183_parse_gsv(&m, &gsv));
+    TEST_ASSERT_EQUAL_UINT8(4u, gsv.sat_count);
+    TEST_ASSERT_EQUAL_UINT8(4u, gsv.sats[3].prn);
+}
+
+// The address can be shorter than a talker and a type.
+void test_a_short_address_gives_a_short_talker_and_type(void)
+{
+    static const struct
+    {
+        const char *body;
+        const char *talker;
+        const char *type;
+    } CASE[] = {{",1", "", ""}, {"G,1", "G", ""}, {"GP,1", "GP", ""}, {"GPG,1", "GP", "G"}};
+    for (size_t i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    {
+        const Nmea0183 m = make_sentence(CASE[i].body);
+        TEST_ASSERT_EQUAL_STRING(CASE[i].talker, m.talker);
+        TEST_ASSERT_EQUAL_STRING(CASE[i].type, m.type);
+    }
+}
+
+// The two digits after the '*' are hexadecimal in either case. Each other character refuses the sentence.
+void test_the_checksum_digits_are_hexadecimal(void)
+{
+    static const char LOWER[] = "$GPZDA,160012.71,11,03,2004,-1,00*7d";
+    Nmea0183 m;
+    TEST_ASSERT_TRUE(parse(LOWER, &m));
+    static const char *const BAD[] = {"$INDPT,2.3,0.0*!6", "$INDPT,2.3,0.0*4!", "$INDPT,2.3,0.0*:6",
+                                      "$INDPT,2.3,0.0*4G", "$INDPT,2.3,0.0*4g", "$INDPT,2.3,0.0*~6"};
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &m), BAD[i]);
+    }
+}
+
+void test_a_field_that_is_no_number_is_refused(void)
+{
+    const Nmea0183 m = make_sentence("INDPT,x,1.5");
+    float real = 7.0f;
+    long whole = 7;
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(&m, 1, &real));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, 1, &whole));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, m.field_count, &whole));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(NULL, 2, &real));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_float(&m, 2, NULL));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_int(NULL, 2, &whole));
+    TEST_ASSERT_FALSE(protocore_nmea0183_field_int(&m, 2, NULL));
+    f_close(7.0f, real);
+    TEST_ASSERT_EQUAL_INT32(7, (int32_t)whole);
+}
+
+void test_build_refuses_a_null(void)
+{
+    char out[32];
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(NULL, sizeof(out), "INDPT,1.0,0.0"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(out, sizeof(out), NULL));
+}

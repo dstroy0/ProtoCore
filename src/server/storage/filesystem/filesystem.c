@@ -16,6 +16,54 @@
                                        // strncmp (root-name match), memcpy
 #include "server/storage/mnt/mnt.h"    // Mnt.active: the filesystem every call works through
 
+// The root, the dir, and the name. A whole path is these three pieces. Thus it is ONE build. A caller that joined
+// dir+name itself would frame the same bytes twice, into two buffers, for the same result. A mount root ends with '/',
+// and a dir that carries a name ends with '/'. Thus both separators are already in the strings, and the spec needs no
+// literal between the fields.
+static const mmgr_field FILESYSTEM_JOIN[] = {MMGR_STR, MMGR_STR, MMGR_STR, MMGR_END};
+
+// The mount root, as a copy. Thus this file owns the '/' at its end, and does not assume it (refer to
+// protocore_fs_begin).
+static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
+
+size_t protocore_fs_join(const char *root, const char *dir, const char *name, char *out, size_t cap)
+{
+    if (dir[0] == '/')
+    {
+        dir++; // the root carries the separator; a second one would be "//"
+    }
+    return EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = cap, .spec = FILESYSTEM_JOIN,
+                      .vals = (const mmgr_fval[]){MMGR_VSTR(root), MMGR_VSTR(dir), MMGR_VSTR(name)}, .nvals = 3);
+}
+
+// True if @p s holds a `..` traversal in its first @p cap octets. The join refuses a longer piece.
+static embed_bool fs_has_dotdot(const char *s, size_t cap)
+{
+    // The search reads each octet of its cap. Thus the cap is the length of the text, and not the room of the output.
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s, .cap = len, .other = "..", .other_cap = sizeof(".."),
+                      .ci = EMBED_FALSE);
+}
+
+int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap)
+{
+    // The call checks both pieces from the request; the root is ours.
+    if (fs_has_dotdot(dir, cap) || fs_has_dotdot(name, cap))
+    {
+        return -1; // path traversal - refuse before any access to the filesystem
+    }
+    size_t fpl = protocore_fs_join(root, dir, name, out, cap);
+    if (fpl == 0)
+    {
+        return -2;
+    }
+    if (fpl > 1 && out[fpl - 1] == '/')
+    {
+        out[fpl - 1] = '\0';
+    }
+    return 0;
+}
+
 // One bound root. The prefix is a copy, and not the pointer of the caller. It always ends with '/'. Thus the join
 // concatenates `root` and `dir`, and adds no separator.
 typedef struct
