@@ -885,6 +885,7 @@ src/
 │   │   │   │   ├── iid.c
 │   │   │   │   ├── nat64.c
 │   │   │   │   ├── nd6.c
+│   │   │   │   ├── ra.c
 │   │   │   │   ├── rdnss.c
 │   │   │   │   └── slaac.c
 │   │   │   ├── netif/
@@ -2144,6 +2145,7 @@ src/
 │   │   ├── iid.h
 │   │   ├── nat64.h
 │   │   ├── nd6.h
+│   │   ├── ra.h
 │   │   ├── rdnss.h
 │   │   └── slaac.h
 │   ├── netif/

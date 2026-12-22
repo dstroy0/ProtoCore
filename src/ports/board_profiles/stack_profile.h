@@ -141,4 +141,15 @@
 #define IDEMIP_NAT64_PREFIXES 1u
 #endif
 
+/**
+ * @brief The items that idemIP keeps for the Router Advertisements of each interface (RFC 4861 sec 6.2): 1.
+ *
+ * The adapter is a host. It does not start the router, and no advertisement goes out. IDEMIP_ENABLE_ND6_ROUTER must
+ * stay at 1. The Arduino build and the PlatformIO build compile each source of idemIP, and ra.c does not compile with
+ * 0. Thus the table keeps its smallest size.
+ */
+#ifndef IDEMIP_RA_ITEMS
+#define IDEMIP_RA_ITEMS 1u
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
