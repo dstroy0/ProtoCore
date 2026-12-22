@@ -768,7 +768,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6308 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6316 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -25780,7 +25780,7 @@ A full directory of all **6308 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_parser (17 tests)</b></summary>
+<summary><b>test_http_parser (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_2_1_message_grammar</b> &mdash; <i>The message requires the empty line.</i></summary>
@@ -25981,6 +25981,18 @@ A full directory of all **6308 test cases**, in **377** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_query_pair_with_no_name_leaves_no_value</b> &mdash; <i>The first "=" splits the pair, and each later one is a part of the value</i></summary>
+
+    * **Objective**: The first "=" splits the pair, and each later one is a part of the value
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (1u, (unsigned)r->query_count)`
+      * `Assert equal string ("b", HttpParser.get_query(protocore_http_parser_span(), r, "a"))`
+      * `Assert equal string ("", HttpParser.get_query(protocore_http_parser_span(), r, "flag"))`
+      * `Assert equal string ("b=c", HttpParser.get_query(protocore_http_parser_span(), r, "a"))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rfc6265_cookie_extraction</b> &mdash; <i>Absent, and case-mismatched, both report false and leave an empty string.</i></summary>
 
     * **Objective**: Absent, and case-mismatched, both report false and leave an empty string.
@@ -26057,6 +26069,84 @@ A full directory of all **6308 test cases**, in **377** test suite directories. 
       * `Assert false (http_parser_ok7)`
       * `Assert null (http_parser_text)`
       * `Assert null (http_parser_text2)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_past_its_bound_is_cut</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (QUERY_KEY_LEN - 1u, (unsigned)strlen(r->query_params[0].key))`
+      * `Assert equal string ("v", r->query_params[0].val)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (QUERY_VAL_LEN - 1u, (unsigned)strlen(r->query_params[0].val))`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (MAX_QUERY_LEN - 1u, (unsigned)r->query_idx)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (MAX_KEY_LEN - 1u, (unsigned)strlen(r->headers[0].key))`
+      * `Assert equal string ("v", r->headers[0].val)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_octet_outside_the_grammar_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (PARSE_ERROR, feed(BAD[i])->parse_state, BAD[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_body_past_its_buffer_is_cut</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_BODY, r->parse_state)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint ((unsigned)BODY_BUF_SIZE, (unsigned)r->body_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_authorization_value_is_captured</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal string ("Bearer a.b", r->authorization)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal string ("", r->authorization)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (PROTOCORE_AUTH_HDR_CAP - 1u, (unsigned)strlen(r->authorization))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_form_of_a_cookie_pair</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (ROW[i][1] != NULL, found, ROW[i][0])`
+      * `Assert equal string message (ROW[i][1] != NULL ? ROW[i][1] : "", out, ROW[i][0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_form_of_a_forwarded_address</b> &mdash; <i>RFC 7239 sec 4: a value is a token or a `quoted-string`, and a quoted-pair does not end it</i></summary>
+
+    * **Objective**: RFC 7239 sec 4: a value is a token or a `quoted-string`, and a quoted-pair does not end it
+    * **Assertions**:
+      * `Assert equal int message (PARSE_EXPECT_LF, r->parse_state, ROW[i].line)`
+      * `Assert equal int message (ROW[i].address != NULL, found, ROW[i].line)`
+      * `Assert equal int message (ROW[i].https, https, ROW[i].line)`
+      * `Assert equal string message (ROW[i].address, ip, ROW[i].line)`
+      * `Assert equal int message (ROW[i].address != NULL, found, ROW[i].line)`
+      * `Assert false (HttpParser.forwarded_client(protocore_http_parser_span(), r, ip, 4u, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_lookup_helpers_refuse_a_null_request</b></summary>
+
+    * **Assertions**:
+      * `Assert false (HttpParser.get_cookie(work, NULL, "a", out, sizeof(out)))`
+      * `Assert false (HttpParser.get_form(work, NULL, "a", out, sizeof(out)))`
+      * `Assert false (HttpParser.forwarded_client(work, NULL, out, sizeof(out), NULL))`
+      * `Assert null (HttpParser.get_param(work, NULL, "a"))`
+      * `Assert false (HttpParser.get_cookie(work, r, "", out, sizeof(out)))`
+      * `Assert false (HttpParser.get_form(work, r, NULL, out, sizeof(out)))`
+      * `Assert false (HttpParser.get_form(work, r, "a", out, sizeof(out)))`
   </details>
 
 </details>
