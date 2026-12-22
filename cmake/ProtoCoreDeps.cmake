@@ -86,6 +86,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "nd/iid.c"
   "nd/nat64.c"
   "nd/nd6.c"
+  "nd/ra.c"
   "nd/rdnss.c"
   "nd/slaac.c"
   "pmtu/pmtu6.c"
