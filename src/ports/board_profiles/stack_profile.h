@@ -100,4 +100,14 @@
 #define IDEMIP_ENABLE_TCP_FASTOPEN 0
 #endif
 
+/**
+ * @brief RFC 4702 Client FQDN option of idemIP for DHCPv4: off.
+ *
+ * The adapter has no host name to send. The option adds the longest name of a reply to the block of each interface,
+ * thus it takes RAM that no code reads.
+ */
+#ifndef IDEMIP_ENABLE_DHCP4_FQDN
+#define IDEMIP_ENABLE_DHCP4_FQDN 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
