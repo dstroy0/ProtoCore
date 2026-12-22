@@ -768,7 +768,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6288 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6299 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -37993,7 +37993,7 @@ A full directory of all **6288 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_nmea0183 (17 tests)</b></summary>
+<summary><b>test_nmea0183 (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_sentence_checksums</b></summary>
@@ -38252,6 +38252,139 @@ A full directory of all **6288 test cases**, in **377** test suite directories. 
       * `TEST_ASSERT_GREATER_THAN_UINT32(`
       * `TEST_ASSERT_TRUE(protocore_nmea0183_parse(`
       * `Assert true (protocore_nmea0183_parse_gga(&m, &g))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_decoder_refuses_a_null_and_a_short_sentence</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_empty_fields_decode_as_zero</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gga.hour);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gga.fix_quality);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gga.num_sats);`
+      * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
+      * `Assert false (rmc.valid)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, rmc.day);`
+      * `Assert true (protocore_nmea0183_parse_gsv(&m, &gsv))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gsv.total_msgs);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, gsv.sat_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gsv.sats[0].prn);`
+      * `Assert false (gsv.sats[0].snr_valid)`
+      * `Assert true (protocore_nmea0183_parse_zda(&m, &zda))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, zda.year);`
+      * `TEST_ASSERT_EQUAL_INT8(0, zda.zone_hours);`
+      * `Assert true (protocore_nmea0183_parse_gsa(&m, &gsa))`
+      * `Assert equal char ('\0', gsa.mode)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gsa.fix_type);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, gsa.sat_count);`
+      * `Assert true (protocore_nmea0183_parse_mwv(&m, &mwv))`
+      * `Assert equal char ('\0', mwv.reference)`
+      * `Assert equal char ('\0', mwv.speed_units)`
+      * `Assert false (mwv.valid)`
+      * `Assert true (protocore_nmea0183_parse_hdg(&m, &hdg))`
+      * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
+      * `Assert false (gll.valid)`
+      * `Assert equal char ('\0', gll.mode)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_coordinate_with_no_hemisphere_stays_at_zero</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_gga(&m, &gga))`
+      * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
+      * `Assert false (rmc.valid)`
+      * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
+      * `Assert false (gll.valid)`
+      * `Assert equal char ('\0', gll.mode)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_lower_case_letters_decode_as_upper_case</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_rmc(&m, &rmc))`
+      * `Assert true (rmc.valid)`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, rmc.day);`
+      * `TEST_ASSERT_EQUAL_UINT8(5u, rmc.month);`
+      * `TEST_ASSERT_EQUAL_UINT8(6u, rmc.year);`
+      * `Assert true (protocore_nmea0183_parse_gll(&m, &gll))`
+      * `Assert true (gll.valid)`
+      * `Assert true (protocore_nmea0183_parse_mwv(&m, &mwv))`
+      * `Assert true (mwv.valid)`
+      * `Assert true (protocore_nmea0183_parse_mwv(&m, &mwv))`
+      * `Assert false (mwv.valid)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_heading_corrections_take_their_sign</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_hdg(&m, &hdg))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_mode_field_is_optional</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_nmea0183_parse_vtg(&m, &vtg))`
+      * `Assert equal char ('\0', vtg.mode)`
+      * `Assert true (protocore_nmea0183_parse_vtg(&m, &vtg))`
+      * `Assert equal char ('\0', vtg.mode)`
+      * `Assert false (protocore_nmea0183_parse_dpt(&m, &dpt))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sentence_with_too_many_fields_keeps_the_first</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NMEA0183_MAX_FIELDS, m.field_count);`
+      * `Assert true (protocore_nmea0183_parse_gsv(&m, &gsv))`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, gsv.sat_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, gsv.sats[3].prn);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_address_gives_a_short_talker_and_type</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (CASE[i].talker, m.talker)`
+      * `Assert equal string (CASE[i].type, m.type)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_checksum_digits_are_hexadecimal</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse(LOWER, &m))`
+      * `Assert false message (parse(BAD[i], &m), BAD[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_field_that_is_no_number_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_nmea0183_field_float(&m, 1, &real))`
+      * `Assert false (protocore_nmea0183_field_int(&m, 1, &whole))`
+      * `Assert false (protocore_nmea0183_field_int(&m, m.field_count, &whole))`
+      * `Assert false (protocore_nmea0183_field_float(NULL, 2, &real))`
+      * `Assert false (protocore_nmea0183_field_float(&m, 2, NULL))`
+      * `Assert false (protocore_nmea0183_field_int(NULL, 2, &whole))`
+      * `Assert false (protocore_nmea0183_field_int(&m, 2, NULL))`
+      * `TEST_ASSERT_EQUAL_INT32(7, (int32_t)whole);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_build_refuses_a_null</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(NULL, sizeof(out), "INDPT,1.0,0.0"));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(out, sizeof(out), NULL));`
   </details>
 
 </details>
