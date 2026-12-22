@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1f19c99`](https://github.com/dstroy0/ProtoCore/commit/1f19c99380ec2beb10977bfebde893d8828565ea))
 - update CHANGELOG.md [skip ci] ([`f39fee4`](https://github.com/dstroy0/ProtoCore/commit/f39fee417b723a3bf661b69ab1d34b4d54ea3d7e))
 - update CHANGELOG.md [skip ci] ([`77a3250`](https://github.com/dstroy0/ProtoCore/commit/77a325038a1de37a78a8bb7bee34d78056001001))
 - update CHANGELOG.md [skip ci] ([`a340adc`](https://github.com/dstroy0/ProtoCore/commit/a340adcea103c9de4310c6acc285998439d0077f))
@@ -52,6 +53,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP 98d96cf. ([`7b64f89`](https://github.com/dstroy0/ProtoCore/commit/7b64f892016548adbfa24b60d7289dae28e1b853))
 - Find the idemIP headers from its own directory in a PlatformIO build. ([`481737c`](https://github.com/dstroy0/ProtoCore/commit/481737cff2bc0381184a780968dcd71ea6ea976f))
 - Take idemIP 57207c4, and leave the DHCPv6 prefix option off. ([`c7a88e5`](https://github.com/dstroy0/ProtoCore/commit/c7a88e55328ec72c9b678ff9a43d1cc1d4247714))
 - Take idemIP 4638ad5, and leave the early renewal of DHCPv4 off. ([`96ad34d`](https://github.com/dstroy0/ProtoCore/commit/96ad34d921e46aad84d15b313e736beb68dc6072))
@@ -105,6 +107,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`b4f73b4`](https://github.com/dstroy0/ProtoCore/commit/b4f73b45a47d72cfc339a8bd20165c7ab15dfbce))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ef1e3c1`](https://github.com/dstroy0/ProtoCore/commit/ef1e3c1257c8163b8dc52fc3553d5db8ff13e7d1))
 - update the ESP32 build footprint table [skip ci] ([`9a2bc9d`](https://github.com/dstroy0/ProtoCore/commit/9a2bc9d7913b7731be732f5d5cbc324392ac6b49))
 - update the ESP32 build footprint table [skip ci] ([`bfbf34f`](https://github.com/dstroy0/ProtoCore/commit/bfbf34f7e1ace12000d494f843a4422b77264468))
