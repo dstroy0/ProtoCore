@@ -1127,6 +1127,7 @@ static void protocore_ssh_client_begin(const uint8_t *work)
         return;
     }
     SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_CONNECTING;
+    Clock.millis(Clock.internal);
     SSH_CLIENT_CTX(protocore_ssh_client_span())->deadline_ms = Clock.ms + 15000;
     SshClient.ok = EMBED_TRUE;
     return;
@@ -1152,6 +1153,8 @@ static void protocore_ssh_client_poll(const uint8_t *work)
         cli_fail("relay closed the connection");
         return;
     }
+    // The caller can poll in a loop of its own, with no dispatch pass in it. Thus this poll takes the reading.
+    Clock.millis(Clock.internal);
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state == PROTOCORE_SSH_CLIENT_CONNECTING &&
         (int32_t)(Clock.ms - SSH_CLIENT_CTX(protocore_ssh_client_span())->deadline_ms) > 0)
     {

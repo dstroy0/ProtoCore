@@ -82,6 +82,15 @@ static const char KEX_MLKEM768[] = "mlkem768x25519-sha256"; // PQ/T hybrid (ML-K
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
 static const char KEX_SNTRUP761[] = "sntrup761x25519-sha512@openssh.com"; // PQ/T hybrid (NTRU Prime + X25519)
 #endif
+// The bytes of the largest S_REPLY of the build: the ciphertext of the hybrid, then Q_S. The ciphertext of ML-KEM-768
+// is the larger of the two. A build with no hybrid has no S_REPLY.
+#if PROTOCORE_ENABLE_PQC_KEX
+#define SSH_S_REPLY_MAX (MLKEM768_CT_BYTES + 32)
+#elif PROTOCORE_ENABLE_SSH_SNTRUP761
+#define SSH_S_REPLY_MAX (PROTOCORE_SNTRUP761_CT_BYTES + 32)
+#else
+#define SSH_S_REPLY_MAX 0
+#endif
 static const char HOSTKEY_RSA_SHA256[] = "rsa-sha2-256";
 static const char HOSTKEY_RSA_SHA512[] = "rsa-sha2-512";
 static const char HOSTKEY_ED[] = "ssh-ed25519";
@@ -1722,8 +1731,8 @@ void protocore_ssh_transport_kex_generate(const uint8_t *work)
     }
     SshKexAlg a = ssh_sess[i].kex_alg;
     embed_bool curve = (a == SSH_KEX_CURVE25519);
-#if PROTOCORE_ENABLE_PQC_KEX
-    // both PQ/T hybrids run X25519 as the classical half.
+#if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
+    // Each PQ/T hybrid runs X25519 as the classical half.
     curve = curve || (a == SSH_KEX_MLKEM768_X25519) || (a == SSH_KEX_SNTRUP761_X25519);
 #endif
     if (curve)
@@ -1926,8 +1935,8 @@ void protocore_ssh_transport_kexdh_reply(const uint8_t *work)
     size_t k_hash_len = 256;
     embed_bool pub_is_string = EMBED_FALSE;
     embed_bool k_is_string = EMBED_FALSE;
-#if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t s_reply[MLKEM768_CT_BYTES + 32]; // hybrid S_REPLY = ciphertext(1088) || Q_S(32)
+#if SSH_S_REPLY_MAX
+    uint8_t s_reply[SSH_S_REPLY_MAX]; // hybrid S_REPLY = ciphertext || Q_S(32)
 #endif
 
     if (s->kex_alg == SSH_KEX_CURVE25519)

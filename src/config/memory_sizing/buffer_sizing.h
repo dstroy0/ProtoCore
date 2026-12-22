@@ -2923,15 +2923,16 @@
  * This file states it as a number. The offsets that give the sum are in network_drivers/presentation/ssh/common.h, and
  * this file cannot see them. common.h includes both. Thus common.h proves this against the real SSH_SLOT_BORROW.
  * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes. The PQC span holds the ML-KEM-768 C_INIT of
- * the client in place of the 256 octets of a dh-group14 'e'.
+ * the client in place of the 256 octets of a dh-group14 'e'. The C_INIT of sntrup761 is 26 octets shorter, and a build
+ * with only that hybrid takes the same span.
  *
  * With SSH compression, the largest packet is the bound of the compressor. That bound makes the wire region and the
  * reassembly region larger by 864 octets.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
-#if PROTOCORE_ENABLE_PQC_KEX && PROTOCORE_ENABLE_SSH_ZLIB
+#if (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761) && PROTOCORE_ENABLE_SSH_ZLIB
 #define PROTOCORE_SSH_SLOT_BYTES 21920u
-#elif PROTOCORE_ENABLE_PQC_KEX
+#elif PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
 #define PROTOCORE_SSH_SLOT_BYTES 21056u
 #elif PROTOCORE_ENABLE_SSH_ZLIB
 #define PROTOCORE_SSH_SLOT_BYTES 20960u
