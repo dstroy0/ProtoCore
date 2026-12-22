@@ -130,4 +130,15 @@
 #define IDEMIP_ENABLE_DHCP6_PD 0
 #endif
 
+/**
+ * @brief The NAT64 prefixes that idemIP keeps for each interface (RFC 8781, RFC 7050): 1.
+ *
+ * The adapter makes no IPv6 address from an IPv4 address (RFC 6052), and no code reads the table. IDEMIP_ENABLE_NAT64
+ * must stay at 1. The Arduino build and the PlatformIO build compile each source of idemIP, and nat64.c does not
+ * compile with 0. Thus the table keeps its smallest size.
+ */
+#ifndef IDEMIP_NAT64_PREFIXES
+#define IDEMIP_NAT64_PREFIXES 1u
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
