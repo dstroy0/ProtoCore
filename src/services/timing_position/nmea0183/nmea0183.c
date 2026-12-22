@@ -124,26 +124,16 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
     // Derive talker / type from the address field (field 0).
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->talker, .val = 0, .bytes = sizeof(out->talker));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->type, .val = 0, .bytes = sizeof(out->type));
-    if (fc > 0)
-    // point) guarantees star >= 1 (it is only ever set inside the search loop, which
-    // starts at i = 1). Thus the split loop's `i <= star` bound guarantees an i == star
-    // iteration, whose `i == star || ...` test is true unconditionally. PROTOCORE_NMEA0183_
-    // MAX_FIELDS is a positive compile-time constant (26, not overridden by any build
-    // in this tree). Thus the *first* field-boundary event the split loop reaches --
-    // whether an earlier comma or i == star itself -- always satisfies
-    // `fc < PROTOCORE_NMEA0183_MAX_FIELDS` and increments fc from 0. Hence fc >= 1 whenever
-    // this line runs.
+    // The split always ends at the '*'. Thus field 0 is always present.
+    const uint8_t address_len = out->field_len[0];
+    const char *const address = out->fields[0];
+    for (uint8_t i = 0; i < 2 && i < address_len; i++)
     {
-        uint8_t al = out->field_len[0];
-        const char *a = out->fields[0];
-        for (uint8_t i = 0; i < 2 && i < al; i++)
-        {
-            out->talker[i] = a[i];
-        }
-        for (uint8_t i = 0; i < 3 && (uint8_t)(2 + i) < al; i++)
-        {
-            out->type[i] = a[2 + i];
-        }
+        out->talker[i] = address[i];
+    }
+    for (uint8_t i = 0; i < 3 && (uint8_t)(2 + i) < address_len; i++)
+    {
+        out->type[i] = address[2 + i];
     }
     return EMBED_TRUE;
 }
@@ -193,13 +183,14 @@ static double nmea_coord(float ddmm, char hemi)
     return dec;
 }
 
-// Split an hhmmss.ss time field into hour / minute / second (all 0 on a too-short field).
+// Split an hhmmss.ss time field into hour / minute / second (all 0 on a too-short field). Each caller proves first
+// that the sentence has field idx.
 static void nmea_time(const Nmea0183 *m, uint8_t idx, uint8_t *h, uint8_t *mi, float *s)
 {
     *h = 0;
     *mi = 0;
     *s = 0.0f;
-    if (idx >= m->field_count || m->field_len[idx] < 6)
+    if (m->field_len[idx] < 6)
     {
         return;
     }
@@ -211,13 +202,14 @@ static void nmea_time(const Nmea0183 *m, uint8_t idx, uint8_t *h, uint8_t *mi, f
     *s = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = f + 4, .end = &end);
 }
 
-// Split a ddmmyy date field into day / month / (2-digit) year.
+// Split a ddmmyy date field into day / month / (2-digit) year. The caller proves first that the sentence has field
+// idx.
 static void nmea_date(const Nmea0183 *m, uint8_t idx, uint8_t *d, uint8_t *mo, uint8_t *y)
 {
     *d = 0;
     *mo = 0;
     *y = 0;
-    if (idx >= m->field_count || m->field_len[idx] < 6)
+    if (m->field_len[idx] < 6)
     {
         return;
     }

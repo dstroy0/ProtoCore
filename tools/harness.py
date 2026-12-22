@@ -279,7 +279,7 @@ VIEW = {
         "to do, and reading it first is how a conformity pass ends up confirming the prose.",
     ),
     "png": tool_entry(
-        "tools/dev_env/src2png.py",
+        "tools/repotools/media_tools/source_render/src2png.py",
         "png <file> <out_stem> [lines_per_page] [pt] [start] [end]   |   png <dir> <dest> [kb_per_page] [pt]",
         "Renders source to numbered PNG pages, for reading a whole file at image density. Pages "
         "break on whole lines, so a line never splits across two.",
@@ -627,9 +627,8 @@ def run_py(path, argv):
     try:
         runpy.run_path(path, run_name="__main__")
         return 0
-    except (
-        SystemExit
-    ) as e:  # NOSONAR - an in-process runner turns the exit of the tool it runs into its own return code
+    # An in-process runner turns the exit of the tool that it runs into its own return code.
+    except SystemExit as e:  # NOSONAR
         if e.code is None:
             return 0
         if isinstance(e.code, int):

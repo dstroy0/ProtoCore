@@ -296,8 +296,6 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `readclean_test.py`        | W |                                                                                                                          |                 |
 | `shapeaudit.py`            |   | `--quiet`                                                                                                                |                 |
 | `shapeaudit_test.py`       | W |                                                                                                                          |                 |
-| `src2png.py`               |   |                                                                                                                          |                 |
-| `src2png_test.py`          | W |                                                                                                                          |                 |
 | `strip_comments.py`        | W | `--exclude --ext --go --no-header`                                                                                       |                 |
 | `strip_comments_test.py`   | W |                                                                                                                          |                 |
 | `uaspace.py`               |   |                                                                                                                          |                 |
