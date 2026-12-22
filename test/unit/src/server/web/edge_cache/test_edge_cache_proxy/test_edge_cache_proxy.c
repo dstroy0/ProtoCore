@@ -3,15 +3,13 @@
 //
 // Host tests for the edge-cache server glue (server/web/edge_cache/edge_cache_proxy.h).
 //
-// This translation unit was in no build at all until 2026-08-17. Thus nothing here had ever been
-// compiled, let alone run. These cases cover the surface that is decidable without an origin
-// server on the other end: the route map's bounds and refusals, the counters a reset returns to,
-// and purge on an empty store. The fetch path needs a real origin and is not driven here.
+// These cases need no origin server. They cover the bounds and the refusals of the route map, the counters
+// after a reset, and the purge of an empty store. The fetch path needs an origin, and no case here runs it.
 //
-// The map table is PROTOCORE_EDGE_MAP_MAX entries (4), and a prefix is bounded by the map's own
-// prefix field. Thus test_the_map_table_is_bounded is the load-bearing case: it fills the table and
-// then asserts the next map is refused and not overwriting a live route.
+// The map table has PROTOCORE_EDGE_MAP_MAX entries. The case for its bound fills the table. It then shows
+// that the next map is a refusal, and that each route stays as it was.
 
+#include "network_drivers/presentation/http/http.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 
@@ -123,4 +121,40 @@ void test_purge_refuses_a_null_key(void)
     TEST_ASSERT_FALSE(edge_proxy_ok);
     uint32_t edge_proxy_n = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), NULL);
     TEST_ASSERT_EQUAL_UINT32(0, edge_proxy_n);
+}
+
+static uint32_t s_polls;
+static embed_bool s_owns;
+
+static embed_bool count_poll(uint8_t slot)
+{
+    TEST_ASSERT_EQUAL_UINT8(0u, slot);
+    s_polls++;
+    return s_owns;
+}
+
+// The poll of a connection asks the fetch first. A fetch that owns the connection stops the poll there, thus the parser
+// state of the request stays. A connection with no fetch goes on to its request.
+void test_the_poll_of_a_connection_asks_the_fetch_first(void)
+{
+    s_polls = 0u;
+    HttpV.edge_poll = count_poll;
+    Http.set_edge_poll(protocore_http_span());
+    http_pool[0].slot_id = 0u;
+
+    s_owns = EMBED_TRUE;
+    HttpV.slot = 0u;
+    Http.poll_slot(protocore_http_span());
+    TEST_ASSERT_EQUAL_UINT32(1u, s_polls);
+
+    s_owns = EMBED_FALSE;
+    HttpV.slot = 0u;
+    Http.poll_slot(protocore_http_span());
+    TEST_ASSERT_EQUAL_UINT32(2u, s_polls);
+
+    HttpV.edge_poll = NULL;
+    Http.set_edge_poll(protocore_http_span());
+    HttpV.slot = 0u;
+    Http.poll_slot(protocore_http_span());
+    TEST_ASSERT_EQUAL_UINT32(2u, s_polls);
 }

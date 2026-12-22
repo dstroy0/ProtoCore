@@ -151,6 +151,26 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
+    
+    "native_auth_gate": {
+      "desc": "The authentication gate of the HTTP dispatcher with the lockout and the trusted proxy rules. The suite sends whole requests through the server: wrong passwords lock the address, a request with no credentials does not count, and only a trusted proxy gives the address of the client.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_AUTH=1",
+        "-DPROTOCORE_ENABLE_AUTH_LOCKOUT=1",
+        "-DPROTOCORE_ENABLE_FORWARDED_TRUST=1",
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_SSE=1"
+      ],
+      "src": [
+        "+<server/io/http_clock/http_clock.c>",
+        "+<server/security/auth_lockout/auth_lockout.c>",
+        "+<server/security/forwarded_trust/forwarded_trust.c>"
+      ],
+      "tests": [
+        "env/http/test_auth_gate"
+      ]
+    },
     "native_auth_lockout": {
       "desc": "Per-IP brute-force auth lockout (server/security/auth_lockout): exponential-backoff\nlockout state machine. Pure core (the millisecond clock is passed in), so it\nunit-tests on the host. PROTOCORE_ENABLE_AUTH_LOCKOUT (and its required parent\nPROTOCORE_ENABLE_AUTH) are set so the flag-guarded code compiles.",
       "flags": [
@@ -1233,11 +1253,13 @@
       ],
       "flags": [
         "-DPROTOCORE_ENABLE_AUTH=1",
+        "-DPROTOCORE_ENABLE_AUTH_LOCKOUT=1",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
         "-DPROTOCORE_ENABLE_SSE=1"
       ],
       "src": [
-        "+<server/io/http_clock/http_clock.c>"
+        "+<server/io/http_clock/http_clock.c>",
+        "+<server/security/auth_lockout/auth_lockout.c>"
       ]
     },
     "native_digest_vectors": {

@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **436 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **437 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -99,6 +99,7 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_atc` | `PROTOCORE_ENABLE_ATC=1` | `unit/src/services/machine_tool/atc/test_atc` | ATC field-I/O interop snapshot (services/machine_tool/atc). |
 | `native_audit_log` | `PROTOCORE_ENABLE_AUDIT_LOG=1` | `unit/src/server/security/audit_log/test_audit_log` | Tamper-evident hash-chained audit log (server/security/audit_log). |
 | `native_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_auth` | test_auth against the native_stack_http stack. |
+| `native_auth_gate` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_auth_gate` | The authentication gate of the HTTP dispatcher with the lockout and the trusted proxy rules. |
 | `native_auth_lockout` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/security/auth_lockout/test_auth_lockout` | Per-IP brute-force auth lockout (server/security/auth_lockout): exponential-backoff lockout state machine. |
 | `native_bacnet` | `PROTOCORE_ENABLE_BACNET=1` | `unit/src/services/fieldbus/bacnet/test_bacnet` | BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet). |
 | `native_base64` | default | `unit/src/network_drivers/presentation/codec/base64/test_base64` | test_base64 against the native_stack_l46 stack. |
@@ -155,7 +156,7 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_df1` | `PROTOCORE_ENABLE_DF1=1` | `unit/src/services/fieldbus/df1/test_df1` | Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1). |
 | `native_diag` | `PROTOCORE_ENABLE_DIAG=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_diag` | Build-flag reporter (diag() / PROTOCORE_ENABLE_DIAG). |
 | `native_diffserv` | `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/diffserv/test_diffserv` | DiffServ QoS marking (PROTOCORE_ENABLE_DIFFSERV). |
-| `native_digest_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_digest_auth` | test_digest_auth against the native_stack_http stack. |
+| `native_digest_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_digest_auth` | test_digest_auth against the native_stack_http stack. |
 | `native_digest_vectors` | `PROTOCORE_ENABLE_AUTH=1` | `unit/src/crypto/hash/test_digest_vectors` | test_digest_vectors against the native_stack_http stack. |
 | `native_directnet` | `PROTOCORE_ENABLE_DIRECTNET=1` | `unit/src/services/fieldbus/directnet/test_directnet` | AutomationDirect DirectNET serial frame codec (services/fieldbus/directnet). |
 | `native_dispatch` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/fieldbus/test_dispatch` | test_dispatch against the native_stack_http stack. |
@@ -186,10 +187,10 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
 | `native_failsafe` | `PROTOCORE_ENABLE_FAILSAFE=1` | `unit/src/server/core/test_failsafe` | Software watchdog / deadlock detection + safe-state (server/failsafe): the wrap-safe overdue predicate, the lifeline registry, fire-once-per-episode breach callback, and JSON. |
 | `native_fanuc_j519` | `PROTOCORE_ENABLE_FANUC_J519=1` | `unit/src/services/machine_tool/fanuc_j519/test_fanuc_j519` | FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS. |
-| `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
 | `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
@@ -289,10 +290,10 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
 | `native_md_kat` | default | `unit/src/crypto/hash/test_smb_crypto` | MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. |
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
-| `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
 | `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
@@ -392,10 +393,10 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c). |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
-| `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
@@ -495,10 +496,10 @@ The native test matrix has **436 environments**, one for each feature. [`harness
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
-| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
@@ -768,7 +769,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6316 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6326 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -3354,6 +3355,72 @@ A full directory of all **6316 test cases**, in **377** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (handler_called, "handler called with bad creds")`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_auth_gate (7 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_wrong_passwords_lock_the_address_for_a_time</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has(GOOD, "429 Too Many Requests"))`
+      * `Assert true (answer_has(GOOD, "Retry-After: 1\r\n"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_answers); // the gate does not check the good password in that time`
+      * `Assert true (answer_has(GOOD, "200 OK"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_answers);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_good_password_clears_the_count</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has(WRONG, "401 Unauthorized"))`
+      * `Assert true (answer_has(GOOD, "200 OK"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_with_no_credentials_does_not_count</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("", "401 Unauthorized"))`
+      * `Assert true (answer_has(GOOD, "200 OK"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_credentials_past_the_header_table_count</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (8, MAX_HEADERS)`
+      * `Assert true (answer_has(GOOD, "429 Too Many Requests"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_empty_credentials_field_counts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has(GOOD, "429 Too Many Requests"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_trusted_proxy_gives_the_address_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ForwardedTrustV.ok)`
+      * `Assert true (answer_has("X-Forwarded-For: 203.0.113.7\r\n" GOOD, "429 Too Many Requests"))`
+      * `Assert true (answer_has("X-Forwarded-For: 203.0.113.8\r\n" GOOD, "200 OK"))`
+      * `Assert true (answer_has(GOOD, "200 OK"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_direct_client_cannot_give_another_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("X-Forwarded-For: 203.0.113.1\r\n" WRONG, "401 Unauthorized"))`
+      * `Assert true (answer_has("X-Forwarded-For: 203.0.113.2\r\n" WRONG, "401 Unauthorized"))`
+      * `Assert true (answer_has("X-Forwarded-For: 203.0.113.3\r\n" GOOD, "429 Too Many Requests"))`
   </details>
 
 </details>
@@ -11871,7 +11938,7 @@ A full directory of all **6316 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dispatch (15 tests)</b></summary>
+<summary><b>test_dispatch (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_method_mismatch_returns_405</b></summary>
@@ -11999,6 +12066,23 @@ A full directory of all **6316 test cases**, in **377** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NULL(`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_allow_list_with_no_room_keeps_its_text</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("", list)`
+      * `Assert equal string ("GET", list)`
+      * `Assert equal string ("GET", list)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_websocket_route_with_no_handler_set_is_not_found</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_UINT8(PROTOCORE_WS_NONE, WsV.u8);`
+      * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
   </details>
 
 </details>
@@ -15324,7 +15408,7 @@ A full directory of all **6316 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache_proxy (8 tests)</b></summary>
+<summary><b>test_edge_cache_proxy (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_reset_zeroes_every_counter</b></summary>
@@ -15396,6 +15480,15 @@ A full directory of all **6316 test cases**, in **377** test suite directories. 
     * **Assertions**:
       * `Assert false (edge_proxy_ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0, edge_proxy_n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_poll_of_a_connection_asks_the_fetch_first</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_polls);`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, s_polls);`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, s_polls);`
   </details>
 
 </details>

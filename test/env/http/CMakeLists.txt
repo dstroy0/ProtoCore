@@ -5,6 +5,7 @@
 # list of suites. Thus there is nothing else to keep in step.
 
 add_subdirectory(test_auth)
+add_subdirectory(test_auth_gate)
 add_subdirectory(test_compliance)
 add_subdirectory(test_digest_auth)
 add_subdirectory(test_h3_e2e)

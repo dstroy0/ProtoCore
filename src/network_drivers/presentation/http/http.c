@@ -476,8 +476,8 @@ void protocore_http_allow_append(const uint8_t *work)
 }
 
 // Send a terminal text/plain error response that closes the connection. It has the status reason (for example "405
-// Method Not Allowed"), and one optional pre-formatted extra header (CRLF-terminated, for example "Allow: GET\r\n").
-// Then it has Content-Type/Length and "Connection: close".
+// Method Not Allowed"), and one pre-formatted extra header (CRLF-terminated, for example "Allow: GET\r\n").
+// Then it has Content-Type/Length and "Connection: close". The body is not empty.
 //
 // Begins the CONN_CLOSING dwell. Thus the bytes drain before the close. HEAD omits the body. One owner for the
 // error-and-close path.
@@ -494,8 +494,6 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
 
     int blen = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = 0xFFFF);
     char header[RESP_HDR_BUF_SIZE];
-    // (send_method_not_allowed, send_too_many_requests) build a non-null header string. Kept so the
-    // parameter stays optional for a future caller with nothing extra to add.
     size_t sb_header = 0;
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 ");
@@ -504,7 +502,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\n");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = extra_hdr ? extra_hdr : "");
+                           .text = extra_hdr);
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "Content-Type: ");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
@@ -522,7 +520,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     // a single trip, with or without a body after the header.
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
-    if (blen > 0 && !HttpV.ok)
+    if (!HttpV.ok)
     {
         ConnPoolV.slot = slot_id;
         ConnPoolV.io.data = header;
@@ -556,10 +554,8 @@ static void send_method_not_allowed(uint8_t slot_id, const char *allow)
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra, .text = allow);
     sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra,
                           .text = "\r\n");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra) == 0)
-    {
-        extra[0] = '\0';
-    }
+    // The Allow list of the dispatcher has 64 octets at most. Thus the header always fits.
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra);
     send_error_close(slot_id, "405 Method Not Allowed", extra, "Method Not Allowed");
 }
 
@@ -589,10 +585,8 @@ static void send_too_many_requests(uint8_t slot_id, uint32_t retry_after_s)
                            .val = (uint32_t)((unsigned long)retry_after_s));
     sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
                            .text = "\r\n");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2) == 0)
-    {
-        extra[0] = '\0';
-    }
+    // A 32-bit count has 10 digits at most. Thus the header always fits.
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2);
     send_error_close(slot_id, "429 Too Many Requests", extra, "Too Many Requests");
 }
 #endif // PROTOCORE_ENABLE_AUTH_LOCKOUT
@@ -777,10 +771,6 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     // hash, are two regions of it. Thus the caller passes one span. It does not cut a second one for the hash behind a
     // table that it cannot see.
     uint8_t *auth_ws = protocore_http_auth_span();
-    if (auth_ws == NULL)
-    {
-        return EMBED_FALSE; // pool exhausted: fail closed
-    }
     AuthV.slot = slot_id;
     AuthV.req = req;
     AuthV.id = r->auth_id;
@@ -789,6 +779,12 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
     embed_bool stale = AuthV.nonce_args.stale;
     embed_bool ok = AuthV.ok;
 #if PROTOCORE_ENABLE_AUTH_LOCKOUT
+    // A request with no credentials is not an attempt. Each browser sends one first, and the challenge answers it. The
+    // parser keeps the captured value also for a field past the header table, and HTTP/2 fills the table alone. Thus
+    // the gate looks in both.
+    const embed_bool attempted =
+        (embed_bool)(req->authorization[0] != '\0' ||
+                     HttpParser.get_header(protocore_http_parser_span(), req, "Authorization") != NULL);
     // A stale-nonce retry carries valid credentials. Thus it is not a failed
     // attempt: don't count it toward the lockout (nor reset the counter).
     if (ok)
@@ -796,7 +792,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
         AuthLockoutV.args.ip = &cip;
         AuthLockout.succeed(protocore_auth_lockout_span());
     }
-    else if (!stale)
+    else if (attempted && !stale)
     {
         AuthLockoutV.args.ip = &cip;
         AuthLockoutV.args.now_ms = now;
