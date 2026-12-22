@@ -22,6 +22,7 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "shared/ip/ip.h" // PROTOCORE_IP_STR_MAX for the recovered-client buffer
 
+#include <string.h>
 #include <unity.h>
 
 void setUp(void)
@@ -409,6 +410,22 @@ void test_headers_past_the_cap_still_frame_the_message(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
 
+// A pair with no name is not a parameter. The parser drops it, and its value does not reach the pair after it.
+void test_a_query_pair_with_no_name_leaves_no_value(void)
+{
+    HttpReq *r = feed("GET /?=secret&a=b HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(1u, (unsigned)r->query_count);
+    TEST_ASSERT_EQUAL_STRING("b", HttpParser.get_query(protocore_http_parser_span(), r, "a"));
+
+    r = feed("GET /?=secret&flag HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_STRING("", HttpParser.get_query(protocore_http_parser_span(), r, "flag"));
+
+    // The first "=" splits the pair, and each later one is a part of the value
+    r = feed("GET /?a=b=c HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_STRING("b=c", HttpParser.get_query(protocore_http_parser_span(), r, "a"));
+}
+
 // RFC 6265 sec 4.2.1: `cookie-string = cookie-pair *( ';' SP cookie-pair )`. Cookie names are case-sensitive. Sec 4.1.1
 // puts the name in a token, with a literal match.
 void test_rfc6265_cookie_extraction(void)
@@ -585,4 +602,181 @@ void test_lookup_helpers_refuse_a_null_destination(void)
     TEST_ASSERT_NULL(http_parser_text);
     const char *http_parser_text2 = HttpParser.get_param(protocore_http_parser_span(), r, "id");
     TEST_ASSERT_NULL(http_parser_text2); // nothing captured a path parameter
+}
+
+// Feeds the first request text, then @p count octets of @p fill, then the last text.
+static HttpReq *feed_run(const char *head, char fill, size_t count, const char *tail)
+{
+    HttpReq *r = feed(head);
+    for (size_t i = 0u; i < count; i++)
+    {
+        HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)fill);
+    }
+    for (const char *p = tail; *p; p++)
+    {
+        HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)*p);
+    }
+    return r;
+}
+
+// Each text past its bound loses its end, and the request continues. The storage of each one ends in a NUL.
+void test_a_text_past_its_bound_is_cut(void)
+{
+    HttpReq *r = feed_run("GET /?", 'k', QUERY_KEY_LEN + 4u, "=v HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1u, (unsigned)strlen(r->query_params[0].key));
+    TEST_ASSERT_EQUAL_STRING("v", r->query_params[0].val);
+
+    r = feed_run("GET /?k=", 'v', QUERY_VAL_LEN + 4u, " HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u, (unsigned)strlen(r->query_params[0].val));
+
+    r = feed_run("GET /?", 'q', MAX_QUERY_LEN + 4u, " HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(MAX_QUERY_LEN - 1u, (unsigned)r->query_idx);
+
+    r = feed_run("GET / HTTP/1.1\r\n", 'K', MAX_KEY_LEN + 4u, ": v\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(MAX_KEY_LEN - 1u, (unsigned)strlen(r->headers[0].key));
+    TEST_ASSERT_EQUAL_STRING("v", r->headers[0].val);
+}
+
+// An octet that the grammar does not permit ends the parse, in each part of the message that has a grammar.
+void test_an_octet_outside_the_grammar_is_refused(void)
+{
+    static const char *const BAD[] = {"GET /a\x01", "GET /?a\x01", "GET / HTTP/1.1\r\nKey\r",
+                                      "GET / HTTP/1.1\r\nKey: a\x01"};
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed(BAD[i])->parse_state, BAD[i]);
+    }
+}
+
+// The body never passes its buffer, whatever length the request holds. The parser refuses a long length at the end of
+// the headers, and this case sets the length after that.
+void test_a_body_past_its_buffer_is_cut(void)
+{
+    HttpReq *r = feed("POST / HTTP/1.1\r\nContent-Length: 1\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_BODY, r->parse_state);
+    r->content_length = BODY_BUF_SIZE + 2u;
+    for (size_t i = 0u; i < BODY_BUF_SIZE + 2u; i++)
+    {
+        HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)'b');
+    }
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT((unsigned)BODY_BUF_SIZE, (unsigned)r->body_len);
+}
+
+// The parser captures the whole Authorization value, with no OWS at its end, and cuts it at the capture buffer.
+void test_the_authorization_value_is_captured(void)
+{
+    HttpReq *r = feed("GET / HTTP/1.1\r\nAuthorization: Bearer a.b \t\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_STRING("Bearer a.b", r->authorization);
+    r = feed("GET / HTTP/1.1\r\nAuthorization:\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_STRING("", r->authorization);
+    r = feed_run("GET / HTTP/1.1\r\nAuthorization: ", 't', PROTOCORE_AUTH_HDR_CAP + 4u, "\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_AUTH_HDR_CAP - 1u, (unsigned)strlen(r->authorization));
+}
+
+// Each row is the value of a Cookie header, and what the cookie "ab" then gives. NULL is a cookie that is not there.
+void test_each_form_of_a_cookie_pair(void)
+{
+    static const char *const ROW[][2] = {{"x;\tab=1", "1"},   {" ; ab=1", "1"},    {"ab", NULL},
+                                         {"cd=2; ab=1", "1"}, {"ab= \t; c=2", ""}, {"ab=1 \t; c=2", "1"},
+                                         {"ab=", ""},         {"ab=\"", "\""},     {"ab=\"12", "\"12"},
+                                         {"ab=12\"", "12\""}, {"ab=\"\"", ""},     {"ab=1234567890", "1234567"}};
+    for (size_t i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
+    {
+        char out[8];
+        (void)feed("GET / HTTP/1.1\r\nCookie: ");
+        HttpReq *r = &http_pool[0];
+        for (const char *p = ROW[i][0]; *p; p++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)*p);
+        }
+        HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)'\r');
+        const embed_bool found = HttpParser.get_cookie(protocore_http_parser_span(), r, "ab", out, sizeof(out));
+        TEST_ASSERT_EQUAL_INT_MESSAGE(ROW[i][1] != NULL, found, ROW[i][0]);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(ROW[i][1] != NULL ? ROW[i][1] : "", out, ROW[i][0]);
+    }
+}
+
+// One header line, the address that it gives, and the https flag. NULL is no address.
+typedef struct
+{
+    const char *line;
+    const char *address;
+    embed_bool https;
+} ForwardedRow;
+
+void test_each_form_of_a_forwarded_address(void)
+{
+    static const ForwardedRow ROW[] = {
+        // RFC 7239 sec 4: a value is a token or a `quoted-string`, and a quoted-pair does not end it
+        {"Forwarded: for=\"192.0.2.1\";proto=\"https\"", "192.0.2.1", EMBED_TRUE},
+        {"Forwarded: by=\"a;b\";for=192.0.2.1", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: by=\"a\\\";b\";for=192.0.2.1", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: by=\"\";for=192.0.2.1", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: by=\"a;for=192.0.2.1", NULL, EMBED_FALSE},
+        {"Forwarded: by=\"a,\\\"", NULL, EMBED_FALSE},
+        {"Forwarded: ;;x;foo=1;for=192.0.2.1", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: proto=https", NULL, EMBED_TRUE},
+        {"Forwarded: for=192.0.2.1;proto=h", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: for=192.0.2.1;proto=httpx", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: proto=\"https;for=192.0.2.1", NULL, EMBED_FALSE},
+        {"Forwarded: for=", NULL, EMBED_FALSE},
+        {"Forwarded: for= \t", NULL, EMBED_FALSE},
+        // The de-facto X-Forwarded-For has no quotes in its own form, and the parser takes them also
+        {"X-Forwarded-For: 192.0.2.1 \t, 192.0.2.2", "192.0.2.1", EMBED_FALSE},
+        {"X-Forwarded-For: \"192.0.2.1", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: \"\"", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: \" \t192.0.2.1\"", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: 2001:db8::1", "2001:db8::1", EMBED_FALSE},
+        {"X-Forwarded-For: [2001:db8::1", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: [2001:db8::1]:80", "2001:db8::1", EMBED_FALSE},
+        {"X-Forwarded-For: :80", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: ,192.0.2.1", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: 12345678901234567890123456789012345678901234567", NULL, EMBED_FALSE},
+        {"X-Forwarded-For: [2345678901234567890123456789012345678901234567", NULL, EMBED_FALSE},
+        {"X-Forwarded-Proto: http", NULL, EMBED_FALSE},
+        {"Forwarded: for= 192.0.2.1", "192.0.2.1", EMBED_FALSE},
+        {"Forwarded: for=\t192.0.2.1", "192.0.2.1", EMBED_FALSE},
+    };
+    for (size_t i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
+    {
+        char ip[PROTOCORE_IP_STR_MAX];
+        embed_bool https = EMBED_FALSE;
+        HttpReq *r = feed_run("GET / HTTP/1.1\r\n", ' ', 0u, ROW[i].line);
+        HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)'\r');
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_EXPECT_LF, r->parse_state, ROW[i].line);
+        embed_bool found = HttpParser.forwarded_client(protocore_http_parser_span(), r, ip, sizeof(ip), &https);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(ROW[i].address != NULL, found, ROW[i].line);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(ROW[i].https, https, ROW[i].line);
+        if (ROW[i].address != NULL)
+        {
+            TEST_ASSERT_EQUAL_STRING_MESSAGE(ROW[i].address, ip, ROW[i].line);
+        }
+
+        // A caller that does not ask for the scheme gets the same address, and a short buffer gets none
+        found = HttpParser.forwarded_client(protocore_http_parser_span(), r, ip, sizeof(ip), NULL);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(ROW[i].address != NULL, found, ROW[i].line);
+        TEST_ASSERT_FALSE(HttpParser.forwarded_client(protocore_http_parser_span(), r, ip, 4u, NULL));
+    }
+}
+
+void test_lookup_helpers_refuse_a_null_request(void)
+{
+    char out[8];
+    uint8_t *const work = protocore_http_parser_span();
+    TEST_ASSERT_FALSE(HttpParser.get_cookie(work, NULL, "a", out, sizeof(out)));
+    TEST_ASSERT_FALSE(HttpParser.get_form(work, NULL, "a", out, sizeof(out)));
+    TEST_ASSERT_FALSE(HttpParser.forwarded_client(work, NULL, out, sizeof(out), NULL));
+    TEST_ASSERT_NULL(HttpParser.get_param(work, NULL, "a"));
+    HttpReq *r = feed("GET / HTTP/1.1\r\nCookie: a=1\r\n\r\n");
+    TEST_ASSERT_FALSE(HttpParser.get_cookie(work, r, "", out, sizeof(out)));
+    TEST_ASSERT_FALSE(HttpParser.get_form(work, r, NULL, out, sizeof(out)));
+    TEST_ASSERT_FALSE(HttpParser.get_form(work, r, "a", out, sizeof(out))); // no Content-Type
 }
