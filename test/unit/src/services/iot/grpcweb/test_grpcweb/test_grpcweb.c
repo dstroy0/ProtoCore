@@ -372,3 +372,11 @@ void test_a_negative_status_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(0u, frame_trailers(-1, NULL));
     TEST_ASSERT_FALSE(GrpcWebV.ok);
 }
+
+// Message-Length has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
+void test_a_message_length_near_two_to_the_32_is_refused(void)
+{
+    static const uint8_t FRAME[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFC, 0x01, 0x02, 0x03};
+    TEST_ASSERT_FALSE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
+}

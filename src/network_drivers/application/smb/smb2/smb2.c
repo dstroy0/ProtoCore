@@ -741,7 +741,8 @@ embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t
         out->data_len = 0;
         return EMBED_TRUE;
     }
-    if (data_off < PROTOCORE_SMB2_HEADER_SIZE || (size_t)data_off + data_len > len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (data_off < PROTOCORE_SMB2_HEADER_SIZE || data_off > len || data_len > len - data_off)
     {
         ok = EMBED_FALSE; // data out of bounds - fail closed
         return ok;

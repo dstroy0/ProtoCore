@@ -555,3 +555,16 @@ void test_each_reader_refuses_what_it_does_not_hold(void)
 
 #undef REFUSED
 }
+
+// A str 32 and a bin 32 of 0xFFFFFFFC octets. A sum with the length wraps in 32 bits, and the reader must refuse it on
+// each target.
+void test_a_length_near_two_to_the_32_is_refused(void)
+{
+    const char *text = NULL;
+    const uint8_t *bytes = NULL;
+    size_t len = 0u;
+    mmgr_cspan r = RD("\xdb\xff\xff\xff\xfc\x61");
+    TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &len));
+    r = RD("\xc6\xff\xff\xff\xfc\x61");
+    TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &bytes, &len));
+}

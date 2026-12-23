@@ -478,3 +478,22 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_trigger(buf, 59, 1, 1, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_clear(buf, 59, 1, 1, 0, 0, 0));
 }
+
+// RFC 4506 sec 4.10: an opaque has a length of 32 bits and a pad. A sum with the length wraps in 32 bits, and the
+// reader must refuse it on each target.
+void test_an_opaque_length_near_two_to_the_32_is_refused(void)
+{
+    static const uint32_t LENGTHS[3] = {0xFFFFFFFCu, 0xFFFFFFFFu, 5u};
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        uint8_t rpc[64];
+        Vxi11ReadResp r;
+        size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+        o = put(rpc, o, 0);
+        o = put(rpc, o, PROTOCORE_VXI11_REASON_END);
+        o = put(rpc, o, LENGTHS[k]);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = rpc + o, .val = 0, .bytes = 5u);
+        // The last length fits, and its pad does not
+        TEST_ASSERT_FALSE(protocore_vxi11_parse_read_resp(rpc, o + 5u, &r));
+    }
+}

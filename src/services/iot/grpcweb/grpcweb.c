@@ -184,7 +184,8 @@ void protocore_grpc_web_parse(const uint8_t *work)
         return;
     }
     const uint32_t body_len = get_be32(buf + 1);
-    if ((size_t)PROTOCORE_GRPCWEB_PREFIX_LEN + body_len > len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (body_len > len - (size_t)PROTOCORE_GRPCWEB_PREFIX_LEN)
     {
         return;
     }

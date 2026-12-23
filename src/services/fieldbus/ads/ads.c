@@ -273,7 +273,8 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    if ((size_t)ADS_AMSTCP_HDR_LEN + frame_len > len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (frame_len > len - (size_t)ADS_AMSTCP_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -290,7 +291,7 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
     out->error_code = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 24, .width = MMGR_ENDIAN_32);
     out->invoke_id = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = a + 28, .width = MMGR_ENDIAN_32);
     // cbData must fit inside the frame the AMS/TCP length promised.
-    if ((uint32_t)ADS_AMS_HDR_LEN + out->data_len > frame_len)
+    if (out->data_len > frame_len - (uint32_t)ADS_AMS_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -313,7 +314,7 @@ void protocore_ads_parse_read(const uint8_t *work)
     }
     out->result = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
     out->len = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
-    if (8 + (size_t)out->len > data_len)
+    if (out->len > data_len - 8u)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -413,7 +414,7 @@ void protocore_ads_parse_notification(const uint8_t *work)
     // octets after this field
     uint32_t length = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data, .width = MMGR_ENDIAN_32);
     uint32_t stamps = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 4, .width = MMGR_ENDIAN_32);
-    if (4 + (size_t)length > data_len)
+    if (length > data_len - 4u)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -442,7 +443,7 @@ void protocore_ads_parse_notification(const uint8_t *work)
             uint32_t size =
                 (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + p + 4, .width = MMGR_ENDIAN_32);
             p += 8;
-            if (p + (size_t)size > data_len)
+            if (size > data_len - p)
             {
                 AdsV.ok = EMBED_FALSE;
                 return;

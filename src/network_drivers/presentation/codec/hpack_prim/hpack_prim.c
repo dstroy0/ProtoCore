@@ -302,7 +302,8 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
         return EMBED_FALSE;
     }
     *pos += c;
-    if (*pos + slen > len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (slen > len - *pos)
     {
         return EMBED_FALSE;
     }

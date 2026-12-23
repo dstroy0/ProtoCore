@@ -72,7 +72,8 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
         out->target_info_len = 0;
         return EMBED_TRUE;
     }
-    if ((size_t)ti_off + ti_len > len) // target info out of bounds -> fail closed
+    // The peer gives the offset. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (ti_off > len || ti_len > len - ti_off) // target info out of bounds -> fail closed
     {
         return EMBED_FALSE;
     }

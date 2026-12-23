@@ -92,11 +92,12 @@ embed_bool protocore_lsv2_parse(const uint8_t *buf, size_t len, Lsv2Telegram *ou
     }
 
     uint32_t plen = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
-    size_t total = (size_t)PROTOCORE_LSV2_HEADER_LEN + plen;
-    if (len < total)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (plen > len - (size_t)PROTOCORE_LSV2_HEADER_LEN)
     {
         return EMBED_FALSE; // incomplete - caller accumulates more
     }
+    const size_t total = (size_t)PROTOCORE_LSV2_HEADER_LEN + plen;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->mnemonic, .src = buf + 4, .bytes = PROTOCORE_LSV2_MNEMONIC_LEN);
     out->payload = plen ? buf + PROTOCORE_LSV2_HEADER_LEN : NULL;
