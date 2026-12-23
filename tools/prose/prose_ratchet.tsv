@@ -1333,7 +1333,7 @@ tools/ci_tooling/check/check_frame_specs.py	8
 tools/ci_tooling/check/check_module_graph.py	6
 tools/ci_tooling/check/check_test_coverage.py	14
 tools/ci_tooling/check/check_test_matrix.py	5
-tools/ci_tooling/check/check_version_sites.py	9
+tools/ci_tooling/check/check_version_sites.py	8
 tools/ci_tooling/check/compile_examples.sh	3
 tools/ci_tooling/check/stamp_version.py	7
 tools/ci_tooling/coverage/covbase.py	3

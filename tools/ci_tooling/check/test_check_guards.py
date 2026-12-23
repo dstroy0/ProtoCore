@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the tree guards of ci_tooling: each guard runs over a small tree under build/, and each verdict shows.
 
@@ -311,6 +311,7 @@ class TheVersionSites(unittest.TestCase):
         write(os.path.join(tree, "loose.md"), "the version is 9.8.7\n")
         write(os.path.join(tree, "stamp.c"), "// ProtoCore v9.8.7 - Copyright (C) 2026 Douglas Quigg\n")
         write(os.path.join(tree, "constant.c"), "rfc 9.8.7.1 and 19.8.7\n")
+        write(os.path.join(tree, "page.html"), "version " + "x" * 300 + " smb 9.8.7 " + "x" * 300 + " version\n")
         write(os.path.join(tree, "build", "out.txt"), "v9.8.7\n")
         write(os.path.join(tree, "build", "deep", "out.txt"), "v9.8.7\n")
         write(os.path.join(tree, "sub", "package-lock.json"), "v9.8.7\n")
