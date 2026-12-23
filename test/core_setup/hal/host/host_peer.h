@@ -178,6 +178,17 @@ typedef enum
 /** @brief Answer each SYN to @p port of the peer with @p answer. One port holds a rule at a time. */
 void host_peer_syn_answer(uint16_t port, HostPeerSynAnswer answer);
 
+/**
+ * @brief Make the gateway drop each IPv4 TCP segment of the stack to @p port. It answers each one with a Destination
+ *        Unreachable of @p code (RFC 792). A @p port of 0 ends it.
+ *
+ * @note The quote_shift of host_peer_path_mtu moves the quoted sequence number here too.
+ */
+void host_peer_unreachable(uint16_t port, uint8_t code);
+
+/** @brief The Destination Unreachable messages that host_peer_unreachable made the gateway send. */
+unsigned host_peer_gateway_refusals(void);
+
 /** @brief The connection that the stack opened to @p peer_port of the peer, or -1. */
 int host_peer_conn_to(uint16_t peer_port);
 

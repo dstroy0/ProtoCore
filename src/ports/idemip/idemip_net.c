@@ -130,9 +130,6 @@ EMBED_STATIC_ASSERT(NET_DHCP_MSG_BYTES >= IDEMIP_DHCP6_FIXED_LEN + 4u * 8u + NET
 /** @brief The octets in front of a TCP segment or a UDP datagram in a transmit buffer. */
 #define NET_IP4_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN)
 
-/** @brief RFC 792: the Type of a Destination Unreachable message. */
-#define NET_ICMP_DEST_UNREACHABLE 3u
-
 /**
  * @brief The loopback interface: interface 1, and its IPv4 address 127.0.0.1 in host order (RFC 1122 sec 3.2.1.3 case
  *        (g)). The loopif unit of idemIP is its link.
@@ -177,18 +174,17 @@ enum
  */
 #define NET_HOP_WAITS IDEMIP_ARP_PENDING
 
-/** @brief One frame that waits on the address of its next hop, with its octets inline. */
+/** @brief One frame that waits on the address of its next hop. net_hop_frame gives its octets. */
 typedef struct
 {
-    embed_bool waiting;                   ///< the record holds a frame
-    embed_bool v6;                        ///< the hop is an IPv6 address, which Neighbor Discovery resolves
-    uint8_t tries;                        ///< the Neighbor Solicitations sent for an IPv6 hop
-    uint16_t len;                         ///< the octets of the frame
-    uint32_t hop;                         ///< the IPv4 next hop that the frame waits on, host order
-    uint32_t deadline;                    ///< the time past which a frame that waits on ARP drops
-    uint32_t asked;                       ///< the time of the last REQUEST or solicitation for the hop
-    uint8_t hop6[IDEMIP_IP6_ADDR_LEN];    ///< the IPv6 next hop that the frame waits on
-    uint8_t octets[IDEMIP_DMA_FRAME_MAX]; ///< the frame, its Ethernet header first
+    embed_bool waiting;                ///< the record holds a frame
+    embed_bool v6;                     ///< the hop is an IPv6 address, which Neighbor Discovery resolves
+    uint8_t tries;                     ///< the Neighbor Solicitations sent for an IPv6 hop
+    uint16_t len;                      ///< the octets of the frame
+    uint32_t hop;                      ///< the IPv4 next hop that the frame waits on, host order
+    uint32_t deadline;                 ///< the time past which a frame that waits on ARP drops
+    uint32_t asked;                    ///< the time of the last REQUEST or solicitation for the hop
+    uint8_t hop6[IDEMIP_IP6_ADDR_LEN]; ///< the IPv6 next hop that the frame waits on
 } NetHopWait;
 
 /** @brief The send storage of one TCB. The segments of its queue name octets in it. */
@@ -365,12 +361,14 @@ struct IdemipNetStorage
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
 #define NET_RX_FRAMES_BYTES (IDEMIP_RX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
 #define NET_TX_FRAMES_BYTES (IDEMIP_TX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
+// The octets of the frames that wait on their next hop, one buffer for each record of hop_wait.
+#define NET_HOP_FRAMES_BYTES (NET_HOP_WAITS * IDEMIP_DMA_BUF_STRIDE)
 
 // Where the die has a second segment of DRAM (pool_placement.h), pools of the stack go there.
 // ESP32-S3: the receive frames take the first segment, and the send cells take the second. These are the two
-// largest pools there.
+// largest pools there. The frames that wait on their next hop follow the receive frames.
 //
-// Classic ESP32: the five pools take the segment in a row from its base. The two frame pools come first, and each
+// Classic ESP32: the six pools take the segment in a row from its base. The three frame pools come first, and each
 // frame pool is a whole number of cache lines. Thus each pool after them starts on a cache line too. The run ends at
 // or below the pools of other modules at the top of the segment (dram2_layout.h).
 #if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
@@ -378,10 +376,13 @@ PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
 PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, PROTOCORE_DRAM3_BASE, PROTOCORE_DRAM3_END);
 PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_hop_frames, NET_HOP_FRAMES_BYTES, PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES,
+                      PROTOCORE_DRAM2_END);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #elif PROTOCORE_HAS_DRAM2
 #define NET_TX_FRAMES_AT (PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES)
-#define NET_SEND_CELLS_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
+#define NET_HOP_FRAMES_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
+#define NET_SEND_CELLS_AT (NET_HOP_FRAMES_AT + NET_HOP_FRAMES_BYTES)
 #define NET_UNIT_CELLS_AT (NET_SEND_CELLS_AT + NET_SEND_CELLS_BYTES)
 #define NET_CTX_CELLS_AT (NET_UNIT_CELLS_AT + NET_UNIT_BYTES)
 PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_TOP);
@@ -389,10 +390,12 @@ PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROT
 PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_TOP);
 PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_TOP);
 PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_hop_frames, NET_HOP_FRAMES_BYTES, NET_HOP_FRAMES_AT, PROTOCORE_DRAM2_TOP);
 #else
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
 PROTOCORE_POOL_STORAGE(net_send_cells, NET_SEND_CELLS_BYTES);
+PROTOCORE_POOL_STORAGE(net_hop_frames, NET_HOP_FRAMES_BYTES);
 ParsMemoriaeInternae(net_rx_frames, NET_RX_FRAMES_BYTES);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #endif
@@ -723,6 +726,13 @@ static embed_bool net_tx_post(struct IdemipNetStorage *n, size_t len)
 
 static void net_arp_request(struct IdemipNetStorage *n, uint32_t target);
 
+// The octets of the frame that record @p slot of hop_wait holds, its Ethernet header first.
+static uint8_t *net_hop_frame(const struct IdemipNetStorage *n, const NetHopWait *slot)
+{
+    // Explicit cast: the difference is the index of the record, which is 0 or above
+    return mmgr_pars_storage_net_hop_frames + ((size_t)(slot - n->hop_wait) * IDEMIP_DMA_BUF_STRIDE);
+}
+
 // Keeps the frame of @p len octets in the kept buffer back until ARP resolves @p hop. RFC 1122 sec 2.3.2.2: the
 // latest frame to one unresolved address takes the place of an older one. The record copies the frame, and the kept
 // buffer stays the one open claim of the driver. NULL where each record holds a frame for another hop: the frame
@@ -757,7 +767,7 @@ static NetHopWait *net_arp_park(struct IdemipNetStorage *n, uint32_t hop, size_t
     {
         slot->asked = n->now_ms - IDEMIP_ARP_TMR_INTERVAL_MS;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slot->octets, .src = n->transmit, .bytes = len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = net_hop_frame(n, slot), .src = n->transmit, .bytes = len);
     slot->waiting = EMBED_TRUE;
     slot->v6 = EMBED_FALSE;
     // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
@@ -785,7 +795,7 @@ static void net_arp_flush(struct IdemipNetStorage *n)
         ArpTable.find(n->u.arp);
         if (ar->status == IDEMIP_OK && net_tx_hold(n))
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = slot->octets, .bytes = slot->len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = net_hop_frame(n, slot), .bytes = slot->len);
             // The destination address is the first field of the Ethernet header (RFC 894).
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = ar->mac, .bytes = IDEMIP_MAC_LEN);
             const embed_bool posted = net_tx_post(n, slot->len);
@@ -961,6 +971,7 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
 
 static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
 static_assert(IDEMIP_ENABLE_IP4_IDENT_PERMUTE, "the port gives Ip4Ident of idemIP a key");
+static_assert(IDEMIP_ENABLE_TCP_ICMP, "the port takes the TCB of each ICMP error from Dispatch of idemIP");
 static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
               "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
 
@@ -1651,35 +1662,9 @@ static void net_tcp_pmtu_resend(struct IdemipNetStorage *n, const protocore_pcb 
     net_tcp_resend(n, p, tcb);
 }
 
-// The IPv4 TCB that sent the TCP segment that an ICMP error quotes at @p quoted, with its TCP header at @p segment.
-// RFC 5927 sec 7.2: the quoted sequence number lies from SND.UNA up to SND.NXT, so that a forged message matches no
-// TCB. IDEMIP_TCP_PCB_NONE where none matches.
-static uint16_t net_tcb_of_quote(struct IdemipNetStorage *n, const uint8_t *quoted, const uint8_t *segment)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    const uint32_t local = idemip_ip4_src(quoted);
-    const uint32_t remote = idemip_ip4_dst(quoted);
-    const uint32_t seq = idemip_tcp_seq(segment);
-    for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
-    {
-        if (!net_tcb_load(n, tcb) || tp->info.ip_version != 4u)
-        {
-            continue;
-        }
-        const embed_bool same =
-            (embed_bool)(net_ip4_word(tp->info.local_ip) == local && net_ip4_word(tp->info.remote_ip) == remote &&
-                         tp->info.local_port == idemip_tcp_src_port(segment) &&
-                         tp->info.remote_port == idemip_tcp_dst_port(segment));
-        // The sequence space wraps, and the unsigned differences follow it.
-        if (same && (seq - tp->vars.snd_una) < (tp->vars.snd_nxt - tp->vars.snd_una))
-        {
-            return tcb;
-        }
-    }
-    return IDEMIP_TCP_PCB_NONE;
-}
-
 // RFC 1191 sec 3 and sec 6.4: a Datagram Too Big about a TCP segment of this end, which the frame @p frame carries.
+// Dispatch gives the TCB that sent the segment. RFC 5927 sec 7.2: the quoted sequence number lies from SND.UNA up to
+// SND.NXT there, so that a forged message lowers nothing.
 // The estimate that it lowers goes on the per-host row of the destination (sec 6.2). The TCB sends the part of the
 // dropped octets that fits at once, and each later ACK sends the next part. A message that lowers nothing sends
 // nothing, as sec 6.4 forbids a retransmission for each message.
@@ -1687,30 +1672,17 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
     const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_ICMP || di->ip_version != 4u ||
-        (ic->act & IDEMIP_ICMP_IN_ACT_TRANSPORT) == 0u || ic->type != NET_ICMP_DEST_UNREACHABLE ||
-        ic->code != IDEMIP_ICMP_DU_FRAG_NEEDED || ic->proto != IDEMIP_IP4_PROTO_TCP)
+    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG || di->ip_version != 4u)
     {
         return;
     }
+    const uint16_t tcb = di->pcb;
     const uint8_t *const ip = frame + di->ip_off;
-    const size_t header = idemip_ip4_hdr_len(ip);
-    const uint8_t *const message = ip + header;
+    const uint8_t *const message = ip + idemip_ip4_hdr_len(ip);
     // RFC 4884 sec 4: the length attribute bounds the "original datagram" field, and an ICMP Extension Structure can
     // follow it. The quote reads stay inside the field.
     const size_t len = IDEMIP_ICMP_ERR_HDR_LEN + ic->quote_len;
     const uint8_t *const quoted = message + IDEMIP_ICMP_ERR_HDR_LEN;
-    // RFC 792: the quote holds the internet header and the first 64 bits of the data. In a TCP segment, those bits
-    // hold the ports and the sequence number.
-    if (len < (size_t)IDEMIP_PMTU4_MSG_MIN || len < IDEMIP_ICMP_ERR_HDR_LEN + idemip_ip4_hdr_len(quoted) + 8u)
-    {
-        return;
-    }
-    const uint16_t tcb = net_tcb_of_quote(n, quoted, quoted + idemip_ip4_hdr_len(quoted));
-    if (tcb == IDEMIP_TCP_PCB_NONE)
-    {
-        return;
-    }
     Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
     ri->lookup_args = (Ip4RouteLookupArgs){.dst = idemip_ip4_dst(quoted)};
     Ip4Route.lookup(n->u.ip4_route);
@@ -1945,7 +1917,8 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
         return;
     }
     net_tcp_reply(n, frame);
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP)
+    // RFC 9293 sec 3.9.2.2 SHLD-26: a hard ICMP error ends the connection that it quotes, as a reset does.
+    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP && di->tcp_icmp != IDEMIP_TCP_ICMP_ABORT)
     {
         return;
     }
@@ -3523,7 +3496,7 @@ static embed_bool net6_park(struct IdemipNetStorage *n, const uint8_t *hop, size
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slot->octets, .src = n->transmit, .bytes = len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = net_hop_frame(n, slot), .src = n->transmit, .bytes = len);
     slot->waiting = EMBED_TRUE;
     slot->v6 = EMBED_TRUE;
     // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
@@ -3682,7 +3655,7 @@ static void net6_parked_send(struct IdemipNetStorage *n, NetHopWait *slot, const
 {
     if (net_tx_hold(n))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = slot->octets, .bytes = slot->len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = net_hop_frame(n, slot), .bytes = slot->len);
         // The destination address is the first field of the Ethernet header (RFC 894).
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = mac, .bytes = IDEMIP_MAC_LEN);
         if (net_tx_post(n, slot->len))
@@ -4807,6 +4780,7 @@ embed_bool protocore_net_start(void)
             return EMBED_FALSE;
         }
         mmgr_buf_zero(mmgr_pars_storage_net_rx_frames, net_rx_frames_bytes);
+        mmgr_buf_zero(mmgr_pars_storage_net_hop_frames, net_hop_frames_bytes);
         mmgr_buf_zero(mmgr_pars_storage_net_send_cells, net_send_cells_bytes);
 #if !PROTOCORE_HAS_DRAM3
         mmgr_buf_zero(mmgr_pars_storage_net_tx_frames, net_tx_frames_bytes);
