@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1c5644c`](https://github.com/dstroy0/ProtoCore/commit/1c5644ce4421fd14519a918ce251de00b98c25ec))
 - update CHANGELOG.md [skip ci] ([`7126f04`](https://github.com/dstroy0/ProtoCore/commit/7126f04ba9e1091de76e54dcea2b5e8e5eb4d2f6))
 - update CHANGELOG.md [skip ci] ([`06747e6`](https://github.com/dstroy0/ProtoCore/commit/06747e66f3acef3dce1b4ae0a9c157fea4e26ce0))
 - update CHANGELOG.md [skip ci] ([`46f26e1`](https://github.com/dstroy0/ProtoCore/commit/46f26e1d5105be9b797c92cae327d390c1dc4d14))
@@ -58,6 +59,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP 5c303e9, and keep its TCP Authentication Option off. ([`8bfd95f`](https://github.com/dstroy0/ProtoCore/commit/8bfd95fdb13643604a438c314a393659411bd6a1))
+- Refuse an SSH packet with no payload, and test the input that the SSH transport refuses. ([`9d32deb`](https://github.com/dstroy0/ProtoCore/commit/9d32deb6b6192004dfa6525f6bd532bf3ab6eead))
 - Take idemIP 0976145 with a random key for its IPv4 Identification, and follow each preferred lifetime of a prefix. ([`1b14a11`](https://github.com/dstroy0/ProtoCore/commit/1b14a112b6649f7dcb623fbb2885981a25baa7ad))
 - Take idemIP 5542dc5, and give its router choice a random key. ([`de34458`](https://github.com/dstroy0/ProtoCore/commit/de34458f07cec0f6c9fa7745331d6dff5c1774e0))
 - Send traffic in the key exchange case of the tunnel check. ([`7d879c4`](https://github.com/dstroy0/ProtoCore/commit/7d879c4e05a2013b6eb00e9ccf0ef068f3c6d605))
@@ -120,6 +123,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`2c0bc2c`](https://github.com/dstroy0/ProtoCore/commit/2c0bc2c2b7e56a9fa29a8e00a783fe72a7914622))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`7b11d98`](https://github.com/dstroy0/ProtoCore/commit/7b11d9826ab4eb413fd5bf5cee092c7835220224))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`42ab2af`](https://github.com/dstroy0/ProtoCore/commit/42ab2af3cf44557eea039e395e582e2f7a6e8d8f))
 - update the ESP32 build footprint table [skip ci] ([`c36886f`](https://github.com/dstroy0/ProtoCore/commit/c36886ff054a4373c6cdcb16d4a1bd3cab401801))
 - update the ESP32 build footprint table [skip ci] ([`f9a14dd`](https://github.com/dstroy0/ProtoCore/commit/f9a14ddb86627b1aae147e13260d7beae080f826))
