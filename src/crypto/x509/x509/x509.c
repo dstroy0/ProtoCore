@@ -13,6 +13,7 @@
 #include "crypto/x509/x509/x509.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.diff: compares two names
+#include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a host name with no length
 #include "memoria_operor/memoria_operor.h"       // memor.set: clears the view
 #include "shared/der/der.h"                      // Der: the one reader
 
