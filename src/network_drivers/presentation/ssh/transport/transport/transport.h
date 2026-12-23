@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -115,6 +115,8 @@ typedef struct
     embed_bool ext_info_sent;        ///< EXT_INFO already went out; RFC 8308 sec 2.4 allows it once.
     embed_bool authed;               ///< True after successful user authentication.
     uint32_t last_kex_ms;            ///< protocore_millis() when the last KEX completed.
+    uint32_t last_kex_seq_send;      ///< The send sequence number when the last KEX completed.
+    uint32_t last_kex_seq_recv;      ///< The receive sequence number when the last KEX completed.
 } SshSession;
 
 /** @brief Static pool of SSH session state (BSS), one for each SSH connection. */

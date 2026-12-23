@@ -1098,6 +1098,26 @@ static void test_the_client_changes_the_keys(void)
     keys_change_from(CLIENT_SLOT);
 }
 
+// RFC 4253 sec 9: a volume of packets starts one key exchange. The count starts again at the new keys. If not, each
+// exchange starts the next one, because a sequence number does not go back (sec 6.4).
+static void test_a_volume_of_packets_changes_the_keys_one_time(void)
+{
+    open_the_tunnel();
+    ssh_pkt[CLIENT_SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD * 2u;
+    ssh_pkt[SERVER_SLOT].seq_no_recv = SSH_REKEY_PACKET_THRESHOLD * 2u;
+    uint8_t epoch = ssh_sess[SERVER_SLOT].out.epoch;
+    unsigned exchanges = 0u;
+    for (unsigned pass = 0u; pass < 24u; pass++)
+    {
+        relay_pass();
+        exchanges += ssh_sess[SERVER_SLOT].out.epoch != epoch ? 1u : 0u;
+        epoch = ssh_sess[SERVER_SLOT].out.epoch;
+    }
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    TEST_ASSERT_EQUAL_UINT(1u, exchanges);
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+}
+
 // Run a handshake that inverts octet @p at of message @p message of the client. The server closes, and no login
 // passes. Message 1 is the KEXINIT, and message 2 is the KEXDH_INIT.
 static void server_refuses(unsigned message, size_t at)
@@ -1206,6 +1226,7 @@ int main(void)
     RUN_TEST(test_a_full_pool_ends_the_key_exchange);
     RUN_TEST(test_the_server_changes_the_keys);
     RUN_TEST(test_the_client_changes_the_keys);
+    RUN_TEST(test_a_volume_of_packets_changes_the_keys_one_time);
     RUN_TEST(test_the_server_refuses_a_malformed_kexinit);
     RUN_TEST(test_the_server_refuses_a_malformed_kexdh_init);
 #if PROTOCORE_ENABLE_SSH_ZLIB
