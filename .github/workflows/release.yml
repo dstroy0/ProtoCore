@@ -4,9 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  # A start by hand publishes the version of library.json to the PlatformIO registry, and makes no GitHub release.
+  workflow_dispatch:
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -32,7 +32,7 @@
     "type": "git",
     "url": "https://github.com/dstroy0/ProtoCore.git"
   },
-  "license": "AGPL-3.0-or-later WITH AdditionRef-Game-exception",
+  "license": "AGPL-3.0-or-later",
   "frameworks": ["arduino"],
   "platforms": ["espressif32"],
   "headers": ["protocore.h"],
