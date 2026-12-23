@@ -360,6 +360,13 @@ unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce);
 void host_peer_router2_advertise(uint8_t prf);
 
 /**
+ * @brief Send one Router Advertisement that gives the prefix HOST_PEER_PREFIX6 with the L and A flags. Its Valid and
+ *        Preferred Lifetimes are zero (RFC 4861 sec 4.6.2).
+ * @param second The second router of the link sends it. If not, the first one does.
+ */
+void host_peer_prefix_withdraw(embed_bool second);
+
+/**
  * @brief The source address of the last IPv6 datagram of the stack goes into @p src.
  *
  * @return EMBED_TRUE where that datagram went to the Ethernet address of the second router

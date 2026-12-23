@@ -250,6 +250,28 @@ void test_each_source_goes_to_the_router_of_its_prefix(void)
     protocore_net_udp_remove(other);
 }
 
+// RFC 8028 erratum 6035: a prefix that one router withdraws stays while another router still advertises it. The address
+// in it stays preferred. When the last router withdraws the prefix, the address does not stay preferred.
+void test_a_prefix_stays_while_one_router_advertises_it(void)
+{
+    static const uint8_t prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_advance(5000u);
+    protocore_net_ip address;
+    TEST_ASSERT_TRUE(address_of(prefix, &address));
+    host_peer_prefix_withdraw(EMBED_TRUE);
+    host_peer_advance(2000u);
+    TEST_ASSERT_TRUE_MESSAGE(address_of(prefix, &address), "the second router took the prefix of the first one");
+    host_peer_prefix_withdraw(EMBED_FALSE);
+    host_peer_advance(2000u);
+    TEST_ASSERT_FALSE_MESSAGE(address_of(prefix, &address), "the prefix stayed with no router");
+    TEST_ASSERT_EQUAL_UINT(1u, addresses_in(PROTOCORE_NET_ADDR6_DEPRECATED));
+    // RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again.
+    host_peer_ra_flags_send(0u);
+    host_peer_advance(2000u);
+    TEST_ASSERT_TRUE_MESSAGE(address_of(prefix, &address), "the address stayed deprecated");
+}
+
 /** @brief The destinations of the next case. One router gets all of them in 2 of 2^32 draws of the key. */
 #define ND6_TEST_DESTINATIONS 32u
 

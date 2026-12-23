@@ -717,16 +717,18 @@ static void peer6_dad_ns_send(const uint8_t *target, const uint8_t *nonce)
 // RFC 4861 sec 6.2.3: one Router Advertisement from the link-local address of the peer to the all-nodes group. It
 // carries the Source Link-Layer Address option, and the prefix of the link with the L and A flags (sec 4.6.2). Where
 // ra_route_bits is not 0, an RFC 4191 sec 2.3 Route Information option follows.
-static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags);
+static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags,
+                          embed_bool withdrawn);
 
 static void peer6_ra_send(void)
 {
-    peer6_ra_from(s_peer_ll6, PEER_MAC, s_peer_prefix6, s_peer.ra_flags);
+    peer6_ra_from(s_peer_ll6, PEER_MAC, s_peer_prefix6, s_peer.ra_flags, EMBED_FALSE);
 }
 
 // RFC 4861 sec 6.2.3: one Router Advertisement from the router at @p router and @p router_mac, to all-nodes. It gives
-// the prefix @p prefix, and has the flags octet @p flags.
-static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags)
+// the prefix @p prefix, and has the flags octet @p flags. The two lifetimes of a @p withdrawn prefix are zero.
+static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, const uint8_t *prefix, uint8_t flags,
+                          embed_bool withdrawn)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
@@ -748,8 +750,8 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
     pio[IDEMIP_ICMP6_ND_OPT_OFF_PREFIX_LEN] = 64u;
     pio[IDEMIP_ICMP6_ND_OPT_OFF_PREFIX_FLAGS] =
         (uint8_t)(IDEMIP_ICMP6_ND_PREFIX_FLAG_L | IDEMIP_ICMP6_ND_PREFIX_FLAG_A);
-    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_VALID, 86400u);
-    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED, 14400u);
+    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_VALID, withdrawn ? 0u : 86400u);
+    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED, withdrawn ? 0u : 14400u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX, .src = prefix,
                .bytes = IDEMIP_IP6_ADDR_LEN);
     at += 32u;
@@ -2185,7 +2187,15 @@ void host_peer_router2_advertise(uint8_t prf)
     peer_ensure();
     // Explicit cast keeps the octet of the flags, where the two bits of the preference go
     const uint8_t flags = (uint8_t)(prf << IDEMIP_ICMP6_RA_PRF_SHIFT);
-    peer6_ra_from(s_peer_router2_ll6, PEER_ROUTER2_MAC, s_peer_router2_prefix6, flags);
+    peer6_ra_from(s_peer_router2_ll6, PEER_ROUTER2_MAC, s_peer_router2_prefix6, flags, EMBED_FALSE);
+    host_peer_pump();
+}
+
+void host_peer_prefix_withdraw(embed_bool second)
+{
+    peer_ensure();
+    peer6_ra_from(second ? s_peer_router2_ll6 : s_peer_ll6, second ? PEER_ROUTER2_MAC : PEER_MAC, s_peer_prefix6, 0u,
+                  EMBED_TRUE);
     host_peer_pump();
 }
 

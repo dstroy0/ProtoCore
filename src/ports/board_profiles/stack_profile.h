@@ -161,4 +161,13 @@
 #define IDEMIP_ENABLE_IP6_IDENT 0
 #endif
 
+/**
+ * @brief The RFC 7844 anonymity profiles of idemIP for DHCPv4 and DHCPv6: off.
+ *
+ * The adapter asks for no profile. Each profile adds 8 octets to the block of each interface, and no code reads them.
+ */
+#ifndef IDEMIP_ENABLE_DHCP_ANONYMITY
+#define IDEMIP_ENABLE_DHCP_ANONYMITY 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
