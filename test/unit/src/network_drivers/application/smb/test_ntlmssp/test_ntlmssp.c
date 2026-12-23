@@ -365,3 +365,17 @@ void test_absent_identity_fields(void)
         TEST_ASSERT_EQUAL_UINT32(64, le32(buf + at + 4));
     }
 }
+
+// MS-NLMP sec 2.2.1.2: TargetInfoBufferOffset has 32 bits. A sum with the offset wraps in 32 bits, and the parser must
+// refuse it on each target.
+void test_an_offset_near_two_to_the_32_is_refused(void)
+{
+    NtlmChallenge challenge;
+    uint8_t bad[sizeof(CHALLENGE)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = CHALLENGE, .bytes = sizeof(bad));
+    bad[44] = 0xFCu;
+    bad[45] = 0xFFu;
+    bad[46] = 0xFFu;
+    bad[47] = 0xFFu;
+    TEST_ASSERT_FALSE(Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &challenge));
+}

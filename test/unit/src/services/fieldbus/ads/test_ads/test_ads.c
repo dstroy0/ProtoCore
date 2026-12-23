@@ -617,3 +617,59 @@ void test_builders_refuse_a_short_buffer(void)
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
 }
+
+// Each length of ADS has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
+void test_a_length_near_two_to_the_32_is_refused(void)
+{
+    AdsRequest r = route();
+    uint8_t buf[64];
+    AdsV.build_read_state_args.buf = buf;
+    AdsV.build_read_state_args.cap = sizeof(buf);
+    AdsV.build_read_state_args.r = &r;
+    Ads.build_read_state(ads_work);
+    const size_t n = AdsV.n;
+    AdsAmsHeader h;
+    AdsV.parse_ams_header_args.buf = buf;
+    AdsV.parse_ams_header_args.len = n;
+    AdsV.parse_ams_header_args.out = &h;
+    // The length of the AMS/TCP header, and then cbData of the AMS header
+    static const size_t FIELD[2] = {2u, 26u};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        uint8_t kept[4];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = buf + FIELD[k], .bytes = sizeof(kept));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + FIELD[k], .val = 0xFF, .bytes = sizeof(kept));
+        Ads.parse_ams_header(ads_work);
+        TEST_ASSERT_FALSE(AdsV.ok);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + FIELD[k], .src = kept, .bytes = sizeof(kept));
+        Ads.parse_ams_header(ads_work);
+        TEST_ASSERT_TRUE(AdsV.ok);
+    }
+
+    static const uint8_t RESP[10] = {0x00, 0x00, 0x00, 0x00, 0xFC, 0xFF, 0xFF, 0xFF, 0xAA, 0xBB};
+    AdsReadResult res;
+    AdsV.parse_read_args.data = RESP;
+    AdsV.parse_read_args.data_len = sizeof(RESP);
+    AdsV.parse_read_args.out = &res;
+    Ads.parse_read(ads_work);
+    TEST_ASSERT_FALSE(AdsV.ok);
+
+    static const uint8_t LENGTH[8] = {0xFE, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00};
+    static const uint8_t SAMPLE[29] = {
+        0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, // Length = 25, the octets that follow, and one stamp
+        0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00, 0x00, // one sample
+        0x0A, 0x00, 0x00, 0x00, 0xF0, 0xFF, 0xFF, 0xFF, 0x11,                   // size 0xFFFFFFF0, one octet present
+    };
+    g_calls = 0;
+    AdsV.parse_notification_args.on_sample = on_sample;
+    AdsV.parse_notification_args.user = NULL;
+    AdsV.parse_notification_args.data = LENGTH;
+    AdsV.parse_notification_args.data_len = sizeof(LENGTH);
+    Ads.parse_notification(ads_work);
+    TEST_ASSERT_FALSE(AdsV.ok);
+    AdsV.parse_notification_args.data = SAMPLE;
+    AdsV.parse_notification_args.data_len = sizeof(SAMPLE);
+    Ads.parse_notification(ads_work);
+    TEST_ASSERT_FALSE(AdsV.ok);
+    TEST_ASSERT_EQUAL_UINT32(0u, g_calls);
+}

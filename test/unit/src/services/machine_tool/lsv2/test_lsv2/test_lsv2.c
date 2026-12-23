@@ -250,3 +250,13 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, NULL));
     TEST_ASSERT_EQUAL_HEX8(0x5A, buf[0]); // header never written on refusal
 }
+
+// The length prefix has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
+void test_a_length_near_two_to_the_32_is_refused(void)
+{
+    static const uint8_t WIRE[12] = {0xFF, 0xFF, 0xFF, 0xFC, 'T', '_', 'O', 'K', 0x01, 0x02, 0x03, 0x04};
+    Lsv2Telegram t;
+    size_t consumed = 12345u;
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed));
+    TEST_ASSERT_EQUAL_size_t(12345u, consumed);
+}

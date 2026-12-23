@@ -112,7 +112,8 @@ void protocore_sftp_rd_string(const uint8_t *work)
     SftpV.rd_u32_args.r = r;
     protocore_sftp_rd_u32(work);
     uint32_t n = SftpV.u32;
-    if (!r->ok || r->off + n > r->len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (!r->ok || n > r->len - r->off)
     {
         r->ok = EMBED_FALSE;
         SftpV.ok = EMBED_FALSE;
@@ -389,13 +390,14 @@ void protocore_sftp_frame_len(const uint8_t *work)
         return;
     }
     uint32_t plen = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
-    size_t total = (size_t)plen + 4;
-    if (plen == 0 || total > max)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (plen == 0 || max < 4u || plen > max - 4u)
     {
         SftpV.n = (size_t)-1; // malformed (0-length) or larger than the caller can hold -> drop
         return;
     }
-    SftpV.n = total;
+    // Explicit cast widens the length, which max bounds
+    SftpV.n = (size_t)plen + 4u;
 }
 
 // --- response builders ---------------------------------------------------------------------------

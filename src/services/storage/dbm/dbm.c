@@ -133,7 +133,8 @@ static void replay_cb(uint64_t seq, uint64_t data_off, const uint8_t *payload, u
     {
         return;
     }
-    if (DBM_HDR + (size_t)klen + vlen > len)
+    // The record gives the lengths. A sum with vlen can wrap where size_t has 32 bits, and the difference cannot.
+    if (klen > len - DBM_HDR || vlen > len - DBM_HDR - klen)
     {
         return; // truncated / malformed payload
     }

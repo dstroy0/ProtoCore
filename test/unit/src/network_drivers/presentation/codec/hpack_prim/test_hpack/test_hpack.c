@@ -534,3 +534,24 @@ void test_encode_str_round_trips_every_octet(void)
     TEST_ASSERT_EQUAL_MEMORY(in, back, sizeof(in));
     TEST_ASSERT_EQUAL_size_t(n, pos);
 }
+
+// RFC 7541 sec 5.2: a string length of 0xFFFFFFFC, plain and with the Huffman flag.
+// A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
+void test_a_string_length_near_two_to_the_32_is_refused(void)
+{
+    // Sec 5.1: 127 in the prefix, then 0xFFFFFFFC - 127 in groups of seven bits
+    uint8_t block[8] = {0x7F, 0xFD, 0xFE, 0xFF, 0xFF, 0x0F, 'a', 'b'};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        char out[64];
+        size_t out_len = 0u;
+        size_t pos = 0u;
+        size_t used = 0u;
+        uint32_t value = 0u;
+        TEST_ASSERT_TRUE(HpackPrim.decode_int(hpack_prim_work, block, sizeof(block), 7, &used, &value));
+        TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFCu, value);
+        TEST_ASSERT_FALSE(
+            HpackPrim.decode_str(hpack_prim_work, block, sizeof(block), &pos, out, sizeof(out), &out_len));
+        block[0] = 0xFFu; // the Huffman flag of sec 5.2
+    }
+}

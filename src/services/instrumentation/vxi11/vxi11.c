@@ -93,7 +93,9 @@ static embed_bool xr_bytes(XdrR *r, const uint8_t **d, size_t *n)
         return EMBED_FALSE;
     }
     size_t pad = (4 - (len & 3)) & 3;
-    if (r->off + len + pad > r->len)
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    const size_t left = r->len - r->off;
+    if (len > left || pad > left - len)
     {
         r->ok = EMBED_FALSE;
         return EMBED_FALSE;

@@ -542,7 +542,8 @@ static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **
         }
         n = (size_t)v;
     }
-    if (r->pos + n > r->len) // payload bounds
+    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    if (n > r->len - r->pos) // payload bounds
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;

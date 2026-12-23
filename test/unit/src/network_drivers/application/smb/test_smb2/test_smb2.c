@@ -1092,3 +1092,20 @@ void test_signing_keys_and_aead_refuse_each_null_input(void)
     TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, NULL, blob, n, back, sizeof(back)));
     TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, KEY, blob, n, NULL, sizeof(back)));
 }
+
+// MS-SMB2 sec 2.2.20: DataLength has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on
+// each target.
+void test_a_read_length_near_two_to_the_32_is_refused(void)
+{
+    Smb2ReadResp read;
+    const size_t n = response(SMB2_READ, 16u, 17u) + 4u;
+    uint8_t *const b = g_reply + PROTOCORE_SMB2_HEADER_SIZE;
+    b[2] = 80u;
+    b[4] = 0xB0u; // 80 + 0xFFFFFFB0 is 2^32
+    b[5] = 0xFFu;
+    b[6] = 0xFFu;
+    b[7] = 0xFFu;
+    TEST_ASSERT_FALSE(Smb2.parse_read_response(smb2_work, g_reply, n, &read));
+    b[2] = 0xFFu; // the data starts past the message
+    TEST_ASSERT_FALSE(Smb2.parse_read_response(smb2_work, g_reply, n, &read));
+}

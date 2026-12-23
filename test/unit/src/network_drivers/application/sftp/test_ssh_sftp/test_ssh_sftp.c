@@ -791,3 +791,32 @@ void test_longname_clips_to_the_buffer(void)
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_STRING_LEN("-rw-r--", out, n < 7 ? n : 7);
 }
+
+// A sum with the length wraps in 32 bits, and the reader must refuse it on each target.
+void test_a_length_near_two_to_the_32_is_refused(void)
+{
+    static const uint8_t WRAPS[8] = {0xFF, 0xFF, 0xFF, 0xFC, 0x01, 0x02, 0x03, 0x04};
+    SftpReader r;
+    SftpV.rd_init_args.r = &r;
+    SftpV.rd_init_args.payload = WRAPS;
+    SftpV.rd_init_args.len = sizeof(WRAPS);
+    Sftp.rd_init(sftp_work);
+    const uint8_t *text = NULL;
+    uint32_t text_len = 0u;
+    SftpV.rd_string_args.r = &r;
+    SftpV.rd_string_args.out = &text;
+    SftpV.rd_string_args.out_len = &text_len;
+    Sftp.rd_string(sftp_work);
+    TEST_ASSERT_FALSE(SftpV.ok);
+    TEST_ASSERT_NULL(text);
+
+    SftpV.frame_len_args.buf = WRAPS;
+    SftpV.frame_len_args.have = sizeof(WRAPS);
+    SftpV.frame_len_args.max = 4096u;
+    Sftp.frame_len(sftp_work);
+    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+    // A limit that cannot hold the length field holds no packet
+    SftpV.frame_len_args.max = 3u;
+    Sftp.frame_len(sftp_work);
+    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+}

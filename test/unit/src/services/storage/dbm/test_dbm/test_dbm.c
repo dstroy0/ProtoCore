@@ -675,3 +675,18 @@ void test_compact_carries_empty_values(void)
     TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, "empty", 5, b, sizeof(b)));
     TEST_ASSERT_TRUE(protocore_dbm_contains(&g_db, "empty", 5));
 }
+
+// The value length of a record has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on
+// each target.
+void test_replay_skips_a_value_length_near_two_to_the_32(void)
+{
+    fresh();
+    TEST_ASSERT_TRUE(put_s("good", "yes"));
+    TEST_ASSERT_TRUE(raw_append(0, 4, 0xFFFFFFFCu, "abcd", 4));
+    TEST_ASSERT_TRUE(raw_append(0, 8, 0, "abcd", 4)); // the key runs past the record
+    TEST_ASSERT_TRUE(protocore_dbm_sync(&g_db));
+    TEST_ASSERT_TRUE(reboot());
+    TEST_ASSERT_TRUE(get_eq("good", "yes"));
+    TEST_ASSERT_EQUAL_UINT32(1, protocore_dbm_count(&g_db));
+    TEST_ASSERT_FALSE(protocore_dbm_contains(&g_db, "abcd", 4));
+}
