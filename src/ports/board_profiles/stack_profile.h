@@ -144,6 +144,37 @@
 #endif
 
 /**
+ * @brief The prefixes with the P flag that idemIP keeps for each interface (RFC 9762 sec 7.1): 1.
+ *
+ * A client with no prefix delegation ignores the flag, and no code reads the list. IDEMIP_ENABLE_PD_PREFERRED must stay
+ * at 1. The Arduino build and the PlatformIO build compile each source of idemIP, and pd_preferred.c does not compile
+ * with 0. Thus the list keeps its smallest size.
+ */
+#ifndef IDEMIP_PD_PREFERRED_PREFIXES
+#define IDEMIP_PD_PREFERRED_PREFIXES 1u
+#endif
+
+/**
+ * @brief The destinations that the address selection of idemIP sorts (RFC 6724 sec 6): 1.
+ *
+ * The adapter selects a source address (sec 5) and sorts no list of destinations. Thus the list keeps its smallest
+ * size.
+ */
+#ifndef IDEMIP_IP6_SELECT_DESTS
+#define IDEMIP_IP6_SELECT_DESTS 1u
+#endif
+
+/**
+ * @brief The rows of the policy table of idemIP (RFC 6724 sec 2.1): 9, the default rows.
+ *
+ * The adapter adds no row of its own. RFC 10076 sec 3.3 gives the unique local prefix of each address of this host its
+ * own label, and that takes no row.
+ */
+#ifndef IDEMIP_IP6_SELECT_POLICIES
+#define IDEMIP_IP6_SELECT_POLICIES 9u
+#endif
+
+/**
  * @brief The NAT64 prefixes that idemIP keeps for each interface (RFC 8781, RFC 7050): 1.
  *
  * The adapter makes no IPv6 address from an IPv4 address (RFC 6052), and no code reads the table. IDEMIP_ENABLE_NAT64
