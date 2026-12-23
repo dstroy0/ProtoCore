@@ -2180,11 +2180,12 @@ unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce)
     return s_peer.dad_solicits;
 }
 
-void host_peer_router2_advertise(void)
+void host_peer_router2_advertise(uint8_t prf)
 {
     peer_ensure();
-    const uint8_t high = (uint8_t)(IDEMIP_ICMP6_PRF_HIGH << IDEMIP_ICMP6_RA_PRF_SHIFT);
-    peer6_ra_from(s_peer_router2_ll6, PEER_ROUTER2_MAC, s_peer_router2_prefix6, high);
+    // Explicit cast keeps the octet of the flags, where the two bits of the preference go
+    const uint8_t flags = (uint8_t)(prf << IDEMIP_ICMP6_RA_PRF_SHIFT);
+    peer6_ra_from(s_peer_router2_ll6, PEER_ROUTER2_MAC, s_peer_router2_prefix6, flags);
     host_peer_pump();
 }
 

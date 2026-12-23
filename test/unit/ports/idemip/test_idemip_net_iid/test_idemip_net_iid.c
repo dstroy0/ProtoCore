@@ -161,7 +161,7 @@ void test_each_prefix_has_its_own_identifier(void)
     static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
     protocore_net_ip first;
     TEST_ASSERT_TRUE(host_peer_ipv6_up(&first));
-    host_peer_router2_advertise();
+    host_peer_router2_advertise(IDEMIP_ICMP6_PRF_HIGH);
     host_peer_advance(5000u);
     protocore_net_ip second;
     TEST_ASSERT_TRUE(address_of(second_prefix, &second));

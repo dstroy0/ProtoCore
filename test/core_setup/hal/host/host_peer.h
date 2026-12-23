@@ -354,9 +354,10 @@ unsigned host_peer_dad_solicits(uint8_t *nonce, unsigned *with_nonce);
 
 /**
  * @brief Send one Router Advertisement from the second router of the link. It gives the prefix
- *        HOST_PEER_ROUTER2_PREFIX6 with the L and A flags, and the High preference of RFC 4191 sec 2.2.
+ *        HOST_PEER_ROUTER2_PREFIX6 with the L and A flags.
+ * @param prf The preference of RFC 4191 sec 2.2, such as IDEMIP_ICMP6_PRF_HIGH. The first router has the Medium one.
  */
-void host_peer_router2_advertise(void);
+void host_peer_router2_advertise(uint8_t prf);
 
 /**
  * @brief The source address of the last IPv6 datagram of the stack goes into @p src.

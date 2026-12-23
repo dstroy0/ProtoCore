@@ -184,20 +184,27 @@ void test_another_nodes_solicitation_makes_a_duplicate(void)
 static const uint8_t s_off_link[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0xFFu, 0u, 0u,
                                                         0u,    0u,    0u,    0u,    0u, 0u,    0u, 0x01u};
 
-// One datagram of four octets from @p pcb to s_off_link. The source of it goes into @p src. True where it went to
-// the second router of the link.
-static embed_bool send_off_link(const protocore_udp_pcb *pcb, uint8_t *src)
+// One datagram of four octets from @p pcb to s_off_link, with @p host as the last octet of the address. The source of
+// it goes into @p src. True where it went to the second router of the link.
+static embed_bool send_off_link_to(const protocore_udp_pcb *pcb, uint8_t host, uint8_t *src)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
     protocore_net_ip to = {PROTOCORE_NET_TYPE_V6, {0}};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to.bytes, .src = s_off_link, .bytes = IDEMIP_IP6_ADDR_LEN);
+    to.bytes[IDEMIP_IP6_ADDR_LEN - 1u] = host;
     const protocore_net_err sent = protocore_net_udp_sendto(pcb, b, &to, 9u);
     protocore_net_pbuf_free(b);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, sent);
     host_peer_advance(100u);
     return host_peer_udp6_last(src);
+}
+
+// One datagram to s_off_link itself, as send_off_link_to() sends it.
+static embed_bool send_off_link(const protocore_udp_pcb *pcb, uint8_t *src)
+{
+    return send_off_link_to(pcb, s_off_link[IDEMIP_IP6_ADDR_LEN - 1u], src);
 }
 
 // The preferred address of interface 0 in the 64-bit prefix @p prefix, into @p out. False where it holds none.
@@ -222,7 +229,7 @@ void test_each_source_goes_to_the_router_of_its_prefix(void)
     static const uint8_t first_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
     static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    host_peer_router2_advertise();
+    host_peer_router2_advertise(IDEMIP_ICMP6_PRF_HIGH);
     host_peer_advance(5000u);
     protocore_net_ip first;
     protocore_net_ip second;
@@ -243,13 +250,38 @@ void test_each_source_goes_to_the_router_of_its_prefix(void)
     protocore_net_udp_remove(other);
 }
 
+/** @brief The destinations of the next case. One router gets all of them in 2 of 2^32 draws of the key. */
+#define ND6_TEST_DESTINATIONS 32u
+
+// RFC 4311 sec 2: two routers of one preference divide the destinations. Each destination keeps its router.
+void test_equal_routers_divide_the_destinations(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_router2_advertise(IDEMIP_ICMP6_PRF_MEDIUM);
+    host_peer_advance(5000u);
+    protocore_udp_pcb *const pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(pcb);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
+    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    unsigned to_second = 0u;
+    for (uint8_t host = 1u; host <= ND6_TEST_DESTINATIONS; host++)
+    {
+        const embed_bool second = send_off_link_to(pcb, host, src);
+        TEST_ASSERT_EQUAL_MESSAGE(second, send_off_link_to(pcb, host, src), "a destination changed its router");
+        to_second += second ? 1u : 0u;
+    }
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, to_second, "the second router took no destination");
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(ND6_TEST_DESTINATIONS, to_second, "the first router took no destination");
+    protocore_net_udp_remove(pcb);
+}
+
 // RFC 6724 sec 5 Rule 5.5, which RFC 8028 sec 3 makes a SHOULD. With no source bound, the host takes the address in a
 // prefix that the next hop advertised. The second router has the High preference, and thus is the next hop.
 void test_the_source_is_in_a_prefix_of_the_next_hop(void)
 {
     static const uint8_t second_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_ROUTER2_PREFIX6;
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
-    host_peer_router2_advertise();
+    host_peer_router2_advertise(IDEMIP_ICMP6_PRF_HIGH);
     host_peer_advance(5000u);
     protocore_net_ip second;
     TEST_ASSERT_TRUE(address_of(second_prefix, &second));
