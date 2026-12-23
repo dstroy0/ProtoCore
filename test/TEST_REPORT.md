@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-23 07:59:23
+**Generated:** 2026-12-23 10:32:10
 **Command:** `harness.py run` over 436 native envs
-**Result:** ✅ 7897 passed, 0 failed - 4392s
+**Result:** ✅ 7901 passed, 0 failed - 5759s
 
 ---
 
@@ -319,7 +319,7 @@
 | test_sep2                  | native_sep2                     |     6 |   ✅   |        - |
 | test_sercos                | native_sercos                   |    13 |   ✅   |        - |
 | test_session               | native_session                  |    29 |   ✅   |        - |
-| test_sftp_server           | native_sftp_server              |    17 |   ✅   |        - |
+| test_sftp_server           | native_sftp_server              |    21 |   ✅   |        - |
 | test_sht3x                 | native_sht3x                    |     7 |   ✅   |        - |
 | test_sigfox                | native_sigfox_at                |     6 |   ✅   |        - |
 | test_signaling             | native_signaling                |     9 |   ✅   |        - |
@@ -8981,7 +8981,7 @@
 
 ---
 
-## test_sftp_server - native_sftp_server - ✅ 17 passed
+## test_sftp_server - native_sftp_server - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -8996,15 +8996,19 @@
 |   6 | `test_s6_4_a_write_that_the_store_refuses_changes_nothing`           |   ✅   | The next request still starts at its own first octet                     |
 |   7 | `test_s6_2_a_handle_that_is_not_open_fails`                          |   ✅   |                                                                          |
 |   8 | `test_s6_2_a_full_handle_table_refuses_an_open`                      |   ✅   |                                                                          |
-|   9 | `test_s6_a_text_past_the_packet_gets_an_error`                       |   ✅   |                                                                          |
-|  10 | `test_s6_a_path_past_the_limit_is_refused`                           |   ✅   |                                                                          |
-|  11 | `test_s6_7_a_long_directory_comes_in_more_answers`                   |   ✅   | Explicit casts keep one digit                                            |
-|  12 | `test_s6_6_a_directory_and_a_file_change_and_go`                     |   ✅   |                                                                          |
-|  13 | `test_s6_11_no_path_goes_above_the_root`                             |   ✅   |                                                                          |
-|  14 | `test_s8_a_request_that_the_server_does_not_have`                    |   ✅   |                                                                          |
-|  15 | `test_a_write_header_that_never_ends_closes_the_channel`             |   ✅   |                                                                          |
-|  16 | `test_a_connection_that_closes_closes_its_files`                     |   ✅   |                                                                          |
-|  17 | `test_an_answer_that_cannot_go_out_ends_the_session`                 |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
+|   9 | `test_s6_a_request_with_no_offset_is_refused`                        |   ✅   |                                                                          |
+|  10 | `test_s6_a_text_past_the_packet_gets_an_error`                       |   ✅   |                                                                          |
+|  11 | `test_s6_a_path_past_the_limit_is_refused`                           |   ✅   |                                                                          |
+|  12 | `test_s6_7_a_long_directory_comes_in_more_answers`                   |   ✅   | Explicit casts keep one digit                                            |
+|  13 | `test_s6_7_the_longest_name_is_in_the_list`                          |   ✅   |                                                                          |
+|  14 | `test_s7_a_file_that_the_store_cannot_open_gives_failure`            |   ✅   |                                                                          |
+|  15 | `test_s6_6_a_directory_and_a_file_change_and_go`                     |   ✅   |                                                                          |
+|  16 | `test_s6_11_no_path_goes_above_the_root`                             |   ✅   |                                                                          |
+|  17 | `test_s8_a_request_that_the_server_does_not_have`                    |   ✅   |                                                                          |
+|  18 | `test_a_write_header_that_never_ends_closes_the_channel`             |   ✅   |                                                                          |
+|  19 | `test_a_connection_that_closes_closes_its_files`                     |   ✅   |                                                                          |
+|  20 | `test_data_that_no_session_takes_gets_no_answer`                     |   ✅   |                                                                          |
+|  21 | `test_an_answer_that_cannot_go_out_ends_the_session`                 |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
 
 </details>
 
