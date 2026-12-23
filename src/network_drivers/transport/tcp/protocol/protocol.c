@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -672,7 +672,10 @@ void protocore_conn_pool_init(uint8_t *work)
     // over the atomic members races nothing.
     for (int i = 0; i < MAX_CONNS; i++)
     {
+        // The serial goes on. A body or a fetch of a connection before the stop can still hold the last one.
+        const uint32_t serial = conn_pool[i].serial;
         conn_pool[i] = CONN_POOL_CTX(work)->blank;
+        conn_pool[i].serial = serial;
         conn_pool[i].id = (uint8_t)i;
         protocore_conn_set_state((uint8_t)i, CONN_FREE);
     }

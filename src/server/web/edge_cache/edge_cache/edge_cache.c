@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -14,6 +14,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
+#include "server/core/worker/worker.h" // protocore_plain_guard: the pool of a temporary cell
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
 
@@ -171,6 +172,37 @@ static embed_bool header_line_value(const char *p, const char *lend, const char 
     return EMBED_TRUE;
 }
 
+// Find the next line of field @p name in [*at, end), and step past it. The value goes to @p value with no space
+// around it, and with no terminator. False at the end of the header block.
+static embed_bool field_line_next(const char **at, const char *end, const char *name, size_t namelen,
+                                  const char **value, size_t *value_len)
+{
+    const char *p = *at;
+    while (p < end && *p != '\r' && *p != '\n') // a blank line ends the header block
+    {
+        const char *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '\n');
+        const char *const line_end = lf ? lf : end;
+        const char *const next = lf ? lf + 1 : end;
+        const char *const colon =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(line_end - p), .val = ':');
+        if (colon && (size_t)(colon - p) == namelen &&
+            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p, .other = name, .cap = namelen, .ci = EMBED_TRUE) ==
+                namelen)
+        {
+            const size_t rest = (size_t)(line_end - colon) - 1u;
+            const char *const v =
+                colon + 1 + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = rest, .other = " \t");
+            const size_t held = (size_t)(line_end - v);
+            *value = v;
+            *value_len = held - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = held, .other = " \t\r");
+            *at = next;
+            return EMBED_TRUE;
+        }
+        p = next;
+    }
+    return EMBED_FALSE;
+}
+
 // The entries that this file calls before their definitions. --- the entries
 // -----------------------------------------------------------
 
@@ -251,6 +283,91 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         p = (le < end) ? le + 1 : end;
     }
     EdgeCacheV.ok = EMBED_FALSE;
+}
+
+// RFC 9110 sec 5.3: the lines of one list field are one list, with a comma between them. The member ok is true where
+// the field has a line and the list fits. The member too_long is true where the list does not fit.
+void protocore_edge_cache_header_list(const uint8_t *work)
+{
+    (void)work;
+    const char *const hdrs = EdgeCacheV.header_list_args.hdrs;
+    const size_t len = EdgeCacheV.header_list_args.len;
+    const char *const name = EdgeCacheV.header_list_args.name;
+    char *const out = EdgeCacheV.header_list_args.out;
+    const size_t out_cap = EdgeCacheV.header_list_args.out_cap;
+
+    EdgeCacheV.ok = EMBED_FALSE;
+    EdgeCacheV.too_long = EMBED_FALSE;
+    out[0] = '\0';
+    const char *at = EMBED_CALL(memor.chr, MemoriaCfg, .src = hdrs, .bytes = len, .val = '\n');
+    if (!at)
+    {
+        return; // a status line and no field
+    }
+    at++;
+    const size_t namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1u);
+    const char *value = NULL;
+    size_t value_len = 0u;
+    size_t pos = 0u;
+    while (field_line_next(&at, hdrs + len, name, namelen, &value, &value_len))
+    {
+        const size_t comma = EdgeCacheV.ok ? 1u : 0u;
+        if (value_len + comma >= out_cap - pos) // the terminator takes one byte
+        {
+            out[0] = '\0';
+            EdgeCacheV.ok = EMBED_FALSE;
+            EdgeCacheV.too_long = EMBED_TRUE;
+            return;
+        }
+        if (EdgeCacheV.ok)
+        {
+            out[pos] = ',';
+            pos++;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = value, .bytes = value_len);
+        pos += value_len;
+        out[pos] = '\0';
+        EdgeCacheV.ok = EMBED_TRUE;
+    }
+}
+
+// The octets of the Cache-Control lines of one answer, joined to one list, with the NUL.
+#define EDGE_CONTROL_LIST_CAP 128u
+
+// Read the Cache-Control of an answer. The member ok is true where the answer has the field. A field that does not fit
+// the cell can hold a directive that nobody reads. Thus it counts as no-store, and so does a pool with no cell.
+void protocore_edge_cache_response_control(const uint8_t *work)
+{
+    protocore_cache_control *const cc = EdgeCacheV.response_control_args.cc;
+    // The call gives the cell back before it returns
+    char *const list =
+        (char *)protocore_plain_guard()->temporary_buf_alloc(EDGE_CONTROL_LIST_CAP, protocore_plain_owner());
+    if (list == NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = cc, .val = 0u, .bytes = sizeof(*cc));
+        cc->no_store = EMBED_TRUE;
+        EdgeCacheV.ok = EMBED_TRUE;
+        return;
+    }
+    EdgeCacheV.header_list_args.hdrs = EdgeCacheV.response_control_args.hdrs;
+    EdgeCacheV.header_list_args.len = EdgeCacheV.response_control_args.len;
+    EdgeCacheV.header_list_args.name = "Cache-Control";
+    EdgeCacheV.header_list_args.out = list;
+    EdgeCacheV.header_list_args.out_cap = EDGE_CONTROL_LIST_CAP;
+    protocore_edge_cache_header_list(work);
+    EdgeCacheV.header_list_args.out = NULL;
+    HttpcacheV.control_parse_args.s = list;
+    HttpcacheV.control_parse_args.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = list, .cap = EDGE_CONTROL_LIST_CAP);
+    HttpcacheV.control_parse_args.cc = cc;
+    Httpcache.control_parse(work);
+    HttpcacheV.control_parse_args.s = NULL;
+    protocore_plain_guard()->buf_release(list, protocore_plain_owner());
+    if (EdgeCacheV.too_long)
+    {
+        cc->no_store = EMBED_TRUE;
+        EdgeCacheV.ok = EMBED_TRUE;
+    }
 }
 
 // IMF-fixdate "Sun, 06 Nov 1994 08:49:37 GMT" or RFC 850 "Sunday, 06-Nov-94 08:49:37 GMT" (from past ',').
@@ -361,11 +478,6 @@ void protocore_edge_cache_parse_http_date(const uint8_t *work)
         return;
     }
 
-    if (mon < 1 || mon > 12)
-    {
-        EdgeCacheV.epoch = -1;
-        return;
-    }
     if (mday < 1 || mday > 31 || hh > 23 || mm > 59 || ss > 60)
     {
         EdgeCacheV.epoch = -1;
@@ -373,6 +485,29 @@ void protocore_edge_cache_parse_http_date(const uint8_t *work)
     }
     int64_t days = days_from_civil(year, mon, mday);
     EdgeCacheV.epoch = days * 86400 + (int64_t)hh * 3600 + (int64_t)mm * 60 + ss;
+}
+
+// Read the Expires of an answer. The member epoch is -1 where the answer does not have the field. RFC 9111 sec 5.3: a
+// value that is no date, "0" above all, is a time in the past, and gives the epoch 0.
+void protocore_edge_cache_response_expires(const uint8_t *work)
+{
+    static const char NAME[] = "Expires";
+    const char *at = EdgeCacheV.response_expires_args.hdrs;
+    const char *const end = at + EdgeCacheV.response_expires_args.len;
+    const char *value = NULL;
+    size_t value_len = 0u;
+    if (!field_line_next(&at, end, NAME, sizeof(NAME) - 1u, &value, &value_len))
+    {
+        EdgeCacheV.epoch = -1;
+        return;
+    }
+    EdgeCacheV.parse_http_date_args.s = value;
+    EdgeCacheV.parse_http_date_args.len = value_len;
+    protocore_edge_cache_parse_http_date(work);
+    if (EdgeCacheV.epoch < 0)
+    {
+        EdgeCacheV.epoch = 0;
+    }
 }
 
 void protocore_edge_cache_freshness_lifetime(const uint8_t *work)
@@ -629,6 +764,12 @@ static void lru_push_front(EdgeCacheStore *s, uint16_t i)
     }
 }
 
+// A fetch or a response reads an entry across many polls. Its bytes stay until that ends, also after a free.
+static embed_bool entry_in_use(const EdgeCacheStore *s, uint16_t i)
+{
+    return s->in_use != NULL && s->in_use(&s->entries[i]);
+}
+
 static void store_free(EdgeCacheStore *s, uint16_t i)
 {
     lru_unlink(s, i);
@@ -695,7 +836,7 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     uint16_t slot = PROTOCORE_EDGE_LRU_NONE;
     for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
-        if (!s->entries[i].used)
+        if (!s->entries[i].used && !entry_in_use(s, i))
         {
             slot = i;
             break;
@@ -703,12 +844,16 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     }
     if (slot == PROTOCORE_EDGE_LRU_NONE)
     {
-        if (s->lru_tail == PROTOCORE_EDGE_LRU_NONE)
+        slot = s->lru_tail;
+        while (slot != PROTOCORE_EDGE_LRU_NONE && entry_in_use(s, slot))
+        {
+            slot = s->entries[slot].lru.prev;
+        }
+        if (slot == PROTOCORE_EDGE_LRU_NONE)
         {
             EdgeCacheV.entry = NULL;
-            return; // PROTOCORE_EDGE_CACHE_SLOTS == 0
+            return; // each entry is in use
         }
-        slot = s->lru_tail;
         // Offer the evicted entry, with its content, to the L2 write-back hook. A transient entry has no key, and
         // the hook does not get it.
         if (s->on_evict && s->entries[slot].key[0] != '\0')
@@ -830,16 +975,22 @@ void protocore_edge_cache_entry_set_freshness(const uint8_t *work)
     int64_t response_time_epoch = EdgeCacheV.entry_set_freshness_args.response_time_epoch;
     uint32_t now_ms = EdgeCacheV.entry_set_freshness_args.now_ms;
 
+    // RFC 9110 sec 6.6.1: the time of the arrival stands for a Date that the answer does not have
+    int64_t sent_epoch = date_epoch;
+    if (sent_epoch < 0)
+    {
+        sent_epoch = response_time_epoch;
+    }
     EdgeCacheV.freshness_lifetime_args.cc = cc;
     EdgeCacheV.freshness_lifetime_args.shared = shared;
-    EdgeCacheV.freshness_lifetime_args.date_epoch = date_epoch;
+    EdgeCacheV.freshness_lifetime_args.date_epoch = sent_epoch;
     EdgeCacheV.freshness_lifetime_args.expires_epoch = expires_epoch;
     protocore_edge_cache_freshness_lifetime(work);
     long lifetime = EdgeCacheV.secs;
     // RFC 9111 sec 4.2.2: heuristics apply only when no explicit expiration time is present. Date
     // plus Expires is an explicit one, however far in the past it lies. Thus it clamps to 0, stale on
-    // arrival, and the heuristic and the default do not apply.
-    if (lifetime < 0 && !(date_epoch >= 0 && expires_epoch >= 0))
+    // arrival, and the heuristic and the default do not apply. An Expires of 0 is in the past with no Date too.
+    if (lifetime < 0 && expires_epoch != 0 && !(sent_epoch >= 0 && expires_epoch >= 0))
     {
         EdgeCacheV.heuristic_lifetime_args.date_epoch = date_epoch;
         EdgeCacheV.heuristic_lifetime_args.last_modified_epoch = last_modified_epoch;
@@ -850,11 +1001,15 @@ void protocore_edge_cache_entry_set_freshness(const uint8_t *work)
             lifetime = PROTOCORE_EDGE_DEFAULT_TTL_S;
         }
     }
-    if (lifetime < 0)
+    // RFC 9111 sec 5.2.2.4: an answer with no-cache serves no request before the origin validates it. Thus it is
+    // stale on arrival. The same applies to a stored answer that a 304 with no-store names.
+    if (lifetime < 0 || cc->no_cache || cc->no_store)
     {
         lifetime = 0;
     }
     e->lifetime_s = lifetime;
+    // RFC 9111 sec 4.2.4: these directives forbid a stale answer
+    e->no_stale = cc->no_cache || cc->no_store || cc->must_revalidate || cc->proxy_revalidate || cc->s_maxage >= 0;
     EdgeCacheV.initial_age_args.age_hdr = age_hdr;
     EdgeCacheV.initial_age_args.date_epoch = date_epoch;
     EdgeCacheV.initial_age_args.response_time_epoch = response_time_epoch;
@@ -986,7 +1141,7 @@ void protocore_edge_cache_store_free_entry(const uint8_t *work)
 
     for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
-        if (&s->entries[i] == e)
+        if (&s->entries[i] == e && s->entries[i].used)
         {
             store_free(s, i);
             return;
@@ -1106,24 +1261,13 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
 
     char v[128];
     protocore_cache_control cc;
-    EdgeCacheV.header_value_args.hdrs = new_hdrs;
-    EdgeCacheV.header_value_args.len = hdr_len;
-    EdgeCacheV.header_value_args.name = "Cache-Control";
-    EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
-    protocore_edge_cache_header_value(work);
-    if (EdgeCacheV.ok)
-    {
-        HttpcacheV.control_parse_args.s = v;
-        HttpcacheV.control_parse_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        HttpcacheV.control_parse_args.cc = &cc;
-        Httpcache.control_parse(work);
-    }
-    else
-    {
-        HttpcacheV.control_init_args.cc = &cc;
-        Httpcache.control_init(work);
-    }
+    EdgeCacheV.response_control_args.hdrs = new_hdrs;
+    EdgeCacheV.response_control_args.len = hdr_len;
+    EdgeCacheV.response_control_args.cc = &cc;
+    protocore_edge_cache_response_control(work);
+    const embed_bool has_control = EdgeCacheV.ok;
+    const long kept_lifetime = e->lifetime_s;
+    const embed_bool kept_no_stale = e->no_stale;
 
     int64_t date = -1;
     EdgeCacheV.header_value_args.hdrs = new_hdrs;
@@ -1139,20 +1283,10 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
         protocore_edge_cache_parse_http_date(work);
         date = EdgeCacheV.epoch;
     }
-    int64_t expires = -1;
-    EdgeCacheV.header_value_args.hdrs = new_hdrs;
-    EdgeCacheV.header_value_args.len = hdr_len;
-    EdgeCacheV.header_value_args.name = "Expires";
-    EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
-    protocore_edge_cache_header_value(work);
-    if (EdgeCacheV.ok)
-    {
-        EdgeCacheV.parse_http_date_args.s = v;
-        EdgeCacheV.parse_http_date_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        protocore_edge_cache_parse_http_date(work);
-        expires = EdgeCacheV.epoch;
-    }
+    EdgeCacheV.response_expires_args.hdrs = new_hdrs;
+    EdgeCacheV.response_expires_args.len = hdr_len;
+    protocore_edge_cache_response_expires(work);
+    const int64_t expires = EdgeCacheV.epoch;
 
     int32_t age = 0;
     EdgeCacheV.header_value_args.hdrs = new_hdrs;
@@ -1226,6 +1360,16 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     EdgeCacheV.entry_set_freshness_args.response_time_epoch = response_time_epoch;
     EdgeCacheV.entry_set_freshness_args.now_ms = now_ms;
     protocore_edge_cache_entry_set_freshness(work);
+    // RFC 9111 sec 3.2: a field that the 304 does not have stays as the store has it. Thus a 304 with no
+    // Cache-Control makes no limit of the stored answer weaker. A lifetime below zero is one that nobody knows.
+    if (!has_control)
+    {
+        e->no_stale = kept_no_stale;
+        if (kept_lifetime >= 0 && kept_lifetime < e->lifetime_s)
+        {
+            e->lifetime_s = kept_lifetime;
+        }
+    }
 }
 
 /** @brief The operands and the outcome. */

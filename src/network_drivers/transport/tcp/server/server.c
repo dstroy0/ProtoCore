@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -590,6 +590,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
 #else
     slot->owner = 0;
 #endif
+    slot->serial++; // the count wraps, and only a change of it counts
     protocore_conn_pool_set_state_at((uint8_t)free_slot, CONN_ACTIVE); // reserves the entry in the bitmask
     slot->pcb = newpcb;
     slot->last_activity_ms = Clock.ms;

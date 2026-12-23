@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -25,6 +25,7 @@
 #include "network_drivers/presentation/http/http.h"                    // Http.set_edge_poll
 #include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, HttpParser.get_header, http_pool
 #include "network_drivers/transport/tcp/client/client.h"               // TcpClient: the dialed connection
+#include "network_drivers/transport/tcp/common/common.h"               // conn_pool: the serial
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"                         // protocore_client_*
 #include "protocore.h"                                                 // PC, Middleware, MwResult, ChunkSource
@@ -61,6 +62,7 @@ typedef struct
     embed_bool used;
     EdgeFetch f;
     uint8_t client_slot;
+    uint32_t conn_serial; // the serial of the client connection, thus a new one on the entry gets no answer of it
     embed_bool revalidate;
     EdgeEntry *reval_entry;              // the stale entry in revalidation (nullptr for a plain miss)
     const EdgeFetchTransport *transport; // plaintext or TLS transport, chosen per route at start_fetch
@@ -277,6 +279,29 @@ static int alloc_fetch(uint8_t *work)
     return -1;
 }
 
+// True while a validation or a response in flight reads entry @p e.
+static embed_bool entry_in_use(const EdgeEntry *e)
+{
+    // The signature belongs to the store. Thus the borrow comes from the accessor and not a parameter.
+    const uint8_t *const work = protocore_edge_cache_proxy_span();
+    for (uint8_t i = 0u; i < PROTOCORE_EDGE_FETCH_SLOTS; i++)
+    {
+        if (EDGE_CACHE_PROXY_CTX(work)->fetches[i].used && EDGE_CACHE_PROXY_CTX(work)->fetches[i].reval_entry == e)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    for (uint8_t i = 0u; i < MAX_CONNS; i++)
+    {
+        if (EDGE_CACHE_PROXY_CTX(work)->serve[i].active && EDGE_CACHE_PROXY_CTX(work)->serve[i].entry == e &&
+            protocore_resp_holds_slot(i))
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
 // The ChunkSource: page the cached body to the client. On completion (or exhaustion) release a
 // transient passthrough entry (key ""). A dropped connection leaves the transient LRU-reclaimable.
 static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
@@ -481,6 +506,21 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EdgeCacheV.vary_serialize_args.out = vary_vals;
     EdgeCacheV.vary_serialize_args.out_cap = sizeof(vary_vals);
     EdgeCache.vary_serialize(work);
+    if (!EdgeCacheV.ok)
+    {
+        serve_passthrough(work, slot, f); // no key holds the request fields that the answer varies on
+        return;
+    }
+
+    // The new answer replaces the stored one of the same key. A lookup of two entries finds the old one first.
+    EdgeCacheV.store_lookup_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
+    EdgeCacheV.store_lookup_args.canon = fs->canon;
+    EdgeCacheV.store_lookup_args.vary_key = vary_vals;
+    EdgeCacheV.store_lookup_args.now_ms = now;
+    EdgeCache.store_lookup(work);
+    EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
+    EdgeCacheV.store_free_entry_args.e = EdgeCacheV.entry;
+    EdgeCache.store_free_entry(work);
 
     EdgeCacheV.store_alloc_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
     EdgeCacheV.store_alloc_args.canon = fs->canon;
@@ -533,7 +573,6 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EDGE_CACHE_PROXY_CTX(work)->store.stats.bytes_stored += bl;
 
     int64_t date = -1;
-    int64_t expires = -1;
     int64_t last_mod = -1;
     int32_t age = 0;
     char v[64];
@@ -550,19 +589,10 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
         EdgeCache.parse_http_date(work);
         date = EdgeCacheV.epoch;
     }
-    EdgeCacheV.header_value_args.hdrs = head;
-    EdgeCacheV.header_value_args.len = head_len;
-    EdgeCacheV.header_value_args.name = "Expires";
-    EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
-    EdgeCache.header_value(work);
-    if (EdgeCacheV.ok)
-    {
-        EdgeCacheV.parse_http_date_args.s = v;
-        EdgeCacheV.parse_http_date_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        EdgeCache.parse_http_date(work);
-        expires = EdgeCacheV.epoch;
-    }
+    EdgeCacheV.response_expires_args.hdrs = head;
+    EdgeCacheV.response_expires_args.len = head_len;
+    EdgeCache.response_expires(work);
+    const int64_t expires = EdgeCacheV.epoch;
     if (e->last_modified[0])
     {
         EdgeCacheV.parse_http_date_args.s = e->last_modified;
@@ -621,37 +651,25 @@ static void on_fetch_done(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32
     if (f->status == 200)
     {
         protocore_cache_control cc;
-        HttpcacheV.control_init_args.cc = &cc;
-        Httpcache.control_init(work);
-        char v[128];
-        EdgeCacheV.header_value_args.hdrs = head;
-        EdgeCacheV.header_value_args.len = head_len;
-        EdgeCacheV.header_value_args.name = "Cache-Control";
-        EdgeCacheV.header_value_args.out = v;
-        EdgeCacheV.header_value_args.out_cap = sizeof(v);
-        EdgeCache.header_value(work);
-        if (EdgeCacheV.ok)
-        {
-            HttpcacheV.control_parse_args.s = v;
-            HttpcacheV.control_parse_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-            HttpcacheV.control_parse_args.cc = &cc;
-            Httpcache.control_parse(work);
-        }
+        EdgeCacheV.response_control_args.hdrs = head;
+        EdgeCacheV.response_control_args.len = head_len;
+        EdgeCacheV.response_control_args.cc = &cc;
+        EdgeCache.response_control(work);
         char vary_hdr[PROTOCORE_EDGE_VARY_MAX];
-        vary_hdr[0] = '\0';
-        EdgeCacheV.header_value_args.hdrs = head;
-        EdgeCacheV.header_value_args.len = head_len;
-        EdgeCacheV.header_value_args.name = "Vary";
-        EdgeCacheV.header_value_args.out = vary_hdr;
-        EdgeCacheV.header_value_args.out_cap = sizeof(vary_hdr);
-        EdgeCache.header_value(work);
+        EdgeCacheV.header_list_args.hdrs = head;
+        EdgeCacheV.header_list_args.len = head_len;
+        EdgeCacheV.header_list_args.name = "Vary";
+        EdgeCacheV.header_list_args.out = vary_hdr;
+        EdgeCacheV.header_list_args.out_cap = sizeof(vary_hdr);
+        EdgeCache.header_list(work);
+        const embed_bool vary_known = !EdgeCacheV.too_long;
         EdgeCacheV.is_storeable_args.status = 200;
         EdgeCacheV.is_storeable_args.method = "GET";
         EdgeCacheV.is_storeable_args.cc = &cc;
         EdgeCacheV.is_storeable_args.vary_header = vary_hdr[0] ? vary_hdr : NULL;
         EdgeCacheV.is_storeable_args.body_len = f->body_len;
         EdgeCache.is_storeable(work);
-        if (EdgeCacheV.ok)
+        if (EdgeCacheV.ok && vary_known)
         {
             if (fs->revalidate && fs->reval_entry) // 200 on a revalidation replaces the stale entry
             {
@@ -875,6 +893,7 @@ static embed_bool start_fetch(uint8_t *work, uint8_t slot, const HttpReq *req, E
     }
     EdgeFetchSlot *fs = &EDGE_CACHE_PROXY_CTX(work)->fetches[fi];
     fs->client_slot = slot;
+    fs->conn_serial = conn_pool[slot].serial;
     fs->revalidate = (reval != NULL);
     fs->reval_entry = reval;
     fs->route = m;
@@ -961,7 +980,10 @@ static EdgeEntry *try_promote_l2(uint8_t *work, const char *canon, uint32_t now)
         EdgeCache.store_free_entry(work); // L2 miss or digest collision -> not promoted
         return NULL;
     }
-    e->lifetime_s = 0; // force stale: freshness is untrustworthy across a reboot -> caller revalidates
+    // The L2 record holds no freshness and no directive. Thus the entry has no known lifetime, which is stale, and
+    // it gives no stale answer. The origin validates it first.
+    e->lifetime_s = -1;
+    e->no_stale = EMBED_TRUE;
     e->initial_age = 0;
     e->date_epoch = e->expires_epoch = -1;
     e->age_hdr = 0;
@@ -1069,6 +1091,25 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     return MW_HALT; // client request suspended until the fetch completes
 }
 
+// End the fetch @p fs of connection @p slot with no answer.
+static void fetch_drop(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs)
+{
+#if PROTOCORE_ENABLE_EDGE_MESH
+    if (fs->phase == EDGE_FETCH_PHASE_MESH)
+    {
+        EdgeMeshV.fetch_end_args.m = &fs->mf;
+        EdgeMeshV.fetch_end_args.t = &EDGE_CACHE_PROXY_CTX(work)->transport;
+        EdgeMesh.fetch_end(work);
+    }
+    else
+#endif
+    {
+        EdgeFetcher.end(work, &fs->f, fs->transport);
+    }
+    fs->used = EMBED_FALSE;
+    EDGE_CACHE_PROXY_CTX(work)->pending[slot].active = EMBED_FALSE;
+}
+
 // Per-connection poll hook: drive an in-flight sibling query, then the origin fetch, then serve. Returns true while it
 // owns the connection.
 static embed_bool edge_cache_poll(uint8_t slot)
@@ -1085,20 +1126,18 @@ static embed_bool edge_cache_poll(uint8_t slot)
     EdgeFetchSlot *fs = &EDGE_CACHE_PROXY_CTX(work)->fetches[fi];
     uint32_t now = Clock.ms;
 
+    // The client left. A new client can hold the entry of the pool already, and it gets no answer of this fetch.
+    ConnPoolV.slot = slot;
+    ConnPool.active(protocore_conn_pool_span());
+    if (!ConnPoolV.ok || conn_pool[slot].serial != fs->conn_serial)
+    {
+        fetch_drop(work, slot, fs);
+        return EMBED_FALSE;
+    }
+
 #if PROTOCORE_ENABLE_EDGE_MESH
     if (fs->phase == EDGE_FETCH_PHASE_MESH)
     {
-        ConnPoolV.slot = slot;
-        ConnPool.active(protocore_conn_pool_span());
-        if (!ConnPoolV.ok) // client vanished mid-query: abort
-        {
-            EdgeMeshV.fetch_end_args.m = &fs->mf;
-            EdgeMeshV.fetch_end_args.t = &EDGE_CACHE_PROXY_CTX(work)->transport;
-            EdgeMesh.fetch_end(protocore_edge_cache_proxy_span());
-            fs->used = EMBED_FALSE;
-            EDGE_CACHE_PROXY_CTX(work)->pending[slot].active = EMBED_FALSE;
-            return EMBED_TRUE;
-        }
         EdgeMeshV.fetch_pump_args.m = &fs->mf;
         EdgeMeshV.fetch_pump_args.t = &EDGE_CACHE_PROXY_CTX(work)->transport;
         EdgeMeshV.fetch_pump_args.now_ms = now;
@@ -1131,16 +1170,6 @@ static embed_bool edge_cache_poll(uint8_t slot)
 #endif
 
     const EdgeFetchTransport *tport = fs->transport; // the transport chosen for this fetch (plaintext or TLS)
-    ConnPoolV.slot = slot;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok) // client vanished mid-fetch: abort
-    {
-        EdgeFetcher.end(protocore_edge_cache_proxy_span(), &fs->f, tport);
-        fs->used = EMBED_FALSE;
-        EDGE_CACHE_PROXY_CTX(work)->pending[slot].active = EMBED_FALSE;
-        return EMBED_TRUE;
-    }
-
     EdgeFetchStatus edge_fetcher_status = EdgeFetcher.pump(protocore_edge_cache_proxy_span(), &fs->f, tport, now);
     EdgeFetchStatus st = edge_fetcher_status;
     if (st == EDGE_FETCH_STATUS_PENDING)
@@ -1152,7 +1181,7 @@ static embed_bool edge_cache_poll(uint8_t slot)
     {
         on_fetch_done(work, slot, fs, now);
     }
-    else if (st == EDGE_FETCH_STATUS_FAILED && fs->revalidate && fs->reval_entry)
+    else if (st == EDGE_FETCH_STATUS_FAILED && fs->revalidate && fs->reval_entry && !fs->reval_entry->no_stale)
     {
         serve_hit(work, slot, fs->reval_entry, now, "STALE"); // stale-if-error: serve the last good copy
     }
@@ -1502,6 +1531,7 @@ void protocore_edge_proxy_enable(uint8_t *work)
 {
     EdgeCacheV.store_init_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
     EdgeCache.store_init(work);
+    EDGE_CACHE_PROXY_CTX(work)->store.in_use = entry_in_use;
     for (int i = 0; i < PROTOCORE_EDGE_FETCH_SLOTS; i++)
     {
         EDGE_CACHE_PROXY_CTX(work)->fetches[i].used = EMBED_FALSE;
@@ -1648,6 +1678,7 @@ void protocore_edge_proxy_reset(uint8_t *work)
 {
     EdgeCacheV.store_init_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
     EdgeCache.store_init(work);
+    EDGE_CACHE_PROXY_CTX(work)->store.in_use = entry_in_use;
 #if PROTOCORE_ENABLE_DBM
     if (EDGE_CACHE_PROXY_CTX(work)->l2)
     {

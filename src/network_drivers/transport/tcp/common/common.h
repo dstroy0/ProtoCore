@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,6 +58,7 @@ typedef struct TcpConn
     uint8_t id;                ///< Fixed connection index (0 … MAX_CONNS-1).
     embed_atomic_u32 state;    ///< Lifecycle state; acquire/release for inter-task visibility.
     protocore_pcb *pcb;        ///< Stack control block; null when the entry is free.
+    uint32_t serial;           ///< Count of the accepts on this entry; tells a new connection from the last one.
     uint32_t last_activity_ms; ///< `protocore_millis()` timestamp of last TX/RX event.
     uint32_t idle_ms;          ///< Idle limit from the listener at accept; 0 takes conn_timeout_ms of the pool.
 
