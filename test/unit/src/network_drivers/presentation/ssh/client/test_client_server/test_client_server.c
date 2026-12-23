@@ -687,6 +687,52 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     TEST_ASSERT_EQUAL_UINT(1u, forwarded_channels());
 }
 
+// The open channels of the client, of each type.
+static unsigned client_channels(void)
+{
+    unsigned count = 0u;
+    for (size_t k = 0u; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        count += ssh_chan[CLIENT_SLOT][k].open ? 1u : 0u;
+    }
+    return count;
+}
+
+// RFC 4254 sec 6.1, sec 7.1 and sec 7.2: a client rejects a session, a remote forward and a direct-tcpip channel that
+// the server asks for. If not, a corrupt server gets a shell or a connection to another host from the device. Each
+// request gets one answer, and the tunnel stays up.
+static void test_the_client_serves_no_request_of_a_server_role(void)
+{
+    // byte 90, string type, uint32 channel 1, window 4096 and packet 1024
+    static const char SESSION[] = "\132\000\000\000\007session\000\000\000\001\000\000\020\000\000\000\004\000";
+    // The same head with channel 2, then string "127.0.0.1", uint32 port 9, an empty originator and its uint32 port
+    static const char DIRECT[] = "\132\000\000\000\014direct-tcpip\000\000\000\002\000\000\020\000\000\000\004\000"
+                                 "\000\000\000\011"
+                                 "127.0.0.1"
+                                 "\000\000\000\011\000\000\000\000\000\000\000\000";
+    // byte 80, string "tcpip-forward", a wanted reply, an empty address and port 8023
+    static const char FORWARD[] = "\120\000\000\000\015tcpip-forward\001\000\000\000\000\000\000\037\127";
+    static const struct
+    {
+        const char *message;
+        size_t len;
+    } REQUESTS[] = {{SESSION, sizeof(SESSION) - 1u}, {DIRECT, sizeof(DIRECT) - 1u}, {FORWARD, sizeof(FORWARD) - 1u}};
+    open_the_tunnel();
+    const unsigned channels = client_channels();
+    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    for (uint32_t k = 0u; k < 3u; k++)
+    {
+        // Explicit cast reads the message as octets
+        server_sends((const uint8_t *)REQUESTS[k].message, REQUESTS[k].len);
+        relay_pass();
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(channels, client_channels(), "the client opened a channel");
+        TEST_ASSERT_EQUAL_UINT32(sent + 1u + k, ssh_pkt[CLIENT_SLOT].seq_no_send);
+        TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    }
+    protocore_worker_set_self(0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, host_peer_connect(8023u), "the client opened a listener");
+}
+
 // RFC 4253 sec 9: end @p starter asks for new keys on an open tunnel. Each end then uses the other key epoch. The
 // session identifier and the state of the connection do not change, and the tunnel still carries messages.
 static void keys_change_from(uint8_t starter)
@@ -830,6 +876,7 @@ int main(void)
     RUN_TEST(test_a_port_of_zero_dials_port_22);
     RUN_TEST(test_no_free_connection_stops_the_start);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
+    RUN_TEST(test_the_client_serves_no_request_of_a_server_role);
     RUN_TEST(test_the_server_changes_the_keys);
     RUN_TEST(test_the_client_changes_the_keys);
     RUN_TEST(test_the_server_refuses_a_malformed_kexinit);

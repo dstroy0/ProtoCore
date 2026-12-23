@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -693,7 +693,9 @@ void protocore_ssh_connection_global_request_handle(const uint8_t *work)
     embed_bool is_cancel = (name_len == 20 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name,
                                                          .other = "cancel-tcpip-forward", .bytes = 20) == 0);
 
-    if (is_fwd || is_cancel)
+    // RFC 4254 sec 7.1: only a client asks for a remote forward, and a client rejects the request from a server. It
+    // then gets the answer of a request with an unknown name.
+    if ((is_fwd || is_cancel) && !ssh_pkt[i].is_client)
     {
         // Request-specific data: bind address (string) followed by bind port (uint32).
         const uint8_t *addr;
@@ -921,16 +923,20 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + off + 8, .width = MMGR_ENDIAN_32);
     off += 12;
 
-    embed_bool is_session =
-        (type_len == 7 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "session", .bytes = 7) == 0);
-    embed_bool is_dtcpip =
-        (type_len == 12 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "direct-tcpip", .bytes = 12) == 0);
+    // RFC 4254 sec 6.1 and sec 7.2: a client rejects a session and a direct-tcpip channel that the server opens. If
+    // not, a corrupt server gets a shell, a file transfer or a connection to another host from the client, with no
+    // login.
+    const embed_bool as_client = ssh_pkt[i].is_client;
+    embed_bool is_session = !as_client && type_len == 7 &&
+                            EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "session", .bytes = 7) == 0;
+    embed_bool is_dtcpip = !as_client && type_len == 12 &&
+                           EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "direct-tcpip", .bytes = 12) == 0;
     // RFC 4254 sec 7.2: for a connection to a port with a remote forward, the listen end opens a channel to the other
     // side. That channel travels toward the end that asked for the forward. Thus only that end accepts it. The listen
     // end sends them, and treats an inbound one as a type that it does not serve.
     embed_bool is_fwd_tcpip = (type_len == 15 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type,
                                                             .other = "forwarded-tcpip", .bytes = 15) == 0) &&
-                              ssh_pkt[i].is_client;
+                              as_client;
     if (!is_session && !is_dtcpip && !is_fwd_tcpip)
     {
         SshConnectionV.i32 = build_open_failure(out, cap, sender, 3u, out_len);
@@ -1173,6 +1179,20 @@ void protocore_ssh_connection_window_change_parse(const uint8_t *work)
     return;
 }
 
+// Answers a CHANNEL_REQUEST of channel @p c into @p out: SUCCESS when @p accept is true, and FAILURE if not (RFC 4254
+// sec 5.4). Returns 0, or -1 when the answer does not fit.
+static int request_reply(const SshChannel *c, embed_bool accept, uint8_t *out, size_t *out_len, size_t cap)
+{
+    if (cap < 5)
+    {
+        return -1;
+    }
+    out[0] = accept ? SSH_MSG_CHANNEL_SUCCESS : SSH_MSG_CHANNEL_FAILURE;
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + 1, .val = c->peer_id, .width = MMGR_ENDIAN_32);
+    *out_len = 5;
+    return 0;
+}
+
 void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
@@ -1219,6 +1239,14 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     if (!c)
     {
         SshConnectionV.i32 = -1;
+        return;
+    }
+
+    // Each request below is for a session (RFC 4254 sec 6). A channel that carries a TCP connection takes none of them.
+    // If not, a server gets a file transfer from a client on a channel of the remote forward.
+    if (c->type != SSH_CHAN_SESSION)
+    {
+        SshConnectionV.i32 = want_reply ? request_reply(c, EMBED_FALSE, out, out_len, cap) : 0;
         return;
     }
 
@@ -1315,22 +1343,7 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     // A callback above can call this module again and write the reply length. The reply starts empty again. Thus a
     // request with want_reply FALSE draws no octets.
     *out_len = 0;
-    if (!want_reply)
-    {
-        SshConnectionV.i32 = 0;
-        return;
-    }
-
-    if (cap < 5)
-    {
-        SshConnectionV.i32 = -1;
-        return;
-    }
-    out[0] = accept ? SSH_MSG_CHANNEL_SUCCESS : SSH_MSG_CHANNEL_FAILURE;
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + 1, .val = c->peer_id, .width = MMGR_ENDIAN_32);
-    *out_len = 5;
-    SshConnectionV.i32 = 0;
-    return;
+    SshConnectionV.i32 = want_reply ? request_reply(c, accept, out, out_len, cap) : 0;
 }
 
 // ---------------------------------------------------------------------------

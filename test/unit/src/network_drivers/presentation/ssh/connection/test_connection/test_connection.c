@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // connection/connection.c is the channel multiplexer of RFC 4254 (sec 5.2, 5.3, 6.2, 6.4, 6.5, 6.7, 7.2 and 8).
@@ -1498,6 +1498,39 @@ void test_sec6_each_session_request_with_its_fields_succeeds(void)
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "env", fields, n));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "env", fields, 8u));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "x11-req", NULL, 0));
+}
+
+// RFC 4254 sec 6: a shell, a command and a terminal are for a session. A channel that carries a TCP connection takes
+// none of them. The channel stays open for its octets.
+void test_sec6_a_tcp_channel_takes_no_session_request(void)
+{
+    static const SshChanType TCP_TYPES[2] = {SSH_CHAN_DIRECT_TCPIP, SSH_CHAN_FORWARDED_TCPIP};
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t fields[64];
+    const size_t n = put_string(fields, "scp -t /");
+    SshChannel *channel = NULL;
+    for (size_t k = 0u; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        if (ssh_chan[0][k].open && ssh_chan[0][k].local_id == local)
+        {
+            channel = &ssh_chan[0][k];
+        }
+    }
+    TEST_ASSERT_NOT_NULL(channel);
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        channel->type = TCP_TYPES[k];
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "shell", NULL, 0));
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "exec", fields, n));
+        TEST_ASSERT_EQUAL_INT(SSH_CHAN_SERVICE_NONE, channel->service);
+        TEST_ASSERT_TRUE(channel->open);
+    }
+    uint8_t out[8];
+    size_t olen = 1u;
+    TEST_ASSERT_EQUAL_INT(0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+    channel->type = SSH_CHAN_SESSION;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "shell", NULL, 0));
 }
 
 // RFC 4254 sec 5.4: a request with want_reply FALSE draws no reply. A request that this end cannot read, or one for a

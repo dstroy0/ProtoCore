@@ -778,7 +778,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6426 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6427 test cases**, in **384** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7693,7 +7693,7 @@ A full directory of all **6426 test cases**, in **384** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (100 tests)</b></summary>
+<summary><b>test_connection (101 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8279,6 +8279,20 @@ A full directory of all **6426 test cases**, in **384** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "env", fields, n));`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "env", fields, 8u));`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "x11-req", NULL, 0));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec6_a_tcp_channel_takes_no_session_request</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (channel)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "shell", NULL, 0));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "exec", fields, n));`
+      * `Assert equal int (SSH_CHAN_SERVICE_NONE, channel->service)`
+      * `Assert true (channel->open)`
+      * `Assert equal int (0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "shell", NULL, 0));`
   </details>
 
   <details style="margin-left: 20px;">
