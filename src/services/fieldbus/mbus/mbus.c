@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -287,7 +287,23 @@ void protocore_mbus_record_next(const uint8_t *work)
     out->data = NULL;
     out->data_len = 0;
 
-    if (coding == (uint8_t)MBUS_DIF_SPECIAL) // manufacturer-specific / idle: no VIF, no fixed data
+    // EN 13757-3: the data of the manufacturer has no VIF, and goes to the end of the telegram.
+    if (dif == MBUS_DIF_MANUFACTURER || dif == MBUS_DIF_MANUFACTURER_MORE)
+    {
+        const size_t rest = len - p;
+        if (rest > UINT8_MAX)
+        {
+            MbusV.ok = EMBED_FALSE;
+            return;
+        }
+        // Explicit cast narrows a count that the test above bounds to one octet
+        out->data_len = (uint8_t)rest;
+        out->data = rest ? body + p : NULL;
+        *pos = len;
+        MbusV.ok = EMBED_TRUE;
+        return;
+    }
+    if (coding == (uint8_t)MBUS_DIF_SPECIAL) // an idle filler: no VIF, no data
     {
         *pos = p;
         MbusV.ok = EMBED_TRUE;

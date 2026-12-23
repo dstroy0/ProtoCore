@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the wired M-Bus frame + record codec (services/fieldbus/mbus/mbus.h).
@@ -737,4 +737,220 @@ void test_builders_refuse_a_short_buffer(void)
     MbusV.build_long_args.data_len = 4;
     Mbus.build_long(mbus_work);
     TEST_ASSERT_EQUAL_UINT(0u, MbusV.n);
+}
+
+static embed_bool next_record(const uint8_t *body, size_t len, size_t *pos, MbusRecord *out)
+{
+    MbusV.record_next_args = (MbusRecordNextArgs){.body = body, .len = len, .pos = pos, .out = out};
+    Mbus.record_next(mbus_work);
+    return MbusV.ok;
+}
+
+// EN 13757-3: DIF 0x0F and 0x1F begin the data of the manufacturer, which goes to the end of the telegram. Its octets
+// are no records. DIF 0x2F is an idle filler, and the next record comes after it.
+void test_the_manufacturer_data_is_one_record(void)
+{
+    static const uint8_t DIFS[] = {0x0Fu, 0x1Fu};
+    for (size_t k = 0u; k < sizeof(DIFS); k++)
+    {
+        // A filler, one INT8 record of energy, then manufacturer data that reads as an INT8 record too
+        const uint8_t body[] = {0x2Fu, 0x01u, 0x03u, 0x07u, DIFS[k], 0x01u, 0x03u, 0x09u};
+        size_t pos = 0u;
+        MbusRecord r;
+        TEST_ASSERT_TRUE(next_record(body, sizeof(body), &pos, &r));
+        TEST_ASSERT_EQUAL_size_t(1u, pos);
+        TEST_ASSERT_NULL(r.data);
+        TEST_ASSERT_TRUE(next_record(body, sizeof(body), &pos, &r));
+        TEST_ASSERT_EQUAL_HEX8(0x03u, r.vif);
+        TEST_ASSERT_TRUE(next_record(body, sizeof(body), &pos, &r));
+        TEST_ASSERT_EQUAL_HEX8(DIFS[k], r.dif);
+        TEST_ASSERT_EQUAL_UINT8(3u, r.data_len);
+        TEST_ASSERT_EQUAL_PTR(body + 5, r.data);
+        TEST_ASSERT_FALSE_MESSAGE(next_record(body, sizeof(body), &pos, &r), "the manufacturer data gave a record");
+    }
+    // The data can have no octets, and one length octet counts them
+    static const uint8_t LAST[1] = {0x0Fu};
+    static uint8_t large[258];
+    size_t pos = 0u;
+    MbusRecord r;
+    TEST_ASSERT_TRUE(next_record(LAST, sizeof(LAST), &pos, &r));
+    TEST_ASSERT_NULL(r.data);
+    large[0] = 0x0Fu;
+    pos = 0u;
+    TEST_ASSERT_TRUE(next_record(large, 256u, &pos, &r));
+    TEST_ASSERT_EQUAL_UINT8(255u, r.data_len);
+    pos = 0u;
+    TEST_ASSERT_FALSE(next_record(large, 257u, &pos, &r));
+}
+
+// The chain of a DIFE and of a VIFE can end the octets, and so can the length octet of a variable field.
+void test_a_record_that_ends_in_its_header_is_refused(void)
+{
+    static const uint8_t DIFE[] = {0x81u, 0x81u};
+    static const uint8_t DIFE_THEN_END[] = {0x81u, 0x01u};
+    static const uint8_t VIFE[] = {0x01u, 0x83u};
+    static const uint8_t LVAR[] = {0x0Du, 0x03u};
+    static const uint8_t LVAR_LARGE[] = {0x0Du, 0x03u, 0xC0u};
+    static const struct
+    {
+        const uint8_t *body;
+        size_t len;
+    } BAD[] = {{DIFE, sizeof(DIFE)},
+               {DIFE_THEN_END, sizeof(DIFE_THEN_END)},
+               {VIFE, sizeof(VIFE)},
+               {LVAR, sizeof(LVAR)},
+               {LVAR_LARGE, sizeof(LVAR_LARGE)}};
+    MbusRecord r;
+    size_t pos = 0u;
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        pos = 0u;
+        TEST_ASSERT_FALSE(next_record(BAD[k].body, BAD[k].len, &pos, &r));
+        TEST_ASSERT_EQUAL_size_t(0u, pos);
+    }
+    // One DIFE and one VIFE, then the value. A record of no data has no value.
+    static const uint8_t WHOLE[] = {0x81u, 0x01u, 0x83u, 0x3Bu, 0x07u, 0x00u, 0x03u};
+    TEST_ASSERT_TRUE(next_record(WHOLE, sizeof(WHOLE), &pos, &r));
+    TEST_ASSERT_EQUAL_HEX8(0x07u, r.data[0]);
+    TEST_ASSERT_TRUE(next_record(WHOLE, sizeof(WHOLE), &pos, &r));
+    TEST_ASSERT_NULL(r.data);
+
+    TEST_ASSERT_FALSE(next_record(NULL, 4u, &pos, &r));
+    TEST_ASSERT_FALSE(next_record(WHOLE, sizeof(WHOLE), NULL, &r));
+    pos = 0u;
+    TEST_ASSERT_FALSE(next_record(WHOLE, sizeof(WHOLE), &pos, NULL));
+}
+
+void test_a_value_of_a_bad_record_is_refused(void)
+{
+    static const uint8_t DATA[8] = {0x12u, 0x34u, 0x56u, 0x78u, 0u, 0u, 0u, 0u};
+    int64_t value = 0;
+    float real = 0.0f;
+    const MbusRecord whole = {.coding = MBUS_DIF_INT32, .data = DATA, .data_len = 4u};
+    const MbusRecord bad[] = {
+        {.coding = MBUS_DIF_INT32, .data = NULL, .data_len = 4u},
+        {.coding = MBUS_DIF_INT64, .data = DATA, .data_len = 0u},
+        {.coding = MBUS_DIF_INT64, .data = DATA, .data_len = 9u},
+        {.coding = MBUS_DIF_BCD2, .data = DATA, .data_len = 0u},
+        {.coding = MBUS_DIF_BCD12, .data = DATA, .data_len = 7u},
+        {.coding = MBUS_DIF_REAL32, .data = DATA, .data_len = 3u},
+    };
+    for (size_t k = 0u; k < sizeof(bad) / sizeof(bad[0]); k++)
+    {
+        MbusV.record_value_int_args = (MbusRecordValueIntArgs){.r = &bad[k], .out = &value};
+        Mbus.record_value_int(mbus_work);
+        TEST_ASSERT_FALSE(MbusV.ok);
+        MbusV.record_value_real_args = (MbusRecordValueRealArgs){.r = &bad[k], .out = &real};
+        Mbus.record_value_real(mbus_work);
+        TEST_ASSERT_FALSE(MbusV.ok);
+    }
+    const struct
+    {
+        const MbusRecord *r;
+        int64_t *value;
+        float *real;
+    } missing[] = {{NULL, &value, &real}, {&whole, NULL, NULL}};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        MbusV.record_value_int_args = (MbusRecordValueIntArgs){.r = missing[k].r, .out = missing[k].value};
+        Mbus.record_value_int(mbus_work);
+        TEST_ASSERT_FALSE(MbusV.ok);
+        MbusV.record_value_real_args = (MbusRecordValueRealArgs){.r = missing[k].r, .out = missing[k].real};
+        Mbus.record_value_real(mbus_work);
+        TEST_ASSERT_FALSE(MbusV.ok);
+    }
+    // The low nibble of a BCD octet can be no digit too
+    static const uint8_t LOW[1] = {0x1Au};
+    const MbusRecord low = {.coding = MBUS_DIF_BCD2, .data = LOW, .data_len = 1u};
+    MbusV.record_value_int_args = (MbusRecordValueIntArgs){.r = &low, .out = &value};
+    Mbus.record_value_int(mbus_work);
+    TEST_ASSERT_FALSE(MbusV.ok);
+}
+
+// Each code of the VIF table is in one range, and a code between two ranges has no unit.
+void test_each_vif_between_the_ranges_has_no_unit(void)
+{
+    static const uint8_t NONE[] = {0x20u, 0x27u, 0x40u, 0x57u, 0x6Cu, 0x7Fu};
+    static const uint8_t SOME[] = {0x00u, 0x08u, 0x10u, 0x18u, 0x28u, 0x2Fu, 0x30u, 0x37u, 0x38u,
+                                   0x3Fu, 0x58u, 0x5Fu, 0x60u, 0x63u, 0x64u, 0x67u, 0x68u, 0x6Bu};
+    MbusUnit unit = MBUS_UNIT_WH;
+    for (size_t k = 0u; k < sizeof(NONE); k++)
+    {
+        MbusV.vif_decode_args = (MbusVifDecodeArgs){.vif = NONE[k], .unit = &unit, .exp10 = NULL};
+        Mbus.vif_decode(mbus_work);
+        TEST_ASSERT_FALSE(MbusV.ok);
+        TEST_ASSERT_EQUAL(MBUS_UNIT_UNKNOWN, unit);
+    }
+    for (size_t k = 0u; k < sizeof(SOME); k++)
+    {
+        int8_t exp10 = 0;
+        MbusV.vif_decode_args = (MbusVifDecodeArgs){.vif = SOME[k], .unit = NULL, .exp10 = &exp10};
+        Mbus.vif_decode(mbus_work);
+        TEST_ASSERT_TRUE(MbusV.ok);
+    }
+}
+
+void test_each_frame_call_refuses_a_missing_operand(void)
+{
+    uint8_t buf[16] = {0u};
+    MbusFrame frame;
+    size_t consumed = 0u;
+    MbusV.build_ack_args = (MbusBuildAckArgs){.buf = NULL, .cap = 1u};
+    Mbus.build_ack(mbus_work);
+    TEST_ASSERT_EQUAL_size_t(0u, MbusV.n);
+    MbusV.build_short_args = (MbusBuildShortArgs){.buf = NULL, .cap = 5u};
+    Mbus.build_short(mbus_work);
+    TEST_ASSERT_EQUAL_size_t(0u, MbusV.n);
+    const MbusBuildLongArgs longs[] = {
+        {.buf = NULL, .cap = sizeof(buf)},
+        {.buf = buf, .cap = sizeof(buf), .data = buf, .data_len = 253u},
+        {.buf = buf, .cap = sizeof(buf), .data = NULL, .data_len = 1u},
+    };
+    for (size_t k = 0u; k < sizeof(longs) / sizeof(longs[0]); k++)
+    {
+        MbusV.build_long_args = longs[k];
+        Mbus.build_long(mbus_work);
+        TEST_ASSERT_EQUAL_size_t(0u, MbusV.n);
+    }
+
+    static const uint8_t ACK[1] = {MBUS_ACK};
+    static const uint8_t SHORT[5] = {0x10u, 0x40u, 0x01u, 0x41u, 0x16u};
+    static const uint8_t SHORT_OPEN[5] = {0x10u, 0x40u, 0x01u, 0x41u, 0x17u};
+    static const uint8_t LONG_SECOND[9] = {0x68u, 0x03u, 0x03u, 0x69u, 0x53u, 0x01u, 0x50u, 0xA4u, 0x16u};
+    static const uint8_t LONG_L[9] = {0x68u, 0x02u, 0x02u, 0x68u, 0x53u, 0x01u, 0x54u, 0x16u, 0x16u};
+    const struct
+    {
+        MbusParseArgs args;
+        embed_bool ok;
+    } parses[] = {
+        {{.buf = NULL, .len = 1u, .out = &frame}, EMBED_FALSE},
+        {{.buf = ACK, .len = 1u, .out = NULL}, EMBED_FALSE},
+        {{.buf = ACK, .len = 0u, .out = &frame}, EMBED_FALSE},
+        {{.buf = ACK, .len = 1u, .out = &frame}, EMBED_TRUE},
+        {{.buf = SHORT, .len = 4u, .out = &frame}, EMBED_FALSE},
+        {{.buf = SHORT_OPEN, .len = 5u, .out = &frame}, EMBED_FALSE},
+        {{.buf = SHORT, .len = 5u, .out = &frame}, EMBED_TRUE},
+        {{.buf = SHORT, .len = 5u, .out = &frame, .consumed = &consumed}, EMBED_TRUE},
+        {{.buf = LONG_SECOND, .len = 9u, .out = &frame}, EMBED_FALSE},
+        {{.buf = LONG_L, .len = 9u, .out = &frame}, EMBED_FALSE},
+    };
+    for (size_t k = 0u; k < sizeof(parses) / sizeof(parses[0]); k++)
+    {
+        MbusV.parse_args = parses[k].args;
+        Mbus.parse(mbus_work);
+        TEST_ASSERT_EQUAL(parses[k].ok, MbusV.ok);
+    }
+    TEST_ASSERT_EQUAL_size_t(5u, consumed);
+
+    MbusVarHeader header;
+    static const uint8_t LOW_NIBBLE[12] = {0x0Au};
+    MbusV.parse_var_header_args = (MbusParseVarHeaderArgs){.body = NULL, .len = 12u, .out = &header};
+    Mbus.parse_var_header(mbus_work);
+    TEST_ASSERT_FALSE(MbusV.ok);
+    MbusV.parse_var_header_args = (MbusParseVarHeaderArgs){.body = buf, .len = 12u, .out = NULL};
+    Mbus.parse_var_header(mbus_work);
+    TEST_ASSERT_FALSE(MbusV.ok);
+    MbusV.parse_var_header_args = (MbusParseVarHeaderArgs){.body = LOW_NIBBLE, .len = 12u, .out = &header};
+    Mbus.parse_var_header(mbus_work);
+    TEST_ASSERT_FALSE(MbusV.ok);
 }
