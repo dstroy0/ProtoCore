@@ -444,6 +444,39 @@ embed_bool protocore_tls_established(uint8_t slot)
     return TlsConnectionV.ok;
 }
 
+// Open the next application record of the ring, in place in RX. The result is 1 with a record open, 0 with no whole
+// record in the ring, and -1 on a failure.
+static int app_record_open(uint8_t *work, uint8_t slot, TlsConn *c)
+{
+    const size_t rec = frame_one(work, slot, c);
+    if (c->state == TLS_CONN_FAILED)
+    {
+        return -1;
+    }
+    if (rec == 0u)
+    {
+        return 0;
+    }
+    size_t out_len = 0u;
+    TlsConnectionV.conn = c;
+    TlsConnectionV.io.rec = c->rx;
+    TlsConnectionV.io.rec_len = rec;
+    TlsConnectionV.out_args.out = c->rx + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    TlsConnectionV.out_args.out_cap = PROTOCORE_TLS_CONN_REC_CAP - PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    TlsConnectionV.out_args.out_len = &out_len;
+    TlsConnection.open_app(protocore_tls_span());
+    if (!TlsConnectionV.ok)
+    {
+        return -1; // an AEAD failure ends the connection (RFC 8446 sec 5.2)
+    }
+    c->app_at = PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    c->app_left = out_len;
+    return 1;
+}
+
+// The peer chooses the size of a record, and the caller chooses the size of its buffer. Thus the plaintext of a record
+// stays in RX until the caller took it all. A record can be empty (RFC 8446 sec 5.4), and the read goes to the next
+// one.
 int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
 {
     uint8_t *work = protocore_tls_span();
@@ -451,30 +484,21 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     {
         return -1;
     }
-    TlsConn *c = &TLS_CTX(work)->conn[slot];
-    size_t rec = frame_one(work, slot, c);
-    if (c->state == TLS_CONN_FAILED)
+    TlsConn *const c = &TLS_CTX(work)->conn[slot];
+    while (c->app_left == 0u)
     {
-        return -1;
+        const int opened = app_record_open(work, slot, c);
+        if (opened <= 0)
+        {
+            return opened;
+        }
     }
-    if (rec == 0)
-    {
-        return 0; // no whole record yet
-    }
-
-    size_t out_len = 0;
-    TlsConnectionV.conn = c;
-    TlsConnectionV.io.rec = c->rx;
-    TlsConnectionV.io.rec_len = rec;
-    TlsConnectionV.out_args.out = buf;
-    TlsConnectionV.out_args.out_cap = len;
-    TlsConnectionV.out_args.out_len = &out_len;
-    TlsConnection.open_app(protocore_tls_span());
-    if (!TlsConnectionV.ok)
-    {
-        return -1; // an AEAD failure ends the connection (RFC 8446 sec 5.2)
-    }
-    return (int)out_len;
+    const size_t take = (len < c->app_left) ? len : c->app_left;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = c->rx + c->app_at, .bytes = take);
+    c->app_at += take;
+    c->app_left -= take;
+    // One record bounds the count, and PROTOCORE_TLS_CONN_REC_CAP is far below INT_MAX. Thus the int holds it.
+    return (int)take;
 }
 
 int protocore_tls_write(uint8_t slot, const void *data, size_t len)

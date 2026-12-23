@@ -160,8 +160,10 @@ typedef struct
     embed_bool resumption_master_ready; ///< the resumption_master_secret is in the terms (sec 7.1)
 #endif
 
-    size_t rx_held; ///< the octets of an unprotected message that is not whole, at the start of rx
-    size_t tx_held; ///< the octets of a protected message that is not whole, open at the start of tx
+    size_t rx_held;  ///< the octets of an unprotected message that is not whole, at the start of rx
+    size_t app_at;   ///< the place in rx of the application data that the caller did not take yet
+    size_t app_left; ///< its count
+    size_t tx_held;  ///< the octets of a protected message that is not whole, open at the start of tx
 
     uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send, or a received record opened into it
     uint8_t *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled

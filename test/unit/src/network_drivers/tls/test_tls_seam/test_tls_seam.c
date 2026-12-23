@@ -222,14 +222,11 @@ static size_t client_takes(const uint8_t *flight, size_t flight_len, size_t at)
     }
     return written;
 }
-#endif
 
-// RFC 8446 sec 2: a client can send application data right after its Finished. OpenSSL sends both in one flight. The
-// pump ends the handshake at the Finished, and leaves the next record in the ring. The read then opens it under the
-// application keys.
-void test_the_finished_and_the_first_request_arrive_together(void)
+// A client that ran its handshake against connection 0. Its Finished is at the start of g_client_out, and the server
+// did not get it yet. The result is the length of that record.
+static size_t client_finished_make(void)
 {
-#if PROTOCORE_ENABLE_TLS_CLIENT
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
@@ -262,16 +259,76 @@ void test_the_finished_and_the_first_request_arrive_together(void)
     const uint8_t *const flight = protocore_net_host_sent(&flight_len);
     const size_t finished_len = client_takes(flight, flight_len, 0u);
     TEST_ASSERT_TRUE(finished_len > 0u);
+    return finished_len;
+}
 
-    static const uint8_t REQUEST[] = "GET / HTTP/1.1\r\n\r\n";
+// Seal @p len octets of application data of the client into g_client_out at @p at. The result is the length of the
+// record.
+static size_t client_seals(size_t at, const uint8_t *data, size_t len)
+{
     TlsConnectionV.conn = &g_client;
-    TlsConnectionV.io.data = REQUEST;
-    TlsConnectionV.io.len = sizeof(REQUEST) - 1u;
-    TlsConnectionV.out_args.out = g_client_out + finished_len;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - finished_len;
+    TlsConnectionV.io.data = data;
+    TlsConnectionV.io.len = len;
+    TlsConnectionV.out_args.out = g_client_out + at;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - at;
     TlsConnection.seal_app(NULL);
-    const size_t request_len = TlsConnectionV.n;
-    TEST_ASSERT_TRUE(request_len > 0u);
+    TEST_ASSERT_TRUE(TlsConnectionV.n > 0u);
+    return TlsConnectionV.n;
+}
+#endif
+
+// A browser puts a whole request in one record (RFC 8446 sec 5.1), and the pumps read with a buffer of 256 octets. The
+// read gives such a record out in parts. Sec 5.4: an application record can be empty, and the next one still comes.
+void test_a_record_larger_than_the_buffer_comes_in_parts(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    const size_t finished_len = client_finished_make();
+    push(0, g_client_out, finished_len);
+    TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
+
+    static uint8_t request[900];
+    for (size_t k = 0u; k < sizeof(request); k++)
+    {
+        request[k] = (uint8_t)(k * 7u); // the cast keeps the low octet
+    }
+    push(0, g_client_out, client_seals(0u, request, sizeof(request)));
+    static const int PARTS[5] = {256, 256, 256, 132, 0};
+    uint8_t got[256];
+    size_t at = 0u;
+    for (size_t k = 0u; k < 5u; k++)
+    {
+        const int n = protocore_tls_read(0, got, sizeof(got));
+        TEST_ASSERT_EQUAL_INT(PARTS[k], n);
+        if (n > 0)
+        {
+            TEST_ASSERT_EQUAL_MEMORY(request + at, got, (size_t)n);
+        }
+        at += (size_t)n;
+    }
+
+    const size_t empty_len = client_seals(0u, request, 0u);
+    const size_t next_len = client_seals(empty_len, request, 20u);
+    push(0, g_client_out, empty_len + next_len);
+    TEST_ASSERT_EQUAL_INT(20, protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_MEMORY(request, got, 20u);
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
+
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
+// RFC 8446 sec 2: a client can send application data right after its Finished. OpenSSL sends both in one flight. The
+// pump ends the handshake at the Finished, and leaves the next record in the ring. The read then opens it under the
+// application keys.
+void test_the_finished_and_the_first_request_arrive_together(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    const size_t finished_len = client_finished_make();
+    static const uint8_t REQUEST[] = "GET / HTTP/1.1\r\n\r\n";
+    const size_t request_len = client_seals(finished_len, REQUEST, sizeof(REQUEST) - 1u);
 
     push(0, g_client_out, finished_len + request_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));

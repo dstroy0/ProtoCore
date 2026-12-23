@@ -982,6 +982,8 @@ void protocore_tls_connection_init(const uint8_t *work)
     conn->flight_last = 0u;
     conn->rx_held = 0u;
     conn->tx_held = 0u;
+    conn->app_at = 0u;
+    conn->app_left = 0u;
     conn->alpn = NULL;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     conn->psk_offered = EMBED_FALSE;
