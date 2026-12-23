@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **447 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **448 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -502,6 +502,7 @@ The native test matrix has **447 environments**, one for each feature. [`harness
 | `native_time_fallback` | `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/clock/time_source/test_time_source` | Multi-source time fallback matrix (server/clock/time_source). |
 | `native_tls13_kdf` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/key_schedule/test_tls13_kdf` | TLS 1.3 key schedule for the QUIC handshake (network_drivers/tls/tls13_kdf, RFC 8446 sec 7.1 / 4.4.4). |
 | `native_tls13_msg` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/test_tls13_msg`, `unit/src/network_drivers/tls/test_tls13_rpk` | TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight. |
+| `native_tls13_msg_extensions` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/test_tls13_msg_extensions` | The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg). |
 | `native_tls13_msg_psk` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/test_tls13_msg_psk` | The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
 | `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
@@ -779,7 +780,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6546 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6564 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -65751,6 +65752,9 @@ A full directory of all **6546 test cases**, in **386** test suite directories. 
       * `Assert equal uint (2u, sh.conn_id_len)`
       * `TEST_ASSERT_EQUAL_HEX8(0xc1, sh.conn_id[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xd2, sh.conn_id[1]);`
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);`
+      * `Assert false (server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, EMPTY, sizeof(EMPTY))))`
       * `Assert true (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))))`
       * `TEST_ASSERT_FALSE(`
       * `Assert false (server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))))`
@@ -65915,6 +65919,158 @@ A full directory of all **6546 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_tls13_msg_extensions (13 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_with(VERSIONS, sizeof(VERSIONS) / 2u, EMBED_FALSE))`
+      * `Assert true (g_client.offers_tls13)`
+      * `Assert false (client_with(VERSIONS, sizeof(VERSIONS), EMBED_FALSE))`
+      * `Assert false (client_with(STATUS, sizeof(STATUS), EMBED_FALSE))`
+      * `Assert true (client_with(TWO_TYPES, sizeof(TWO_TYPES), EMBED_FALSE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_list_that_does_not_hold_together_offers_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_with(ODD, sizeof(ODD), EMBED_FALSE))`
+      * `Assert false (g_client.offers_x25519)`
+      * `Assert true (client_with(PAST, sizeof(PAST), EMBED_FALSE))`
+      * `Assert false (g_client.offers_x25519)`
+      * `Assert true (client_with(MODES_NONE, sizeof(MODES_NONE), EMBED_FALSE))`
+      * `Assert false (g_client.offers_psk_dhe_ke)`
+      * `Assert true (client_with(MODES_PAST, sizeof(MODES_PAST), EMBED_FALSE))`
+      * `Assert false (g_client.offers_psk_dhe_ke)`
+      * `Assert true (client_with(MODES_OTHER, sizeof(MODES_OTHER), EMBED_FALSE))`
+      * `Assert false (g_client.offers_psk_dhe_ke)`
+      * `Assert true (client_with(MODES, sizeof(MODES), EMBED_FALSE))`
+      * `Assert true (g_client.offers_psk_dhe_ke)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_name_and_certificate_type_of_another_kind</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_with(OTHER_NAME, sizeof(OTHER_NAME), EMBED_FALSE))`
+      * `Assert null (g_client.sni)`
+      * `Assert true (client_with(HOST, sizeof(HOST), EMBED_FALSE))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, g_client.sni_len);`
+      * `Assert true (client_with(TYPES, sizeof(TYPES), EMBED_FALSE))`
+      * `Assert true (g_client.offers_x509_server_cert)`
+      * `Assert true (g_client.offers_rpk_server_cert)`
+      * `Assert true (client_with(OTHER_TYPE, sizeof(OTHER_TYPE), EMBED_FALSE))`
+      * `Assert true (g_client.has_server_cert_type)`
+      * `Assert false (g_client.offers_x509_server_cert)`
+      * `Assert false (g_client.offers_rpk_server_cert)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_hybrid_share_has_its_whole_length</b> &mdash; <i>Explicit casts take each field one octet at a time</i></summary>
+
+    * **Objective**: Explicit casts take each field one octet at a time
+    * **Assertions**:
+      * `Assert true (client_with(block, sizeof(block) - less, EMBED_FALSE))`
+      * `Assert equal (less == 0u, g_client.has_hybrid_share)`
+      * `Assert false (g_client.has_key_share)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_hello_that_ends_early_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_with(VERSIONS, sizeof(VERSIONS), EMBED_TRUE))`
+      * `Assert true (g_client.offers_tls13)`
+      * `Assert false (client_parses(0u, EMBED_TRUE))`
+      * `Assert false (client_parses(2u, EMBED_TRUE))`
+      * `Assert false (client_parses(g_length, EMBED_TRUE))`
+      * `Assert false (client_parses(39u, EMBED_TRUE))`
+      * `Assert false (client_parses(39u, EMBED_TRUE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_2_a_server_sends_only_the_extensions_of_its_message</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (CASES[k].in_hello, server_with(EMBED_FALSE, CASES[k].octets, CASES[k].length, 0u)`
+      * `Assert equal message (CASES[k].in_retry, server_with(EMBED_TRUE, CASES[k].octets, CASES[k].length, 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_version_of_another_form_selects_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (server_with(EMBED_FALSE, THREE, sizeof(THREE), 0u))`
+      * `Assert false (g_server.selected_tls13)`
+      * `Assert true (server_with(EMBED_FALSE, OLD, sizeof(OLD), 0u))`
+      * `Assert false (g_server.selected_tls13)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_hello_ends_with_its_extensions</b></summary>
+
+    * **Assertions**:
+      * `Assert false (server_with(EMBED_FALSE, VERSION, sizeof(VERSION), 1u))`
+      * `Assert true (server_with(EMBED_FALSE, VERSION, sizeof(VERSION), 0u))`
+      * `Assert false (server_parses(0u, EMBED_FALSE))`
+      * `Assert false (server_parses(2u, EMBED_FALSE))`
+      * `Assert false (server_parses(g_length, EMBED_FALSE))`
+      * `Assert false (server_parses(g_length, EMBED_FALSE))`
+      * `Assert false (server_parses(38u, EMBED_FALSE))`
+      * `Assert false (server_parses(38u, EMBED_FALSE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_dtls_server_hello_reads_back</b></summary>
+
+    * **Assertions**:
+      * `Assert true (server_parses(length, EMBED_TRUE))`
+      * `Assert true (g_server.selected_tls13)`
+      * `Assert true (g_server.has_conn_id)`
+      * `TEST_ASSERT_EQUAL_size_t(3u, g_server.conn_id_len);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_message_that_ends_early_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (certificate_parses(GOOD, sizeof(GOOD)))`
+      * `Assert false (certificate_parses(LONG_LIST, sizeof(LONG_LIST)))`
+      * `Assert false (certificate_parses(CUT_LIST, sizeof(CUT_LIST)))`
+      * `Assert false (certificate_parses(NO_EXTENSIONS, sizeof(NO_EXTENSIONS)))`
+      * `Assert false (certificate_parses(LONG_EXTENSIONS, sizeof(LONG_EXTENSIONS)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_signature_or_finished_of_another_length_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (length == 5u, Tls13MsgV.ok)`
+      * `Assert equal (length == 5u, Tls13MsgV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_encrypted_extensions_have_the_raw_key_type</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Tls13MsgV.n > sizeof(SELECTED))`
+      * `Assert equal memory (SELECTED, g_message + Tls13MsgV.n - sizeof(SELECTED), sizeof(SELECTED))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_hash_that_is_too_long_signs_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_tls13_msg_psk (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -66047,7 +66203,7 @@ A full directory of all **6546 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (37 tests)</b></summary>
+<summary><b>test_tls_conn (42 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -66369,12 +66525,15 @@ A full directory of all **6546 test cases**, in **386** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc8446_s4_1_3_a_bad_server_hello_is_refused</b></summary>
+    <summary><b>test_rfc8446_s4_1_3_a_bad_server_hello_is_refused</b> &mdash; <i>Sec 4.2: a type that the client did not offer, then two that the client knows and that a ServerHello does not have</i></summary>
 
+    * **Objective**: Sec 4.2: a type that the client did not offer, then two that the client knows and that a ServerHello does not have
     * **Assertions**:
       * `Assert equal int message (-1, run_edited_flight(HELLOS[k].edit), "the client took the ServerHello")`
       * `TEST_ASSERT_EQUAL_UINT8(HELLOS[k].alert, client_alert());`
       * `Assert false (g_cli_conn.hs_keys_ready)`
+      * `Assert equal int (-1, run_edited_flight(hello_other_type))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERTS[k], client_alert());`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66480,6 +66639,61 @@ A full directory of all **6546 test cases**, in **386** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_a_flight_in_another_order_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, run_edited_flight(edit_drop))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
+      * `Assert equal int (-1, run_edited_flight(edit_to_extensions))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_3_1_encrypted_extensions_hold_only_what_the_client_offers</b> &mdash; <i>A client with no offer</i></summary>
+
+    * **Objective**: A client with no offer
+    * **Assertions**:
+      * `Assert equal int message (-1, run_edited_flight(edit_block), CASES[k].what)`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(CASES[k].alert, client_alert(), CASES[k].what);`
+      * `Assert equal int (-1, run_edited_flight(edit_block_short))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());`
+      * `Assert equal int (-1, run_edited_flight(edit_block))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, client_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7250_a_server_presents_only_a_type_that_the_client_takes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, raw_unlisted)`
+      * `TEST_ASSERT_EQUAL_UINT8(43u, raw_alert); // unsupported_certificate`
+      * `Assert greater than int (0, chain_default)`
+      * `Assert equal int (-1, chain_unlisted)`
+      * `TEST_ASSERT_EQUAL_UINT8(43u, chain_alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7250_a_client_with_an_anchor_offers_no_raw_public_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_handshake(&cli, &srv))`
+      * `Assert false (g_conn.hello->offers_rpk_server_cert)`
+      * `Assert equal int (-1, result)`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, client_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_client_knows_the_protocol_that_the_server_selected</b> &mdash; <i>The next connection in the same place starts with no protocol</i></summary>
+
+    * **Objective**: The next connection in the same place starts with no protocol
+    * **Assertions**:
+      * `Assert true (run_handshake(&cli, &srv))`
+      * `Assert equal ptr (CLIENT_ALPN[0], g_cli_conn.alpn)`
+      * `Assert true (run_handshake(&cli, &srv))`
+      * `Assert null (g_cli_conn.alpn)`
   </details>
 
 </details>

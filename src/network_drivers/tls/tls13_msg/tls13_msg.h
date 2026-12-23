@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -143,6 +143,30 @@ typedef struct
 #endif
 } Tls13ServerHello;
 
+/** @brief The alert codes of RFC 8446 sec 6 that the handshakes over TCP, DTLS and QUIC report. */
+typedef enum
+{
+    TLS_ALERT_UNEXPECTED_MESSAGE = 10,
+    TLS_ALERT_HANDSHAKE_FAILURE = 40,
+    TLS_ALERT_UNSUPPORTED_CERTIFICATE = 43,
+    TLS_ALERT_ILLEGAL_PARAMETER = 47,
+    TLS_ALERT_DECODE_ERROR = 50,
+    TLS_ALERT_DECRYPT_ERROR = 51,
+    TLS_ALERT_PROTOCOL_VERSION = 70,
+    TLS_ALERT_INTERNAL_ERROR = 80,
+    TLS_ALERT_MISSING_EXTENSION = 109,
+    TLS_ALERT_UNSUPPORTED_EXTENSION = 110,
+    TLS_ALERT_NO_APPLICATION_PROTOCOL = 120,
+} TlsAlert;
+
+/** @brief A parsed EncryptedExtensions (RFC 8446 sec 4.3.1). The name aliases the input, with no copy. */
+typedef struct
+{
+    const uint8_t *alpn;       ///< the protocol that the server selected (RFC 7301 sec 3.1), or NULL
+    size_t alpn_len;           ///< its length
+    embed_bool raw_public_key; ///< the server selected RawPublicKey for its certificate (RFC 7250)
+} Tls13EncryptedExtensions;
+
 /** @brief The fixed HelloRetryRequest random - SHA-256("HelloRetryRequest"), RFC 8446 §4.1.3. A
  *  ServerHello with this random _is_ a HelloRetryRequest. 32 bytes. */
 extern const uint8_t protocore_tls13_hrr_random[32];
@@ -164,6 +188,14 @@ typedef struct
     Tls13ServerHello *out;
     embed_bool dtls; ///< true for DTLS, whose supported_versions selection is 0xFEFC (RFC 9147 §5.3)
 } Tls13MsgParseServerHelloArgs;
+
+/** @brief What parse_encrypted_extensions takes: msg, len, out. */
+typedef struct
+{
+    const uint8_t *msg;
+    size_t len;
+    Tls13EncryptedExtensions *out;
+} Tls13MsgParseEncryptedExtensionsArgs;
 
 /** @brief What build_client_hello takes: out, cap, random, ... */
 typedef struct
@@ -410,12 +442,17 @@ typedef struct
  * @var Tls13MsgVars::ok
  *                        false when a parse finds a malformed message, or a field that it does not
  *                        support
+ * @var Tls13MsgVars::alert
+ *                        the TLS_ALERT_* code for a message that parse_server_hello or
+ *                        parse_encrypted_extensions refuses
  * @var Tls13MsgVars::n
  *                       bytes written, or 0 on overflow
  * @var Tls13MsgNs::parse_client_hello
  *                                      parse a ClientHello handshake message; msg starts with the 4-byte header
  * @var Tls13MsgNs::parse_server_hello
  *                                      parse a ServerHello handshake message; msg starts with the 4-byte header
+ * @var Tls13MsgNs::parse_encrypted_extensions
+ *                                      parse an EncryptedExtensions message (RFC 8446 sec 4.3.1)
  * @var Tls13MsgNs::build_client_hello
  *                                      build a ClientHello (RFC 8446 sec 4.1.2) that offers TLS 1.3, the suite,
  *                                      the key share and the ALPN
@@ -467,6 +504,7 @@ typedef struct
 {
     Tls13MsgParseClientHelloArgs parse_client_hello_args;
     Tls13MsgParseServerHelloArgs parse_server_hello_args;
+    Tls13MsgParseEncryptedExtensionsArgs parse_encrypted_extensions_args;
     Tls13MsgBuildClientHelloArgs build_client_hello_args;
     Tls13MsgParseCertificateArgs parse_certificate_args;
     Tls13MsgParseCertVerifyArgs parse_cert_verify_args;
@@ -485,6 +523,7 @@ typedef struct
     Tls13MsgBuildNewSessionTicketArgs build_new_session_ticket_args;
 #endif
     embed_bool ok;
+    uint8_t alert;
     size_t n;
 } Tls13MsgVars;
 
@@ -496,6 +535,7 @@ typedef struct
 {
     void (*const parse_client_hello)(const uint8_t *work);
     void (*const parse_server_hello)(const uint8_t *work);
+    void (*const parse_encrypted_extensions)(const uint8_t *work);
     void (*const build_client_hello)(const uint8_t *work);
     void (*const parse_certificate)(const uint8_t *work);
     void (*const parse_cert_verify)(const uint8_t *work);
@@ -519,6 +559,7 @@ typedef struct
 // is an operand in Tls13MsgV, or a region of the borrow at a fixed offset.
 void protocore_tls13_msg_parse_client_hello(const uint8_t *work);
 void protocore_tls13_msg_parse_server_hello(const uint8_t *work);
+void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work);
 void protocore_tls13_msg_build_client_hello(const uint8_t *work);
 void protocore_tls13_msg_parse_certificate(const uint8_t *work);
 void protocore_tls13_msg_parse_cert_verify(const uint8_t *work);
@@ -544,6 +585,7 @@ void protocore_tls13_msg_build_new_session_ticket(const uint8_t *work);
 static const Tls13MsgNs Tls13Msg __attribute__((unused)) = {
     .parse_client_hello = protocore_tls13_msg_parse_client_hello,
     .parse_server_hello = protocore_tls13_msg_parse_server_hello,
+    .parse_encrypted_extensions = protocore_tls13_msg_parse_encrypted_extensions,
     .build_client_hello = protocore_tls13_msg_build_client_hello,
     .parse_certificate = protocore_tls13_msg_parse_certificate,
     .parse_cert_verify = protocore_tls13_msg_parse_cert_verify,

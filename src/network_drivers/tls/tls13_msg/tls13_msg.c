@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -74,11 +74,9 @@ static void w_bytes(Writer *w, const uint8_t *b, size_t n)
     {
         return;
     }
-    // Direct pre-copy bound: pos must be within cap, AND n must fit in the rest of cap - pos. The
-    // test has two explicit guards and no intermediate. Thus the copy runs only when pos + n <= cap.
-    // The first guard keeps cap - pos from an underflow. The code never forms pos + n, which cannot wrap.
-    if (w->pos > w->cap || n > w->cap - w->pos)
-    { // pos <= cap is an invariant. Thus the first arm is never true.
+    // Each write keeps pos at cap or below it. Thus cap - pos has no underflow, and the code never forms pos + n.
+    if (n > w->cap - w->pos)
+    {
         w->ok = EMBED_FALSE;
         return;
     }
@@ -163,6 +161,44 @@ static embed_bool r_take(Reader *r, size_t n, const uint8_t **out)
     *out = r->buf + r->pos;
     r->pos += n;
     return EMBED_TRUE;
+}
+
+// Read the next extension of the block that @p r is in: its type, its length and its body. False where the extension
+// does not end in the block, or where its type came before.
+//
+// RFC 8446 sec 4.2: "There MUST NOT be more than one extension of the same type in a given extension block." The mask
+// @p seen has one bit for each type below 64, and each type that this module reads is one of them.
+static embed_bool r_extension(Reader *r, uint64_t *seen, uint16_t *type, uint16_t *len, const uint8_t **body)
+{
+    if (!r_u16(r, type) || !r_u16(r, len) || !r_take(r, *len, body))
+    {
+        return EMBED_FALSE;
+    }
+    if (*type >= 64u)
+    {
+        return EMBED_TRUE;
+    }
+    const uint64_t bit = 1ULL << *type;
+    const embed_bool first = (embed_bool)((*seen & bit) == 0u);
+    *seen |= bit;
+    return first;
+}
+
+// The alert for an extension that has no place in a message of the server. RFC 8446 sec 4.2: a type that this module
+// reads, in a message that does not have it, is an illegal_parameter. A type that the client did not offer is an
+// unsupported_extension.
+static uint8_t extension_refusal(uint16_t type)
+{
+    const uint64_t read_here =
+        (1ULL << TLS_EXT_SERVER_NAME) | (1ULL << TLS_EXT_SUPPORTED_GROUPS) | (1ULL << TLS_EXT_SIGNATURE_ALGORITHMS) |
+        (1ULL << TLS_EXT_ALPN) | (1ULL << TLS_EXT_CLIENT_CERTIFICATE_TYPE) | (1ULL << TLS_EXT_SERVER_CERTIFICATE_TYPE) |
+        (1ULL << PROTOCORE_TLS_EXT_PSK) | (1ULL << TLS_EXT_SUPPORTED_VERSIONS) | (1ULL << TLS_EXT_COOKIE) |
+        (1ULL << PROTOCORE_TLS_EXT_PSK_MODES) | (1ULL << TLS_EXT_KEY_SHARE) | (1ULL << TLS_EXT_CONNECTION_ID);
+    if (type < 64u && ((read_here >> type) & 1u) != 0u)
+    {
+        return TLS_ALERT_ILLEGAL_PARAMETER;
+    }
+    return TLS_ALERT_UNSUPPORTED_EXTENSION;
 }
 
 // ---------------------------------------------------------------------------
@@ -602,12 +638,13 @@ void protocore_tls13_msg_parse_client_hello(const uint8_t *work)
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
+    uint64_t seen = 0u;
     while (r.pos < ext_end)
     {
         uint16_t etype = 0;
         uint16_t elen = 0;
         const uint8_t *ebody = NULL;
-        if (!r_u16(&r, &etype) || !r_u16(&r, &elen) || !r_take(&r, elen, &ebody))
+        if (!r_extension(&r, &seen, &etype, &elen, &ebody))
         {
             Tls13MsgV.ok = EMBED_FALSE;
             return;
@@ -942,9 +979,85 @@ void protocore_tls13_msg_parse_finished(const uint8_t *work)
     Tls13MsgV.ok = r_take(&r, verify_len, vd) && r.pos == r.len;
 }
 
+// The one protocol name of an ALPN answer: a list of the 2-byte length, with one entry of a 1-byte length and the name.
+// RFC 7301 sec 3.2: the list MUST contain exactly one name, and sec 3.1 has no empty name.
+static embed_bool parse_alpn_answer(const uint8_t *body, size_t blen, Tls13EncryptedExtensions *out)
+{
+    Reader list = {body, blen, 0u};
+    uint16_t list_len = 0u;
+    uint8_t name_len = 0u;
+    if (!r_u16(&list, &list_len) || list.pos + list_len != blen || !r_u8(&list, &name_len) || name_len == 0u ||
+        !r_take(&list, name_len, &out->alpn))
+    {
+        return EMBED_FALSE;
+    }
+    out->alpn_len = name_len;
+    return (embed_bool)(list.pos == blen);
+}
+
+void protocore_tls13_msg_parse_encrypted_extensions(const uint8_t *work)
+{
+    (void)work;
+    Tls13EncryptedExtensions *const out = Tls13MsgV.parse_encrypted_extensions_args.out;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    Tls13MsgV.alert = TLS_ALERT_DECODE_ERROR;
+    Tls13MsgV.ok = EMBED_FALSE;
+
+    Reader r;
+    uint16_t exts_len = 0u;
+    if (!hs_body(Tls13MsgV.parse_encrypted_extensions_args.msg, Tls13MsgV.parse_encrypted_extensions_args.len,
+                 TLS_HS_ENCRYPTED_EXTENSIONS, &r) ||
+        !r_u16(&r, &exts_len) || r.pos + exts_len != r.len)
+    {
+        return;
+    }
+    uint64_t seen = 0u;
+    while (r.pos < r.len)
+    {
+        uint16_t ext = 0u;
+        uint16_t blen = 0u;
+        const uint8_t *body = NULL;
+        embed_bool whole = r_extension(&r, &seen, &ext, &blen, &body);
+        switch (ext)
+        {
+        case TLS_EXT_SERVER_NAME:
+            whole = (embed_bool)(whole && blen == 0u); // RFC 6066 sec 3: the answer has an empty body
+            break;
+        case TLS_EXT_SUPPORTED_GROUPS:
+            break; // sec 4.2.7: a client can keep the list for its next connection, and this one does not
+        case TLS_EXT_ALPN:
+            whole = (embed_bool)(whole && parse_alpn_answer(body, blen, out));
+            break;
+        case TLS_EXT_SERVER_CERTIFICATE_TYPE:
+            // RFC 7250 sec 3: the one type that the server selected. The offer has RawPublicKey only.
+            whole = (embed_bool)(whole && blen == 1u);
+            if (whole && body[0] != TLS_CERT_TYPE_RAW_PUBLIC_KEY)
+            {
+                Tls13MsgV.alert = TLS_ALERT_ILLEGAL_PARAMETER;
+                whole = EMBED_FALSE;
+            }
+            out->raw_public_key = whole;
+            break;
+        default:
+            if (whole)
+            {
+                Tls13MsgV.alert = extension_refusal(ext);
+            }
+            whole = EMBED_FALSE;
+            break;
+        }
+        if (!whole)
+        {
+            return;
+        }
+    }
+    Tls13MsgV.ok = EMBED_TRUE;
+}
+
 void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
 {
     (void)work;
+    Tls13MsgV.alert = TLS_ALERT_DECODE_ERROR;
     const uint8_t *msg = Tls13MsgV.parse_server_hello_args.msg;
     size_t len = Tls13MsgV.parse_server_hello_args.len;
     Tls13ServerHello *out = Tls13MsgV.parse_server_hello_args.out;
@@ -998,25 +1111,25 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
         return;
     }
 
+    // The extensions are the last field. Thus the block ends at the end of the body (sec 4.1.3).
     uint16_t exts_len = 0;
-    const uint8_t *exts = NULL;
-    if (!r_u16(&r, &exts_len) || !r_take(&r, exts_len, &exts))
+    if (!r_u16(&r, &exts_len) || r.pos + exts_len != r.len)
     {
         Tls13MsgV.ok = EMBED_FALSE;
         return;
     }
     const uint16_t want_version = dtls ? PROTOCORE_TLS_VERSION_DTLS_1_3 : TLS_VERSION_1_3;
-    for (size_t off = 0; off + 4 <= exts_len;)
+    uint64_t seen = 0u;
+    while (r.pos < r.len)
     {
-        const uint16_t ext = (uint16_t)((exts[off] << 8) | exts[off + 1]);
-        const size_t blen = (size_t)((exts[off + 2] << 8) | exts[off + 3]);
-        const uint8_t *body = exts + off + 4;
-        if (off + 4 + blen > exts_len)
+        uint16_t ext = 0u;
+        uint16_t blen = 0u;
+        const uint8_t *body = NULL;
+        if (!r_extension(&r, &seen, &ext, &blen, &body))
         {
             Tls13MsgV.ok = EMBED_FALSE;
             return;
         }
-        off += 4 + blen;
         switch (ext)
         {
         case TLS_EXT_SUPPORTED_VERSIONS:
@@ -1054,6 +1167,13 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             out->share = body + 4;
             break;
         case TLS_EXT_COOKIE:
+            // The table of sec 4.2 has cookie in a HelloRetryRequest, and not in a ServerHello.
+            if (!out->is_hrr)
+            {
+                Tls13MsgV.alert = extension_refusal(ext);
+                Tls13MsgV.ok = EMBED_FALSE;
+                return;
+            }
             if (blen < 2)
             {
                 Tls13MsgV.ok = EMBED_FALSE;
@@ -1068,6 +1188,13 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             out->cookie = body + 2;
             break;
         case TLS_EXT_CONNECTION_ID:
+            // RFC 9147 sec 9: the extension is for DTLS, and a HelloRetryRequest does not have it.
+            if (!dtls || out->is_hrr)
+            {
+                Tls13MsgV.alert = extension_refusal(ext);
+                Tls13MsgV.ok = EMBED_FALSE;
+                return;
+            }
             if (blen < 1 || (size_t)body[0] + 1 != blen)
             {
                 Tls13MsgV.ok = EMBED_FALSE;
@@ -1079,7 +1206,14 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             break;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
         case PROTOCORE_TLS_EXT_PSK:
-            // pre_shared_key in a ServerHello (RFC 8446 sec 4.2.11): the 2-byte selected_identity.
+            // pre_shared_key in a ServerHello (RFC 8446 sec 4.2.11): the 2-byte selected_identity. The table of
+            // sec 4.2 does not have it in a HelloRetryRequest.
+            if (out->is_hrr)
+            {
+                Tls13MsgV.alert = extension_refusal(ext);
+                Tls13MsgV.ok = EMBED_FALSE;
+                return;
+            }
             if (blen != 2u)
             {
                 Tls13MsgV.ok = EMBED_FALSE;
@@ -1091,7 +1225,10 @@ void protocore_tls13_msg_parse_server_hello(const uint8_t *work)
             break;
 #endif
         default:
-            break; // the parse steps over an unknown extension
+            // sec 4.2: a client MUST abort where the server sends an extension that the client did not offer.
+            Tls13MsgV.alert = extension_refusal(ext);
+            Tls13MsgV.ok = EMBED_FALSE;
+            return;
         }
     }
     Tls13MsgV.ok = EMBED_TRUE;

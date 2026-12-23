@@ -775,7 +775,7 @@ void test_rfc8446_s4_2_11_a_selection_outside_the_offer_is_refused(void)
 }
 
 // RFC 8446 sec 2.2: a flight from a PSK has no Certificate and no CertificateVerify. The client refuses each one. The
-// server here runs a full handshake, and the client reads its records as those of a resumption from record @p from on.
+// server here runs a full handshake. At record @p from, the client is a resumed one that took the EncryptedExtensions.
 static void resumed_client_reads_full_flight(size_t from)
 {
     ends_init();
@@ -785,11 +785,12 @@ static void resumed_client_reads_full_flight(size_t from)
     int result = 0;
     for (size_t record = 0u; result >= 0 && at < (size_t)flight; record++)
     {
+        const size_t length = record_length(g_server_out + at, (size_t)flight - at);
         if (record == from)
         {
             g_client_conn.psk_resumed = EMBED_TRUE;
+            g_client_conn.flight_last = TLS_HS_ENCRYPTED_EXTENSIONS;
         }
-        const size_t length = record_length(g_server_out + at, (size_t)flight - at);
         result = records_feed(&g_client_conn, g_server_out + at, length, g_client_out, sizeof(g_client_out));
         at += length;
     }

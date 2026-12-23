@@ -100,16 +100,6 @@ static_assert(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
 static_assert(PROTOCORE_ENABLE_TLS_RPK,
               "PROTOCORE_ENABLE_TLS authenticates by RFC 7250 raw public key: set PROTOCORE_ENABLE_TLS_RPK");
 
-// RFC 8446 sec 6.2 alerts this driver raises.
-#define TLS_ALERT_UNEXPECTED_MESSAGE 10
-#define TLS_ALERT_HANDSHAKE_FAILURE 40
-#define TLS_ALERT_UNSUPPORTED_CERTIFICATE 43
-#define TLS_ALERT_ILLEGAL_PARAMETER 47
-#define TLS_ALERT_DECODE_ERROR 50
-#define TLS_ALERT_DECRYPT_ERROR 51
-#define TLS_ALERT_INTERNAL_ERROR 80
-#define TLS_ALERT_NO_APPLICATION_PROTOCOL 120
-
 /** @brief Handshake message header: msg_type(1) + 24-bit length. */
 #define TLS_HS_HDR_LEN 4
 
@@ -737,6 +727,17 @@ static embed_bool server_psk_accept(const uint8_t *work, const uint8_t *msg, siz
 }
 #endif
 
+// The client takes the credential of this end (RFC 7250 sec 4.2). A client with no server_certificate_type takes a
+// certificate chain. A client with one takes only the types of its list.
+static embed_bool server_credential_taken(const TlsConnConfig *cfg, const Tls13ClientHello *hello)
+{
+    if (cfg->cert_der == NULL)
+    {
+        return hello->offers_rpk_server_cert;
+    }
+    return (embed_bool)(!hello->has_server_cert_type || hello->offers_x509_server_cert);
+}
+
 // A ClientHello arrived whole. Check it against the profile and answer it.
 static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size_t len)
 {
@@ -800,9 +801,17 @@ static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size
     {
         return;
     }
+    // Sec 2.2: a handshake from a PSK sends no certificate, and thus it needs no type.
+    const embed_bool credential_sent = (embed_bool)!conn->psk_resumed;
 #else
     transcript_add(msg, len);
+    const embed_bool credential_sent = EMBED_TRUE;
 #endif
+    if (credential_sent && !server_credential_taken(conn->cfg, conn->hello))
+    {
+        fail(TLS_ALERT_UNSUPPORTED_CERTIFICATE);
+        return;
+    }
     server_flight(NULL);
 }
 
@@ -970,6 +979,8 @@ void protocore_tls_connection_init(const uint8_t *work)
     conn->hs_keys_ready = EMBED_FALSE;
     conn->ap_keys_ready = EMBED_FALSE;
     conn->peer_verified = EMBED_FALSE;
+    conn->flight_last = 0u;
+    conn->alpn = NULL;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     conn->psk_offered = EMBED_FALSE;
     conn->psk_resumed = EMBED_FALSE;
@@ -1033,7 +1044,7 @@ static void client_on_server_hello(const uint8_t *work, const uint8_t *msg, size
     Tls13Msg.parse_server_hello(work);
     if (!Tls13MsgV.ok)
     {
-        fail(TLS_ALERT_DECODE_ERROR);
+        fail(Tls13MsgV.alert);
         return;
     }
     if (server_hello.is_hrr)
@@ -1083,6 +1094,12 @@ static void client_on_server_hello(const uint8_t *work, const uint8_t *msg, size
 
     conn->state = TLS_CONN_WAIT_FLIGHT;
     TlsConnectionV.i32 = 0;
+}
+
+// The one protocol that a client offers (RFC 7301 sec 3.1): the first of its configuration, or NULL.
+static const char *client_alpn(const TlsConnConfig *cfg)
+{
+    return (cfg->alpn != NULL && cfg->alpn_count != 0u) ? cfg->alpn[0] : NULL;
 }
 
 // Keep the peer's subjectPublicKey past the message it arrived in. c->tx is the borrow's base. Thus
@@ -1364,10 +1381,67 @@ static void client_on_server_finished(const uint8_t *work, const uint8_t *msg, s
     TlsConnectionV.i32 = (int)record_length;
 }
 
-// One message of the server's encrypted flight. The order is EncryptedExtensions, Certificate,
-// CertificateVerify, Finished (sec 4); anything else here is out of order. A handshake from a PSK has
-// no Certificate and no CertificateVerify (sec 2.2). Any other handshake has both, and its Finished
-// comes only after a CertificateVerify that verified (sec 4.4.3).
+// EncryptedExtensions (sec 4.3.1). The client offers one protocol, and the server selects that one or none.
+static void client_on_encrypted_extensions(const uint8_t *work, const uint8_t *msg, size_t len)
+{
+    TlsConn *const conn = TlsConnectionV.conn;
+    Tls13EncryptedExtensions extensions;
+    Tls13MsgV.parse_encrypted_extensions_args.msg = msg;
+    Tls13MsgV.parse_encrypted_extensions_args.len = len;
+    Tls13MsgV.parse_encrypted_extensions_args.out = &extensions;
+    Tls13Msg.parse_encrypted_extensions(work);
+    if (!Tls13MsgV.ok)
+    {
+        fail(Tls13MsgV.alert);
+        return;
+    }
+    // A client with an anchor wants a certificate chain, and does not offer RawPublicKey.
+    if (extensions.raw_public_key && conn->cfg->ca_der != NULL)
+    {
+        fail(TLS_ALERT_UNSUPPORTED_EXTENSION);
+        return;
+    }
+    if (extensions.alpn != NULL)
+    {
+        const char *const offered = client_alpn(conn->cfg);
+        if (offered == NULL)
+        {
+            fail(TLS_ALERT_UNSUPPORTED_EXTENSION);
+            return;
+        }
+        if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offered, .cap = 255u) != extensions.alpn_len ||
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = extensions.alpn, .other = offered, .bytes = extensions.alpn_len) !=
+                0)
+        {
+            fail(TLS_ALERT_ILLEGAL_PARAMETER);
+            return;
+        }
+        conn->alpn = offered;
+    }
+    transcript_add(msg, len);
+    TlsConnectionV.i32 = 0;
+}
+
+// The handshake type that comes behind @p last in the flight of the server, and 0 stands for the ServerHello. Sec 4 has
+// one order: EncryptedExtensions, Certificate, CertificateVerify, Finished. A handshake from a PSK has no Certificate
+// and no CertificateVerify (sec 2.2).
+static uint8_t flight_next(uint8_t last, embed_bool certificate_expected)
+{
+    switch (last)
+    {
+    case 0u:
+        return TLS_HS_ENCRYPTED_EXTENSIONS;
+    case TLS_HS_ENCRYPTED_EXTENSIONS:
+        return certificate_expected ? TLS_HS_CERTIFICATE : TLS_HS_FINISHED;
+    case TLS_HS_CERTIFICATE:
+        return TLS_HS_CERTIFICATE_VERIFY;
+    default:
+        return TLS_HS_FINISHED;
+    }
+}
+
+// One message of the encrypted flight of the server. A message that does not verify ends the connection. Thus the
+// Finished of a handshake with a certificate comes only behind a CertificateVerify that verified (sec 4.4.3).
 static void client_on_flight(const uint8_t *work, const uint8_t *msg, size_t len)
 {
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
@@ -1375,38 +1449,25 @@ static void client_on_flight(const uint8_t *work, const uint8_t *msg, size_t len
 #else
     const embed_bool certificate_expected = EMBED_TRUE;
 #endif
+    if (msg[0] != flight_next(TlsConnectionV.conn->flight_last, certificate_expected))
+    {
+        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+        return;
+    }
+    TlsConnectionV.conn->flight_last = msg[0];
     switch (msg[0])
     {
     case TLS_HS_ENCRYPTED_EXTENSIONS:
-        transcript_add(msg, len);
-        TlsConnectionV.i32 = 0;
+        client_on_encrypted_extensions(work, msg, len);
         return;
     case TLS_HS_CERTIFICATE:
-        if (!certificate_expected)
-        {
-            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
-            return;
-        }
         client_on_certificate(work, msg, len);
         return;
     case TLS_HS_CERTIFICATE_VERIFY:
-        if (!certificate_expected)
-        {
-            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
-            return;
-        }
         client_on_cert_verify(work, msg, len);
         return;
-    case TLS_HS_FINISHED:
-        if (certificate_expected && !TlsConnectionV.conn->peer_verified)
-        {
-            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
-            return;
-        }
-        client_on_server_finished(work, msg, len);
-        return;
     default:
-        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+        client_on_server_finished(work, msg, len);
         return;
     }
 }
@@ -1481,7 +1542,6 @@ void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsCo
     Curve25519V.x25519_base_args.out = conn->terms + TLS_TERM_SHARE;
     Curve25519.x25519_base(conn->sign_work);
 
-    const char *const alpn = (conn->cfg->alpn && conn->cfg->alpn_count) ? conn->cfg->alpn[0] : NULL;
     Tls13MsgV.build_client_hello_args.out = conn->tx;
     Tls13MsgV.build_client_hello_args.cap = PROTOCORE_TLS_CONN_MSG_CAP;
     Tls13MsgV.build_client_hello_args.random = conn->cfg->random;
@@ -1492,10 +1552,12 @@ void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsCo
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = protocore_tls_cipher_code(conn->cfg->cipher);
     Tls13MsgV.build_client_hello_args.sni = conn->cfg->hostname;
-    Tls13MsgV.build_client_hello_args.alpn = alpn;
+    Tls13MsgV.build_client_hello_args.alpn = client_alpn(conn->cfg);
     Tls13MsgV.build_client_hello_args.cookie = NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0u;
-    Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_TRUE;
+    // RFC 7250 sec 4.1: the client lists the types that it can take, and a client with no list takes a certificate
+    // chain. An anchor takes a certificate chain only. Thus such a client sends no list.
+    Tls13MsgV.build_client_hello_args.rpk_server_cert = (embed_bool)(conn->cfg->ca_der == NULL);
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     client_ticket_offer(work);
