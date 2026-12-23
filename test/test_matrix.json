@@ -151,7 +151,7 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
-    
+
     "native_auth_gate": {
       "desc": "The authentication gate of the HTTP dispatcher with the lockout and the trusted proxy rules. The suite sends whole requests through the server: wrong passwords lock the address, a request with no credentials does not count, and only a trusted proxy gives the address of the client.",
       "base": "env:native_stack_http",
@@ -599,7 +599,7 @@
         "unit/src/services/iot/coap/coaps_server/test_coaps_server"
       ]
     },
-    
+
     "native_coaps_server_nostack": {
       "desc": "CoAP-over-DTLS server front-end (services/iot/coap/coaps_server), the arm with no network stack. The suite covers the\nsame suite, driven through the injection seam that arm has instead of a receive path.\ncoaps_server_ingest queues a datagram and an installed out-sink takes every reply, so ring_push's own\nrefusals - a zero-length datagram, an over-long one, an ingest ring already full, an address that will\nnot render - are read off the answer ingest reports, which udp_ingest_cb discards on the other arm.\nPROTOCORE_HAS_NET_STACK is absent here because this env IS the other arm of it; native_coaps_server\nbuilds the one where it is set. Pure host tests.",
       "flags": [
@@ -960,7 +960,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_x509": {
       "desc": "RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509). Checked against real certificates OpenSSL made - an Ed25519 CA with basicConstraints/keyUsage, and Ed25519, P-256 and RSA leaves under it - and against the values OpenSSL reports for them, so a field read wrong is a disagreement with an independent encoder rather than with the author. The name-matching cases are sec 6.4.3's three wildcard rules and each way a wildcard can be stretched past them: spanning a dot, matching the bare domain, and a certificate with no SAN matching nothing at all (sec 6.4.4 forbids the common-name fallback).",
       "flags": [
@@ -975,7 +975,7 @@
         "unit/src/crypto/x509/test_x509"
       ]
     },
-    
+
     "native_x509_verify": {
       "desc": "RFC 5280 sec 6.1 path validation (crypto/x509_verify). The suite covers one link checked four ways - the signature over the TBS under the issuer's key, the validity window, whether the issuer may sign at that depth, and the issuer-name match. Driven with the same OpenSSL-made certificates test_x509 parses, one CA per algorithm so the Ed25519, P-256 and RSA verification paths are each reached by a certificate an independent implementation signed.",
       "flags": [
@@ -1112,7 +1112,7 @@
       "tests": ["unit/src/services/iot/dds/test_dds"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
+
     "native_der": {
       "desc": "ASN.1 DER reader (shared/der): the X.690 canonical subset that the X.509 parse uses. The accepting cases are RFC 5280 sec 4.1's Certificate SEQUENCE and the sec 4.1.2.5 times; the refusing ones are each a BER spelling DER forbids - indefinite length (sec 8.1.3.6), a long form that fits the short one or carries a leading zero (sec 10.1), a redundant leading zero on an INTEGER (sec 8.3.2), a negative INTEGER read as unsigned (sec 8.3.3), a BIT STRING with unused bits (sec 8.6.2.2), and a multi-octet tag (sec 8.1.2.4). Accepting a second encoding of a certificate accepts one the signature does not cover.",
       "flags": [],
@@ -1657,7 +1657,7 @@
       ],
       "tests": ["unit/src/crypto/hash/test_digest_vectors"]
     },
-    
+
     "native_sha384_kat": {
       "desc": "SHA-384 (crypto/hash/sha384.h) against the RFC 6234 sec 8.5 SHA384 known-answer vectors. The suite covers the whole-octet rows 1, 2, 3, 4, 6, 8 and 10 - 'abc', the 112-octet message whose padding overflows into a second block, one million 'a' fed as a stream, a 640-octet message that is an exact multiple of the 1024-bit block, a single octet, 16 octets and 195. SHA-384 differs from SHA-512 only in its seed and in cutting the digest to six state words (RFC 6234 sec 6.3 and 6.4), so the suite also builds sha512.c and asserts the two digests are not a prefix of one another. Software compression arm.",
       "flags": [
@@ -1674,7 +1674,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_sha384_kat_hw": {
       "desc": "The same SHA-384 vectors over the accelerator arm: PROTOCORE_HAS_HW_SHA=1 routes the block compression through protocore_sha_hw_block, which the host SHA HAL answers. SHA-384's rounds are SHA-512's, so the accelerator runs in its 512 mode over the SHA-384 seed. The seed, the padding and the six-word digest stay this module's either way.",
       "flags": [
@@ -1693,7 +1693,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_hmac_sha384_kat": {
       "desc": "HMAC-SHA-384 (crypto/mac/hmac_sha384.h) against all seven HMAC-SHA-384 rows of RFC 4231 sec 4.2 through 4.8, and that RFC states that three independent implementations agree on them. They cover a key shorter than the digest, keys shorter than the block, and a 131-octet key over the 128-octet block that has to be pre-hashed, plus a message longer than the block. The block is SHA-512's 128 octets and not the 48-octet digest, so the suite also pins that width and builds hmac_sha512.c to assert the two MACs are not a prefix of one another.",
       "flags": [
@@ -1713,7 +1713,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_hmac_sha384_kat_hw": {
       "desc": "The same RFC 4231 HMAC-SHA-384 vectors with the inner and outer digest compression on the accelerator. The suite covers PROTOCORE_HAS_HW_SHA=1 routes sha384.c's block through protocore_sha_hw_block, which the host SHA HAL answers. The MAC construction itself has one arm; this proves the pads, the pre-hash and the two hashes are the same over either compression.",
       "flags": [
@@ -1735,7 +1735,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_hkdf_sha384_kat": {
       "desc": "HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label (crypto/kdf/hkdf_sha384.h) against openssl. RFC 5869 tabulates HKDF only for SHA-256 and SHA-1 and RFC 8448's worked trace is SHA-256 throughout, so there is no published SHA-384 answer to read: the inputs are the RFC 5869 Appendix A triples re-run at SHA-384 and the answers come from openssl, whose invocation the generator calibrates against RFC 5869 A.1 and the RFC 8448 sec 3 'derived' secret before it writes a row. Covers extract, the T(i) chain at A.2's 82 octets, and the eight TLS 1.3 labels in both the empty-context and explicit-context forms, plus the 255*48 expand cap.",
       "flags": [
@@ -2057,7 +2057,7 @@
         "unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch"
       ]
     },
-    
+
     "native_edge_cache_proxy": {
       "desc": "",
       "base": "env:native_stack_http",
@@ -2420,7 +2420,7 @@
         "unit/src/network_drivers/network/forward/test_forward"
       ]
     },
-        
+
             "native_forwarded_trust": {
       "desc": "Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). The suite covers a\nForwarded / X-Forwarded-For client address is honored only when the real TCP peer\nis a configured trusted-upstream CIDR, else the TCP peer is kept. Pure (no\nsockets), so it host-tests; a direct/untrusted peer's spoofed header is never\nbelieved. PROTOCORE_ENABLE_FORWARDED_TRUST (+ its required parents AUTH / AUTH_LOCKOUT)\nare set so the flag-guarded config compiles.",
       "flags": [
@@ -2449,7 +2449,7 @@
       "tests": ["unit/src/services/file_transfer/ftp/test_ftp"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
+
     "native_binary_asset_blobs": {
       "desc": "Embedded theme registry (network_drivers/application/binary_asset_blobs). The suite covers every embedded name finds its own\nCSS, the registry is sorted, and the near misses - a prefix, an appended byte, a case change, a name\nlonger than every theme, the empty name and NULL - find nothing. The trademarked themes follow their\ngate. Pure host tests.",
       "flags": [
@@ -2465,7 +2465,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_ftp_session": {
       "desc": "The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. RFC 959 sec 5.4's minimum command sequence for a STOR, with the RFC 2428 sec 3 EPSV reply and the RFC 959 sec 4.1.2 PASV fallback under it. A whole STOR runs over each of the two, and the suite ends a transfer at each refusal of the server, a short source, a closed or reset control connection, a reply too big for its buffer, and the reply deadline.",
       "flags": [
@@ -2588,7 +2588,7 @@
       "tests": ["unit/src/server/signaling/gpio_map/test_gpio_map"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
+
     "native_gpio_map_routes": {
       "desc": "The GPIO map routes over the HTTP server. A GET gives the pins as JSON, and a POST drives an output pin. A body that does not parse gets 400. A pin that is not a mapped output gets 403. The caller can name the path.",
       "base": "env:native_stack_http",
@@ -2927,7 +2927,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_hmmd_nobus": {
       "desc": "The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. Every host env states PROTOCORE_PLATFORM_HAS_BUS 1, so that arm had never been compiled by anything - it defined the pre-namespace flat API while the table bound entries nothing defined, and it did not build. The suite touches only the codec (framing, the resyncing reassembler, the command builders), which is identical in both arms. What this env proves is that the seam half still compiles and still answers.",
       "flags": [
@@ -3016,23 +3016,48 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_http_client_session": {
-      "desc": "HTTP client with a net stack: the connection arm and its storage borrow, which the codec env compiles away",
+      "desc": "HTTP client with a net stack. The suite covers one exchange over the host peer: the request on the wire, the reply up to the close, and each failure of the name, the open, the send and the read.",
       "flags": [
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS=1",
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
         "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
-        "+<services/net/http_client/http_client.c>",
+        "+<shared/ip/ip.c>",
+        "+<network_drivers/transport/tcp/tcp.c>",
+        "+<network_drivers/application/dns/dial/dial.c>",
+        "+<network_drivers/transport/tcp/client/client.c>",
+        "+<network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<network_drivers/transport/tcp/server/server.c>",
+        "+<server/core/worker/worker.c>",
         "+<server/clock/clock.c>",
+        "+<network_drivers/network/network.c>",
+        "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
+        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
+        "+<network_drivers/application/dns/dns/dns.c>",
+        "+<network_drivers/transport/udp/udp.c>",
+        "+<network_drivers/transport/udp/server/server.c>",
+        "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<services/net/http_client/http_client.c>",
+        "+<network_drivers/transport/net_addr/net_addr.c>",
+        "+<ports/idemip/idemip_net.c>",
+        "+<network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": []
+      "tests": [
+        "unit/src/services/net/http_client/test_http_client_session"
+      ]
     },
     "native_http_date": {
       "desc": "IMF-fixdate formatter (shared/http_date). The suite covers the RFC 9110 sec 5.6.7 preferred format,\nits fixed 29-octet width, the case-sensitive US-ASCII day and month names, and the empty result, and not a partial result, for a short buffer. Pure host tests.",
@@ -3146,7 +3171,7 @@
         "unit/src/server/net/iface_bridge/iface_bridge/test_iface_bridge"
       ]
     },
-    
+
     "native_iface_bridge_hw": {
       "desc": "Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw). The suite covers publish walking the pure rule table into a listener bind, the null-target and duplicate-port refusals, the table bound, reset, and a live bridge from a connection of the host peer to the host I2C, SPI and UART seams. The suite includes iface_bridge_hw.c so its file-static bind lookup is reachable, which is why the env does not build that .c itself.",
       "flags": [
@@ -3516,7 +3541,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_ld2410_nobus": {
       "desc": "The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c. The codec (framing, the resyncing reassembler, the command builders) is the same in both arms. In this arm the five UART entries report that no UART is there: begin and poll give false, last gives no report, and a change of configuration fails.",
       "flags": [
@@ -3906,7 +3931,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_mqtt_session": {
       "desc": "MQTT with a net stack: the session arm, its storage borrow and the transport half the codec env compiles away",
       "flags": [
@@ -3973,7 +3998,7 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
-    
+
     "native_net_addr": {
       "desc": "net_addr: the stack address <-> protocore_ip mapping. Both directions for both families, the refusals (null source, null destination, untagged family, empty address), the byte order each direction lands in, and the NetAddr entries, which no call site in src/ reaches.",
       "flags": [
@@ -3989,7 +4014,7 @@
         "unit/src/network_drivers/transport/net_addr/test_net_addr"
       ]
     },
-    
+
         "native_nats_proto": {
       "desc": "NATS client protocol codec (services/iot/nats), NATS Protocol client reference (docs.nats.io). The suite covers the published PUB / HPUB / SUB / UNSUB / PING / PONG / CONNECT builder examples reproduced character for character with their #bytes and #header bytes / #total bytes counts, the MSG / HMSG / INFO / -ERR / +OK parser over the same published examples, the Protocol conventions field delimiter (space or tab, repeated whitespace as one), the wait-for-the-whole-operation framing and the fail-closed builder refusals. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_NATS=1"],
@@ -4217,7 +4242,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_oauth2_exchange": {
       "desc": "The oauth2 transport calls: the borrow they carve their request body and reply into, and what they report when the exchange never reached an endpoint. PROTOCORE_ENABLE_HTTP_CLIENT is what compiles them at all, and without a net stack HttpClient.post reports HTTP_CLIENT_ERR_CONNECT.",
       "flags": [
@@ -4240,7 +4265,7 @@
         "unit/src/services/security/oauth2/test_oauth2_exchange"
       ]
     },
-    
+
     "native_oauth2_transport": {
       "desc": "The oauth2 token exchange over a real transport. The suite covers the RFC 6749 sec 4.1.3 body goes out through http_client, the host peer answers it, and the sec 5.1 parameters come back out of the module's own reply buffer. The exchange env compiles the same two calls with no net stack, where nothing can answer.",
       "flags": [
@@ -4467,7 +4492,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_partition_ota": {
       "desc": "The partition monitor's capability arm: the same suite as native_partition, built with PROTOCORE_HAS_VENDOR_OTA=1 so collect compiles the arm that walks the table through protocore_platform_partition_walk. native_partition drives the other arm, which reports no partitions. Both arms ship, so both are run.",
       "flags": [
@@ -4783,7 +4808,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
         "native_pn532": {
       "desc": "PN532 NFC frame codec (server/peripherals/pn532), v5 radio plugin. The suite covers the normal-information-frame\nbuild/parse against the documented GetFirmwareVersion command + response frames (LEN/LCS +\nDCS checksums), a round trip, malformed framing (bad preamble / start / LCS / DCS), the ACK\nframe, and over-length rejection. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_PN532=1", "-DPROTOCORE_PN532_MAX_DATA=8"],
@@ -5480,7 +5505,7 @@
         "unit/src/server/net/relay/relay/test_relay"
       ]
     },
-    
+
     "native_relay_listener": {
       "desc": "Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. It also tests a host name that is too long, a full table, and a live forward between two connections of the host peer. The suite includes relay_listener.c. Thus its file-static bind lookup and bridge allocator are reachable, and the environment does not build that .c itself.",
       "flags": [
@@ -5525,8 +5550,8 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
-        
+
+
         "native_response_headers": {
           "desc": "test_response_headers against the native_stack_http stack. Carries PROTOCORE_ENABLE_NTP because the\nDate-header cases drive the clock through the NTP client's own entry points, and with it the UDP\nlistener the portable client binds its reply port on.",
           "base": "env:native_stack_http",
@@ -6809,7 +6834,7 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client"
       ]
     },
-    
+
     "native_ssh_client_server": {
       "desc": "The SSH client role against the SSH server role in one process, with curve25519-sha256 and diffie-hellman-group14-sha256. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -6899,7 +6924,7 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-    
+
     "native_ssh_client_server_mlkem": {
       "desc": "The SSH client role against the SSH server role in one process, with mlkem768x25519-sha256. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -6993,7 +7018,7 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-    
+
     "native_ssh_client_server_sntrup": {
       "desc": "The SSH client role against the SSH server role in one process, with sntrup761x25519-sha512@openssh.com. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -7087,7 +7112,7 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-    
+
     "native_ssh_client_server_zlib": {
       "desc": "The SSH client role against the SSH server role in one process, with the compression of RFC 4253 sec 6.2 in the build. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). Each failure case ends the connection.",
       "flags": [
@@ -7187,7 +7212,7 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-    
+
     "native_ssh_transport_refusals": {
       "desc": "The input that the SSH transport refuses. It is a connection past the pool, a message that ends early, a bad public value of a key exchange, or a packet with a bad frame.",
       "flags": [
@@ -7287,7 +7312,7 @@
         "unit/src/network_drivers/presentation/ssh/transport/test_transport_refusals"
       ]
     },
-    
+
     "native_ssh_random_fault": {
       "desc": "The SSH transport with a random source that fails. An exchange that gets no P-256 key ends closed. The suite defines the random source itself.",
       "flags": [
@@ -7728,7 +7753,7 @@
         "unit/src/network_drivers/presentation/ssh/connection/test_connection"
       ]
     },
-    
+
     "native_ssh_flow_sw": {
       "desc": "native_ssh_flow's suite against the software bignum. The suite covers the same RFC 4254 sec 5.2 channel window, with PROTOCORE_HAS_HW_BIGNUM off so portable_bignum.c provides bn_expmod_group14 instead of the host HW arm. Both arms are driven; neither env drops one.",
       "flags": [
@@ -8141,7 +8166,7 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-    
+
     "native_ssh_kex_hybrid_only": {
       "desc": "mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). The KEXINIT of the server and of the client names the two hybrids and the RFC 8308 indicator, and nothing more. A client with only classical methods gets no method (RFC 4253 sec 7.1), and a client that names either hybrid gets it.",
       "flags": [
@@ -8741,7 +8766,7 @@
       "tests": ["unit/src/shared/time_compat/test_time_compat"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
+
     "native_console": {
       "desc": "The console line (shared/console). Each numer field that stands for a printf conversion of the tree is checked against snprintf of the C library, the oracle, and so is the pad that stands for a left-justified cell. Pure host tests.",
       "flags": [],
@@ -8764,7 +8789,7 @@
       ],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
+
     "native_http_clock": {
       "desc": "The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it. RFC 9110 sec 5.6.7's own example reproduced octet for octet from a registered source, and the two ways a build has no trustworthy time - a source that has not synced, and no source at all - each yielding no header rather than a wrong one. These cases were in test_time_source and test_ntp_service while the joining lived in an escape hatch inside each of those modules.",
       "flags": [
@@ -8878,7 +8903,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_tls_pqc": {
       "desc": "The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). The test client holds an ML-KEM-768 pair from fixed seeds, decapsulates the ciphertext of the server, and opens the whole server flight under its own key schedule. It sends an x25519 share with another key beside the hybrid share, as OpenSSL 3.5 does. Around that: a hybrid offer with no hybrid share gets one HelloRetryRequest for the group, a second hello with no share ends on unexpected_message, an encapsulation key that fails the FIPS 203 modulus check ends on illegal_parameter, and a classical client still gets x25519.",
       "flags": [
@@ -8975,6 +9000,52 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+
+    "native_tls13_msg_psk": {
+      "desc": "The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). The suite covers the pre_shared_key and psk_key_exchange_modes extensions of a ClientHello (RFC 8446 sec 4.2.9, 4.2.11). It covers the NewSessionTicket (sec 4.6.1) too. It cuts each message at each octet, and gives the parser each malformed list.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_TLS=1",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DMAX_TLS_CONNS=2",
+        "-Itest/unit/src/crypto/x509/test_x509",
+        "-DPROTOCORE_ENABLE_X509=1",
+        "-DPROTOCORE_ENABLE_TLS_RESUMPTION=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1"
+      ],
+      "src": [
+        "+<network_drivers/tls/handshake/handshake.c>",
+        "+<network_drivers/tls/record/record.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<crypto/kdf/hkdf/hkdf.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/asymmetric/curve25519/curve25519.c>",
+        "+<crypto/asymmetric/ed25519/ed25519.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/clock/clock.c>",
+        "+<crypto/mac/ghash/ghash.c>",
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<crypto/x509/x509/x509.c>",
+        "+<crypto/x509/x509_verify/x509_verify.c>",
+        "+<src/shared/der/der.c>",
+        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
+        "+<crypto/asymmetric/rsa/rsa.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/asymmetric/bignum/bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
+        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
+        "+<crypto/aead/aesgcm/aesgcm.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/tls/test_tls13_msg_psk"
+      ]
+    },
     "native_tls_policy": {
       "desc": "TLS version negotiation + pinned cipher policy (server/security/tls_policy). The suite covers the server-style\nversion pick (highest supported not above the client's), the version name, cipher selection by server\npreference from the offered set, and the AEAD-suite classifier. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_TLS_POLICY=1"],
@@ -9011,7 +9082,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_tls_seam": {
       "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, and the X.509 credential: an Ed25519 leaf of OpenSSL with its seed installs and each connection presents its DER, and a certificate whose key is not the key of the seed, a P-256 key, or a DER cut short is refused. It covers the start of a connection at a connection index, the first pump that begins a connection and answers its ClientHello, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, the RFC 8446 sec 6.1 close_notify that the end of a connection sends, sealed under its write keys or plain before it has any, a free that gives the connection borrow back to the secure pool after the flight of the server, and a free that wipes every key generation.",
       "flags": [
@@ -9177,7 +9248,7 @@
         "unit/src/network_drivers/transport/udp/test_udp"
       ]
     },
-    
+
     "native_idemip_net_dhcp4": {
       "desc": "The DHCPv4 client of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe of a lease, RFC 2131 DHCPDECLINE on a conflict, and the restart after a DHCPNAK.",
       "flags": [
@@ -9199,7 +9270,7 @@
         "unit/ports/idemip/test_idemip_net_dhcp4"
       ]
     },
-    
+
     "native_idemip_net_dhcp6": {
       "desc": "The DHCPv6 client of the idemIP adapter on the host, against the peer. It covers the RFC 8415 Solicit and Request at an M flag, the Information-request at an O flag, and the Decline of an address in use.",
       "flags": [
@@ -9221,7 +9292,7 @@
         "unit/ports/idemip/test_idemip_net_dhcp6"
       ]
     },
-    
+
     "native_idemip_net_nd6": {
       "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection. It covers the RFC 8028 choice of the router and the source in a link with two prefixes.",
       "flags": [
@@ -9243,7 +9314,7 @@
         "unit/ports/idemip/test_idemip_net_nd6"
       ]
     },
-    
+
     "native_idemip_net_iid": {
       "desc": "The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. It covers the RFC 7217 identifiers that RFC 8064 sec 3 makes the default, one for each prefix. It covers the secret key that the store keeps, the key of a boot with no store, and the write of that key after a later mount. It covers the RFC 7217 sec 6 retries after a duplicate, and the RFC 4862 sec 5.4 DAD at each link-up.",
       "flags": [
@@ -9268,7 +9339,7 @@
         "unit/ports/idemip/test_idemip_net_iid"
       ]
     },
-    
+
     "native_idemip_net_iid_eui64": {
       "desc": "The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. It covers the PROTOCORE_NET_IID_EUI64 option, and the RFC 4862 sec 5.4.5 duplicate that stays.",
       "flags": [
@@ -9291,7 +9362,7 @@
         "unit/ports/idemip/test_idemip_net_iid_eui64"
       ]
     },
-    
+
     "native_idemip_net_static4": {
       "desc": "The static IPv4 address of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe before the interface takes it, and the defense of sec 2.4.",
       "flags": [
@@ -9313,7 +9384,7 @@
         "unit/ports/idemip/test_idemip_net_static4"
       ]
     },
-    
+
     "native_idemip_net_ip4": {
       "desc": "The IPv4 send path of the idemIP adapter on the host, against the peer. It covers the source address, the next hop and its broadcast test, and the rate of ARP REQUESTs.",
       "flags": [
@@ -9335,7 +9406,7 @@
         "unit/ports/idemip/test_idemip_net_ip4"
       ]
     },
-    
+
     "native_idemip_net_pmtu4": {
       "desc": "Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. It covers DF on TCP and the Datagram Too Big of RFC 1191. It also covers the check of RFC 5927 sec 7.2, and the timeout of sec 6.3. It covers the RFC 6864 sec 5.2 limit of the Identification, where a datagram goes with DF or the send refuses it. It covers a Datagram Too Big with an RFC 4884 extension structure, and one whose length attribute passes its end.",
       "flags": [
@@ -9358,7 +9429,7 @@
         "unit/ports/idemip/test_idemip_net_pmtu4"
       ]
     },
-    
+
     "native_idemip_net_pmtu6": {
       "desc": "Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router. It covers the Packet Too Big of RFC 8201 sec 4, the check of RFC 5927 sec 4.1, and the timeout of RFC 8201 sec 5.3. It covers the MTU option of a Router Advertisement (RFC 4861 sec 6.3.4), which bounds each TCP segment and each UDP datagram.",
       "flags": [
@@ -9381,7 +9452,7 @@
         "unit/ports/idemip/test_idemip_net_pmtu6"
       ]
     },
-    
+
     "native_idemip_net_tcp_icmp": {
       "desc": "The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. A Port Unreachable refuses a connect (RFC 9293 sec 3.9.2.2). A soft error, and one that quotes no sequence number in flight (RFC 5927 sec 4.1), leave it. An open connection stays (RFC 5927 sec 5.2).",
       "flags": [
@@ -9404,7 +9475,7 @@
         "unit/ports/idemip/test_idemip_net_tcp_icmp"
       ]
     },
-    
+
     "native_idemip_net_time_wait": {
       "desc": "A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191). A newer SYN opens one, and an older SYN opens nothing. A reset of the new connection goes back to TIME-WAIT.",
       "flags": [
@@ -9427,7 +9498,7 @@
         "unit/ports/idemip/test_idemip_net_time_wait"
       ]
     },
-    
+
     "native_idemip_net_congestion": {
       "desc": "The congestion control of TCP in the idemIP adapter on the host. After a retransmission timeout, the window of the stack grows past the flight of that timeout while its storage holds data, by RFC 9438 sec 4.2 and sec 4.6.",
       "flags": [
@@ -9835,7 +9906,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_wifi_sniffer_promisc": {
       "desc": "The wifi_sniffer's live binding, the arm PROTOCORE_ENABLE_PROMISC compiles: begin drives network_drivers/datalink/promisc into monitor mode and the channel-hop dwell moves it. The codec env builds the other arm, where there is no capture source and the sniff does not start.",
       "flags": [
@@ -9957,7 +10028,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
+
     "native_ws_client_session": {
       "desc": "WebSocket client with a net stack: the connection arm and its three rings, which the codec env compiles away",
       "flags": [
