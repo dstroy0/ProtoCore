@@ -6,16 +6,24 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`8212f55`](https://github.com/dstroy0/ProtoCore/commit/8212f559c0b8bab0076db02e8496d094d5ec456a))
+- update CHANGELOG.md [skip ci] ([`8a37e06`](https://github.com/dstroy0/ProtoCore/commit/8a37e06942064e4500ed4224a1c0442dbda827f0))
 - update CHANGELOG.md [skip ci] ([`cbc1e9d`](https://github.com/dstroy0/ProtoCore/commit/cbc1e9d64354d2583eb0668c42bd4b044b3f5d8a))
 - update CHANGELOG.md [skip ci] ([`e3e7d1b`](https://github.com/dstroy0/ProtoCore/commit/e3e7d1b69f72e96ce3a8e32314e6afd6ce5c8c83))
 - update CHANGELOG.md [skip ci] ([`94e36af`](https://github.com/dstroy0/ProtoCore/commit/94e36af7c4fa227274840283a171b0228ce65556))
 
 ### Changes
 
+- List a file with the longest name over SFTP, and give FAILURE for a file that does not open. ([`aac994a`](https://github.com/dstroy0/ProtoCore/commit/aac994a122f228bc6ea9398b1f8e20ee20d07ad2))
 - Take idemIP 0dbb2ac, and give the listener a connection that a newer SYN opens from TIME-WAIT. ([`db510ab`](https://github.com/dstroy0/ProtoCore/commit/db510ab10d6f6d4af120df10aa17dbe1dc9e6475))
 - Take idemIP fddb0fa. ([`8d4fb72`](https://github.com/dstroy0/ProtoCore/commit/8d4fb7257a787d33f5caefc3546a7ed91a21e51c))
 - Follow the path MTU over IPv6: act on a Packet Too Big, and take the MTU of the link from a Router Advertisement. ([`9e927a2`](https://github.com/dstroy0/ProtoCore/commit/9e927a2922ac81d0f71d09803143fcbc32d5c8d5))
 - State the license in the PlatformIO manifest as its registry reads it, and build the package in CI. ([`fa6f775`](https://github.com/dstroy0/ProtoCore/commit/fa6f775576fa739fed64863f45cb927c49ea3030))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`84572b8`](https://github.com/dstroy0/ProtoCore/commit/84572b84f2caa7d43772e79b281222130b32724a))
+- update the ESP32 build footprint table [skip ci] ([`9e2cace`](https://github.com/dstroy0/ProtoCore/commit/9e2cace49d75ddba82ef1aacef459f5a67e53e27))
 
 ## [2.0.1] - 2026-12-23
 
