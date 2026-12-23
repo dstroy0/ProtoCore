@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`06747e6`](https://github.com/dstroy0/ProtoCore/commit/06747e66f3acef3dce1b4ae0a9c157fea4e26ce0))
 - update CHANGELOG.md [skip ci] ([`46f26e1`](https://github.com/dstroy0/ProtoCore/commit/46f26e1d5105be9b797c92cae327d390c1dc4d14))
 - update CHANGELOG.md [skip ci] ([`3cc3902`](https://github.com/dstroy0/ProtoCore/commit/3cc390294cb43661958b9b08ab88fc029b4e671b))
 - update CHANGELOG.md [skip ci] ([`8077e4e`](https://github.com/dstroy0/ProtoCore/commit/8077e4ee3219f8074ef217db871ce576a1293865))
@@ -56,6 +57,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP 5542dc5, and give its router choice a random key. ([`de34458`](https://github.com/dstroy0/ProtoCore/commit/de34458f07cec0f6c9fa7745331d6dff5c1774e0))
+- Send traffic in the key exchange case of the tunnel check. ([`7d879c4`](https://github.com/dstroy0/ProtoCore/commit/7d879c4e05a2013b6eb00e9ccf0ef068f3c6d605))
 - Keep SSH sessions through a key re-exchange, and start each compression stream at its own NEWKEYS. ([`d2e0830`](https://github.com/dstroy0/ProtoCore/commit/d2e0830da187f23382d0e6d84a23d5309efc95d4))
 - Take idemIP e672199, and keep its Router Advertisement table at one item. ([`76a9549`](https://github.com/dstroy0/ProtoCore/commit/76a954924b44602ffd16db2834d096ffa48d949b))
 - Test how the SSH client ends on a bad server, a bad packet and a bad configuration. ([`3cec191`](https://github.com/dstroy0/ProtoCore/commit/3cec191dd3e5335a8ec4b7d7c027075ca81df95d))
