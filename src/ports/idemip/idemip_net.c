@@ -3146,7 +3146,7 @@ static void net6_iid_retry(struct IdemipNetStorage *n, const uint8_t *target);
 
 // The state of @p addr by its preferred lifetime in the SLAAC unit (RFC 4862 sec 5.5.4). An address that no prefix
 // formed has the preferred state.
-static IdemIpNetifAddr6State net6_lifetime_state(struct IdemipNetStorage *n, const uint8_t *addr)
+static IdemIpNetifAddr6State net6_lifetime_state(const struct IdemipNetStorage *n, const uint8_t *addr)
 {
     SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
     si->addr_args.addr = addr;
