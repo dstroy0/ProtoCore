@@ -2637,6 +2637,15 @@ void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits)
     host_peer_pump();
 }
 
+void host_peer_ra_prefix_send(const uint8_t prefix[16])
+{
+    peer_ensure();
+    s_peer.router6 = EMBED_TRUE;
+    host_peer_pump();
+    peer6_ra_from(s_peer_ll6, PEER_MAC, prefix, 0u, EMBED_FALSE);
+    host_peer_pump();
+}
+
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len)
 {
     peer_ensure();

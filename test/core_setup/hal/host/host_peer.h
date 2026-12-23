@@ -366,6 +366,11 @@ void host_peer_ra_mtu_send(uint32_t mtu);
 void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
 
 /**
+ * @brief Send one Router Advertisement of the gateway that gives the 64-bit prefix @p prefix with the L and A flags.
+ */
+void host_peer_ra_prefix_send(const uint8_t prefix[16]);
+
+/**
  * @brief Make the peer the DHCPv6 server of the link (RFC 8415 sec 18.3). Each Reply carries @p dns in option 23
  *        (RFC 3646 sec 3) and @p ntp in option 56 (RFC 5908 sec 4.1).
  *
