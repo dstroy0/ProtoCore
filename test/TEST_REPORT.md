@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-23 04:18:24
-**Command:** `harness.py run` over 433 native envs
-**Result:** ✅ 7885 passed, 0 failed - 3555s
+**Generated:** 2026-12-23 05:56:51
+**Command:** `harness.py run` over 434 native envs
+**Result:** ✅ 7889 passed, 0 failed - 4441s
 
 ---
 
@@ -440,6 +440,7 @@
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_idemip_net_ip4        | native_idemip_net_ip4           |     7 |   ✅   |        - |
 | test_idemip_net_pmtu4      | native_idemip_net_pmtu4         |    10 |   ✅   |        - |
+| test_idemip_net_tcp_icmp   | native_idemip_net_tcp_icmp      |     4 |   ✅   |        - |
 | test_idemip_net_congestion | native_idemip_net_congestion    |     2 |   ✅   |        - |
 | test_worker_arena          | native_worker_arena             |     2 |   ✅   |        - |
 | test_udp_telemetry         | native_udp_telemetry            |    17 |   ✅   |        - |
@@ -12989,6 +12990,22 @@
 |   8 | `test_a_too_big_with_a_length_past_its_end_is_discarded`             |   ✅   |             |
 |   9 | `test_a_held_back_datagram_that_fits_the_path_goes_atomic`           |   ✅   |             |
 |  10 | `test_a_held_back_datagram_past_the_path_is_refused`                 |   ✅   |             |
+
+</details>
+
+---
+
+## test_idemip_net_tcp_icmp - native_idemip_net_tcp_icmp - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                | Status | Description                                        |
+| --: | :-------------------------------------------------- | :----: | :------------------------------------------------- |
+|   1 | `test_a_port_unreachable_refuses_the_connect`       |   ✅   |                                                    |
+|   2 | `test_a_host_unreachable_leaves_the_connect`        |   ✅   |                                                    |
+|   3 | `test_a_forged_port_unreachable_leaves_the_connect` |   ✅   |                                                    |
+|   4 | `test_a_port_unreachable_leaves_an_open_connection` |   ✅   | Explicit cast narrows the length of the text above |
 
 </details>
 
