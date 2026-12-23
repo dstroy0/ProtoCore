@@ -1178,9 +1178,9 @@
     "example": "L5-Session/SSHSftp",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_SFTP=1 -DPROTOCORE_ENABLE_SSH_SCP=1 -DPROTOCORE_ENABLE_MNT=1",
     "board": "esp32dev",
-    "flash_bytes": 1061712,
+    "flash_bytes": 1061604,
     "flash_capacity": 1310720,
-    "ram_bytes": 111860,
+    "ram_bytes": 112052,
     "ram_capacity": 327680
   },
   "STATS+METRICS+WEB_ASSETS": {
