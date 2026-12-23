@@ -2,6 +2,28 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update CHANGELOG.md [skip ci] ([`c155e5f`](https://github.com/dstroy0/ProtoCore/commit/c155e5fa41c1efdf62d4cf3ace547f78259cdd89))
+
+### Changes
+
+- Take idemIP 539b662. ([`d273ab2`](https://github.com/dstroy0/ProtoCore/commit/d273ab2419f3c061223271ee55caf100068e1f7d))
+- The tests of the SSH client, CANopen and Sparkplug cover each input that the code refuses. ([`0b7e7a0`](https://github.com/dstroy0/ProtoCore/commit/0b7e7a0d5a7f1adc67cc8ac4b469a04bdd8d04c6))
+- The J1939 receiver takes only whole transport packets, and one check serves each decoder. ([`a0697cc`](https://github.com/dstroy0/ProtoCore/commit/a0697cca6b090f0d82eb742388979b8b25b72f2a))
+- The M-Bus record walk gives the manufacturer data as one record. ([`5c97820`](https://github.com/dstroy0/ProtoCore/commit/5c978201b9d8bc45791052a1accebea45cf739ae))
+- The HTTP client refuses a target URI that can split the request. ([`61d46ae`](https://github.com/dstroy0/ProtoCore/commit/61d46ae588b86be82f67bea4c9eab285382be90e))
+- The TLS tests cover the ticket and the pre-shared key messages. ([`b68e6d2`](https://github.com/dstroy0/ProtoCore/commit/b68e6d23d66f86169c34a10a8be25d8798f67cf8))
+- The SQLite reader refuses a payload or a column with a size past 32 bits. ([`dd3405b`](https://github.com/dstroy0/ProtoCore/commit/dd3405b55e4cbbfac8c7f75374ee6106fb13d492))
+- The edge cache obeys each directive of an answer, and holds an entry while a client reads it. ([`5c0419c`](https://github.com/dstroy0/ProtoCore/commit/5c0419c8f9fb224509a743501b042b27836b0247))
+- The stack port probes a zero window, and opens its receive window as the program reads. ([`0144d54`](https://github.com/dstroy0/ProtoCore/commit/0144d5472f10086cb035b30079c69cfe89b459d1))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`9eb09c0`](https://github.com/dstroy0/ProtoCore/commit/9eb09c04c697a3ffc631d9396f6f6ae75205efdf))
+
 ## [2.0.3] - 2026-12-23
 
 <details>
