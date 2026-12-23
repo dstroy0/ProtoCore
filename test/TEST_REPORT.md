@@ -1,469 +1,475 @@
 # Test Report
 
-**Generated:** 2026-12-19 02:56:19
-**Command:** `harness.py run` over 427 native envs
-**Result:** ✅ 7719 passed, 0 failed - 4085s
+**Generated:** 2026-12-23 04:18:24
+**Command:** `harness.py run` over 433 native envs
+**Result:** ✅ 7885 passed, 0 failed - 3555s
 
 ---
 
 ## Summary
 
-| Suite                      | Environment                  | Tests | Status | Duration |
-| :------------------------- | :--------------------------- | ----: | :----: | -------: |
-| test_accept_gate           | native_accept_gate           |    19 |   ✅   |        - |
-| test_ad9238                | native_ad9238                |    21 |   ✅   |        - |
-| test_ads                   | native_ads                   |    15 |   ✅   |        - |
-| test_ads1115               | native_ads1115               |    27 |   ✅   |        - |
-| test_amqp                  | native_amqp                  |    13 |   ✅   |        - |
-| test_application           | native_application           |   100 |   ✅   |        - |
-| test_atc                   | native_atc                   |    15 |   ✅   |        - |
-| test_audit_log             | native_audit_log             |    19 |   ✅   |        - |
-| test_auth                  | native_auth                  |    22 |   ✅   |        - |
-| test_auth_lockout          | native_auth_lockout          |    15 |   ✅   |        - |
-| test_bacnet                | native_bacnet                |    16 |   ✅   |        - |
-| test_base64                | native_base64                |    10 |   ✅   |        - |
-| test_base64                | native_codec_base64          |    10 |   ✅   |        - |
-| test_base64                | native_codec_base64_scalar   |    10 |   ✅   |        - |
-| test_ble_gatt              | native_ble_gatt_att          |    10 |   ✅   |        - |
-| test_bus_capture           | native_bus_capture           |    13 |   ✅   |        - |
-| test_bus_wire              | native_bus_wire              |    17 |   ✅   |        - |
-| test_c37118                | native_c37118                |    14 |   ✅   |        - |
-| test_canopen               | native_canopen               |    14 |   ✅   |        - |
-| test_cbor                  | native_codec_cbor            |    17 |   ✅   |        - |
-| test_cc1101                | native_cc1101                |    18 |   ✅   |        - |
-| test_cclink                | native_cclink                |    13 |   ✅   |        - |
-| test_chunked               | native_chunked               |    15 |   ✅   |        - |
-| test_cia402                | native_cia402                |    13 |   ✅   |        - |
-| test_cip                   | native_cip                   |    12 |   ✅   |        - |
-| test_client                | native_client                |    10 |   ✅   |        - |
-| test_clock                 | native_clock                 |     7 |   ✅   |        - |
-| test_cloudevents           | native_cloudevents           |    13 |   ✅   |        - |
-| test_coap                  | native_coap                  |    58 |   ✅   |        - |
-| test_coap                  | native_coap_observe          |    66 |   ✅   |        - |
-| test_coaps                 | native_coaps                 |     7 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server          |    17 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server_nostack  |    19 |   ✅   |        - |
-| test_compliance            | native_compliance            |    15 |   ✅   |        - |
-| test_concurrency           | native_concurrency           |     2 |   ✅   |        - |
-| test_config_io             | native_config_io             |    12 |   ✅   |        - |
-| test_config_store          | native_config_store          |    11 |   ✅   |        - |
-| test_control               | native_system_control        |    20 |   ✅   |        - |
-| test_cotp                  | native_cotp                  |    12 |   ✅   |        - |
-| test_crypto_kat            | native_wycheproof_kat        |    18 |   ✅   |        - |
-| test_x509                  | native_x509                  |    16 |   ✅   |        - |
-| test_x509_verify           | native_x509_verify           |    15 |   ✅   |        - |
-| test_host_sha_hal          | native_wycheproof_kat_hw     |     8 |   ✅   |        - |
-| test_host_aes_hal          | native_wycheproof_kat_hw     |     7 |   ✅   |        - |
-| test_crypto_kat            | native_wycheproof_kat_hw     |    18 |   ✅   |        - |
-| test_host_hw_reg           | native_wycheproof_kat_hw     |    11 |   ✅   |        - |
-| test_csrf                  | native_csrf                  |    15 |   ✅   |        - |
-| test_ct_eq                 | native_ct_eq                 |     8 |   ✅   |        - |
-| test_ct_eq                 | native_ct_eq_unit            |     8 |   ✅   |        - |
-| test_dashboard             | native_dashboard             |    23 |   ✅   |        - |
-| test_dbm                   | native_dbm                   |    23 |   ✅   |        - |
-| test_dds                   | native_dds_rtps              |    16 |   ✅   |        - |
-| test_der                   | native_der                   |    32 |   ✅   |        - |
-| test_defer                 | native_defer                 |     4 |   ✅   |        - |
-| test_deflate               | native_codec_deflate         |    16 |   ✅   |        - |
-| test_device_id             | native_device_id             |     7 |   ✅   |        - |
-| test_devicenet             | native_devicenet             |    15 |   ✅   |        - |
-| test_df1                   | native_df1                   |    13 |   ✅   |        - |
-| test_diag                  | native_diag                  |     2 |   ✅   |        - |
-| test_diffserv              | native_diffserv              |    10 |   ✅   |        - |
-| test_digest_auth           | native_digest_auth           |    11 |   ✅   |        - |
-| test_digest_vectors        | native_digest_vectors        |     9 |   ✅   |        - |
-| test_digest_vectors        | native_sha256_kat            |     9 |   ✅   |        - |
-| test_aes_block             | native_aes_block             |     7 |   ✅   |        - |
-| test_fips180_vectors       | native_fips180_vectors       |    18 |   ✅   |        - |
-| test_fips180_vectors       | native_fips180_vectors_hw    |    18 |   ✅   |        - |
-| test_lms_vectors           | native_lms_vectors           |     9 |   ✅   |        - |
-| test_xmss_sign             | native_xmss_sign             |     6 |   ✅   |        - |
-| test_xmss_vectors          | native_xmss_vectors          |    10 |   ✅   |        - |
-| test_mldsa_vectors         | native_mldsa_vectors         |    10 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_128s      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_128f      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_192s      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_192f      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_256s      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_sha2_256f      |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_128s     |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_128f     |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_192s     |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_192f     |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_256s     |     6 |   ✅   |        - |
-| test_slhdsa_vectors        | native_slhdsa_shake_256f     |     6 |   ✅   |        - |
-| test_entropy_source        | native_entropy_source        |     9 |   ✅   |        - |
-| test_hmac_drbg_vectors     | native_hmac_drbg_vectors     |    11 |   ✅   |        - |
-| test_sp800_vectors         | native_sp800_vectors         |    18 |   ✅   |        - |
-| test_digest_vectors        | native_sha256_kat_hw         |     9 |   ✅   |        - |
-| test_sha384                | native_sha384_kat            |    10 |   ✅   |        - |
-| test_sha384                | native_sha384_kat_hw         |    10 |   ✅   |        - |
-| test_hmac_sha384           | native_hmac_sha384_kat       |     6 |   ✅   |        - |
-| test_hmac_sha384           | native_hmac_sha384_kat_hw    |     6 |   ✅   |        - |
-| test_hkdf_sha384           | native_hkdf_sha384_kat       |     7 |   ✅   |        - |
-| test_directnet             | native_directnet             |    10 |   ✅   |        - |
-| test_dispatch              | native_dispatch              |    15 |   ✅   |        - |
-| test_dmx                   | native_dmx                   |    15 |   ✅   |        - |
-| test_dnc                   | native_dnc                   |    24 |   ✅   |        - |
-| test_dnc_stream            | native_dnc                   |    14 |   ✅   |        - |
-| test_dnp3                  | native_dnp3                  |    22 |   ✅   |        - |
-| test_dns_resolver          | native_dns_resolver          |    22 |   ✅   |        - |
-| test_dns_server            | native_dns_server            |    13 |   ✅   |        - |
-| test_dns_wire              | native_dns_wire              |    14 |   ✅   |        - |
-| test_dns_wire              | native_dns_wire_codec        |    14 |   ✅   |        - |
-| test_docstore              | native_docstore              |     8 |   ✅   |        - |
-| test_dshot                 | native_dshot                 |    11 |   ✅   |        - |
-| test_dtls_record           | native_dtls                  |    13 |   ✅   |        - |
-| test_dtls_conn             | native_dtls_conn             |    40 |   ✅   |        - |
-| test_dtls_handshake        | native_dtls_hs               |    22 |   ✅   |        - |
-| test_dtls_tls13            | native_dtls_tls13_rfc        |    12 |   ✅   |        - |
-| test_edge_fetch            | native_edge_cache            |    18 |   ✅   |        - |
-| test_edge_cache_proxy      | native_edge_cache_proxy      |     8 |   ✅   |        - |
-| test_edge_cache            | native_edge_cache_core       |    33 |   ✅   |        - |
-| test_edge_cache_sd         | native_edge_cache_sd         |    23 |   ✅   |        - |
-| test_edge_mesh             | native_edge_mesh             |    28 |   ✅   |        - |
-| test_enip                  | native_enip                  |     9 |   ✅   |        - |
-| test_enocean               | native_enocean               |    11 |   ✅   |        - |
-| test_enocean               | native_enocean_esp3          |    11 |   ✅   |        - |
-| test_esp                   | native_system_esp            |    15 |   ✅   |        - |
-| test_espnow                | native_espnow_envelope       |    12 |   ✅   |        - |
-| test_euromap77             | native_euromap77             |    19 |   ✅   |        - |
-| test_exc_decoder           | native_exc_decoder           |    19 |   ✅   |        - |
-| test_failsafe              | native_failsafe              |    14 |   ✅   |        - |
-| test_fanuc_j519            | native_fanuc_j519            |    22 |   ✅   |        - |
-| test_fdc2214               | native_fdc2214               |    19 |   ✅   |        - |
-| test_file_serving          | native_file_serving          |    26 |   ✅   |        - |
-| test_fins                  | native_fins                  |     8 |   ✅   |        - |
-| test_flow_export           | native_flow_export           |    13 |   ✅   |        - |
-| test_focas                 | native_focas                 |    15 |   ✅   |        - |
-| test_form_params           | native_form_params           |     5 |   ✅   |        - |
-| test_forward               | native_forward               |    33 |   ✅   |        - |
-| test_forwarded_trust       | native_forwarded_trust       |    15 |   ✅   |        - |
-| test_ftp                   | native_ftp                   |    17 |   ✅   |        - |
-| test_binary_asset_blobs    | native_binary_asset_blobs    |     6 |   ✅   |        - |
-| test_ftp_session           | native_ftp_session           |    22 |   ✅   |        - |
-| test_gateway               | native_gateway               |    14 |   ✅   |        - |
-| test_gnss_survey           | native_gnss_survey           |    12 |   ✅   |        - |
-| test_gnss_survey           | native_gnss_survey_in        |    12 |   ✅   |        - |
-| test_goose                 | native_goose                 |    10 |   ✅   |        - |
-| test_gpib                  | native_gpib                  |    15 |   ✅   |        - |
-| test_gpio_map              | native_gpio_map              |    23 |   ✅   |        - |
-| test_gpio_map_routes       | native_gpio_map_routes       |     5 |   ✅   |        - |
-| test_graphql               | native_graphql_exec          |    27 |   ✅   |        - |
-| test_grpcweb               | native_grpcweb_frame         |    13 |   ✅   |        - |
-| test_guardrails            | native_guardrails            |    13 |   ✅   |        - |
-| test_boot                  | native_boot                  |    10 |   ✅   |        - |
-| test_h2_conn               | native_h2conn                |    45 |   ✅   |        - |
-| test_h2_frame              | native_h2_frame_rfc          |    16 |   ✅   |        - |
-| test_h2_server             | native_h2server              |    25 |   ✅   |        - |
-| test_h3_conn               | native_h3_conn               |    23 |   ✅   |        - |
-| test_h3_e2e                | native_h3_e2e                |     1 |   ✅   |        - |
-| test_h3_server             | native_h3_server             |     3 |   ✅   |        - |
-| test_h3_frame              | native_h3_frame_rfc          |    12 |   ✅   |        - |
-| test_haas_mdc              | native_haas_mdc              |    21 |   ✅   |        - |
-| test_happy_eyeballs        | native_happy_eyeballs        |    11 |   ✅   |        - |
-| test_hart                  | native_hart                  |    11 |   ✅   |        - |
-| test_hex                   | native_hex                   |     9 |   ✅   |        - |
-| test_hislip                | native_hislip                |    15 |   ✅   |        - |
-| test_hmmd                  | native_hmmd                  |    15 |   ✅   |        - |
-| test_hmmd                  | native_hmmd_nobus            |    15 |   ✅   |        - |
-| test_hostlink              | native_hostlink              |    10 |   ✅   |        - |
-| test_hotswap               | native_hotswap               |    31 |   ✅   |        - |
-| test_hpack_table           | native_hpack                 |    15 |   ✅   |        - |
-| test_hpack                 | native_codec_hpack_prim      |    13 |   ✅   |        - |
-| test_http_client           | native_http_client           |    17 |   ✅   |        - |
-| test_http_date             | native_http_date             |    10 |   ✅   |        - |
-| test_http_delivery         | native_http_delivery         |    17 |   ✅   |        - |
-| test_http_parser           | native_http_parser           |    17 |   ✅   |        - |
-| test_httpcache             | native_httpcache             |    10 |   ✅   |        - |
-| test_hw_health             | native_hw_health             |    14 |   ✅   |        - |
-| test_iccp                  | native_iccp                  |     7 |   ✅   |        - |
-| test_iec60870              | native_iec60870              |    20 |   ✅   |        - |
-| test_iface                 | native_iface                 |     7 |   ✅   |        - |
-| test_iface_bridge          | native_iface_bridge          |    11 |   ✅   |        - |
-| test_iface_bridge_hw       | native_iface_bridge_hw       |    18 |   ✅   |        - |
-| test_ikev2                 | native_ikev2                 |    80 |   ✅   |        - |
-| test_ikev2_natt            | native_ikev2                 |     7 |   ✅   |        - |
-| test_ikev2                 | native_ikev2_rfc7296         |    80 |   ✅   |        - |
-| test_ikev2_natt            | native_ikev2_natt_rfc3948    |     7 |   ✅   |        - |
-| test_ina219                | native_ina219                |    25 |   ✅   |        - |
-| test_inflate               | native_codec_inflate         |    11 |   ✅   |        - |
-| test_interbus              | native_interbus              |     9 |   ✅   |        - |
-| test_iolink                | native_iolink                |     9 |   ✅   |        - |
-| test_ip                    | native_ip                    |    12 |   ✅   |        - |
-| test_ipsec_db              | native_system_ipsec_db       |    14 |   ✅   |        - |
-| test_j1939                 | native_j1939                 |    14 |   ✅   |        - |
-| test_j2735                 | native_j2735_uper            |    18 |   ✅   |        - |
-| test_json                  | native_json                  |    19 |   ✅   |        - |
-| test_json                  | native_json_codec            |    19 |   ✅   |        - |
-| test_jwt                   | native_jwt_rfc7515           |    12 |   ✅   |        - |
-| test_keepalive             | native_keepalive             |    12 |   ✅   |        - |
-| test_ld2410                | native_ld2410                |    16 |   ✅   |        - |
-| test_ld2410                | native_ld2410_nobus          |    16 |   ✅   |        - |
-| test_ldc1614               | native_ldc1614               |    16 |   ✅   |        - |
-| test_lfs_mock              | native_lfs_mock              |    15 |   ✅   |        - |
-| test_link_manager          | native_link_manager          |     8 |   ✅   |        - |
-| test_log                   | native_log_frames            |    11 |   ✅   |        - |
-| test_logbuf                | native_logbuf                |    15 |   ✅   |        - |
-| test_lonworks              | native_lonworks              |    11 |   ✅   |        - |
-| test_lora                  | native_lora                  |    19 |   ✅   |        - |
-| test_lsv2                  | native_lsv2                  |    12 |   ✅   |        - |
-| test_lwm2m_tlv             | native_lwm2m_tlv_codec       |    11 |   ✅   |        - |
-| test_mbplus                | native_mbplus                |     9 |   ✅   |        - |
-| test_mbus                  | native_mbus                  |    18 |   ✅   |        - |
-| test_mdns_adaptive         | native_mdns_adaptive         |    17 |   ✅   |        - |
-| test_mdns_service          | native_mdns_service          |    16 |   ✅   |        - |
-| test_melsec                | native_melsec                |    11 |   ✅   |        - |
-| test_middleware            | native_middleware            |    11 |   ✅   |        - |
-| test_mms                   | native_mms                   |     8 |   ✅   |        - |
-| test_mnt                   | native_mnt                   |    37 |   ✅   |        - |
-| test_modbus                | native_modbus                |    24 |   ✅   |        - |
-| test_modbus_master         | native_modbus_master         |    27 |   ✅   |        - |
-| test_mpr121                | native_mpr121                |    21 |   ✅   |        - |
-| test_mqtt                  | native_mqtt_codec            |    19 |   ✅   |        - |
-| test_mqtt_sn               | native_mqtt_sn_codec         |    11 |   ✅   |        - |
-| test_msgpack               | native_msgpack_wire          |    19 |   ✅   |        - |
-| test_mtconnect             | native_mtconnect             |    22 |   ✅   |        - |
-| test_multipart             | native_multipart             |    33 |   ✅   |        - |
-| test_net_addr              | native_net_addr              |    16 |   ✅   |        - |
-| test_nats                  | native_nats_proto            |    13 |   ✅   |        - |
-| test_nema_ts2              | native_nema_ts2_sdlc         |     9 |   ✅   |        - |
-| test_net_egress            | native_net_egress            |    11 |   ✅   |        - |
-| test_net_egress            | native_l1_egress             |    11 |   ✅   |        - |
-| test_netadapt              | native_netadapt              |     9 |   ✅   |        - |
-| test_nmea0183              | native_gnss_nmea0183         |    17 |   ✅   |        - |
-| test_nmea2000              | native_marine_nmea2000       |    16 |   ✅   |        - |
-| test_nrf24                 | native_nrf24                 |    17 |   ✅   |        - |
-| test_ntcip                 | native_ntcip_oid             |     8 |   ✅   |        - |
-| test_ntp_server            | native_ntp_server            |    16 |   ✅   |        - |
-| test_ntp_service           | native_ntp_service           |     9 |   ✅   |        - |
-| test_ntrip_caster          | native_gnss_ntrip_caster     |    15 |   ✅   |        - |
-| test_nts                   | native_nts_ke                |    17 |   ✅   |        - |
-| test_oauth2                | native_oauth2_rfc6749        |    12 |   ✅   |        - |
-| test_oauth2_exchange       | native_oauth2_exchange       |     7 |   ✅   |        - |
-| test_oauth2_transport      | native_oauth2_transport      |     7 |   ✅   |        - |
-| test_observability         | native_observability         |    23 |   ✅   |        - |
-| test_ocit                  | native_ocit_msg              |     9 |   ✅   |        - |
-| test_oidc                  | native_oidc_rfc7515          |    28 |   ✅   |        - |
-| test_opcua                 | native_opcua                 |    53 |   ✅   |        - |
-| test_opcua_client          | native_opcua_client          |    31 |   ✅   |        - |
-| test_openadr               | native_openadr               |     7 |   ✅   |        - |
-| test_http_ota              | native_ota                   |     6 |   ✅   |        - |
-| test_ota_rollback          | native_ota_rollback          |    10 |   ✅   |        - |
-| test_packml                | native_packml                |    17 |   ✅   |        - |
-| test_partition_monitor     | native_partition             |     9 |   ✅   |        - |
-| test_partition_monitor     | native_partition_ota         |     9 |   ✅   |        - |
-| test_path_params           | native_path_params           |     8 |   ✅   |        - |
-| test_pca9685               | native_pca9685               |    21 |   ✅   |        - |
-| test_pcap                  | native_pcap                  |     7 |   ✅   |        - |
-| test_phy                   | native_phy                   |    15 |   ✅   |        - |
-| test_phy                   | native_l1_link               |    15 |   ✅   |        - |
-| test_iface                 | native_phy_iface             |    12 |   ✅   |        - |
-| test_pmbus                 | native_pmbus                 |    20 |   ✅   |        - |
-| test_pn532                 | native_pn532                 |    11 |   ✅   |        - |
-| test_power_mgmt            | native_power_mgmt            |    22 |   ✅   |        - |
-| test_powerlink             | native_powerlink             |    11 |   ✅   |        - |
-| test_pqc_sha3              | native_pqc                   |    14 |   ✅   |        - |
-| test_pqc_mlkem             | native_pqc                   |    10 |   ✅   |        - |
-| test_pqc_sha3              | native_sha3_kat              |    14 |   ✅   |        - |
-| test_pqc_mlkem             | native_mlkem_kat             |    10 |   ✅   |        - |
-| test_pqc_sntrup761         | native_sntrup761_kat         |     7 |   ✅   |        - |
-| test_preempt_queue         | native_preempt_queue         |    16 |   ✅   |        - |
-| test_presentation          | native_presentation          |    67 |   ✅   |        - |
-| test_crc                   | native_primitives            |    12 |   ✅   |        - |
-| test_crc                   | native_crc                   |    12 |   ✅   |        - |
-| test_profibus              | native_profibus              |    13 |   ✅   |        - |
-| test_profinet              | native_profinet              |     9 |   ✅   |        - |
-| test_promisc               | native_promisc_dot11         |    12 |   ✅   |        - |
-| test_protobuf              | native_protobuf_wire         |    12 |   ✅   |        - |
-| test_provisioning          | native_prov                  |    23 |   ✅   |        - |
-| test_proxy_protocol        | native_proxy_protocol        |    22 |   ✅   |        - |
-| test_ptp                   | native_ptp_wire              |    22 |   ✅   |        - |
-| test_qpack                 | native_qpack_rfc             |    13 |   ✅   |        - |
-| test_quic_conn             | native_quic_conn             |    52 |   ✅   |        - |
-| test_quic_crypto           | native_quic_crypto_rfc       |    11 |   ✅   |        - |
-| test_quic_frame            | native_quic_frame_rfc        |    13 |   ✅   |        - |
-| test_quic_packet           | native_quic_packet_rfc       |    10 |   ✅   |        - |
-| test_quic_server           | native_quic_server           |    12 |   ✅   |        - |
-| test_quic_tls              | native_quic_tls_rfc          |    13 |   ✅   |        - |
-| test_quic_tls              | native_quic_tls_pqc          |    13 |   ✅   |        - |
-| test_quic_tp               | native_quic_tp               |    10 |   ✅   |        - |
-| test_quic_varint           | native_quic_varint           |     8 |   ✅   |        - |
-| test_radio_power           | native_radio_power           |     6 |   ✅   |        - |
-| test_radio_sniff           | native_radio_sniff_tap       |     7 |   ✅   |        - |
-| test_range                 | native_range                 |    21 |   ✅   |        - |
-| test_rawl2                 | native_rawl2                 |     9 |   ✅   |        - |
-| test_rcwl0516              | native_rcwl0516              |    12 |   ✅   |        - |
-| test_redis_resp            | native_redis_resp            |    14 |   ✅   |        - |
-| test_regex                 | native_regex                 |    24 |   ✅   |        - |
-| test_relay                 | native_relay                 |    12 |   ✅   |        - |
-| test_relay_listener        | native_relay_listener        |    17 |   ✅   |        - |
-| test_response_headers      | native_response_headers      |    12 |   ✅   |        - |
-| test_rfc1951               | native_rfc1951               |    14 |   ✅   |        - |
-| test_rfc1951               | native_codec_rfc1951         |    14 |   ✅   |        - |
-| test_roaming               | native_roaming               |    13 |   ✅   |        - |
-| test_robotics              | native_robotics              |    15 |   ✅   |        - |
-| test_rtc                   | native_rtc                   |     8 |   ✅   |        - |
-| test_rtcm3                 | native_gnss_rtcm3            |    14 |   ✅   |        - |
-| test_s7comm                | native_s7comm                |    11 |   ✅   |        - |
-| test_safety_scl            | native_safety_scl            |    14 |   ✅   |        - |
-| test_sb_modbus             | native_sb_modbus             |    12 |   ✅   |        - |
-| test_scp                   | native_scp                   |    16 |   ✅   |        - |
-| test_scp                   | native_scp_wire              |    16 |   ✅   |        - |
-| test_ssh_scp               | native_scp_server            |    10 |   ✅   |        - |
-| test_scpi                  | native_scpi                  |    24 |   ✅   |        - |
-| test_sdi12                 | native_sdi12                 |    14 |   ✅   |        - |
-| test_sen0192               | native_sen0192               |    10 |   ✅   |        - |
-| test_senml                 | native_senml_pack            |    11 |   ✅   |        - |
-| test_sep2                  | native_sep2                  |     6 |   ✅   |        - |
-| test_sercos                | native_sercos                |    13 |   ✅   |        - |
-| test_session               | native_session               |    29 |   ✅   |        - |
-| test_ssh_sftp              | native_sftp_server           |    17 |   ✅   |        - |
-| test_sht3x                 | native_sht3x                 |     7 |   ✅   |        - |
-| test_sigfox                | native_sigfox_at             |     6 |   ✅   |        - |
-| test_signaling             | native_signaling             |     9 |   ✅   |        - |
-| test_simatic               | native_simatic               |    24 |   ✅   |        - |
-| test_sleep_sched           | native_sleep_sched           |    11 |   ✅   |        - |
-| test_smb2                  | native_smb                   |    23 |   ✅   |        - |
-| test_smb_crypto            | native_smb                   |     7 |   ✅   |        - |
-| test_ntlm                  | native_smb                   |    14 |   ✅   |        - |
-| test_ntlmssp               | native_smb                   |     9 |   ✅   |        - |
-| test_spnego                | native_smb                   |     8 |   ✅   |        - |
-| test_smb_client            | native_smb                   |    76 |   ✅   |        - |
-| test_smb_crypto            | native_md_kat                |     7 |   ✅   |        - |
-| test_ntlm                  | native_ntlm_v2               |    14 |   ✅   |        - |
-| test_ntlmssp               | native_ntlmssp               |     9 |   ✅   |        - |
-| test_spnego                | native_spnego                |     8 |   ✅   |        - |
-| test_smb2                  | native_smb2_wire             |    23 |   ✅   |        - |
-| test_pentest               | native_smb_pentest           |    10 |   ✅   |        - |
-| test_smbus                 | native_smbus                 |    41 |   ✅   |        - |
-| test_smtp                  | native_smtp                  |    39 |   ✅   |        - |
-| test_snmp_ber              | native_snmp                  |    19 |   ✅   |        - |
-| test_snmp_agent            | native_snmp                  |    47 |   ✅   |        - |
-| test_snmp_ber              | native_snmp_ber_x690         |    19 |   ✅   |        - |
-| test_snmp_trap             | native_snmp_trap             |    12 |   ✅   |        - |
-| test_snmp_trap             | native_snmp_notify           |    12 |   ✅   |        - |
-| test_snmp_v3               | native_snmp_v3               |    32 |   ✅   |        - |
-| test_snp                   | native_snp                   |    12 |   ✅   |        - |
-| test_sockpool              | native_sockpool              |    12 |   ✅   |        - |
-| test_southbound            | native_southbound            |    10 |   ✅   |        - |
-| test_spa_router            | native_spa_router            |    12 |   ✅   |        - |
-| test_sparkplug             | native_sparkplug             |    18 |   ✅   |        - |
-| test_sqlite                | native_storage_sqlite        |    24 |   ✅   |        - |
-| test_sse                   | native_sse                   |    50 |   ✅   |        - |
-| test_extension             | native_ssh                   |     9 |   ✅   |        - |
-| test_comp                  | native_ssh                   |     1 |   ✅   |        - |
-| test_zlib                  | native_ssh                   |     1 |   ✅   |        - |
-| test_inflate               | native_ssh                   |     1 |   ✅   |        - |
-| test_phase_machine         | native_ssh                   |    22 |   ✅   |        - |
-| test_transport             | native_ssh                   |    47 |   ✅   |        - |
-| test_ssh                   | native_ssh                   |    13 |   ✅   |        - |
-| test_client                | native_ssh                   |     2 |   ✅   |        - |
-| test_server                | native_ssh                   |    16 |   ✅   |        - |
-| test_network               | native_ssh                   |    20 |   ✅   |        - |
-| test_auth                  | native_ssh                   |    57 |   ✅   |        - |
-| test_connection            | native_ssh                   |   100 |   ✅   |        - |
-| test_keys                  | native_ssh_keys              |    22 |   ✅   |        - |
-| test_recv                  | native_ssh_recv              |     8 |   ✅   |        - |
-| test_ssh_aesgcm            | native_aesgcm_kat            |    11 |   ✅   |        - |
-| test_ssh_aesgcm            | native_aesgcm_kat_hw         |    11 |   ✅   |        - |
-| test_ssh_chachapoly        | native_chachapoly_kat        |     8 |   ✅   |        - |
-| test_client                | native_ssh_client            |     9 |   ✅   |        - |
-| test_comp                  | native_ssh_comp              |    14 |   ✅   |        - |
-| test_connection            | native_ssh_conn              |   100 |   ✅   |        - |
-| test_ssh_ecdsa             | native_ssh_ecdsa             |    14 |   ✅   |        - |
-| test_ssh_rsa               | native_ssh_rsa               |    12 |   ✅   |        - |
-| test_ssh_ecdsa             | native_ssh_ecdsa_hw          |    14 |   ✅   |        - |
-| test_ssh_ed25519           | native_curve25519_kat        |    14 |   ✅   |        - |
-| test_ssh_ed25519           | native_curve25519_kat_hw     |    14 |   ✅   |        - |
-| test_fe25519               | native_curve25519_kat_hw     |     9 |   ✅   |        - |
-| test_rsa_kat               | native_rsa_kat               |    12 |   ✅   |        - |
-| test_rsa_kat               | native_rsa_kat_hw            |    12 |   ✅   |        - |
-| test_bignum_group14        | native_bignum_group14        |    10 |   ✅   |        - |
-| test_bignum_group14        | native_bignum_group14_hw     |    10 |   ✅   |        - |
-| test_connection            | native_ssh_flow              |   100 |   ✅   |        - |
-| test_connection            | native_ssh_flow_sw           |   100 |   ✅   |        - |
-| test_connection            | native_ssh_forward           |   100 |   ✅   |        - |
-| test_inflate_golden        | native_ssh_inflate           |     2 |   ✅   |        - |
-| test_auth                  | native_ssh_kbdint            |    70 |   ✅   |        - |
-| test_kex_hybrid            | native_ssh_pqc               |    16 |   ✅   |        - |
-| test_kex_hybrid            | native_ssh_kex_hybrid_only   |    16 |   ✅   |        - |
-| test_ssh_sftp              | native_ssh_sftp              |    17 |   ✅   |        - |
-| test_ssh_sftp              | native_sftp_wire             |    17 |   ✅   |        - |
-| test_zlib                  | native_ssh_zlib              |     6 |   ✅   |        - |
-| test_inflate               | native_ssh_zlib              |    17 |   ✅   |        - |
-| test_statsd                | native_statsd                |    16 |   ✅   |        - |
-| test_stomp                 | native_stomp                 |    21 |   ✅   |        - |
-| test_sunspec               | native_sunspec               |    12 |   ✅   |        - |
-| test_syslog                | native_syslog                |    15 |   ✅   |        - |
-| test_tcp_callbacks         | native_tcp                   |     5 |   ✅   |        - |
-| test_tcp_client            | native_tcp_client            |    25 |   ✅   |        - |
-| test_tcp_conn              | native_tcp_conn              |    60 |   ✅   |        - |
-| test_tcp_evt               | native_tcp_evt               |    13 |   ✅   |        - |
-| test_tcp_listener          | native_tcp_listener          |    52 |   ✅   |        - |
-| test_tcp                   | native_tcp_ns                |    33 |   ✅   |        - |
-| test_telemetry             | native_telemetry             |    20 |   ✅   |        - |
-| test_telnet                | native_telnet                |    24 |   ✅   |        - |
-| test_template              | native_template              |     6 |   ✅   |        - |
-| test_thread                | native_radio_thread          |    32 |   ✅   |        - |
-| test_time_compat           | native_time_compat           |     9 |   ✅   |        - |
-| test_console               | native_console               |    12 |   ✅   |        - |
-| test_time_source           | native_time_fallback         |     8 |   ✅   |        - |
-| test_http_clock            | native_http_clock            |     4 |   ✅   |        - |
-| test_tls13_kdf             | native_tls13_kdf             |    13 |   ✅   |        - |
-| test_tls13_msg             | native_tls13_msg             |    35 |   ✅   |        - |
-| test_tls13_rpk             | native_tls13_msg             |     4 |   ✅   |        - |
-| test_tls_conn              | native_tls_conn              |    27 |   ✅   |        - |
-| test_tls_hybrid            | native_tls_pqc               |     5 |   ✅   |        - |
-| test_tls_resumption        | native_tls_resumption        |    10 |   ✅   |        - |
-| test_tls_policy            | native_tls_policy            |    14 |   ✅   |        - |
-| test_tls_record            | native_tls_record            |    17 |   ✅   |        - |
-| test_tls_seam              | native_tls_seam              |    21 |   ✅   |        - |
-| test_totp                  | native_security_totp         |    18 |   ✅   |        - |
-| test_trace_capture         | native_trace_capture         |    11 |   ✅   |        - |
-| test_tpm                   | native_tpm                   |    21 |   ✅   |        - |
-| test_transport             | native_transport             |    85 |   ✅   |        - |
-| test_concurrency           | native_tsan                  |     2 |   ✅   |        - |
-| test_ubx                   | native_ubx_codec             |    18 |   ✅   |        - |
-| test_udp                   | native_udp                   |    25 |   ✅   |        - |
-| test_idemip_net_dhcp4      | native_idemip_net_dhcp4      |     7 |   ✅   |        - |
-| test_idemip_net_dhcp6      | native_idemip_net_dhcp6      |     4 |   ✅   |        - |
-| test_idemip_net_nd6        | native_idemip_net_nd6        |     9 |   ✅   |        - |
-| test_idemip_net_iid        | native_idemip_net_iid        |    12 |   ✅   |        - |
-| test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64  |     2 |   ✅   |        - |
-| test_idemip_net_static4    | native_idemip_net_static4    |     4 |   ✅   |        - |
-| test_idemip_net_ip4        | native_idemip_net_ip4        |     7 |   ✅   |        - |
-| test_idemip_net_pmtu4      | native_idemip_net_pmtu4      |    10 |   ✅   |        - |
-| test_idemip_net_congestion | native_idemip_net_congestion |     2 |   ✅   |        - |
-| test_worker_arena          | native_worker_arena          |     2 |   ✅   |        - |
-| test_udp_telemetry         | native_udp_telemetry         |    17 |   ✅   |        - |
-| test_udp_transport         | native_udp_transport         |    24 |   ✅   |        - |
-| test_umati                 | native_umati                 |    11 |   ✅   |        - |
-| test_upload                | native_upload                |     8 |   ✅   |        - |
-| test_utf8                  | native_utf8                  |     9 |   ✅   |        - |
-| test_utmc                  | native_utmc_xml              |    11 |   ✅   |        - |
-| test_vl53l0x               | native_vl53l0x               |    22 |   ✅   |        - |
-| test_vxi11                 | native_vxi11                 |    17 |   ✅   |        - |
-| test_wal                   | native_wal                   |     8 |   ✅   |        - |
-| test_wal_store             | native_wal                   |    35 |   ✅   |        - |
-| test_wamp                  | native_wamp                  |    24 |   ✅   |        - |
-| test_wave                  | native_wave_wsmp             |    13 |   ✅   |        - |
-| test_wearlevel             | native_wearlevel             |     9 |   ✅   |        - |
-| test_web_terminal          | native_web_terminal          |    15 |   ✅   |        - |
-| test_webdav                | native_webdav_wire           |    16 |   ✅   |        - |
-| test_webdav_handler        | native_webdav_handler        |    43 |   ✅   |        - |
-| test_webhook               | native_webhook_json          |    11 |   ✅   |        - |
-| test_websocket             | native_websocket             |    84 |   ✅   |        - |
-| test_wifi_sniffer          | native_radio_wifi_sniffer    |    18 |   ✅   |        - |
-| test_wifi_sniffer          | native_wifi_sniffer_promisc  |    18 |   ✅   |        - |
-| test_wisun                 | native_radio_wisun           |    11 |   ✅   |        - |
-| test_workers               | native_workers               |    10 |   ✅   |        - |
-| test_workers               | native_workers_stack         |    10 |   ✅   |        - |
-| test_ws_client             | native_ws_client_rfc6455     |    19 |   ✅   |        - |
-| test_websocket             | native_ws_deflate            |    96 |   ✅   |        - |
-| test_xmpp                  | native_xmpp                  |    18 |   ✅   |        - |
-| test_zigbee                | native_radio_zigbee          |    12 |   ✅   |        - |
-| test_zwave                 | native_radio_zwave           |    11 |   ✅   |        - |
+| Suite                      | Environment                     | Tests | Status | Duration |
+| :------------------------- | :------------------------------ | ----: | :----: | -------: |
+| test_accept_gate           | native_accept_gate              |    19 |   ✅   |        - |
+| test_ad9238                | native_ad9238                   |    21 |   ✅   |        - |
+| test_ads                   | native_ads                      |    16 |   ✅   |        - |
+| test_ads1115               | native_ads1115                  |    27 |   ✅   |        - |
+| test_amqp                  | native_amqp                     |    13 |   ✅   |        - |
+| test_application           | native_application              |   100 |   ✅   |        - |
+| test_atc                   | native_atc                      |    15 |   ✅   |        - |
+| test_audit_log             | native_audit_log                |    19 |   ✅   |        - |
+| test_auth                  | native_auth                     |    22 |   ✅   |        - |
+| test_auth_gate             | native_auth_gate                |     7 |   ✅   |        - |
+| test_auth_lockout          | native_auth_lockout             |    15 |   ✅   |        - |
+| test_bacnet                | native_bacnet                   |    16 |   ✅   |        - |
+| test_base64                | native_base64                   |    10 |   ✅   |        - |
+| test_base64                | native_codec_base64             |    10 |   ✅   |        - |
+| test_base64                | native_codec_base64_scalar      |    10 |   ✅   |        - |
+| test_ble_gatt              | native_ble_gatt_att             |    10 |   ✅   |        - |
+| test_bus_capture           | native_bus_capture              |    13 |   ✅   |        - |
+| test_bus_wire              | native_bus_wire                 |    17 |   ✅   |        - |
+| test_c37118                | native_c37118                   |    14 |   ✅   |        - |
+| test_canopen               | native_canopen                  |    14 |   ✅   |        - |
+| test_cbor                  | native_codec_cbor               |    17 |   ✅   |        - |
+| test_cc1101                | native_cc1101                   |    18 |   ✅   |        - |
+| test_cclink                | native_cclink                   |    13 |   ✅   |        - |
+| test_chunked               | native_chunked                  |    15 |   ✅   |        - |
+| test_cia402                | native_cia402                   |    13 |   ✅   |        - |
+| test_cip                   | native_cip                      |    12 |   ✅   |        - |
+| test_client                | native_client                   |    10 |   ✅   |        - |
+| test_clock                 | native_clock                    |     7 |   ✅   |        - |
+| test_cloudevents           | native_cloudevents              |    13 |   ✅   |        - |
+| test_coap                  | native_coap                     |    58 |   ✅   |        - |
+| test_coap                  | native_coap_observe             |    66 |   ✅   |        - |
+| test_coaps                 | native_coaps                    |     7 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server             |    17 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server_nostack     |    19 |   ✅   |        - |
+| test_compliance            | native_compliance               |    15 |   ✅   |        - |
+| test_concurrency           | native_concurrency              |     2 |   ✅   |        - |
+| test_config_io             | native_config_io                |    12 |   ✅   |        - |
+| test_config_store          | native_config_store             |    11 |   ✅   |        - |
+| test_control               | native_system_control           |    20 |   ✅   |        - |
+| test_cotp                  | native_cotp                     |    12 |   ✅   |        - |
+| test_crypto_kat            | native_wycheproof_kat           |    18 |   ✅   |        - |
+| test_x509                  | native_x509                     |    16 |   ✅   |        - |
+| test_x509_verify           | native_x509_verify              |    15 |   ✅   |        - |
+| test_host_sha_hal          | native_wycheproof_kat_hw        |     8 |   ✅   |        - |
+| test_host_aes_hal          | native_wycheproof_kat_hw        |     7 |   ✅   |        - |
+| test_crypto_kat            | native_wycheproof_kat_hw        |    18 |   ✅   |        - |
+| test_host_hw_reg           | native_wycheproof_kat_hw        |    11 |   ✅   |        - |
+| test_csrf                  | native_csrf                     |    15 |   ✅   |        - |
+| test_ct_eq                 | native_ct_eq                    |     8 |   ✅   |        - |
+| test_ct_eq                 | native_ct_eq_unit               |     8 |   ✅   |        - |
+| test_dashboard             | native_dashboard                |    23 |   ✅   |        - |
+| test_dbm                   | native_dbm                      |    24 |   ✅   |        - |
+| test_dds                   | native_dds_rtps                 |    16 |   ✅   |        - |
+| test_der                   | native_der                      |    32 |   ✅   |        - |
+| test_defer                 | native_defer                    |     4 |   ✅   |        - |
+| test_deflate               | native_codec_deflate            |    16 |   ✅   |        - |
+| test_device_id             | native_device_id                |     7 |   ✅   |        - |
+| test_devicenet             | native_devicenet                |    15 |   ✅   |        - |
+| test_df1                   | native_df1                      |    13 |   ✅   |        - |
+| test_diag                  | native_diag                     |     2 |   ✅   |        - |
+| test_diffserv              | native_diffserv                 |    10 |   ✅   |        - |
+| test_digest_auth           | native_digest_auth              |    11 |   ✅   |        - |
+| test_digest_vectors        | native_digest_vectors           |     9 |   ✅   |        - |
+| test_digest_vectors        | native_sha256_kat               |     9 |   ✅   |        - |
+| test_aes_block             | native_aes_block                |     7 |   ✅   |        - |
+| test_fips180_vectors       | native_fips180_vectors          |    18 |   ✅   |        - |
+| test_fips180_vectors       | native_fips180_vectors_hw       |    18 |   ✅   |        - |
+| test_lms_vectors           | native_lms_vectors              |     9 |   ✅   |        - |
+| test_xmss_sign             | native_xmss_sign                |     6 |   ✅   |        - |
+| test_xmss_vectors          | native_xmss_vectors             |    10 |   ✅   |        - |
+| test_mldsa_vectors         | native_mldsa_vectors            |    10 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_128s         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_128f         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_192s         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_192f         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_256s         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_sha2_256f         |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_128s        |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_128f        |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_192s        |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_192f        |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_256s        |     6 |   ✅   |        - |
+| test_slhdsa_vectors        | native_slhdsa_shake_256f        |     6 |   ✅   |        - |
+| test_entropy_source        | native_entropy_source           |     9 |   ✅   |        - |
+| test_hmac_drbg_vectors     | native_hmac_drbg_vectors        |    11 |   ✅   |        - |
+| test_sp800_vectors         | native_sp800_vectors            |    18 |   ✅   |        - |
+| test_digest_vectors        | native_sha256_kat_hw            |     9 |   ✅   |        - |
+| test_sha384                | native_sha384_kat               |    10 |   ✅   |        - |
+| test_sha384                | native_sha384_kat_hw            |    10 |   ✅   |        - |
+| test_hmac_sha384           | native_hmac_sha384_kat          |     6 |   ✅   |        - |
+| test_hmac_sha384           | native_hmac_sha384_kat_hw       |     6 |   ✅   |        - |
+| test_hkdf_sha384           | native_hkdf_sha384_kat          |     7 |   ✅   |        - |
+| test_directnet             | native_directnet                |    10 |   ✅   |        - |
+| test_dispatch              | native_dispatch                 |    17 |   ✅   |        - |
+| test_dmx                   | native_dmx                      |    15 |   ✅   |        - |
+| test_dnc                   | native_dnc                      |    24 |   ✅   |        - |
+| test_dnc_stream            | native_dnc                      |    14 |   ✅   |        - |
+| test_dnp3                  | native_dnp3                     |    22 |   ✅   |        - |
+| test_dns_resolver          | native_dns_resolver             |    22 |   ✅   |        - |
+| test_dns_server            | native_dns_server               |    13 |   ✅   |        - |
+| test_dns_wire              | native_dns_wire                 |    14 |   ✅   |        - |
+| test_dns_wire              | native_dns_wire_codec           |    14 |   ✅   |        - |
+| test_docstore              | native_docstore                 |     8 |   ✅   |        - |
+| test_dshot                 | native_dshot                    |    11 |   ✅   |        - |
+| test_dtls_record           | native_dtls                     |    13 |   ✅   |        - |
+| test_dtls_conn             | native_dtls_conn                |    40 |   ✅   |        - |
+| test_dtls_handshake        | native_dtls_hs                  |    22 |   ✅   |        - |
+| test_dtls_tls13            | native_dtls_tls13_rfc           |    12 |   ✅   |        - |
+| test_edge_fetch            | native_edge_cache               |    18 |   ✅   |        - |
+| test_edge_cache_proxy      | native_edge_cache_proxy         |     9 |   ✅   |        - |
+| test_edge_cache            | native_edge_cache_core          |    33 |   ✅   |        - |
+| test_edge_cache_sd         | native_edge_cache_sd            |    23 |   ✅   |        - |
+| test_edge_mesh             | native_edge_mesh                |    28 |   ✅   |        - |
+| test_enip                  | native_enip                     |     9 |   ✅   |        - |
+| test_enocean               | native_enocean                  |    11 |   ✅   |        - |
+| test_enocean               | native_enocean_esp3             |    11 |   ✅   |        - |
+| test_esp                   | native_system_esp               |    15 |   ✅   |        - |
+| test_espnow                | native_espnow_envelope          |    12 |   ✅   |        - |
+| test_euromap77             | native_euromap77                |    19 |   ✅   |        - |
+| test_exc_decoder           | native_exc_decoder              |    19 |   ✅   |        - |
+| test_failsafe              | native_failsafe                 |    14 |   ✅   |        - |
+| test_fanuc_j519            | native_fanuc_j519               |    22 |   ✅   |        - |
+| test_fdc2214               | native_fdc2214                  |    19 |   ✅   |        - |
+| test_file_serving          | native_file_serving             |    26 |   ✅   |        - |
+| test_fins                  | native_fins                     |     8 |   ✅   |        - |
+| test_flow_export           | native_flow_export              |    13 |   ✅   |        - |
+| test_focas                 | native_focas                    |    15 |   ✅   |        - |
+| test_form_params           | native_form_params              |     5 |   ✅   |        - |
+| test_forward               | native_forward                  |    33 |   ✅   |        - |
+| test_forwarded_trust       | native_forwarded_trust          |    15 |   ✅   |        - |
+| test_ftp                   | native_ftp                      |    17 |   ✅   |        - |
+| test_binary_asset_blobs    | native_binary_asset_blobs       |     6 |   ✅   |        - |
+| test_ftp_session           | native_ftp_session              |    22 |   ✅   |        - |
+| test_gateway               | native_gateway                  |    14 |   ✅   |        - |
+| test_gnss_survey           | native_gnss_survey              |    12 |   ✅   |        - |
+| test_gnss_survey           | native_gnss_survey_in           |    12 |   ✅   |        - |
+| test_goose                 | native_goose                    |    10 |   ✅   |        - |
+| test_gpib                  | native_gpib                     |    15 |   ✅   |        - |
+| test_gpio_map              | native_gpio_map                 |    23 |   ✅   |        - |
+| test_gpio_map_routes       | native_gpio_map_routes          |     5 |   ✅   |        - |
+| test_graphql               | native_graphql_exec             |    27 |   ✅   |        - |
+| test_grpcweb               | native_grpcweb_frame            |    14 |   ✅   |        - |
+| test_guardrails            | native_guardrails               |    13 |   ✅   |        - |
+| test_boot                  | native_boot                     |    10 |   ✅   |        - |
+| test_h2_conn               | native_h2conn                   |    45 |   ✅   |        - |
+| test_h2_frame              | native_h2_frame_rfc             |    16 |   ✅   |        - |
+| test_h2_server             | native_h2server                 |    25 |   ✅   |        - |
+| test_h3_conn               | native_h3_conn                  |    23 |   ✅   |        - |
+| test_h3_e2e                | native_h3_e2e                   |     1 |   ✅   |        - |
+| test_h3_server             | native_h3_server                |     3 |   ✅   |        - |
+| test_h3_frame              | native_h3_frame_rfc             |    12 |   ✅   |        - |
+| test_haas_mdc              | native_haas_mdc                 |    21 |   ✅   |        - |
+| test_happy_eyeballs        | native_happy_eyeballs           |    11 |   ✅   |        - |
+| test_hart                  | native_hart                     |    11 |   ✅   |        - |
+| test_hex                   | native_hex                      |     9 |   ✅   |        - |
+| test_hislip                | native_hislip                   |    15 |   ✅   |        - |
+| test_hmmd                  | native_hmmd                     |    15 |   ✅   |        - |
+| test_hmmd                  | native_hmmd_nobus               |    15 |   ✅   |        - |
+| test_hostlink              | native_hostlink                 |    10 |   ✅   |        - |
+| test_hotswap               | native_hotswap                  |    31 |   ✅   |        - |
+| test_hpack_table           | native_hpack                    |    15 |   ✅   |        - |
+| test_hpack                 | native_codec_hpack_prim         |    14 |   ✅   |        - |
+| test_http_client           | native_http_client              |    17 |   ✅   |        - |
+| test_http_date             | native_http_date                |    10 |   ✅   |        - |
+| test_http_delivery         | native_http_delivery            |    17 |   ✅   |        - |
+| test_http_parser           | native_http_parser              |    25 |   ✅   |        - |
+| test_httpcache             | native_httpcache                |    10 |   ✅   |        - |
+| test_hw_health             | native_hw_health                |    14 |   ✅   |        - |
+| test_iccp                  | native_iccp                     |     7 |   ✅   |        - |
+| test_iec60870              | native_iec60870                 |    20 |   ✅   |        - |
+| test_iface                 | native_iface                    |     7 |   ✅   |        - |
+| test_iface_bridge          | native_iface_bridge             |    11 |   ✅   |        - |
+| test_iface_bridge_hw       | native_iface_bridge_hw          |    18 |   ✅   |        - |
+| test_ikev2                 | native_ikev2                    |    80 |   ✅   |        - |
+| test_ikev2_natt            | native_ikev2                    |     7 |   ✅   |        - |
+| test_ikev2                 | native_ikev2_rfc7296            |    80 |   ✅   |        - |
+| test_ikev2_natt            | native_ikev2_natt_rfc3948       |     7 |   ✅   |        - |
+| test_ina219                | native_ina219                   |    25 |   ✅   |        - |
+| test_inflate               | native_codec_inflate            |    11 |   ✅   |        - |
+| test_interbus              | native_interbus                 |     9 |   ✅   |        - |
+| test_iolink                | native_iolink                   |     9 |   ✅   |        - |
+| test_ip                    | native_ip                       |    12 |   ✅   |        - |
+| test_ipsec_db              | native_system_ipsec_db          |    14 |   ✅   |        - |
+| test_j1939                 | native_j1939                    |    14 |   ✅   |        - |
+| test_j2735                 | native_j2735_uper               |    18 |   ✅   |        - |
+| test_json                  | native_json                     |    19 |   ✅   |        - |
+| test_json                  | native_json_codec               |    19 |   ✅   |        - |
+| test_jwt                   | native_jwt_rfc7515              |    12 |   ✅   |        - |
+| test_keepalive             | native_keepalive                |    12 |   ✅   |        - |
+| test_ld2410                | native_ld2410                   |    16 |   ✅   |        - |
+| test_ld2410                | native_ld2410_nobus             |    16 |   ✅   |        - |
+| test_ldc1614               | native_ldc1614                  |    16 |   ✅   |        - |
+| test_lfs_mock              | native_lfs_mock                 |    15 |   ✅   |        - |
+| test_link_manager          | native_link_manager             |     8 |   ✅   |        - |
+| test_log                   | native_log_frames               |    11 |   ✅   |        - |
+| test_logbuf                | native_logbuf                   |    15 |   ✅   |        - |
+| test_lonworks              | native_lonworks                 |    11 |   ✅   |        - |
+| test_lora                  | native_lora                     |    19 |   ✅   |        - |
+| test_lsv2                  | native_lsv2                     |    13 |   ✅   |        - |
+| test_lwm2m_tlv             | native_lwm2m_tlv_codec          |    11 |   ✅   |        - |
+| test_mbplus                | native_mbplus                   |     9 |   ✅   |        - |
+| test_mbus                  | native_mbus                     |    18 |   ✅   |        - |
+| test_mdns_adaptive         | native_mdns_adaptive            |    17 |   ✅   |        - |
+| test_mdns_service          | native_mdns_service             |    16 |   ✅   |        - |
+| test_melsec                | native_melsec                   |    11 |   ✅   |        - |
+| test_middleware            | native_middleware               |    11 |   ✅   |        - |
+| test_mms                   | native_mms                      |     8 |   ✅   |        - |
+| test_mnt                   | native_mnt                      |    46 |   ✅   |        - |
+| test_modbus                | native_modbus                   |    24 |   ✅   |        - |
+| test_modbus_master         | native_modbus_master            |    27 |   ✅   |        - |
+| test_mpr121                | native_mpr121                   |    21 |   ✅   |        - |
+| test_mqtt                  | native_mqtt_codec               |    19 |   ✅   |        - |
+| test_mqtt_sn               | native_mqtt_sn_codec            |    11 |   ✅   |        - |
+| test_msgpack               | native_msgpack_wire             |    20 |   ✅   |        - |
+| test_mtconnect             | native_mtconnect                |    22 |   ✅   |        - |
+| test_multipart             | native_multipart                |    33 |   ✅   |        - |
+| test_net_addr              | native_net_addr                 |    16 |   ✅   |        - |
+| test_nats                  | native_nats_proto               |    13 |   ✅   |        - |
+| test_nema_ts2              | native_nema_ts2_sdlc            |     9 |   ✅   |        - |
+| test_net_egress            | native_net_egress               |    11 |   ✅   |        - |
+| test_net_egress            | native_l1_egress                |    11 |   ✅   |        - |
+| test_netadapt              | native_netadapt                 |     9 |   ✅   |        - |
+| test_nmea0183              | native_gnss_nmea0183            |    28 |   ✅   |        - |
+| test_nmea2000              | native_marine_nmea2000          |    16 |   ✅   |        - |
+| test_nrf24                 | native_nrf24                    |    17 |   ✅   |        - |
+| test_ntcip                 | native_ntcip_oid                |     8 |   ✅   |        - |
+| test_ntp_server            | native_ntp_server               |    16 |   ✅   |        - |
+| test_ntp_service           | native_ntp_service              |     9 |   ✅   |        - |
+| test_ntrip_caster          | native_gnss_ntrip_caster        |    15 |   ✅   |        - |
+| test_nts                   | native_nts_ke                   |    17 |   ✅   |        - |
+| test_oauth2                | native_oauth2_rfc6749           |    12 |   ✅   |        - |
+| test_oauth2_exchange       | native_oauth2_exchange          |     7 |   ✅   |        - |
+| test_oauth2_transport      | native_oauth2_transport         |     7 |   ✅   |        - |
+| test_observability         | native_observability            |    23 |   ✅   |        - |
+| test_ocit                  | native_ocit_msg                 |     9 |   ✅   |        - |
+| test_oidc                  | native_oidc_rfc7515             |    28 |   ✅   |        - |
+| test_opcua                 | native_opcua                    |    53 |   ✅   |        - |
+| test_opcua_client          | native_opcua_client             |    31 |   ✅   |        - |
+| test_openadr               | native_openadr                  |     7 |   ✅   |        - |
+| test_http_ota              | native_ota                      |     6 |   ✅   |        - |
+| test_ota_rollback          | native_ota_rollback             |    10 |   ✅   |        - |
+| test_packml                | native_packml                   |    17 |   ✅   |        - |
+| test_partition_monitor     | native_partition                |     9 |   ✅   |        - |
+| test_partition_monitor     | native_partition_ota            |     9 |   ✅   |        - |
+| test_path_params           | native_path_params              |     8 |   ✅   |        - |
+| test_pca9685               | native_pca9685                  |    21 |   ✅   |        - |
+| test_pcap                  | native_pcap                     |     7 |   ✅   |        - |
+| test_phy                   | native_phy                      |    15 |   ✅   |        - |
+| test_phy                   | native_l1_link                  |    15 |   ✅   |        - |
+| test_iface                 | native_phy_iface                |    12 |   ✅   |        - |
+| test_pmbus                 | native_pmbus                    |    20 |   ✅   |        - |
+| test_pn532                 | native_pn532                    |    11 |   ✅   |        - |
+| test_power_mgmt            | native_power_mgmt               |    22 |   ✅   |        - |
+| test_powerlink             | native_powerlink                |    11 |   ✅   |        - |
+| test_pqc_sha3              | native_pqc                      |    14 |   ✅   |        - |
+| test_pqc_mlkem             | native_pqc                      |    10 |   ✅   |        - |
+| test_pqc_sha3              | native_sha3_kat                 |    14 |   ✅   |        - |
+| test_pqc_mlkem             | native_mlkem_kat                |    10 |   ✅   |        - |
+| test_pqc_sntrup761         | native_sntrup761_kat            |     7 |   ✅   |        - |
+| test_preempt_queue         | native_preempt_queue            |    16 |   ✅   |        - |
+| test_presentation          | native_presentation             |    67 |   ✅   |        - |
+| test_crc                   | native_primitives               |    12 |   ✅   |        - |
+| test_crc                   | native_crc                      |    12 |   ✅   |        - |
+| test_profibus              | native_profibus                 |    13 |   ✅   |        - |
+| test_profinet              | native_profinet                 |     9 |   ✅   |        - |
+| test_promisc               | native_promisc_dot11            |    12 |   ✅   |        - |
+| test_protobuf              | native_protobuf_wire            |    12 |   ✅   |        - |
+| test_provisioning          | native_prov                     |    23 |   ✅   |        - |
+| test_proxy_protocol        | native_proxy_protocol           |    22 |   ✅   |        - |
+| test_ptp                   | native_ptp_wire                 |    22 |   ✅   |        - |
+| test_qpack                 | native_qpack_rfc                |    13 |   ✅   |        - |
+| test_quic_conn             | native_quic_conn                |    52 |   ✅   |        - |
+| test_quic_crypto           | native_quic_crypto_rfc          |    11 |   ✅   |        - |
+| test_quic_frame            | native_quic_frame_rfc           |    13 |   ✅   |        - |
+| test_quic_packet           | native_quic_packet_rfc          |    10 |   ✅   |        - |
+| test_quic_server           | native_quic_server              |    12 |   ✅   |        - |
+| test_quic_tls              | native_quic_tls_rfc             |    13 |   ✅   |        - |
+| test_quic_tls              | native_quic_tls_pqc             |    13 |   ✅   |        - |
+| test_quic_tp               | native_quic_tp                  |    10 |   ✅   |        - |
+| test_quic_varint           | native_quic_varint              |     8 |   ✅   |        - |
+| test_radio_power           | native_radio_power              |     6 |   ✅   |        - |
+| test_radio_sniff           | native_radio_sniff_tap          |     7 |   ✅   |        - |
+| test_range                 | native_range                    |    21 |   ✅   |        - |
+| test_rawl2                 | native_rawl2                    |     9 |   ✅   |        - |
+| test_rcwl0516              | native_rcwl0516                 |    12 |   ✅   |        - |
+| test_redis_resp            | native_redis_resp               |    14 |   ✅   |        - |
+| test_regex                 | native_regex                    |    24 |   ✅   |        - |
+| test_relay                 | native_relay                    |    12 |   ✅   |        - |
+| test_relay_listener        | native_relay_listener           |    17 |   ✅   |        - |
+| test_response_headers      | native_response_headers         |    12 |   ✅   |        - |
+| test_rfc1951               | native_rfc1951                  |    14 |   ✅   |        - |
+| test_rfc1951               | native_codec_rfc1951            |    14 |   ✅   |        - |
+| test_roaming               | native_roaming                  |    13 |   ✅   |        - |
+| test_robotics              | native_robotics                 |    15 |   ✅   |        - |
+| test_rtc                   | native_rtc                      |     8 |   ✅   |        - |
+| test_rtcm3                 | native_gnss_rtcm3               |    14 |   ✅   |        - |
+| test_s7comm                | native_s7comm                   |    11 |   ✅   |        - |
+| test_safety_scl            | native_safety_scl               |    14 |   ✅   |        - |
+| test_sb_modbus             | native_sb_modbus                |    12 |   ✅   |        - |
+| test_scp                   | native_scp                      |    16 |   ✅   |        - |
+| test_scp                   | native_scp_wire                 |    16 |   ✅   |        - |
+| test_ssh_scp               | native_scp_server               |    10 |   ✅   |        - |
+| test_scpi                  | native_scpi                     |    24 |   ✅   |        - |
+| test_sdi12                 | native_sdi12                    |    14 |   ✅   |        - |
+| test_sen0192               | native_sen0192                  |    10 |   ✅   |        - |
+| test_senml                 | native_senml_pack               |    11 |   ✅   |        - |
+| test_sep2                  | native_sep2                     |     6 |   ✅   |        - |
+| test_sercos                | native_sercos                   |    13 |   ✅   |        - |
+| test_session               | native_session                  |    29 |   ✅   |        - |
+| test_sftp_server           | native_sftp_server              |    17 |   ✅   |        - |
+| test_sht3x                 | native_sht3x                    |     7 |   ✅   |        - |
+| test_sigfox                | native_sigfox_at                |     6 |   ✅   |        - |
+| test_signaling             | native_signaling                |     9 |   ✅   |        - |
+| test_simatic               | native_simatic                  |    24 |   ✅   |        - |
+| test_sleep_sched           | native_sleep_sched              |    11 |   ✅   |        - |
+| test_smb2                  | native_smb                      |    24 |   ✅   |        - |
+| test_smb_crypto            | native_smb                      |     7 |   ✅   |        - |
+| test_ntlm                  | native_smb                      |    14 |   ✅   |        - |
+| test_ntlmssp               | native_smb                      |    10 |   ✅   |        - |
+| test_spnego                | native_smb                      |     8 |   ✅   |        - |
+| test_smb_client            | native_smb                      |    76 |   ✅   |        - |
+| test_smb_crypto            | native_md_kat                   |     7 |   ✅   |        - |
+| test_ntlm                  | native_ntlm_v2                  |    14 |   ✅   |        - |
+| test_ntlmssp               | native_ntlmssp                  |    10 |   ✅   |        - |
+| test_spnego                | native_spnego                   |     8 |   ✅   |        - |
+| test_smb2                  | native_smb2_wire                |    24 |   ✅   |        - |
+| test_pentest               | native_smb_pentest              |    10 |   ✅   |        - |
+| test_smbus                 | native_smbus                    |    41 |   ✅   |        - |
+| test_smtp                  | native_smtp                     |    39 |   ✅   |        - |
+| test_snmp_ber              | native_snmp                     |    19 |   ✅   |        - |
+| test_snmp_agent            | native_snmp                     |    47 |   ✅   |        - |
+| test_snmp_ber              | native_snmp_ber_x690            |    19 |   ✅   |        - |
+| test_snmp_trap             | native_snmp_trap                |    12 |   ✅   |        - |
+| test_snmp_trap             | native_snmp_notify              |    12 |   ✅   |        - |
+| test_snmp_v3               | native_snmp_v3                  |    32 |   ✅   |        - |
+| test_snp                   | native_snp                      |    12 |   ✅   |        - |
+| test_sockpool              | native_sockpool                 |    12 |   ✅   |        - |
+| test_southbound            | native_southbound               |    10 |   ✅   |        - |
+| test_spa_router            | native_spa_router               |    12 |   ✅   |        - |
+| test_sparkplug             | native_sparkplug                |    18 |   ✅   |        - |
+| test_sqlite                | native_storage_sqlite           |    24 |   ✅   |        - |
+| test_sse                   | native_sse                      |    50 |   ✅   |        - |
+| test_extension             | native_ssh                      |     9 |   ✅   |        - |
+| test_comp                  | native_ssh                      |     1 |   ✅   |        - |
+| test_zlib                  | native_ssh                      |     1 |   ✅   |        - |
+| test_inflate               | native_ssh                      |     1 |   ✅   |        - |
+| test_phase_machine         | native_ssh                      |    22 |   ✅   |        - |
+| test_transport             | native_ssh                      |    47 |   ✅   |        - |
+| test_ssh                   | native_ssh                      |    13 |   ✅   |        - |
+| test_client                | native_ssh                      |     2 |   ✅   |        - |
+| test_server                | native_ssh                      |    16 |   ✅   |        - |
+| test_network               | native_ssh                      |    20 |   ✅   |        - |
+| test_auth                  | native_ssh                      |    57 |   ✅   |        - |
+| test_connection            | native_ssh                      |   100 |   ✅   |        - |
+| test_keys                  | native_ssh_keys                 |    22 |   ✅   |        - |
+| test_recv                  | native_ssh_recv                 |    11 |   ✅   |        - |
+| test_ssh_aesgcm            | native_aesgcm_kat               |    11 |   ✅   |        - |
+| test_ssh_aesgcm            | native_aesgcm_kat_hw            |    11 |   ✅   |        - |
+| test_ssh_chachapoly        | native_chachapoly_kat           |     8 |   ✅   |        - |
+| test_client                | native_ssh_client               |     9 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server        |    24 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_mlkem  |    23 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_sntrup |    23 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_zlib   |    25 |   ✅   |        - |
+| test_transport_refusals    | native_ssh_transport_refusals   |    12 |   ✅   |        - |
+| test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
+| test_connection            | native_ssh_conn                 |   100 |   ✅   |        - |
+| test_ssh_ecdsa             | native_ssh_ecdsa                |    14 |   ✅   |        - |
+| test_ssh_rsa               | native_ssh_rsa                  |    12 |   ✅   |        - |
+| test_ssh_ecdsa             | native_ssh_ecdsa_hw             |    14 |   ✅   |        - |
+| test_ssh_ed25519           | native_curve25519_kat           |    14 |   ✅   |        - |
+| test_ssh_ed25519           | native_curve25519_kat_hw        |    14 |   ✅   |        - |
+| test_fe25519               | native_curve25519_kat_hw        |     9 |   ✅   |        - |
+| test_rsa_kat               | native_rsa_kat                  |    12 |   ✅   |        - |
+| test_rsa_kat               | native_rsa_kat_hw               |    12 |   ✅   |        - |
+| test_bignum_group14        | native_bignum_group14           |    10 |   ✅   |        - |
+| test_bignum_group14        | native_bignum_group14_hw        |    10 |   ✅   |        - |
+| test_connection            | native_ssh_flow                 |   100 |   ✅   |        - |
+| test_connection            | native_ssh_flow_sw              |   100 |   ✅   |        - |
+| test_connection            | native_ssh_forward              |   100 |   ✅   |        - |
+| test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
+| test_auth                  | native_ssh_kbdint               |    70 |   ✅   |        - |
+| test_kex_hybrid            | native_ssh_pqc                  |    16 |   ✅   |        - |
+| test_kex_hybrid            | native_ssh_kex_hybrid_only      |    16 |   ✅   |        - |
+| test_ssh_sftp              | native_ssh_sftp                 |    18 |   ✅   |        - |
+| test_ssh_sftp              | native_sftp_wire                |    18 |   ✅   |        - |
+| test_zlib                  | native_ssh_zlib                 |     6 |   ✅   |        - |
+| test_inflate               | native_ssh_zlib                 |    17 |   ✅   |        - |
+| test_statsd                | native_statsd                   |    16 |   ✅   |        - |
+| test_stomp                 | native_stomp                    |    21 |   ✅   |        - |
+| test_sunspec               | native_sunspec                  |    12 |   ✅   |        - |
+| test_syslog                | native_syslog                   |    15 |   ✅   |        - |
+| test_tcp_callbacks         | native_tcp                      |     5 |   ✅   |        - |
+| test_tcp_client            | native_tcp_client               |    25 |   ✅   |        - |
+| test_tcp_conn              | native_tcp_conn                 |    60 |   ✅   |        - |
+| test_tcp_evt               | native_tcp_evt                  |    13 |   ✅   |        - |
+| test_tcp_listener          | native_tcp_listener             |    52 |   ✅   |        - |
+| test_tcp                   | native_tcp_ns                   |    33 |   ✅   |        - |
+| test_telemetry             | native_telemetry                |    20 |   ✅   |        - |
+| test_telnet                | native_telnet                   |    24 |   ✅   |        - |
+| test_template              | native_template                 |     6 |   ✅   |        - |
+| test_thread                | native_radio_thread             |    32 |   ✅   |        - |
+| test_time_compat           | native_time_compat              |     9 |   ✅   |        - |
+| test_console               | native_console                  |    12 |   ✅   |        - |
+| test_time_source           | native_time_fallback            |     8 |   ✅   |        - |
+| test_http_clock            | native_http_clock               |     4 |   ✅   |        - |
+| test_tls13_kdf             | native_tls13_kdf                |    13 |   ✅   |        - |
+| test_tls13_msg             | native_tls13_msg                |    35 |   ✅   |        - |
+| test_tls13_rpk             | native_tls13_msg                |     4 |   ✅   |        - |
+| test_tls_conn              | native_tls_conn                 |    27 |   ✅   |        - |
+| test_tls_hybrid            | native_tls_pqc                  |     5 |   ✅   |        - |
+| test_tls_resumption        | native_tls_resumption           |    10 |   ✅   |        - |
+| test_tls_policy            | native_tls_policy               |    14 |   ✅   |        - |
+| test_tls_record            | native_tls_record               |    17 |   ✅   |        - |
+| test_tls_seam              | native_tls_seam                 |    21 |   ✅   |        - |
+| test_totp                  | native_security_totp            |    18 |   ✅   |        - |
+| test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
+| test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
+| test_transport             | native_transport                |    85 |   ✅   |        - |
+| test_concurrency           | native_tsan                     |     2 |   ✅   |        - |
+| test_ubx                   | native_ubx_codec                |    18 |   ✅   |        - |
+| test_udp                   | native_udp                      |    25 |   ✅   |        - |
+| test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |     7 |   ✅   |        - |
+| test_idemip_net_dhcp6      | native_idemip_net_dhcp6         |     4 |   ✅   |        - |
+| test_idemip_net_nd6        | native_idemip_net_nd6           |    11 |   ✅   |        - |
+| test_idemip_net_iid        | native_idemip_net_iid           |    12 |   ✅   |        - |
+| test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64     |     2 |   ✅   |        - |
+| test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
+| test_idemip_net_ip4        | native_idemip_net_ip4           |     7 |   ✅   |        - |
+| test_idemip_net_pmtu4      | native_idemip_net_pmtu4         |    10 |   ✅   |        - |
+| test_idemip_net_congestion | native_idemip_net_congestion    |     2 |   ✅   |        - |
+| test_worker_arena          | native_worker_arena             |     2 |   ✅   |        - |
+| test_udp_telemetry         | native_udp_telemetry            |    17 |   ✅   |        - |
+| test_udp_transport         | native_udp_transport            |    24 |   ✅   |        - |
+| test_umati                 | native_umati                    |    11 |   ✅   |        - |
+| test_upload                | native_upload                   |     8 |   ✅   |        - |
+| test_utf8                  | native_utf8                     |     9 |   ✅   |        - |
+| test_utmc                  | native_utmc_xml                 |    11 |   ✅   |        - |
+| test_vl53l0x               | native_vl53l0x                  |    22 |   ✅   |        - |
+| test_vxi11                 | native_vxi11                    |    18 |   ✅   |        - |
+| test_wal                   | native_wal                      |     8 |   ✅   |        - |
+| test_wal_store             | native_wal                      |    35 |   ✅   |        - |
+| test_wamp                  | native_wamp                     |    24 |   ✅   |        - |
+| test_wave                  | native_wave_wsmp                |    13 |   ✅   |        - |
+| test_wearlevel             | native_wearlevel                |     9 |   ✅   |        - |
+| test_web_terminal          | native_web_terminal             |    15 |   ✅   |        - |
+| test_webdav                | native_webdav_wire              |    16 |   ✅   |        - |
+| test_webdav_handler        | native_webdav_handler           |    43 |   ✅   |        - |
+| test_webhook               | native_webhook_json             |    11 |   ✅   |        - |
+| test_websocket             | native_websocket                |    84 |   ✅   |        - |
+| test_wifi_sniffer          | native_radio_wifi_sniffer       |    18 |   ✅   |        - |
+| test_wifi_sniffer          | native_wifi_sniffer_promisc     |    18 |   ✅   |        - |
+| test_wisun                 | native_radio_wisun              |    11 |   ✅   |        - |
+| test_workers               | native_workers                  |    10 |   ✅   |        - |
+| test_workers               | native_workers_stack            |    10 |   ✅   |        - |
+| test_ws_client             | native_ws_client_rfc6455        |    19 |   ✅   |        - |
+| test_websocket             | native_ws_deflate               |    96 |   ✅   |        - |
+| test_xmpp                  | native_xmpp                     |    18 |   ✅   |        - |
+| test_zigbee                | native_radio_zigbee             |    12 |   ✅   |        - |
+| test_zwave                 | native_radio_zwave              |    11 |   ✅   |        - |
 
 ---
 
@@ -531,7 +537,7 @@
 
 ---
 
-## test_ads - native_ads - ✅ 15 passed
+## test_ads - native_ads - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -553,6 +559,7 @@
 |  13 | `test_walks_a_notification_stamp`               |   ✅   | A sample size that runs off the end aborts the walk instead of reading past the buffer.                                                        |
 |  14 | `test_malformed_framing_is_refused`             |   ✅   |                                                                                                                                                |
 |  15 | `test_builders_refuse_a_short_buffer`           |   ✅   |                                                                                                                                                |
+|  16 | `test_a_length_near_two_to_the_32_is_refused`   |   ✅   | The length of the AMS/TCP header, and then cbData of the AMS header                                                                            |
 
 </details>
 
@@ -821,6 +828,25 @@
 |  20 | `test_digest_uri_includes_query_string`                |   ✅   |             |
 |  21 | `stress_auth_50_valid_requests`                        |   ✅   |             |
 |  22 | `stress_auth_50_invalid_requests`                      |   ✅   |             |
+
+</details>
+
+---
+
+## test_auth_gate - native_auth_gate - ✅ 7 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                   | Status | Description |
+| --: | :----------------------------------------------------- | :----: | :---------- |
+|   1 | `test_wrong_passwords_lock_the_address_for_a_time`     |   ✅   |             |
+|   2 | `test_a_good_password_clears_the_count`                |   ✅   |             |
+|   3 | `test_a_request_with_no_credentials_does_not_count`    |   ✅   |             |
+|   4 | `test_credentials_past_the_header_table_count`         |   ✅   |             |
+|   5 | `test_an_empty_credentials_field_counts`               |   ✅   |             |
+|   6 | `test_a_trusted_proxy_gives_the_address_of_the_client` |   ✅   |             |
+|   7 | `test_a_direct_client_cannot_give_another_address`     |   ✅   |             |
 
 </details>
 
@@ -1951,7 +1977,7 @@
 
 ---
 
-## test_dbm - native_dbm - ✅ 23 passed
+## test_dbm - native_dbm - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1981,6 +2007,7 @@
 |  21 | `test_get_fails_when_the_value_cannot_be_read_back`       |   ✅   |             |
 |  22 | `test_iterate_visits_live_keys_and_honours_an_early_stop` |   ✅   |             |
 |  23 | `test_compact_carries_empty_values`                       |   ✅   |             |
+|  24 | `test_replay_skips_a_value_length_near_two_to_the_32`     |   ✅   |             |
 
 </details>
 
@@ -2868,28 +2895,30 @@
 
 ---
 
-## test_dispatch - native_dispatch - ✅ 15 passed
+## test_dispatch - native_dispatch - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                     | Status | Description              |
-| --: | :------------------------------------------------------- | :----: | :----------------------- |
-|   1 | `test_method_mismatch_returns_405`                       |   ✅   |                          |
-|   2 | `test_405_includes_allow_header`                         |   ✅   |                          |
-|   3 | `test_405_allow_lists_all_methods_for_path`              |   ✅   |                          |
-|   4 | `test_unknown_path_still_404_not_405`                    |   ✅   |                          |
-|   5 | `test_unknown_method_returns_501`                        |   ✅   |                          |
-|   6 | `test_unknown_method_not_treated_as_get`                 |   ✅   |                          |
-|   7 | `test_head_runs_get_handler_without_body`                |   ✅   |                          |
-|   8 | `test_get_route_advertises_head_in_allow`                |   ✅   |                          |
-|   9 | `test_head_on_post_only_route_405`                       |   ✅   |                          |
-|  10 | `test_http_parse_skips_ws_upgraded_slot`                 |   ✅   |                          |
-|  11 | `test_correct_method_still_dispatches`                   |   ✅   |                          |
-|  12 | `test_slowloris_incomplete_request_reaped_past_deadline` |   ✅   | Only entry 0 takes part. |
-|  13 | `test_incomplete_request_survives_before_deadline`       |   ✅   |                          |
-|  14 | `test_completed_slow_request_not_reaped`                 |   ✅   |                          |
-|  15 | `test_streaming_body_upload_not_reaped_past_deadline`    |   ✅   |                          |
+|   # | Test                                                      | Status | Description              |
+| --: | :-------------------------------------------------------- | :----: | :----------------------- |
+|   1 | `test_method_mismatch_returns_405`                        |   ✅   |                          |
+|   2 | `test_405_includes_allow_header`                          |   ✅   |                          |
+|   3 | `test_405_allow_lists_all_methods_for_path`               |   ✅   |                          |
+|   4 | `test_unknown_path_still_404_not_405`                     |   ✅   |                          |
+|   5 | `test_unknown_method_returns_501`                         |   ✅   |                          |
+|   6 | `test_unknown_method_not_treated_as_get`                  |   ✅   |                          |
+|   7 | `test_head_runs_get_handler_without_body`                 |   ✅   |                          |
+|   8 | `test_get_route_advertises_head_in_allow`                 |   ✅   |                          |
+|   9 | `test_head_on_post_only_route_405`                        |   ✅   |                          |
+|  10 | `test_http_parse_skips_ws_upgraded_slot`                  |   ✅   |                          |
+|  11 | `test_correct_method_still_dispatches`                    |   ✅   |                          |
+|  12 | `test_slowloris_incomplete_request_reaped_past_deadline`  |   ✅   | Only entry 0 takes part. |
+|  13 | `test_incomplete_request_survives_before_deadline`        |   ✅   |                          |
+|  14 | `test_completed_slow_request_not_reaped`                  |   ✅   |                          |
+|  15 | `test_streaming_body_upload_not_reaped_past_deadline`     |   ✅   |                          |
+|  16 | `test_an_allow_list_with_no_room_keeps_its_text`          |   ✅   |                          |
+|  17 | `test_a_websocket_route_with_no_handler_set_is_not_found` |   ✅   |                          |
 
 </details>
 
@@ -3337,21 +3366,22 @@
 
 ---
 
-## test_edge_cache_proxy - native_edge_cache_proxy - ✅ 8 passed
+## test_edge_cache_proxy - native_edge_cache_proxy - ✅ 9 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description                       |
-| --: | :--------------------------------------------- | :----: | :-------------------------------- |
-|   1 | `test_reset_zeroes_every_counter`              |   ✅   |                                   |
-|   2 | `test_a_map_needs_both_a_prefix_and_an_origin` |   ✅   |                                   |
-|   3 | `test_a_plain_http_origin_maps`                |   ✅   |                                   |
-|   4 | `test_the_map_table_is_bounded`                |   ✅   | and a reset frees the table again |
-|   5 | `test_an_overlong_prefix_is_refused`           |   ✅   |                                   |
-|   6 | `test_a_malformed_origin_is_refused`           |   ✅   |                                   |
-|   7 | `test_purging_an_empty_store_purges_nothing`   |   ✅   |                                   |
-|   8 | `test_purge_refuses_a_null_key`                |   ✅   |                                   |
+|   # | Test                                                 | Status | Description                       |
+| --: | :--------------------------------------------------- | :----: | :-------------------------------- |
+|   1 | `test_reset_zeroes_every_counter`                    |   ✅   |                                   |
+|   2 | `test_a_map_needs_both_a_prefix_and_an_origin`       |   ✅   |                                   |
+|   3 | `test_a_plain_http_origin_maps`                      |   ✅   |                                   |
+|   4 | `test_the_map_table_is_bounded`                      |   ✅   | and a reset frees the table again |
+|   5 | `test_an_overlong_prefix_is_refused`                 |   ✅   |                                   |
+|   6 | `test_a_malformed_origin_is_refused`                 |   ✅   |                                   |
+|   7 | `test_purging_an_empty_store_purges_nothing`         |   ✅   |                                   |
+|   8 | `test_purge_refuses_a_null_key`                      |   ✅   |                                   |
+|   9 | `test_the_poll_of_a_connection_asks_the_fetch_first` |   ✅   |                                   |
 
 </details>
 
@@ -4242,26 +4272,27 @@
 
 ---
 
-## test_grpcweb - native_grpcweb_frame - ✅ 13 passed
+## test_grpcweb - native_grpcweb_frame - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                 | Status | Description                                                                                                           |
-| --: | :--------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_message_length_is_four_octets_big_endian`      |   ✅   | The same octets read back give the length again.                                                                      |
-|   2 | `test_compressed_flag_is_bit_zero_of_the_frame_byte` |   ✅   |                                                                                                                       |
-|   3 | `test_msb_of_the_frame_byte_is_the_trailers_bit`     |   ✅   | A build stamps the same MSB.                                                                                          |
-|   4 | `test_trailer_section_is_lower_case_field_lines`     |   ✅   | A null or empty Status-Message omits the whole grpc-message line.                                                     |
-|   5 | `test_status_round_trips_the_published_code_values`  |   ✅   | The gRPC status codes, by name and number, as the project publishes them.                                             |
-|   6 | `test_message_slice_stays_percent_encoded`           |   ✅   | The slice points into the caller's octets and not a copy: "grpc-status:2\r\n" is 15 octets and "grpc-message:" is 13. |
-|   7 | `test_a_key_inside_a_value_is_not_a_field_name`      |   ✅   | A section with no Status at all, and one whose value is not 1*DIGIT.                                                  |
-|   8 | `test_empty_message_is_a_bare_prefix`                |   ✅   |                                                                                                                       |
-|   9 | `test_parse_waits_for_the_whole_message`             |   ✅   |                                                                                                                       |
-|  10 | `test_a_stream_walks_frame_by_frame`                 |   ✅   |                                                                                                                       |
-|  11 | `test_frame_writes_the_given_frame_byte`             |   ✅   |                                                                                                                       |
-|  12 | `test_builders_refuse_a_short_buffer`                |   ✅   | A trailers frame that cannot even hold its prefix.                                                                    |
-|  13 | `test_a_negative_status_is_refused`                  |   ✅   |                                                                                                                       |
+|   # | Test                                                  | Status | Description                                                                                                           |
+| --: | :---------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_message_length_is_four_octets_big_endian`       |   ✅   | The same octets read back give the length again.                                                                      |
+|   2 | `test_compressed_flag_is_bit_zero_of_the_frame_byte`  |   ✅   |                                                                                                                       |
+|   3 | `test_msb_of_the_frame_byte_is_the_trailers_bit`      |   ✅   | A build stamps the same MSB.                                                                                          |
+|   4 | `test_trailer_section_is_lower_case_field_lines`      |   ✅   | A null or empty Status-Message omits the whole grpc-message line.                                                     |
+|   5 | `test_status_round_trips_the_published_code_values`   |   ✅   | The gRPC status codes, by name and number, as the project publishes them.                                             |
+|   6 | `test_message_slice_stays_percent_encoded`            |   ✅   | The slice points into the caller's octets and not a copy: "grpc-status:2\r\n" is 15 octets and "grpc-message:" is 13. |
+|   7 | `test_a_key_inside_a_value_is_not_a_field_name`       |   ✅   | A section with no Status at all, and one whose value is not 1*DIGIT.                                                  |
+|   8 | `test_empty_message_is_a_bare_prefix`                 |   ✅   |                                                                                                                       |
+|   9 | `test_parse_waits_for_the_whole_message`              |   ✅   |                                                                                                                       |
+|  10 | `test_a_stream_walks_frame_by_frame`                  |   ✅   |                                                                                                                       |
+|  11 | `test_frame_writes_the_given_frame_byte`              |   ✅   |                                                                                                                       |
+|  12 | `test_builders_refuse_a_short_buffer`                 |   ✅   | A trailers frame that cannot even hold its prefix.                                                                    |
+|  13 | `test_a_negative_status_is_refused`                   |   ✅   |                                                                                                                       |
+|  14 | `test_a_message_length_near_two_to_the_32_is_refused` |   ✅   |                                                                                                                       |
 
 </details>
 
@@ -4796,26 +4827,27 @@
 
 ---
 
-## test_hpack - native_codec_hpack_prim - ✅ 13 passed
+## test_hpack - native_codec_hpack_prim - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                              | Status | Description                                                               |
-| --: | :------------------------------------------------ | :----: | :------------------------------------------------------------------------ |
-|   1 | `test_rfc7541_c1_integer_examples`                |   ✅   |                                                                           |
-|   2 | `test_prefix_flags_are_left_alone`                |   ✅   | A dynamic table size update is 001 then a 5-bit prefix integer (sec 6.3). |
-|   3 | `test_prefix_int_round_trips_at_every_width`      |   ✅   |                                                                           |
-|   4 | `test_prefix_int_rejects_an_overflowing_encoding` |   ✅   | Four continuations put the fifth octet's payload at bit 28.               |
-|   5 | `test_encode_int_refuses_a_short_buffer`          |   ✅   |                                                                           |
-|   6 | `test_appendix_c_huffman_strings`                 |   ✅   | C.4.1: :authority www.example.com, prefix 0x8c then twelve octets.        |
-|   7 | `test_appendix_b_huffman_table`                   |   ✅   |                                                                           |
-|   8 | `test_huffman_decode_rejects_bad_padding_and_eos` |   ✅   | EOS is the 30-bit all-ones code.                                          |
-|   9 | `test_huff_encode_refuses_a_short_buffer`         |   ✅   |                                                                           |
-|  10 | `test_decode_str_reads_both_forms`                |   ✅   | C.3.1's raw form: 0x0f then "www.example.com".                            |
-|  11 | `test_decode_str_fails_closed`                    |   ✅   | A length prefix whose continuation never terminates.                      |
-|  12 | `test_encode_str_picks_the_shorter_form`          |   ✅   | "www.example.com" is fifteen octets raw and twelve Huffman-coded.         |
-|  13 | `test_encode_str_round_trips_every_octet`         |   ✅   |                                                                           |
+|   # | Test                                                 | Status | Description                                                               |
+| --: | :--------------------------------------------------- | :----: | :------------------------------------------------------------------------ |
+|   1 | `test_rfc7541_c1_integer_examples`                   |   ✅   |                                                                           |
+|   2 | `test_prefix_flags_are_left_alone`                   |   ✅   | A dynamic table size update is 001 then a 5-bit prefix integer (sec 6.3). |
+|   3 | `test_prefix_int_round_trips_at_every_width`         |   ✅   |                                                                           |
+|   4 | `test_prefix_int_rejects_an_overflowing_encoding`    |   ✅   | Four continuations put the fifth octet's payload at bit 28.               |
+|   5 | `test_encode_int_refuses_a_short_buffer`             |   ✅   |                                                                           |
+|   6 | `test_appendix_c_huffman_strings`                    |   ✅   | C.4.1: :authority www.example.com, prefix 0x8c then twelve octets.        |
+|   7 | `test_appendix_b_huffman_table`                      |   ✅   |                                                                           |
+|   8 | `test_huffman_decode_rejects_bad_padding_and_eos`    |   ✅   | EOS is the 30-bit all-ones code.                                          |
+|   9 | `test_huff_encode_refuses_a_short_buffer`            |   ✅   |                                                                           |
+|  10 | `test_decode_str_reads_both_forms`                   |   ✅   | C.3.1's raw form: 0x0f then "www.example.com".                            |
+|  11 | `test_decode_str_fails_closed`                       |   ✅   | A length prefix whose continuation never terminates.                      |
+|  12 | `test_encode_str_picks_the_shorter_form`             |   ✅   | "www.example.com" is fifteen octets raw and twelve Huffman-coded.         |
+|  13 | `test_encode_str_round_trips_every_octet`            |   ✅   |                                                                           |
+|  14 | `test_a_string_length_near_two_to_the_32_is_refused` |   ✅   | Sec 5.1: 127 in the prefix, then 0xFFFFFFFC - 127 in groups of seven bits |
 
 </details>
 
@@ -4901,7 +4933,7 @@
 
 ---
 
-## test_http_parser - native_http_parser - ✅ 17 passed
+## test_http_parser - native_http_parser - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4921,10 +4953,18 @@
 |  11 | `test_reset_clears_everything_but_the_slot`          |   ✅   |                                                                                                                          |
 |  12 | `test_segmentation_does_not_change_the_parse`        |   ✅   | Same octets, but the test inspects the second context after every single feed call.                                      |
 |  13 | `test_headers_past_the_cap_still_frame_the_message`  |   ✅   | The same for Host: the parser catches the duplicate, also when it stored neither line.                                   |
-|  14 | `test_rfc6265_cookie_extraction`                     |   ✅   | Absent, and case-mismatched, both report false and leave an empty string.                                                |
-|  15 | `test_rfc7239_forwarded_client`                      |   ✅   | sec 4 example: "Forwarded: for=192.0.2.60;proto=http;by=203.0.113.43".                                                   |
-|  16 | `test_urlencoded_form_fields`                        |   ✅   | A field with no value is present with an empty one; a prefix of a field name is not a match.                             |
-|  17 | `test_lookup_helpers_refuse_a_null_destination`      |   ✅   |                                                                                                                          |
+|  14 | `test_a_query_pair_with_no_name_leaves_no_value`     |   ✅   | The first "=" splits the pair, and each later one is a part of the value                                                 |
+|  15 | `test_rfc6265_cookie_extraction`                     |   ✅   | Absent, and case-mismatched, both report false and leave an empty string.                                                |
+|  16 | `test_rfc7239_forwarded_client`                      |   ✅   | sec 4 example: "Forwarded: for=192.0.2.60;proto=http;by=203.0.113.43".                                                   |
+|  17 | `test_urlencoded_form_fields`                        |   ✅   | A field with no value is present with an empty one; a prefix of a field name is not a match.                             |
+|  18 | `test_lookup_helpers_refuse_a_null_destination`      |   ✅   |                                                                                                                          |
+|  19 | `test_a_text_past_its_bound_is_cut`                  |   ✅   |                                                                                                                          |
+|  20 | `test_an_octet_outside_the_grammar_is_refused`       |   ✅   |                                                                                                                          |
+|  21 | `test_a_body_past_its_buffer_is_cut`                 |   ✅   |                                                                                                                          |
+|  22 | `test_the_authorization_value_is_captured`           |   ✅   |                                                                                                                          |
+|  23 | `test_each_form_of_a_cookie_pair`                    |   ✅   |                                                                                                                          |
+|  24 | `test_each_form_of_a_forwarded_address`              |   ✅   | RFC 7239 sec 4: a value is a token or a `quoted-string`, and a quoted-pair does not end it                               |
+|  25 | `test_lookup_helpers_refuse_a_null_request`          |   ✅   |                                                                                                                          |
 
 </details>
 
@@ -5876,7 +5916,7 @@
 
 ---
 
-## test_lsv2 - native_lsv2 - ✅ 12 passed
+## test_lsv2 - native_lsv2 - ✅ 13 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5895,6 +5935,7 @@
 |  10 | `test_error_payload_is_class_then_code`              |   ✅   | the transfer error is the same shape                            |
 |  11 | `test_response_mnemonics_are_discriminated`          |   ✅   |                                                                 |
 |  12 | `test_builders_refuse_a_short_buffer`                |   ✅   | "INSPECT" needs 8 payload octets; 7 available past the header   |
+|  13 | `test_a_length_near_two_to_the_32_is_refused`        |   ✅   |                                                                 |
 
 </details>
 
@@ -6097,7 +6138,7 @@
 
 ---
 
-## test_mnt - native_mnt - ✅ 37 passed
+## test_mnt - native_mnt - ✅ 46 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6141,6 +6182,15 @@
 |  35 | `test_a_directory_rename_moves_each_entry_below_it`           |   ✅   |                                                                                |
 |  36 | `test_a_rename_replaces_only_an_entry_of_its_kind`            |   ✅   |                                                                                |
 |  37 | `test_a_directory_rename_past_the_name_bound_changes_nothing` |   ✅   | 43 octets.                                                                     |
+|  38 | `test_each_fault_of_the_store_fails_the_operation`            |   ✅   |                                                                                |
+|  39 | `test_a_read_whose_open_fails_gives_no_length`                |   ✅   |                                                                                |
+|  40 | `test_a_tree_copies_into_the_root`                            |   ✅   |                                                                                |
+|  41 | `test_a_tree_past_the_bounds_is_refused`                      |   ✅   | The path of the destination has no room for the child                          |
+|  42 | `test_each_path_entry_refuses_a_bad_path_and_no_store`        |   ✅   |                                                                                |
+|  43 | `test_a_path_with_no_root_or_no_text_is_refused`              |   ✅   |                                                                                |
+|  44 | `test_seek_moves_the_position_of_a_handle`                    |   ✅   |                                                                                |
+|  45 | `test_a_directory_read_ends`                                  |   ✅   |                                                                                |
+|  46 | `test_a_bind_makes_and_bounds_its_roots`                      |   ✅   | The store refuses a directory with no parent.                                  |
 
 </details>
 
@@ -6308,7 +6358,7 @@
 
 ---
 
-## test_msgpack - native_msgpack_wire - ✅ 19 passed
+## test_msgpack - native_msgpack_wire - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -6334,6 +6384,7 @@
 |  17 | `test_spec_array_and_map_32`                     |   ✅   |                                                                                  |
 |  18 | `test_decode_int_takes_every_width`              |   ✅   |                                                                                  |
 |  19 | `test_each_reader_refuses_what_it_does_not_hold` |   ✅   |                                                                                  |
+|  20 | `test_a_length_near_two_to_the_32_is_refused`    |   ✅   |                                                                                  |
 
 </details>
 
@@ -6559,30 +6610,41 @@
 
 ---
 
-## test_nmea0183 - native_gnss_nmea0183 - ✅ 17 passed
+## test_nmea0183 - native_gnss_nmea0183 - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                          | Status | Description                                                                     |
-| --: | :-------------------------------------------- | :----: | :------------------------------------------------------------------------------ |
-|   1 | `test_published_sentence_checksums`           |   ✅   |                                                                                 |
-|   2 | `test_checksum_is_the_xor_of_the_body`        |   ✅   | $GPZDA,160012.71,11,03,2004,-1,00*7D, folded the same way, lands on 7D.         |
-|   3 | `test_build_frames_the_body`                  |   ✅   | The build of every published sentence's body reproduces that sentence.          |
-|   4 | `test_address_splits_into_talker_and_type`    |   ✅   |                                                                                 |
-|   5 | `test_empty_fields_are_counted`               |   ✅   |                                                                                 |
-|   6 | `test_framing_is_enforced`                    |   ✅   | A NUL adds nothing to the XOR.                                                  |
-|   7 | `test_gga_decodes_the_published_fix`          |   ✅   | A GGA decoder refuses a sentence that is not a GGA.                             |
-|   8 | `test_rmc_decodes_the_published_fix`          |   ✅   |                                                                                 |
-|   9 | `test_gsv_decodes_the_published_sky_view`     |   ✅   |                                                                                 |
-|  10 | `test_zda_decodes_the_published_time`         |   ✅   |                                                                                 |
-|  11 | `test_vtg_decodes_the_published_course`       |   ✅   |                                                                                 |
-|  12 | `test_gsa_decodes_the_published_fix_set`      |   ✅   |                                                                                 |
-|  13 | `test_gll_decodes_the_published_position`     |   ✅   |                                                                                 |
-|  14 | `test_dpt_decodes_the_published_depth`        |   ✅   |                                                                                 |
-|  15 | `test_instrument_sentences_round_trip`        |   ✅   | MWV: angle, reference, speed, units, status.                                    |
-|  16 | `test_typed_decoders_check_the_sentence_type` |   ✅   | A GGA truncated before its altitude no longer has the fields the decoder needs. |
-|  17 | `test_hemisphere_letters_set_the_sign`        |   ✅   |                                                                                 |
+|   # | Test                                                    | Status | Description                                                                     |
+| --: | :------------------------------------------------------ | :----: | :------------------------------------------------------------------------------ |
+|   1 | `test_published_sentence_checksums`                     |   ✅   |                                                                                 |
+|   2 | `test_checksum_is_the_xor_of_the_body`                  |   ✅   | $GPZDA,160012.71,11,03,2004,-1,00*7D, folded the same way, lands on 7D.         |
+|   3 | `test_build_frames_the_body`                            |   ✅   | The build of every published sentence's body reproduces that sentence.          |
+|   4 | `test_address_splits_into_talker_and_type`              |   ✅   |                                                                                 |
+|   5 | `test_empty_fields_are_counted`                         |   ✅   |                                                                                 |
+|   6 | `test_framing_is_enforced`                              |   ✅   | A NUL adds nothing to the XOR.                                                  |
+|   7 | `test_gga_decodes_the_published_fix`                    |   ✅   | A GGA decoder refuses a sentence that is not a GGA.                             |
+|   8 | `test_rmc_decodes_the_published_fix`                    |   ✅   |                                                                                 |
+|   9 | `test_gsv_decodes_the_published_sky_view`               |   ✅   |                                                                                 |
+|  10 | `test_zda_decodes_the_published_time`                   |   ✅   |                                                                                 |
+|  11 | `test_vtg_decodes_the_published_course`                 |   ✅   |                                                                                 |
+|  12 | `test_gsa_decodes_the_published_fix_set`                |   ✅   |                                                                                 |
+|  13 | `test_gll_decodes_the_published_position`               |   ✅   |                                                                                 |
+|  14 | `test_dpt_decodes_the_published_depth`                  |   ✅   |                                                                                 |
+|  15 | `test_instrument_sentences_round_trip`                  |   ✅   | MWV: angle, reference, speed, units, status.                                    |
+|  16 | `test_typed_decoders_check_the_sentence_type`           |   ✅   | A GGA truncated before its altitude no longer has the fields the decoder needs. |
+|  17 | `test_hemisphere_letters_set_the_sign`                  |   ✅   |                                                                                 |
+|  18 | `test_each_decoder_refuses_a_null_and_a_short_sentence` |   ✅   |                                                                                 |
+|  19 | `test_empty_fields_decode_as_zero`                      |   ✅   |                                                                                 |
+|  20 | `test_a_coordinate_with_no_hemisphere_stays_at_zero`    |   ✅   |                                                                                 |
+|  21 | `test_lower_case_letters_decode_as_upper_case`          |   ✅   |                                                                                 |
+|  22 | `test_heading_corrections_take_their_sign`              |   ✅   |                                                                                 |
+|  23 | `test_the_mode_field_is_optional`                       |   ✅   |                                                                                 |
+|  24 | `test_a_sentence_with_too_many_fields_keeps_the_first`  |   ✅   |                                                                                 |
+|  25 | `test_a_short_address_gives_a_short_talker_and_type`    |   ✅   |                                                                                 |
+|  26 | `test_the_checksum_digits_are_hexadecimal`              |   ✅   |                                                                                 |
+|  27 | `test_a_field_that_is_no_number_is_refused`             |   ✅   |                                                                                 |
+|  28 | `test_build_refuses_a_null`                             |   ✅   |                                                                                 |
 
 </details>
 
@@ -8916,30 +8978,30 @@
 
 ---
 
-## test_ssh_sftp - native_sftp_server - ✅ 17 passed
+## test_sftp_server - native_sftp_server - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description                                                                             |
-| --: | :------------------------------------------------------ | :----: | :-------------------------------------------------------------------------------------- |
-|   1 | `test_packet_length_excludes_the_length_field`          |   ✅   | Stated the other way: the length field is always the total minus the four it sits in.   |
-|   2 | `test_protocol_constants`                               |   ✅   |                                                                                         |
-|   3 | `test_status_response_layout`                           |   ✅   | A null message is still a present, zero-length string: the language tag must follow it. |
-|   4 | `test_handle_and_data_responses`                        |   ✅   | A zero-length DATA string is the legal way to say "nothing read", not an omitted field. |
-|   5 | `test_attrs_field_order_and_presence`                   |   ✅   | With no flags set the blob is the flag word alone.                                      |
-|   6 | `test_attrs_round_trip`                                 |   ✅   | The reader consumed the whole blob: it skipped no field, and read none two times.       |
-|   7 | `test_attrs_skips_extended_fields`                      |   ✅   |                                                                                         |
-|   8 | `test_name_response_layout`                             |   ✅   |                                                                                         |
-|   9 | `test_frame_length`                                     |   ✅   |                                                                                         |
-|  10 | `test_reader_stays_failed_after_a_short_read`           |   ✅   | A u64 that needs eight octets from a seven-octet buffer fails, and consumes none.       |
-|  11 | `test_reader_refuses_a_string_longer_than_the_payload`  |   ✅   | A zero-length string is legal and consumes only its count.                              |
-|  12 | `test_writer_overflow_is_final`                         |   ✅   | A buffer too small even for the length prefix fails at init.                            |
-|  13 | `test_patch_u32_backfills_a_reserved_count`             |   ✅   | A patch aimed past the buffer writes nothing.                                           |
-|  14 | `test_longname_permission_column`                       |   ✅   |                                                                                         |
-|  15 | `test_longname_ignores_the_file_type_bits`              |   ✅   |                                                                                         |
-|  16 | `test_longname_carries_the_size_and_ends_with_the_name` |   ✅   |                                                                                         |
-|  17 | `test_longname_clips_to_the_buffer`                     |   ✅   |                                                                                         |
+|   # | Test                                                                 | Status | Description                                                              |
+| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------- |
+|   1 | `test_s4_init_gives_version_3`                                       |   ✅   |                                                                          |
+|   2 | `test_s6_4_a_file_reads_back_as_written`                             |   ✅   | Sec 5: the flags, and then the size in 64 bits                           |
+|   3 | `test_s3_a_request_in_single_octets_gives_the_same_file`             |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
+|   4 | `test_s3_a_bad_packet_length_closes_the_channel`                     |   ✅   |                                                                          |
+|   5 | `test_s6_4_a_write_that_does_not_fill_its_packet_closes_the_channel` |   ✅   |                                                                          |
+|   6 | `test_s6_4_a_write_that_the_store_refuses_changes_nothing`           |   ✅   | The next request still starts at its own first octet                     |
+|   7 | `test_s6_2_a_handle_that_is_not_open_fails`                          |   ✅   |                                                                          |
+|   8 | `test_s6_2_a_full_handle_table_refuses_an_open`                      |   ✅   |                                                                          |
+|   9 | `test_s6_a_text_past_the_packet_gets_an_error`                       |   ✅   |                                                                          |
+|  10 | `test_s6_a_path_past_the_limit_is_refused`                           |   ✅   |                                                                          |
+|  11 | `test_s6_7_a_long_directory_comes_in_more_answers`                   |   ✅   | Explicit casts keep one digit                                            |
+|  12 | `test_s6_6_a_directory_and_a_file_change_and_go`                     |   ✅   |                                                                          |
+|  13 | `test_s6_11_no_path_goes_above_the_root`                             |   ✅   |                                                                          |
+|  14 | `test_s8_a_request_that_the_server_does_not_have`                    |   ✅   |                                                                          |
+|  15 | `test_a_write_header_that_never_ends_closes_the_channel`             |   ✅   |                                                                          |
+|  16 | `test_a_connection_that_closes_closes_its_files`                     |   ✅   |                                                                          |
+|  17 | `test_an_answer_that_cannot_go_out_ends_the_session`                 |   ✅   | Explicit cast narrows the length of one request, which the buffer bounds |
 
 </details>
 
@@ -9062,7 +9124,7 @@
 
 ---
 
-## test_smb2 - native_smb - ✅ 23 passed
+## test_smb2 - native_smb - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9092,6 +9154,7 @@
 |  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
 |  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
 |  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
+|  24 | `test_a_read_length_near_two_to_the_32_is_refused`   |   ✅   |                                                                                        |
 
 </details>
 
@@ -9142,7 +9205,7 @@
 
 ---
 
-## test_ntlmssp - native_smb - ✅ 9 passed
+## test_ntlmssp - native_smb - ✅ 10 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9158,6 +9221,7 @@
 |   7 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
 |   8 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
 |   9 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
+|  10 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
 
 </details>
 
@@ -9316,7 +9380,7 @@
 
 ---
 
-## test_ntlmssp - native_ntlmssp - ✅ 9 passed
+## test_ntlmssp - native_ntlmssp - ✅ 10 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9332,6 +9396,7 @@
 |   7 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
 |   8 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
 |   9 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
+|  10 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
 
 </details>
 
@@ -9357,7 +9422,7 @@
 
 ---
 
-## test_smb2 - native_smb2_wire - ✅ 23 passed
+## test_smb2 - native_smb2_wire - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9387,6 +9452,7 @@
 |  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
 |  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
 |  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
+|  24 | `test_a_read_length_near_two_to_the_32_is_refused`   |   ✅   |                                                                                        |
 
 </details>
 
@@ -10420,7 +10486,7 @@
 
 ---
 
-## test_recv - native_ssh_recv - ✅ 8 passed
+## test_recv - native_ssh_recv - ✅ 11 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10435,6 +10501,9 @@
 |   6 | `test_s6_4_a_sequence_number_at_the_close_limit_ends_the_connection` |   ✅   |                                                                                                  |
 |   7 | `test_s6_4_the_server_frames_no_packet_at_the_close_limit`           |   ✅   |                                                                                                  |
 |   8 | `test_s6_4_a_wrong_sequence_number_fails_the_mac`                    |   ✅   |                                                                                                  |
+|   9 | `test_s6_a_bad_length_ends_the_connection_at_once`                   |   ✅   | Explicit cast narrows the length of one frame, which SSH_WIRE_CAP bounds                         |
+|  10 | `test_s6_a_bad_frame_under_a_good_tag_ends_the_connection`           |   ✅   | Explicit cast keeps the packet_length of seal(), which is 28 or 32                               |
+|  11 | `test_s6_4_each_mode_ends_at_the_close_limit`                        |   ✅   |                                                                                                  |
 
 </details>
 
@@ -10527,7 +10596,174 @@
 
 ---
 
-## test_comp - native_ssh_comp - ✅ 14 passed
+## test_client_server - native_ssh_client_server - ✅ 24 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
+|   2 | `test_the_tunnel_opens_with_group14`                    |   ✅   |             |
+|   3 | `test_another_host_key_stops_the_client`                |   ✅   |             |
+|   4 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
+|   5 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   6 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   7 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   8 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|   9 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  10 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  11 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  12 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  13 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  14 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  15 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  16 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  17 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  18 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  19 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  20 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  21 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  22 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  23 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  24 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+
+</details>
+
+---
+
+## test_client_server - native_ssh_client_server_mlkem - ✅ 23 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
+|   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
+|   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
+|   4 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   5 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   6 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   7 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|   8 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|   9 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  10 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  11 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  12 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  13 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  14 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  15 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  16 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  17 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  18 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  19 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  20 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  21 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  22 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  23 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+
+</details>
+
+---
+
+## test_client_server - native_ssh_client_server_sntrup - ✅ 23 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
+|   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
+|   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
+|   4 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   5 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   6 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   7 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|   8 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|   9 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  10 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  11 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  12 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  13 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  14 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  15 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  16 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  17 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  18 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  19 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  20 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  21 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  22 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  23 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+
+</details>
+
+---
+
+## test_client_server - native_ssh_client_server_zlib - ✅ 25 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
+|   2 | `test_the_tunnel_opens_with_group14`                    |   ✅   |             |
+|   3 | `test_another_host_key_stops_the_client`                |   ✅   |             |
+|   4 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
+|   5 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   6 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   7 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   8 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|   9 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  10 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  11 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  12 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  13 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  14 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  15 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  16 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  17 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  18 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  19 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  20 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  21 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  22 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  23 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  24 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|  25 | `test_the_tunnel_opens_with_plain_zlib`                 |   ✅   |             |
+
+</details>
+
+---
+
+## test_transport_refusals - native_ssh_transport_refusals - ✅ 12 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_each_entry_refuses_a_connection_past_the_pool`       |   ✅   |             |
+|   2 | `test_a_kexinit_that_ends_early_is_refused_at_each_length` |   ✅   |             |
+|   3 | `test_each_method_refuses_a_message_that_is_no_kexdh_init` |   ✅   |             |
+|   4 | `test_group14_refuses_a_bad_public_value`                  |   ✅   |             |
+|   5 | `test_curve25519_refuses_a_bad_public_value`               |   ✅   |             |
+|   6 | `test_nistp256_refuses_a_bad_public_value`                 |   ✅   |             |
+|   7 | `test_a_key_exchange_holds_back_each_other_message`        |   ✅   |             |
+|   8 | `test_a_packet_with_a_bad_frame_is_refused`                |   ✅   |             |
+|   9 | `test_a_connection_ends_before_its_sequence_number_wraps`  |   ✅   |             |
+|  10 | `test_newkeys_outside_a_key_exchange_is_refused`           |   ✅   |             |
+|  11 | `test_a_bad_service_request_is_refused`                    |   ✅   |             |
+|  12 | `test_an_ecdsa_host_key_out_of_range_is_refused`           |   ✅   |             |
+
+</details>
+
+---
+
+## test_comp - native_ssh_comp - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10543,11 +10779,14 @@
 |   7 | `test_delayed_starts_at_authentication_success`            |   ✅   |             |
 |   8 | `test_auth_success_does_not_disturb_plain_zlib`            |   ✅   |             |
 |   9 | `test_delayed_start_is_idempotent`                         |   ✅   |             |
-|  10 | `test_inactive_direction_refuses_rather_than_transforming` |   ✅   |             |
-|  11 | `test_active_direction_transforms_the_payload`             |   ✅   |             |
-|  12 | `test_reset_clears_both_directions`                        |   ✅   |             |
-|  13 | `test_state_is_per_slot`                                   |   ✅   |             |
-|  14 | `test_slot_past_the_pool_is_inert`                         |   ✅   |             |
+|  10 | `test_sec7_3_each_direction_starts_at_its_own_newkeys`     |   ✅   |             |
+|  11 | `test_delayed_starts_over_at_a_key_re_exchange`            |   ✅   |             |
+|  12 | `test_a_key_re_exchange_can_end_the_compression`           |   ✅   |             |
+|  13 | `test_inactive_direction_refuses_rather_than_transforming` |   ✅   |             |
+|  14 | `test_active_direction_transforms_the_payload`             |   ✅   |             |
+|  15 | `test_reset_clears_both_directions`                        |   ✅   |             |
+|  16 | `test_state_is_per_slot`                                   |   ✅   |             |
+|  17 | `test_slot_past_the_pool_is_inert`                         |   ✅   |             |
 
 </details>
 
@@ -11394,7 +11633,7 @@
 
 ---
 
-## test_ssh_sftp - native_ssh_sftp - ✅ 17 passed
+## test_ssh_sftp - native_ssh_sftp - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11418,12 +11657,13 @@
 |  15 | `test_longname_ignores_the_file_type_bits`              |   ✅   |                                                                                         |
 |  16 | `test_longname_carries_the_size_and_ends_with_the_name` |   ✅   |                                                                                         |
 |  17 | `test_longname_clips_to_the_buffer`                     |   ✅   |                                                                                         |
+|  18 | `test_a_length_near_two_to_the_32_is_refused`           |   ✅   | A limit that cannot hold the length field holds no packet                               |
 
 </details>
 
 ---
 
-## test_ssh_sftp - native_sftp_wire - ✅ 17 passed
+## test_ssh_sftp - native_sftp_wire - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11447,6 +11687,7 @@
 |  15 | `test_longname_ignores_the_file_type_bits`              |   ✅   |                                                                                         |
 |  16 | `test_longname_carries_the_size_and_ends_with_the_name` |   ✅   |                                                                                         |
 |  17 | `test_longname_clips_to_the_buffer`                     |   ✅   |                                                                                         |
+|  18 | `test_a_length_near_two_to_the_32_is_refused`           |   ✅   | A limit that cannot hold the length field holds no packet                               |
 
 </details>
 
@@ -12635,22 +12876,24 @@
 
 ---
 
-## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 9 passed
+## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 11 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description                                       |
-| --: | :------------------------------------------------------ | :----: | :------------------------------------------------ |
-|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                   |
-|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                   |
-|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                   |
-|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE. |
-|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                   |
-|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                   |
-|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                   |
-|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                   |
-|   9 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                   |
+|   # | Test                                                    | Status | Description                                                                         |
+| --: | :------------------------------------------------------ | :----: | :---------------------------------------------------------------------------------- |
+|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                                                     |
+|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                                                     |
+|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                                                     |
+|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE.                                   |
+|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                                                     |
+|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                                                     |
+|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                                                     |
+|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                                                     |
+|   9 | `test_a_prefix_stays_while_one_router_advertises_it`    |   ✅   | RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again. |
+|  10 | `test_equal_routers_divide_the_destinations`            |   ✅   |                                                                                     |
+|  11 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                                                     |
 
 </details>
 
@@ -12965,30 +13208,31 @@
 
 ---
 
-## test_vxi11 - native_vxi11 - ✅ 17 passed
+## test_vxi11 - native_vxi11 - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                                                              |
-| --: | :------------------------------------------------- | :----: | :----------------------------------------------------------------------- |
-|   1 | `test_destroy_link_call_is_byte_exact`             |   ✅   |                                                                          |
-|   2 | `test_rfc1833_getport_call_is_byte_exact`          |   ✅   |                                                                          |
-|   3 | `test_rfc5531_record_marking`                      |   ✅   | the largest length the 31-bit field can name                             |
-|   4 | `test_create_link_call_pads_the_device_string`     |   ✅   |                                                                          |
-|   5 | `test_device_write_parameter_order`                |   ✅   | the proc word says device_write = 11                                     |
-|   6 | `test_device_read_parameter_order`                 |   ✅   |                                                                          |
-|   7 | `test_generic_parms_calls_share_a_layout`          |   ✅   |                                                                          |
-|   8 | `test_rfc5531_accepted_reply_header`               |   ✅   | MSG_DENIED (reply_stat 1) is not an accepted reply                       |
-|   9 | `test_a_non_success_accept_stat_yields_no_results` |   ✅   |                                                                          |
-|  10 | `test_getport_reply`                               |   ✅   |                                                                          |
-|  11 | `test_create_link_reply`                           |   ✅   |                                                                          |
-|  12 | `test_device_read_reply`                           |   ✅   | an opaque whose count runs past the buffer is refused and not pointed at |
-|  13 | `test_write_and_readstb_replies`                   |   ✅   |                                                                          |
-|  14 | `test_bare_device_error_reply`                     |   ✅   |                                                                          |
-|  15 | `test_error_codes_have_distinct_descriptions`      |   ✅   | a code with no entry still returns a usable string, never null           |
-|  16 | `test_device_flags_bits`                           |   ✅   |                                                                          |
-|  17 | `test_builders_refuse_a_short_buffer`              |   ✅   | 44 header + 16 parameter words + (4 count + 3 data + 1 XDR pad) = 68     |
+|   # | Test                                                  | Status | Description                                                              |
+| --: | :---------------------------------------------------- | :----: | :----------------------------------------------------------------------- |
+|   1 | `test_destroy_link_call_is_byte_exact`                |   ✅   |                                                                          |
+|   2 | `test_rfc1833_getport_call_is_byte_exact`             |   ✅   |                                                                          |
+|   3 | `test_rfc5531_record_marking`                         |   ✅   | the largest length the 31-bit field can name                             |
+|   4 | `test_create_link_call_pads_the_device_string`        |   ✅   |                                                                          |
+|   5 | `test_device_write_parameter_order`                   |   ✅   | the proc word says device_write = 11                                     |
+|   6 | `test_device_read_parameter_order`                    |   ✅   |                                                                          |
+|   7 | `test_generic_parms_calls_share_a_layout`             |   ✅   |                                                                          |
+|   8 | `test_rfc5531_accepted_reply_header`                  |   ✅   | MSG_DENIED (reply_stat 1) is not an accepted reply                       |
+|   9 | `test_a_non_success_accept_stat_yields_no_results`    |   ✅   |                                                                          |
+|  10 | `test_getport_reply`                                  |   ✅   |                                                                          |
+|  11 | `test_create_link_reply`                              |   ✅   |                                                                          |
+|  12 | `test_device_read_reply`                              |   ✅   | an opaque whose count runs past the buffer is refused and not pointed at |
+|  13 | `test_write_and_readstb_replies`                      |   ✅   |                                                                          |
+|  14 | `test_bare_device_error_reply`                        |   ✅   |                                                                          |
+|  15 | `test_error_codes_have_distinct_descriptions`         |   ✅   | a code with no entry still returns a usable string, never null           |
+|  16 | `test_device_flags_bits`                              |   ✅   |                                                                          |
+|  17 | `test_builders_refuse_a_short_buffer`                 |   ✅   | 44 header + 16 parameter words + (4 count + 3 data + 1 XDR pad) = 68     |
+|  18 | `test_an_opaque_length_near_two_to_the_32_is_refused` |   ✅   | The last length fits, and its pad does not                               |
 
 </details>
 
