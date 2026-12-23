@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -131,6 +131,16 @@ uint8_t *protocore_http_client_span(void)
 // The target URI (RFC 9110 sec 7.1)
 // ---------------------------------------------------------------------------
 
+// The octets that no URI holds (RFC 3986 sec 2): the controls, the space and DEL. A CR LF in the target ends the
+// request-line. The rest of the target then goes out as field lines or as a second request.
+#define HTTP_CLIENT_URI_NEVER                                                                                          \
+    "\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C" \
+    "\x1D"                                                                                                             \
+    "\x1E\x1F\x20\x7F"
+
+// The most digits of a port, which has 16 bits.
+#define HTTP_CLIENT_PORT_DIGITS 5u
+
 // Split the target URI into the authority to dial and the origin-form request target to send.
 // Scheme defaults are RFC 9110 sec 4.2.1 (http, port 80) and sec 4.2.2 (https, port 443); an empty
 // path component sends "/" (RFC 9112 sec 3.2.1).
@@ -164,59 +174,61 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
         return;
     }
 
-    // uri-host: up to the port delimiter or the path. RFC 9110 sec 4.2.1 rejects an empty one.
-    const char *h = p;
-    while (*p && *p != ':' && *p != '/')
-    {
-        p++;
-    }
-    size_t hlen = (size_t)(p - h);
-    if (hlen == 0 || hlen >= ns->target.host_cap)
+    const size_t cap = ns->target.host_cap + ns->target.path_cap + HTTP_CLIENT_PORT_DIGITS + 1u;
+    const size_t left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = cap);
+    if (left == cap ||
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = HTTP_CLIENT_URI_NEVER) != left)
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ns->target.host, .src = h, .bytes = hlen);
+
+    // RFC 3986 sec 3.2: the authority ends at the path, the query or the fragment. RFC 9110 sec 4.2.1 rejects an
+    // empty uri-host, and sec 4.2.4 lets no sender give userinfo.
+    const size_t authority = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = "/?#");
+    const size_t hlen = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = authority, .other = ":@");
+    if (hlen == 0u || hlen >= ns->target.host_cap || p[hlen] == '@')
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ns->target.host, .src = p, .bytes = hlen);
     ns->target.host[hlen] = '\0';
 
     // Optional ":" port, decimal, bounded by the 16-bit port field.
-    if (*p == ':')
+    if (hlen != authority)
     {
-        p++;
-        if (*p < '0' || *p > '9')
+        const char *const port = p + hlen + 1u;
+        const size_t room = authority - hlen - 1u;
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = port, .cap = room, .other = "0123456789");
+        if (digits == 0u || digits != room || digits > HTTP_CLIENT_PORT_DIGITS)
         {
             return;
         }
-        uint32_t pn = 0;
-        while (*p >= '0' && *p <= '9')
+        const embed_word value = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = port, .end = NULL);
+        if (value > UINT16_MAX)
         {
-            pn = pn * 10 + (uint32_t)(*p++ - '0');
-            if (pn > 65535)
-            {
-                return;
-            }
+            return;
         }
-        ns->target.port = (uint16_t)pn;
+        // Explicit cast narrows a value that the test above bounds to 16 bits
+        ns->target.port = (uint16_t)value;
     }
 
-    // absolute-path [ "?" query ], or "/" when the URI's path component is empty.
-    if (*p == '\0')
+    // absolute-path [ "?" query ]. An empty path sends "/" (RFC 9112 sec 3.2.1). The fragment stays with the user agent
+    // (RFC 9110 sec 7.1).
+    const char *const rest = p + authority;
+    const size_t plen =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = left - authority, .other = "#");
+    size_t lead = 0u;
+    if (rest[0] != '/')
     {
-        if (ns->target.path_cap < 2)
-        {
-            return;
-        }
-        ns->target.path[0] = '/';
-        ns->target.path[1] = '\0';
+        lead = 1u;
     }
-    else
+    if (lead + plen >= ns->target.path_cap)
     {
-        size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = ns->target.path_cap + 1);
-        if (plen >= ns->target.path_cap)
-        {
-            return;
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ns->target.path, .src = p, .bytes = plen + 1);
+        return;
     }
+    ns->target.path[0] = '/';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ns->target.path + lead, .src = rest, .bytes = plen);
+    ns->target.path[lead + plen] = '\0';
     ns->ok = EMBED_TRUE;
 }
 
@@ -251,7 +263,7 @@ void protocore_http_client_build_request(const uint8_t *work)
     }
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host) == 0)
     {
-        hosthdr[0] = '\0';
+        return; // the Host field does not hold the name, and a request with another name is not this one
     }
 
     const embed_bool has_content = (ns->request.body != NULL) && (ns->request.body_len != 0);
@@ -296,7 +308,7 @@ void protocore_http_client_build_request(const uint8_t *work)
         ns->n = hlen;
         return;
     }
-    if (hlen + ns->request.body_len > ns->request.cap)
+    if (ns->request.body_len > ns->request.cap - hlen)
     {
         return;
     }
@@ -318,13 +330,9 @@ void protocore_http_client_build_request(const uint8_t *work)
 #define HTTP_CLIENT_LENGTH_DIGITS 9u
 static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
 
-// The offset of the first LF in @p b[at..n), or @p n when there is none.
+// The offset of the first LF in @p b[at..n), or @p n when there is none. The caller holds @p at below @p n.
 static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
 {
-    if (at >= n)
-    {
-        return n;
-    }
     const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
     if (!lf)
     {
@@ -345,8 +353,9 @@ static size_t field_section_end(const uint8_t *b, size_t n)
         {
             return n;
         }
-        // Each LF that ends a line steps the search. Thus the search reads each byte at most once.
-        if (lf > 0u && b[lf - 1u] == '\r' && b[lf + 1u] == '\r' && b[lf + 2u] == '\n')
+        // Each LF that ends a line steps the search. Thus the search reads each byte at most once. The message begins
+        // with its HTTP-version. Thus an octet comes before each LF.
+        if (b[lf - 1u] == '\r' && b[lf + 1u] == '\r' && b[lf + 2u] == '\n')
         {
             return lf - 1u;
         }
@@ -497,13 +506,14 @@ static embed_bool decode_chunked(uint8_t *buf, size_t len, size_t off, size_t *d
 
 // RFC 9110 sec 8.6: Content-Length = 1*DIGIT, with OWS before the CR of its line. A value that breaks this gives FALSE.
 // A run of more than HTTP_CLIENT_LENGTH_DIGITS digits gives SIZE_MAX, which the caller clamps to the octets that came.
+// The octet before @p end is the CR that ends the field section. Thus the runs of digits and OWS end before @p end.
 static embed_bool content_length_read(const char *value, const char *end, size_t *want)
 {
     const size_t room = (size_t)(end - value);
     const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0123456789");
     const size_t ows =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value + digits, .cap = room - digits, .other = " \t");
-    if (digits == 0u || digits + ows == room || value[digits + ows] != '\r')
+    if (digits == 0u || value[digits + ows] != '\r')
     {
         return EMBED_FALSE;
     }
@@ -534,8 +544,9 @@ void protocore_http_client_parse_response(const uint8_t *work)
     }
 
     // status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT.
-    const uint8_t *sp = (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = ' ');
-    if (!sp || sp + 4 > buf + len)
+    // The version has 8 octets, and the test above holds 4 octets after it.
+    const uint8_t *const sp = buf + sizeof("HTTP/1.1") - 1u;
+    if (*sp != ' ')
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
         return;
@@ -726,18 +737,20 @@ static void exchange(uint8_t *work)
         {
             break;
         }
+        // The transport ends an open with no answer at the same limit. Thus the deadline comes first, and an end
+        // before it is a refusal.
+        if ((int32_t)(deadline - now_ms()) <= 0)
+        {
+            close_conn(work);
+            ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
+            return;
+        }
         TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
         TcpClient.is_closed(protocore_tcp_client_span());
         if (TcpClientV.ok)
         {
             close_conn(work);
             ns->status = (int32_t)HTTP_CLIENT_ERR_CONNECT;
-            return;
-        }
-        if ((int32_t)(deadline - now_ms()) <= 0)
-        {
-            close_conn(work);
-            ns->status = (int32_t)HTTP_CLIENT_ERR_TIMEOUT;
             return;
         }
         pcdelay(5);

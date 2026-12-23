@@ -4724,6 +4724,53 @@ protocore_env(native_http_client
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# HTTP client with a net stack.
+protocore_env(native_http_client_session
+  SUITE unit/src/services/net/http_client/test_http_client_session
+  SOURCES
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HTTP_CLIENT=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it.
 protocore_env(native_http_clock
   SUITE unit/src/server/io/http_clock/test_http_clock
@@ -13979,6 +14026,55 @@ protocore_env(native_tls13_msg__test_tls13_rpk
   LIBS
     pc_idemip
   INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg).
+protocore_env(native_tls13_msg_psk
+  SUITE unit/src/network_drivers/tls/test_tls13_msg_psk
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/handshake/handshake.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/record/record.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509/x509.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509_verify/x509_verify.c"
+    "${PROTOCORE_ROOT}/src/shared/der/der.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+  DEFINES
+    "PROTOCORE_ENABLE_TLS=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
+    "MAX_TLS_CONNS=2"
+    "PROTOCORE_ENABLE_X509=1"
+    "PROTOCORE_ENABLE_TLS_RESUMPTION=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host"
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"

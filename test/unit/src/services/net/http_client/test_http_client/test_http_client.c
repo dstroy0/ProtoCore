@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP user agent (services/net/http_client/http_client.h).
@@ -505,4 +505,138 @@ void test_body_offset_is_past_the_field_section(void)
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX) - 3,
                              HttpClientV.body_off);
     assert_body("abc");
+}
+
+// RFC 3986 sec 2: a URI holds no control and no space. A CR LF in the target ends the request-line. The rest of the
+// target then goes out as field lines, or as a request of its own (RFC 9112 sec 11.2).
+void test_a_target_uri_cannot_split_the_request(void)
+{
+    static const char *const BAD[] = {
+        "http://h/a\r\nX-Injected: 1",
+        "http://h/a HTTP/1.1\r\n\r\nGET /b",
+        "http://h/a b",
+        "http://h/a\tb",
+        "http://h/a\x7F",
+        "http://h\r\nX: 1/a",
+        "http://user@h/a", // RFC 9110 sec 4.2.4: a sender gives no userinfo
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(split(BAD[i]), BAD[i]);
+    }
+}
+
+// RFC 3986 sec 3.2: the query or the fragment can come directly after the authority. RFC 9112 sec 3.2.1: the target
+// then begins with "/". RFC 9110 sec 7.1: the fragment is not part of the request.
+void test_target_uri_query_and_fragment(void)
+{
+    TEST_ASSERT_TRUE(split("http://h?q=1"));
+    TEST_ASSERT_EQUAL_STRING("h", g_host);
+    TEST_ASSERT_EQUAL_STRING("/?q=1", g_path);
+    TEST_ASSERT_TRUE(split("http://h:81?q=1/2"));
+    TEST_ASSERT_EQUAL_UINT16(81u, HttpClientV.target.port);
+    TEST_ASSERT_EQUAL_STRING("/?q=1/2", g_path);
+    TEST_ASSERT_TRUE(split("http://h#top"));
+    TEST_ASSERT_EQUAL_STRING("h", g_host);
+    TEST_ASSERT_EQUAL_STRING("/", g_path);
+    TEST_ASSERT_TRUE(split("http://h/a?b#top"));
+    TEST_ASSERT_EQUAL_STRING("/a?b", g_path);
+    TEST_ASSERT_FALSE(split("http://h:80x/a"));
+}
+
+void test_build_refuses_each_missing_operand(void)
+{
+    static char long_host[300];
+    static const uint8_t BODY[] = "hello";
+    TEST_ASSERT_TRUE(split("http://example.com/path"));
+    HttpClientV.request =
+        (HttpRequestArgs){.method = "GET", .body = BODY, .body_len = 0u, .out = g_req, .cap = sizeof(g_req)};
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_TRUE(HttpClientV.n > 0u); // a body of no octets is no content
+
+    HttpClientV.request.cap = 0u;
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
+    HttpClientV.request.cap = sizeof(g_req);
+    HttpClientV.target.path = NULL;
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
+    HttpClientV.target.path = g_path;
+    HttpClientV.target.host = NULL;
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
+
+    // A host that does not fit its field is no request. An empty Host field names no host.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_host, .val = (uint8_t)'h', .bytes = sizeof(long_host) - 1u);
+    HttpClientV.target.host = long_host;
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.n);
+    HttpClientV.target.host = g_host;
+
+    // Each scheme names its own default port only
+    HttpClientV.target.https = EMBED_TRUE;
+    HttpClientV.target.port = 80u;
+    HttpClient.build_request(http_client_work());
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = g_req, .cap = sizeof(g_req),
+                                .other = "Host: example.com:80\r\n", .other_cap = sizeof("Host: example.com:80\r\n")));
+    HttpClientV.target.https = EMBED_FALSE;
+}
+
+// RFC 9112 sec 4: one SP follows the version, and the status code has three digits.
+void test_each_malformed_status_line_is_refused(void)
+{
+    static const char *const BAD[] = {
+        "HTTP/1.1xxxxxxxxxxxx\r\n\r\n", "HTTP/1.1xxxx 200 OK\r\n\r\n", "HTTP/1.1 x00 OK\r\n\r\n",
+        "HTTP/1.1 2x0 OK\r\n\r\n",      "HTTP/1.1 20x OK\r\n\r\n",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        parse(BAD[i]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
+    }
+}
+
+// Only CRLFCRLF ends the field section. Another run of CR and LF does not.
+void test_only_two_crlf_end_the_field_section(void)
+{
+    parse("HTTP/1.1 200 OK\nA: b\r\nC: d\r\n\rX\r\n\r\nbody");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("body");
+    // A name that only begins as the field does is another field
+    parse("HTTP/1.1 200 OK\r\nContent-Length-Hint: 1\r\n\r\nbody");
+    assert_body("body");
+}
+
+// RFC 9112 sec 6.3: chunked frames the body where it is the last coding, after a comma or OWS.
+void test_the_last_coding_after_each_separator(void)
+{
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip,chunked\r\n\r\n2\r\nab\r\n0\r\n\r\n");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n2\r\nab\r\n0\r\n\r\n");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip,\tchunked\r\n\r\n2\r\nab\r\n0\r\n\r\n");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: xchunked\r\n\r\nab");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nab");
+    assert_body("ab");
+}
+
+// RFC 9112 sec 7.1: each form of the chunk-size line, and each place where a chunk can break or end.
+void test_each_end_of_a_chunk(void)
+{
+#define CHUNKED_HEAD "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+    parse(CHUNKED_HEAD "a \r\n0123456789\r\nA\t\r\nabcdefghij\r\n0\r\n\r\n");
+    assert_body("0123456789abcdefghij");
+    parse(CHUNKED_HEAD "5\r\nhello\r\n"); // the message ends after a whole chunk
+    assert_body("hello");
+    parse(CHUNKED_HEAD "5\r\nhello\r"); // it ends inside the CRLF
+    assert_body("hello");
+    parse(CHUNKED_HEAD "5\r\nhelloX");
+    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse(CHUNKED_HEAD "5\r\nhello\rX");
+    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse(CHUNKED_HEAD ";x\r\nhello\r\n");
+    TEST_ASSERT_EQUAL_INT32((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+#undef CHUNKED_HEAD
 }
