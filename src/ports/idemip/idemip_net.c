@@ -449,13 +449,15 @@ uint8_t *protocore_net_tx_frames(void)
 // ---------------------------------------------------------------------------
 
 // One zeroed cell of the units. NULL where the cellblock has no room.
-static uint8_t *net_take(size_t bytes, const CellOwner *owner)
+static uint8_t *net_take(size_t bytes, const CellOwner *owner, embed_bool *whole)
 {
     uint8_t *const cell = (uint8_t *)net_unit_site.net_unit_cells.persistent_buf_alloc(bytes, owner);
-    if (cell != NULL)
+    if (cell == NULL)
     {
-        mmgr_buf_zero(cell, bytes);
+        *whole = EMBED_FALSE;
+        return NULL;
     }
+    mmgr_buf_zero(cell, bytes);
     return cell;
 }
 
@@ -463,54 +465,47 @@ static uint8_t *net_take(size_t bytes, const CellOwner *owner)
 // other borrow stays NULL: Dispatch and Tick skip a NULL borrow, and each entry of a unit refuses one.
 static embed_bool net_take_all(NetUnits *u)
 {
-    u->netif = net_take(IDEMIP_NETIF_BORROW, idemip_owner_netif);
-    u->arp = net_take(IDEMIP_ARP_BORROW, idemip_owner_arp);
-    u->vlan = net_take(IDEMIP_VLAN_BORROW, idemip_owner_vlan);
-    u->ip4_reass = net_take(IDEMIP_IP4_REASS_BORROW, idemip_owner_ip4_reass);
-    u->igmp = net_take(IDEMIP_IGMP_BORROW, idemip_owner_igmp);
-    u->icmp_in = net_take(IDEMIP_ICMP_IN_BORROW, idemip_owner_icmp_in);
-    u->ip4_addr = net_take(IDEMIP_IP4_ADDR_BORROW, idemip_owner_ip4_addr);
-    u->udp_pcb = net_take(IDEMIP_UDP_PCB_BORROW, idemip_owner_udp_pcb);
-    u->tcp_pcb = net_take(IDEMIP_TCP_PCB_BORROW, idemip_owner_tcp_pcb);
-    u->tcp_in = net_take(IDEMIP_TCP_IN_BORROW, idemip_owner_tcp_in);
-    u->tcp_out = net_take(IDEMIP_TCP_OUT_BORROW, idemip_owner_tcp_out);
-    u->tcp_isn = net_take(IDEMIP_TCP_ISN_BORROW, idemip_owner_tcp_isn);
-    u->timeouts = net_take(IDEMIP_TIMEOUTS_BORROW, idemip_owner_timeouts);
-    u->tick = net_take(IDEMIP_TICK_BORROW, idemip_owner_tick);
-    u->dispatch = net_take(IDEMIP_DISPATCH_BORROW, idemip_owner_dispatch);
-    u->stats = net_take(IDEMIP_STATS_BORROW, idemip_owner_stats);
-    u->phy[0] = net_take(IDEMIP_PHY_BORROW, idemip_owner_phy);
-    u->dma[0] = net_take(IDEMIP_DMA_BORROW, idemip_owner_dma);
-    u->dhcp4[0] = net_take(IDEMIP_DHCP4_BORROW, idemip_owner_dhcp4);
-    u->dhcp6[0] = net_take(IDEMIP_DHCP6_BORROW, idemip_owner_dhcp6);
-    u->acd[0] = net_take(IDEMIP_ACD_BORROW, idemip_owner_acd);
-    u->ip4_route = net_take(IDEMIP_IP4_ROUTE_BORROW, idemip_owner_ip4_route);
-    u->pmtu4 = net_take(IDEMIP_PMTU4_BORROW, idemip_owner_pmtu4);
-    u->pmtu6[0] = net_take(IDEMIP_PMTU6_BORROW, idemip_owner_pmtu6);
-    u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6);
-    u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr);
-    u->ip6_select = net_take(IDEMIP_IP6_SELECT_BORROW, idemip_owner_ip6_select);
-    u->ip6_reass = net_take(IDEMIP_IP6_REASS_BORROW, idemip_owner_ip6_reass);
-    u->icmp6_in = net_take(IDEMIP_ICMP6_IN_BORROW, idemip_owner_icmp6_in);
-    u->mld6 = net_take(IDEMIP_MLD6_BORROW, idemip_owner_mld6);
-    u->nd6[0] = net_take(IDEMIP_ND6_BORROW, idemip_owner_nd6);
-    u->dad[0] = net_take(IDEMIP_DAD_BORROW, idemip_owner_dad);
-    u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac);
-    u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif);
-    u->ip4_ident = net_take(IDEMIP_IP4_IDENT_BORROW, idemip_owner_ip4_ident);
+    embed_bool whole = EMBED_TRUE;
+    u->netif = net_take(IDEMIP_NETIF_BORROW, idemip_owner_netif, &whole);
+    u->arp = net_take(IDEMIP_ARP_BORROW, idemip_owner_arp, &whole);
+    u->vlan = net_take(IDEMIP_VLAN_BORROW, idemip_owner_vlan, &whole);
+    u->ip4_reass = net_take(IDEMIP_IP4_REASS_BORROW, idemip_owner_ip4_reass, &whole);
+    u->igmp = net_take(IDEMIP_IGMP_BORROW, idemip_owner_igmp, &whole);
+    u->icmp_in = net_take(IDEMIP_ICMP_IN_BORROW, idemip_owner_icmp_in, &whole);
+    u->ip4_addr = net_take(IDEMIP_IP4_ADDR_BORROW, idemip_owner_ip4_addr, &whole);
+    u->udp_pcb = net_take(IDEMIP_UDP_PCB_BORROW, idemip_owner_udp_pcb, &whole);
+    u->tcp_pcb = net_take(IDEMIP_TCP_PCB_BORROW, idemip_owner_tcp_pcb, &whole);
+    u->tcp_in = net_take(IDEMIP_TCP_IN_BORROW, idemip_owner_tcp_in, &whole);
+    u->tcp_out = net_take(IDEMIP_TCP_OUT_BORROW, idemip_owner_tcp_out, &whole);
+    u->tcp_isn = net_take(IDEMIP_TCP_ISN_BORROW, idemip_owner_tcp_isn, &whole);
+    u->timeouts = net_take(IDEMIP_TIMEOUTS_BORROW, idemip_owner_timeouts, &whole);
+    u->tick = net_take(IDEMIP_TICK_BORROW, idemip_owner_tick, &whole);
+    u->dispatch = net_take(IDEMIP_DISPATCH_BORROW, idemip_owner_dispatch, &whole);
+    u->stats = net_take(IDEMIP_STATS_BORROW, idemip_owner_stats, &whole);
+    u->phy[0] = net_take(IDEMIP_PHY_BORROW, idemip_owner_phy, &whole);
+    u->dma[0] = net_take(IDEMIP_DMA_BORROW, idemip_owner_dma, &whole);
+    u->dhcp4[0] = net_take(IDEMIP_DHCP4_BORROW, idemip_owner_dhcp4, &whole);
+    u->dhcp6[0] = net_take(IDEMIP_DHCP6_BORROW, idemip_owner_dhcp6, &whole);
+    u->acd[0] = net_take(IDEMIP_ACD_BORROW, idemip_owner_acd, &whole);
+    u->ip4_route = net_take(IDEMIP_IP4_ROUTE_BORROW, idemip_owner_ip4_route, &whole);
+    u->pmtu4 = net_take(IDEMIP_PMTU4_BORROW, idemip_owner_pmtu4, &whole);
+    u->pmtu6[0] = net_take(IDEMIP_PMTU6_BORROW, idemip_owner_pmtu6, &whole);
+    u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6, &whole);
+    u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr, &whole);
+    u->ip6_select = net_take(IDEMIP_IP6_SELECT_BORROW, idemip_owner_ip6_select, &whole);
+    u->ip6_reass = net_take(IDEMIP_IP6_REASS_BORROW, idemip_owner_ip6_reass, &whole);
+    u->icmp6_in = net_take(IDEMIP_ICMP6_IN_BORROW, idemip_owner_icmp6_in, &whole);
+    u->mld6 = net_take(IDEMIP_MLD6_BORROW, idemip_owner_mld6, &whole);
+    u->nd6[0] = net_take(IDEMIP_ND6_BORROW, idemip_owner_nd6, &whole);
+    u->dad[0] = net_take(IDEMIP_DAD_BORROW, idemip_owner_dad, &whole);
+    u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac, &whole);
+    u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif, &whole);
+    u->ip4_ident = net_take(IDEMIP_IP4_IDENT_BORROW, idemip_owner_ip4_ident, &whole);
 #if !PROTOCORE_NET_IID_EUI64
     // The generator holds the two RFC 7217 sec 5 keys, as the ISN unit holds its RFC 6528 key, and clear zeroes them
-    u->iid = net_take(IDEMIP_IID_BORROW, idemip_owner_iid);
-    if (u->iid == NULL)
-    {
-        return EMBED_FALSE;
-    }
+    u->iid = net_take(IDEMIP_IID_BORROW, idemip_owner_iid, &whole);
 #endif
-    return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
-           u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
-           u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 &&
-           u->pmtu6[0] && u->ethip6 && u->ip6_addr && u->ip6_select && u->ip6_reass && u->icmp6_in && u->mld6 &&
-           u->nd6[0] && u->dad[0] && u->slaac[0] && u->loopif && u->ip4_ident;
+    return whole;
 }
 
 // Clears each unit. Each entry of a unit refuses a borrow that its clear did not run on. The PHY unit has no
@@ -6146,6 +6141,16 @@ protocore_net_err protocore_net_udp_bind(protocore_udp_pcb *p, const protocore_n
         UdpPcb.bind(n->u.udp_pcb);
         if (ui->status != IDEMIP_OK)
         {
+            // A refused bind holds no port. idemIP has no call that takes a port off an entry. Thus the IPv4 entry
+            // closes, and the open takes a free one, which the close gave back.
+            if (!only6)
+            {
+                ui->pcb_args.index = p->index;
+                UdpPcb.close(n->u.udp_pcb);
+                ui->open_args = (UdpPcbOpenArgs){.ip_version = 4u, .lite = EMBED_FALSE};
+                UdpPcb.open(n->u.udp_pcb);
+                p->index = ui->index;
+            }
             return PROTOCORE_NET_ERR_USE;
         }
         port = ui->port;

@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **450 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **451 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -255,6 +255,7 @@ The native test matrix has **450 environments**, one for each feature. [`harness
 | `native_idemip_net_nd6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_nd6` | The Neighbor Discovery of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_pmtu4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu4` | Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. |
 | `native_idemip_net_pmtu6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu6` | Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router. |
+| `native_idemip_net_refusals` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_refusals` | The errors of the idemIP adapter. |
 | `native_idemip_net_static4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_static4` | The static IPv4 address of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_tcp_icmp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_tcp_icmp` | The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. |
 | `native_idemip_net_time_wait` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_time_wait` | A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191). |
@@ -289,10 +290,10 @@ The native test matrix has **450 environments**, one for each feature. [`harness
 | `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
-| `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
 | `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
 | `native_md_kat` | default | `unit/src/crypto/hash/test_smb_crypto` | MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. |
@@ -392,10 +393,10 @@ The native test matrix has **450 environments**, one for each feature. [`harness
 | `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
-| `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c). |
@@ -495,10 +496,10 @@ The native test matrix has **450 environments**, one for each feature. [`harness
 | `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
-| `native_template` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_template` | test_template against the native_stack_http stack. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_template` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_template` | test_template against the native_stack_http stack. |
 | `native_time_compat` | default | `unit/src/shared/time_compat/test_time_compat` | Reentrant broken-down UTC (shared/time_compat). |
 | `native_time_fallback` | `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/clock/time_source/test_time_source` | Multi-source time fallback matrix (server/clock/time_source). |
 | `native_tls13_kdf` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/key_schedule/test_tls13_kdf` | TLS 1.3 key schedule for the QUIC handshake (network_drivers/tls/tls13_kdf, RFC 8446 sec 7.1 / 4.4.4). |
@@ -782,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6591 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6607 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -28003,6 +28004,274 @@ A full directory of all **6591 test cases**, in **389** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, PMTU6_UDP_PORT))`
       * `Assert not null (b)`
       * `Assert equal int (past == 0u ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_CONN, sent)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_refusals (16 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_call_refuses_before_the_stack_starts</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_net_reset())`
+      * `Assert false (protocore_net_set_addr4(1u, 1u, 1u))`
+      * `Assert false (protocore_net_get_addr4(&word, &word, &word))`
+      * `Assert false (protocore_net_get_addr6(0u, NULL, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(&block, &host, REFUSAL_PORT))`
+      * `Assert null (protocore_net_listen(&block, 1u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(&block, &host, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_close(&block))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(&block, "x", 1u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_output(&block))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(&block));`
+      * `Assert null (protocore_net_tcp_find(1u, 1u))`
+      * `Assert null (protocore_net_udp_find(1u))`
+      * `Assert null (protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&datagrams, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(&datagrams, &buffer, &host, 9u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, &group4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, &group4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &group6))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &group6))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, block.so_options);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_tcp_call_refuses_a_missing_block_and_a_block_of_another_kind</b> &mdash; <i>A new block has no connection: nothing goes out on it</i></summary>
+
+    * **Objective**: A new block has no connection: nothing goes out on it
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(NULL, &host, REFUSAL_PORT))`
+      * `Assert null (protocore_net_listen(NULL, 1u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(NULL, &host, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_close(NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(NULL, "x", 1u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_output(NULL))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(NULL));`
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, NULL, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &none, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(block, "x", 1u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(block, NULL, 1u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_output(block))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(block));`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(block, NULL, REFUSAL_PORT))`
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(block, NULL, REFUSAL_PORT + 1u))`
+      * `Assert null (protocore_net_listen(block, 1u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &host, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bind_refuses_only_an_address_that_overlaps</b> &mdash; <i>The option counts only where both blocks have it</i></summary>
+
+    * **Objective**: The option counts only where both blocks have it
+    * **Assertions**:
+      * `Assert not null (held)`
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &first, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_bind(block, &first, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_bind(block, &zero, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_bind(block, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(block, &second, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(block, &six, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &six, REFUSAL_PORT + 1u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_bind(held, &six, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &other_six, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_bind(held, &six, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &six, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &first, 0u))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(block, &first, 0u))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(held))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_listener_of_one_version_and_a_second_listener</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (first)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(first, &addresses[i], REFUSAL_PORT))`
+      * `Assert not null (first)`
+      * `Assert not null (second)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(second, &addresses[i], REFUSAL_PORT))`
+      * `Assert null (protocore_net_listen(second, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT16(REFUSAL_PORT, second->local_port);`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(second))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(first))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_table_refuses_and_a_close_gives_the_entry_back</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_GREATER_THAN_size_t(0u, taken);`
+      * `TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(blocks[i]))`
+      * `TEST_ASSERT_GREATER_THAN_size_t(0u, taken);`
+      * `TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool</b></summary>
+
+    * **Assertions**:
+      * `Assert null (protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 0xFFFFu, PROTOCORE_NET_PBUF_RAM))`
+      * `Assert not null (held[i])`
+      * `Assert null (protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(NULL, out, 4u, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(held[0], NULL, 4u, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_pbuf_copy(held[0], out, 4u, 4u));`
+      * `TEST_ASSERT_EQUAL_UINT16(1u, protocore_net_pbuf_copy(held[0], out, 4u, 3u));`
+      * `Assert equal char ('d', out[0])`
+      * `TEST_ASSERT_EQUAL_UINT16(2u, protocore_net_pbuf_copy(held[0], out, 2u, 0u));`
+      * `Assert equal char ('a', out[0])`
+      * `Assert null (protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM))`
+      * `Assert not null (held[0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_udp_call_refuses_a_missing_argument</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (pcb)`
+      * `Assert not null (b)`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(NULL, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_bind(&empty, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(NULL, b, &host, 9u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, NULL, &host, 9u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, b, NULL, 9u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(&empty, b, &host, 9u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_udp_sendto(pcb, b, &none, 9u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, empty.so_options);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_shared_udp_port_stays_until_its_last_binding</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (first)`
+      * `Assert not null (second)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(first, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(second, NULL, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(second, NULL, REFUSAL_PORT))`
+      * `Assert equal ptr (first, protocore_net_udp_find(REFUSAL_PORT))`
+      * `Assert equal ptr (second, protocore_net_udp_find(REFUSAL_PORT))`
+      * `Assert true (host_peer_udp_bound(REFUSAL_PORT))`
+      * `Assert null (protocore_net_udp_find(REFUSAL_PORT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_udp_bind_holds_no_port</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (six)`
+      * `Assert not null (both)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(six, &any6, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(both, &any6, REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_ERR_USE, protocore_net_udp_bind(both, NULL, REFUSAL_PORT))`
+      * `Assert false (host_peer_udp_bound(REFUSAL_PORT))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(both, NULL, REFUSAL_PORT + 1u))`
+      * `Assert true (host_peer_udp_bound(REFUSAL_PORT + 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_group_call_refuses_an_address_that_is_no_group</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_join(NULL, &host6))`
+      * `Assert equal int (PROTOCORE_NET_ERR_VAL, protocore_net_igmp_join(NULL, &host4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_igmp_leave(NULL, &host6))`
+      * `Assert equal int (PROTOCORE_NET_ERR_VAL, protocore_net_igmp_leave(NULL, &group4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &host4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_join(NULL, &host6))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &host4))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_mld6_leave(NULL, &host6))`
+      * `Assert equal int (PROTOCORE_NET_ERR_VAL, protocore_net_mld6_leave(NULL, &group6))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_group_of_each_host_has_no_join_and_no_leave</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_igmp_join(NULL, &hosts))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_igmp_leave(NULL, &hosts))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_mld6_join(NULL, &nodes))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_mld6_leave(NULL, &nodes))`
+      * `Assert equal uint (leaves, host_peer_mld_leaves())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_calls_refuse_an_address_of_no_version</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_dns_server_set(NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_dns_server_set(&none))`
+      * `Assert false (protocore_net_dns_server_get(NULL))`
+      * `Assert false (protocore_net_ntp_server_get(NULL))`
+      * `Assert false (protocore_net_dns_server_get(&held))`
+      * `Assert false (protocore_net_ntp_server_get(&held))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_dns_server_set(&server))`
+      * `Assert true (protocore_net_dns_server_get(&held))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(server.bytes, held.bytes, 4u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_address_calls_take_no_place_and_refuse_an_index_past_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_net_get_addr4(NULL, NULL, NULL))`
+      * `Assert true (protocore_net_get_addr4(&address, NULL, NULL))`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_STACK_IP, address);`
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (protocore_net_get_addr6(0u, NULL, NULL))`
+      * `Assert false (protocore_net_get_addr6(0xFFu, NULL, NULL))`
+      * `Assert true (protocore_net_set_addr4(0u, 0u, 0u))`
+      * `Assert false (protocore_net_get_addr4(&address, NULL, NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_with_no_source_address_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_net_reset())`
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &six, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &four, REFUSAL_PORT, NULL))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_address_text_refuses_a_missing_argument</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, protocore_net_ip_parse(NULL, &parsed))`
+      * `Assert equal int (0, protocore_net_ip_parse("192.0.2.1", NULL))`
+      * `Assert equal int (0, protocore_net_ip_parse("192.0.2", &parsed))`
+      * `Assert equal int (1, protocore_net_ip_parse("192.0.2.1", &parsed))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(host.bytes, parsed.bytes, 4u);`
+      * `Assert null (protocore_net_ip_print(&host, NULL, 16))`
+      * `Assert equal ptr (text, protocore_net_ip_print(&host, text, 0))`
+      * `Assert equal string ("x", text)`
+      * `Assert equal string ("", protocore_net_ip_print(NULL, text, (int)sizeof(text)))`
+      * `Assert equal string ("192.0.2.1", protocore_net_ip_print(&host, text, (int)sizeof(text)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_marshaled_call_needs_a_function_and_a_record</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(NULL, &call))`
+      * `Assert true (protocore_net_start())`
   </details>
 
 </details>
