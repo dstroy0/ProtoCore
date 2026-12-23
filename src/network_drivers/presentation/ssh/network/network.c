@@ -348,6 +348,32 @@ void protocore_ssh_network_payload_region(const uint8_t *work)
     return;
 }
 
+// The room for the short messages at the end of a channel. These are an exit status, an EOF and a CLOSE. Each one is in
+// its own packet with the largest padding and tag.
+#define SSH_SHORT_ANSWERS 256u
+
+// True while a live stream cannot take an answer. A packet waits in the wire, or the send window is short. A key
+// exchange of this end also stops the answers (RFC 4253 sec 7.1). A stream that is not live is not busy, and a send on
+// it fails.
+void protocore_ssh_network_wire_busy(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t i = SshNetworkV.ssh_slot;
+    if (!stream_live(i))
+    {
+        SshNetworkV.ok = EMBED_FALSE;
+        return;
+    }
+    embed_bool busy = (embed_bool)(ssh_sess[i].kexinit_sent || !wire_clear(i));
+    if (!busy && SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_ACCEPTED)
+    {
+        ConnPoolV.slot = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];
+        ConnPool.sndbuf(protocore_conn_pool_span());
+        busy = (embed_bool)(ConnPoolV.u16 < SSH_SHORT_ANSWERS);
+    }
+    SshNetworkV.ok = busy;
+}
+
 // Frame the @p plen bytes that are already in the region above, and write them with no copy.
 void protocore_ssh_network_write_msg_at(const uint8_t *work)
 {

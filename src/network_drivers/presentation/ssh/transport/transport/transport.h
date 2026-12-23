@@ -570,6 +570,25 @@ typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const ui
  */
 int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t handler, const SshDir *dir);
 
+/** @brief The bytes that the receive buffer of connection @p i, which is in the pool, takes now. */
+size_t ssh_pkt_room(uint8_t i);
+
+/**
+ * @brief Append @p len bytes to the receive buffer of connection @p i, and process none of them.
+ *
+ * @return True on success. False when the buffer has less room, and it then keeps none of them.
+ */
+embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, size_t len);
+
+/**
+ * @brief Process the first complete packet of the receive buffer, as ::ssh_pkt_recv does it.
+ *
+ * A caller that must stop between two packets takes them one at a time. The bytes after the packet stay.
+ *
+ * @return 1 when it processed a packet, 0 when the packet is not complete, or -1 when the connection must close.
+ */
+int ssh_pkt_next(uint8_t i, ssh_msg_handler_t handler, const SshDir *dir);
+
 /**
  * @brief Send SSH_MSG_DISCONNECT with reason @p reason_code.
  *

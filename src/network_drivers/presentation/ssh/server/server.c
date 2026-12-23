@@ -158,6 +158,26 @@ static void close_conn(uint8_t conn_slot)
     net_close(conn_slot);
 }
 
+// True when the server can process one more packet of connection @p j. The answers of a packet need room in the wire,
+// and a message that waits goes before each later one. A key exchange of this end stops only the channel answers (RFC
+// 4253 sec 7.1). Thus the server reads its packets, or the exchange does not end.
+static embed_bool takes_packet(uint8_t j)
+{
+    if (ssh_sess[j].kexinit_sent)
+    {
+        return EMBED_TRUE;
+    }
+    if (ssh_sess[j].held_len != 0u)
+    {
+        return EMBED_FALSE;
+    }
+    SshNetworkV.ssh_slot = j;
+    SshNetwork.wire_busy(protocore_ssh_network_span());
+    return (embed_bool)!SshNetworkV.ok;
+}
+
+// Process each packet that arrived, while the wire takes the answers. The rest stays in the ring, and the window of the
+// stream closes. The poll of the connection comes here again.
 static void net_rx(uint8_t conn_slot)
 {
     const TcpConn *conn = &conn_pool[conn_slot];
@@ -170,42 +190,46 @@ static void net_rx(uint8_t conn_slot)
         return;
     }
 
-    // Drain the ring into the read scratch of this connection through the transport read API.
+    // Move the ring into the read scratch of this connection through the transport read API, and from there into the
+    // receive buffer. Each read takes what that buffer has room for.
     uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), j);
     uint8_t *buf = ssh_ptr + SSH_OFF_RX_READ;
-    ConnPoolV.slot = conn_slot;
-    ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = RX_BUF_SIZE;
-    ConnPool.read(protocore_conn_pool_span());
-    size_t n = ConnPoolV.n;
-    if (n == 0)
+    while (!SSH_SERVER_CTX(protocore_ssh_server_span())->close[j] && takes_packet(j))
     {
-        return;
-    }
-
-    size_t off = 0;
-    int ident = ssh_transport_version_exchange_recv(j, buf, n, &off);
-    if (ident < 0)
-    {
-        close_conn(conn_slot);
-        return;
-    }
-    if (ident == 0)
-    {
-        return; // need more identification string bytes
-    }
-
-    if (off < n)
-    {
-        const int received = ssh_pkt_recv(j, buf + off, n - off, msg_handler, &ssh_sess[j].in);
-        // RFC 4253 sec 6.4: a packet whose MAC does not check ends the connection.
+        const int received = ssh_pkt_next(j, msg_handler, &ssh_sess[j].in);
         if (received < 0)
         {
+            // RFC 4253 sec 6.4: a packet whose MAC does not check ends the connection.
             SSH_SERVER_CTX(protocore_ssh_server_span())->close[j] = EMBED_TRUE;
         }
+        if (received != 0)
+        {
+            continue;
+        }
+        const size_t room = ssh_pkt_room(j);
+        ConnPoolV.slot = conn_slot;
+        ConnPoolV.io.buf = buf;
+        ConnPoolV.io.cap = room < RX_BUF_SIZE ? room : RX_BUF_SIZE;
+        ConnPool.read(protocore_conn_pool_span());
+        const size_t n = ConnPoolV.n;
+        if (n == 0)
+        {
+            break;
+        }
+        size_t off = 0;
+        // A 0 needs more bytes of the identification string, and a 1 leaves the bytes of the packets after it.
+        const int ident = ssh_transport_version_exchange_recv(j, buf, n, &off);
+        if (ident < 0)
+        {
+            close_conn(conn_slot);
+            return;
+        }
+        if (ident > 0)
+        {
+            (void)ssh_pkt_append(j, buf + off, n - off);
+        }
+        mmgr_buf_zero(buf, n);
     }
-
-    mmgr_buf_zero(buf, n);
 
     SshNetworkV.conn_slot = conn_slot;
     SshNetworkV.ssh_slot = j;
@@ -325,10 +349,9 @@ static void net_poll(uint8_t conn_slot)
     }
 #endif
 
-    SshNetworkV.conn_slot = conn_slot;
-    SshNetworkV.ssh_slot = j;
-    SshNetwork.tx_drain(
-        protocore_ssh_network_span()); // after the codec. Thus a packet framed on this pass leaves on it
+    // The packets that waited for the wire come last. This call also sends each packet framed on this pass, and it can
+    // close the connection.
+    net_rx(conn_slot);
 }
 
 // ---------------------------------------------------------------------------

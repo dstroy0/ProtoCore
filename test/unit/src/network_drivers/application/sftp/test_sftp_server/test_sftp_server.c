@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SFTP server (sftp/ssh_sftp/ssh_sftp.c) on a real SSH channel. The peer of the host link opens a TCP connection.
@@ -812,6 +812,84 @@ void test_data_that_no_session_takes_gets_no_answer(void)
     TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);
     TEST_ASSERT_EQUAL_UINT8(0u, answer());
     TEST_ASSERT_FALSE(s_closed);
+}
+
+// The octets that the stack sent in the case below, and the start of the first packet that the suite did not read.
+#define READS 60u
+static uint8_t s_stream[READS * 1200u];
+static size_t s_stream_len;
+static size_t s_stream_at;
+
+// Take what the stack sent, and count the SFTP answers in its complete packets. A packet can end in a later turn. The
+// ids of the answers run up from @p first.
+static uint32_t answers_from(uint32_t first)
+{
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_TRUE(s_stream_len + len <= sizeof(s_stream));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream + s_stream_len, .src = sent, .bytes = len);
+    s_stream_len += len;
+    tcp_capture_reset();
+    uint32_t count = 0u;
+    while (s_stream_at + 4u <= s_stream_len && s_stream_at + 4u + u32_at(s_stream + s_stream_at) <= s_stream_len)
+    {
+        const uint8_t *const payload = s_stream + s_stream_at + 5u;
+        if (payload[0] == SSH_MSG_CHANNEL_DATA)
+        {
+            TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_DATA, payload[13]);
+            TEST_ASSERT_EQUAL_UINT32(first + count, u32_at(payload + 14));
+            TEST_ASSERT_EQUAL_UINT32(1024u, u32_at(payload + 18));
+            count++;
+        }
+        s_closed = s_closed || payload[0] == SSH_MSG_CHANNEL_CLOSE;
+        s_stream_at += 4u + u32_at(s_stream + s_stream_at);
+    }
+    return count;
+}
+
+// draft-ietf-secsh-filexfer-02 sec 6.1: a client can send more requests before an answer comes. Here one message
+// carries 60 requests to read, and the answers need more room than the send buffer has. The server answers as the peer
+// takes the octets, each request one time and in order. The session stays open.
+void test_s6_1_many_reads_in_one_message_each_get_an_answer(void)
+{
+    static uint8_t data[1024];
+    make_file("/big.bin", data, sizeof(data));
+    const uint32_t handle = open_file("/big.bin", PROTOCORE_SSH_FXF_READ);
+    static uint8_t reads[READS * 32u];
+    size_t len = 0u;
+    for (uint32_t k = 0u; k < READS; k++)
+    {
+        request_read(handle, 0u, sizeof(data));
+        const size_t one = s_request_len;
+        s_request_len = 0u;
+        // Explicit cast narrows the length of one request, which the buffer bounds
+        put_u32((uint32_t)(one - 4u));
+        put_octets((const uint8_t[]){PROTOCORE_SSH_FXP_READ}, 1u);
+        put_u32(100u + k);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reads + len, .src = s_request, .bytes = one);
+        len += one;
+    }
+    s_closed = EMBED_FALSE;
+    s_stream_len = 0u;
+    s_stream_at = 0u;
+    channel_data(reads, len, len);
+    uint32_t answered = 0u;
+    for (unsigned turn = 0u; turn < 400u && answered < READS; turn++)
+    {
+        host_peer_pump();
+        answered += answers_from(100u + answered);
+        SshConnectionV.chan.slot = 0;
+        SshConnection.resume(protocore_ssh_connection_span());
+        TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+        SshNetworkV.conn_slot = 0;
+        SshNetworkV.ssh_slot = 0;
+        SshNetwork.tx_drain(protocore_ssh_network_span());
+    }
+    TEST_ASSERT_EQUAL_UINT32(READS, answered);
+    TEST_ASSERT_EQUAL_size_t(s_stream_len, s_stream_at);
+    TEST_ASSERT_FALSE(s_closed);
+    TEST_ASSERT_TRUE(sftp_sess[0].active);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
 }
 
 // The connection has no stream. The server cannot send its answer, and the session ends.

@@ -1404,6 +1404,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
     }
 
     ssh_sess[i].last_data_ms = Clock.ms;
+    uint32_t left = 0u;
 
     if (dlen > 0)
     {
@@ -1428,8 +1429,12 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
             claimed = claimed || to_sftp;
             if (to_sftp && SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_data_cb)
             {
+                SshConnectionV.chan.taken = dlen;
                 SSH_CONNECTION_CTX(protocore_ssh_connection_span())
                     ->handlers.protocore_sftp_data_cb(i, c->local_id, data, dlen);
+                // The rest comes here again as a message of its own, and that message takes its window then.
+                left = dlen - SshConnectionV.chan.taken;
+                c->flow.local_window += left;
             }
 #endif
 #if PROTOCORE_ENABLE_SSH_SCP
@@ -1451,6 +1456,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
         }
     }
 
+    SshConnectionV.chan.left = left;
     // A callback above can call this module again, as an echo does with channel_send_data, and that call writes the
     // reply length. The reply of this message starts empty again. Thus the caller sends no octets that it did not
     // write.
@@ -2722,6 +2728,33 @@ static embed_bool hold(uint8_t i, const uint8_t *payload, size_t len)
     return EMBED_TRUE;
 }
 
+// The fields of a CHANNEL_DATA before its data: the message number, the recipient channel and the length.
+#define SSH_DATA_HEAD 9u
+
+// Keep the last @p left bytes of the CHANNEL_DATA @p payload of @p len bytes as a message of its own at @p at. The two
+// can overlap, where @p at is before the bytes that stay.
+static void keep_rest(uint8_t *at, const uint8_t *payload, size_t len, uint32_t left)
+{
+    // Explicit casts narrow the two fields to the width that they have in the message
+    const uint32_t channel =
+        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 1, .width = MMGR_ENDIAN_32);
+    const uint32_t dlen =
+        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32);
+    const uint8_t *const rest = payload + SSH_DATA_HEAD + (dlen - left);
+    const size_t bytes = len - SSH_DATA_HEAD - (dlen - left);
+    // Explicit cast narrows the length, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)(SSH_DATA_HEAD + bytes),
+                     .width = MMGR_ENDIAN_16);
+    uint8_t *const head = at + SSH_HELD_HEAD;
+    head[0] = SSH_MSG_CHANNEL_DATA;
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = head + 1, .val = channel, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = head + 5, .val = left, .width = MMGR_ENDIAN_32);
+    if (head + SSH_DATA_HEAD != rest)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + SSH_DATA_HEAD, .src = rest, .bytes = bytes);
+    }
+}
+
 static void route(const uint8_t *work);
 
 // Give each open channel of connection @p i the window that its data took, where the wire takes the message.
@@ -2770,12 +2803,24 @@ void protocore_ssh_connection_resume(const uint8_t *work)
         SshConnectionV.msg_type = held[at];
         SshConnectionV.chan.payload = held + at;
         SshConnectionV.chan.len = len;
+        SshConnectionV.chan.left = 0u;
         route(work);
         if (SshConnectionV.i32 != 0)
         {
             return;
         }
         at += len;
+        const uint32_t left = SshConnectionV.chan.left;
+        if (left != 0u)
+        {
+            // The service waits for the wire. The bytes that it did not take stay at their place, behind a new head.
+            const uint8_t *const payload = held + at - len;
+            const size_t took =
+                EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32) - left;
+            at = at - len + took - SSH_HELD_HEAD;
+            keep_rest(held + at, payload, len, left);
+            break;
+        }
     }
     if (at != 0u)
     {
@@ -2801,7 +2846,27 @@ void protocore_ssh_connection_dispatch(const uint8_t *work)
         SshConnectionV.i32 = hold(i, SshConnectionV.chan.payload, SshConnectionV.chan.len) ? 0 : -1;
         return;
     }
+    const uint8_t *const payload = SshConnectionV.chan.payload;
+    const size_t len = SshConnectionV.chan.len;
+    SshConnectionV.chan.left = 0u;
     route(work);
+    const uint32_t left = SshConnectionV.chan.left;
+    if (SshConnectionV.i32 != 0 || left == 0u)
+    {
+        return;
+    }
+    // The service waits for the wire, and no other message waits here. Keep the bytes that it did not take.
+    const uint32_t dlen =
+        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32);
+    const size_t rest = SSH_HELD_HEAD + len - (dlen - left);
+    if (rest > PROTOCORE_SSH_HELD_CAP)
+    {
+        SshConnectionV.i32 = -1;
+        return;
+    }
+    keep_rest(Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD, payload, len, left);
+    // Explicit cast narrows the length, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
+    ssh_sess[i].held_len = (uint16_t)rest;
 }
 
 // Give one message of the connection protocol to its handler, and send the answer.

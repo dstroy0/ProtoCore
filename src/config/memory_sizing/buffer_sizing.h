@@ -2923,11 +2923,14 @@
  * 4253 sec 7.1). Their answers can go out only after the NEWKEYS of this end. Thus the messages wait here. Each one
  * takes its length and two more bytes. A peer that sends more than this room in one exchange loses the connection.
  *
+ * The rest of a channel message that a service cannot answer yet also waits here. Thus the room holds one message of
+ * the largest size.
+ *
  * An exchange starts after PROTOCORE_SSH_REKEY_QUIET_MS with no data. Thus few messages are on the way at that time.
  * The room is a multiple of 16, and the regions after it keep their alignment.
  */
 #ifndef PROTOCORE_SSH_HELD_CAP
-#define PROTOCORE_SSH_HELD_CAP 2048u
+#define PROTOCORE_SSH_HELD_CAP ((SSH_PKT_BUF_SIZE + 15u) & ~15u)
 #endif
 
 /**
