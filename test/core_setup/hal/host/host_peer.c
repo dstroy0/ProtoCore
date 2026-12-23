@@ -113,6 +113,9 @@ typedef struct
     uint8_t ra_flags;             ///< the M and O flags of each advertisement (RFC 4861 sec 4.2)
     embed_bool dhcp6_on;          ///< the peer is the DHCPv6 server of the link (RFC 8415)
     embed_bool dhcp6_assigns;     ///< the server gives the address dhcp6_address in an IA_NA
+    embed_bool dhcp6_has_dns;     ///< each Reply has option 23
+    embed_bool dhcp6_has_ntp;     ///< each Reply has option 56
+    embed_bool dhcp6_multicast;   ///< each message goes to All_Nodes
     uint8_t dhcp6_address[16];    ///< the address of the IA_NA (RFC 8415 sec 21.6)
     uint8_t dhcp6_dns[16];        ///< the name server of option 23 (RFC 3646 sec 3)
     uint8_t dhcp6_ntp[16];        ///< the time server of option 56 (RFC 5908 sec 4.1)
@@ -970,9 +973,12 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
         const uint8_t preference = 255u;
         put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_PREFERENCE, &preference, 1u);
     }
-    else
+    if (type != (uint8_t)IDEMIP_DHCP6_SOLICIT && s_peer.dhcp6_has_dns)
     {
         put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_DNS_SERVERS, s_peer.dhcp6_dns, 16u);
+    }
+    if (type != (uint8_t)IDEMIP_DHCP6_SOLICIT && s_peer.dhcp6_has_ntp)
+    {
         uint8_t ntp[IDEMIP_DHCP6_OPT_HDR_LEN + 16u] = {0};
         idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_CODE, IDEMIP_DHCP6_NTP_SRV_ADDR);
         idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_LEN, 16u);
@@ -980,8 +986,9 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
                    .bytes = 16u);
         put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_NTP_SERVER, ntp, (uint16_t)sizeof(ntp));
     }
+    static const uint8_t ALL_NODES[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
     uint8_t to[16];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = src, .bytes = 16u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = s_peer.dhcp6_multicast ? ALL_NODES : src, .bytes = 16u);
     peer6_udp_put(s_peer_ll6, to, IDEMIP_DHCP6_PORT_SERVER, IDEMIP_DHCP6_PORT_CLIENT, out, put);
 }
 
@@ -2308,8 +2315,22 @@ void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], co
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_address, .src = address, .bytes = 16u);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_dns, .src = dns, .bytes = 16u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_ntp, .src = ntp, .bytes = 16u);
+    s_peer.dhcp6_has_dns = (embed_bool)(dns != NULL);
+    if (dns != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_dns, .src = dns, .bytes = 16u);
+    }
+    s_peer.dhcp6_has_ntp = (embed_bool)(ntp != NULL);
+    if (ntp != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.dhcp6_ntp, .src = ntp, .bytes = 16u);
+    }
+}
+
+void host_peer_dhcp6_reply_multicast(embed_bool on)
+{
+    peer_ensure();
+    s_peer.dhcp6_multicast = on;
 }
 
 void host_peer_ra_flags_send(uint8_t flags)
@@ -2680,6 +2701,12 @@ embed_bool host_peer_dhcp_lease(uint32_t address, uint32_t dns)
         }
     }
     return EMBED_FALSE;
+}
+
+void host_peer_dhcp_off(void)
+{
+    peer_ensure();
+    s_peer.dhcp_address = 0u;
 }
 
 void host_peer_dhcp_nak(unsigned count)

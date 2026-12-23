@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DHCPv6 client of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -107,4 +107,87 @@ void test_an_address_in_use_draws_a_decline(void)
     host_peer_advance(5000u);
     TEST_ASSERT_EQUAL_UINT(1u, host_peer_dhcp6_declines());
     TEST_ASSERT_NOT_EQUAL(PROTOCORE_NET_ADDR6_PREFERRED, held_state(taken));
+}
+
+// The client holds an address and both servers. Then the server stops the two options, and the client renews at T1.
+// The peer gives a preferred lifetime of 3600 s, and T1 is half of it (RFC 9915 sec 21.4).
+static void bind_then_renew_with_no_server(void)
+{
+    host_peer_dhcp6_server(s_assigned, NULL, NULL);
+    host_peer_advance(1900u * 1000u);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
+}
+
+static void bind_with_both_servers(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(s_assigned, s_dns, s_ntp);
+    host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_M);
+    host_peer_advance(5000u);
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_EQUAL_MEMORY(s_ntp, server.bytes, 16u);
+}
+
+// RFC 9915 sec 18.2.10.5: a Reply with no option 23 and no option 56 revokes the servers of the last one. The client
+// "MUST stop using the configured NTP server address".
+void test_rfc9915_s18_2_10_5_a_reply_with_no_server_revokes_the_last_ones(void)
+{
+    bind_with_both_servers();
+    bind_then_renew_with_no_server();
+    protocore_net_ip server;
+    TEST_ASSERT_FALSE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_FALSE(protocore_net_dns_server_get(&server));
+}
+
+// The application gave the name server. Thus no Reply revokes it.
+void test_a_reply_revokes_no_server_of_the_application(void)
+{
+    bind_with_both_servers();
+    protocore_net_ip mine;
+    protocore_net_ip4_set(&mine, 192u, 0u, 2u, 53u);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_dns_server_set(&mine));
+    bind_then_renew_with_no_server();
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
+    TEST_ASSERT_EQUAL_MEMORY(mine.bytes, server.bytes, 4u);
+}
+
+// A DHCPv4 lease gave both servers ahead of DHCPv6. They come back when the Reply revokes those of DHCPv6.
+void test_a_revoked_server_gives_way_to_the_one_of_the_dhcpv4_lease(void)
+{
+    static const uint32_t DNS4 = 0xC0000235u; // 192.0.2.53
+    static const uint32_t NTP4 = 0xC000027Bu; // 192.0.2.123
+    host_peer_dhcp_options(NTP4, 0u, 0u, 0u);
+    TEST_ASSERT_TRUE(host_peer_dhcp_lease(HOST_PEER_STACK_IP, DNS4));
+    host_peer_dhcp_off(); // thus no renewal of the lease gives the servers again
+    bind_with_both_servers();
+    bind_then_renew_with_no_server();
+    static const uint8_t DNS4_OCTETS[4] = {192u, 0u, 2u, 53u};
+    static const uint8_t NTP4_OCTETS[4] = {192u, 0u, 2u, 123u};
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
+    TEST_ASSERT_EQUAL_MEMORY(DNS4_OCTETS, server.bytes, 4u);
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
+    TEST_ASSERT_EQUAL_MEMORY(NTP4_OCTETS, server.bytes, 4u);
+}
+
+// RFC 9915 sec 16: "Clients SHOULD NOT accept multicast messages." A Reply to All_Nodes gives the client nothing.
+void test_rfc9915_s16_a_reply_to_a_multicast_address_is_discarded(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_dhcp6_server(NULL, s_dns, s_ntp);
+    host_peer_dhcp6_reply_multicast(EMBED_TRUE);
+    host_peer_ra_flags_send(IDEMIP_ICMP6_RA_FLAG_O);
+    host_peer_advance(5000u);
+    TEST_ASSERT_NOT_EQUAL(0u, host_peer_dhcp6_info_requests());
+    protocore_net_ip server;
+    TEST_ASSERT_FALSE(protocore_net_ntp_server_get(&server));
+    // The control: the same Reply to the address of the client gives the server
+    host_peer_dhcp6_reply_multicast(EMBED_FALSE);
+    host_peer_advance(10000u);
+    TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
 }
