@@ -65,7 +65,7 @@ A network server for a microcontroller, with many protocols and a fully determin
 
 | | |
 | --- | --- |
-| Host test suite | **7,889 tests** pass across 434 native environments |
+| Host test suite | **7,897 tests** pass across 436 native environments |
 | Measured coverage | **96.1% line**, **86.3% branch** over 406 instrumented files |
 | External audit | **none** - no third party has reviewed this library |
 
