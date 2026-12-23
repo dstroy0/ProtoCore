@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -976,6 +976,7 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
 static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
 static_assert(IDEMIP_ENABLE_IP4_IDENT_PERMUTE, "the port gives Ip4Ident of idemIP a key");
 static_assert(IDEMIP_ENABLE_TCP_ICMP, "the port takes the TCB of each ICMP error from Dispatch of idemIP");
+static_assert(IDEMIP_ENABLE_TCP_TIME_WAIT_REUSE, "the port lets a SYN open a connection from TIME-WAIT");
 static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
               "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
 
@@ -1964,6 +1965,20 @@ static void net_tcp_held(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t 
             net_tcp_deliver(n, p, frame + di->text_off, di->text_len);
         }
     }
+}
+
+// RFC 9293 sec 3.6.1 and RFC 6191: a SYN opened a new connection from TIME-WAIT, and Dispatch closed the old TCB. The
+// block and the send storage of the old connection go before the port acts on the new one, which can have the same
+// index.
+static void net_tcp_reopened(struct IdemipNetStorage *n)
+{
+    const uint16_t old = IDEMIP_DISPATCH_IO(n->u.dispatch)->reopened;
+    if (old == IDEMIP_TCP_PCB_NONE)
+    {
+        return;
+    }
+    n->send[old] = (NetSend){0};
+    net_tcp_gone(n, net_pcb_of(n, old), PROTOCORE_NET_ERR_CLSD, EMBED_FALSE);
 }
 
 // Acts on the TCP decision of the last Dispatch.input, over the frame at @p frame.
@@ -4513,6 +4528,7 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     Dispatch.input(n->u.dispatch);
     net_answer(n, request);
     net6_nd_act(n, request);
+    net_tcp_reopened(n);
     net_tcp_act(n, request);
     net_pmtu4_act(n, request);
     net_pmtu6_act(n, request);

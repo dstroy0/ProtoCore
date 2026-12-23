@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,6 +59,8 @@ typedef struct
 {
     PeerConn conn[HOST_PEER_CONNS];
     uint16_t next_port;          ///< the next ephemeral port that the peer opens from
+    uint32_t next_iss;           ///< the sequence number of the next SYN, 0 for one from the place of its record
+    embed_bool next_refuse;      ///< the peer answers the SYN,ACK of the next connection with a RST
     int resets;                  ///< the RST segments that the stack sent
     int unreachables;            ///< the ICMP Destination Unreachable messages that the stack sent
     protocore_pcb *accepted;     ///< the control block that the test listener took last
@@ -1574,16 +1576,18 @@ static int peer_connect(uint16_t port, const uint8_t *stack6)
         }
         c->peer_port = s_peer.next_port++;
         c->stack_port = port;
-        c->snd_nxt = 0x10000000u + ((uint32_t)i << 20);
+        c->snd_nxt = s_peer.next_iss != 0u ? s_peer.next_iss : 0x10000000u + ((uint32_t)i << 20);
         c->snd_una = c->snd_nxt;
+        c->refuse = s_peer.next_refuse;
         // A SYN that finds each TCB taken gets no answer, and the stack frees the oldest TCB in TIME-WAIT on its next
         // pass. Thus the peer sends the SYN again, as RFC 6298 has a client do on its retransmission timer.
-        for (unsigned attempt = 0u; attempt < 3u && !c->established; attempt++)
+        // The RST of a refused connection drops its record, and no other SYN goes then.
+        for (unsigned attempt = 0u; attempt < 3u && !c->established && c->used; attempt++)
         {
             const uint32_t iss = c->snd_nxt;
             peer_tcp_send(c, IDEMIP_TCP_SYN, NULL, 0u);
             host_peer_pump();
-            if (!c->established)
+            if (!c->established && c->used)
             {
                 c->snd_nxt = iss;
             }
@@ -1596,6 +1600,22 @@ static int peer_connect(uint16_t port, const uint8_t *stack6)
         return (int)i;
     }
     return -1;
+}
+
+int host_peer_connect_again(int conn, uint32_t ahead, embed_bool refuse)
+{
+    PeerConn *const old = &s_peer.conn[conn];
+    const uint16_t next_port = s_peer.next_port;
+    s_peer.next_port = old->peer_port;
+    s_peer.next_iss = old->snd_nxt + ahead;
+    s_peer.next_refuse = refuse;
+    // The record of the old connection goes, so that each segment of the port finds the new one.
+    old->used = EMBED_FALSE;
+    const int opened = peer_connect(old->stack_port, NULL);
+    s_peer.next_port = next_port;
+    s_peer.next_iss = 0u;
+    s_peer.next_refuse = EMBED_FALSE;
+    return opened;
 }
 
 size_t host_peer_send(int conn, const void *data, size_t len)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -75,6 +75,15 @@ void host_peer_pump(void);
  * @return the connection of the peer, or -1 when the stack did not answer the SYN
  */
 int host_peer_connect(uint16_t port);
+
+/**
+ * @brief Open a connection again from the port of @p conn, which both sides closed, to the same port of the stack. The
+ *        sequence number of the SYN is @p ahead past the last one of @p conn (RFC 6191 sec 2).
+ *
+ * @param refuse the peer answers the SYN,ACK with a RST, as for an old duplicate SYN (RFC 9293 sec 3.6.1)
+ * @return the connection of the peer, or -1 when none is open
+ */
+int host_peer_connect_again(int conn, uint32_t ahead, embed_bool refuse);
 
 /**
  * @brief Send a SYN from the peer to @p port of the stack, and answer the SYN,ACK of the stack with a RST. The kernel

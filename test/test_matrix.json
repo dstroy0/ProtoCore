@@ -9306,6 +9306,29 @@
       ]
     },
     
+    "native_idemip_net_time_wait": {
+      "desc": "A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191). A newer SYN opens one, and an older SYN opens nothing. A reset of the new connection goes back to TIME-WAIT.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_time_wait"
+      ]
+    },
+    
     "native_idemip_net_congestion": {
       "desc": "The congestion control of TCP in the idemIP adapter on the host. After a retransmission timeout, the window of the stack grows past the flight of that timeout while its storage holds data, by RFC 9438 sec 4.2 and sec 4.6.",
       "flags": [
