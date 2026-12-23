@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **449 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **450 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -243,6 +243,7 @@ The native test matrix has **449 environments**, one for each feature. [`harness
 | `native_http_delivery` | `PROTOCORE_ENABLE_HTTP_DELIVERY=1` | `unit/src/services/file_transfer/http_delivery/test_http_delivery` | HTTP delivery optimizations (services/file_transfer/http_delivery). |
 | `native_http_parser` | `PROTOCORE_ENABLE_JWT=1` | `unit/src/network_drivers/presentation/http/http_parser/test_http_parser` | test_http_parser against the native_stack_l46 stack. |
 | `native_httpcache` | `PROTOCORE_ENABLE_HTTP_CACHE=1` | `unit/src/network_drivers/presentation/http/httpcache/test_httpcache` | HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache, RFC 9111 + 8246 + 5861). |
+| `native_https_e2e` | `PROTOCORE_ENABLE_KEEPALIVE=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `env/http/test_https_e2e` | HTTPS from the wire to the route handler: the whole server with a TLS listener, against a TLS client over TCP. |
 | `native_hw_health` | `PROTOCORE_ENABLE_HW_HEALTH=1` | `unit/src/server/signaling/test_hw_health` | Hardware-health diagnostics (`server/signaling/hw_health`). |
 | `native_iccp` | `PROTOCORE_ENABLE_ICCP=1` | `unit/src/services/energy/iccp/test_iccp` | ICCP / TASE.2 (IEC 60870-6) Data_Value codec (services/energy/iccp): the StateQ (state + quality) and RealQ (scaled INTEGER + quality) indication-point BER structures with optional timestamp. |
 | `native_idemip_net_congestion` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_NET_SND_BYTES=23360u` | `unit/ports/idemip/test_idemip_net_congestion` | The congestion control of TCP in the idemIP adapter on the host. |
@@ -289,10 +290,10 @@ The native test matrix has **449 environments**, one for each feature. [`harness
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
-| `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
 | `native_md_kat` | default | `unit/src/crypto/hash/test_smb_crypto` | MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. |
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
@@ -392,10 +393,10 @@ The native test matrix has **449 environments**, one for each feature. [`harness
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
-| `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
 | `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c). |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
@@ -495,10 +496,10 @@ The native test matrix has **449 environments**, one for each feature. [`harness
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
 | `native_template` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_template` | test_template against the native_stack_http stack. |
-| `native_time_compat` | default | `unit/src/shared/time_compat/test_time_compat` | Reentrant broken-down UTC (shared/time_compat). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_time_compat` | default | `unit/src/shared/time_compat/test_time_compat` | Reentrant broken-down UTC (shared/time_compat). |
 | `native_time_fallback` | `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/clock/time_source/test_time_source` | Multi-source time fallback matrix (server/clock/time_source). |
 | `native_tls13_kdf` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/key_schedule/test_tls13_kdf` | TLS 1.3 key schedule for the QUIC handshake (network_drivers/tls/tls13_kdf, RFC 8446 sec 7.1 / 4.4.4). |
 | `native_tls13_msg` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/test_tls13_msg`, `unit/src/network_drivers/tls/test_tls13_rpk` | TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight. |
@@ -781,7 +782,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6577 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6589 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -26904,6 +26905,83 @@ A full directory of all **6577 test cases**, in **388** test suite directories. 
       * `Assert equal string ("public, max-age=31536000, immutable", exact)`
       * `Assert equal uint (0u, HttpcacheV.n)`
       * `Assert equal uint (0u, HttpcacheV.n)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_https_e2e (7 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
+
+    * **Objective**: The connection stays, and a second request on it gets its answer too
+    * **Assertions**:
+      * `TEST_ASSERT_GREATER_THAN_size_t(500u, sizeof(LARGE_REQUEST));`
+      * `Assert equal uint (1u, g_calls)`
+      * `Assert true (reply_has("HTTP/1.1 200"))`
+      * `Assert true (reply_has("hello from https"))`
+      * `Assert equal uint (2u, g_calls)`
+      * `Assert true (reply_has("hello from https"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_at_a_clock_of_zero_gets_its_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, g_calls)`
+      * `Assert true (reply_has("HTTP/1.1 200"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_post_with_its_body_in_another_record_gets_its_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_calls)`
+      * `Assert equal uint (1u, g_calls)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(body), g_body_length);`
+      * `Assert true (reply_has("HTTP/1.1 200"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_restart_leaves_nothing_of_the_old_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_calls)`
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(NULL));`
+      * `Assert equal uint (1u, g_calls)`
+      * `Assert true (reply_has("HTTP/1.1 200"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_notify_behind_the_request_still_draws_the_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, g_calls)`
+      * `Assert true (reply_has("hello from https"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_forged_record_ends_with_the_alert_and_a_fin</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, g_alert[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(20u, g_alert[1]);`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+      * `Assert equal uint (0u, g_calls)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_failed_handshake_ends_with_the_alert_and_a_fin</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_tls(HTTPS_PORT, SERVER_PUB, 32u, SERVER_SEED, 32u, NULL));`
+      * `Assert greater or equal int (0, g_connection)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(EARLY), host_peer_send(g_connection, EARLY, sizeof(EARLY)));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
   </details>
 
 </details>
@@ -54751,10 +54829,12 @@ A full directory of all **6577 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_zero_stamp_still_reads_as_armed</b></summary>
+    <summary><b>test_a_zero_stamp_still_reads_as_armed</b> &mdash; <i>The stamp is never later than the clock.</i></summary>
 
+    * **Objective**: The stamp is never later than the clock.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(1, http_req_start_ms[0]);`
+      * `TEST_ASSERT_NOT_EQUAL_UINT32(0u, http_req_start_ms[0]);`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(1u, 0u - http_req_start_ms[0]);`
   </details>
 
 </details>
@@ -67488,7 +67568,7 @@ A full directory of all **6577 test cases**, in **388** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (21 tests)</b></summary>
+<summary><b>test_tls_seam (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_credential_is_a_raw_ed25519_keypair</b></summary>
@@ -67570,16 +67650,21 @@ A full directory of all **6577 test cases**, in **388** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_record_larger_than_the_buffer_comes_in_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, protocore_tls_handshake(0))`
+      * `Assert equal int (PARTS[k], n)`
+      * `Assert equal memory (request + at, got, (size_t)n)`
+      * `Assert equal int (20, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal memory (request, got, 20u)`
+      * `Assert equal int (0, protocore_tls_read(0, got, sizeof(got)))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_the_finished_and_the_first_request_arrive_together</b></summary>
 
     * **Assertions**:
-      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
-      * `Assert not null (pcb)`
-      * `Assert true (TlsConnectionV.ok)`
-      * `Assert true (hello_len > 0u)`
-      * `Assert equal int (0, protocore_tls_handshake(0))`
-      * `Assert true (finished_len > 0u)`
-      * `Assert true (request_len > 0u)`
       * `Assert equal int (1, protocore_tls_handshake(0))`
       * `Assert equal int ((int)(sizeof(REQUEST) - 1u), protocore_tls_read(0, got, sizeof(got)))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(REQUEST, got, sizeof(REQUEST) - 1u);`
@@ -67718,6 +67803,50 @@ A full directory of all **6577 test cases**, in **388** test suite directories. 
       * `Assert true (protocore_tls_conn_begin(0))`
       * `Assert true (protocore_tls_conn_begin(0))`
       * `Assert false (protocore_tls_established(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (-1, protocore_tls_handshake(0))`
+      * `Assert equal uint (sizeof(FATAL), len)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (-1, protocore_tls_handshake(0))`
+      * `Assert equal uint (0u, len)`
+      * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal uint (0u, len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_2_a_bad_application_record_ends_with_its_alert</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (3, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal int (0, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal int (0, protocore_tls_read(0, got, sizeof(got)))`
+      * `Assert equal int (3, protocore_tls_write(0, DATA, sizeof(DATA)))`
+      * `Assert true (TlsRecordV.ok)`
+      * `Assert equal uint (3u, info.pt_len)`
   </details>
 
 </details>

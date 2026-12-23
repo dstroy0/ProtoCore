@@ -696,6 +696,11 @@ void protocore_conn_pool_stop(const uint8_t *work)
         // Explicit cast narrows the word, which holds one ConnState value
         const ConnState st =
             (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[i].state);
+#if PROTOCORE_ENABLE_TLS
+        // The keys of a connection end with it. Otherwise the next connection on this entry opens its first record with
+        // the old keys.
+        secure_conn_free((uint8_t)i); // explicit cast narrows the index, which is below MAX_CONNS
+#endif
         if ((st == CONN_ACTIVE || st == CONN_CLOSING) && conn_pool[i].pcb != NULL)
         {
             protocore_pcb *pcb = conn_pool[i].pcb;

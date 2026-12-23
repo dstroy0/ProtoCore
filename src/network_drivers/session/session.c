@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -190,10 +190,11 @@ static inline void dispatch_event(const TcpEvt *evt)
         break;
     case EVT_DATA:
         // The first byte of a request arms the completion deadline. A request that is already in progress keeps its
-        // arm. Zero means unarmed. Thus a stamp of zero goes in as one.
+        // arm. Zero means unarmed. Thus a clock of zero goes in as the millisecond before it, and never as a later one.
+        // The elapsed time of a later stamp wraps past each deadline.
         if (http_req_start_ms[evt->slot_id] == 0)
         {
-            http_req_start_ms[evt->slot_id] = Clock.ms ? Clock.ms : 1;
+            http_req_start_ms[evt->slot_id] = (Clock.ms != 0u) ? Clock.ms : UINT32_MAX;
         }
         if (h->on_data)
         {
@@ -223,6 +224,16 @@ static inline void dispatch_event(const TcpEvt *evt)
         conn_release(evt->slot_id);
         conn_end(evt->slot_id);
         break;
+    }
+}
+
+// The stop of the server drops the event queues. Thus no EVT_DISCONNECT or EVT_ERROR releases these connections.
+void protocore_session_stop(const uint8_t *work)
+{
+    (void)work;
+    for (uint8_t slot = 0; slot < MAX_CONNS; slot++)
+    {
+        conn_release(slot);
     }
 }
 
