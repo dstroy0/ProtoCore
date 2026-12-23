@@ -487,6 +487,11 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     TlsConn *const c = &TLS_CTX(work)->conn[slot];
     while (c->app_left == 0u)
     {
+        // RFC 8446 sec 6.1: this end ignores the data behind the close_notify of the peer.
+        if (c->read_closed)
+        {
+            return 0;
+        }
         const int opened = app_record_open(work, slot, c);
         if (opened <= 0)
         {
@@ -525,34 +530,36 @@ int protocore_tls_write(uint8_t slot, const void *data, size_t len)
     return (int)len;
 }
 
-// RFC 8446 sec 6 Alert: the level warning(1) and the description close_notify(0).
-static const uint8_t TLS_CLOSE_NOTIFY[2] = {1u, 0u};
-
-// RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its write side, unless it sent an
-// error alert before. The alert goes under the write keys that the connection holds (sec 5.2). A connection with no
-// write keys sends it in a TLSPlaintext record (sec 5.1). This engine sends no error alert. Thus a failed connection
-// sends nothing, and its peer sees the transport close.
-static void close_notify_send(uint8_t *work, uint8_t slot)
+// The last record of a connection. RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its
+// write side, unless it sent an error alert before. Sec 6.2: a connection that this end failed ends with its fatal
+// alert. One that an alert of the peer ended sends nothing. The alert goes under the write keys that the connection
+// holds (sec 5.2). A connection with no write keys sends it in a TLSPlaintext record (sec 5.1).
+static void end_alert_send(uint8_t *work, uint8_t slot)
 {
     TlsConn *const connection = &TLS_CTX(work)->conn[slot];
-    if (!TLS_CTX(work)->begun[slot] || connection->state == TLS_CONN_FAILED)
+    const embed_bool failed = (embed_bool)(connection->state == TLS_CONN_FAILED);
+    if (!TLS_CTX(work)->begun[slot] || (failed && connection->alert == 0u))
     {
         return;
     }
+    // Sec 6 Alert: the level, warning(1) or fatal(2), then the description. A close_notify is the description 0.
+    uint8_t *const alert = connection->rx;
+    alert[0] = failed ? 2u : 1u;
+    alert[1] = failed ? connection->alert : (uint8_t)TLS_ALERT_CLOSE_NOTIFY;
     TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
     TlsRecordV.out_args.out = TLS_CTX(work)->out;
     TlsRecordV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
     if (connection->ap_keys_ready || connection->hs_keys_ready)
     {
         TlsRecordV.key.keys = connection->ap_keys_ready ? &connection->ap_tx : &connection->hs_tx;
-        TlsRecordV.sealed.pt = TLS_CLOSE_NOTIFY;
-        TlsRecordV.sealed.pt_len = sizeof(TLS_CLOSE_NOTIFY);
+        TlsRecordV.sealed.pt = alert;
+        TlsRecordV.sealed.pt_len = 2u;
         TlsRecord.protect(work);
     }
     else
     {
-        TlsRecordV.plain.fragment = TLS_CLOSE_NOTIFY;
-        TlsRecordV.plain.frag_len = sizeof(TLS_CLOSE_NOTIFY);
+        TlsRecordV.plain.fragment = alert;
+        TlsRecordV.plain.frag_len = 2u;
         TlsRecord.plaintext_build(work);
     }
     (void)emit(work, slot, TlsRecordV.n);
@@ -565,7 +572,7 @@ void protocore_tls_conn_end(uint8_t slot)
     {
         return;
     }
-    close_notify_send(work, slot);
+    end_alert_send(work, slot);
     protocore_tls_conn_free(slot);
 }
 

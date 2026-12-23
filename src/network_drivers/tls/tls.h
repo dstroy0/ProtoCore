@@ -141,7 +141,8 @@ typedef struct
     const TlsConnConfig *cfg; ///< the caller's, borrowed for the life of the connection
     TlsConnState state;
     TlsRole role;
-    uint8_t alert; ///< RFC 8446 sec 6 alert code when @c state has the value FAILED (0 for other states)
+    uint8_t alert;          ///< RFC 8446 sec 6 alert code of a failure at this end, 0 for each other end
+    embed_bool read_closed; ///< the peer sent its close_notify, and this end ignores the data behind it (sec 6.1)
 
     uint8_t *transcript;      ///< running Transcript-Hash over the handshake messages
     Tls13KeySchedule ks;      ///< TLS 1.3 key schedule

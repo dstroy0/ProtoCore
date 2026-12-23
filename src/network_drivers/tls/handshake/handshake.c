@@ -154,6 +154,30 @@ static void fail(uint8_t alert)
     TlsConnectionV.i32 = -1;
 }
 
+// One alert of the peer (RFC 8446 sec 6): a level and a description. Sec 6.1: a close_notify closes the write side of
+// the peer, and a user_canceled asks for nothing. Sec 6.2: each other one is fatal, whatever its level is. This end
+// then closes, and sends no alert. The result is FALSE when the connection failed.
+static embed_bool alert_take(const uint8_t *alert, size_t len)
+{
+    TlsConn *const conn = TlsConnectionV.conn;
+    if (len != 2u)
+    {
+        fail(TLS_ALERT_DECODE_ERROR);
+        return EMBED_FALSE;
+    }
+    if (alert[1] == TLS_ALERT_USER_CANCELED)
+    {
+        return EMBED_TRUE;
+    }
+    if (alert[1] == TLS_ALERT_CLOSE_NOTIFY && conn->state == TLS_CONN_DONE)
+    {
+        conn->read_closed = EMBED_TRUE;
+        return EMBED_TRUE;
+    }
+    fail(0u);
+    return EMBED_FALSE;
+}
+
 // Start the Transcript-Hash, under whichever hash the connection's suite binds.
 static void transcript_start(void)
 {
@@ -983,6 +1007,7 @@ void protocore_tls_connection_init(const uint8_t *work)
     conn->rx_held = 0u;
     conn->tx_held = 0u;
     conn->app_at = 0u;
+    conn->read_closed = EMBED_FALSE;
     conn->app_left = 0u;
     conn->alpn = NULL;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
@@ -1719,6 +1744,12 @@ void protocore_tls_connection_process(const uint8_t *work)
     // unexpected_message.
     if (!c->hs_keys_ready)
     {
+        if (pt.content_type == PROTOCORE_TLS_CT_ALERT)
+        {
+            TlsConnectionV.i32 = 0;
+            (void)alert_take(pt.fragment, pt.frag_len);
+            return;
+        }
         if (pt.content_type != PROTOCORE_TLS_CT_HANDSHAKE || pt.frag_len == 0u)
         {
             fail(TLS_ALERT_UNEXPECTED_MESSAGE);
@@ -1743,7 +1774,14 @@ void protocore_tls_connection_process(const uint8_t *work)
         fail(TLS_ALERT_BAD_RECORD_MAC); // sec 5.2
         return;
     }
-    if (info.content_type != PROTOCORE_TLS_CT_HANDSHAKE || info.pt_len == 0u)
+    if (info.content_type == PROTOCORE_TLS_CT_ALERT)
+    {
+        TlsConnectionV.i32 = 0;
+        (void)alert_take(c->tx + c->tx_held, info.pt_len);
+        return;
+    }
+    // The open refuses an empty handshake record (sec 5.4).
+    if (info.content_type != PROTOCORE_TLS_CT_HANDSHAKE)
     {
         fail(TLS_ALERT_UNEXPECTED_MESSAGE);
         return;
@@ -1859,6 +1897,16 @@ void protocore_tls_connection_open_app(const uint8_t *work)
     if (!record_open(work, &conn->ap_rx, TlsConnectionV.io.rec, TlsConnectionV.io.rec_len, TlsConnectionV.out_args.out,
                      TlsConnectionV.out_args.out_cap, &info))
     {
+        fail(TLS_ALERT_BAD_RECORD_MAC); // sec 5.2
+        return;
+    }
+    if (info.content_type == PROTOCORE_TLS_CT_ALERT)
+    {
+        if (TlsConnectionV.out_args.out_len)
+        {
+            *TlsConnectionV.out_args.out_len = 0u;
+        }
+        TlsConnectionV.ok = alert_take(TlsConnectionV.out_args.out, info.pt_len);
         return;
     }
     // A client reads the NewSessionTicket messages of the server here. They carry no application data.
@@ -1869,6 +1917,10 @@ void protocore_tls_connection_open_app(const uint8_t *work)
             *TlsConnectionV.out_args.out_len = 0u;
         }
         TlsConnectionV.ok = client_tickets_read(work, TlsConnectionV.out_args.out, info.pt_len);
+        if (!TlsConnectionV.ok)
+        {
+            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+        }
         return;
     }
     if (TlsConnectionV.out_args.out_len)
@@ -1876,6 +1928,10 @@ void protocore_tls_connection_open_app(const uint8_t *work)
         *TlsConnectionV.out_args.out_len = info.pt_len;
     }
     TlsConnectionV.ok = (info.content_type == PROTOCORE_TLS_CT_APPLICATION_DATA);
+    if (!TlsConnectionV.ok)
+    {
+        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+    }
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
