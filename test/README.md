@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6607 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6610 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7751,7 +7751,7 @@ A full directory of all **6607 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (101 tests)</b></summary>
+<summary><b>test_connection (104 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -7991,13 +7991,16 @@ A full directory of all **6607 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_s6_5_peer_eof_ends_an_sftp_subsystem_channel</b></summary>
+    <summary><b>test_s6_5_peer_eof_ends_an_sftp_subsystem_channel</b> &mdash; <i>This build has no stream.</i></summary>
 
+    * **Objective**: This build has no stream.
     * **Assertions**:
       * `Assert equal int (0, channel_handle_eof(0, pkt, sizeof(pkt)))`
       * `Assert true (ssh_chan[0][id].relay_eof)`
       * `Assert true (ssh_chan[0][id].eof_sent)`
       * `Assert true (ssh_chan[0][id].close_sent)`
+      * `Assert false (ssh_chan[0][id].eof_sent)`
+      * `Assert false (ssh_chan[0][id].close_sent)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -8815,6 +8818,59 @@ A full directory of all **6607 test cases**, in **390** test suite directories. 
       * `Assert true (ssh_chan[0][ch].eof_sent)`
       * `Assert true (ssh_chan[0][ch].close_sent)`
       * `Assert true (ch >= 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_send_in_a_key_exchange_fails_and_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_data, local))`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_exit_status, local))`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_eof, local))`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_close, local))`
+      * `Assert equal int (-1, send_open_forwarded())`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(window, ssh_chan[0][local].flow.peer_window, "a refused send took peer window");`
+      * `Assert false message (ssh_chan[0][local].eof_sent, "a refused EOF counts as sent")`
+      * `Assert false message (ssh_chan[0][local].close_sent, "a refused CLOSE counts as sent")`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+      * `Assert equal int (4, send_on(SshConnection.channel_send_data, local))`
+      * `Assert equal int (0, send_on(SshConnection.channel_send_eof, local))`
+      * `Assert equal int (0, send_on(SshConnection.channel_send_close, local))`
+      * `TEST_ASSERT_EQUAL_UINT32(seq + 3u, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange</b> &mdash; <i>The peer ends its direction in the next exchange.</i></summary>
+
+    * **Objective**: The peer ends its direction in the next exchange.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (ch < PROTOCORE_SSH_MAX_CHANNELS)`
+      * `Assert not equal int (-1, target)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(PAGE), host_peer_send(target, PAGE, sizeof(PAGE)));`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+      * `Assert false message (c->eof_sent, "the EOF is lost in the key exchange")`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(window - sizeof(PAGE), c->flow.peer_window, "the octets are lost in the exchange");`
+      * `Assert true (c->eof_sent)`
+      * `TEST_ASSERT_EQUAL_UINT32(seq + 2u, ssh_pkt[0].seq_no_send);`
+      * `Assert false message (c->close_sent, "the CLOSE is lost in the key exchange")`
+      * `Assert true (c->close_sent)`
+      * `TEST_ASSERT_EQUAL_UINT32(seq + 3u, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, rfwd_bridge_pending(), "a channel open went out in a key exchange")`
+      * `Assert true message (ch < PROTOCORE_SSH_MAX_CHANNELS, "the connection is lost in the key exchange")`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(ASK), host_peer_send(rfwd_conn, ASK, sizeof(ASK)));`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(window - sizeof(ASK), c->flow.peer_window, "the octets are lost in the exchange");`
+      * `Assert false (c->eof_sent)`
+      * `Assert false (c->close_sent)`
+      * `Assert true message (c->eof_sent, "the EOF is lost in the key exchange")`
+      * `Assert true message (c->close_sent, "the CLOSE is lost in the key exchange")`
   </details>
 
   <details style="margin-left: 20px;">
