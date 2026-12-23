@@ -516,10 +516,6 @@ static void net_clear_all(const NetUnits *u)
     Ip6Forward.clear(u->ip6_forward);
     Ip4Reass.clear(u->ip4_reass);
     Ip4Frag.clear(u->ip4_frag);
-    // The counter of the IPv4 Identification starts at a random value.
-    // Explicit cast keeps the low 16 bits of the random word, the width of the field
-    IDEMIP_IP4_IDENT_IO(u->ip4_ident)->start = (uint16_t)protocore_platform_rand_u32();
-    Ip4Ident.clear(u->ip4_ident);
     Ip6Reass.clear(u->ip6_reass);
     Ip6Frag.clear(u->ip6_frag);
     Igmp.clear(u->igmp);
@@ -964,6 +960,9 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
 }
 
 static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
+static_assert(IDEMIP_ENABLE_IP4_IDENT_PERMUTE, "the port gives Ip4Ident of idemIP a key");
+static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
+              "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
 
 // RFC 1191 sec 6.2: the estimate of the path to @p dst on its per-host row. With no estimate, the MTU of the first hop.
 static size_t net_ip4_path_mtu(struct IdemipNetStorage *n, uint32_t dst)
@@ -3100,6 +3099,17 @@ static void net_dhcp6_want(struct IdemipNetStorage *n, embed_bool managed, embed
 static void net6_iid_retry(struct IdemipNetStorage *n, const uint8_t *target);
 #endif
 
+// The state of @p addr by its preferred lifetime in the SLAAC unit (RFC 4862 sec 5.5.4). An address that no prefix
+// formed has the preferred state.
+static IdemIpNetifAddr6State net6_lifetime_state(struct IdemipNetStorage *n, const uint8_t *addr)
+{
+    SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
+    si->addr_args.addr = addr;
+    Slaac.find(n->u.slaac[0]);
+    return (si->status == IDEMIP_OK && si->state == IDEMIP_SLAAC_ADDR_DEPRECATED) ? IDEMIP_NETIF_ADDR6_DEPRECATED
+                                                                                  : IDEMIP_NETIF_ADDR6_PREFERRED;
+}
+
 // The work that one event of the DAD unit asks for. That is the solicitation it owes, the join of the solicited-node
 // group, and the state of the address once the procedure ends (RFC 4862 sec 5.4).
 static void net6_dad_event(struct IdemipNetStorage *n)
@@ -3123,7 +3133,7 @@ static void net6_dad_event(struct IdemipNetStorage *n)
     }
     if (IDEMIP_DAD_IO(n->u.dad[0])->unique)
     {
-        net6_addr_put(n, target, IDEMIP_NETIF_ADDR6_PREFERRED);
+        net6_addr_put(n, target, net6_lifetime_state(n, target));
         // RFC 4861 sec 6.3.7: the Router Solicitations start once the host has an address to send them from. DAD ran
         // a random delay since the link came up. Thus the first one goes at once. The ND unit stops them at a Router
         // Advertisement with a Router Lifetime that is not 0.
@@ -3984,20 +3994,32 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
         const uint32_t valid = net6_rd32(o + IDEMIP_ICMP6_ND_OPT_OFF_VALID);
         const uint32_t preferred = net6_rd32(o + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED);
         const uint8_t *const prefix = o + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX;
-        // RFC 8028 sec 3: the host keeps each prefix that each router advertised, whatever the L and A flags.
-        nd->prefix_args = (Nd6PrefixArgs){.prefix = prefix, .router = src, .lifetime_s = valid, .prefix_len = plen};
+        // RFC 8028 sec 3: the host keeps each prefix that each router advertised, whatever the L and A flags. The call
+        // then gives what all the routers together say of the prefix (RFC 8028 erratum 6035). Thus a router that
+        // withdraws a prefix does not end it while another router still advertises it.
+        nd->prefix_args = (Nd6PrefixArgs){.prefix = prefix,
+                                          .router = src,
+                                          .lifetime_s = valid,
+                                          .preferred_s = preferred,
+                                          .prefix_len = plen,
+                                          .on_link = (embed_bool)((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_L) != 0u),
+                                          .autonomous = (embed_bool)((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_A) != 0u)};
         Nd6.router_prefix_set(n->u.nd6[0]);
-        if ((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_L) != 0u)
+        if (nd->status == IDEMIP_ERR)
         {
-            nd->prefix_args =
-                (Nd6PrefixArgs){.prefix = prefix,
-                                .lifetime_s = valid,
-                                .prefix_len = plen,
-                                .on_link = EMBED_TRUE,
-                                .autonomous = (embed_bool)((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_A) != 0u)};
+            continue; // the prefix length is above 128
+        }
+        const Nd6PrefixView view = nd->view;
+        if (view.on_link)
+        {
+            nd->prefix_args = (Nd6PrefixArgs){.prefix = prefix,
+                                              .lifetime_s = view.on_link_s,
+                                              .prefix_len = plen,
+                                              .on_link = EMBED_TRUE,
+                                              .autonomous = view.autonomous};
             Nd6.prefix_set(n->u.nd6[0]);
         }
-        if ((flags & IDEMIP_ICMP6_ND_PREFIX_FLAG_A) == 0u)
+        if (!view.autonomous)
         {
             continue;
         }
@@ -4014,8 +4036,8 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
         SlaacIo *const si = IDEMIP_SLAAC_IO(n->u.slaac[0]);
         si->prefix_args = (SlaacPrefixArgs){.prefix = prefix,
                                             .iid = iid,
-                                            .valid_s = valid,
-                                            .preferred_s = preferred,
+                                            .valid_s = view.valid_s,
+                                            .preferred_s = view.preferred_s,
                                             .now_ms = n->now_ms,
                                             .prefix_len = plen,
                                             .iid_bits = (uint8_t)(IDEMIP_ETHIP6_IID_LEN * 8u),
@@ -4027,6 +4049,17 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
             uint8_t addr[IDEMIP_IP6_ADDR_LEN];
             net6_copy(addr, si->addr);
             net6_addr_begin(n, addr, EMBED_FALSE, (embed_bool)PROTOCORE_NET_IID_EUI64);
+        }
+        else if (si->status == IDEMIP_OK && si->updated)
+        {
+            // RFC 4862 sec 5.5.3 (e): the option set the preferred lifetime again. Zero deprecates the address, and a
+            // new lifetime makes it preferred again. A tentative address gets its state at the end of DAD.
+            uint8_t addr[IDEMIP_IP6_ADDR_LEN];
+            net6_copy(addr, si->addr);
+            if (net6_ours(n, addr))
+            {
+                net6_addr_put(n, addr, net6_lifetime_state(n, addr));
+            }
         }
     }
 }
@@ -4654,6 +4687,28 @@ void protocore_net_link_notify(void)
     }
 }
 
+// Starts the source of the IPv4 Identifications with a random counter and a random key. RFC 9416 sec 4: a node must not
+// predict an identifier from one that it saw. False where the secure pool or the unit refuses.
+static embed_bool net_ip4_ident_begin(uint8_t *work)
+{
+    // The key is a working set of this call, because the unit copies it. The release zeroes it.
+    uint8_t *const key =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_PERMUTE_KEY_BYTES, protocore_secure_owner());
+    if (key == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    protocore_platform_rand_fill(key, IDEMIP_PERMUTE_KEY_BYTES);
+    Ip4IdentIo *const io = IDEMIP_IP4_IDENT_IO(work);
+    io->key = key;
+    // Explicit cast keeps the low 16 bits of the random word, the width of the field
+    io->start = (uint16_t)protocore_platform_rand_u32();
+    Ip4Ident.clear(work);
+    io->key = NULL;
+    protocore_secure_guard()->buf_release(key, protocore_secure_owner());
+    return (embed_bool)(io->status == IDEMIP_OK);
+}
+
 // Clears each unit, seeds the initial sequence numbers and binds the units again. Each control block, each binding and
 // the lease go with them. False where a bind refuses.
 static embed_bool net_units_up(struct IdemipNetStorage *n)
@@ -4721,8 +4776,8 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     isn->seed_args.base = 0u;
     TcpIsn.seed(n->u.tcp_isn);
     mmgr_buf_zero(secret, sizeof(secret));
-    return isn->status == IDEMIP_OK && net_bind_shared(&n->u) && net_bind_link(&n->u, n->driver) &&
-           net_bind_loopback(&n->u);
+    return isn->status == IDEMIP_OK && net_ip4_ident_begin(n->u.ip4_ident) && net_bind_shared(&n->u) &&
+           net_bind_link(&n->u, n->driver) && net_bind_loopback(&n->u);
 }
 
 embed_bool protocore_net_reset(void)

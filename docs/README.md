@@ -913,7 +913,9 @@ src/
 │   │   │   ├── common.c
 │   │   │   ├── md5.c
 │   │   │   ├── ms.c
-│   │   │   └── sha256.c
+│   │   │   ├── permute.c
+│   │   │   ├── sha256.c
+│   │   │   └── shuffle.c
 │   │   └── MMgr/
 │   │       ├── ascii_persona_bitorum/
 │   │       │   └── ascii_persona_bitorum.c
@@ -2181,7 +2183,9 @@ src/
 │   ├── idemip_owners.h
 │   ├── md5.h
 │   ├── ms.h
+│   ├── permute.h
 │   ├── sha256.h
+│   ├── shuffle.h
 │   ├── time_determinism.h
 │   └── time_determinism_defines.h
 ├── transformo/
