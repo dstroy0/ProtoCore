@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // connection/connection.c is the channel multiplexer of RFC 4254 (sec 5.2, 5.3, 6.2, 6.4, 6.5, 6.7, 7.2 and 8).
@@ -21,6 +21,8 @@
 #include "network_drivers/transport/tcp/server/server.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include "test/core_setup/hal/host/host_peer.h"
+
+static void stream_claim(void); // The SFTP case is before its body.
 #endif
 
 static embed_bool pty_req_parse(const uint8_t *p, size_t len, size_t off, SshPtyRequest *req)
@@ -602,6 +604,9 @@ void test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open()
 // exit status (sec 6.10). A channel with no service stays open, as the case above shows.
 void test_s6_5_peer_eof_ends_an_sftp_subsystem_channel()
 {
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+#endif
     uint32_t id = open_session(5, 1000);
     ssh_chan[0][id].service = SSH_CHAN_SERVICE_SFTP;
     uint8_t pkt[5];
@@ -609,8 +614,16 @@ void test_s6_5_peer_eof_ends_an_sftp_subsystem_channel()
     wr_u32(pkt + 1, id);
     TEST_ASSERT_EQUAL_INT(0, channel_handle_eof(0, pkt, sizeof(pkt)));
     TEST_ASSERT_TRUE(ssh_chan[0][id].relay_eof);
+#if PROTOCORE_SSH_PORT_FORWARD
     TEST_ASSERT_TRUE(ssh_chan[0][id].eof_sent);
     TEST_ASSERT_TRUE(ssh_chan[0][id].close_sent);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    // This build has no stream. Thus no message goes out, and none counts as sent.
+    TEST_ASSERT_FALSE(ssh_chan[0][id].eof_sent);
+    TEST_ASSERT_FALSE(ssh_chan[0][id].close_sent);
+#endif
 }
 
 void test_s5_3_inbound_eof_does_not_consume_window_space()
@@ -2713,6 +2726,10 @@ void test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing(void)
 }
 
 #if PROTOCORE_SSH_PORT_FORWARD
+// The connection of the peer to the forwarded port, and the state of the key exchange window when it arrives.
+static int rfwd_conn;
+static embed_bool rfwd_window;
+
 // Forward port 2022 for SSH connection 0, then connect to it. The call gives the forwarded-tcpip channel that waits for
 // the answer of the client, or -1.
 static int rfwd_bridge_pending(void)
@@ -2725,7 +2742,9 @@ static int rfwd_bridge_pending(void)
     size_t olen = 0;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
-    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2022u));
+    ssh_sess[0].kexinit_sent = rfwd_window;
+    rfwd_conn = host_peer_connect(2022u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, rfwd_conn);
     Session.tick(protocore_session_span());
     host_peer_pump();
     for (int k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
@@ -2810,6 +2829,179 @@ void test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket(void)
 
     ch = rfwd_bridge_pending();
     TEST_ASSERT_TRUE(ch >= 0);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Open or shut the key exchange window of connection 0 (RFC 4253 sec 7.1), as its KEXINIT and its NEWKEYS do.
+static void kex_window(embed_bool open)
+{
+    ssh_sess[0].kexinit_sent = open;
+}
+
+// Pump the forwards of connection 0 one time.
+static void pump(void)
+{
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_pump(protocore_ssh_connection_span());
+    host_peer_pump();
+}
+
+// Run the poll of each socket of a forwarded port one time, as the server does it.
+static void bridges_poll(void)
+{
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        ConnPoolV.slot = slot;
+        ConnPool.proto_of(protocore_conn_pool_span());
+        const embed_bool forwarded = (embed_bool)(ConnPoolV.proto == PROTO_SSH_RFWD);
+        ConnPool.active(protocore_conn_pool_span());
+        if (forwarded && ConnPoolV.ok)
+        {
+            SshConnectionV.fwd.conn_slot = slot;
+            SshConnection.rfwd_bridge_poll(protocore_ssh_connection_span());
+        }
+    }
+    host_peer_pump();
+}
+#endif
+
+// RFC 4253 sec 7.1: between its KEXINIT and its NEWKEYS, an end sends no message of the connection protocol. A send in
+// that window fails and changes nothing: the peer window, the EOF and the CLOSE of the channel stay as they were. The
+// same send succeeds after the window.
+void test_a_send_in_a_key_exchange_fails_and_changes_nothing(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    const uint32_t local = open_session(7u, 32768u);
+    const uint32_t window = ssh_chan[0][local].flow.peer_window;
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_data, local));
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_exit_status, local));
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_eof, local));
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_close, local));
+    TEST_ASSERT_EQUAL_INT(-1, send_open_forwarded());
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(window, ssh_chan[0][local].flow.peer_window, "a refused send took peer window");
+    TEST_ASSERT_FALSE_MESSAGE(ssh_chan[0][local].eof_sent, "a refused EOF counts as sent");
+    TEST_ASSERT_FALSE_MESSAGE(ssh_chan[0][local].close_sent, "a refused CLOSE counts as sent");
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+
+    kex_window(EMBED_FALSE);
+    TEST_ASSERT_EQUAL_INT(4, send_on(SshConnection.channel_send_data, local));
+    TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_eof, local));
+    TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_close, local));
+    TEST_ASSERT_EQUAL_UINT32(seq + 3u, ssh_pkt[0].seq_no_send);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4253 sec 7.1 and RFC 4254 sec 5.2: octets that a target sends in a key exchange wait in its socket. They go to
+// the peer after the exchange, all of them and one time. The EOF and the CLOSE of the channel wait also.
+void test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const char PAGE[] = "the page of the target";
+    stream_claim();
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    int ch = 0;
+    while (ch < PROTOCORE_SSH_MAX_CHANNELS && !ssh_chan[0][ch].open)
+    {
+        ch++;
+    }
+    TEST_ASSERT_TRUE(ch < PROTOCORE_SSH_MAX_CHANNELS);
+    SshChannel *const c = &ssh_chan[0][ch];
+    host_peer_pump();
+    const int target = host_peer_conn_to(8080u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, target);
+    const uint32_t window = c->flow.peer_window;
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(sizeof(PAGE), host_peer_send(target, PAGE, sizeof(PAGE)));
+    host_peer_pump();
+    pump();
+    host_peer_close(target);
+    host_peer_pump();
+    pump();
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+    TEST_ASSERT_FALSE_MESSAGE(c->eof_sent, "the EOF is lost in the key exchange");
+
+    kex_window(EMBED_FALSE);
+    pump();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(window - sizeof(PAGE), c->flow.peer_window, "the octets are lost in the exchange");
+    TEST_ASSERT_TRUE(c->eof_sent);
+    TEST_ASSERT_EQUAL_UINT32(seq + 2u, ssh_pkt[0].seq_no_send);
+
+    // The peer ends its direction in the next exchange. The CLOSE waits for the end of that exchange.
+    c->relay_eof = EMBED_TRUE;
+    kex_window(EMBED_TRUE);
+    pump();
+    TEST_ASSERT_FALSE_MESSAGE(c->close_sent, "the CLOSE is lost in the key exchange");
+    kex_window(EMBED_FALSE);
+    pump();
+    TEST_ASSERT_TRUE(c->close_sent);
+    TEST_ASSERT_EQUAL_UINT32(seq + 3u, ssh_pkt[0].seq_no_send);
+
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4253 sec 7.1 and RFC 4254 sec 7.2: a connection to a forwarded port in a key exchange waits, and its channel
+// opens after the exchange. Its octets wait in the same way. A socket that closes in an exchange gives its EOF and its
+// CLOSE to the client after the exchange.
+void test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const char ASK[] = "GET / HTTP/1.0";
+    kex_window(EMBED_FALSE);
+    rfwd_window = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, rfwd_bridge_pending(), "a channel open went out in a key exchange");
+    rfwd_window = EMBED_FALSE;
+    kex_window(EMBED_FALSE);
+    bridges_poll();
+    int ch = 0;
+    while (ch < PROTOCORE_SSH_MAX_CHANNELS && !ssh_chan[0][ch].pending)
+    {
+        ch++;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(ch < PROTOCORE_SSH_MAX_CHANNELS, "the connection is lost in the key exchange");
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+
+    SshChannel *const c = &ssh_chan[0][ch];
+    const uint32_t window = c->flow.peer_window;
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_size_t(sizeof(ASK), host_peer_send(rfwd_conn, ASK, sizeof(ASK)));
+    host_peer_pump();
+    Session.tick(protocore_session_span());
+    bridges_poll();
+    kex_window(EMBED_FALSE);
+    bridges_poll();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(window - sizeof(ASK), c->flow.peer_window, "the octets are lost in the exchange");
+
+    kex_window(EMBED_TRUE);
+    host_peer_close(rfwd_conn);
+    host_peer_pump();
+    Session.tick(protocore_session_span());
+    pump();
+    TEST_ASSERT_FALSE(c->eof_sent);
+    TEST_ASSERT_FALSE(c->close_sent);
+    kex_window(EMBED_FALSE);
+    pump();
+    TEST_ASSERT_TRUE_MESSAGE(c->eof_sent, "the EOF is lost in the key exchange");
+    TEST_ASSERT_TRUE_MESSAGE(c->close_sent, "the CLOSE is lost in the key exchange");
     rfwd_bridge_end();
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");

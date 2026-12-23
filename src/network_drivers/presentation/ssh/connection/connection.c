@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,7 +82,8 @@ typedef struct
 typedef struct
 {
     embed_bool active;
-    embed_bool confirmed; // the client confirmed the channel: octets may flow
+    embed_bool confirmed; // The client confirmed the channel. Thus octets can flow.
+    embed_bool ended;     // The socket closed. The EOF and the CLOSE of the channel wait.
     uint8_t ssh_slot;     // the SSH connection of the bridge
     uint8_t conn_slot;    // the accepted socket in conn_pool[]
     uint32_t channel;     // our local forwarded-tcpip channel id
@@ -1678,6 +1679,15 @@ void protocore_ssh_connection_channel_build_close(const uint8_t *work)
 // The codec builds CHANNEL_DATA and forwarded-tcpip CHANNEL_OPEN directly into the span of the framer. Thus the frame
 // of a full-size payload is at the place of its write. EOF and CLOSE are five bytes, and go by value.
 
+// True when the wire of connection @p i takes a channel message now. A key exchange or a packet that waits shuts the
+// wire. A caller asks before it reads octets or marks a message as sent. Thus a later pass can send the same message.
+static embed_bool wire_takes(uint8_t i)
+{
+    SshNetworkV.ssh_slot = i;
+    SshNetwork.payload_region(protocore_ssh_network_span());
+    return (embed_bool)(SshNetworkV.region != NULL);
+}
+
 void protocore_ssh_connection_channel_send_data(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
@@ -1721,6 +1731,11 @@ void protocore_ssh_connection_channel_send_eof(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
 
+    if (!wire_takes(i))
+    {
+        SshConnectionV.i32 = -1;
+        return;
+    }
     uint8_t msg[SSH_CHANNEL_EOF_LEN];
     size_t n = 0;
     SshConnectionV.chan.slot = i;
@@ -1748,6 +1763,11 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
 
+    if (!wire_takes(i))
+    {
+        SshConnectionV.i32 = -1;
+        return;
+    }
     uint8_t msg[SSH_CHANNEL_CLOSE_LEN];
     size_t n = 0;
     SshConnectionV.chan.slot = i;
@@ -2017,7 +2037,8 @@ static SshRFwdBridge *rbridge_by_conn(uint8_t conn_slot)
     for (int i = 0; i < PROTOCORE_SSH_RFWD_BRIDGE_MAX; i++)
     {
         SshRFwdBridge *const br = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[i];
-        if (br->active && br->conn_slot == conn_slot)
+        // An ended bridge has no socket. Its connection entry can belong to a new socket.
+        if (br->active && !br->ended && br->conn_slot == conn_slot)
         {
             return br;
         }
@@ -2037,6 +2058,34 @@ static SshRFwdBridge *rbridge_by_channel(uint8_t ssh_slot, uint32_t channel)
     return NULL;
 }
 
+// Send the EOF and the CLOSE of a bridge whose socket closed (RFC 4254 sec 5.3), then free the bridge. The CLOSE needs
+// the channel number of the client. Thus a bridge with no confirmation waits. A shut wire also leaves the bridge for
+// the next poll.
+static void rbridge_finish(SshRFwdBridge *br)
+{
+    if (!br->confirmed)
+    {
+        return;
+    }
+    SshConnectionV.chan.slot = br->ssh_slot;
+    SshConnectionV.chan.id = br->channel;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    const SshChannel *const c = SshConnectionV.found;
+    if (c != NULL && !c->eof_sent)
+    {
+        SshConnectionV.chan.slot = br->ssh_slot;
+        SshConnectionV.chan.channel = br->channel;
+        SshConnection.channel_send_eof(protocore_ssh_connection_span());
+    }
+    if (c != NULL && c->eof_sent && !c->close_sent)
+    {
+        SshConnectionV.chan.slot = br->ssh_slot;
+        SshConnectionV.chan.channel = br->channel;
+        SshConnection.channel_send_close(protocore_ssh_connection_span());
+    }
+    br->active = (embed_bool)(c != NULL && !c->close_sent);
+}
+
 // Move the bytes of the accepted socket to the client over the SSH channel. Read only what the peer window and the max
 // packet of the channel allow. Thus the send never rejects bytes that the read took from the ring. Each poll moves a
 // bounded count. Thus one bridge cannot starve the others. Bytes that stay in the rx ring (backpressure) go on the next
@@ -2052,7 +2101,7 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
         return;
     }
     uint8_t buf[PROTOCORE_SSH_FWD_CHUNK];
-    for (int burst = 0; burst < kFwdBurst; burst++)
+    for (int burst = 0; burst < kFwdBurst && wire_takes(br->ssh_slot); burst++)
     {
         ConnPoolV.slot = br->conn_slot;
         ConnPool.available(protocore_conn_pool_span());
@@ -2098,7 +2147,7 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
     const SshRFwdBridge *const br = rbridge_by_channel(ssh_slot, channel);
     if (br != NULL)
     {
-        if (br->confirmed)
+        if (br->confirmed && !br->ended)
         {
             ConnPoolV.slot = br->conn_slot;
             ConnPoolV.io.data = data;
@@ -2219,8 +2268,11 @@ static void on_forward_confirm(uint8_t ssh_slot, uint32_t channel, embed_bool ok
     }
     else
     {
-        ConnPoolV.slot = br->conn_slot;
-        ConnPool.close(protocore_conn_pool_span()); // client refused the channel: drop the accepted socket
+        if (!br->ended)
+        {
+            ConnPoolV.slot = br->conn_slot;
+            ConnPool.close(protocore_conn_pool_span()); // client refused the channel: drop the accepted socket
+        }
         br->active = EMBED_FALSE;
     }
 }
@@ -2356,8 +2408,9 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             continue;
         }
 
-        // Target -> client: forward what the peer window allows, bounded per poll.
-        for (int burst = 0; burst < kFwdBurst; burst++)
+        // Target -> client: forward what the peer window allows, bounded per poll. The octets stay in the socket until
+        // the wire takes them.
+        for (int burst = 0; burst < kFwdBurst && wire_takes(ssh_slot); burst++)
         {
             SshNetworkV.ssh_slot = ssh_slot;
             SshNetworkV.stream.channel = ch;
@@ -2416,12 +2469,23 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             SshConnectionV.chan.slot = ssh_slot;
             SshConnectionV.chan.channel = ch;
             protocore_ssh_connection_channel_send_close(work);
-            SshNetworkV.ssh_slot = ssh_slot;
-            SshNetworkV.stream.channel = ch;
-            SshNetwork.chan_close(protocore_ssh_network_span());
+            if (SshConnectionV.i32 == 0)
+            {
+                SshNetworkV.ssh_slot = ssh_slot;
+                SshNetworkV.stream.channel = ch;
+                SshNetwork.chan_close(protocore_ssh_network_span());
+            }
         }
     }
     protocore_plain_guard()->buf_release(buf, protocore_plain_owner());
+    for (int i = 0; i < PROTOCORE_SSH_RFWD_BRIDGE_MAX; i++)
+    {
+        SshRFwdBridge *const br = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[i];
+        if (br->active && br->ended && br->ssh_slot == ssh_slot)
+        {
+            rbridge_finish(br);
+        }
+    }
 #else
     (void)work;
 #endif
@@ -2453,8 +2517,11 @@ void protocore_ssh_connection_forward_reset(const uint8_t *work)
         SshRFwdBridge *const br = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[i];
         if (br->active && br->ssh_slot == ssh_slot)
         {
-            ConnPoolV.slot = br->conn_slot;
-            ConnPool.close(protocore_conn_pool_span());
+            if (!br->ended)
+            {
+                ConnPoolV.slot = br->conn_slot;
+                ConnPool.close(protocore_conn_pool_span());
+            }
             br->active = EMBED_FALSE;
         }
     }
@@ -2487,6 +2554,11 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
     const uint8_t ssh_slot = SshConnectionV.fwd.out_slot;
     const uint16_t bind_port = SshConnectionV.fwd.bind_port;
     const char *const bind_addr = SshConnectionV.fwd.bind_addr;
+    // A shut wire takes no CHANNEL_OPEN. The socket stays without a bridge, and its next poll opens the channel.
+    if (!wire_takes(ssh_slot))
+    {
+        return;
+    }
     const int idx = rbridge_find_free();
     if (idx < 0)
     {
@@ -2535,6 +2607,7 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
     SshRFwdBridge *const br = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[idx];
     br->active = EMBED_TRUE;
     br->confirmed = EMBED_FALSE;
+    br->ended = EMBED_FALSE;
     br->ssh_slot = ssh_slot;
     br->conn_slot = conn_slot;
     // Explicit cast widens the channel id, which the test above holds at 0 or above
@@ -2569,14 +2642,9 @@ void protocore_ssh_connection_rfwd_bridge_close(const uint8_t *work)
     {
         return;
     }
-    // Tell the client EOF + CLOSE.
-    SshConnectionV.chan.slot = br->ssh_slot;
-    SshConnectionV.chan.channel = br->channel;
-    SshConnection.channel_send_eof(protocore_ssh_connection_span());
-    SshConnectionV.chan.slot = br->ssh_slot;
-    SshConnectionV.chan.channel = br->channel;
-    SshConnection.channel_send_close(protocore_ssh_connection_span());
-    br->active = EMBED_FALSE;
+    // The socket closed. The client gets EOF and CLOSE now, or on a later poll of its connection.
+    br->ended = EMBED_TRUE;
+    rbridge_finish(br);
 #else
     (void)work;
 #endif
@@ -2587,7 +2655,13 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work)
 #if PROTOCORE_SSH_PORT_FORWARD
     (void)work;
     SshRFwdBridge *const br = rbridge_by_conn(SshConnectionV.fwd.conn_slot);
-    if (br == NULL || !br->confirmed)
+    if (br == NULL)
+    {
+        // The wire did not take the CHANNEL_OPEN when this socket arrived. Try again now.
+        protocore_ssh_connection_rfwd_bridge_open(work);
+        return;
+    }
+    if (!br->confirmed)
     {
         return;
     }

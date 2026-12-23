@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -335,9 +335,10 @@ void protocore_ssh_network_payload_region(const uint8_t *work)
         SshNetworkV.region = NULL;
         return;
     }
-    // The caller builds its message in the wire. Thus the packet that waits there goes out first. Where it cannot, the
-    // caller gets no region, and tries on a later pass.
-    if (!wire_clear(ssh_slot))
+    // The callers build messages of the connection protocol. RFC 4253 sec 7.1 permits none of them between the KEXINIT
+    // of this end and its NEWKEYS. The packet that waits in the wire goes out before the build. In each of the two
+    // cases, the caller gets no region, and tries on a later pass.
+    if (ssh_sess[ssh_slot].kexinit_sent || !wire_clear(ssh_slot))
     {
         SshNetworkV.region = NULL;
         return;
