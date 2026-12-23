@@ -773,7 +773,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6327 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6328 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27040,7 +27040,7 @@ A full directory of all **6327 test cases**, in **378** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (10 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -27126,6 +27126,19 @@ A full directory of all **6327 test cases**, in **378** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(other, &second, ND6_TEST_PORT))`
       * `Assert true message (send_off_link(other, src), "the second prefix did not go to the second router")`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_prefix_stays_while_one_router_advertises_it</b> &mdash; <i>RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again.</i></summary>
+
+    * **Objective**: RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again.
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (address_of(prefix, &address))`
+      * `Assert true message (address_of(prefix, &address), "the second router took the prefix of the first one")`
+      * `Assert false message (address_of(prefix, &address), "the prefix stayed with no router")`
+      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DEPRECATED))`
+      * `Assert true message (address_of(prefix, &address), "the address stayed deprecated")`
   </details>
 
   <details style="margin-left: 20px;">
