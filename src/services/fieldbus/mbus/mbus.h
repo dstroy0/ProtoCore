@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,7 +58,9 @@ EMBED_BEGIN_DECLS
 
 #define MBUS_MAX_DATA 252u ///< max user-data octets (L is one octet; 255 - 3)
 
-#define MBUS_VAR_HEADER_LEN 12u ///< octets of the fixed header preceding the records in a CI=0x72 response
+#define MBUS_DIF_MANUFACTURER 0x0Fu      ///< the DIF of the manufacturer data, which ends the telegram
+#define MBUS_DIF_MANUFACTURER_MORE 0x1Fu ///< the same, and the next telegram has more records
+#define MBUS_VAR_HEADER_LEN 12u          ///< octets of the fixed header preceding the records in a CI=0x72 response
 
 // Common medium / device-type codes (EN 13757-3 §6.4).
 #define MBUS_MEDIUM_OTHER 0x00u
