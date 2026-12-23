@@ -2,10 +2,14 @@
 
 This file records each important change to ProtoCore.
 
-## [Unreleased]
+## [2.0.2] - 2026-12-23
 
-### CI / Build
+<details>
+<summary><b>Show Changelog for version 2.0.2 - 2026-12-23</b></summary>
 
+<h3>CI / Build</h3>
+- update test report + coverage [skip ci] ([`d5a374a`](https://github.com/dstroy0/ProtoCore/commit/d5a374a9ac49faa5332dfa582ce6c36833be0f5f))
+- update CHANGELOG.md [skip ci] ([`65249bb`](https://github.com/dstroy0/ProtoCore/commit/65249bbf3e0c6d500add7c74ecf511e4e55d3d46))
 - update CHANGELOG.md [skip ci] ([`c11bf3e`](https://github.com/dstroy0/ProtoCore/commit/c11bf3e6fa5353a9bf96da9b5795ec76b5add672))
 - update test report + coverage [skip ci] ([`8212f55`](https://github.com/dstroy0/ProtoCore/commit/8212f559c0b8bab0076db02e8496d094d5ec456a))
 - update CHANGELOG.md [skip ci] ([`8a37e06`](https://github.com/dstroy0/ProtoCore/commit/8a37e06942064e4500ed4224a1c0442dbda827f0))
@@ -13,8 +17,10 @@ This file records each important change to ProtoCore.
 - update CHANGELOG.md [skip ci] ([`e3e7d1b`](https://github.com/dstroy0/ProtoCore/commit/e3e7d1b69f72e96ce3a8e32314e6afd6ce5c8c83))
 - update CHANGELOG.md [skip ci] ([`94e36af`](https://github.com/dstroy0/ProtoCore/commit/94e36af7c4fa227274840283a171b0228ce65556))
 
-### Changes
-
+<h3>Changes</h3>
+- The version is 2.0.2. ([`9e0d6bb`](https://github.com/dstroy0/ProtoCore/commit/9e0d6bbceb0c823a0e9f4eb9a44bdbf854df5218))
+- Take idemIP 88133bb. ([`2a92183`](https://github.com/dstroy0/ProtoCore/commit/2a9218320729a6cb71bf05edc09623b80509eb04))
+- The version scan finds the word near a number, and not across a long line. ([`5eb1f32`](https://github.com/dstroy0/ProtoCore/commit/5eb1f32c9e22d7832a0650224265a293d79f8be7))
 - The lifetime state of an IPv6 address reads the net storage as const. ([`3e05f73`](https://github.com/dstroy0/ProtoCore/commit/3e05f7303e2afbcb5bd0cfad979fc390114a7fc8))
 - List a file with the longest name over SFTP, and give FAILURE for a file that does not open. ([`aac994a`](https://github.com/dstroy0/ProtoCore/commit/aac994a122f228bc6ea9398b1f8e20ee20d07ad2))
 - Take idemIP 0dbb2ac, and give the listener a connection that a newer SYN opens from TIME-WAIT. ([`db510ab`](https://github.com/dstroy0/ProtoCore/commit/db510ab10d6f6d4af120df10aa17dbe1dc9e6475))
@@ -22,11 +28,13 @@ This file records each important change to ProtoCore.
 - Follow the path MTU over IPv6: act on a Packet Too Big, and take the MTU of the link from a Router Advertisement. ([`9e927a2`](https://github.com/dstroy0/ProtoCore/commit/9e927a2922ac81d0f71d09803143fcbc32d5c8d5))
 - State the license in the PlatformIO manifest as its registry reads it, and build the package in CI. ([`fa6f775`](https://github.com/dstroy0/ProtoCore/commit/fa6f775576fa739fed64863f45cb927c49ea3030))
 
-### Documentation
-
+<h3>Documentation</h3>
+- update the ESP32 build footprint table [skip ci] ([`2323a7c`](https://github.com/dstroy0/ProtoCore/commit/2323a7c37c7a39720a3b33ca1febbc0df4d60da6))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bb552e2`](https://github.com/dstroy0/ProtoCore/commit/bb552e2815c9b2d986723dc6c5fbbc67082e1a96))
 - update the ESP32 build footprint table [skip ci] ([`84572b8`](https://github.com/dstroy0/ProtoCore/commit/84572b84f2caa7d43772e79b281222130b32724a))
 - update the ESP32 build footprint table [skip ci] ([`9e2cace`](https://github.com/dstroy0/ProtoCore/commit/9e2cace49d75ddba82ef1aacef459f5a67e53e27))
+
+</details>
 
 ## [2.0.1] - 2026-12-23
 
