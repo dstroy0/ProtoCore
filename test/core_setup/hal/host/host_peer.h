@@ -258,7 +258,8 @@ unsigned host_peer_arp_requests(void);
  * @brief The MTU of the path behind the gateway (RFC 1191 sec 2). 0 is no limit.
  *
  * The gateway drops each IPv4 datagram of the stack that has DF set and passes @p mtu. It answers each one with a
- * Datagram Too Big. @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
+ * Datagram Too Big. It drops each IPv6 packet that passes @p mtu. It answers with a Packet Too Big (RFC 4443
+ * sec 3.2). The value @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
  */
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
 
@@ -273,7 +274,7 @@ typedef enum
 /** @brief The form of each later Datagram Too Big. host_peer_begin sets HOST_PEER_TOO_BIG_PLAIN. */
 void host_peer_too_big_form(HostPeerTooBigForm form);
 
-/** @brief The Datagram Too Big messages that the gateway sent (RFC 1191 sec 2). */
+/** @brief The Datagram Too Big and Packet Too Big messages that the gateway sent (RFC 1191 sec 2, RFC 8201 sec 4). */
 unsigned host_peer_too_bigs(void);
 
 /** @brief The longest TCP text of the stack that the path carried since the last call. The call sets it to 0. */
@@ -315,6 +316,12 @@ void host_peer_advance(uint32_t ms);
  *        sec 4.2, 0 for unspecified). Each later answer to a Router Solicitation carries the same field.
  */
 void host_peer_ra_send(uint32_t retrans_ms);
+
+/**
+ * @brief Send one Router Advertisement with an MTU option of @p mtu (RFC 4861 sec 4.6.4). Each later advertisement of
+ *        the peer is the same.
+ */
+void host_peer_ra_mtu_send(uint32_t mtu);
 
 /**
  * @brief Send one Router Advertisement with a Router Lifetime of 0, so that the peer is no default router. It carries

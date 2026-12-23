@@ -9260,6 +9260,29 @@
       ]
     },
     
+    "native_idemip_net_pmtu6": {
+      "desc": "Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router. It covers the Packet Too Big of RFC 8201 sec 4, the check of RFC 5927 sec 4.1, and the timeout of RFC 8201 sec 5.3. It covers the MTU option of a Router Advertisement (RFC 4861 sec 6.3.4), which bounds each TCP segment and each UDP datagram.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_pmtu6"
+      ]
+    },
+    
     "native_idemip_net_tcp_icmp": {
       "desc": "The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. A Port Unreachable refuses a connect (RFC 9293 sec 3.9.2.2). A soft error, and one that quotes no sequence number in flight (RFC 5927 sec 4.1), leave it. An open connection stays (RFC 5927 sec 5.2).",
       "flags": [

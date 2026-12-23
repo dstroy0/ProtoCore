@@ -26,9 +26,12 @@
 #endif
 
 // The classic ESP32 has the smallest ceiling of static data in the ESP family. It carries 2 TCP connections. It
-// takes 8 receive buffers and 2 transmit buffers, and a pin budget of 7 below the receive count: 2 IPv4
-// fragments, 1 IPv6 fragment, 1 segment out of order on each of the 2 TCP connections, 1 frame that waits on ARP
-// and 1 that waits on ND. The send storage of each TCB holds 2 segments of the Ethernet MSS of 1460 octets.
+// takes 8 receive buffers and 2 transmit buffers.
+//
+// Below the receive count is a pin budget of 7. That is 2 IPv4
+// fragments, 1 IPv6 fragment, and 1 segment out of order on each of the 2 TCP connections. The other 2 are 1 frame
+// that waits on ARP and 1 that waits on ND. The send storage of each TCB holds 2 segments of the Ethernet MSS of
+// 1460 octets.
 #if defined(CONFIG_IDF_TARGET_ESP32)
 #ifndef IDEMIP_TCP_PCBS
 #define IDEMIP_TCP_PCBS 2u
@@ -98,6 +101,16 @@
  */
 #ifndef IDEMIP_ENABLE_TCP_FASTOPEN
 #define IDEMIP_ENABLE_TCP_FASTOPEN 0
+#endif
+
+/**
+ * @brief Entries of the Destination Cache of idemIP (RFC 4861 sec 5.1): the minimum.
+ *
+ * The adapter chooses the next hop of each packet, and each TCB keeps the estimate of its path. Thus no code reads the
+ * cache, and each entry takes static RAM.
+ */
+#ifndef IDEMIP_ND6_NUM_DESTINATIONS
+#define IDEMIP_ND6_NUM_DESTINATIONS 1u
 #endif
 
 /**
