@@ -102,6 +102,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "tcp/tcp_isn.c"
   "tcp/tcp_out.c"
   "tcp/tcp_pcb.c"
+  "tcp/tcp_time_wait.c"
   "dns/dns.c"
   "udp/udp.c"
   "udp/udp_pcb.c"

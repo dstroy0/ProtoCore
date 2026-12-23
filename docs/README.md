@@ -905,7 +905,8 @@ src/
 │   │   │   │   ├── tcp_in.c
 │   │   │   │   ├── tcp_isn.c
 │   │   │   │   ├── tcp_out.c
-│   │   │   │   └── tcp_pcb.c
+│   │   │   │   ├── tcp_pcb.c
+│   │   │   │   └── tcp_time_wait.c
 │   │   │   ├── udp/
 │   │   │   │   ├── udp.c
 │   │   │   │   ├── udp_pcb.c
@@ -2173,7 +2174,8 @@ src/
 │   │   ├── tcp_in.h
 │   │   ├── tcp_isn.h
 │   │   ├── tcp_out.h
-│   │   └── tcp_pcb.h
+│   │   ├── tcp_pcb.h
+│   │   └── tcp_time_wait.h
 │   ├── udp/
 │   │   ├── udp.h
 │   │   ├── udp_defines.h
