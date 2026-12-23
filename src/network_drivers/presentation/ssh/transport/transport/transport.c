@@ -572,6 +572,7 @@ void ssh_transport_init(uint8_t i)
     PhaseMachineV.reset_args.i = i;
     PhaseMachine.reset(protocore_ssh_transport_span());
     s->kex_active = EMBED_TRUE; // the first exchange runs from the time that the connection opens
+    s->last_data_ms = Clock.ms - PROTOCORE_SSH_REKEY_QUIET_MS; // no data came yet
 
     // Both key epochs, one stride apart; epoch_in / epoch_out select which one a site reads.
     for (uint8_t e = 0; e < 2u; e++)
@@ -2185,6 +2186,7 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     PhaseMachine.newkeys_done(work);
     // The volume budget and the time budget start from this completed KEX. A sequence number never goes back (RFC 4253
     // sec 6.4). Thus the volume is the distance from the numbers of this time.
+    ssh_sess[i].rekey_waits = EMBED_FALSE;
     ssh_sess[i].last_kex_ms = Clock.ms;
     ssh_sess[i].last_kex_seq_send = ssh_pkt[i].seq_no_send;
     ssh_sess[i].last_kex_seq_recv = ssh_pkt[i].seq_no_recv;
@@ -4195,7 +4197,7 @@ void ssh_transport_key_re_exchange(uint8_t i)
     {
         return;
     }
-    const SshSession *s = &ssh_sess[i];
+    SshSession *const s = &ssh_sess[i];
     PhaseMachineV.admits_rekey_args.i = i;
     PhaseMachine.admits_rekey(protocore_ssh_transport_span());
     if (!PhaseMachineV.ok)
@@ -4210,6 +4212,13 @@ void ssh_transport_key_re_exchange(uint8_t i)
     SshTransportV.rekey.time_threshold_ms = SSH_REKEY_TIME_MS;
     protocore_ssh_transport_rekey_due(protocore_ssh_transport_span());
     if (!SshTransportV.ok)
+    {
+        return;
+    }
+    // The peer can send channel messages until it reads the KEXINIT of this end (RFC 4253 sec 7.1). Thus a due re-key
+    // starts after a pause in the data, when few of them are on the way.
+    s->rekey_waits = EMBED_TRUE;
+    if (Clock.ms - s->last_data_ms < PROTOCORE_SSH_REKEY_QUIET_MS)
     {
         return;
     }

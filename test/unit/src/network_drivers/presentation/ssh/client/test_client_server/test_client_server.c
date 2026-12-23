@@ -1098,6 +1098,99 @@ static void test_the_client_changes_the_keys(void)
     keys_change_from(CLIENT_SLOT);
 }
 
+// Send @p len octets of @p payload from the client to the server, as one packet of the tunnel.
+static void client_sends(const uint8_t *payload, size_t len)
+{
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshNetworkV.ssh_slot = CLIENT_SLOT;
+    SshNetworkV.msg.payload = payload;
+    SshNetworkV.msg.len = len;
+    SshNetwork.write_msg(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, SshNetworkV.i32, "the client did not send the message");
+}
+
+// The server starts a key exchange, and its KEXINIT stays on the way. The client does not know of the exchange yet.
+static void server_starts_an_exchange(void)
+{
+    tcp_capture_reset();
+    ssh_sess[SERVER_SLOT].last_kex_ms = Clock.ms - SSH_REKEY_TIME_MS;
+    protocore_worker_set_self(0);
+    ssh_transport_key_re_exchange(SERVER_SLOT);
+    TEST_ASSERT_TRUE_MESSAGE(ssh_sess[SERVER_SLOT].kex_active, "no key exchange started");
+}
+
+// RFC 4253 sec 7.1: after it sends its KEXINIT, an end must be ready for messages that the other end sent before. Here
+// the client sends ASKED global requests before it reads the KEXINIT. The server answers each one after the exchange.
+#define ASKED 5u
+static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
+{
+    // byte 80, string "keepalive@example", boolean want_reply TRUE (RFC 4254 sec 4)
+    static const char ASK[] = "\120\000\000\000\021keepalive@example\001";
+    open_the_tunnel();
+    const uint32_t sent = ssh_pkt[SERVER_SLOT].seq_no_send;
+    server_starts_an_exchange();
+    tcp_capture_reset();
+    for (unsigned k = 0u; k < ASKED; k++)
+    {
+        // Explicit cast reads the message as octets
+        client_sends((const uint8_t *)ASK, sizeof(ASK) - 1u);
+    }
+    host_peer_pump();
+    forward_capture(s_to_server, &s_client_octets, 0u);
+    for (unsigned pass = 0u; pass < 8u; pass++)
+    {
+        relay_pass();
+    }
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+    // The KEXINIT, the KEXDH_REPLY and the NEWKEYS of the server, and one answer for each request.
+    TEST_ASSERT_EQUAL_UINT32(sent + 3u + ASKED, ssh_pkt[SERVER_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT32(ssh_pkt[SERVER_SLOT].seq_no_send, ssh_pkt[CLIENT_SLOT].seq_no_recv);
+}
+
+// The server keeps a bounded count of octets for the time after the exchange. A client that sends more in one exchange
+// loses the connection, and the server does not drop a message in silence.
+static void test_messages_past_the_room_of_an_exchange_end_the_connection(void)
+{
+    static uint8_t ask[1024] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x'};
+    open_the_tunnel();
+    server_starts_an_exchange();
+    tcp_capture_reset();
+    for (size_t total = 0u; total <= PROTOCORE_SSH_HELD_CAP; total += sizeof(ask))
+    {
+        client_sends(ask, sizeof(ask));
+    }
+    host_peer_pump();
+    // The server can close before it reads the last octets. Thus this case does not ask for each of them.
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
+    size_t at = 0u;
+    for (unsigned turn = 0u; turn < 16u && ssh_sess[SERVER_SLOT].authed; turn++)
+    {
+        at += host_peer_send(s_to_server, s_copy + at, len - at);
+        host_peer_pump();
+        server_pass();
+    }
+    TEST_ASSERT_FALSE_MESSAGE(ssh_sess[SERVER_SLOT].authed, "the server dropped a message and kept the connection");
+}
+
+// RFC 4253 sec 9: an exchange that is due waits while data arrives, and starts after a time with no data. Thus few
+// messages are on the way when it starts.
+static void test_a_due_exchange_waits_for_a_pause_in_the_data(void)
+{
+    open_the_tunnel();
+    ssh_sess[SERVER_SLOT].last_kex_ms = Clock.ms - SSH_REKEY_TIME_MS;
+    ssh_sess[SERVER_SLOT].last_data_ms = Clock.ms;
+    protocore_worker_set_self(0);
+    ssh_transport_key_re_exchange(SERVER_SLOT);
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+    TEST_ASSERT_TRUE(ssh_sess[SERVER_SLOT].rekey_waits);
+    ssh_sess[SERVER_SLOT].last_data_ms = Clock.ms - PROTOCORE_SSH_REKEY_QUIET_MS;
+    ssh_transport_key_re_exchange(SERVER_SLOT);
+    TEST_ASSERT_TRUE(ssh_sess[SERVER_SLOT].kex_active);
+}
+
 // RFC 4253 sec 9: a volume of packets starts one key exchange. The count starts again at the new keys. If not, each
 // exchange starts the next one, because a sequence number does not go back (sec 6.4).
 static void test_a_volume_of_packets_changes_the_keys_one_time(void)
@@ -1227,6 +1320,9 @@ int main(void)
     RUN_TEST(test_the_server_changes_the_keys);
     RUN_TEST(test_the_client_changes_the_keys);
     RUN_TEST(test_a_volume_of_packets_changes_the_keys_one_time);
+    RUN_TEST(test_the_server_answers_a_request_in_flight_after_the_exchange);
+    RUN_TEST(test_messages_past_the_room_of_an_exchange_end_the_connection);
+    RUN_TEST(test_a_due_exchange_waits_for_a_pause_in_the_data);
     RUN_TEST(test_the_server_refuses_a_malformed_kexinit);
     RUN_TEST(test_the_server_refuses_a_malformed_kexdh_init);
 #if PROTOCORE_ENABLE_SSH_ZLIB

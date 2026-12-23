@@ -20,6 +20,7 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess, ssh_pkt: session and packet state.
 #include "numeros_scribo/numeros_scribo.h"                                  // mmgr_fval: the log field value.
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h" // byteio.rd_u32 / byteio.rd_str: the length-prefixed reader.
+#include "server/clock/clock.h"                                // Clock.ms: the time of the last inbound data
 #include "server/core/worker/worker.h" // temporary_buf_alloc / buf_release: the dispatch reply buffer.
 #include "shared/log/log.h"            // PROTOCORE_LOGD
 
@@ -1402,6 +1403,8 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
         return; // peer overran the advertised window (RFC 4254 §5.2)
     }
 
+    ssh_sess[i].last_data_ms = Clock.ms;
+
     if (dlen > 0)
     {
         // The bytes of a forward channel go to the forward, for each other binding. The bytes of a session channel go
@@ -1452,12 +1455,13 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
     // reply length. The reply of this message starts empty again. Thus the caller sends no octets that it did not
     // write.
     *out_len = 0;
-    // Replenish the window once it drops below half.
+    // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     uint32_t add = 0;
     SshConnectionV.flow.f = &c->flow;
     protocore_ssh_connection_flow_replenish_due(work);
     add = SshConnectionV.flow.add;
-    if (SshConnectionV.ok && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (SshConnectionV.ok && !ssh_sess[i].rekey_waits &&
+        protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -1517,13 +1521,15 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
         SshConnectionV.i32 = -1;
         return; // peer overran the advertised window (RFC 4254 §5.2)
     }
+    ssh_sess[i].last_data_ms = Clock.ms;
 
-    // Replenish the window once it drops below half.
+    // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     uint32_t add = 0;
     SshConnectionV.flow.f = &c->flow;
     protocore_ssh_connection_flow_replenish_due(work);
     add = SshConnectionV.flow.add;
-    if (SshConnectionV.ok && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (SshConnectionV.ok && !ssh_sess[i].rekey_waits &&
+        protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -2686,7 +2692,120 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work)
 // RFC 4254 - message numbers 80 to 127, reached once authentication passed
 // ---------------------------------------------------------------------------
 
+// The header of a message that waits: its length, in two bytes.
+#define SSH_HELD_HEAD 2u
+
+// True when a message of connection @p i must wait. This end cannot answer between its KEXINIT and its NEWKEYS (RFC
+// 4253 sec 7.1). A message behind one that waits also waits, and the order of the messages does not change.
+// WINDOW_ADJUST draws no answer, and it only adds. Thus it never waits.
+static embed_bool must_hold(uint8_t i, uint8_t msg_type)
+{
+    return (embed_bool)(ssh_sess[i].authed && msg_type != SSH_MSG_CHANNEL_WINDOW_ADJUST &&
+                        (ssh_sess[i].kexinit_sent || ssh_sess[i].held_len != 0u));
+}
+
+// Keep a message of connection @p i for the end of the exchange. False when the room is full.
+static embed_bool hold(uint8_t i, const uint8_t *payload, size_t len)
+{
+    SshSession *const s = &ssh_sess[i];
+    if (len > PROTOCORE_SSH_HELD_CAP - SSH_HELD_HEAD ||
+        (size_t)s->held_len + SSH_HELD_HEAD + len > PROTOCORE_SSH_HELD_CAP)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t *const at = Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD + s->held_len;
+    // Explicit cast widens the length, which the test above holds below PROTOCORE_SSH_HELD_CAP
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)len, .width = MMGR_ENDIAN_16);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + SSH_HELD_HEAD, .src = payload, .bytes = len);
+    // Explicit cast narrows the sum, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
+    s->held_len = (uint16_t)(s->held_len + SSH_HELD_HEAD + len);
+    return EMBED_TRUE;
+}
+
+static void route(const uint8_t *work);
+
+// Give each open channel of connection @p i the window that its data took, where the wire takes the message.
+static void windows_refill(const uint8_t *work, uint8_t i)
+{
+    for (uint32_t ch = 0; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
+    {
+        SshChannel *const c = &ssh_chan[i][ch];
+        SshConnectionV.flow.f = &c->flow;
+        protocore_ssh_connection_flow_replenish_due(work);
+        const uint32_t add = SshConnectionV.flow.add;
+        if (!c->open || !SshConnectionV.ok || !wire_takes(i))
+        {
+            continue;
+        }
+        size_t n = 0;
+        (void)protocore_ssh_sig_build_window_adjust(c->peer_id, add, SshNetworkV.region, SshNetworkV.read_args.cap, &n);
+        SshNetworkV.ssh_slot = i;
+        SshNetworkV.msg.plen = n;
+        SshNetwork.write_msg_at(protocore_ssh_network_span());
+        if (SshNetworkV.i32 == 0)
+        {
+            SshConnectionV.flow.f = &c->flow;
+            SshConnectionV.flow.add = add;
+            protocore_ssh_connection_flow_local_credit(work);
+        }
+    }
+}
+
+void protocore_ssh_connection_resume(const uint8_t *work)
+{
+    const uint8_t i = SshConnectionV.chan.slot;
+    SshConnectionV.i32 = 0;
+    if (i >= MAX_SSH_CONNS || !ssh_sess[i].authed)
+    {
+        return;
+    }
+    SshSession *const s = &ssh_sess[i];
+    uint8_t *const held = Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD;
+    size_t at = 0u;
+    while (at < s->held_len && wire_takes(i))
+    {
+        const size_t len = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = held + at, .width = MMGR_ENDIAN_16);
+        at += SSH_HELD_HEAD;
+        SshConnectionV.chan.slot = i;
+        SshConnectionV.msg_type = held[at];
+        SshConnectionV.chan.payload = held + at;
+        SshConnectionV.chan.len = len;
+        route(work);
+        if (SshConnectionV.i32 != 0)
+        {
+            return;
+        }
+        at += len;
+    }
+    if (at != 0u)
+    {
+        // The messages that stay move to the start. The bytes behind them are plaintext of the connection, and go.
+        const size_t left = s->held_len - at;
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = held, .src = held + at, .bytes = left);
+        mmgr_buf_zero(held + left, at);
+        // Explicit cast narrows the rest, which is below held_len
+        s->held_len = (uint16_t)left;
+    }
+    if (!s->rekey_waits)
+    {
+        windows_refill(work, i);
+    }
+    SshConnectionV.i32 = 0;
+}
+
 void protocore_ssh_connection_dispatch(const uint8_t *work)
+{
+    const uint8_t i = SshConnectionV.chan.slot;
+    if (i < MAX_SSH_CONNS && must_hold(i, SshConnectionV.msg_type))
+    {
+        SshConnectionV.i32 = hold(i, SshConnectionV.chan.payload, SshConnectionV.chan.len) ? 0 : -1;
+        return;
+    }
+    route(work);
+}
+
+// Give one message of the connection protocol to its handler, and send the answer.
+static void route(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     uint8_t msg_type = SshConnectionV.msg_type;

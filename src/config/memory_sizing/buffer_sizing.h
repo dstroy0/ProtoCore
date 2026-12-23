@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -2917,6 +2917,20 @@
 #endif
 
 /**
+ * @brief The room for the channel messages that wait for the end of a key exchange, in bytes, for each connection.
+ *
+ * A peer can send channel messages until it reads the KEXINIT of this end, and this end must be ready for them (RFC
+ * 4253 sec 7.1). Their answers can go out only after the NEWKEYS of this end. Thus the messages wait here. Each one
+ * takes its length and two more bytes. A peer that sends more than this room in one exchange loses the connection.
+ *
+ * An exchange starts after PROTOCORE_SSH_REKEY_QUIET_MS with no data. Thus few messages are on the way at that time.
+ * The room is a multiple of 16, and the regions after it keep their alignment.
+ */
+#ifndef PROTOCORE_SSH_HELD_CAP
+#define PROTOCORE_SSH_HELD_CAP 2048u
+#endif
+
+/**
  * @brief The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to
  *        end. The file ssh.c gives out one such span at a time.
  *
@@ -2931,13 +2945,13 @@
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
 #if (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761) && PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_SSH_SLOT_BYTES 21920u
+#define PROTOCORE_SSH_SLOT_BYTES (21920u + PROTOCORE_SSH_HELD_CAP)
 #elif PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
-#define PROTOCORE_SSH_SLOT_BYTES 21056u
+#define PROTOCORE_SSH_SLOT_BYTES (21056u + PROTOCORE_SSH_HELD_CAP)
 #elif PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_SSH_SLOT_BYTES 20960u
+#define PROTOCORE_SSH_SLOT_BYTES (20960u + PROTOCORE_SSH_HELD_CAP)
 #else
-#define PROTOCORE_SSH_SLOT_BYTES 20096u
+#define PROTOCORE_SSH_SLOT_BYTES (20096u + PROTOCORE_SSH_HELD_CAP)
 #endif
 #endif
 
@@ -3836,6 +3850,15 @@ EMBED_ENUM_BYTE(protocore_if_kind,
  */
 #ifndef SSH_REKEY_TIME_MS
 #define SSH_REKEY_TIME_MS 3600000u
+#endif
+/**
+ * @brief The pause in the inbound channel data after which a due re-key starts, in milliseconds.
+ *
+ * While a re-key is due, this end gives the peer no new window (RFC 4254 sec 5.2). Thus a peer that sends data without
+ * a pause stops at the end of its window, and the re-key then starts.
+ */
+#ifndef PROTOCORE_SSH_REKEY_QUIET_MS
+#define PROTOCORE_SSH_REKEY_QUIET_MS 1000u
 #endif
 /**
  * @brief How long a connection can stay unauthenticated, before the server disconnects it, in milliseconds.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -191,9 +191,15 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 #endif
 #define SSH_PACKET_END (SSH_OFF_CIPHER_WORK + SSH_CIPHER_WORK_LEN)
 
+// queue: the channel messages that wait for the end of a key exchange. Each one is its length in two bytes, then its
+// payload.
+#define PROTOCORE_SSH_OFF_HELD SSH_PACKET_END
+static_assert(PROTOCORE_SSH_HELD_CAP % 16u == 0u && PROTOCORE_SSH_HELD_CAP <= 0xFFF0u,
+              "PROTOCORE_SSH_HELD_CAP must be a multiple of 16 that a uint16_t can count");
+
 // rx: the bytes drained off the transport ring, then the reassembly that they feed. Last. Thus an overrun goes into the
 // wire of the next span.
-#define SSH_OFF_RX_READ SSH_PACKET_END
+#define SSH_OFF_RX_READ (PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP)
 #define SSH_OFF_RX_ASM (SSH_OFF_RX_READ + RX_BUF_SIZE)
 
 /**

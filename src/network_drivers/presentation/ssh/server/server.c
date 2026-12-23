@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -302,6 +302,15 @@ static void net_poll(uint8_t conn_slot)
     ssh_transport_key_re_exchange(j);
     SshAuthV.slot = j;
     SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+
+    SshConnectionV.chan.slot = j;
+    SshConnection.resume(protocore_ssh_connection_span());
+    if (SshConnectionV.i32 != 0)
+    {
+        ConnPoolV.slot = conn_slot;
+        ConnPool.close(protocore_conn_pool_span());
+        return;
+    }
 
 #if PROTOCORE_SSH_PORT_FORWARD
     SshConnectionV.fwd.slot = j;
