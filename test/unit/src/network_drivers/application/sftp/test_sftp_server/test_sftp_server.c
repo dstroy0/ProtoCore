@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SFTP server (sftp/ssh_sftp/ssh_sftp.c) on a real SSH channel. The peer of the host link opens a TCP connection.
@@ -402,6 +402,15 @@ void test_s3_a_request_in_single_octets_gives_the_same_file(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, u32_at(s_answer + 5));
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
     file_holds("/slow.txt", TEXT, sizeof(TEXT));
+
+    request(PROTOCORE_SSH_FXP_STAT);
+    put_text("/slow.txt");
+    const size_t stat_len = s_request_len;
+    s_request_len = 0u;
+    // Explicit cast narrows the length of one request, which the buffer bounds
+    put_u32((uint32_t)(stat_len - 4u));
+    channel_data(s_request, stat_len, 1u);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_ATTRS, answer());
 }
 
 // Sec 3: a length of zero, a length past the buffer, and a length near 2^32 each close the channel. A sum with the last
@@ -509,6 +518,25 @@ void test_s6_2_a_full_handle_table_refuses_an_open(void)
     TEST_ASSERT_EQUAL_UINT32(1u, open_file("/a", PROTOCORE_SSH_FXF_READ));
 }
 
+// Sec 6.3 and sec 6.4: a READ that ends after its handle fails. A WRITE that is longer than its packet closes the
+// channel, because its fields are in the next request.
+void test_s6_a_request_with_no_offset_is_refused(void)
+{
+    make_file("/a", "a", 1u);
+    const uint32_t handle = open_file("/a", PROTOCORE_SSH_FXF_READ);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(PROTOCORE_SSH_FXP_READ, handle));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
+
+    request_write(0u, 0u, "abcd", 4u);
+    const size_t len = s_request_len;
+    s_request_len = 0u;
+    put_u32(5u); // the type and the id only
+    channel_data(s_request, len, 1024u);
+    TEST_ASSERT_EQUAL_UINT8(0u, answer());
+    TEST_ASSERT_TRUE(s_closed);
+    TEST_ASSERT_FALSE(sftp_sess[0].active);
+}
+
 // Sec 6: a text that runs past its packet gets an error in each request, and the channel stays open.
 void test_s6_a_text_past_the_packet_gets_an_error(void)
 {
@@ -599,10 +627,80 @@ void test_s6_7_a_long_directory_comes_in_more_answers(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, u32_at(s_answer + 5));
 }
 
+static unsigned s_entries; ///< the count of entries that the store below still gives
+
+// A store whose directory has entries with the longest name and the longest size.
+static embed_bool long_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+{
+    (void)handle;
+    if (s_entries == 0u)
+    {
+        return EMBED_FALSE;
+    }
+    s_entries--;
+    out->is_dir = EMBED_FALSE;
+    out->size = UINT64_MAX;
+    out->mtime = UINT32_MAX;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'n', .bytes = name_cap - 1u);
+    name[name_cap - 1u] = '\0';
+    return EMBED_TRUE;
+}
+
+// Sec 6.7: the list has each name of the directory. The longest name that a path can have is in it too.
+void test_s6_7_the_longest_name_is_in_the_list(void)
+{
+    static protocore_mnt_backend store;
+    store = *MntRam.backend(s_mount_work);
+    store.readdir = long_readdir;
+    MntV.args.backend = &store;
+    Mnt.mount(s_mount_work);
+    s_entries = 5u;
+    const uint32_t handle = open_directory("/");
+    uint32_t names = 0u;
+    for (unsigned k = 0u; k < 5u; k++)
+    {
+        request(PROTOCORE_SSH_FXP_READDIR);
+        put_handle(handle);
+        if (send_request() != PROTOCORE_SSH_FXP_NAME)
+        {
+            break;
+        }
+        names += u32_at(s_answer + 5);
+        TEST_ASSERT_EQUAL_UINT32(PROTOCORE_FILESYSTEM_PATH_MAX - 1u, u32_at(s_answer + 9));
+    }
+    TEST_ASSERT_EQUAL_UINT32(5u, names);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));
+}
+
+static int refused_open(const char *path, int mode)
+{
+    (void)path;
+    (void)mode;
+    return -1;
+}
+
+// Sec 7: NO_SUCH_FILE says that the file does not exist. A file that the store has, and cannot open, gives FAILURE.
+void test_s7_a_file_that_the_store_cannot_open_gives_failure(void)
+{
+    static protocore_mnt_backend store;
+    make_file("/there", "1", 1u);
+    store = *MntRam.backend(s_mount_work);
+    store.open = refused_open;
+    MntV.args.backend = &store;
+    Mnt.mount(s_mount_work);
+    request_open("/there", PROTOCORE_SSH_FXF_READ);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());
+    request_open("/none", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());
+    request_open("/none", PROTOCORE_SSH_FXF_READ);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());
+}
+
 // Sec 6.5, sec 6.6 and sec 6.7: the client makes, lists, renames and removes a directory and a file.
 void test_s6_6_a_directory_and_a_file_change_and_go(void)
 {
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_MKDIR, "/d"));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_MKDIR, "/d"));
     uint32_t handle = open_directory("/d");
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));
@@ -696,6 +794,24 @@ void test_a_connection_that_closes_closes_its_files(void)
     TEST_ASSERT_EQUAL_UINT32(0u, sftp_sess[0].open_mask);
     TEST_ASSERT_FALSE(sftp_sess[0].active);
     protocore_ssh_channel_sftp_close_cb()(MAX_SSH_CONNS); // an entry past the pool changes nothing
+}
+
+// Data for a connection past the pool gets no answer. Data for a channel that the session does not have gets none, and
+// so does data after the close. An open past the pool changes nothing.
+void test_data_that_no_session_takes_gets_no_answer(void)
+{
+    const SshSftpDataCb on_data = SshConnectionV.sftp_data_cb;              // the server set it at its begin
+    static const uint8_t BAD[5] = {0u, 0u, 0u, 0u, PROTOCORE_SSH_FXP_STAT}; // a session closes on this length
+    protocore_ssh_channel_sftp_open_cb()(MAX_SSH_CONNS, s_channel);
+    on_data(MAX_SSH_CONNS, s_channel, BAD, sizeof(BAD));
+    on_data(0u, s_channel + 1u, BAD, sizeof(BAD));
+    TEST_ASSERT_TRUE(sftp_sess[0].active);
+    TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);
+    protocore_ssh_channel_sftp_close_cb()(0u);
+    on_data(0u, s_channel, BAD, sizeof(BAD));
+    TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);
+    TEST_ASSERT_EQUAL_UINT8(0u, answer());
+    TEST_ASSERT_FALSE(s_closed);
 }
 
 // The connection has no stream. The server cannot send its answer, and the session ends.

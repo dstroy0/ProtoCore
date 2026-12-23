@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,6 +34,22 @@
 // Leave headroom below one SSH packet for the CHANNEL_DATA framing. Thus protocore_ssh_channel_send_data never rejects
 // a response.
 #define PROTOCORE_SFTP_RESP_CAP (SSH_PKT_BUF_SIZE - 16)
+
+// The octets in front of the first entry of a NAME answer: the length, the type, the id and the count. The octets in
+// front of the data of a DATA answer are the same count.
+#define SFTP_ANSWER_HEAD 13
+
+// The octets of an entry apart from its two names. The first 4 are the length field that build_entry drops. The next
+// two are the lengths of the two texts. The longname has 51 columns in front of its name, and the attributes have 24
+// octets.
+#define SFTP_ENTRY_FIXED (4 + 4 + 4 + 51 + 24)
+
+static_assert(PROTOCORE_SFTP_ENTRY_MAX >= 2 * (PROTOCORE_FILESYSTEM_PATH_MAX - 1) + SFTP_ENTRY_FIXED,
+              "PROTOCORE_SFTP_ENTRY_MAX is short of an entry with the longest name - raise it in protocore_config.h");
+static_assert(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_ENTRY_MAX <= PROTOCORE_SFTP_RESP_CAP - 8,
+              "one READDIR entry does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
+static_assert(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_MAX_READ <= PROTOCORE_SFTP_RESP_CAP,
+              "PROTOCORE_SFTP_MAX_READ does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
 
 // All SFTP state is in one owner with internal linkage, work buffers included. A stack array is the only allocation
 // that the fixed-footprint count cannot see. The server serves one request at a time. Thus one of each buffer serves
@@ -118,12 +134,9 @@ static embed_bool handle_open(const SftpSession *s, int h)
 {
     return h >= 0 && h < PROTOCORE_SFTP_MAX_HANDLES && (s->open_mask & (1u << h)) != 0;
 }
+// Closes the handle @p h, which is open.
 static void free_handle(SftpSession *s, int h)
 {
-    if (!handle_open(s, h))
-    {
-        return;
-    }
     Fs.io.handle = s->handles[h].fh; // the bit says that fh is real. Thus it needs no second marker
     Fs.close(protocore_filesystem_span());
     s->open_mask &= ~(1u << h);
@@ -156,10 +169,11 @@ static int handle_index(const SftpSession *s, const uint8_t *h, uint32_t hl)
 // --- helpers --------------------------------------------------------------------------------------
 
 // Take a wire path (length-prefixed, not NUL-terminated) into request entry @p slot as a C string. "" and "."
-// both name the mount root. This call resolves nothing; the string that comes back is the client's own bytes.
+// both name the mount root. This call resolves nothing; the string that comes back is the client's own bytes. The
+// caller read the path from the request with no error. Thus @p p is not NULL.
 static const char *req_path(uint8_t *work, int slot, const uint8_t *p, uint32_t plen)
 {
-    if (p == NULL || plen >= PROTOCORE_FILESYSTEM_PATH_MAX)
+    if (plen >= PROTOCORE_FILESYSTEM_PATH_MAX)
     {
         return NULL;
     }
@@ -184,13 +198,9 @@ static void attrs_from_stat(const protocore_mnt_stat *st, SftpAttrs *a)
 }
 
 // A refused send means that the peer left, and a peer that left sends nothing back. End the session, and write no more
-// responses into a channel that nobody reads.
+// responses into a channel that nobody reads. The asserts at the top of this file prove that each answer fits.
 static void send_resp(uint8_t *work, SftpSession *s, size_t n)
 {
-    if (n == 0)
-    {
-        return;
-    }
     SshConnectionV.chan.slot = s->slot;
     SshConnectionV.chan.channel = s->channel;
     SshConnectionV.chan.data = SSH_SFTP_CTX(work)->out;
@@ -235,7 +245,7 @@ static void write_stream_bytes(SftpSession *s, const uint8_t *data, size_t n)
     {
         return;
     }
-    if (!s->wr_err && s->wr_handle >= 0)
+    if (!s->wr_err) // a WRITE with a handle that is not open starts with the error set
     {
         Fs.io.handle = s->handles[s->wr_handle].fh;
         Fs.io.wbuf = data;
@@ -257,7 +267,8 @@ static void finish_write(uint8_t *work, SftpSession *s)
 }
 
 // --- READDIR --------------------------------------------------------------------------------------
-// Serialize one directory entry (filename + longname + attrs) into the entry buffer; @return its length.
+// Serialize one directory entry (filename + longname + attrs) into the entry buffer; @return its length. The buffer has
+// room for the longest name.
 static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const char *name, size_t name_len)
 {
     SftpAttrs a = {0};
@@ -288,10 +299,6 @@ static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const cha
     SftpV.wr_attrs_args.w = &w;
     SftpV.wr_attrs_args.a = &a;
     Sftp.wr_attrs(work);
-    if (w.ovf)
-    {
-        return 0;
-    }
     size_t el = w.off - 4;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = SSH_SFTP_CTX(work)->ent, .src = SSH_SFTP_CTX(work)->ent + 4,
                .bytes = el); // drop the reserved prefix so the entry bytes start at ent[0]
@@ -300,7 +307,7 @@ static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const cha
 
 static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H)
 {
-    if (H->readdir_done && !H->has_pending)
+    if (H->readdir_done) // a stashed entry keeps the list open
     {
         send_status(work, s, id, PROTOCORE_SSH_FX_EOF, "");
         return;
@@ -334,7 +341,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
         count++;
     }
     embed_bool response_full = EMBED_FALSE;
-    while (!H->readdir_done && !response_full)
+    while (!response_full)
     {
         protocore_mnt_stat st = {0};
         Fs.io.handle = H->fh;
@@ -350,28 +357,13 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
         size_t el = build_entry(work, &st, SSH_SFTP_CTX(work)->nm,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SSH_SFTP_CTX(work)->nm,
                                            .cap = sizeof(SSH_SFTP_CTX(work)->nm)));
-        if (el == 0)
-        {
-            continue; // the serializer could not write the entry (pathological name) - skip it
-        }
         SftpV.wr_pos_args.w = &w;
         Sftp.wr_pos(work);
-        if (SftpV.n + el > PROTOCORE_SFTP_RESP_CAP - 8) // would not fit this NAME response
+        if (SftpV.n + el > PROTOCORE_SFTP_RESP_CAP - 8) // does not fit this answer: stash it for the next READDIR
         {
-            if (count == 0) // first entry too big for an empty response - emit it anyway (best effort)
-            {
-                SftpV.wr_bytes_args.w = &w;
-                SftpV.wr_bytes_args.b = SSH_SFTP_CTX(work)->ent;
-                SftpV.wr_bytes_args.n = el;
-                Sftp.wr_bytes(work);
-                count++;
-            }
-            else // stash it for the next READDIR
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->pend, .src = SSH_SFTP_CTX(work)->ent, .bytes = el);
-                H->pend_len = (uint16_t)el;
-                H->has_pending = EMBED_TRUE;
-            }
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->pend, .src = SSH_SFTP_CTX(work)->ent, .bytes = el);
+            H->pend_len = (uint16_t)el; // Explicit cast narrows the length, which PROTOCORE_SFTP_ENTRY_MAX bounds
+            H->has_pending = EMBED_TRUE;
             response_full = EMBED_TRUE;
         }
         else
@@ -400,14 +392,11 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
 }
 
 // Remember the request path of the open of a handle. Thus FSTAT can answer without a second kind of handle-to-path map.
-// The accessor resolves it again; it is the client's bytes, and not a resolved path.
+// The accessor resolves it again. The text is the client's bytes, and not a resolved path. req_path refuses a path that
+// has no room for its NUL in H->req.
 static void keep_req(SftpHandle *H, const char *req)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req));
-    if (n >= sizeof(H->req))
-    {
-        n = sizeof(H->req) - 1;
-    }
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->req, .src = req, .bytes = n);
     H->req[n] = '\0';
 }
@@ -495,11 +484,11 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
             Fs.path.name = "";
             Fs.io.stat = &st;
             Fs.stat(protocore_filesystem_span());
-            embed_bool is_dir = Fs.ok && st.is_dir;
+            const embed_bool found = Fs.ok;
             // NO_SUCH_FILE only for a plain read that found nothing. A client acts differently only on that case. A
-            // directory, or any failed write, is FAILURE.
-            send_status(work, s, id, (is_dir || writing) ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_NO_SUCH_FILE,
-                        is_dir ? "is a directory" : "open failed");
+            // directory, a file that does not open, or any failed write, is FAILURE.
+            send_status(work, s, id, (found || writing) ? PROTOCORE_SSH_FX_FAILURE : PROTOCORE_SSH_FX_NO_SUCH_FILE,
+                        (found && st.is_dir) ? "is a directory" : "open failed");
             return;
         }
         s->open_mask |= (1u << hi);
@@ -827,15 +816,11 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
         }
         // REALPATH answers in the client's namespace. Thus it canonicalizes against "/" and not the
         // mount root. This is the accessor's own canonicalizer, called with the root the answer is in.
+        // The entry has one octet more than the longest request path. Thus only a traversal fails here.
         int rc = protocore_fs_resolve("/", req, "", SSH_SFTP_CTX(work)->req[1], sizeof(SSH_SFTP_CTX(work)->req[1]));
-        if (rc == -1)
-        {
-            send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "traversal");
-            return;
-        }
         if (rc != 0)
         {
-            send_status(work, s, id, PROTOCORE_SSH_FX_FAILURE, "path too long");
+            send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "traversal");
             return;
         }
         SftpAttrs a = {0};
