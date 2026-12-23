@@ -62,7 +62,7 @@ typedef struct
 /**
  * @brief Parse and validate the 100-byte database header at @p buf (@p len must be >= 100).
  * @return false if the magic string is wrong or the page size is not a valid power of two. It is also false if a
- * page has fewer than ::SQLITE_USABLE_MIN usable octets.
+ * page has fewer than ::PROTOCORE_SQLITE_USABLE_MIN usable octets.
  */
 embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, SqliteDbHeader *out);
 
@@ -106,10 +106,10 @@ uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, con
                                        size_t page_offset, uint16_t i);
 
 /** @brief The fewest usable octets of a page: its size less the reserved ones (fileformat2.html 1.3.4). */
-#define SQLITE_USABLE_MIN 480u
+#define PROTOCORE_SQLITE_USABLE_MIN 480u
 
 /** @brief The most octets of a row that SQLite writes (its SQLITE_MAX_LENGTH limit). */
-#define SQLITE_PAYLOAD_MAX 0x7FFFFFFFu
+#define PROTOCORE_SQLITE_PAYLOAD_MAX 0x7FFFFFFFu
 
 /** @brief A parsed table-b-tree leaf cell (a table row): its rowid and where its record payload lives. */
 typedef struct
@@ -127,7 +127,7 @@ typedef struct
  * Computes the local payload extent with the SQLite overflow threshold (@p page_size and @p reserved size
  * the usable area). This call does not read the overflow-page chain. The flag @c has_overflow tells you
  * when the record is only partially present in this page.
- * @return false on a truncated/invalid cell, or a payload longer than ::SQLITE_PAYLOAD_MAX.
+ * @return false on a truncated/invalid cell, or a payload longer than ::PROTOCORE_SQLITE_PAYLOAD_MAX.
  */
 embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out);

@@ -288,7 +288,7 @@ void protocore_mbus_record_next(const uint8_t *work)
     out->data_len = 0;
 
     // EN 13757-3: the data of the manufacturer has no VIF, and goes to the end of the telegram.
-    if (dif == MBUS_DIF_MANUFACTURER || dif == MBUS_DIF_MANUFACTURER_MORE)
+    if (dif == PROTOCORE_MBUS_DIF_MANUFACTURER || dif == PROTOCORE_MBUS_DIF_MORE_FOLLOW)
     {
         const size_t rest = len - p;
         if (rest > UINT8_MAX)

@@ -36,7 +36,7 @@ static embed_bool page_size_ok(uint32_t page_size)
 // Sec 1.3.4: the usable octets of a page are its size less the reserved ones, and are 480 at least.
 static embed_bool usable_ok(uint32_t page_size, uint8_t reserved)
 {
-    return page_size >= SQLITE_USABLE_MIN + reserved;
+    return page_size >= PROTOCORE_SQLITE_USABLE_MIN + reserved;
 }
 
 size_t protocore_sqlite_varint_decode(const uint8_t *buf, size_t len, uint64_t *out)
@@ -185,7 +185,7 @@ embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t pa
     uint64_t payload_len = 0;
     uint64_t rowid = 0;
     size_t n1 = protocore_sqlite_varint_decode(page + cell_off, page_len - cell_off, &payload_len);
-    if (n1 == 0 || payload_len > SQLITE_PAYLOAD_MAX)
+    if (n1 == 0 || payload_len > PROTOCORE_SQLITE_PAYLOAD_MAX)
     {
         return EMBED_FALSE;
     }
