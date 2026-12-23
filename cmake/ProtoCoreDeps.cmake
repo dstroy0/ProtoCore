@@ -38,8 +38,10 @@ set(PROTOCORE_MMGR_SOURCES
 set(PROTOCORE_IDEMIP_SOURCES
   "common.c"
   "checksum.c"
+  "aes_cmac.c"
   "md5.c"
   "permute.c"
+  "sha1.c"
   "sha256.c"
   "shuffle.c"
   "ms.c"
@@ -94,6 +96,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "nd/slaac.c"
   "pmtu/pmtu6.c"
   "tcp/tcp.c"
+  "tcp/tcp_ao.c"
   "tcp/tcp_in.c"
   "tcp/tcp_isn.c"
   "tcp/tcp_out.c"

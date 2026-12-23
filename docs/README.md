@@ -900,6 +900,7 @@ src/
 │   │   │   │   └── raw_pcb.c
 │   │   │   ├── tcp/
 │   │   │   │   ├── tcp.c
+│   │   │   │   ├── tcp_ao.c
 │   │   │   │   ├── tcp_in.c
 │   │   │   │   ├── tcp_isn.c
 │   │   │   │   ├── tcp_out.c
@@ -908,12 +909,14 @@ src/
 │   │   │   │   ├── udp.c
 │   │   │   │   ├── udp_pcb.c
 │   │   │   │   └── udplite.c
+│   │   │   ├── aes_cmac.c
 │   │   │   ├── checksum.c
 │   │   │   ├── clock.c
 │   │   │   ├── common.c
 │   │   │   ├── md5.c
 │   │   │   ├── ms.c
 │   │   │   ├── permute.c
+│   │   │   ├── sha1.c
 │   │   │   ├── sha256.c
 │   │   │   └── shuffle.c
 │   │   └── MMgr/
@@ -2163,6 +2166,7 @@ src/
 │   │   └── raw_pcb.h
 │   ├── tcp/
 │   │   ├── tcp.h
+│   │   ├── tcp_ao.h
 │   │   ├── tcp_defines.h
 │   │   ├── tcp_in.h
 │   │   ├── tcp_isn.h
@@ -2173,6 +2177,7 @@ src/
 │   │   ├── udp_defines.h
 │   │   ├── udp_pcb.h
 │   │   └── udplite.h
+│   ├── aes_cmac.h
 │   ├── checksum.h
 │   ├── clock.h
 │   ├── common.h
@@ -2184,6 +2189,7 @@ src/
 │   ├── md5.h
 │   ├── ms.h
 │   ├── permute.h
+│   ├── sha1.h
 │   ├── sha256.h
 │   ├── shuffle.h
 │   ├── time_determinism.h

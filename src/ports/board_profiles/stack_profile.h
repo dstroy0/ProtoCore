@@ -170,4 +170,14 @@
 #define IDEMIP_ENABLE_DHCP_ANONYMITY 0
 #endif
 
+/**
+ * @brief The RFC 5925 TCP Authentication Option of idemIP: off.
+ *
+ * The adapter adds no key, and thus no connection signs its segments. The state of the option takes RAM in each
+ * connection, and no code reads it.
+ */
+#ifndef IDEMIP_ENABLE_TCP_AO
+#define IDEMIP_ENABLE_TCP_AO 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
