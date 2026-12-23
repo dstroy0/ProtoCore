@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/shared/der/der.h, the ASN.1 DER reader that parses X.509.
@@ -422,4 +422,90 @@ void test_a_value_that_is_not_a_time_is_refused(void)
 {
     const uint8_t v[] = {0x04, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
     TEST_ASSERT_FALSE(time_at(v, sizeof(v)));
+}
+
+// RFC 5280 sec 4.1.2.5: a time is a date of the calendar. A day past the end of its month names no instant.
+void test_a_time_with_one_field_out_of_range_is_refused(void)
+{
+    static const char *const BAD[] = {
+        "x60818000000Z", "26x818000000Z", "260018000000Z", "261318000000Z", "260800000000Z", "260832000000Z",
+        "26081x000000Z", "260818x00000Z", "260818240000Z", "2608180x0000Z", "260818006000Z", "26081800000xZ",
+        "260818000061Z", "260431000000Z", "260229000000Z", "000230000000Z",
+    };
+    static const char *const LONG_FORM[] = {
+        "x0500101000000Z",
+        "20500101000000+",
+        "21000229000000Z",
+        "19691231235959Z",
+    };
+    uint8_t value[17] = {0x17u, 0x0Du};
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = BAD[k], .bytes = 13u);
+        TEST_ASSERT_FALSE_MESSAGE(time_at(value, 15u), BAD[k]);
+    }
+    value[0] = 0x18u;
+    TEST_ASSERT_FALSE(time_at(value, 15u)); // a GeneralizedTime with the length of a UTCTime
+    value[1] = 0x0Fu;
+    for (size_t k = 0u; k < sizeof(LONG_FORM) / sizeof(LONG_FORM[0]); k++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = LONG_FORM[k], .bytes = 15u);
+        TEST_ASSERT_FALSE_MESSAGE(time_at(value, 17u), LONG_FORM[k]);
+    }
+    TEST_ASSERT_FALSE(time_at(value, 1u));
+}
+
+/** @brief A time of the long form, and its seconds since the POSIX epoch. */
+typedef struct
+{
+    const char *text;
+    uint64_t want;
+} TimeCase;
+
+void test_a_time_at_each_edge_of_the_calendar_is_read(void)
+{
+    static const TimeCase GOOD[] = {
+        {"19700101000000Z", 0ULL},          {"20240229000000Z", 1709164800ULL}, {"20240301000000Z", 1709251200ULL},
+        {"21000301000000Z", 4107542400ULL}, {"20260430000000Z", 1777507200ULL}, {"20261231235959Z", 1798761599ULL},
+        {"20161231235960Z", 1483228799ULL}, {"20000301000000Z", 951868800ULL},
+    };
+    uint8_t value[17] = {0x18u, 0x0Fu};
+    for (size_t k = 0u; k < sizeof(GOOD) / sizeof(GOOD[0]); k++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = GOOD[k].text, .bytes = 15u);
+        TEST_ASSERT_TRUE_MESSAGE(time_at(value, sizeof(value)), GOOD[k].text);
+        TEST_ASSERT_EQUAL_UINT64_MESSAGE(GOOD[k].want, DerV.u64, GOOD[k].text);
+    }
+}
+
+// Each entry reads a value first. With no whole value, it reports false.
+void test_each_entry_refuses_a_value_that_is_cut(void)
+{
+    static const uint8_t CUT[] = {0x02, 0x82, 0x01};
+    static const uint8_t OTHER[] = {0x05, 0x00};
+    static const uint8_t OID[] = {0x06, 0x01, 0x2A};
+    // An INTEGER of nine octets, with no zero ahead of them
+    static const uint8_t WIDE[] = {0x02, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
+    void (*const entry[])(const uint8_t *work) = {Der.read, Der.enter, Der.uint, Der.bitstring, Der.oid_eq, Der.time};
+    for (size_t k = 0u; k < sizeof(entry) / sizeof(entry[0]); k++)
+    {
+        DerV.read_args.buf = CUT;
+        DerV.read_args.len = sizeof(CUT);
+        DerV.read_args.pos = 0u;
+        entry[k](NULL);
+        TEST_ASSERT_FALSE(DerV.ok);
+        if (k > 0u)
+        {
+            DerV.read_args.buf = OTHER;
+            DerV.read_args.len = sizeof(OTHER);
+            entry[k](NULL);
+            TEST_ASSERT_FALSE(DerV.ok);
+        }
+    }
+    TEST_ASSERT_FALSE(uint_at(WIDE, sizeof(WIDE)));
+    DerV.read_args.buf = OID;
+    DerV.read_args.len = sizeof(OID);
+    DerV.oid_args.oid = NULL;
+    Der.oid_eq(NULL);
+    TEST_ASSERT_FALSE(DerV.ok);
 }

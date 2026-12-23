@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -216,6 +216,22 @@ static int32_t digits(const uint8_t *p, size_t n)
     return out;
 }
 
+// Whether @p y is a leap year of the proleptic Gregorian calendar.
+static embed_bool leap(int32_t y)
+{
+    return (embed_bool)((y % 4 == 0 && y % 100 != 0) || y % 400 == 0);
+}
+
+// The days of month @p mon, 1 to 12, of year @p y. MONTH_DAYS has the days ahead of each month.
+static int32_t days_of(int32_t y, int32_t mon)
+{
+    if (mon == 2)
+    {
+        return leap(y) ? 29 : 28;
+    }
+    return ((mon == 12) ? 365 : MONTH_DAYS[mon]) - MONTH_DAYS[mon - 1];
+}
+
 // Seconds since 1970-01-01T00:00:00Z for a proleptic Gregorian date. The year is whole. Thus the leap
 // rule is applied to the years before it and not to a running count.
 static uint64_t epoch_of(int32_t y, int32_t mon, int32_t day, int32_t hh, int32_t mm, int32_t ss)
@@ -223,10 +239,10 @@ static uint64_t epoch_of(int32_t y, int32_t mon, int32_t day, int32_t hh, int32_
     int64_t days = 0;
     for (int32_t i = 1970; i < y; i++)
     {
-        days += ((i % 4 == 0 && i % 100 != 0) || i % 400 == 0) ? 366 : 365;
+        days += leap(i) ? 366 : 365;
     }
     days += MONTH_DAYS[mon - 1];
-    if (mon > 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0))
+    if (mon > 2 && leap(y))
     {
         days += 1; // this year's leap day is behind the walk position
     }
@@ -289,8 +305,8 @@ void protocore_der_time(const uint8_t *work)
     const int32_t hh = digits(v + at + 4, 2);
     const int32_t mm = digits(v + at + 6, 2);
     const int32_t ss = digits(v + at + 8, 2);
-    if (mon < 1 || mon > 12 || day < 1 || day > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59 || ss < 0 || ss > 60 ||
-        year < 1970)
+    if (mon < 1 || mon > 12 || day < 1 || day > days_of(year, mon) || hh < 0 || hh > 23 || mm < 0 || mm > 59 ||
+        ss < 0 || ss > 60 || year < 1970)
     {
         DerV.ok = EMBED_FALSE; // ss 60 is a leap second, which X.690 permits and the epoch folds
         return;
