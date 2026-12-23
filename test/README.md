@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **441 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **442 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -470,6 +470,7 @@ The native test matrix has **441 environments**, one for each feature. [`harness
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
+| `native_ssh_transport_refusals` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_transport_refusals` | The input that the SSH transport refuses. |
 | `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_zlib`, `unit/src/network_drivers/presentation/ssh/transport/test_inflate` | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
 | `native_stack_http` | `BODY_BUF_SIZE=512`, `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_STATS=1`, `PROTOCORE_ENABLE_METRICS=1`, `PROTOCORE_ENABLE_ETAG=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_HTTP_CLOCK=1` | - | Full HTTP/1.1 server stack through Layer 7. |
 | `native_stack_l46` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | - | Layers 4-6 stack: transport + session + presentation + the standalone parser, no app layer. |
@@ -495,10 +496,10 @@ The native test matrix has **441 environments**, one for each feature. [`harness
 | `native_tls13_kdf` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/key_schedule/test_tls13_kdf` | TLS 1.3 key schedule for the QUIC handshake (network_drivers/tls/tls13_kdf, RFC 8446 sec 7.1 / 4.4.4). |
 | `native_tls13_msg` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/test_tls13_msg`, `unit/src/network_drivers/tls/test_tls13_rpk` | TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight. |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
-| `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
 | `native_tls_pqc` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/handshake/test_tls_hybrid` | The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). |
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
@@ -773,7 +774,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6328 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6340 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -66944,6 +66945,141 @@ A full directory of all **6328 test cases**, in **378** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK))`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert equal ptr (pcb, conn_pool[0].pcb)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_transport_refusals (12 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_entry_refuses_a_connection_past_the_pool</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, entry_gives(SshTransport.send_ident, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.kexinit_build, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.kexinit_parse, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.kex_generate, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.exchange_hash, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.kexdh_reply, past))`
+      * `Assert equal int (-1, entry_gives(SshTransport.newkeys_complete, past))`
+      * `Assert equal int (-1, ssh_dh_generate(past))`
+      * `Assert equal int (-1, ssh_pkt_emit(past, ignore, sizeof(ignore), &plain))`
+      * `Assert equal int (-1, ssh_pkt_recv(past, ignore, sizeof(ignore), count_message, &plain))`
+      * `Assert equal int (-1, ssh_transport_dispatch(past, SSH_MSG_IGNORE, ignore, sizeof(ignore)))`
+      * `Assert equal uint (0u, s_handled)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_kexinit_that_ends_early_is_refused_at_each_length</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT))`
+      * `Assert true (whole > 17u && whole <= sizeof(s_message))`
+      * `Assert equal int message (-1, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT), "a cut KEXINIT passed")`
+      * `Assert equal int (0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_method_refuses_a_message_that_is_no_kexdh_init</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, kexdh_head_gives(methods[k], SSH_MSG_KEXDH_INIT, KEXDH_INIT_HEAD - 1u))`
+      * `Assert equal int (-1, kexdh_head_gives(methods[k], SSH_MSG_KEXINIT, sizeof(s_message)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_group14_refuses_a_bad_public_value</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 1u, 1u, 0u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, sizeof(s_value), sizeof(s_value), 0u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 32u, 32u, 1u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 32u, 0xFFFFFFFFu, 0u))`
+      * `Assert equal int (0, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 3u, 3u, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_curve25519_refuses_a_bad_public_value</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_CURVE25519, base, 33u, 33u, 0u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_CURVE25519, base, 32u, 32u, 1u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_CURVE25519, low_order, 32u, 32u, 0u))`
+      * `Assert equal int (0, kexdh_gives(SSH_KEX_CURVE25519, base, 32u, 32u, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_nistp256_refuses_a_bad_public_value</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, kexdh_gives(SSH_KEX_ECDH_NISTP256, s_point, 65u, 65u, 0u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_ECDH_NISTP256, s_point, 66u, 66u, 0u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_ECDH_NISTP256, s_point, 65u, 65u, 1u))`
+      * `Assert equal int (-1, kexdh_gives(SSH_KEX_ECDH_NISTP256, s_point, 65u, 65u, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_exchange_holds_back_each_other_message</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (allowed ? 0 : -1, ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload)`
+      * `Assert equal int (-1, ssh_pkt_emit(SERVER_SLOT, number_zero, 1u, &plain))`
+      * `Assert equal int (-1, ssh_pkt_emit(SERVER_SLOT, number_zero, 0u, &plain))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_with_a_bad_frame_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, plain_packet_gives(16u, 10u))`
+      * `Assert equal uint (1u, s_handled)`
+      * `Assert equal int (-1, plain_packet_gives(0u, 10u))`
+      * `Assert equal int (-1, plain_packet_gives(SSH_RX_ASM_CAP, 10u))`
+      * `Assert equal int (-1, plain_packet_gives(16u, 3u))`
+      * `Assert equal int (-1, plain_packet_gives(16u, 16u))`
+      * `Assert equal uint (0u, s_handled)`
+      * `Assert equal int message (-1, plain_packet_gives(16u, 15u), "a packet with no payload passed")`
+      * `Assert equal uint (0u, s_handled)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_ends_before_its_sequence_number_wraps</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, ssh_pkt_recv(SERVER_SLOT, wire, sizeof(wire), count_message, &plain))`
+      * `Assert equal int (-1, ssh_pkt_recv(SERVER_SLOT, wire, sizeof(wire), count_message, &plain))`
+      * `Assert equal uint (1u, s_handled)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_newkeys_outside_a_key_exchange_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, entry_gives(SshTransport.newkeys_complete, SERVER_SLOT))`
+      * `TEST_ASSERT_EQUAL_UINT8(epoch, ssh_sess[SERVER_SLOT].in.epoch);`
+      * `Assert false (ssh_sess[SERVER_SLOT].in.enc)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bad_service_request_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, ssh_transport_service_request(good, sizeof(good), s_reply, &reply_len, sizeof(s_reply)))`
+      * `TEST_ASSERT_EQUAL_HEX8(SSH_MSG_SERVICE_ACCEPT, s_reply[0]);`
+      * `Assert equal int (-1, ssh_transport_service_request(good, 0u, s_reply, &reply_len, sizeof(s_reply)))`
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_INT(-1,`
+      * `TEST_ASSERT_EQUAL_INT(-1,`
+      * `Assert equal int (-1, ssh_transport_service_request(good, sizeof(good), s_reply, &reply_len, 16u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ecdsa_host_key_out_of_range_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_ssh_hostkey_ecdsa_available())`
+      * `Assert true (protocore_ssh_hostkey_ecdsa_available())`
   </details>
 
 </details>

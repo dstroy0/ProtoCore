@@ -1525,7 +1525,8 @@ int ssh_kexdh_parse_init(const uint8_t *payload, size_t len, uint8_t e_be[256])
 
     uint32_t n = ((uint32_t)payload[1] << 24) | ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 8) |
                  (uint32_t)payload[4];
-    if ((size_t)5 + n > len)
+    // The peer gives n. The sum 5 + n can wrap where size_t has 32 bits, and the difference cannot.
+    if (n > len - 5u)
     {
         return -1;
     }
@@ -2796,6 +2797,11 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t 
 //         compressed stream / decompression overflow (the caller must wipe + disconnect).
 static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, size_t payload_len, ssh_msg_handler_t handler)
 {
+    // RFC 4253 sec 6: a payload starts with its message number. With no payload, the next octet is padding.
+    if (payload_len < 1)
+    {
+        return -1;
+    }
 #if PROTOCORE_ENABLE_SSH_ZLIB
     embed_bool comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), i);
     if (comp_ok)
