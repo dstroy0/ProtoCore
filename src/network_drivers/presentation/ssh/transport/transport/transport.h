@@ -114,9 +114,12 @@ typedef struct
     embed_bool ext_info_enabled;     ///< Peer offered its role's RFC 8308 sec 2.2 indicator.
     embed_bool ext_info_sent;        ///< EXT_INFO already went out; RFC 8308 sec 2.4 allows it once.
     embed_bool authed;               ///< True after successful user authentication.
-    uint32_t last_kex_ms;            ///< protocore_millis() when the last KEX completed.
-    uint32_t last_kex_seq_send;      ///< The send sequence number when the last KEX completed.
-    uint32_t last_kex_seq_recv;      ///< The receive sequence number when the last KEX completed.
+    embed_bool rekey_waits;          ///< A re-key is due, and waits for a pause in the inbound data.
+    uint16_t held_len;          ///< Bytes of the messages at PROTOCORE_SSH_OFF_HELD that wait for the end of a KEX.
+    uint32_t last_data_ms;      ///< protocore_millis() when the last inbound channel data came.
+    uint32_t last_kex_ms;       ///< protocore_millis() when the last KEX completed.
+    uint32_t last_kex_seq_send; ///< The send sequence number when the last KEX completed.
+    uint32_t last_kex_seq_recv; ///< The receive sequence number when the last KEX completed.
 } SshSession;
 
 /** @brief Static pool of SSH session state (BSS), one for each SSH connection. */

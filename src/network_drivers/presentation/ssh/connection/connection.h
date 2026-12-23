@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -451,6 +451,7 @@ typedef struct
     void (*const window_change_parse)(const uint8_t *work);
     void (*const forward_begin)(const uint8_t *work);
     void (*const forward_pump)(const uint8_t *work);
+    void (*const resume)(const uint8_t *work);
     void (*const forward_binding)(const uint8_t *work);
     void (*const forward_reset)(const uint8_t *work);
     void (*const rfwd_bridge_open)(const uint8_t *work);
@@ -714,6 +715,15 @@ void protocore_ssh_connection_forward_begin(const uint8_t *work);
  */
 void protocore_ssh_connection_forward_pump(const uint8_t *work);
 /**
+ * @brief Do the work of one SSH connection that waited for the end of a key exchange (RFC 4253 sec 7.1).
+ *
+ * Dispatch the messages that waited in their order, while the wire takes their answers. Then give each channel the
+ * window that a due re-key kept back. The SSH connection poll calls it on each loop.
+ *
+ * @post SshConnectionV.i32: 0, or -1 when one of these messages ends the connection.
+ */
+void protocore_ssh_connection_resume(const uint8_t *work);
+/**
  * @brief RFC 4254 sec 7.2: the sec 7.1 binding that owns @p listener_idx.
  *
  * For a connection on a forwarded listener, the codec sends a "forwarded-tcpip" CHANNEL_OPEN. It carries the connected
@@ -831,6 +841,7 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .window_change_parse = protocore_ssh_connection_window_change_parse,
     .forward_begin = protocore_ssh_connection_forward_begin,
     .forward_pump = protocore_ssh_connection_forward_pump,
+    .resume = protocore_ssh_connection_resume,
     .forward_binding = protocore_ssh_connection_forward_binding,
     .forward_reset = protocore_ssh_connection_forward_reset,
     .rfwd_bridge_open = protocore_ssh_connection_rfwd_bridge_open,
