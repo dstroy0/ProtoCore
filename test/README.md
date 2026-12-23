@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **448 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **449 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -505,6 +505,7 @@ The native test matrix has **448 environments**, one for each feature. [`harness
 | `native_tls13_msg_extensions` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/test_tls13_msg_extensions` | The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg). |
 | `native_tls13_msg_psk` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/test_tls13_msg_psk` | The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
+| `native_tls_fragments` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_fragments` | The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake). |
 | `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
 | `native_tls_pqc` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/handshake/test_tls_hybrid` | The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). |
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
@@ -780,7 +781,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6564 test cases**, in **387** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6577 test cases**, in **388** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27306,7 +27307,7 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_dhcp6 (4 tests)</b></summary>
+<summary><b>test_idemip_net_dhcp6 (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_m_flag_takes_the_address_of_the_ia_na</b></summary>
@@ -27352,6 +27353,48 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
       * `Assert true (host_peer_ipv6_up(NULL))`
       * `Assert equal uint (1u, host_peer_dhcp6_declines())`
       * `Assert not equal (PROTOCORE_NET_ADDR6_PREFERRED, held_state(taken))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9915_s18_2_10_5_a_reply_with_no_server_revokes_the_last_ones</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_net_ntp_server_get(&server))`
+      * `Assert false (protocore_net_dns_server_get(&server))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reply_revokes_no_server_of_the_application</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_dns_server_set(&mine))`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v4(&server))`
+      * `Assert equal memory (mine.bytes, server.bytes, 4u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_revoked_server_gives_way_to_the_one_of_the_dhcpv4_lease</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, DNS4))`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v4(&server))`
+      * `Assert equal memory (DNS4_OCTETS, server.bytes, 4u)`
+      * `Assert true (protocore_net_ntp_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v4(&server))`
+      * `Assert equal memory (NTP4_OCTETS, server.bytes, 4u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9915_s16_a_reply_to_a_multicast_address_is_discarded</b> &mdash; <i>The control: the same Reply to the address of the client gives the server</i></summary>
+
+    * **Objective**: The control: the same Reply to the address of the client gives the server
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert not equal (0u, host_peer_dhcp6_info_requests())`
+      * `Assert false (protocore_net_ntp_server_get(&server))`
+      * `Assert true (protocore_net_ntp_server_get(&server))`
   </details>
 
 </details>
@@ -66300,8 +66343,9 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_length_past_the_message_boundary_is_a_decode_error</b></summary>
+    <summary><b>test_a_length_past_the_message_boundary_is_a_decode_error</b> &mdash; <i>The header is 4 octets, and the body has 41 octets ahead of the length of the extensions</i></summary>
 
+    * **Objective**: The header is 4 octets, and the body has 41 octets ahead of the length of the extensions
     * **Assertions**:
       * `Assert equal int (-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec)))`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, server_alert());`
@@ -66563,10 +66607,10 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
     * **Assertions**:
       * `Assert true (run_edited_flight(edit_none) > 0)`
       * `Assert equal int (-1, client_takes(SEALED, sizeof(SEALED)))`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());`
+      * `TEST_ASSERT_EQUAL_UINT8(20u, client_alert()); // bad_record_mac`
       * `Assert true (run_edited_flight(edit_none) > 0)`
       * `Assert equal int (-1, client_takes(SHORT, sizeof(SHORT)))`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
       * `Assert true (run_edited_flight(edit_none) > 0)`
       * `Assert equal int (-1, client_takes(EMPTY, sizeof(EMPTY)))`
       * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());`
@@ -66694,6 +66738,101 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
       * `Assert equal ptr (CLIENT_ALPN[0], g_cli_conn.alpn)`
       * `Assert true (run_handshake(&cli, &srv))`
       * `Assert null (g_cli_conn.alpn)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_tls_fragments (9 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_a_flight_in_one_record_completes</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_a_flight_in_small_records_completes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, wrote, "the client answered ahead of the end of the flight")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_a_client_hello_in_small_records_draws_the_flight</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, wrote, "the server answered ahead of the end of the hello")`
+      * `Assert greater than int (0, wrote)`
+      * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, g_server_out[5]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_octets_behind_a_key_change_are_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length + 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));`
+      * `Assert greater than int (0, wrote)`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, hello, length + 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+      * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length + 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+      * `Assert false (established(&g_client))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, 60u))`
+      * `Assert equal int (-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));`
+      * `Assert equal int (0, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, 3u))`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_only_the_one_change_cipher_spec_is_dropped</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));`
+      * `Assert equal int (0, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, OTHER, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 2u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+      * `Assert equal int (0, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s2_an_unprotected_message_behind_the_server_hello_is_refused</b> &mdash; <i>The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets</i></summary>
+
+    * **Objective**: The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets
+    * **Assertions**:
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, g_flight, length))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s5_1_an_empty_handshake_record_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, record_give(&g_server, EMPTY, sizeof(EMPTY)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_past_the_room_of_this_end_is_refused_at_its_header</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, LARGE, sizeof(LARGE)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_server));`
+      * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, sizeof(LARGE_CERTIFICATE)))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));`
   </details>
 
 </details>
@@ -67501,12 +67640,14 @@ A full directory of all **6564 test cases**, in **387** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_over_long_fragment_is_not_framed</b></summary>
+    <summary><b>test_a_record_past_the_receive_region_is_a_record_overflow</b></summary>
 
     * **Assertions**:
       * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
       * `Assert true (protocore_tls_conn_begin(0))`
-      * `Assert equal int (0, protocore_tls_handshake(0))`
+      * `Assert equal int (-1, protocore_tls_handshake(0))`
+      * `TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);`
+      * `Assert equal int (-1, protocore_tls_read(0, octets, sizeof(octets)))`
   </details>
 
   <details style="margin-left: 20px;">

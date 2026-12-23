@@ -980,6 +980,8 @@ void protocore_tls_connection_init(const uint8_t *work)
     conn->ap_keys_ready = EMBED_FALSE;
     conn->peer_verified = EMBED_FALSE;
     conn->flight_last = 0u;
+    conn->rx_held = 0u;
+    conn->tx_held = 0u;
     conn->alpn = NULL;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     conn->psk_offered = EMBED_FALSE;
@@ -1598,63 +1600,10 @@ void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsCo
 }
 #endif // PROTOCORE_ENABLE_TLS_CLIENT
 
-// The worker filled RX with one record, and tells the length. A ClientHello is in the clear. Thus this end reads it
-// where it is. Each record after it opens into TX, and TX builds nothing while a received message is in it.
-void protocore_tls_connection_process(const uint8_t *work)
+// One whole handshake message, header and body. Sec 4: a message out of its order is an unexpected_message.
+static void message_take(const uint8_t *work, const uint8_t *msg, size_t len)
 {
-    TlsConn *c = TlsConnectionV.conn;
-    const size_t rx_len = TlsConnectionV.io.rx_len;
-
-    if (c->state == TLS_CONN_FAILED)
-    {
-        TlsConnectionV.i32 = -1;
-        return;
-    }
-    TlsPlaintext pt = {0};
-    TlsRecordV.sealed.rec = c->rx;
-    TlsRecordV.sealed.rec_len = rx_len;
-    TlsRecordV.plain.view = &pt;
-    TlsRecord.plaintext_parse(work);
-    if (TlsRecordV.n == 0)
-    {
-        fail(TLS_ALERT_DECODE_ERROR);
-        return;
-    }
-
-    const uint8_t *msg = pt.fragment;
-    size_t len = pt.frag_len;
-    uint8_t inner_type = pt.content_type;
-    if (inner_type == PROTOCORE_TLS_CT_APPLICATION_DATA && c->hs_keys_ready)
-    {
-        TlsCiphertext info = {0};
-        if (!record_open(work, &c->hs_rx, c->rx, rx_len, c->tx, PROTOCORE_TLS_CONN_MSG_CAP, &info))
-        {
-            fail(TLS_ALERT_DECRYPT_ERROR);
-            return;
-        }
-        msg = c->tx;
-        len = info.pt_len;
-        inner_type = info.content_type;
-    }
-
-    if (inner_type == PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC)
-    {
-        TlsConnectionV.i32 = 0; // middlebox compatibility record, outside the transcript (sec 5)
-        return;
-    }
-    // Sec 6.2: a record that is not a handshake record here is early application data, or an unexpected record type.
-    // Both are unexpected_message. A header whose 24-bit length does not frame the message is a length past the message
-    // boundary. Sec 6 makes that decode_error.
-    if (inner_type != PROTOCORE_TLS_CT_HANDSHAKE)
-    {
-        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
-        return;
-    }
-    if (len < TLS_HS_HDR_LEN || len != TLS_HS_HDR_LEN + hs_body_len(msg))
-    {
-        fail(TLS_ALERT_DECODE_ERROR);
-        return;
-    }
+    const TlsConn *const c = TlsConnectionV.conn;
 #if PROTOCORE_ENABLE_TLS_CLIENT
     if (c->role == TLS_ROLE_CLIENT)
     {
@@ -1684,6 +1633,121 @@ void protocore_tls_connection_process(const uint8_t *work)
     }
     // sec 4: a handshake message received in an unexpected order is unexpected_message.
     fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+}
+
+// Take each whole message of the @p have octets at @p base. The result is the count of the octets of the last message
+// that is not whole yet, which go to @p base. Sec 5.1: a record can hold several messages, and a message can span
+// records. The @p room at @p base bounds a message.
+//
+// Sec 5.1: a message ahead of a change of keys ends its record. The two hellos and the Finished change the keys.
+static size_t messages_take(const uint8_t *work, uint8_t *base, size_t have, size_t room)
+{
+    const TlsConn *const conn = TlsConnectionV.conn;
+    size_t at = 0u;
+    TlsConnectionV.i32 = 0;
+    while (have - at >= TLS_HS_HDR_LEN)
+    {
+        const uint8_t *const msg = base + at;
+        const size_t length = TLS_HS_HDR_LEN + hs_body_len(msg);
+        if (length > room)
+        {
+            fail(TLS_ALERT_INTERNAL_ERROR);
+            return 0u;
+        }
+        if (length > have - at)
+        {
+            break;
+        }
+        const embed_bool keys_change =
+            (embed_bool)(msg[0] == TLS_HS_CLIENT_HELLO || msg[0] == TLS_HS_SERVER_HELLO || msg[0] == TLS_HS_FINISHED);
+        if (keys_change && length != have - at)
+        {
+            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+            return 0u;
+        }
+        message_take(work, msg, length);
+        if (conn->state == TLS_CONN_FAILED)
+        {
+            return 0u;
+        }
+        at += length;
+    }
+    const size_t held = have - at;
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = base, .src = base + at, .bytes = held);
+    return held;
+}
+
+// Sec 5: this end drops an unencrypted change_cipher_spec of the one octet 0x01, which middleboxes want to see. It can
+// come behind the first ClientHello only, and sec 5.1 lets no record come between the records of one message.
+static embed_bool change_cipher_spec_dropped(const TlsConn *conn, const TlsPlaintext *record)
+{
+    const embed_bool hello_seen = (embed_bool)(conn->state != TLS_CONN_START || conn->hrr_sent);
+    return (embed_bool)(hello_seen && conn->rx_held == 0u && conn->tx_held == 0u && record->frag_len == 1u &&
+                        record->fragment[0] == 0x01u);
+}
+
+// The worker put one record in RX, behind the octets that RX holds of a message. Ahead of the handshake keys, the
+// messages are in the clear, and this end reads them in RX. Behind them, each record opens into TX, and TX builds
+// nothing while a received message is in it.
+void protocore_tls_connection_process(const uint8_t *work)
+{
+    TlsConn *const c = TlsConnectionV.conn;
+    if (c->state == TLS_CONN_FAILED)
+    {
+        TlsConnectionV.i32 = -1;
+        return;
+    }
+    uint8_t *const rec = c->rx + c->rx_held;
+    TlsPlaintext pt = {0};
+    TlsRecordV.sealed.rec = rec;
+    TlsRecordV.sealed.rec_len = TlsConnectionV.io.rx_len;
+    TlsRecordV.plain.view = &pt;
+    TlsRecord.plaintext_parse(work);
+    if (TlsRecordV.n == 0u)
+    {
+        fail(TLS_ALERT_DECODE_ERROR);
+        return;
+    }
+    if (pt.content_type == PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC && change_cipher_spec_dropped(c, &pt))
+    {
+        TlsConnectionV.i32 = 0;
+        return;
+    }
+    // Sec 5.1 lets no handshake record be empty. Sec 6.2: early application data, and each other type of record, is an
+    // unexpected_message.
+    if (!c->hs_keys_ready)
+    {
+        if (pt.content_type != PROTOCORE_TLS_CT_HANDSHAKE || pt.frag_len == 0u)
+        {
+            fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+            return;
+        }
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = rec, .src = pt.fragment, .bytes = pt.frag_len);
+        c->rx_held = messages_take(work, c->rx, c->rx_held + pt.frag_len,
+                                   PROTOCORE_TLS_CONN_REC_CAP - PROTOCORE_TLS_PLAINTEXT_HDR_LEN);
+        return;
+    }
+    // Sec 2: the handshake keys protect each message behind the ServerHello. Its outer type is application_data
+    // (sec 5.2).
+    if (pt.content_type != PROTOCORE_TLS_CT_APPLICATION_DATA)
+    {
+        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+        return;
+    }
+    TlsCiphertext info = {0};
+    if (!record_open(work, &c->hs_rx, rec, TlsConnectionV.io.rx_len, c->tx + c->tx_held,
+                     PROTOCORE_TLS_CONN_MSG_CAP - c->tx_held, &info))
+    {
+        fail(TLS_ALERT_BAD_RECORD_MAC); // sec 5.2
+        return;
+    }
+    if (info.content_type != PROTOCORE_TLS_CT_HANDSHAKE || info.pt_len == 0u)
+    {
+        fail(TLS_ALERT_UNEXPECTED_MESSAGE);
+        return;
+    }
+    // The type octet of the inner plaintext opens into TX too. Thus a message has one octet less than TX.
+    c->tx_held = messages_take(work, c->tx, c->tx_held + info.pt_len, PROTOCORE_TLS_CONN_MSG_CAP - 1u);
 }
 
 void protocore_tls_connection_established(const uint8_t *work)

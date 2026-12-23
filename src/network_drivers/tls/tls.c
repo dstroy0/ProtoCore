@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,6 +30,7 @@
 #include "crypto/x509/x509/x509.h"             // X509.parse: the certificate that this end presents
 #endif
 #include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads.
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"         // TLS_ALERT_RECORD_OVERFLOW
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the ring and the raw write.
 #include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
@@ -128,12 +129,14 @@ const char *protocore_tls_alpn(uint8_t slot)
 // The BIO: ciphertext out of the ring of the connection, and back through the raw write
 // ---------------------------------------------------------------------------
 
-// One whole TLS record out of the receive ring into the RX region of the connection. The header
-// carries the fragment length (RFC 8446 sec 5.1). Thus a partial record stays where it is, and the
-// next pump reads it again. The ring keeps its bytes until the whole record is there. Report the
-// total length of the record, or 0 when it is not complete.
+// One whole TLS record out of the receive ring into the RX region of the connection, behind the octets
+// that RX holds of a message. The header carries the fragment length (RFC 8446 sec 5.1). Thus a partial
+// record stays where it is, and the next pump reads it again. The ring keeps its bytes until the whole
+// record is there. Report the total length of the record, or 0 when it is not complete. A record that RX
+// has no room for fails the connection.
 static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
+    const size_t room = PROTOCORE_TLS_CONN_REC_CAP - c->rx_held;
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
     size_t have = ConnPoolV.n;
@@ -151,9 +154,12 @@ static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 
     const size_t frag = ((size_t)hdr[3] << 8) | (size_t)hdr[4];
     const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + frag;
-    if (frag > PROTOCORE_TLS_CONN_REC_CAP - PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
+    if (total > room)
     {
-        return 0; // longer than sec 5.1 allows this build to hold; the caller's alert path ends it
+        // Sec 5.1: a record past the bound of the receiver is a record_overflow.
+        c->state = TLS_CONN_FAILED;
+        c->alert = TLS_ALERT_RECORD_OVERFLOW;
+        return 0;
     }
     if (have < total)
     {
@@ -161,7 +167,7 @@ static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
     }
 
     ConnPoolV.slot = slot;
-    ConnPoolV.io.buf = c->rx;
+    ConnPoolV.io.buf = c->rx + c->rx_held;
     ConnPoolV.io.cap = total;
     ConnPool.read(protocore_conn_pool_span());
     (void)work;
@@ -387,6 +393,10 @@ int protocore_tls_handshake(uint8_t slot)
     for (;;)
     {
         size_t rec = frame_one(work, slot, c);
+        if (c->state == TLS_CONN_FAILED)
+        {
+            return -1;
+        }
         if (rec == 0)
         {
             break; // nothing whole to feed; ask again when more ciphertext lands
@@ -443,6 +453,10 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     }
     TlsConn *c = &TLS_CTX(work)->conn[slot];
     size_t rec = frame_one(work, slot, c);
+    if (c->state == TLS_CONN_FAILED)
+    {
+        return -1;
+    }
     if (rec == 0)
     {
         return 0; // no whole record yet

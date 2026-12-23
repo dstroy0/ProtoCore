@@ -1,0 +1,346 @@
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+//
+// Host tests for the records that carry the TLS 1.3 handshake (RFC 8446 sec 5 and sec 5.1).
+//
+// Sec 5.1 lets a sender put several handshake messages in one record, and one message in several records. The suite
+// runs a client and a server against each other. It opens the flight of the server with the keys of the client, and
+// seals the same octets again in records of another size. The rest of the suite is the rules of the two sections. No
+// record of another type comes inside a message, and a record ends at each change of keys. A receiver drops one form
+// of change_cipher_spec, and refuses each other one.
+
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/tls/record/record.h"
+#include "network_drivers/tls/tls.h"
+#include "network_drivers/tls/tls13_msg/tls13_msg.h"
+
+#include <unity.h>
+
+// RFC 8032 sec 7.1 TEST 1: the seed and the public key of the server.
+static const uint8_t SERVER_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                        0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                        0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+static const uint8_t SERVER_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
+                                       0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
+                                       0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+
+// The ephemeral scalars and the Random. Each end is under test, and no document gives the octets of its records.
+static uint8_t g_client_scalar[32];
+static uint8_t g_server_scalar[32];
+static uint8_t g_random[32];
+
+static TlsConn g_client;
+static TlsConn g_server;
+static TlsConnConfig g_client_config;
+static TlsConnConfig g_server_config;
+static uint8_t g_client_out[2048];
+static uint8_t g_server_out[2048];
+
+static uint8_t g_hello[1024]; // the ClientHello, with no record header
+static size_t g_hello_length;
+static uint8_t g_flight[1024]; // the encrypted messages of the server, one after the other
+static size_t g_flight_length;
+static size_t g_finished_at; // the place of the Finished in the flight
+static TlsRecordKeys g_seal_keys;
+
+static void end_init(TlsConn *end, TlsRole role, const TlsConnConfig *config)
+{
+    TlsConnectionV.conn = end;
+    TlsConnectionV.init_args.role = role;
+    TlsConnectionV.init_args.cfg = config;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+}
+
+static uint8_t alert_of(TlsConn *end)
+{
+    TlsConnectionV.conn = end;
+    TlsConnection.alert(NULL);
+    return TlsConnectionV.u8;
+}
+
+static embed_bool established(TlsConn *end)
+{
+    TlsConnectionV.conn = end;
+    TlsConnection.established(NULL);
+    return TlsConnectionV.ok;
+}
+
+// Give one record to @p end, in the place that the end names for it. The result is that of the driver.
+static int record_give(TlsConn *end, const uint8_t *record, size_t length)
+{
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(PROTOCORE_TLS_CONN_REC_CAP - end->rx_held, length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end->rx + end->rx_held, .src = record, .bytes = length);
+    TlsConnectionV.conn = end;
+    TlsConnectionV.io.rx_len = length;
+    TlsConnectionV.out_args.out = (end == &g_client) ? g_client_out : g_server_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnection.process(NULL);
+    return TlsConnectionV.i32;
+}
+
+// Give @p fragment to @p end in one TLSPlaintext record of type @p type (sec 5.1).
+static int plain_give(TlsConn *end, uint8_t type, const uint8_t *fragment, size_t length)
+{
+    static uint8_t record[1200];
+    TlsRecordV.content_type = type;
+    TlsRecordV.plain.fragment = fragment;
+    TlsRecordV.plain.frag_len = length;
+    TlsRecordV.out_args.out = record;
+    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecord.plaintext_build(NULL);
+    TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
+    return record_give(end, record, TlsRecordV.n);
+}
+
+// Give @p content to the client in one protected record of the server, of the inner type @p type (sec 5.2).
+static int sealed_give(uint8_t type, const uint8_t *content, size_t length)
+{
+    static uint8_t record[1200];
+    TlsRecordV.key.keys = &g_seal_keys;
+    TlsRecordV.content_type = type;
+    TlsRecordV.sealed.pt = content;
+    TlsRecordV.sealed.pt_len = length;
+    TlsRecordV.out_args.out = record;
+    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecord.protect(NULL);
+    TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
+    return record_give(&g_client, record, TlsRecordV.n);
+}
+
+static size_t record_length(const uint8_t *record)
+{
+    return 5u + (((size_t)record[3] << 8) | record[4]);
+}
+
+// Both ends begin, and the client writes its ClientHello.
+static void ends_begin(void)
+{
+    end_init(&g_client, TLS_ROLE_CLIENT, &g_client_config);
+    end_init(&g_server, TLS_ROLE_SERVER, &g_server_config);
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.out_args.out = g_client_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnection.start(NULL);
+    TEST_ASSERT_GREATER_THAN_size_t(5u, TlsConnectionV.n);
+    g_hello_length = TlsConnectionV.n - 5u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_hello, .src = g_client_out + 5, .bytes = g_hello_length);
+}
+
+static void keys_of(TlsRecordKeys *keys)
+{
+    TlsRecordV.key.keys = keys;
+    TlsRecordV.key.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    TlsRecordV.key.secret = g_client.ks.s + TLS13_KS_SERVER_HS;
+    TlsRecord.keys_derive(NULL);
+}
+
+// The client takes the ServerHello. Then the rest of the flight of the server goes to g_flight, with no record.
+static void flight_open(void)
+{
+    ends_begin();
+    const int wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length);
+    TEST_ASSERT_GREATER_THAN_INT(0, wrote);
+    size_t at = record_length(g_server_out);
+    TEST_ASSERT_EQUAL_INT(0, record_give(&g_client, g_server_out, at));
+    static TlsRecordKeys open_keys;
+    keys_of(&open_keys);
+    keys_of(&g_seal_keys);
+    g_flight_length = 0u;
+    while (at < (size_t)wrote)
+    {
+        const size_t length = record_length(g_server_out + at);
+        TlsCiphertext info;
+        TlsRecordV.key.keys = &open_keys;
+        TlsRecordV.sealed.rec = g_server_out + at;
+        TlsRecordV.sealed.rec_len = length;
+        TlsRecordV.sealed.info = &info;
+        TlsRecordV.out_args.out = g_flight + g_flight_length;
+        TlsRecordV.out_args.out_cap = sizeof(g_flight) - g_flight_length;
+        TlsRecord.unprotect(NULL);
+        TEST_ASSERT_TRUE(TlsRecordV.ok);
+        g_finished_at = g_flight_length;
+        g_flight_length += info.pt_len;
+        at += length;
+    }
+    TEST_ASSERT_EQUAL_HEX8(TLS_HS_FINISHED, g_flight[g_finished_at]);
+}
+
+// The client answered with @p wrote octets, and its Finished completes the server.
+static void both_ends_complete(int wrote)
+{
+    TEST_ASSERT_GREATER_THAN_INT(0, wrote);
+    TEST_ASSERT_TRUE(established(&g_client));
+    TEST_ASSERT_TRUE(record_give(&g_server, g_client_out, (size_t)wrote) >= 0);
+    TEST_ASSERT_TRUE(established(&g_server));
+}
+
+void setUp(void)
+{
+    for (size_t k = 0u; k < 32u; k++)
+    {
+        // Explicit casts narrow the index, which stays below 32
+        g_client_scalar[k] = (uint8_t)(0x11u + k);
+        g_server_scalar[k] = (uint8_t)(0x71u + k);
+        g_random[k] = (uint8_t)(0xA0u + k);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0, .bytes = sizeof(g_client_config));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_server_config, .val = 0, .bytes = sizeof(g_server_config));
+    g_client_config.ephemeral_priv = g_client_scalar;
+    g_client_config.random = g_random;
+    g_client_config.peer_pub = SERVER_PUB;
+    g_client_config.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    g_server_config.ephemeral_priv = g_server_scalar;
+    g_server_config.random = g_random;
+    g_server_config.ed25519_seed = SERVER_SEED;
+    g_server_config.ed25519_pub = SERVER_PUB;
+    g_server_config.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+}
+
+void tearDown(void)
+{
+}
+
+// Sec 5.1: "Handshake messages MAY be coalesced into a single TLSInnerPlaintext record".
+void test_rfc8446_s5_1_a_flight_in_one_record_completes(void)
+{
+    flight_open();
+    both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
+}
+
+// Sec 5.1: a message can be "fragmented across several records". Each size puts the ends of the records in other places
+// of the messages, and a record of one octet cuts each header.
+void test_rfc8446_s5_1_a_flight_in_small_records_completes(void)
+{
+    static const size_t SIZES[4] = {1u, 3u, 50u, 133u};
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        flight_open();
+        int wrote = 0;
+        for (size_t at = 0u; at < g_flight_length; at += SIZES[k])
+        {
+            const size_t rest = g_flight_length - at;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, wrote, "the client answered ahead of the end of the flight");
+            wrote = sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight + at, rest < SIZES[k] ? rest : SIZES[k]);
+        }
+        both_ends_complete(wrote);
+    }
+}
+
+// Sec 5.1: the ClientHello in small TLSPlaintext records.
+void test_rfc8446_s5_1_a_client_hello_in_small_records_draws_the_flight(void)
+{
+    static const size_t SIZES[3] = {1u, 7u, 100u};
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        ends_begin();
+        int wrote = 0;
+        for (size_t at = 0u; at < g_hello_length; at += SIZES[k])
+        {
+            const size_t rest = g_hello_length - at;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, wrote, "the server answered ahead of the end of the hello");
+            wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello + at, rest < SIZES[k] ? rest : SIZES[k]);
+        }
+        TEST_ASSERT_GREATER_THAN_INT(0, wrote);
+        TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, g_server_out[5]);
+    }
+}
+
+// Sec 5.1: "Handshake messages MUST NOT span key changes", and an implementation that sees one across a key change ends
+// the connection with an unexpected_message. The hello and the Finished each change the keys.
+void test_rfc8446_s5_1_octets_behind_a_key_change_are_refused(void)
+{
+    ends_begin();
+    g_hello[g_hello_length] = TLS_HS_FINISHED;
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length + 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
+
+    ends_begin();
+    const int wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length);
+    TEST_ASSERT_GREATER_THAN_INT(0, wrote);
+    const size_t length = record_length(g_server_out) - 5u;
+    g_server_out[5u + length] = TLS_HS_ENCRYPTED_EXTENSIONS;
+    static uint8_t hello[512];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hello, .src = g_server_out + 5, .bytes = length + 1u);
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, hello, length + 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+
+    flight_open();
+    g_flight[g_flight_length] = 4u; // the type of a NewSessionTicket
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length + 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+    TEST_ASSERT_FALSE(established(&g_client));
+}
+
+// Sec 5.1: "there MUST NOT be any other records between them", for the records of one message. Also the harmless
+// change_cipher_spec of sec 5 is one of the others.
+void test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused(void)
+{
+    static const uint8_t CHANGE[1] = {0x01u};
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, 60u));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
+
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(0, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, 3u));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+}
+
+// Sec 5: a receiver drops an unencrypted change_cipher_spec of the one octet 0x01 "at any time after the first
+// ClientHello message has been sent or received and before the peer's Finished message has been received". Each other
+// one, and a protected one, is an unexpected_message.
+void test_rfc8446_s5_only_the_one_change_cipher_spec_is_dropped(void)
+{
+    static const uint8_t CHANGE[2] = {0x01u, 0x01u};
+    static const uint8_t OTHER[1] = {0x02u};
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, OTHER, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 2u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+}
+
+// Sec 2 and sec 5.2: the handshake keys protect each message behind the ServerHello. The client refuses one in a
+// TLSPlaintext record.
+void test_rfc8446_s2_an_unprotected_message_behind_the_server_hello_is_refused(void)
+{
+    flight_open();
+    // The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets
+    const size_t length = 4u + g_flight[3];
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, g_flight, length));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+}
+
+// Sec 5.1: "Implementations MUST NOT send zero-length fragments of Handshake types".
+void test_rfc8446_s5_1_an_empty_handshake_record_is_refused(void)
+{
+    static const uint8_t EMPTY[5] = {PROTOCORE_TLS_CT_HANDSHAKE, 0x03, 0x03, 0x00, 0x00};
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(-1, record_give(&g_server, EMPTY, sizeof(EMPTY)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
+}
+
+// A message that this end has no room for ends the connection at its header, and the end does not wait for the rest.
+void test_a_message_past_the_room_of_this_end_is_refused_at_its_header(void)
+{
+    static const uint8_t LARGE[4] = {TLS_HS_CLIENT_HELLO, 0x00, 0xFF, 0xFF};
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, LARGE, sizeof(LARGE)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_server));
+
+    static const uint8_t LARGE_CERTIFICATE[4] = {TLS_HS_CERTIFICATE, 0x00, 0xFF, 0xFF};
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, sizeof(LARGE_CERTIFICATE)));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));
+}

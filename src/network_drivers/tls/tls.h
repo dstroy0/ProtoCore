@@ -160,6 +160,9 @@ typedef struct
     embed_bool resumption_master_ready; ///< the resumption_master_secret is in the terms (sec 7.1)
 #endif
 
+    size_t rx_held; ///< the octets of an unprotected message that is not whole, at the start of rx
+    size_t tx_held; ///< the octets of a protected message that is not whole, open at the start of tx
+
     uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send, or a received record opened into it
     uint8_t *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled
     uint8_t
@@ -185,7 +188,7 @@ typedef struct
 /** @brief The bytes one call moves: a received record in, application data out. */
 typedef struct
 {
-    size_t rx_len;       ///< how much of TlsConn::rx the worker filled
+    size_t rx_len;       ///< the length of the record that the worker put at TlsConn::rx + TlsConn::rx_held
     const uint8_t *data; ///< application bytes a seal takes
     size_t len;          ///< The count.
     const uint8_t *rec;  ///< the received application record an open takes
@@ -232,8 +235,9 @@ typedef struct
  * @var TlsConnNs::start
  *                              client only: write the ClientHello; bytes written, or 0
  * @var TlsConnNs::process
- *                              the worker filled @ref TlsConn::rx with one record of @c io.rx_len
- *                              bytes. Consume it, and write the bytes that it owes into @c out_args.out
+ *                              the worker put one record of @c io.rx_len bytes at @ref TlsConn::rx +
+ *                              @ref TlsConn::rx_held. Consume it, and write the bytes that this end owes
+ *                              into @c out_args.out. A record can hold several messages, or a part of one
  * @var TlsConnNs::established
  *                              whether the handshake completed
  * @var TlsConnNs::alert
