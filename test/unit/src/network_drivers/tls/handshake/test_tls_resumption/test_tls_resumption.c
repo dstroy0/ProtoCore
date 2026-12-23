@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for TLS 1.3 session resumption in the stream handshake driver (network_drivers/tls/tls.h).
@@ -545,4 +545,346 @@ void test_a_client_that_keeps_no_ticket_reads_it_and_goes_on(void)
     TEST_ASSERT_GREATER_THAN(0u, ticket_length);
     TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
     application_data_check();
+}
+
+// RFC 8446 sec 6.2 AlertDescription code points.
+#define ALERT_UNEXPECTED_MESSAGE 10u
+#define ALERT_ILLEGAL_PARAMETER 47u
+#define ALERT_DECODE_ERROR 50u
+
+// Extension code points (RFC 8446 sec 4.2).
+#define EXTENSION_PRE_SHARED_KEY 0x0029u
+#define EXTENSION_PSK_MODES 0x002Du
+
+// A TLS record puts 5 octets before the handshake message.
+#define RECORD_HEAD 5u
+
+static size_t uint16_at(const uint8_t *octets)
+{
+    return ((size_t)octets[0] << 8u) | (size_t)octets[1];
+}
+
+// The place of the first extension in the hello record @p record. A ClientHello has a list of suites and a list of
+// compression methods, and a ServerHello has one of each (RFC 8446 sec 4.1.2 and sec 4.1.3).
+static size_t extensions_at(const uint8_t *record, embed_bool from_client)
+{
+    // The header, legacy_version and the random, then legacy_session_id<0..32>
+    size_t at = RECORD_HEAD + 4u + 2u + 32u;
+    at += 1u + record[at];
+    if (!from_client)
+    {
+        return at + 3u + 2u;
+    }
+    at += 2u + uint16_at(record + at);
+    at += 1u + record[at];
+    return at + 2u;
+}
+
+// The place of the body of extension @p type in the hello record @p record.
+static size_t extension_at(const uint8_t *record, embed_bool from_client, size_t type)
+{
+    size_t at = extensions_at(record, from_client);
+    const size_t end = record_length(record, sizeof(g_client_out));
+    while (at + 4u <= end && uint16_at(record + at) != type)
+    {
+        at += 4u + uint16_at(record + at + 2u);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(at + 4u <= end, "the hello has no such extension");
+    return at + 4u;
+}
+
+// Get a ticket, start both ends again, and write the ClientHello that offers it. The result is its length.
+static size_t offer_the_ticket(void)
+{
+    first_ticket_get();
+    g_client_config.resume_ticket = &g_ticket;
+    ends_init();
+    const size_t hello_length = client_hello_write();
+    TEST_ASSERT_TRUE(g_client_conn.psk_offered);
+    return hello_length;
+}
+
+static int server_reads_hello(size_t hello_length)
+{
+    return records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out));
+}
+
+// RFC 8446 sec 4.2.11 and sec 4.6.1: a client offers no ticket with no octets, none of another suite, and none past its
+// lifetime.
+void test_a_client_offers_only_a_ticket_that_it_can_use(void)
+{
+    first_ticket_get();
+    const TlsTicket whole = g_ticket;
+    g_client_config.resume_ticket = &g_ticket;
+    g_ticket.ticket_length = 0u;
+    ends_init();
+    (void)client_hello_write();
+    TEST_ASSERT_FALSE(g_client_conn.psk_offered);
+    g_ticket = whole;
+    g_ticket.cipher = TLS_CIPHER_AES_256_GCM_SHA384;
+    ends_init();
+    (void)client_hello_write();
+    TEST_ASSERT_FALSE(g_client_conn.psk_offered);
+    g_ticket = whole;
+    g_client_config.now_seconds = ISSUE_SECONDS + g_ticket.lifetime_seconds + 1u;
+    ends_init();
+    (void)client_hello_write();
+    TEST_ASSERT_FALSE(g_client_conn.psk_offered);
+    g_client_config.now_seconds = ISSUE_SECONDS + g_ticket.lifetime_seconds;
+    ends_init();
+    (void)client_hello_write();
+    TEST_ASSERT_TRUE(g_client_conn.psk_offered);
+}
+
+// A ticket that cannot be one of this server gives a full handshake. The ticket is too short or too long, or another
+// suite issued it.
+void test_a_ticket_of_another_form_gives_a_full_handshake(void)
+{
+    static const size_t LENGTHS[2] = {40u, 100u};
+    first_ticket_get();
+    const TlsTicket whole = g_ticket;
+    g_client_config.resume_ticket = &g_ticket;
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        g_ticket = whole;
+        g_ticket.ticket_length = LENGTHS[k];
+        ends_init();
+        (void)handshake_run(client_hello_write());
+        TEST_ASSERT_TRUE(g_client_conn.psk_offered);
+        TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+    }
+    g_ticket = whole;
+    g_ticket.cipher = TLS_CIPHER_AES_256_GCM_SHA384;
+    g_client_config.cipher = TLS_CIPHER_AES_256_GCM_SHA384;
+    g_server_config.cipher = TLS_CIPHER_AES_256_GCM_SHA384;
+    ends_init();
+    (void)handshake_run(client_hello_write());
+    TEST_ASSERT_TRUE(g_client_conn.psk_offered);
+    TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+}
+
+// RFC 8446 sec 4.2.9: a server that takes only psk_dhe_ke does not select a PSK of a client that lists only psk_ke.
+void test_a_client_with_no_dhe_mode_gets_a_full_handshake(void)
+{
+    const size_t hello_length = offer_the_ticket();
+    g_client_out[extension_at(g_client_out, EMBED_TRUE, EXTENSION_PSK_MODES) + 1u] = 0u;
+    TEST_ASSERT_GREATER_THAN(0, server_reads_hello(hello_length));
+    TEST_ASSERT_FALSE(g_server_conn.psk_resumed);
+}
+
+// The malformed forms of a pre_shared_key (RFC 8446 sec 4.2.11). Each one changes the body of the extension, which
+// holds identities<7..2^16-1>, and then binders<33..2^16-1>.
+typedef void (*PskEdit)(uint8_t *body, size_t identity_length);
+
+static void psk_identities_past_the_end(uint8_t *body, size_t identity_length)
+{
+    (void)identity_length;
+    body[0] = 0xFFu;
+}
+
+static void psk_empty_identity(uint8_t *body, size_t identity_length)
+{
+    (void)identity_length;
+    body[2] = 0u;
+    body[3] = 0u;
+}
+
+static void psk_identity_past_the_end(uint8_t *body, size_t identity_length)
+{
+    (void)identity_length;
+    body[2] = 0xFFu;
+}
+
+static void psk_identity_past_its_list(uint8_t *body, size_t identity_length)
+{
+    (void)identity_length;
+    body[3]++;
+}
+
+static void psk_binders_past_the_end(uint8_t *body, size_t identity_length)
+{
+    body[2u + 2u + identity_length + 4u + 1u]++;
+}
+
+static void psk_short_binder(uint8_t *body, size_t identity_length)
+{
+    body[2u + 2u + identity_length + 4u + 2u] = 31u;
+}
+
+static void psk_binder_past_the_end(uint8_t *body, size_t identity_length)
+{
+    body[2u + 2u + identity_length + 4u + 2u] = 33u;
+}
+
+// Two identities with one binder. The last 7 octets of the first identity become a second one of 1 octet.
+static void psk_second_identity(uint8_t *body, size_t identity_length)
+{
+    // Explicit cast narrows the length, which one octet holds
+    body[3] = (uint8_t)(identity_length - 7u);
+    body[4u + identity_length - 7u + 4u] = 0u;
+    body[4u + identity_length - 7u + 5u] = 1u;
+}
+
+void test_rfc8446_s4_2_11_a_malformed_offer_is_a_decode_error(void)
+{
+    static const PskEdit EDITS[] = {psk_identities_past_the_end, psk_empty_identity,       psk_identity_past_the_end,
+                                    psk_identity_past_its_list,  psk_binders_past_the_end, psk_short_binder,
+                                    psk_binder_past_the_end,     psk_second_identity};
+    for (size_t k = 0u; k < sizeof(EDITS) / sizeof(EDITS[0]); k++)
+    {
+        const size_t hello_length = offer_the_ticket();
+        EDITS[k](g_client_out + extension_at(g_client_out, EMBED_TRUE, EXTENSION_PRE_SHARED_KEY),
+                 g_ticket.ticket_length);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, server_reads_hello(hello_length), "the server took a malformed offer");
+        TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, alert_of(&g_server_conn));
+    }
+}
+
+// RFC 8446 sec 4.2.11: the pre_shared_key extension MUST be the last one of the ClientHello.
+void test_rfc8446_s4_2_11_an_offer_that_is_not_last_is_refused(void)
+{
+    const size_t hello_length = offer_the_ticket();
+    const size_t first = extensions_at(g_client_out, EMBED_TRUE);
+    g_client_out[first] = 0u;
+    g_client_out[first + 1u] = EXTENSION_PRE_SHARED_KEY;
+    TEST_ASSERT_EQUAL_INT(-1, server_reads_hello(hello_length));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, alert_of(&g_server_conn));
+}
+
+// RFC 8446 sec 4.2.11: a client checks that the server selected an identity from its offer. A client that made no offer
+// takes no selection.
+void test_rfc8446_s4_2_11_a_selection_outside_the_offer_is_refused(void)
+{
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        const int flight = server_reads_hello(offer_the_ticket());
+        TEST_ASSERT_GREATER_THAN(0, flight);
+        const size_t selected = extension_at(g_server_out, EMBED_FALSE, EXTENSION_PRE_SHARED_KEY);
+        if (k == 0u)
+        {
+            g_server_out[selected + 1u] = 1u;
+        }
+        else
+        {
+            g_client_conn.psk_offered = EMBED_FALSE;
+        }
+        TEST_ASSERT_EQUAL_INT(
+            -1, records_feed(&g_client_conn, g_server_out, (size_t)flight, g_client_out, sizeof(g_client_out)));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, alert_of(&g_client_conn));
+    }
+}
+
+// RFC 8446 sec 2.2: a flight from a PSK has no Certificate and no CertificateVerify. The client refuses each one. The
+// server here runs a full handshake, and the client reads its records as those of a resumption from record @p from on.
+static void resumed_client_reads_full_flight(size_t from)
+{
+    ends_init();
+    const int flight = server_reads_hello(client_hello_write());
+    TEST_ASSERT_GREATER_THAN(0, flight);
+    size_t at = 0u;
+    int result = 0;
+    for (size_t record = 0u; result >= 0 && at < (size_t)flight; record++)
+    {
+        if (record == from)
+        {
+            g_client_conn.psk_resumed = EMBED_TRUE;
+        }
+        const size_t length = record_length(g_server_out + at, (size_t)flight - at);
+        result = records_feed(&g_client_conn, g_server_out + at, length, g_client_out, sizeof(g_client_out));
+        at += length;
+    }
+    TEST_ASSERT_EQUAL_INT(-1, result);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client_conn));
+}
+
+void test_rfc8446_s2_2_a_resumed_flight_has_no_certificate(void)
+{
+    // The records are the ServerHello, the EncryptedExtensions, the Certificate and the CertificateVerify
+    resumed_client_reads_full_flight(2u);
+    resumed_client_reads_full_flight(3u);
+}
+
+// A server with a ticket key and no fresh octets for a ticket completes the handshake, and sends no ticket.
+void test_a_server_with_no_fresh_octets_sends_no_ticket(void)
+{
+    g_server_config.ticket_random = NULL;
+    ends_init();
+    TEST_ASSERT_EQUAL_size_t(0u, handshake_run(client_hello_write()));
+    application_data_check();
+}
+
+// Seal @p length octets at @p message as a handshake record of the server, and open it at the client.
+static embed_bool client_reads_message(const uint8_t *message, size_t length)
+{
+    static uint8_t record[512];
+    static uint8_t plain[512];
+    TlsRecordV.key.keys = &g_server_conn.ap_tx;
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+    TlsRecordV.sealed.pt = message;
+    TlsRecordV.sealed.pt_len = length;
+    TlsRecordV.out_args.out = record;
+    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecord.protect(NULL);
+    const size_t sealed = TlsRecordV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, sealed);
+    size_t plain_length = 99u;
+    TlsConnectionV.conn = &g_client_conn;
+    TlsConnectionV.io.rec = record;
+    TlsConnectionV.io.rec_len = sealed;
+    TlsConnectionV.out_args.out = plain;
+    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_len = &plain_length;
+    TlsConnection.open_app(NULL);
+    TEST_ASSERT_EQUAL_size_t(0u, plain_length);
+    return TlsConnectionV.ok;
+}
+
+// A NewSessionTicket (RFC 8446 sec 4.6.1) of lifetime @p lifetime with a ticket of @p ticket_length zero octets, in
+// @p message. The result is its length.
+static size_t new_ticket_write(uint8_t *message, uint32_t lifetime, size_t ticket_length)
+{
+    // The lifetime, the age_add, a nonce of 1 octet, the ticket and an empty list of extensions
+    const size_t body = 4u + 4u + 2u + 2u + ticket_length + 2u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = message, .val = 0, .bytes = 4u + body);
+    message[0] = PROTOCORE_TLS_HS_NEW_TICKET;
+    // Explicit casts keep each octet of a value that its field holds
+    message[2] = (uint8_t)(body >> 8u);
+    message[3] = (uint8_t)body;
+    message[4] = (uint8_t)(lifetime >> 24u);
+    message[5] = (uint8_t)(lifetime >> 16u);
+    message[6] = (uint8_t)(lifetime >> 8u);
+    message[7] = (uint8_t)lifetime;
+    message[12] = 1u;
+    message[14] = (uint8_t)(ticket_length >> 8u);
+    message[15] = (uint8_t)ticket_length;
+    return 4u + body;
+}
+
+// RFC 8446 sec 4.6.1: a lifetime of 0 tells the client to drop the ticket at once, and no lifetime is more than 7 days.
+// The client drops a ticket that its store cannot hold. A ticket of no octets does not parse.
+void test_rfc8446_s4_6_1_the_client_keeps_only_a_good_ticket(void)
+{
+    static uint8_t message[PROTOCORE_TLS_TICKET_MAX + 64u];
+    first_ticket_get();
+    const TlsTicket kept = g_ticket;
+    TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 0u, 32u)));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 60u, PROTOCORE_TLS_TICKET_MAX + 1u)));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_FALSE(client_reads_message(message, new_ticket_write(message, 60u, 0u)));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 0xFFFFFFFFu, 32u)));
+    TEST_ASSERT_EQUAL_UINT32(604800u, g_ticket.lifetime_seconds);
+    TEST_ASSERT_EQUAL_size_t(32u, g_ticket.ticket_length);
+}
+
+// A store that the program names after the handshake gets no ticket, because the client kept no secret for its PSK.
+void test_a_store_after_the_handshake_gets_no_ticket(void)
+{
+    ends_init();
+    const size_t ticket_length = handshake_run(client_hello_write());
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_ticket, .val = 0, .bytes = sizeof(g_ticket));
+    g_client_config.ticket_store = &g_ticket;
+    TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
+    TEST_ASSERT_EQUAL_size_t(0u, g_ticket.ticket_length);
 }

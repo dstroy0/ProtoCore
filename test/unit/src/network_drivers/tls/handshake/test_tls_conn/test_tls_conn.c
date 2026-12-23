@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 stream handshake driver (network_drivers/tls/tls.h).
@@ -1394,6 +1394,8 @@ typedef size_t (*FlightEdit)(uint8_t *msg, size_t len);
 
 static uint8_t g_edit_type; // the handshake type of the message that the edit changes
 
+static size_t g_client_room = sizeof(g_cli_out); // the room that the client gets for its answer
+
 // Run a handshake, and pass the flight of the server through @p edit on its way to the client. The result is the
 // result of the client on the last record that it took: -1 when it refused one.
 static int run_edited_flight(FlightEdit edit)
@@ -1470,11 +1472,20 @@ static int run_edited_flight(FlightEdit edit)
             rec_n = TlsRecordV.n;
             TEST_ASSERT_NOT_EQUAL(0u, rec_n);
         }
+        else if (rec[5] == g_edit_type)
+        {
+            // The ServerHello goes in the clear, behind the 5 octets of its record header
+            const size_t hello_len = edit(rec + 5u, rn - 5u);
+            // Explicit casts keep each octet of the 16-bit length of the record
+            rec[3] = (uint8_t)(hello_len >> 8);
+            rec[4] = (uint8_t)hello_len;
+            rec_n = hello_len + 5u;
+        }
         TlsConnectionV.conn = &g_cli_conn;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cli_conn.rx, .src = rec, .bytes = rec_n);
         TlsConnectionV.io.rx_len = rec_n;
         TlsConnectionV.out_args.out = g_cli_out;
-        TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+        TlsConnectionV.out_args.out_cap = g_client_room;
         TlsConnection.process(NULL);
         result = TlsConnectionV.i32;
     }
@@ -1661,4 +1672,335 @@ void test_a_certificate_past_the_message_is_an_internal_error(void)
         build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
     TEST_ASSERT_EQUAL_INT(-1, answer_hello(ch, ch_len, sizeof(g_srv_out)));
     TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());
+}
+
+// The octets of a ServerHello with an empty session id (sec 4.1.3): the suite, and the first extension.
+#define HELLO_RANDOM_AT 6u
+#define HELLO_SUITE_AT 39u
+#define HELLO_EXTENSIONS_AT 44u
+
+// The place of the body of extension @p type in the ServerHello @p msg of @p len octets.
+static size_t hello_extension(const uint8_t *msg, size_t len, uint16_t type)
+{
+    size_t at = HELLO_EXTENSIONS_AT;
+    while (at + 4u <= len && be16(msg + at) != type)
+    {
+        at += 4u + be16(msg + at + 2u);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(at + 4u <= len, "the ServerHello has no such extension");
+    return at + 4u;
+}
+
+static size_t hello_cut(uint8_t *msg, size_t len)
+{
+    msg[HELLO_EXTENSIONS_AT - 1u] ^= 0xFFu;
+    return len;
+}
+
+// A HelloRetryRequest with no key_share of its own.
+static size_t hello_retry(uint8_t *msg, size_t len)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + HELLO_RANDOM_AT, .src = HRR_RANDOM, .bytes = sizeof(HRR_RANDOM));
+    msg[hello_extension(msg, len, 0x0033u) - 4u] = 0xFAu;
+    return len;
+}
+
+static size_t hello_version(uint8_t *msg, size_t len)
+{
+    msg[hello_extension(msg, len, 0x002Bu) + 1u] = 0x03u;
+    return len;
+}
+
+static size_t hello_suite(uint8_t *msg, size_t len)
+{
+    msg[HELLO_SUITE_AT + 1u] = 0x02u;
+    return len;
+}
+
+static size_t hello_no_share(uint8_t *msg, size_t len)
+{
+    msg[hello_extension(msg, len, 0x0033u) - 4u] = 0xFAu;
+    return len;
+}
+
+static size_t hello_group(uint8_t *msg, size_t len)
+{
+    msg[hello_extension(msg, len, 0x0033u) + 1u] = 0x17u;
+    return len;
+}
+
+// A share of 31 octets. Each length above the share goes down by one.
+static size_t hello_short_share(uint8_t *msg, size_t len)
+{
+    const size_t at = hello_extension(msg, len, 0x0033u);
+    msg[3]--;
+    msg[HELLO_EXTENSIONS_AT - 1u]--;
+    msg[at - 1u]--;
+    msg[at + 3u]--;
+    const size_t end = at + 4u + 32u;
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = msg + end - 1u, .src = msg + end, .bytes = len - end);
+    return len - 1u;
+}
+
+// A share of zeros, which is a point of small order (RFC 7748 sec 6.1).
+static size_t hello_zero_share(uint8_t *msg, size_t len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg + hello_extension(msg, len, 0x0033u) + 4u, .val = 0, .bytes = 32u);
+    return len;
+}
+
+// RFC 8446 sec 4.1.3 and sec 4.1.4: the client refuses a ServerHello with a parameter that it did not offer. It has one
+// group, and thus a HelloRetryRequest ends the handshake. Each refusal comes before the client takes a key.
+void test_rfc8446_s4_1_3_a_bad_server_hello_is_refused(void)
+{
+    static const struct
+    {
+        FlightEdit edit;
+        uint8_t alert;
+    } HELLOS[] = {{hello_cut, ALERT_DECODE_ERROR},
+                  {hello_retry, ALERT_HANDSHAKE_FAILURE},
+                  {hello_version, ALERT_ILLEGAL_PARAMETER},
+                  {hello_suite, ALERT_ILLEGAL_PARAMETER},
+                  {hello_no_share, ALERT_ILLEGAL_PARAMETER},
+                  {hello_group, ALERT_ILLEGAL_PARAMETER},
+                  {hello_short_share, ALERT_ILLEGAL_PARAMETER},
+                  {hello_zero_share, ALERT_ILLEGAL_PARAMETER},
+                  {edit_type, ALERT_UNEXPECTED_MESSAGE}};
+    g_edit_type = TLS_HS_SERVER_HELLO;
+    for (size_t k = 0u; k < sizeof(HELLOS) / sizeof(HELLOS[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, run_edited_flight(HELLOS[k].edit), "the client took the ServerHello");
+        TEST_ASSERT_EQUAL_UINT8(HELLOS[k].alert, client_alert());
+        TEST_ASSERT_FALSE(g_cli_conn.hs_keys_ready);
+    }
+}
+
+// Certificate (sec 4.4.2): an empty context, certificate_list<0..2^24-1>, then cert_data<1..2^24-1>. A list that runs
+// past the message, and a key that is not an Ed25519 SubjectPublicKeyInfo (RFC 7250).
+static size_t edit_cert_cut(uint8_t *msg, size_t len)
+{
+    msg[5] = 0xFFu;
+    return len;
+}
+
+static size_t edit_cert_key(uint8_t *msg, size_t len)
+{
+    msg[11] ^= 0x01u;
+    return len;
+}
+
+void test_rfc8446_s4_4_2_a_bad_certificate_is_refused(void)
+{
+    g_edit_type = TLS_HS_CERTIFICATE;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cert_cut));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_cert_key));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+}
+
+// The client ends the handshake where the certificate of the server or its own anchor does not parse. A configuration
+// with no name takes a certificate for each name.
+void test_a_certificate_that_does_not_parse_is_refused(void)
+{
+    static const uint8_t NO_CERTIFICATE[4] = {0x30u, 0x02u, 0x05u, 0x00u};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    srv.cert_der = NO_CERTIFICATE;
+    srv.cert_len = sizeof(NO_CERTIFICATE);
+    TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.ca_der = NO_CERTIFICATE;
+    cli.ca_len = sizeof(NO_CERTIFICATE);
+    TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+
+    x509_configs(&cli, &srv, NULL);
+    TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
+}
+
+// Give the client one record of @p len octets at @p rec, and return its result.
+static int client_takes(const uint8_t *rec, size_t len)
+{
+    TlsConnectionV.conn = &g_cli_conn;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_cli_conn.rx, .src = rec, .bytes = len);
+    TlsConnectionV.io.rx_len = len;
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_cli_out);
+    TlsConnection.process(NULL);
+    return TlsConnectionV.i32;
+}
+
+// RFC 8446 sec 5.2 and sec 4: a record that does not open is bad_record_mac or decrypt_error, and this end sends
+// decrypt_error. A message with no whole header is a decode_error. A handshake message to a client that completed is an
+// unexpected_message.
+void test_a_client_that_completed_refuses_each_bad_record(void)
+{
+    static const uint8_t SEALED[25] = {PROTOCORE_TLS_CT_APPLICATION_DATA, 3u, 3u, 0u, 20u};
+    static const uint8_t SHORT[8] = {PROTOCORE_TLS_CT_HANDSHAKE, 3u, 3u, 0u, 3u, TLS_HS_FINISHED, 0u, 0u};
+    static const uint8_t EMPTY[9] = {PROTOCORE_TLS_CT_HANDSHAKE, 3u, 3u, 0u, 4u, TLS_HS_FINISHED, 0u, 0u, 0u};
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TEST_ASSERT_EQUAL_INT(-1, client_takes(SEALED, sizeof(SEALED)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TEST_ASSERT_EQUAL_INT(-1, client_takes(SHORT, sizeof(SHORT)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TEST_ASSERT_EQUAL_INT(-1, client_takes(EMPTY, sizeof(EMPTY)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+}
+
+// RFC 8446 sec 6.2: a client that has no room for its Finished ends with internal_error.
+void test_a_client_finished_past_the_output_is_an_internal_error(void)
+{
+    g_edit_type = TLS_HS_FINISHED;
+    g_client_room = 8u;
+    const int result = run_edited_flight(edit_none);
+    g_client_room = sizeof(g_cli_out);
+    TEST_ASSERT_EQUAL_INT(-1, result);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+}
+
+// Pass the Finished of the client through @p edit on its way to the server, and return the result of the server.
+static int server_takes_finished(FlightEdit edit)
+{
+    static TlsRecordKeys open_keys;
+    static TlsRecordKeys seal_keys;
+    g_edit_type = TLS_HS_FINISHED;
+    const int finished = run_edited_flight(edit_none);
+    TEST_ASSERT_TRUE(finished > 0);
+    cli_keys(&open_keys, g_cli_conn.ks.s + TLS13_KS_CLIENT_HS);
+    cli_keys(&seal_keys, g_cli_conn.ks.s + TLS13_KS_CLIENT_HS);
+    uint8_t plain[256];
+    TlsCiphertext info;
+    TlsRecordV.key.keys = &open_keys;
+    TlsRecordV.sealed.rec = g_cli_out;
+    TlsRecordV.sealed.rec_len = (size_t)finished;
+    TlsRecordV.sealed.info = &info;
+    TlsRecordV.out_args.out = plain;
+    TlsRecordV.out_args.out_cap = sizeof(plain);
+    TlsRecord.unprotect(NULL);
+    TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the middle could not open the Finished of the client");
+    const size_t plain_len = edit(plain, info.pt_len);
+    uint8_t rec[256];
+    TlsRecordV.key.keys = &seal_keys;
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+    TlsRecordV.sealed.pt = plain;
+    TlsRecordV.sealed.pt_len = plain_len;
+    TlsRecordV.out_args.out = rec;
+    TlsRecordV.out_args.out_cap = sizeof(rec);
+    TlsRecord.protect(NULL);
+    TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
+    return feed(rec, TlsRecordV.n);
+}
+
+// RFC 8446 sec 4.4.4: the server takes only a Finished of Hash.length octets from the client.
+void test_rfc8446_s4_4_4_the_server_refuses_a_malformed_finished(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, server_takes_finished(edit_none));
+    TEST_ASSERT_TRUE(server_established());
+    TEST_ASSERT_EQUAL_INT(-1, server_takes_finished(edit_fin_short));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, server_alert());
+    TEST_ASSERT_EQUAL_INT(-1, server_takes_finished(edit_type));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, server_alert());
+}
+
+// RFC 8446 sec 7.4.2 and RFC 7748 sec 6.1: a client share of small order gives an all-zero secret, and the server ends
+// with illegal_parameter. The share is the last extension of the hello.
+void test_a_small_order_client_share_is_an_illegal_parameter(void)
+{
+    uint8_t ch[512];
+    const size_t ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ch + ch_len - 32u, .val = 0, .bytes = 32u);
+    TEST_ASSERT_EQUAL_INT(-1, answer_hello(ch, ch_len, sizeof(g_srv_out)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, server_alert());
+}
+
+// Start the client with @p room octets of output, and return the length of its ClientHello.
+static size_t client_starts(size_t room)
+{
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_cli_cfg;
+    TlsConnection.init(NULL);
+    TlsConnectionV.out_args.out = g_cli_out;
+    TlsConnectionV.out_args.out_cap = room;
+    TlsConnection.start(NULL);
+    return TlsConnectionV.n;
+}
+
+// A ClientHello comes from a client at its start, and from no other end. A hello that does not fit ends with
+// internal_error, and no part of it goes out.
+void test_a_client_hello_that_cannot_go_is_an_internal_error(void)
+{
+    static const char *const PROTOCOLS[1] = {"h2"};
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.start(NULL);
+    TEST_ASSERT_EQUAL_size_t(0u, TlsConnectionV.n);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+
+    init_server();
+    TlsConnection.start(NULL);
+    TEST_ASSERT_EQUAL_size_t(0u, TlsConnectionV.n);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, server_alert());
+
+    TEST_ASSERT_EQUAL_size_t(0u, client_starts(16u));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+
+    // A configuration that names a list of no protocols offers none
+    g_cli_cfg.alpn = PROTOCOLS;
+    g_cli_cfg.alpn_count = 0u;
+    const size_t without = client_starts(sizeof(g_cli_out));
+    g_cli_cfg.alpn_count = 1u;
+    const size_t with = client_starts(sizeof(g_cli_out));
+    TEST_ASSERT_NOT_EQUAL(0u, without);
+    TEST_ASSERT_GREATER_THAN_size_t(without, with);
+}
+
+// Seal @p len octets at @p plain as a handshake record of the server that completed, and open it at the client.
+static embed_bool client_opens_handshake(const uint8_t *plain, size_t len, size_t *out_len)
+{
+    static uint8_t rec[256];
+    static uint8_t opened[256];
+    TlsRecordV.key.keys = &g_conn.ap_tx;
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
+    TlsRecordV.sealed.pt = plain;
+    TlsRecordV.sealed.pt_len = len;
+    TlsRecordV.out_args.out = rec;
+    TlsRecordV.out_args.out_cap = sizeof(rec);
+    TlsRecord.protect(NULL);
+    const size_t rec_len = TlsRecordV.n;
+    TEST_ASSERT_NOT_EQUAL(0u, rec_len);
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnectionV.io.rec = rec;
+    TlsConnectionV.io.rec_len = rec_len;
+    TlsConnectionV.out_args.out = opened;
+    TlsConnectionV.out_args.out_cap = sizeof(opened);
+    TlsConnectionV.out_args.out_len = out_len;
+    TlsConnection.open_app(NULL);
+    return TlsConnectionV.ok;
+}
+
+// RFC 8446 sec 4.6.1: the client reads each NewSessionTicket after the handshake, also two in one record, and gives no
+// application data for them. It refuses each other handshake message, and a ticket that the record cuts.
+void test_rfc8446_s4_6_1_the_client_reads_only_tickets_after_the_handshake(void)
+{
+    static const uint8_t TICKETS[10] = {PROTOCORE_TLS_HS_NEW_TICKET, 0u, 0u, 1u, 0u,
+                                        PROTOCORE_TLS_HS_NEW_TICKET, 0u, 0u, 1u, 0u};
+    static const uint8_t CUT_HEADER[7] = {PROTOCORE_TLS_HS_NEW_TICKET, 0u, 0u, 1u, 0u, PROTOCORE_TLS_HS_NEW_TICKET, 0u};
+    static const uint8_t CUT_BODY[5] = {PROTOCORE_TLS_HS_NEW_TICKET, 0u, 0u, 9u, 0u};
+    static const uint8_t OTHER[4] = {TLS_HS_FINISHED, 0u, 0u, 0u};
+    size_t len = 99u;
+    TEST_ASSERT_EQUAL_INT(0, server_takes_finished(edit_none));
+    TEST_ASSERT_TRUE(client_opens_handshake(TICKETS, sizeof(TICKETS), &len));
+    TEST_ASSERT_EQUAL_size_t(0u, len);
+    TEST_ASSERT_TRUE(client_opens_handshake(TICKETS, sizeof(TICKETS), NULL));
+    TEST_ASSERT_FALSE(client_opens_handshake(CUT_HEADER, sizeof(CUT_HEADER), &len));
+    TEST_ASSERT_FALSE(client_opens_handshake(CUT_BODY, sizeof(CUT_BODY), &len));
+    TEST_ASSERT_FALSE(client_opens_handshake(OTHER, sizeof(OTHER), &len));
 }
