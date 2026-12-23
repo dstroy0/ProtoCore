@@ -383,9 +383,9 @@ void test_less_than_a_header_consumes_nothing(void)
     TEST_ASSERT_EQUAL_UINT(2, ConnPoolV.n);
 }
 
-// The seam does not frame a fragment longer than the record cap of this build. Sec 5.1 bounds TLSPlaintext. A header
-// that claims more than the receive region holds is not possible to accept.
-void test_an_over_long_fragment_is_not_framed(void)
+// Sec 5.1: a record past the bound of the receiver ends the connection with a record_overflow. The seam sees the length
+// in the header, and it does not wait for octets that the receive region cannot hold.
+void test_a_record_past_the_receive_region_is_a_record_overflow(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     arm_slot(0);
@@ -394,7 +394,10 @@ void test_an_over_long_fragment_is_not_framed(void)
     const uint8_t hdr[5] = {0x16, 0x03, 0x01, 0xFF, 0xFF}; // 65535, past the cap
     push(0, hdr, sizeof(hdr));
 
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
+    TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);
+    uint8_t octets[8];
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, octets, sizeof(octets)));
 }
 
 // ---------------------------------------------------------------------------

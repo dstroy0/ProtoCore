@@ -14182,6 +14182,54 @@ protocore_env(native_tls_conn
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake).
+protocore_env(native_tls_fragments
+  SUITE unit/src/network_drivers/tls/handshake/test_tls_fragments
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/handshake/handshake.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/record/record.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509/x509.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509_verify/x509_verify.c"
+    "${PROTOCORE_ROOT}/src/shared/der/der.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/rsa/rsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/bignum/bignum.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_bignum.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aesgcm/aesgcm.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+  DEFINES
+    "PROTOCORE_ENABLE_TLS=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
+    "MAX_TLS_CONNS=2"
+    "PROTOCORE_ENABLE_X509=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # TLS version negotiation + pinned cipher policy (server/security/tls_policy).
 protocore_env(native_tls_policy
   SUITE unit/src/server/security/tls_policy/test_tls_policy

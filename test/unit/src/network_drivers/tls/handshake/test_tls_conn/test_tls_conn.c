@@ -729,9 +729,9 @@ void test_a_missing_key_share_owes_a_hello_retry_request(void)
 
 // RFC 8446 sec 6: a peer that cannot parse a message by its syntax MUST terminate the connection
 // with a 'decode_error' alert. Examples are a length past the message boundary, or an out-of-range
-// length. Both faults here are of that kind. The first is a ClientHello whose 24-bit body length
-// names four octets more than the record carries. The second is a record shorter than the
-// five-octet TLSPlaintext header of sec 5.1.
+// length. Both faults here are of that kind. The first is a ClientHello whose extensions length names
+// four octets more than the body has. The second is a record shorter than the five-octet
+// TLSPlaintext header of sec 5.1.
 void test_a_length_past_the_message_boundary_is_a_decode_error(void)
 {
     uint8_t ch[512];
@@ -739,7 +739,8 @@ void test_a_length_past_the_message_boundary_is_a_decode_error(void)
 
     init_server();
     size_t ch_len = build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
-    ch[3] = (uint8_t)(ch[3] + 4);
+    // The header is 4 octets, and the body has 41 octets ahead of the length of the extensions
+    ch[46] = (uint8_t)(ch[46] + 4);
     TEST_ASSERT_EQUAL_INT(-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec)));
     TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, server_alert());
 
@@ -1886,9 +1887,8 @@ static int client_takes(const uint8_t *rec, size_t len)
     return TlsConnectionV.i32;
 }
 
-// RFC 8446 sec 5.2 and sec 4: a record that does not open is bad_record_mac or decrypt_error, and this end sends
-// decrypt_error. A message with no whole header is a decode_error. A handshake message to a client that completed is an
-// unexpected_message.
+// RFC 8446 sec 5.2: a record that does not open is a bad_record_mac. Sec 2 and sec 4: an unprotected handshake message
+// to a client that completed is an unexpected_message, with a whole header and with a part of one.
 void test_a_client_that_completed_refuses_each_bad_record(void)
 {
     static const uint8_t SEALED[25] = {PROTOCORE_TLS_CT_APPLICATION_DATA, 3u, 3u, 0u, 20u};
@@ -1897,10 +1897,10 @@ void test_a_client_that_completed_refuses_each_bad_record(void)
     g_edit_type = TLS_HS_FINISHED;
     TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
     TEST_ASSERT_EQUAL_INT(-1, client_takes(SEALED, sizeof(SEALED)));
-    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_UINT8(20u, client_alert()); // bad_record_mac
     TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
     TEST_ASSERT_EQUAL_INT(-1, client_takes(SHORT, sizeof(SHORT)));
-    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
     TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
     TEST_ASSERT_EQUAL_INT(-1, client_takes(EMPTY, sizeof(EMPTY)));
     TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
