@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IPv4 send path of the idemIP adapter (src/ports/idemip/idemip_net.c): the source address, the next
@@ -169,4 +169,23 @@ void test_an_unresolved_hop_draws_one_request(void)
     TEST_ASSERT_EQUAL_UINT(1u, host_peer_arp_requests());
     host_peer_advance(100u);
     TEST_ASSERT_NOT_NULL(taken());
+}
+
+// RFC 6274 sec 3.13.2.3: a host drops a datagram that has a source route by default. The route of this case ends at the
+// stack, and thus only the drop keeps the datagram from the socket. Sec 3.1 of RFC 791 gives the other options no such
+// effect. A datagram with them arrives.
+void test_rfc6274_a_datagram_with_a_source_route_is_dropped(void)
+{
+    static const uint8_t NO_OPERATION[4] = {1u, 1u, 1u, 0u};
+    static const uint8_t ROUTES[2][8] = {{0x83u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}, {0x89u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}};
+    protocore_net_udp_recv(s_pcb, hear, NULL);
+    s_heard_len = 0u;
+    host_peer_ip4_options_send(IP4_TEST_PORT, NO_OPERATION, sizeof(NO_OPERATION));
+    TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
+    for (size_t i = 0u; i < 2u; i++)
+    {
+        s_heard_len = 0u;
+        host_peer_ip4_options_send(IP4_TEST_PORT, ROUTES[i], sizeof(ROUTES[i]));
+        TEST_ASSERT_EQUAL_UINT16(0u, s_heard_len);
+    }
 }

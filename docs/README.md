@@ -864,10 +864,12 @@ src/
 │   │   │   │   ├── flow6.c
 │   │   │   │   ├── ip4_addr.c
 │   │   │   │   ├── ip4_forward.c
+│   │   │   │   ├── ip4_forward_options.c
 │   │   │   │   ├── ip4_frag.c
 │   │   │   │   ├── ip4_ident.c
 │   │   │   │   ├── ip4_reass.c
 │   │   │   │   ├── ip4_route.c
+│   │   │   │   ├── ip4_source_route.c
 │   │   │   │   ├── ip6_addr.c
 │   │   │   │   ├── ip6_forward.c
 │   │   │   │   ├── ip6_frag.c
@@ -2132,10 +2134,12 @@ src/
 │   │   ├── flow6.h
 │   │   ├── ip4_addr.h
 │   │   ├── ip4_forward.h
+│   │   ├── ip4_forward_options.h
 │   │   ├── ip4_frag.h
 │   │   ├── ip4_ident.h
 │   │   ├── ip4_reass.h
 │   │   ├── ip4_route.h
+│   │   ├── ip4_source_route.h
 │   │   ├── ip6_addr.h
 │   │   ├── ip6_forward.h
 │   │   ├── ip6_frag.h
