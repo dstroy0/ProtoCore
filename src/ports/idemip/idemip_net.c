@@ -301,6 +301,7 @@ struct IdemipNetStorage
     uint32_t retrans6_ms;                       ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
     uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
     embed_bool router_probe6_due;               ///< router_probe6 holds a router to probe
+    uint32_t router_share_key;                  ///< the random word of the router choice (RFC 4311 sec 2)
     embed_bool v6_up;                           ///< interface 0 formed its link-local address for this link
     embed_word call_read;                       ///< the ticket of the next call that the stack task runs
     protocore_platform_task task;
@@ -3569,6 +3570,9 @@ static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, 
     }
     nd->router_args.dst = dst;
     nd->router_args.src = src;
+    // RFC 4311 sec 2: equivalent routers divide the destinations. Without the key, a remote node can predict the
+    // choice.
+    nd->router_args.share_key = n->router_share_key;
     Nd6.router_select(n->u.nd6[0]);
     if (nd->status == IDEMIP_OK && nd->probe && nd->target != NULL)
     {
@@ -4693,6 +4697,7 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->v6_up = EMBED_FALSE;
     n->hop_limit6 = 0u;
     n->retrans6_ms = 0u;
+    n->router_share_key = protocore_platform_rand_u32();
 #if !PROTOCORE_NET_IID_EUI64
     // The clear above took the keys out of Iid, and the next identifier seeds it again. A key of this boot that no
     // store keeps yet stays in iid_key, and that seed takes it again.

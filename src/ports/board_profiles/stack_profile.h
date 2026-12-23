@@ -152,4 +152,13 @@
 #define IDEMIP_RA_ITEMS 1u
 #endif
 
+/**
+ * @brief The RFC 7739 Identification source of idemIP for the fragments of IPv6 packets: off.
+ *
+ * The adapter sends no IPv6 fragment. The source takes RAM for its key and its hash state, and no code reads them.
+ */
+#ifndef IDEMIP_ENABLE_IP6_IDENT
+#define IDEMIP_ENABLE_IP6_IDENT 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H

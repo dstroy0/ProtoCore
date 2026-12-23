@@ -79,6 +79,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ip/ip6_addr.c"
   "ip/ip6_forward.c"
   "ip/ip6_frag.c"
+  "ip/ip6_ident.c"
   "ip/ip6_reass.c"
   "ip/ip6_select.c"
   "mld/mld6.c"
