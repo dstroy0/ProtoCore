@@ -36,10 +36,11 @@ jobs:
           # 4. Create the TARBALL (.tar.gz) archive
           tar -czf "${REPO_NAME}-${TAG_NAME}.tar.gz" "$REPO_NAME"
 
-      # Build a human-readable summary of this release from the conventional-commit
-      # subjects since the previous tag. Only the consumer-facing types (breaking
-      # changes, features, fixes, performance) go in the summary - the exhaustive list
-      # is the "Full Changelog" compare link that generate_release_notes appends below.
+      # Build a human-readable summary of this release from the commit subjects since the
+      # previous tag. A subject with a conventional-commit type goes in the section of its
+      # type: breaking changes, features, fixes or performance. Each other type stays out.
+      # A subject that is a sentence with no type goes in "Changes". The full list is the
+      # "Full Changelog" compare link that generate_release_notes appends below.
       - name: Generate release summary
         working-directory: library-source
         run: |
@@ -50,17 +51,22 @@ jobs:
           echo "Summarizing ${RANGE}"
 
           tmp="$(mktemp -d)"
-          : > "$tmp/breaking"; : > "$tmp/feat"; : > "$tmp/fix"; : > "$tmp/perf"
+          : > "$tmp/breaking"; : > "$tmp/feat"; : > "$tmp/fix"; : > "$tmp/perf"; : > "$tmp/change"
           git log --no-merges --pretty=format:'%s' "$RANGE" > "$tmp/subjects" || true
 
           while IFS= read -r s; do
             case "$s" in
-              "Bump version:"*) continue ;;
+              "Bump "*) continue ;;
+              "The version is "*) continue ;;
               *"[skip ci]"*) continue ;;
             esac
             # A conventional-commit breaking marker: type(scope)!: ... or type!: ...
             if printf '%s' "$s" | grep -qE '^[a-z]+(\([^)]+\))?!:'; then
               printf '%s\n' "- $(printf '%s' "$s" | sed -E 's/^[a-z]+(\([^)]+\))?!:[[:space:]]*//')" >> "$tmp/breaking"
+              continue
+            fi
+            if ! printf '%s' "$s" | grep -qE '^[a-z]+(\([^)]+\))?:'; then
+              printf '%s\n' "- $s" >> "$tmp/change"
               continue
             fi
             t="$(printf '%s' "$s" | sed -E 's/^([a-z]+)(\([^)]+\))?:.*/\1/')"
@@ -78,6 +84,7 @@ jobs:
           if [ -s "$tmp/feat" ];     then { echo "### Features";         echo; cat "$tmp/feat";     echo; } >> "$body"; fi
           if [ -s "$tmp/fix" ];      then { echo "### Fixes";            echo; cat "$tmp/fix";      echo; } >> "$body"; fi
           if [ -s "$tmp/perf" ];     then { echo "### Performance";      echo; cat "$tmp/perf";     echo; } >> "$body"; fi
+          if [ -s "$tmp/change" ];   then { echo "### Changes";          echo; cat "$tmp/change";   echo; } >> "$body"; fi
           if [ ! -s "$body" ]; then echo "Maintenance release (see the full changelog below)." > "$body"; fi
 
           echo "----- RELEASE_BODY.md -----"
