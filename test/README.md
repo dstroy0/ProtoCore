@@ -777,7 +777,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6382 test cases**, in **383** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6386 test cases**, in **383** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -53913,7 +53913,7 @@ A full directory of all **6382 test cases**, in **383** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sftp_server (17 tests)</b></summary>
+<summary><b>test_sftp_server (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s4_init_gives_version_3</b></summary>
@@ -53946,6 +53946,7 @@ A full directory of all **6382 test cases**, in **383** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_STATUS, answer());`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, u32_at(s_answer + 5));`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_ATTRS, answer());`
   </details>
 
   <details style="margin-left: 20px;">
@@ -54002,6 +54003,17 @@ A full directory of all **6382 test cases**, in **383** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_request_with_no_offset_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(PROTOCORE_SSH_FXP_READ, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
+      * `Assert true (s_closed)`
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_s6_a_text_past_the_packet_gets_an_error</b></summary>
 
     * **Assertions**:
@@ -54032,10 +54044,29 @@ A full directory of all **6382 test cases**, in **383** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_s6_7_the_longest_name_is_in_the_list</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_FILESYSTEM_PATH_MAX - 1u, u32_at(s_answer + 9));`
+      * `TEST_ASSERT_EQUAL_UINT32(5u, names);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_a_file_that_the_store_cannot_open_gives_failure</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_s6_6_a_directory_and_a_file_change_and_go</b></summary>
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_MKDIR, "/d"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_MKDIR, "/d"));`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
       * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
@@ -54096,6 +54127,17 @@ A full directory of all **6382 test cases**, in **383** test suite directories. 
       * `TEST_ASSERT_NOT_EQUAL_UINT32(0u, sftp_sess[0].open_mask);`
       * `TEST_ASSERT_EQUAL_UINT32(0u, sftp_sess[0].open_mask);`
       * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_data_that_no_session_takes_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sftp_sess[0].active)`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
+      * `Assert false (s_closed)`
   </details>
 
   <details style="margin-left: 20px;">
