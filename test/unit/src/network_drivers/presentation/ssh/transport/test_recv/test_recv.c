@@ -9,6 +9,11 @@
 // OpenSSH reads and writes each of these modes against the host examples. These cases check the paths that a real peer
 // does not take: each packet that the receive side must refuse.
 
+#include "crypto/aead/aesgcm/aesgcm.h"
+#include "crypto/aead/chachapoly/chachapoly.h"
+#include "crypto/cipher/aes256ctr/aes256ctr.h"
+#include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include <unity.h>
@@ -248,6 +253,170 @@ void test_s6_4_a_wrong_sequence_number_fails_the_mac(void)
         const size_t len = frame_ignore();
         ssh_pkt[CLIENT].seq_no_recv = 7u;
         TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, len), MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
+    }
+}
+
+// Writes @p value at @p at as the uint32 of RFC 4251 sec 5.
+static void put_u32(uint8_t *at, uint32_t value)
+{
+    // Explicit casts take one octet each out of the word
+    at[0] = (uint8_t)(value >> 24);
+    at[1] = (uint8_t)(value >> 16);
+    at[2] = (uint8_t)(value >> 8);
+    at[3] = (uint8_t)value;
+}
+
+// The count of octets of the tag or the MAC of @p mode.
+static size_t tag_of(const RecvMode *mode)
+{
+    if (mode->cipher == SSH_CIPHER_AES256CTR)
+    {
+        return ssh_mac_len(mode->mac);
+    }
+    return mode->cipher == SSH_CIPHER_AES256GCM ? PROTOCORE_AESGCM_TAG_LEN : PROTOCORE_CHACHAPOLY_TAG_LEN;
+}
+
+// Sec 6 and sec 6.1: a packet_length of zero, one off the cipher block and one past the receive region each end the
+// connection at once. The client does not wait for the rest. The two lengths near 2^32 are there because a sum with one
+// of them wraps in 32 bits. Each cipher here is a stream over the length, or has it in the clear. Thus a
+// changed octet of the frame changes the same octet of the length.
+void test_s6_a_bad_length_ends_the_connection_at_once(void)
+{
+    static const uint32_t BAD[] = {0u, 0xFFFFFFFCu, 0xFFFFFFFFu, SSH_RX_ASM_CAP};
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        for (size_t b = 0u; b < sizeof(BAD) / sizeof(BAD[0]); b++)
+        {
+            keys_for(MODES[k].cipher, MODES[k].mac);
+            const size_t len = frame_ignore();
+            const embed_bool in_the_clear =
+                MODES[k].cipher == SSH_CIPHER_AES256GCM || ssh_mac_is_etm(MODES[k].mac) ? EMBED_TRUE : EMBED_FALSE;
+            // Explicit cast narrows the length of one frame, which SSH_WIRE_CAP bounds
+            const uint32_t framed = (uint32_t)(len - 4u - tag_of(&MODES[k]));
+            uint8_t change[4];
+            put_u32(change, in_the_clear ? BAD[b] : (framed ^ BAD[b]));
+            for (size_t o = 0u; o < sizeof(change); o++)
+            {
+                s_wire[o] = in_the_clear ? change[o] : (uint8_t)(s_wire[o] ^ change[o]);
+            }
+            TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, 16u), MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
+        }
+    }
+}
+
+// The MAC of @p mode over the sequence number @p seq and the @p len octets at @p data (sec 6.4), into @p out.
+static void mac_of(const RecvMode *mode, const uint8_t *key, uint32_t seq, const uint8_t *data, size_t len,
+                   uint8_t *out)
+{
+    uint8_t number[4];
+    uint8_t *const work = ssh_pkt[SERVER].mac_work;
+    put_u32(number, seq);
+    if (ssh_mac_len(mode->mac) == 64u)
+    {
+        HmacSha512.init(work, key, 64u);
+        HmacSha512.update(work, number, sizeof(number));
+        HmacSha512.update(work, data, len);
+        HmacSha512.final(work, out);
+        return;
+    }
+    HmacSha256.init(work, key, 32u);
+    HmacSha256.update(work, number, sizeof(number));
+    HmacSha256.update(work, data, len);
+    HmacSha256.final(work, out);
+}
+
+// Seals one packet of the server in s_wire, with the padding_length @p pad_len, and with good keys and a
+// good tag. The result is the length of the frame.
+static size_t seal(const RecvMode *mode, uint8_t pad_len, uint32_t seq)
+{
+    const SshKeyMat *const km = &ssh_keys[SERVER][server_out().epoch];
+    uint8_t *const work = ssh_pkt[SERVER].cipher_work;
+    const embed_bool etm = ssh_mac_is_etm(mode->mac);
+    // Encrypt-and-MAC counts the length field in the cipher blocks, and each other mode does not (sec 6)
+    const uint32_t packet_len = (mode->cipher == SSH_CIPHER_AES256CTR && !etm) ? 28u : 32u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_wire, .val = 0, .bytes = sizeof(s_wire));
+    put_u32(s_wire, packet_len);
+    s_wire[4] = pad_len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wire + 5, .src = IGNORE, .bytes = sizeof(IGNORE));
+    if (mode->cipher == SSH_CIPHER_CHACHA20POLY1305)
+    {
+        ChachaPolyV.encrypt_args.key = km->chacha_key_s2c;
+        ChachaPolyV.encrypt_args.src = s_wire;
+        ChachaPolyV.encrypt_args.dest = s_wire;
+        ChachaPolyV.encrypt_args.seqnr = seq;
+        ChachaPolyV.encrypt_args.payload_len = packet_len;
+        ChachaPoly.encrypt(work);
+    }
+    else if (mode->cipher == SSH_CIPHER_AES256GCM)
+    {
+        AesGcmV.seal_args.nonce = km->aes_iv_s2c;
+        AesGcmV.seal_args.aad = s_wire;
+        AesGcmV.seal_args.aad_len = 4u;
+        AesGcmV.seal_args.pt = s_wire + 4;
+        AesGcmV.seal_args.pt_len = packet_len;
+        AesGcmV.seal_args.ct_out = s_wire + 4;
+        AesGcmV.seal_args.tag_out = s_wire + 4u + packet_len;
+        AesGcm.seal(km->gcm_ctx_s2c);
+    }
+    else
+    {
+        uint8_t mac[64];
+        if (!etm)
+        {
+            mac_of(mode, km->mac_key_s2c, seq, s_wire, 4u + packet_len, mac);
+        }
+        uint8_t *const first = etm ? s_wire + 4 : s_wire;
+        Aes256CtrV.crypt_args.key = km->aes_key_s2c;
+        Aes256CtrV.crypt_args.counter = km->aes_iv_s2c;
+        Aes256CtrV.crypt_args.in = first;
+        Aes256CtrV.crypt_args.out = first;
+        Aes256CtrV.crypt_args.len = etm ? packet_len : 4u + packet_len;
+        Aes256Ctr.crypt(work);
+        if (etm)
+        {
+            mac_of(mode, km->mac_key_s2c, seq, s_wire, 4u + packet_len, mac);
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wire + 4u + packet_len, .src = mac, .bytes = tag_of(mode));
+    }
+    return 4u + packet_len + tag_of(mode);
+}
+
+// Sec 6: at least four octets of padding, and a payload of one octet or more in front of it. A peer that holds the keys
+// can still send a bad frame. A good tag does not make the frame good, and the connection ends.
+void test_s6_a_bad_frame_under_a_good_tag_ends_the_connection(void)
+{
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        const embed_bool counts_length = MODES[k].cipher == SSH_CIPHER_AES256CTR && !ssh_mac_is_etm(MODES[k].mac);
+        // Explicit cast keeps the packet_length of seal(), which is 28 or 32
+        const uint8_t packet_len = (uint8_t)(counts_length ? 28u : 32u);
+        const uint8_t bad[] = {0u, 3u, (uint8_t)(packet_len - 1u), packet_len, 0xFFu};
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, seal(&MODES[k], 19u, 0u)), MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+        for (size_t b = 0u; b < sizeof(bad); b++)
+        {
+            keys_for(MODES[k].cipher, MODES[k].mac);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, seal(&MODES[k], bad[b], 0u)), MODES[k].name);
+        }
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+        s_seen_count = 0u;
+    }
+}
+
+// Sec 6.4: in each mode, a packet with a good tag at the close limit ends the connection. The next number must not come
+// again under one key.
+void test_s6_4_each_mode_ends_at_the_close_limit(void)
+{
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        ssh_pkt[CLIENT].seq_no_recv = SSH_SEQ_CLOSE_THRESHOLD;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, seal(&MODES[k], 19u, SSH_SEQ_CLOSE_THRESHOLD)),
+                                      MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
     }
 }

@@ -3089,12 +3089,14 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
 
     // Validate length. The encrypted portion (4 + pkt_len) must be a
     // whole number of AES blocks (RFC 4253 §6 padding guarantees this).
-    size_t enc_len = 4 + pkt_len;
+    // Explicit cast widens the length before the sum
+    const size_t enc_len = 4u + (size_t)pkt_len;
     const uint8_t recv_mac_mode = km_recv_mac_mode(km, s->is_client);
     size_t mac_tag = ssh_mac_len(recv_mac_mode);
     // The whole packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes with the mac). The encrypted part
-    // must be a whole number of AES blocks.
-    if (pkt_len < 1 || enc_len > SSH_RX_ASM_CAP - mac_tag || (enc_len % 16) != 0)
+    // must be a whole number of AES blocks. The bound is on pkt_len, because 4 + pkt_len can wrap where size_t has 32
+    // bits.
+    if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - mac_tag || (enc_len % 16) != 0)
     {
         mmgr_buf_zero(s->rx_buf, s->rx_len);
         s->rx_len = 0;
