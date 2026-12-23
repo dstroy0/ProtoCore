@@ -325,6 +325,11 @@ struct IdemipNetStorage
     uint8_t acd_mac[IDEMIP_MAC_LEN];         ///< the hardware address of interface 0, which the ACD unit reads
     protocore_net_ip dns_server;             ///< the name server that the resolver asks, PROTOCORE_IP_NONE for none
     protocore_net_ip ntp_server;             ///< the time server of the last lease, PROTOCORE_IP_NONE for none
+    protocore_net_ip dhcp4_dns;              ///< the name server of the DHCPv4 lease, PROTOCORE_IP_NONE for none
+    protocore_net_ip dhcp4_ntp;              ///< the time server of the DHCPv4 lease, PROTOCORE_IP_NONE for none
+    embed_bool dns_of_dhcp6;                 ///< dns_server came from a DHCPv6 Reply
+    embed_bool ntp_of_dhcp6;                 ///< ntp_server came from a DHCPv6 Reply
+    embed_bool rx_multicast;                 ///< the datagram in rx came to a multicast address
     Dhcp4Route dhcp_routes[IDEMIP_DHCP4_ROUTE_MAX]; ///< the RFC 3442 routes of the last DHCPACK
     uint16_t dhcp_route_count;                      ///< routes in dhcp_routes
     uint32_t now_ms;
@@ -2416,6 +2421,8 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     {
         protocore_net_ip4_set(&src, ip[12], ip[13], ip[14], ip[15]);
     }
+    // RFC 4291 sec 2.7: a multicast address begins with 0xFF. RFC 1112 sec 4: the first octet of one is 224 to 239.
+    n->rx_multicast = v6 ? (embed_bool)(idemip_ip6_dst(ip)[0] == 0xFFu) : (embed_bool)((ip[16] & 0xF0u) == 0xE0u);
     const uint16_t len = idemip_udp_payload_len(dgram);
     n->rx = (protocore_pbuf){
         .next = NULL, .payload = (void *)(uintptr_t)(dgram + IDEMIP_UDP_HDR_LEN), .tot_len = len, .len = len};
@@ -2623,13 +2630,17 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     {
         uint8_t server[4];
         net_ip4_octets(io->dns[0], server);
-        protocore_net_ip4_set(&n->dns_server, server[0], server[1], server[2], server[3]);
+        protocore_net_ip4_set(&n->dhcp4_dns, server[0], server[1], server[2], server[3]);
+        n->dns_server = n->dhcp4_dns;
+        n->dns_of_dhcp6 = EMBED_FALSE;
     }
     if (acked && io->ntp_count != 0u)
     {
         uint8_t server[4];
         net_ip4_octets(io->ntp[0], server);
-        protocore_net_ip4_set(&n->ntp_server, server[0], server[1], server[2], server[3]);
+        protocore_net_ip4_set(&n->dhcp4_ntp, server[0], server[1], server[2], server[3]);
+        n->ntp_server = n->dhcp4_ntp;
+        n->ntp_of_dhcp6 = EMBED_FALSE;
     }
     // RFC 3442: the routes of option 121 of each DHCPACK replace the routes of the last one. A renewal that changes
     // them builds the route table of the address in use again.
@@ -4464,6 +4475,25 @@ static void net_dhcp6_apply(struct IdemipNetStorage *n)
     }
 }
 
+// Put the server @p given of a Reply in @p used. NULL is no server: RFC 9915 sec 18.2.10.5 revokes the one that an
+// earlier Reply gave, and the server of the DHCPv4 lease takes its place. A server of another source stays.
+static void net_dhcp6_server_take(protocore_net_ip *used, embed_bool *of_dhcp6, const uint8_t *given,
+                                  const protocore_net_ip *of_dhcp4)
+{
+    if (given != NULL)
+    {
+        used->family = PROTOCORE_IP_V6;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = used->bytes, .src = given, .bytes = IDEMIP_IP6_ADDR_LEN);
+        *of_dhcp6 = EMBED_TRUE;
+        return;
+    }
+    if (*of_dhcp6)
+    {
+        *used = *of_dhcp4;
+        *of_dhcp6 = EMBED_FALSE;
+    }
+}
+
 // One received message on port 546. The unit matches it on the transaction-id (RFC 8415 sec 16), and discards each
 // message that it does not take. The servers of a Reply point into the message. Thus this copies them before it ends.
 static void net_dhcp6_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const protocore_net_ip *src,
@@ -4478,28 +4508,27 @@ static void net_dhcp6_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf 
         return;
     }
     Dhcp6Io *const io = IDEMIP_DHCP6_IO(n->u.dhcp6[0]);
-    io->input_args = (Dhcp6InputArgs){.msg = (const uint8_t *)p->payload, .len = p->len, .src = src->bytes};
+    io->input_args = (Dhcp6InputArgs){
+        .msg = (const uint8_t *)p->payload, .len = p->len, .src = src->bytes, .multicast = n->rx_multicast};
     Dhcp6.input(n->u.dhcp6[0]);
-    const embed_bool replied =
-        (embed_bool)(io->status == IDEMIP_OK && io->msg_type == IDEMIP_DHCP6_REPLY && io->state == IDEMIP_DHCP6_BOUND);
-    // RFC 3646 sec 3: option 23 lists the name servers in order of preference. The first one takes the place of the
-    // server that the resolver asks.
-    if (replied && io->dns_count != 0u && io->dns != NULL)
+    // RFC 9915 sec 18.2.10.5: the options of such a Reply are the whole configuration of the client.
+    if (io->status == IDEMIP_OK && io->configured)
     {
-        n->dns_server.family = PROTOCORE_IP_V6;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->dns_server.bytes, .src = io->dns, .bytes = IDEMIP_IP6_ADDR_LEN);
-    }
-    // RFC 5908 sec 4: the first time source of option 56 that is a server address is the time server.
-    for (uint8_t index = 0u; replied && index < io->ntp_count; index++)
-    {
-        const Dhcp6NtpSource *const source = &io->ntp[index];
-        if (source->kind == IDEMIP_DHCP6_NTP_SRV_ADDR && source->len == IDEMIP_IP6_ADDR_LEN)
+        // RFC 3646 sec 3: option 23 lists the name servers in order of preference. The first one takes the place of the
+        // server that the resolver asks.
+        const uint8_t *const dns = (io->dns_count != 0u) ? io->dns : NULL;
+        net_dhcp6_server_take(&n->dns_server, &n->dns_of_dhcp6, dns, &n->dhcp4_dns);
+        // RFC 5908 sec 4: the first time source of option 56 that is a server address is the time server.
+        const uint8_t *ntp = NULL;
+        for (uint8_t index = 0u; ntp == NULL && index < io->ntp_count; index++)
         {
-            n->ntp_server.family = PROTOCORE_IP_V6;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->ntp_server.bytes, .src = source->at,
-                       .bytes = IDEMIP_IP6_ADDR_LEN);
-            break;
+            const Dhcp6NtpSource *const source = &io->ntp[index];
+            if (source->kind == IDEMIP_DHCP6_NTP_SRV_ADDR && source->len == IDEMIP_IP6_ADDR_LEN)
+            {
+                ntp = source->at;
+            }
         }
+        net_dhcp6_server_take(&n->ntp_server, &n->ntp_of_dhcp6, ntp, &n->dhcp4_ntp);
     }
     net_dhcp6_apply(n);
 }
@@ -4932,6 +4961,11 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->static_gateway = 0u;
     n->dns_server = (protocore_net_ip){PROTOCORE_IP_NONE, {0}};
     n->ntp_server = (protocore_net_ip){PROTOCORE_IP_NONE, {0}};
+    n->dhcp4_dns = (protocore_net_ip){PROTOCORE_IP_NONE, {0}};
+    n->dhcp4_ntp = (protocore_net_ip){PROTOCORE_IP_NONE, {0}};
+    n->dns_of_dhcp6 = EMBED_FALSE;
+    n->ntp_of_dhcp6 = EMBED_FALSE;
+    n->rx_multicast = EMBED_FALSE;
     n->dhcp_route_count = 0u;
     n->v6_up = EMBED_FALSE;
     n->hop_limit6 = 0u;
@@ -6368,6 +6402,7 @@ static protocore_net_err net_dns_server_set_do(protocore_net_call *c)
 {
     const NetDnsServerCall *const k = (const NetDnsServerCall *)c;
     s_net->dns_server = k->server;
+    s_net->dns_of_dhcp6 = EMBED_FALSE;
     return PROTOCORE_NET_OK;
 }
 

@@ -255,6 +255,9 @@ void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8
  */
 embed_bool host_peer_dhcp_lease(uint32_t address, uint32_t dns);
 
+/** @brief Stop the DHCP server of the peer. It answers no later message, and the lease of the stack runs on. */
+void host_peer_dhcp_off(void);
+
 /** @brief Answer each of the next @p count DHCPREQUEST messages with a DHCPNAK (RFC 2131 sec 4.3.2). */
 void host_peer_dhcp_nak(unsigned count);
 
@@ -367,10 +370,13 @@ void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
  *        (RFC 3646 sec 3) and @p ntp in option 56 (RFC 5908 sec 4.1).
  *
  * @param address the address of each IA_NA of the server, NULL for no IA_NA
- * @param dns     the name server of each Reply
- * @param ntp     the time server of each Reply
+ * @param dns     the name server of each Reply, NULL for none
+ * @param ntp     the time server of each Reply, NULL for none
  */
 void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], const uint8_t ntp[16]);
+
+/** @brief Send each later DHCPv6 message of the peer to All_Nodes where @p on is EMBED_TRUE. */
+void host_peer_dhcp6_reply_multicast(embed_bool on);
 
 /**
  * @brief Send one Router Advertisement with the M and O flags @p flags (RFC 4861 sec 4.2). Each later advertisement
