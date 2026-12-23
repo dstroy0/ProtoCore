@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Neighbor Discovery of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -184,21 +184,29 @@ void test_another_nodes_solicitation_makes_a_duplicate(void)
 static const uint8_t s_off_link[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0xFFu, 0u, 0u,
                                                         0u,    0u,    0u,    0u,    0u, 0u,    0u, 0x01u};
 
-// One datagram of four octets from @p pcb to s_off_link, with @p host as the last octet of the address. The source of
-// it goes into @p src. True where it went to the second router of the link.
-static embed_bool send_off_link_to(const protocore_udp_pcb *pcb, uint8_t host, uint8_t *src)
+// One datagram of four octets from @p pcb to @p dst. The source of it goes into @p src. True where it went to the
+// second router of the link.
+static embed_bool send_to_address(const protocore_udp_pcb *pcb, const uint8_t *dst, uint8_t *src)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
     TEST_ASSERT_NOT_NULL(b);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = "ping", .bytes = 4u);
     protocore_net_ip to = {PROTOCORE_NET_TYPE_V6, {0}};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to.bytes, .src = s_off_link, .bytes = IDEMIP_IP6_ADDR_LEN);
-    to.bytes[IDEMIP_IP6_ADDR_LEN - 1u] = host;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to.bytes, .src = dst, .bytes = IDEMIP_IP6_ADDR_LEN);
     const protocore_net_err sent = protocore_net_udp_sendto(pcb, b, &to, 9u);
     protocore_net_pbuf_free(b);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, sent);
     host_peer_advance(100u);
     return host_peer_udp6_last(src);
+}
+
+// One datagram to s_off_link, with @p host as the last octet of the address, as send_to_address() sends it.
+static embed_bool send_off_link_to(const protocore_udp_pcb *pcb, uint8_t host, uint8_t *src)
+{
+    uint8_t dst[IDEMIP_IP6_ADDR_LEN];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = s_off_link, .bytes = IDEMIP_IP6_ADDR_LEN);
+    dst[IDEMIP_IP6_ADDR_LEN - 1u] = host;
+    return send_to_address(pcb, dst, src);
 }
 
 // One datagram to s_off_link itself, as send_off_link_to() sends it.
@@ -295,6 +303,53 @@ void test_equal_routers_divide_the_destinations(void)
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, to_second, "the second router took no destination");
     TEST_ASSERT_NOT_EQUAL_MESSAGE(ND6_TEST_DESTINATIONS, to_second, "the first router took no destination");
     protocore_net_udp_remove(pcb);
+}
+
+// RFC 4193: a unique local prefix of this site, and a host in another prefix of the same site.
+static const uint8_t s_local_prefix[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x01u};
+static const uint8_t s_local_host[IDEMIP_IP6_ADDR_LEN] = {0xFDu, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0u, 0x02u,
+                                                          0u,    0u,    0u,    0u,    0u,    0u,    0u, 0x01u};
+
+// RFC 6724 sec 5 Rule 6: the source has the label of the destination. The host has a unique local address and a global
+// one, both from the next hop. A destination on the internet gets the global one: no router there has a way back to a
+// unique local address (RFC 4193 sec 4.1). A destination in the site gets the unique local one. The order in which the
+// host formed them does not count.
+static void source_has_the_label_of_the_destination(embed_bool local_first)
+{
+    static const uint8_t global_prefix[IDEMIP_IP6_ADDR_LEN] = HOST_PEER_PREFIX6;
+    if (local_first)
+    {
+        host_peer_ra_prefix_send(s_local_prefix);
+    }
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    if (!local_first)
+    {
+        host_peer_ra_prefix_send(s_local_prefix);
+    }
+    host_peer_advance(5000u);
+    protocore_net_ip global;
+    protocore_net_ip local;
+    TEST_ASSERT_TRUE(address_of(global_prefix, &global));
+    TEST_ASSERT_TRUE(address_of(s_local_prefix, &local));
+    protocore_udp_pcb *const pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(pcb);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT));
+    uint8_t src[IDEMIP_IP6_ADDR_LEN];
+    (void)send_off_link(pcb, src);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(global.bytes, src, IDEMIP_IP6_ADDR_LEN, "to the internet");
+    (void)send_to_address(pcb, s_local_host, src);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(local.bytes, src, IDEMIP_IP6_ADDR_LEN, "to the site");
+    protocore_net_udp_remove(pcb);
+}
+
+void test_the_label_picks_the_source_with_the_unique_local_address_first(void)
+{
+    source_has_the_label_of_the_destination(EMBED_TRUE);
+}
+
+void test_the_label_picks_the_source_with_the_global_address_first(void)
+{
+    source_has_the_label_of_the_destination(EMBED_FALSE);
 }
 
 // RFC 6724 sec 5 Rule 5.5, which RFC 8028 sec 3 makes a SHOULD. With no source bound, the host takes the address in a

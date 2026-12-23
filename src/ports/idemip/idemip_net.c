@@ -364,7 +364,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
-     NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW) + NET_IID_CELL)
+     NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_SELECT_BORROW) + NET_IID_CELL)
 #define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
 #define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
@@ -489,6 +489,7 @@ static embed_bool net_take_all(NetUnits *u)
     u->pmtu6[0] = net_take(IDEMIP_PMTU6_BORROW, idemip_owner_pmtu6);
     u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6);
     u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr);
+    u->ip6_select = net_take(IDEMIP_IP6_SELECT_BORROW, idemip_owner_ip6_select);
     u->ip6_reass = net_take(IDEMIP_IP6_REASS_BORROW, idemip_owner_ip6_reass);
     u->icmp6_in = net_take(IDEMIP_ICMP6_IN_BORROW, idemip_owner_icmp6_in);
     u->mld6 = net_take(IDEMIP_MLD6_BORROW, idemip_owner_mld6);
@@ -508,8 +509,8 @@ static embed_bool net_take_all(NetUnits *u)
     return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
            u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
            u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 &&
-           u->pmtu6[0] && u->ethip6 && u->ip6_addr && u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] &&
-           u->dad[0] && u->slaac[0] && u->loopif && u->ip4_ident;
+           u->pmtu6[0] && u->ethip6 && u->ip6_addr && u->ip6_select && u->ip6_reass && u->icmp6_in && u->mld6 &&
+           u->nd6[0] && u->dad[0] && u->slaac[0] && u->loopif && u->ip4_ident;
 }
 
 // Clears each unit. Each entry of a unit refuses a borrow that its clear did not run on. The PHY unit has no
@@ -2970,66 +2971,45 @@ static embed_bool net6_advertised(const struct IdemipNetStorage *n, const uint8_
     return (embed_bool)(nd->status == IDEMIP_OK && nd->advertised);
 }
 
-// RFC 6724 sec 5 over the addresses of interface 0, by Rule 2, Rule 3 and Rule 5.5. Sec 4 puts each address of the
-// link in the candidate set. A tentative address is never a source (RFC 4862 sec 5.4). False where no address may go.
+// RFC 6724 sec 5 over the addresses of interface 0. Sec 4 puts each address of the link in the candidate set. A
+// tentative address is never a source (RFC 4862 sec 5.4). False where no address may go.
 //
-// Rule 2 prefers the scope of @p dst. A link-local destination, or a multicast group of link scope or less, takes the
-// link-local address before a global one. Each other destination takes a global address before the link-local one.
-// Rule 3 prefers a preferred address to a deprecated one. Rule 5.5 prefers an address in a prefix that the next hop
-// advertised. RFC 8028 sec 3 makes that rule a SHOULD.
+// Rule 5.5 prefers an address in a prefix that the next hop advertised. RFC 10076 sec 3.2 makes that rule a requirement
+// for all nodes. A multicast destination and a link-local one have no next hop.
 static embed_bool net6_source(struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *out)
 {
     const IdemIpIp6Type type = idemip_ip6_addr_type(dst);
-    const embed_bool local = (embed_bool)(type == IDEMIP_IP6_TYPE_LINK_LOCAL ||
-                                          (type == IDEMIP_IP6_TYPE_MULTICAST && (dst[1] & 0x0Fu) <= 2u));
-    if (local && net6_link_local(n, out))
-    {
-        return EMBED_TRUE;
-    }
-    // Rule 5.5 reads the next hop that the ND unit selects with no source.
+    // The ND unit selects the next hop with no source.
     uint8_t hop[IDEMIP_IP6_ADDR_LEN];
-    const embed_bool routed =
-        (embed_bool)(!local && type != IDEMIP_IP6_TYPE_MULTICAST && net6_next_hop(n, NULL, dst, hop));
-    uint8_t preferred[IDEMIP_IP6_ADDR_LEN];
-    embed_bool have_preferred = EMBED_FALSE;
-    uint8_t deprecated[IDEMIP_IP6_ADDR_LEN];
-    embed_bool have_deprecated = EMBED_FALSE;
+    const embed_bool routed = (embed_bool)(type != IDEMIP_IP6_TYPE_LINK_LOCAL && type != IDEMIP_IP6_TYPE_MULTICAST &&
+                                           net6_next_hop(n, NULL, dst, hop));
+    uint8_t *const work = n->u.ip6_select;
+    Ip6SelectIo *const choice = IDEMIP_IP6_SELECT_IO(work);
+    Ip6Select.clear(work);
     for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
     {
         uint8_t addr[IDEMIP_IP6_ADDR_LEN];
         IdemIpNetifAddr6State state = IDEMIP_NETIF_ADDR6_INVALID;
-        if (!net6_addr_at(n, slot, addr, &state) || idemip_ip6_addr_type(addr) == IDEMIP_IP6_TYPE_LINK_LOCAL)
+        if (!net6_addr_at(n, slot, addr, &state) ||
+            (state != IDEMIP_NETIF_ADDR6_PREFERRED && state != IDEMIP_NETIF_ADDR6_DEPRECATED))
         {
             continue;
         }
-        if (state == IDEMIP_NETIF_ADDR6_PREFERRED && routed && net6_advertised(n, hop, addr))
-        {
-            net6_copy(out, addr);
-            return EMBED_TRUE;
-        }
-        if (state == IDEMIP_NETIF_ADDR6_PREFERRED && !have_preferred)
-        {
-            net6_copy(preferred, addr);
-            have_preferred = EMBED_TRUE;
-        }
-        if (state == IDEMIP_NETIF_ADDR6_DEPRECATED && !have_deprecated)
-        {
-            net6_copy(deprecated, addr);
-            have_deprecated = EMBED_TRUE;
-        }
+        choice->source_args = (Ip6SelectSourceArgs){.addr = addr,
+                                                    .zone = IDEMIP_IP6_ZONE_DEFAULT,
+                                                    .netif = 0u,
+                                                    .deprecated = (embed_bool)(state == IDEMIP_NETIF_ADDR6_DEPRECATED),
+                                                    .next_hop = (embed_bool)(routed && net6_advertised(n, hop, addr))};
+        Ip6Select.source_add(work); // the unit has room for each address of the interface
     }
-    if (have_preferred)
+    choice->query_args = (Ip6SelectQueryArgs){.addr = dst, .zone = IDEMIP_IP6_ZONE_DEFAULT, .netif = 0u};
+    Ip6Select.source_select(work);
+    if (choice->status != IDEMIP_OK || !choice->found)
     {
-        net6_copy(out, preferred);
-        return EMBED_TRUE;
+        return EMBED_FALSE;
     }
-    if (have_deprecated)
-    {
-        net6_copy(out, deprecated);
-        return EMBED_TRUE;
-    }
-    // Rule 2 puts the link-local address last for a destination of a wider scope.
-    return local ? EMBED_FALSE : net6_link_local(n, out);
+    net6_copy(out, choice->source);
+    return EMBED_TRUE;
 }
 
 // RFC 2464 sec 7: the Ethernet address of the IPv6 multicast group @p group.
