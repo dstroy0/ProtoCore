@@ -6,11 +6,20 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`5deb718`](https://github.com/dstroy0/ProtoCore/commit/5deb718fd0df24bd2e99e140432752d484abf597))
+- update CHANGELOG.md [skip ci] ([`c92a42b`](https://github.com/dstroy0/ProtoCore/commit/c92a42baa9033e11830230b32b34408c958d3dd4))
 - update CHANGELOG.md [skip ci] ([`f80490b`](https://github.com/dstroy0/ProtoCore/commit/f80490bbd798db50d3e8dcfdfcb0cadd084cbab7))
 - update CHANGELOG.md [skip ci] ([`c155e5f`](https://github.com/dstroy0/ProtoCore/commit/c155e5fa41c1efdf62d4cf3ace547f78259cdd89))
 
 ### Changes
 
+- The X.509 reader includes the header of each constant that it reads. ([`171e111`](https://github.com/dstroy0/ProtoCore/commit/171e1113cec97269d530fdf1903a4a6ec2d322e5))
+- The IPv6 source address follows each rule of RFC 6724. ([`60c3085`](https://github.com/dstroy0/ProtoCore/commit/60c308546e27f858a7a9cd931a3084534f246774))
+- Take idemIP e59ba1f, and keep the list of the P flag at one prefix. ([`dfc4a38`](https://github.com/dstroy0/ProtoCore/commit/dfc4a38b6bf5171121bd0110cd3311679e916f55))
+- A failed TLS connection ends with its alert and a FIN, and a stop of the server releases each connection. ([`38f53bd`](https://github.com/dstroy0/ProtoCore/commit/38f53bdec44672db76a8a06fdb93d3ae9e014200))
+- The features page gives the current text of the TLS certificate rule. ([`1c13800`](https://github.com/dstroy0/ProtoCore/commit/1c13800f22a4a7738f1aa8b25c165440629a2530))
+- The TLS server sends its fatal alert, and answers a request that comes with a close_notify. ([`0ffcfd7`](https://github.com/dstroy0/ProtoCore/commit/0ffcfd7de543720a56c7662e799dcdd5cb49417a))
+- A TLS record larger than the buffer of the reader no longer ends the connection. ([`75d7286`](https://github.com/dstroy0/ProtoCore/commit/75d728615262a038edb76b5bd485b0a8d0143f31))
 - The TLS handshake takes messages that share a record or span records. ([`72ec00c`](https://github.com/dstroy0/ProtoCore/commit/72ec00c35b633507696e9d5bbd71045b92e75235))
 - Take idemIP 26d213d, and drop each DHCPv6 server that a Reply no longer gives. ([`87b0e7e`](https://github.com/dstroy0/ProtoCore/commit/87b0e7e46869a33c3abd53ac6bb64fdee98ce858))
 - The TLS client refuses a server flight out of order and each extension that it did not offer. ([`e2eedf6`](https://github.com/dstroy0/ProtoCore/commit/e2eedf605dbda43f867990fa137488745b1d116c))
@@ -29,6 +38,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`7996db2`](https://github.com/dstroy0/ProtoCore/commit/7996db27ddf6724bba0a6f580add005fa62d6d4b))
 - update the ESP32 build footprint table [skip ci] ([`09d29c6`](https://github.com/dstroy0/ProtoCore/commit/09d29c67920a89ca22163f804ebcd8faefa88e8f))
 - update the ESP32 build footprint table [skip ci] ([`9eb09c0`](https://github.com/dstroy0/ProtoCore/commit/9eb09c04c697a3ffc631d9396f6f6ae75205efdf))
 
