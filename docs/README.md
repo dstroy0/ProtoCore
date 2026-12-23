@@ -888,6 +888,7 @@ src/
 │   │   │   │   ├── iid.c
 │   │   │   │   ├── nat64.c
 │   │   │   │   ├── nd6.c
+│   │   │   │   ├── pd_preferred.c
 │   │   │   │   ├── ra.c
 │   │   │   │   ├── rdnss.c
 │   │   │   │   └── slaac.c
@@ -2158,6 +2159,7 @@ src/
 │   │   ├── iid.h
 │   │   ├── nat64.h
 │   │   ├── nd6.h
+│   │   ├── pd_preferred.h
 │   │   ├── ra.h
 │   │   ├── rdnss.h
 │   │   └── slaac.h
