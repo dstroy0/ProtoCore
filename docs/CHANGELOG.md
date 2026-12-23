@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`6abc617`](https://github.com/dstroy0/ProtoCore/commit/6abc617beaa6340712a320195128f1ff07fa05b5))
+- update CHANGELOG.md [skip ci] ([`b11b282`](https://github.com/dstroy0/ProtoCore/commit/b11b282fad59cc8fbdadf89d43e26c80cd4f2210))
 - update CHANGELOG.md [skip ci] ([`723535a`](https://github.com/dstroy0/ProtoCore/commit/723535a4578445143229a2636139f14958fe19dc))
 - update CHANGELOG.md [skip ci] ([`f2ac1fa`](https://github.com/dstroy0/ProtoCore/commit/f2ac1fa9f52cd0bb4b7471ddf07d3ba90c2887bd))
 - update CHANGELOG.md [skip ci] ([`1c5644c`](https://github.com/dstroy0/ProtoCore/commit/1c5644ce4421fd14519a918ce251de00b98c25ec))
@@ -61,6 +63,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- List each commit since the last tag in the summary of a release. ([`e1cda97`](https://github.com/dstroy0/ProtoCore/commit/e1cda976b2bf137b76b60b94b3ac4fefa415396a))
+- Take idemIP 8ab5883, end a connect on a hard ICMP error, and free 6 KB of the static RAM of the ESP32-S3. ([`7a26474`](https://github.com/dstroy0/ProtoCore/commit/7a2647446e5a8678f8b5d51588e082ffcd1b16fc))
 - Refuse an SFTP write that does not fill its packet or that the store cannot place, and test the SFTP server. ([`2e15d57`](https://github.com/dstroy0/ProtoCore/commit/2e15d57af20a1b066d00572f25900b335f1dee38))
 - Refuse a length or an offset near 2^32 in each parser where the sum does not fit in 32 bits. ([`b8d1a09`](https://github.com/dstroy0/ProtoCore/commit/b8d1a094662f473909cd9c5e8894b14bfcdcbe1e))
 - Refuse an SSH packet length near 2^32, and test each bad length and frame in each cipher mode. ([`cc950f4`](https://github.com/dstroy0/ProtoCore/commit/cc950f4f948c15abc570ad46dd29a2c7cb66e77a))
@@ -128,6 +132,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6dfd472`](https://github.com/dstroy0/ProtoCore/commit/6dfd472550941dbc53fbd8675ff53a7d40b7b392))
+- update the ESP32 build footprint table [skip ci] ([`6b0ed78`](https://github.com/dstroy0/ProtoCore/commit/6b0ed781d07ed44df15fafc288c7b57963ecc91b))
 - update the ESP32 build footprint table [skip ci] ([`7c84c48`](https://github.com/dstroy0/ProtoCore/commit/7c84c485aae7631d2f5b2f8f88a0c15c948a3ed8))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`486c333`](https://github.com/dstroy0/ProtoCore/commit/486c333c3880eac56243eee332d4838fccc83240))
 - update the ESP32 build footprint table [skip ci] ([`4d16992`](https://github.com/dstroy0/ProtoCore/commit/4d16992e700496c52459ee157e1e54b0cb8c5c88))
