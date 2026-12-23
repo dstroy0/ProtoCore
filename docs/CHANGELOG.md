@@ -2,6 +2,16 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update CHANGELOG.md [skip ci] ([`94e36af`](https://github.com/dstroy0/ProtoCore/commit/94e36af7c4fa227274840283a171b0228ce65556))
+
+### Changes
+
+- State the license in the PlatformIO manifest as its registry reads it, and build the package in CI. ([`fa6f775`](https://github.com/dstroy0/ProtoCore/commit/fa6f775576fa739fed64863f45cb927c49ea3030))
+
 ## [2.0.1] - 2026-12-23
 
 <details>
