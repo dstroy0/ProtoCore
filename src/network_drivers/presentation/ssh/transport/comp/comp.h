@@ -32,7 +32,8 @@ typedef struct
 {
     void (*reset)(uint8_t *, uint8_t);
     void (*set_s2c)(uint8_t *, uint8_t, SshCompAlg);
-    void (*on_newkeys)(uint8_t *, uint8_t);
+    void (*newkeys_sent)(uint8_t *, uint8_t);
+    void (*newkeys_received)(uint8_t *, uint8_t);
     void (*on_auth_success)(uint8_t *, uint8_t);
     embed_bool (*s2c_active)(uint8_t *, uint8_t);
     int (*s2c)(uint8_t *, uint8_t, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
@@ -40,7 +41,8 @@ typedef struct
     embed_bool (*c2s_active)(uint8_t *, uint8_t);
     int (*c2s)(uint8_t *, uint8_t, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
 } CompNs;
-PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, on_newkeys, on_auth_success, s2c_active, s2c, set_c2s, c2s_active, c2s);
+PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, newkeys_sent, newkeys_received, on_auth_success, s2c_active, s2c, set_c2s,
+                    c2s_active, c2s);
 
 /**
  * @brief Reset the compression state of connection i (a new connection). A re-key does NOT run it.
@@ -56,11 +58,22 @@ void protocore_comp_reset(uint8_t *work, uint8_t i);
  */
 void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg);
 /**
- * @brief NEWKEYS completed: start the stream now if KEXINIT selected `zlib`.
+ * @brief SSH_MSG_NEWKEYS went out: the outbound stream starts again from an empty window.
+ *
+ * RFC 4253 sec 6.2 initializes the compression context after each key exchange. `zlib` starts here. `zlib@openssh.com`
+ * starts here only after the login, thus at a key re-exchange. OpenSSH does the same.
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param i I
+ * @param i The SSH connection.
  */
-void protocore_comp_on_newkeys(uint8_t *work, uint8_t i);
+void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i);
+/**
+ * @brief SSH_MSG_NEWKEYS arrived: the inbound stream starts again, by the rule of protocore_comp_newkeys_sent().
+ *
+ * The message itself still uses the state from before it (RFC 4253 sec 7.3).
+ * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param i The SSH connection.
+ */
+void protocore_comp_newkeys_received(uint8_t *work, uint8_t i);
 /**
  * @brief SSH_MSG_USERAUTH_SUCCESS sent: start the stream if .
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -130,7 +143,8 @@ uint8_t *protocore_ssh_comp_span(void);
 /** @brief Module namespace. */
 PROTOCORE_NS CompNs Comp PROTOCORE_UNUSED = {.reset = protocore_comp_reset,
                                              .set_s2c = protocore_comp_set_s2c,
-                                             .on_newkeys = protocore_comp_on_newkeys,
+                                             .newkeys_sent = protocore_comp_newkeys_sent,
+                                             .newkeys_received = protocore_comp_newkeys_received,
                                              .on_auth_success = protocore_comp_on_auth_success,
                                              .s2c_active = protocore_comp_s2c_active,
                                              .s2c = protocore_comp_s2c,

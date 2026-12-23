@@ -39,6 +39,7 @@ typedef struct
     embed_bool s2c_active;                  ///< true once the s2c (deflate) stream started.
     SshCompAlg c2s_alg;                     ///< negotiated client-to-server algorithm.
     embed_bool c2s_active;                  ///< true once the c2s (inflate) stream started.
+    embed_bool authed;                      ///< true after SSH_MSG_USERAUTH_SUCCESS, which lets the delayed method run.
 } SshCompState;
 
 // All SSH compression state, owned by one instance (internal linkage): the per-connection
@@ -103,6 +104,12 @@ static void start_c2s(SshCompState *c)
     c->c2s_active = EMBED_TRUE;
 }
 
+// If @p alg compresses from the next SSH_MSG_NEWKEYS on. The delayed method waits for the login.
+static embed_bool runs_after_newkeys(const SshCompState *c, SshCompAlg alg)
+{
+    return (embed_bool)(alg == SSH_COMP_ZLIB || (alg == SSH_COMP_ZLIB_DELAYED && c->authed));
+}
+
 // --- the entries -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
@@ -120,6 +127,7 @@ void protocore_comp_reset(uint8_t *work, uint8_t i)
     c->s2c_active = EMBED_FALSE;
     c->c2s_alg = SSH_COMP_NONE;
     c->c2s_active = EMBED_FALSE;
+    c->authed = EMBED_FALSE;
     // The deflate work buffer and the inflate window hold the session's decompressed plaintext.
     mmgr_buf_zero(c->work, sizeof(c->work));
     mmgr_buf_zero(c->inf_window, sizeof(c->inf_window));
@@ -146,7 +154,7 @@ void protocore_comp_set_c2s(uint8_t *work, uint8_t i, SshCompAlg alg)
 }
 
 // "zlib" (non-delayed) starts both directions at NEWKEYS; "zlib@openssh.com" waits for auth success.
-void protocore_comp_on_newkeys(uint8_t *work, uint8_t i)
+void protocore_comp_newkeys_sent(uint8_t *work, uint8_t i)
 {
 
     if (i >= MAX_SSH_CONNS)
@@ -156,11 +164,23 @@ void protocore_comp_on_newkeys(uint8_t *work, uint8_t i)
     // RFC 4253 sec 6.2: "The compression context is initialized after each key exchange". Thus a re-exchange
     // starts both streams again, and does not keep the previous LZ77 window.
     SshCompState *c = &COMP_CTX(work)->comp[i];
-    if (c->s2c_alg == SSH_COMP_ZLIB)
+    c->s2c_active = EMBED_FALSE; // a key re-exchange can also select "none"
+    if (runs_after_newkeys(c, c->s2c_alg))
     {
         start_s2c(c);
     }
-    if (c->c2s_alg == SSH_COMP_ZLIB)
+}
+
+void protocore_comp_newkeys_received(uint8_t *work, uint8_t i)
+{
+
+    if (i >= MAX_SSH_CONNS)
+    {
+        return;
+    }
+    SshCompState *c = &COMP_CTX(work)->comp[i];
+    c->c2s_active = EMBED_FALSE; // a key re-exchange can also select "none"
+    if (runs_after_newkeys(c, c->c2s_alg))
     {
         start_c2s(c);
     }
@@ -174,6 +194,7 @@ void protocore_comp_on_auth_success(uint8_t *work, uint8_t i)
         return;
     }
     SshCompState *c = &COMP_CTX(work)->comp[i];
+    c->authed = EMBED_TRUE;
     if (c->s2c_alg == SSH_COMP_ZLIB_DELAYED && !c->s2c_active)
     {
         start_s2c(c);

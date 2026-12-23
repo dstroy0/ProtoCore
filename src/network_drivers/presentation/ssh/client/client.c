@@ -28,6 +28,9 @@
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // SshKexHash (SHA-256/SHA-512 by method)
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"         // rsa-sha2-256/512 host-key verify
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#if PROTOCORE_ENABLE_SSH_ZLIB
+#include "network_drivers/presentation/ssh/transport/comp/comp.h"
+#endif
 #include "network_drivers/transport/tcp/client/client.h"       // TcpClient: the dialed connection.
 #include "network_drivers/transport/tcp/tcp.h"                 // The protocore_client_* calls.
 #include "numeros_scribo/numeros_scribo.h"                     // The single frame engine.
@@ -947,12 +950,14 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
             handled = EMBED_TRUE;
             // RFC 4253 sec 7.3: a NEWKEYS that ends no key exchange is a protocol error.
             SshTransportV.slot = SSH_CLI_SLOT;
-            SshTransport.newkeys_complete(protocore_ssh_transport_span()); // -> SSH_PHASE_SERVICE
+            SshTransport.newkeys_complete(protocore_ssh_transport_span());
+            // RFC 4253 sec 9: a key re-exchange does not change the higher protocols. Thus only the first exchange,
+            // which ends in SSH_PHASE_SERVICE, starts the login. A later one ends in SSH_PHASE_OPEN.
             if (SshTransportV.i32 != 0)
             {
                 cli_fail("NEWKEYS outside a key exchange");
             }
-            else if (!send_service_request())
+            else if (ssh_sess[SSH_CLI_SLOT].phase == SSH_PHASE_SERVICE && !send_service_request())
             {
                 cli_fail("service request send failed");
             }
@@ -977,6 +982,10 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
         if (type == SSH_MSG_USERAUTH_SUCCESS)
         {
             handled = EMBED_TRUE;
+#if PROTOCORE_ENABLE_SSH_ZLIB
+            // zlib@openssh.com starts in each direction after this message.
+            Comp.on_auth_success(protocore_ssh_comp_span(), SSH_CLI_SLOT);
+#endif
             if (send_tcpip_forward())
             {
                 PhaseMachineV.auth_done_args.i = SSH_CLI_SLOT;
@@ -1105,6 +1114,9 @@ static void protocore_ssh_client_begin(const uint8_t *work)
     ssh_transport_init(SSH_CLI_SLOT); // -> SSH_PHASE_IDENT
     ssh_pkt_init(SSH_CLI_SLOT);
     ssh_pkt_set_client(SSH_CLI_SLOT);
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    Comp.reset(protocore_ssh_comp_span(), SSH_CLI_SLOT); // a new connection starts with no stream
+#endif
     ssh_keymat_wipe(SSH_CLI_SLOT);
 
     // Send our identification string, then our KEXINIT.

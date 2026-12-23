@@ -1095,14 +1095,30 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
             SshTransportV.i32 = -1;
             return;
         }
-        Comp.set_c2s(protocore_ssh_comp_span(), i, comp);
+        // Comp names its two streams from the server: c2s inflates what arrives, and s2c deflates what goes out. At the
+        // client, the client-to-server list is thus the one of the stream that goes out.
+        if (as_client)
+        {
+            Comp.set_s2c(protocore_ssh_comp_span(), i, comp);
+        }
+        else
+        {
+            Comp.set_c2s(protocore_ssh_comp_span(), i, comp);
+        }
         if (!protocore_ssh_read_string_at(payload, len, &off, &list, &nlen) ||
             negotiate_alg(list, nlen, compc, 3, &comp, as_client) < 0)
         {
             SshTransportV.i32 = -1;
             return;
         }
-        Comp.set_s2c(protocore_ssh_comp_span(), i, comp);
+        if (as_client)
+        {
+            Comp.set_c2s(protocore_ssh_comp_span(), i, comp);
+        }
+        else
+        {
+            Comp.set_s2c(protocore_ssh_comp_span(), i, comp);
+        }
     }
 #else
     // Both directions must offer "none" (no compression built in).
@@ -2161,8 +2177,8 @@ void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
     ssh_sess[i].out.enc = EMBED_TRUE;
     ssh_sess[i].kexinit_sent = EMBED_FALSE;
 #if PROTOCORE_ENABLE_SSH_ZLIB
-    // "zlib" (non-delayed) starts its s2c (outbound) stream here; idempotent. Thus a re-key does not restart it.
-    Comp.on_newkeys(protocore_ssh_comp_span(), i);
+    // RFC 4253 sec 6.2: the outbound compression context starts again after each key exchange.
+    Comp.newkeys_sent(protocore_ssh_comp_span(), i);
 #endif
 }
 
@@ -2190,6 +2206,10 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     ssh_sess[i].in.epoch = 1u - ssh_sess[i].in.epoch;
     ssh_sess[i].in.enc = EMBED_TRUE;
     ssh_sess[i].kex_active = EMBED_FALSE;
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    // Sec 6.2: the inbound context starts again too. The SSH_MSG_NEWKEYS of the peer used the state from before it.
+    Comp.newkeys_received(protocore_ssh_comp_span(), i);
+#endif
     // Both directions are on the new epoch. Thus the old one goes back. Its keyed GCM contexts go back, and its whole
     // stride in the span of the connection becomes zero (RFC 4253 sec 7.3).
     if (ssh_sess[i].in.epoch == ssh_sess[i].out.epoch)

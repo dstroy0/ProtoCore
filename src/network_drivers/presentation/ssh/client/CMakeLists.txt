@@ -21,6 +21,7 @@ protocore_add_module(network_drivers/presentation/ssh/client
     network_drivers/presentation/ssh/auth
     network_drivers/presentation/ssh/connection
     network_drivers/presentation/ssh/network
+    network_drivers/presentation/ssh/transport/comp
     network_drivers/presentation/ssh/transport/ssh_kexhash
     network_drivers/presentation/ssh/transport/ssh_rsa
     network_drivers/presentation/ssh/transport/transport
