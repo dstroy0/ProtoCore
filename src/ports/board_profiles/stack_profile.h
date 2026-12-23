@@ -155,6 +155,16 @@
 #endif
 
 /**
+ * @brief The 64-bit counters of idemIP (RFC 4293 sec 5): off.
+ *
+ * The adapter reports no counter, and no code reads one. With 0, each counter has 32 bits, and the counter set takes
+ * half of the memory.
+ */
+#ifndef IDEMIP_ENABLE_STATS_HC
+#define IDEMIP_ENABLE_STATS_HC 0
+#endif
+
+/**
  * @brief The destinations that the address selection of idemIP sorts (RFC 6724 sec 6): 1.
  *
  * The adapter selects a source address (sec 5) and sorts no list of destinations. Thus the list keeps its smallest
