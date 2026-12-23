@@ -5123,6 +5123,33 @@ protocore_env(native_idemip_net_static4
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway.
+protocore_env(native_idemip_net_tcp_icmp
+  SUITE unit/ports/idemip/test_idemip_net_tcp_icmp
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # IEC 60870-5-101/-104 codec (services/energy/iec60870): the -104 APCI (I/S/U), the ASDU header + 3-octet IOA, and the -101 FT1.2 fixed/variable link frames (sum checksum).
 protocore_env(native_iec60870
   SUITE unit/src/services/energy/iec60870/test_iec60870

@@ -97,6 +97,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "pmtu/pmtu6.c"
   "tcp/tcp.c"
   "tcp/tcp_ao.c"
+  "tcp/tcp_icmp.c"
   "tcp/tcp_in.c"
   "tcp/tcp_isn.c"
   "tcp/tcp_out.c"

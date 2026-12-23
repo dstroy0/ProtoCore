@@ -71,11 +71,10 @@ static esp_err_t link_receive(void *buffer, uint16_t len, void *driver_buffer)
     if (buffer != NULL && len != 0u && len <= IDEMIP_DMA_FRAME_MAX)
     {
         // The first free buffer, as in the allocation of the connection pool. It must be free and have no hold.
-        embed_word buffers = ~(embed_word)0u;
-        if (IDEMIP_RX_DESCRIPTORS < EMBED_WORD_BITS)
-        {
-            buffers = ((embed_word)1u << IDEMIP_RX_DESCRIPTORS) - 1u;
-        }
+        // The mask has one bit for each buffer, from bit 0.
+        _Static_assert(IDEMIP_RX_DESCRIPTORS >= 1 && IDEMIP_RX_DESCRIPTORS <= EMBED_WORD_BITS,
+                       "the receive buffers must fit the bits of one word");
+        const embed_word buffers = ~(embed_word)0u >> (EMBED_WORD_BITS - IDEMIP_RX_DESCRIPTORS);
         const embed_word ready = EMBED_CALL(anularis.loculus_ready, AnularisCfg, .ring = &s_link_rx);
         const embed_iword slot = EMBED_CALL(anularis.loculus_next, AnularisCfg, .mask = ready & buffers);
         embed_bool held = EMBED_FALSE;

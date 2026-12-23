@@ -126,6 +126,9 @@ typedef struct
     HostPeerTooBigForm too_big_form; ///< the RFC 4884 form of each Datagram Too Big
     embed_bool udp6_zero_cksum;      ///< each IPv6 UDP datagram of the peer carries a zero Checksum (RFC 6936 sec 4)
     unsigned too_bigs;               ///< the Datagram Too Big messages that the peer sent
+    uint16_t unreachable_port;       ///< the gateway refuses each TCP segment to this port, 0 for none
+    uint8_t unreachable_code;        ///< the code of each Destination Unreachable that it answers with
+    unsigned gateway_refusals;       ///< those Destination Unreachable messages
     uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
     embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
     embed_bool capture_on;
@@ -1186,13 +1189,10 @@ static size_t peer_too_big_extension(uint8_t *message)
     return (size_t)IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN + ext_len;
 }
 
-// RFC 1191 sec 2 and sec 4: the gateway drops the datagram at @p ip, which has DF set and does not fit the path. It
-// answers with a Datagram Too Big that carries the MTU of the path, and quotes the datagram. A suite can move the
-// quoted sequence number of a TCP segment out of the window, as a forged message does (RFC 5927 sec 7.2).
-static void peer_too_big(const uint8_t *ip)
+// Quotes the datagram at @p ip in the ICMP error at @p message (RFC 792), and gives the length of the message. A suite
+// can move the quoted sequence number of a TCP segment out of the window, as a forged message does (RFC 5927 sec 7.2).
+static size_t peer_quote(uint8_t *message, const uint8_t *ip)
 {
-    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
-    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
     const size_t len = icmp_build.err_len(ip);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + IDEMIP_ICMP_ERR_HDR_LEN, .src = ip,
                .bytes = len - IDEMIP_ICMP_ERR_HDR_LEN);
@@ -1206,6 +1206,29 @@ static void peer_too_big(const uint8_t *ip)
             quoted[4u + i] = (uint8_t)(seq >> (24u - 8u * i));
         }
     }
+    return len;
+}
+
+// RFC 792: the gateway cannot deliver the datagram at @p ip. It answers with a Destination Unreachable of the code
+// that the suite gave.
+static void peer_unreachable(const uint8_t *ip)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
+    const size_t len = peer_quote(message, ip);
+    icmp_build.error(message, PEER_ICMP_DEST_UNREACHABLE, s_peer.unreachable_code, 0u, len);
+    peer_ip4_frame(frame, HOST_PEER_GATEWAY, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
+    s_peer.gateway_refusals++;
+}
+
+// RFC 1191 sec 2 and sec 4: the gateway drops the datagram at @p ip, which has DF set and does not fit the path. It
+// answers with a Datagram Too Big that carries the MTU of the path, and quotes the datagram.
+static void peer_too_big(const uint8_t *ip)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
+    const size_t len = peer_quote(message, ip);
     const size_t sent = peer_too_big_extension(message);
     // RFC 4884 sec 4: the length attribute is the octet at IDEMIP_ICMP_OFF_LENGTH, above the 16-bit Next-Hop MTU
     const uint32_t field_words = s_peer.too_big_form == HOST_PEER_TOO_BIG_PLAIN
@@ -1317,6 +1340,11 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
     {
         const size_t ihl = idemip_ip4_hdr_len(payload);
         const uint8_t *const seg = payload + ihl;
+        if (s_peer.unreachable_port != 0u && idemip_tcp_dst_port(seg) == s_peer.unreachable_port)
+        {
+            peer_unreachable(payload);
+            return;
+        }
         s_peer.tcp_df = idemip_ip4_df(payload);
         const size_t text = ip_len - ihl - idemip_tcp_hdr_len(seg);
         if (text > s_peer.tcp_text_max)
@@ -1763,6 +1791,20 @@ void host_peer_syn_answer(uint16_t port, HostPeerSynAnswer answer)
     peer_ensure();
     s_peer.syn_port = answer == HOST_PEER_SYN_ACCEPT ? 0u : port;
     s_peer.syn_answer = (uint8_t)answer;
+}
+
+void host_peer_unreachable(uint16_t port, uint8_t code)
+{
+    // The start of the peer clears the rule. Thus the peer starts first.
+    peer_ensure();
+    s_peer.unreachable_port = port;
+    s_peer.unreachable_code = code;
+}
+
+unsigned host_peer_gateway_refusals(void)
+{
+    host_peer_pump();
+    return s_peer.gateway_refusals;
 }
 
 int host_peer_conn_to(uint16_t peer_port)

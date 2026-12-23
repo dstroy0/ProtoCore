@@ -9260,6 +9260,29 @@
       ]
     },
     
+    "native_idemip_net_tcp_icmp": {
+      "desc": "The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. A Port Unreachable refuses a connect (RFC 9293 sec 3.9.2.2). A soft error, and one that quotes no sequence number in flight (RFC 5927 sec 4.1), leave it. An open connection stays (RFC 5927 sec 5.2).",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_tcp_icmp"
+      ]
+    },
+    
     "native_idemip_net_congestion": {
       "desc": "The congestion control of TCP in the idemIP adapter on the host. After a retransmission timeout, the window of the stack grows past the flight of that timeout while its storage holds data, by RFC 9438 sec 4.2 and sec 4.6.",
       "flags": [
