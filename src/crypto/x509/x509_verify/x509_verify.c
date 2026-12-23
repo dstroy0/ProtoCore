@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -353,6 +353,30 @@ void protocore_x509_verify_may_sign(const uint8_t *work)
     if (issuer->has_path_len && issuer->path_len < X509VerifyV.issuer_args.depth)
     {
         verdict(PROTOCORE_X509_ERR_PATH_LEN);
+        return;
+    }
+    verdict(PROTOCORE_X509_OK);
+}
+
+void protocore_x509_verify_tls_server(const uint8_t *work)
+{
+    (void)work;
+    const X509Cert *const cert = X509VerifyV.link_args.cert;
+    if (cert == NULL)
+    {
+        verdict(PROTOCORE_X509_ERR_ARGS);
+        return;
+    }
+    // RFC 8446 sec 4.4.2.2: the key signs the CertificateVerify. Thus a keyUsage has digitalSignature.
+    if (cert->has_ku && (cert->key_usage & PROTOCORE_X509_KU_DIGITAL_SIGNATURE) == 0u)
+    {
+        verdict(PROTOCORE_X509_ERR_NO_DIGITAL_SIGNATURE);
+        return;
+    }
+    // RFC 5280 sec 4.2.1.12: the certificate is only for the purposes that extKeyUsage has.
+    if (cert->has_eku && (cert->ext_key_usage & (PROTOCORE_X509_EKU_SERVER_AUTH | PROTOCORE_X509_EKU_ANY)) == 0u)
+    {
+        verdict(PROTOCORE_X509_ERR_PURPOSE);
         return;
     }
     verdict(PROTOCORE_X509_OK);

@@ -15434,7 +15434,7 @@ protocore_env(native_wycheproof_kat_hw__test_host_hw_reg
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509).
+# RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509).
 protocore_env(native_x509
   SUITE unit/src/crypto/x509/test_x509
   SOURCES

@@ -5472,7 +5472,7 @@ a VIEW. Each field is a pointer into the encoding of the caller, and a length. A
 structure, and the encoding must stay longer than the view.
 
 It reports the bytes of the TBSCertificate with no change, because the signature covers them (sec
-4.1.1.2). It does the name match of RFC 6125 sec 6.4 only from the `dNSName` entries of the
+4.1.1.2). It does the name match of RFC 9525 sec 6 only from the `dNSName` entries of the
 `subjectAltName`, and never from the common name of the subject.
 
 It verifies nothing itself. The chain checks and the signature check are in `crypto/x509/x509_verify`. The

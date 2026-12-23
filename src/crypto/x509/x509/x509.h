@@ -1,22 +1,20 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file x509.h
- * @brief RFC 5280 certificates: reading one out of the caller's DER (PROTOCORE_ENABLE_X509).
+ * @brief RFC 5280 certificates in the DER of the caller (PROTOCORE_ENABLE_X509).
  *
- * A parse is a view, not a copy. Every field this reports is a pointer into the caller's own bytes
- * and a length. Thus a certificate costs nothing but the struct below and the encoding it points at,
- * and the encoding has to outlive the view.
+ * A parse gives a view. Each field is a pointer into the bytes of the caller, and a length. Thus a
+ * certificate costs only the struct below, and the encoding must stay longer than the view.
  *
- * The TBSCertificate's own bytes are reported too, because that is what the signature covers
- * (sec 4.1.1.2): a verifier hashes exactly those octets. Thus they are handed back exactly as they
- * arrived and not re-encoded from the parsed fields.
+ * The view has the bytes of the TBSCertificate too, because the signature covers them (sec 4.1.1.2).
+ * A verifier hashes these octets with no change.
  *
- * This module reads and matches. It verifies nothing: a signature needs the key algorithms, and a
- * chain needs a trust anchor and a clock. Thus both sit above this. What a certificate SAYS - the
- * algorithm identifiers and @ref X509Cert itself - is crypto/x509/x509_types, because a build
- * that authenticates by raw public key needs those words without needing this parser.
+ * This module reads and matches. It verifies nothing. A signature needs the key algorithms, and a
+ * chain needs a trust anchor and a clock. The algorithm identifiers and @ref X509Cert are in
+ * crypto/x509/x509_types. A build that authenticates by raw public key needs those types, and it
+ * does not need this parser.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -64,10 +62,11 @@ typedef struct
  *                            a call's true/false outcome
  * @var X509Ns::parse
  *                          read one Certificate (sec 4.1). Refuses anything it cannot represent
- *                          and not reporting a partial view
+ *                          and not reporting a partial view. A critical extension that it does
+ *                          not know, and an extension that comes twice, end the parse (sec 4.2)
  * @var X509Ns::name_match
- *                          whether the certificate speaks for @c match_args.host, by RFC 6125
- *                          sec 6.4: the subjectAltName dNSName entries only, never the subject
+ *                          whether the certificate speaks for @c match_args.host, by RFC 9525
+ *                          sec 6: the subjectAltName dNSName entries only, never the subject
  *                          common name
  *
  * No storage member: a parse works in the caller's encoding and reports on this handle.

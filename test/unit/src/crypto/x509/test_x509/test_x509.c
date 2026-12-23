@@ -1,18 +1,20 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// Host tests for src/crypto/x509/x509.h - RFC 5280 certificates, and RFC 6125 name matching.
+// Host tests for src/crypto/x509/x509.h - RFC 5280 certificates, and RFC 9525 name matching.
 //
 // The certificates are real: made by OpenSSL, dumped into x509_fixture.h with the values OpenSSL
 // itself reports for them. A parser checked only against DER its own author assembled proves the
 // author's idea of the encoding twice over, which is how a parser and its suite agree on a bug.
 //
-// The name-matching cases are the ones that decide whether a connection goes to the right server.
-// RFC 6125 sec 6.4.3's three rules each get a case, and so does each way a wildcard can be
-// stretched past them - *.com, bar.*.example.net, and a wildcard asked to span a dot.
+// The cases of the name match decide whether a connection goes to the right server. RFC 9525 sec 6.3 has one form of
+// a wildcard: the whole left-most label. Each other form gets a case, and none of them matches.
+//
+// x509_build.h builds a certificate from its parts. With it, a case can break one field or one extension.
 
 #include "crypto/x509/x509/x509.h"
 #include "memoria_operor/memoria_operor.h"
+#include "x509_build.h"
 #include "x509_fixture.h"
 
 #include <unity.h>
@@ -183,7 +185,7 @@ void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 }
 
 // ---------------------------------------------------------------------------
-// RFC 6125 sec 6.4: name matching
+// RFC 9525 sec 6: name matching
 // ---------------------------------------------------------------------------
 
 // The fixture's SAN is DNS:leaf.example.com, DNS:*.wild.example.com, DNS:other.example.net.
@@ -194,7 +196,7 @@ void test_an_exact_dns_name_matches(void)
     TEST_ASSERT_TRUE(matches("other.example.net")); // any entry in the list, not just the first
 }
 
-// sec 6.4.1: the comparison is case-insensitive, and a trailing dot names the same host.
+// sec 6.3: the comparison ignores the case, and a dot at the end names the same host.
 void test_a_name_matches_regardless_of_case_or_a_trailing_dot(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
@@ -210,7 +212,7 @@ void test_a_name_that_is_not_in_the_list_does_not_match(void)
     TEST_ASSERT_FALSE(matches(""));
 }
 
-// sec 6.4.3 rule 2: the wildcard label matches exactly one label.
+// sec 6.3: the wildcard label matches exactly one label.
 void test_a_wildcard_matches_one_label(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
@@ -227,9 +229,8 @@ void test_a_wildcard_does_not_span_a_dot_or_match_the_bare_domain(void)
     TEST_ASSERT_FALSE(matches("wild.example.com"));
 }
 
-// A certificate with no subjectAltName speaks for no name. sec 6.4.4 forbids falling back to the
-// subject common name when a DNS-ID is available, and this reads only DNS-IDs - so the fallback
-// does not exist at all and not existing and being skipped.
+// A certificate with no subjectAltName speaks for no name. RFC 9525 sec 2 does not use the common name of the
+// subject.
 void test_a_certificate_without_a_san_matches_nothing(void)
 {
     TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER))); // CN=Test Root CA, no SAN
@@ -251,4 +252,414 @@ void test_a_match_needs_both_a_certificate_and_a_name(void)
     X509V.match_args.host = NULL;
     X509.name_match(NULL);
     TEST_ASSERT_FALSE(X509V.ok);
+}
+
+// ---------------------------------------------------------------------------
+// One part at a time, over the builder of x509_build.h
+// ---------------------------------------------------------------------------
+
+static uint8_t g_der[X509_BUILD_MAX];
+static uint8_t g_tail[X509_BUILD_MAX];
+static uint8_t g_list[X509_BUILD_MAX];
+
+static embed_bool parse_parts(const X509Parts *parts)
+{
+    return parse(g_der, x509_build(g_der, parts));
+}
+
+// A certificate with the @p len octets at g_list as its extensions.
+static embed_bool parse_list(size_t len)
+{
+    X509Parts parts = x509_parts();
+    parts.part[X509_PART_TAIL].p = g_tail;
+    parts.part[X509_PART_TAIL].len = x509_extensions(g_tail, g_list, len);
+    return parse_parts(&parts);
+}
+
+// A certificate with one extension.
+static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8_t *value, size_t len)
+{
+    return parse_list(x509_extension(g_list, leaf, critical, value, len));
+}
+
+/** @brief One part, and whether the certificate with it parses. */
+typedef struct
+{
+    size_t part;
+    uint8_t len;
+    uint8_t octets[24];
+} PartCase;
+
+void test_a_certificate_of_good_parts_parses(void)
+{
+    static const uint8_t ISSUER_ID[] = {0x81, 0x02, 0x00, 0x01};
+    X509Parts parts = x509_parts();
+    TEST_ASSERT_TRUE(parse_parts(&parts));
+    TEST_ASSERT_EQUAL_UINT8(2u, X509V.cert.version);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_SIG_ED25519, X509V.cert.sig_alg);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_KEY_ED25519, X509V.cert.key_alg);
+    TEST_ASSERT_EQUAL_UINT(32u, X509V.cert.key.len);
+    // sec 4.1.2.1: a version that is not there is v1. sec 4.1.2.8: a unique identifier can follow the key.
+    parts.part[X509_PART_VERSION].len = 0u;
+    parts.part[X509_PART_TAIL] = X509_BYTES(ISSUER_ID);
+    TEST_ASSERT_TRUE(parse_parts(&parts));
+    TEST_ASSERT_EQUAL_UINT8(0u, X509V.cert.version);
+}
+
+// sec 4.1: each field has its type, and a field that has another type or no whole value ends the parse.
+void test_a_part_that_is_malformed_is_refused(void)
+{
+    static const PartCase BAD[] = {
+        {X509_PART_VERSION, 4u, {0xA0, 0x02, 0x05, 0x00}},
+        {X509_PART_VERSION, 5u, {0xA0, 0x03, 0x02, 0x01, 0x03}},
+        {X509_PART_VERSION, 8u, {0xA0, 0x06, 0x02, 0x01, 0x02, 0x02, 0x01, 0x02}},
+        {X509_PART_SERIAL, 2u, {0x05, 0x00}},
+        {X509_PART_TBS_ALG, 2u, {0x05, 0x00}},
+        {X509_PART_ISSUER, 2u, {0x05, 0x00}},
+        {X509_PART_VALIDITY, 2u, {0x05, 0x00}},
+        {X509_PART_VALIDITY, 4u, {0x30, 0x02, 0x05, 0x00}},
+        {X509_PART_VALIDITY,
+         19u,
+         {0x30, 0x11, 0x17, 0x0D, '2', '6', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z', 0x05, 0x00}},
+        {X509_PART_SUBJECT, 2u, {0x05, 0x00}},
+        {X509_PART_SPKI, 2u, {0x05, 0x00}},
+        {X509_PART_SPKI, 4u, {0x30, 0x02, 0x30, 0xFF}},
+        {X509_PART_SPKI, 4u, {0x30, 0x02, 0x05, 0x00}},
+        {X509_PART_SPKI, 4u, {0x30, 0x02, 0x30, 0x00}},
+        {X509_PART_SPKI, 11u, {0x30, 0x09, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x05, 0x00}},
+        {X509_PART_SPKI,
+         15u,
+         {0x30, 0x0D, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x02, 0x00, 0x11, 0x05, 0x00}},
+        {X509_PART_TAIL, 4u, {0xA3, 0x02, 0x05, 0x00}},
+        {X509_PART_TAIL, 4u, {0xA3, 0x02, 0x30, 0xFF}},
+        {X509_PART_TAIL, 6u, {0xA3, 0x04, 0x30, 0x00, 0x05, 0x00}},
+        {X509_PART_TAIL, 6u, {0xA3, 0x04, 0x30, 0x02, 0x30, 0xFF}},
+        {X509_PART_ALG, 2u, {0x05, 0x00}},
+        {X509_PART_SIG, 0u, {0u}},
+        {X509_PART_SIG, 2u, {0x05, 0x00}},
+        {X509_PART_SIG, 6u, {0x03, 0x02, 0x00, 0xAA, 0x05, 0x00}},
+    };
+    static const uint8_t CUT[] = {0x30, 0xFF};
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        X509Parts parts = x509_parts();
+        parts.part[BAD[k].part].p = BAD[k].octets;
+        parts.part[BAD[k].part].len = BAD[k].len;
+        TEST_ASSERT_FALSE_MESSAGE(parse_parts(&parts), "a part of the wrong form parsed");
+    }
+    for (size_t k = 0u; k < X509_PARTS; k++)
+    {
+        X509Parts parts = x509_parts();
+        parts.part[k] = X509_BYTES(CUT);
+        TEST_ASSERT_FALSE_MESSAGE(parse_parts(&parts), "a part with no whole value parsed");
+    }
+    // The TBSCertificate has another type, or the certificate holds nothing
+    static const uint8_t NO_TBS[] = {0x30, 0x02, 0x05, 0x00};
+    static const uint8_t NOTHING[] = {0x30, 0x00};
+    static const uint8_t EMPTY_TBS[] = {0x30, 0x02, 0x30, 0x00};
+    TEST_ASSERT_FALSE(parse(NO_TBS, sizeof(NO_TBS)));
+    TEST_ASSERT_FALSE(parse(NOTHING, sizeof(NOTHING)));
+    TEST_ASSERT_FALSE(parse(EMPTY_TBS, sizeof(EMPTY_TBS)));
+}
+
+// A value ends inside the value that holds it. Here the key follows the SubjectPublicKeyInfo, and does not lie in it.
+void test_a_key_outside_its_structure_is_refused(void)
+{
+    static const uint8_t OUTSIDE[] = {0x30, 0x07, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x02, 0x00, 0x11};
+    X509Parts parts = x509_parts();
+    parts.part[X509_PART_SPKI] = X509_BYTES(OUTSIDE);
+    TEST_ASSERT_FALSE(parse_parts(&parts));
+}
+
+/** @brief One AlgorithmIdentifier, and what the parse reads from it. */
+typedef struct
+{
+    uint8_t len;
+    uint8_t octets[24];
+    uint8_t want;
+} AlgorithmCase;
+
+// sec 4.1.1.2: the two algorithm fields MUST be the same. The octets are those of the two that no profile here names,
+// so that a comparison of the read algorithm alone passes them.
+void test_each_signature_algorithm_and_its_two_copies(void)
+{
+    static const AlgorithmCase ALG[] = {
+        {13u,
+         {0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B},
+         PROTOCORE_X509_SIG_RSA_SHA256},
+        {13u,
+         {0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0C},
+         PROTOCORE_X509_SIG_RSA_SHA384},
+        {13u,
+         {0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0D},
+         PROTOCORE_X509_SIG_RSA_SHA512},
+        {13u,
+         {0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0A},
+         PROTOCORE_X509_SIG_RSA_PSS},
+        {12u,
+         {0x30, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02},
+         PROTOCORE_X509_SIG_ECDSA_SHA256},
+        {12u,
+         {0x30, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x03},
+         PROTOCORE_X509_SIG_ECDSA_SHA384},
+        {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70}, PROTOCORE_X509_SIG_ED25519},
+        {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x71}, PROTOCORE_X509_SIG_UNKNOWN},
+        {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x72}, PROTOCORE_X509_SIG_UNKNOWN},
+        {2u, {0x30, 0x00}, PROTOCORE_X509_SIG_UNKNOWN},
+    };
+    const size_t count = sizeof(ALG) / sizeof(ALG[0]);
+    for (size_t inner = 0u; inner < count; inner++)
+    {
+        for (size_t outer = 0u; outer < count; outer++)
+        {
+            X509Parts parts = x509_parts();
+            parts.part[X509_PART_TBS_ALG].p = ALG[inner].octets;
+            parts.part[X509_PART_TBS_ALG].len = ALG[inner].len;
+            parts.part[X509_PART_ALG].p = ALG[outer].octets;
+            parts.part[X509_PART_ALG].len = ALG[outer].len;
+            TEST_ASSERT_EQUAL_MESSAGE(inner == outer, parse_parts(&parts), "the two algorithm fields");
+        }
+    }
+    for (size_t k = 0u; k < count; k++)
+    {
+        X509Parts parts = x509_parts();
+        parts.part[X509_PART_TBS_ALG].p = ALG[k].octets;
+        parts.part[X509_PART_TBS_ALG].len = ALG[k].len;
+        parts.part[X509_PART_ALG] = parts.part[X509_PART_TBS_ALG];
+        TEST_ASSERT_TRUE(parse_parts(&parts));
+        TEST_ASSERT_EQUAL_UINT8(ALG[k].want, X509V.cert.sig_alg);
+    }
+}
+
+// RFC 5480 sec 2.1.1: the parameters of an EC key name its curve. A key with another curve or no curve is of no use.
+void test_each_key_algorithm(void)
+{
+    static const AlgorithmCase ALG[] = {
+        {13u, {0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01}, PROTOCORE_X509_KEY_RSA},
+        {21u,
+         {0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01,
+          0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07},
+         PROTOCORE_X509_KEY_EC_P256},
+        {18u,
+         {0x30, 0x10, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01, 0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x22},
+         PROTOCORE_X509_KEY_UNKNOWN},
+        {11u, {0x30, 0x09, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01}, PROTOCORE_X509_KEY_UNKNOWN},
+        {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x71}, PROTOCORE_X509_KEY_UNKNOWN},
+    };
+    static const uint8_t KEY[] = {0x03, 0x02, 0x00, 0x11};
+    uint8_t spki[32];
+    for (size_t k = 0u; k < sizeof(ALG) / sizeof(ALG[0]); k++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = ALG[k].octets, .bytes = ALG[k].len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki + ALG[k].len, .src = KEY, .bytes = sizeof(KEY));
+        X509Parts parts = x509_parts();
+        parts.part[X509_PART_SPKI].p = spki;
+        parts.part[X509_PART_SPKI].len = x509_put(spki, 0x30u, spki, ALG[k].len + sizeof(KEY));
+        TEST_ASSERT_TRUE(parse_parts(&parts));
+        TEST_ASSERT_EQUAL_UINT8(ALG[k].want, X509V.cert.key_alg);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RFC 5280 sec 4.2: the extensions
+// ---------------------------------------------------------------------------
+
+/** @brief The last number of the OID of each extension that a case uses (id-ce, 2.5.29). */
+#define LEAF_KEY_USAGE 15u
+#define LEAF_SUBJECT_ALT_NAME 17u
+#define LEAF_BASIC_CONSTRAINTS 19u
+#define LEAF_NAME_CONSTRAINTS 30u
+#define LEAF_EXT_KEY_USAGE 37u
+
+// sec 4.2: a system MUST reject a certificate with a critical extension that it does not recognize. The name
+// constraints of a CA are such an extension here, and a parse that steps over them gives that CA each name.
+void test_rfc5280_an_unknown_critical_extension_is_refused(void)
+{
+    static const uint8_t VALUE[] = {0x30, 0x00};
+    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, sizeof(VALUE)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, sizeof(VALUE)));
+    // critical has the default FALSE. An encoder that writes it says no more than one that does not.
+    static const uint8_t WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x1E,
+                                      0x01, 0x01, 0x00, 0x04, 0x02, 0x30, 0x00};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = WRITTEN, .bytes = sizeof(WRITTEN));
+    TEST_ASSERT_TRUE(parse_list(sizeof(WRITTEN)));
+}
+
+// sec 4.2: a certificate MUST NOT include more than one instance of a particular extension.
+void test_rfc5280_a_repeated_extension_is_refused(void)
+{
+    static const uint8_t CONSTRAINTS[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+    static const uint8_t USAGE[] = {0x03, 0x02, 0x07, 0x80};
+    static const uint8_t NAMES[] = {0x30, 0x03, 0x82, 0x01, 'a'};
+    static const uint8_t PURPOSE[] = {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
+    static const X509Bytes VALUE[4] = {
+        {CONSTRAINTS, sizeof(CONSTRAINTS)}, {USAGE, sizeof(USAGE)}, {NAMES, sizeof(NAMES)}, {PURPOSE, sizeof(PURPOSE)}};
+    static const uint8_t LEAF[4] = {LEAF_BASIC_CONSTRAINTS, LEAF_KEY_USAGE, LEAF_SUBJECT_ALT_NAME, LEAF_EXT_KEY_USAGE};
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        size_t used = x509_extension(g_list, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
+        TEST_ASSERT_TRUE(parse_list(used));
+        used += x509_extension(g_list + used, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
+        TEST_ASSERT_FALSE(parse_list(used));
+    }
+}
+
+/** @brief One value of an extension. */
+typedef struct
+{
+    uint8_t leaf;
+    uint8_t len;
+    uint8_t octets[16];
+} ValueCase;
+
+void test_an_extension_value_that_is_malformed_is_refused(void)
+{
+    static const ValueCase BAD[] = {
+        {LEAF_BASIC_CONSTRAINTS, 2u, {0x05, 0x00}},
+        {LEAF_BASIC_CONSTRAINTS, 2u, {0x30, 0xFF}},
+        {LEAF_BASIC_CONSTRAINTS, 4u, {0x30, 0x00, 0x05, 0x00}},
+        {LEAF_BASIC_CONSTRAINTS, 5u, {0x30, 0x03, 0x01, 0x01, 0x01}},
+        {LEAF_BASIC_CONSTRAINTS, 6u, {0x30, 0x04, 0x01, 0x02, 0xFF, 0xFF}},
+        {LEAF_BASIC_CONSTRAINTS, 7u, {0x30, 0x05, 0x01, 0x01, 0xFF, 0x05, 0x00}},
+        {LEAF_BASIC_CONSTRAINTS, 12u, {0x30, 0x0A, 0x01, 0x01, 0xFF, 0x02, 0x05, 0x01, 0x00, 0x00, 0x00, 0x00}},
+        {LEAF_BASIC_CONSTRAINTS, 11u, {0x30, 0x09, 0x01, 0x01, 0xFF, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01}},
+        {LEAF_KEY_USAGE, 2u, {0x05, 0x00}},
+        {LEAF_KEY_USAGE, 2u, {0x03, 0xFF}},
+        {LEAF_KEY_USAGE, 3u, {0x03, 0x01, 0x00}},
+        {LEAF_KEY_USAGE, 4u, {0x03, 0x02, 0x08, 0x80}},
+        {LEAF_KEY_USAGE, 6u, {0x03, 0x02, 0x07, 0x80, 0x05, 0x00}},
+        {LEAF_EXT_KEY_USAGE, 2u, {0x05, 0x00}},
+        {LEAF_EXT_KEY_USAGE, 2u, {0x30, 0xFF}},
+        {LEAF_EXT_KEY_USAGE, 2u, {0x30, 0x00}},
+        {LEAF_EXT_KEY_USAGE, 4u, {0x30, 0x02, 0x05, 0x00}},
+        {LEAF_EXT_KEY_USAGE, 4u, {0x30, 0x02, 0x06, 0xFF}},
+        {LEAF_EXT_KEY_USAGE, 10u, {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00, 0x05, 0x00}},
+    };
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse_extension(BAD[k].leaf, EMBED_FALSE, BAD[k].octets, BAD[k].len),
+                                  "a malformed extension value parsed");
+    }
+}
+
+// Extension ::= SEQUENCE { extnID, critical, extnValue }. Each of these breaks that form.
+void test_an_extension_that_is_malformed_is_refused(void)
+{
+    static const ValueCase BAD[] = {
+        {0u, 2u, {0x30, 0xFF}},
+        {0u, 2u, {0x05, 0x00}},
+        {0u, 2u, {0x30, 0x00}},
+        {0u, 4u, {0x30, 0x02, 0x05, 0x00}},
+        {0u, 4u, {0x30, 0x02, 0x06, 0xFF}},
+        {0u, 7u, {0x30, 0x05, 0x06, 0x03, 0x55, 0x1D, 0x0E}},
+        {0u, 9u, {0x30, 0x07, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x05, 0x00}},
+        {0u, 12u, {0x30, 0x0A, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x01, 0x01, 0x01, 0x04, 0x00}},
+        {0u, 11u, {0x30, 0x09, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x04, 0x00, 0x05, 0x00}},
+    };
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = BAD[k].octets, .bytes = BAD[k].len);
+        TEST_ASSERT_FALSE_MESSAGE(parse_list(BAD[k].len), "a malformed extension parsed");
+    }
+}
+
+void test_each_extension_value_reads_as_it_is_written(void)
+{
+    static const uint8_t NO_CA[] = {0x30, 0x00};
+    static const uint8_t WRITTEN_NO_CA[] = {0x30, 0x03, 0x01, 0x01, 0x00};
+    static const uint8_t LENGTH_ONLY[] = {0x30, 0x03, 0x02, 0x01, 0x02};
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, NO_CA, sizeof(NO_CA)));
+    TEST_ASSERT_TRUE(X509V.cert.has_bc);
+    TEST_ASSERT_FALSE(X509V.cert.is_ca);
+    TEST_ASSERT_FALSE(X509V.cert.has_path_len);
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, WRITTEN_NO_CA, sizeof(WRITTEN_NO_CA)));
+    TEST_ASSERT_FALSE(X509V.cert.is_ca);
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, LENGTH_ONLY, sizeof(LENGTH_ONLY)));
+    TEST_ASSERT_EQUAL_UINT32(2u, X509V.cert.path_len);
+
+    // sec 4.2.1.3: bit 8, decipherOnly, is the first bit of the second octet. The bits past it name nothing.
+    static const uint8_t NINE_BITS[] = {0x03, 0x03, 0x07, 0x01, 0x80};
+    static const uint8_t MORE_BITS[] = {0x03, 0x04, 0x00, 0x80, 0x00, 0xFF};
+    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, NINE_BITS, sizeof(NINE_BITS)));
+    TEST_ASSERT_EQUAL_HEX16(0x0180u, X509V.cert.key_usage);
+    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, MORE_BITS, sizeof(MORE_BITS)));
+    TEST_ASSERT_EQUAL_HEX16(PROTOCORE_X509_KU_DIGITAL_SIGNATURE, X509V.cert.key_usage);
+
+    // sec 4.2.1.12: clientAuth, then serverAuth, then anyExtendedKeyUsage
+    static const uint8_t PURPOSE[] = {0x30, 0x1A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
+                                      0x03, 0x02, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
+                                      0x03, 0x01, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
+    TEST_ASSERT_TRUE(parse_extension(LEAF_EXT_KEY_USAGE, EMBED_TRUE, PURPOSE, sizeof(PURPOSE)));
+    TEST_ASSERT_TRUE(X509V.cert.has_eku);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_X509_EKU_SERVER_AUTH | PROTOCORE_X509_EKU_ANY, X509V.cert.ext_key_usage);
+}
+
+// ---------------------------------------------------------------------------
+// RFC 9525 sec 6: each form of a name
+// ---------------------------------------------------------------------------
+
+/** @brief A name of the certificate, the name that the caller asks for, and whether they match. */
+typedef struct
+{
+    const char *presented;
+    size_t len;
+    const char *host;
+    embed_bool want;
+} NameCase;
+
+// sec 6.3: the wildcard is the whole left-most label, and it stands for one whole label.
+void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
+{
+    static const NameCase CASES[] = {
+        {"a.example", 9u, "A.EXAMPLE", EMBED_TRUE},
+        {"*.a.example", 11u, "x.a.example", EMBED_TRUE},
+        {"*.a.example", 11u, "x.A.Example.", EMBED_TRUE},
+        {"*.a.example", 11u, "x.b.example", EMBED_FALSE},
+        {"*.a.example", 11u, "x.aa.example", EMBED_FALSE},
+        {"*.a.example", 11u, ".a.example", EMBED_FALSE},
+        {"*.a.example", 11u, "localhost", EMBED_FALSE},
+        {"*.example", 9u, "a.example", EMBED_FALSE},
+        {"*", 1u, "a", EMBED_FALSE},
+        {"*.", 2u, "a.", EMBED_FALSE},
+        {"b*.a.example", 12u, "bx.a.example", EMBED_FALSE},
+        {"*b.a.example", 12u, "xb.a.example", EMBED_FALSE},
+        {"x.*.example", 11u, "x.a.example", EMBED_FALSE},
+        {"*.*.example", 11u, "x.a.example", EMBED_FALSE},
+        {"a.example\0.b.example", 20u, "a.example", EMBED_FALSE},
+        {"", 0u, ".", EMBED_FALSE},
+        {"", 0u, "", EMBED_FALSE},
+    };
+    for (size_t k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    {
+        uint8_t names[48];
+        // Explicit cast reads the text as octets
+        size_t len = x509_put(names, 0x82u, (const uint8_t *)CASES[k].presented, CASES[k].len);
+        len = x509_put(names, 0x30u, names, len);
+        TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, names, len));
+        TEST_ASSERT_EQUAL_MESSAGE(CASES[k].want, matches(CASES[k].host), CASES[k].host);
+    }
+}
+
+void test_a_name_list_with_another_form_matches_only_its_dns_names(void)
+{
+    // rfc822Name "a.b", then dNSName "a.b"
+    static const uint8_t MIXED[] = {0x30, 0x0A, 0x81, 0x03, 'a', '.', 'b', 0x82, 0x03, 'a', '.', 'b'};
+    static const uint8_t MAIL[] = {0x30, 0x05, 0x81, 0x03, 'a', '.', 'b'};
+    static const uint8_t CUT[] = {0x30, 0x02, 0x82, 0xFF};
+    static const uint8_t NO_LIST[] = {0x82, 0x03, 'a', '.', 'b'};
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MIXED, sizeof(MIXED)));
+    TEST_ASSERT_TRUE(matches("a.b"));
+    // A caller can give the length, and the name then needs no terminator
+    X509V.match_args.host = "a.bcd";
+    X509V.match_args.host_len = 3u;
+    X509.name_match(NULL);
+    TEST_ASSERT_TRUE(X509V.ok);
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MAIL, sizeof(MAIL)));
+    TEST_ASSERT_FALSE(matches("a.b"));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, CUT, sizeof(CUT)));
+    TEST_ASSERT_FALSE(matches("a.b"));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, sizeof(NO_LIST)));
+    TEST_ASSERT_FALSE(matches("a.b"));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, 0u));
+    TEST_ASSERT_FALSE(matches("a.b"));
 }

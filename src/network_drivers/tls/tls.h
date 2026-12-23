@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,7 @@ typedef struct
 
     // Client: the trust anchor for the validation of a presented X.509 chain (RFC 5280 sec 6.1). When it is not null,
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
-    // RFC 6125. The client then does not read @c peer_pub. When it is null, the client authenticates the peer by raw
+    // RFC 9525. The client then does not read @c peer_pub. When it is null, the client authenticates the peer by raw
     // public key against @c peer_pub. That is the default of this arm.
     const uint8_t *ca_der; ///< one DER trust anchor, or NULL
     size_t ca_len;         ///< its length
