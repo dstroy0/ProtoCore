@@ -2336,7 +2336,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `DEVICE_ID` | `L7-Application/DeviceUuid` | 913,420 | 73,892 |
 | `LOGBUF` | `L7-Application/LogBuffer` | 913,688 | 77,780 |
 | `core/Templating` | `L7-Application/Templating` | 913,772 | 73,684 |
-| `DIAG` | `L7-Application/Diagnostics` | 913,784 | 73,644 |
 | `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 913,832 | 74,220 |
 | `GUARDRAILS` | `L7-Application/Guardrails` | 913,872 | 74,164 |
 | `STATS+WEB_ASSETS` | `L7-Application/Stats` | 913,940 | 73,740 |
@@ -2352,6 +2351,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `CONFIG_STORE+CONFIG_IO` | `L7-Application/ConfigExport` | 915,192 | 74,332 |
 | `TELNET` | `L5-Session/Telnet` | 915,236 | 75,764 |
 | `SPA_ROUTER` | `L7-Application/SpaFallback` | 915,260 | 73,724 |
+| `DIAG` | `Foundation/Configuration` | 915,396 | 73,644 |
 | `SIMATIC` | `L7-Application/SimaticSerial` | 915,732 | 75,860 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 916,076 | 73,772 |
 | `GPIO_MAP` | `L7-Application/GpioMap` | 916,120 | 73,804 |
@@ -2423,11 +2423,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 970,184 | 78,476 |
 | `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 970,664 | 78,524 |
 | `RELAY+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/PortForward` | 972,388 | 109,000 |
-| `SSH` | `L5-Session/SSHHostKey` | 973,770 | 256,624 |
+| `SSH` | `L5-Session/SSHHostKey` | 973,762 | 256,624 |
 | `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 974,768 | 107,676 |
 | `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 977,604 | 122,948 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/SmbFileClient` | 978,072 | 95,704 |
-| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 985,310 | 258,896 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 985,302 | 258,896 |
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 986,116 | 123,036 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
 | `core/MediaStreaming` | `L7-Application/MediaStreaming` | 988,836 | 216,120 |
@@ -2441,7 +2441,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 1,027,158 | 119,104 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,059,156 | 111,860 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,059,136 | 111,860 |
 
 <!-- prettier-ignore-end -->
 
