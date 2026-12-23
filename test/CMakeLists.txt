@@ -5097,6 +5097,33 @@ protocore_env(native_idemip_net_pmtu4
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router.
+protocore_env(native_idemip_net_pmtu6
+  SUITE unit/ports/idemip/test_idemip_net_pmtu6
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # The static IPv4 address of the idemIP adapter on the host, against the peer.
 protocore_env(native_idemip_net_static4
   SUITE unit/ports/idemip/test_idemip_net_static4

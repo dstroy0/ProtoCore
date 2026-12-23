@@ -105,8 +105,8 @@ EMBED_BEGIN_DECLS
 /** @brief The MSS that a SYN of this end announces: the Ethernet payload less the IPv4 and TCP headers. */
 #define NET_MSS ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN - IDEMIP_TCP_HDR_LEN))
 
-/** @brief The MSS over IPv6: the Ethernet payload less the IPv6 and TCP headers (RFC 8200 sec 8.3). */
-#define NET_MSS6 ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN))
+/** @brief The octets of the IPv6 and TCP headers, which the MSS over IPv6 leaves out (RFC 8200 sec 8.3). */
+#define NET_TCP6_HDRS ((uint16_t)(IDEMIP_IPV6_HDR_LEN + IDEMIP_TCP_HDR_LEN))
 
 /** @brief The octets in front of a TCP segment or a UDP datagram in a transmit buffer that carries IPv6. */
 #define NET_IP6_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN)
@@ -198,7 +198,9 @@ typedef struct
     embed_bool rtt_timing;  ///< the TCB times a segment for a round-trip sample, at TcpPcbCtl::rtseq
     embed_bool nodelay;     ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
     embed_bool fin_wait;    ///< CLOSE came in ESTABLISHED or SYN-RECEIVED: FIN-WAIT-1 of RFC 9293 sec 3.10.4
-    embed_bool pmtu_resend; ///< a Datagram Too Big lowered the path MTU, and each ACK sends a part again
+    embed_bool pmtu_resend; ///< the oldest segment does not fit the path MTU, and each ACK sends a part again
+    uint16_t path_mtu6;     ///< the estimate of the IPv6 path (RFC 8201 sec 4), 0 for the MTU of the link
+    uint32_t path_mtu6_ms;  ///< the time that a Packet Too Big set it
 } NetSend;
 
 /** @brief One buffer that protocore_net_pbuf_alloc gave out. */
@@ -295,6 +297,7 @@ struct IdemipNetStorage
 #endif
     uint8_t hop_limit6;                         ///< CurHopLimit (RFC 4861 sec 6.3.4), 0 for the default of 64
     uint32_t retrans6_ms;                       ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
+    uint16_t link_mtu6;                         ///< LinkMTU (RFC 4861 sec 6.3.4), 0 for the Ethernet payload
     uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
     embed_bool router_probe6_due;               ///< router_probe6 holds a router to probe
     uint32_t router_share_key;                  ///< the random word of the router choice (RFC 4311 sec 2)
@@ -351,7 +354,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_TICK_BORROW) + NET_UNIT_CELL(IDEMIP_DISPATCH_BORROW) + NET_UNIT_CELL(IDEMIP_STATS_BORROW) +  \
      NET_UNIT_CELL(IDEMIP_PHY_BORROW) + NET_UNIT_CELL(IDEMIP_DMA_BORROW) + NET_UNIT_CELL(IDEMIP_DHCP4_BORROW) +        \
      NET_UNIT_CELL(IDEMIP_DHCP6_BORROW) + NET_UNIT_CELL(IDEMIP_ACD_BORROW) + NET_UNIT_CELL(IDEMIP_IP4_ROUTE_BORROW) +  \
-     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +                                        \
+     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_PMTU6_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +   \
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
@@ -477,6 +480,7 @@ static embed_bool net_take_all(NetUnits *u)
     u->acd[0] = net_take(IDEMIP_ACD_BORROW, idemip_owner_acd);
     u->ip4_route = net_take(IDEMIP_IP4_ROUTE_BORROW, idemip_owner_ip4_route);
     u->pmtu4 = net_take(IDEMIP_PMTU4_BORROW, idemip_owner_pmtu4);
+    u->pmtu6[0] = net_take(IDEMIP_PMTU6_BORROW, idemip_owner_pmtu6);
     u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6);
     u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr);
     u->ip6_reass = net_take(IDEMIP_IP6_REASS_BORROW, idemip_owner_ip6_reass);
@@ -497,9 +501,9 @@ static embed_bool net_take_all(NetUnits *u)
 #endif
     return u->netif && u->arp && u->vlan && u->ip4_reass && u->igmp && u->icmp_in && u->ip4_addr && u->udp_pcb &&
            u->tcp_pcb && u->tcp_in && u->tcp_out && u->tcp_isn && u->timeouts && u->tick && u->dispatch && u->stats &&
-           u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 && u->ethip6 &&
-           u->ip6_addr && u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] && u->dad[0] && u->slaac[0] &&
-           u->loopif && u->ip4_ident;
+           u->phy[0] && u->dma[0] && u->dhcp4[0] && u->dhcp6[0] && u->acd[0] && u->ip4_route && u->pmtu4 &&
+           u->pmtu6[0] && u->ethip6 && u->ip6_addr && u->ip6_reass && u->icmp6_in && u->mld6 && u->nd6[0] &&
+           u->dad[0] && u->slaac[0] && u->loopif && u->ip4_ident;
 }
 
 // Clears each unit. Each entry of a unit refuses a borrow that its clear did not run on. The PHY unit has no
@@ -1323,15 +1327,37 @@ static void net_out_keep(struct IdemipNetStorage *n)
     tp->ctl = to->ctl;
 }
 
+// RFC 4861 sec 6.3.4: the MTU of the link for IPv6. A Router Advertisement can lower it below the Ethernet payload.
+static uint16_t net6_link_mtu(const struct IdemipNetStorage *n)
+{
+    return n->link_mtu6 != 0u ? n->link_mtu6 : (uint16_t)IDEMIP_ETH_MAX_PAYLOAD;
+}
+
+// RFC 8201 sec 5.2: the MTU of the IPv6 path of TCB @p tcb. It is the MTU of the link until a Packet Too Big lowers
+// it. Sec 5.3: an estimate that no message lowers for IDEMIP_PMTU6_PROBE_MS gives way to the MTU of the link.
+static uint16_t net6_path_mtu(const struct IdemipNetStorage *n, uint16_t tcb)
+{
+    const uint16_t link = net6_link_mtu(n);
+    const NetSend *const s = &n->send[tcb];
+    const embed_bool held =
+        (embed_bool)(s->path_mtu6 != 0u && (n->now_ms - s->path_mtu6_ms) < (uint32_t)IDEMIP_PMTU6_PROBE_MS);
+    return (held && s->path_mtu6 < link) ? s->path_mtu6 : link;
+}
+
 // The MSS that the segments of the loaded TCB carry: what the peer announced, or the RFC 9293 default.
 static uint16_t net_mss(const struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     const uint16_t mss = tp->ctl.mss;
     // RFC 9293 sec 3.7.1: the effective MSS takes the path MTU. That is the Ethernet payload, or the estimate that
-    // RFC 1191 sec 6.4 keeps for the destination, less the IPv4 and TCP headers.
-    uint16_t own = tp->info.ip_version == 6u ? NET_MSS6 : NET_MSS;
-    if (tp->info.ip_version == 4u)
+    // RFC 1191 sec 6.4 keeps for the destination, less the IPv4 and TCP headers. Over IPv6, each TCB has its estimate.
+    uint16_t own = NET_MSS;
+    if (tp->info.ip_version == 6u)
+    {
+        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the path MTU above the two headers.
+        own = (uint16_t)(net6_path_mtu(n, tp->pcb_args.index) - NET_TCP6_HDRS);
+    }
+    else
     {
         Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
         ri->lookup_args = (Ip4RouteLookupArgs){.dst = net_ip4_word(tp->info.remote_ip)};
@@ -1381,7 +1407,8 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
     if ((flags & IDEMIP_TCP_SYN) != 0u)
     {
         b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        b->mss = v6 ? NET_MSS6 : NET_MSS;
+        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the MTU of the link above the two headers.
+        b->mss = v6 ? (uint16_t)(net6_link_mtu(n) - NET_TCP6_HDRS) : NET_MSS;
     }
     to->vars = tp->vars;
     to->ctl = tp->ctl;
@@ -1449,7 +1476,8 @@ static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame
     {
         b->wnd = PROTOCORE_NET_RCV_WND;
         b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        b->mss = v6 ? NET_MSS6 : NET_MSS;
+        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the MTU of the link above the two headers.
+        b->mss = v6 ? (uint16_t)(net6_link_mtu(n) - NET_TCP6_HDRS) : NET_MSS;
     }
     TcpOut.build(n->u.tcp_out);
     if (to->status != IDEMIP_OK)
@@ -1602,6 +1630,7 @@ static uint16_t net_tcp_acked(struct IdemipNetStorage *n, uint16_t tcb)
 //
 // RFC 1191 sec 6.4: a lower path MTU can leave a queued segment too long for the path. The retransmission then sends
 // the part of it that starts at SND.UNA and fits the MSS. The SYN goes with the first part, and the FIN with the last.
+// The ACK of a part then sends the next one.
 static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
 {
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
@@ -1634,6 +1663,7 @@ static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, u
     if (part < left)
     {
         flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_FIN);
+        n->send[tcb].pmtu_resend = EMBED_TRUE;
     }
     const uint8_t *const data = info.data != NULL ? info.data + start : NULL;
     (void)net_tcp_send(n, info.seq + start, tp->vars.rcv_nxt, flags, data, part, p->tos, p->ttl);
@@ -1709,6 +1739,34 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
     {
         return;
     }
+    n->send[tcb].pmtu_resend = EMBED_TRUE;
+    net_tcp_resend(n, net_pcb_of(n, tcb), tcb);
+}
+
+// RFC 8201 sec 4 and sec 5.4: a Packet Too Big about a TCP segment of this end, which the frame @p frame carries.
+// Dispatch gives the TCB that sent the segment, and that TCB keeps the estimate. A message that lowers nothing sends
+// nothing. RFC 8021 sec 4 has a host ignore an MTU below the IPv6 minimum, and Pmtu6 refuses one.
+static void net_pmtu6_act(struct IdemipNetStorage *n, const uint8_t *frame)
+{
+    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
+    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG || di->ip_version != 6u)
+    {
+        return;
+    }
+    const uint16_t tcb = di->pcb;
+    Pmtu6Io *const pi = IDEMIP_PMTU6_IO(n->u.pmtu6[0]);
+    pi->too_big_args = (Pmtu6TooBigArgs){.msg = frame + di->payload_off,
+                                         .len = di->payload_len,
+                                         .held = net6_path_mtu(n, tcb),
+                                         .link_mtu = net6_link_mtu(n)};
+    pi->now_ms = n->now_ms;
+    Pmtu6.too_big(n->u.pmtu6[0]);
+    if (pi->status != IDEMIP_OK || !pi->decreased)
+    {
+        return;
+    }
+    n->send[tcb].path_mtu6 = pi->mtu;
+    n->send[tcb].path_mtu6_ms = n->now_ms;
     n->send[tcb].pmtu_resend = EMBED_TRUE;
     net_tcp_resend(n, net_pcb_of(n, tcb), tcb);
 }
@@ -2644,9 +2702,6 @@ static void net_acd_pass(struct IdemipNetStorage *n)
 /** @brief RFC 2710 sec 3: the Hop-by-Hop Options header with the Router Alert option of RFC 2711, padded to 8. */
 #define NET_MLD_HBH_LEN 8u
 
-/** @brief RFC 3810 sec 5.2.15: the octets of an MLDv2 Report, which the MTU of the link less the two headers bounds. */
-#define NET_MLD_V2_CAP (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - NET_MLD_HBH_LEN)
-
 // Next Header ICMPv6, length 0, the Router Alert option of RFC 2711 sec 2 with the value 0 (MLD), and a PadN.
 static const uint8_t s_net6_mld_hbh[NET_MLD_HBH_LEN] = {IDEMIP_IP6_NH_ICMPV6, 0u, 0x05u, 0x02u, 0u, 0u, 0x01u, 0u};
 
@@ -3028,7 +3083,9 @@ static void net6_mld_v2(struct IdemipNetStorage *n)
         uint8_t *const hbh = n->transmit + NET_IP6_OFF;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbh, .src = s_net6_mld_hbh, .bytes = NET_MLD_HBH_LEN);
         uint8_t *const msg = hbh + NET_MLD_HBH_LEN;
-        mi->write_args = (Mld6WriteArgs){.out = msg, .cap = NET_MLD_V2_CAP};
+        // RFC 3810 sec 5.2.15: the MTU of the link less the two headers bounds a Report.
+        mi->write_args =
+            (Mld6WriteArgs){.out = msg, .cap = (size_t)net6_link_mtu(n) - IDEMIP_IPV6_HDR_LEN - NET_MLD_HBH_LEN};
         Mld6.write(n->u.mld6);
         if (mi->status != IDEMIP_OK)
         {
@@ -3902,6 +3959,8 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
     if (nd->status == IDEMIP_OK)
     {
         n->retrans6_ms = nd->retrans_ms;
+        // Explicit cast narrows the MTU, which the ND unit holds from the IPv6 minimum to the Ethernet payload
+        n->link_mtu6 = (uint16_t)nd->link_mtu;
     }
     if (idemip_icmp6_ra_cur_hop(msg) != 0u)
     {
@@ -4174,7 +4233,8 @@ static embed_bool net6_udp_send(struct IdemipNetStorage *n, const uint8_t *bound
                                 uint8_t multicast_hops, const uint8_t *dst, uint16_t dst_port, const void *data,
                                 uint16_t len)
 {
-    if ((size_t)len > (size_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN))
+    // RFC 8200 sec 5: a packet does not pass the MTU of the link, and the adapter sends no fragments over IPv6.
+    if ((size_t)len > (size_t)net6_link_mtu(n) - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN)
     {
         return EMBED_FALSE;
     }
@@ -4455,6 +4515,7 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     net6_nd_act(n, request);
     net_tcp_act(n, request);
     net_pmtu4_act(n, request);
+    net_pmtu6_act(n, request);
     net_udp_act(n, request);
     net_udp_unreachable(n, request);
     net_acd_arp(n, request, request_len);
@@ -4725,6 +4786,7 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->v6_up = EMBED_FALSE;
     n->hop_limit6 = 0u;
     n->retrans6_ms = 0u;
+    n->link_mtu6 = 0u;
     n->router_share_key = protocore_platform_rand_u32();
 #if !PROTOCORE_NET_IID_EUI64
     // The clear above took the keys out of Iid, and the next identifier seeds it again. A key of this boot that no

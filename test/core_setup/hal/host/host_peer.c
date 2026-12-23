@@ -123,6 +123,7 @@ typedef struct
     uint32_t igmp_group;             ///< the Multicast Address of that record, in host order
     uint16_t path_mtu;               ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
     uint32_t too_big_seq;            ///< what each Datagram Too Big adds to the quoted sequence number
+    uint32_t ra_mtu;                 ///< the MTU option of each Router Advertisement (RFC 4861 sec 4.6.4), 0 for none
     HostPeerTooBigForm too_big_form; ///< the RFC 4884 form of each Datagram Too Big
     embed_bool udp6_zero_cksum;      ///< each IPv6 UDP datagram of the peer carries a zero Checksum (RFC 6936 sec 4)
     unsigned too_bigs;               ///< the Datagram Too Big messages that the peer sent
@@ -770,6 +771,13 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
                    .bytes = IDEMIP_IP6_ADDR_LEN);
         at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
     }
+    if (s_peer.ra_mtu != 0u)
+    {
+        msg[at] = IDEMIP_ICMP6_ND_OPT_MTU;
+        msg[at + 1u] = 1u;
+        idemip_wr32(msg + at + IDEMIP_ICMP6_ND_OPT_OFF_MTU, s_peer.ra_mtu);
+        at += 8u;
+    }
     peer6_icmp_sum(msg, at, router, s_peer_all_nodes);
     uint8_t mac[IDEMIP_MAC_LEN];
     peer6_group_mac(s_peer_all_nodes, mac);
@@ -969,11 +977,40 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     peer6_udp_put(s_peer_ll6, to, IDEMIP_DHCP6_PORT_SERVER, IDEMIP_DHCP6_PORT_CLIENT, out, put);
 }
 
+// RFC 8201 sec 4: the router drops the IPv6 packet at @p ip6, which does not fit the path. It answers to @p mac with a
+// Packet Too Big that carries the MTU of the path. RFC 4443 sec 3.2: the quote holds as much of the packet as fits the
+// IPv6 minimum MTU. A suite can move the quoted sequence number of a TCP segment, as a forged message does.
+static void peer6_too_big(const uint8_t *ip6, const uint8_t *mac)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+    const size_t whole = (size_t)IDEMIP_IPV6_HDR_LEN + idemip_ip6_payload_len(ip6);
+    const size_t room = (size_t)IDEMIP_IPV6_MIN_MTU - IDEMIP_IPV6_HDR_LEN - IDEMIP_ICMP6_ERR_HDR_LEN;
+    const size_t quote = whole < room ? whole : room;
+    idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_PACKET_TOO_BIG, 0u);
+    idemip_wr32(msg + 4u, s_peer.path_mtu);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_ERR_HDR_LEN, .src = ip6, .bytes = quote);
+    if (idemip_ip6_next_hdr(ip6) == IDEMIP_IP6_NH_TCP)
+    {
+        uint8_t *const seg = msg + IDEMIP_ICMP6_ERR_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+        idemip_wr32(seg + 4u, idemip_tcp_seq(seg) + s_peer.too_big_seq);
+    }
+    const size_t len = (size_t)IDEMIP_ICMP6_ERR_HDR_LEN + quote;
+    peer6_icmp_sum(msg, len, s_peer_ip6, idemip_ip6_src(ip6));
+    peer6_put(frame, s_peer_ip6, idemip_ip6_src(ip6), IDEMIP_IP6_NH_ICMPV6, 64u, len, mac);
+    s_peer.too_bigs++;
+}
+
 // One IPv6 packet from the stack. The peer answers a solicitation for one of its two addresses and, as the router,
 // each Router Solicitation. It takes each UDP datagram, as it takes one over IPv4. A datagram to port 547 goes to
 // the DHCPv6 server of the peer.
 static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
 {
+    if (s_peer.path_mtu != 0u && (size_t)IDEMIP_IPV6_HDR_LEN + idemip_ip6_payload_len(ip6) > s_peer.path_mtu)
+    {
+        peer6_too_big(ip6, idemip_eth_src(frame));
+        return;
+    }
     uint8_t nh = idemip_ip6_next_hdr(ip6);
     const uint8_t *upper = ip6 + IDEMIP_IPV6_HDR_LEN;
     const uint8_t *const src = idemip_ip6_src(ip6);
@@ -990,6 +1027,12 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         uint8_t to[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = src, .bytes = 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = idemip_ip6_dst(ip6), .bytes = 16u);
+        const size_t text = (size_t)idemip_ip6_payload_len(ip6) - idemip_tcp_hdr_len(upper);
+        if (text > s_peer.tcp_text_max)
+        {
+            // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
+            s_peer.tcp_text_max = (uint16_t)text;
+        }
         peer_tcp_seg(upper, idemip_ip6_payload_len(ip6), 0u, from, to);
         return;
     }
@@ -2463,6 +2506,16 @@ void host_peer_ra_send(uint32_t retrans_ms)
     s_peer.router6 = EMBED_TRUE;
     s_peer.ra_retrans_ms = retrans_ms;
     // The first pass brings IPv6 up on the link (RFC 4862 sec 5.3), and the host then takes the advertisement.
+    host_peer_pump();
+    peer6_ra_send();
+    host_peer_pump();
+}
+
+void host_peer_ra_mtu_send(uint32_t mtu)
+{
+    peer_ensure();
+    s_peer.router6 = EMBED_TRUE;
+    s_peer.ra_mtu = mtu;
     host_peer_pump();
     peer6_ra_send();
     host_peer_pump();
