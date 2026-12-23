@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,6 +42,8 @@ EMBED_ENUM_BYTE(protocore_x509_status,
                 PROTOCORE_X509_ERR_KEY_MALFORMED,   ///< the issuer's public key did not decode
                 PROTOCORE_X509_ERR_SIG_MALFORMED,   ///< the signature did not decode
                 PROTOCORE_X509_ERR_BAD_SIGNATURE,   ///< it decoded, and it does not verify
+                PROTOCORE_X509_ERR_NO_DIGITAL_SIGNATURE, ///< RFC 8446 sec 4.4.2.2: keyUsage does not let the key sign
+                PROTOCORE_X509_ERR_PURPOSE,              ///< sec 4.2.1.12: extKeyUsage does not have serverAuth
 );
 
 /** @brief What a signature check is given: the certificate, and the one whose key signed it. */
@@ -106,6 +108,11 @@ typedef struct
  *                                 a signature over arbitrary bytes verifies under a certificate's
  *                                 key, which is what a TLS CertificateVerify is (RFC 8446 sec 4.4.3)
  *
+ * @var X509VerifyNs::tls_server
+ *                                 the certificate of @c link_args.cert is for a TLS server: its keyUsage has
+ *                                 digitalSignature, and its extKeyUsage has serverAuth or any purpose. An
+ *                                 extension that is absent sets no limit
+ *
  * No storage member: the caller hands in the bytes a signature check needs.
  */
 typedef struct
@@ -129,6 +136,7 @@ typedef struct
     void (*const may_sign)(const uint8_t *work);
     void (*const link)(uint8_t *work);
     void (*const message)(uint8_t *work);
+    void (*const tls_server)(const uint8_t *work);
 } X509VerifyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -138,6 +146,7 @@ void protocore_x509_verify_validity(const uint8_t *work);
 void protocore_x509_verify_may_sign(const uint8_t *work);
 void protocore_x509_verify_link(uint8_t *work);
 void protocore_x509_verify_message(uint8_t *work);
+void protocore_x509_verify_tls_server(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `X509Verify.signature(work)` resolves to a named
@@ -149,6 +158,7 @@ static const X509VerifyNs X509Verify __attribute__((unused)) = {
     .may_sign = protocore_x509_verify_may_sign,
     .link = protocore_x509_verify_link,
     .message = protocore_x509_verify_message,
+    .tls_server = protocore_x509_verify_tls_server,
 };
 
 /**

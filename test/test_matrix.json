@@ -962,7 +962,7 @@
     },
 
     "native_x509": {
-      "desc": "RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509). Checked against real certificates OpenSSL made - an Ed25519 CA with basicConstraints/keyUsage, and Ed25519, P-256 and RSA leaves under it - and against the values OpenSSL reports for them, so a field read wrong is a disagreement with an independent encoder rather than with the author. The name-matching cases are sec 6.4.3's three wildcard rules and each way a wildcard can be stretched past them: spanning a dot, matching the bare domain, and a certificate with no SAN matching nothing at all (sec 6.4.4 forbids the common-name fallback).",
+      "desc": "RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509). Checked against real certificates OpenSSL made - an Ed25519 CA with basicConstraints/keyUsage, and Ed25519, P-256 and RSA leaves under it - and against the values OpenSSL reports for them, so a field read wrong is a disagreement with an independent encoder rather than with the author. The name-matching cases are sec 6.4.3's three wildcard rules and each way a wildcard can be stretched past them: spanning a dot, matching the bare domain, and a certificate with no SAN matching nothing at all (sec 6.4.4 forbids the common-name fallback).",
       "flags": [
         "-DPROTOCORE_ENABLE_X509=1"
       ],

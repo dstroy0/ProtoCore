@@ -34,6 +34,7 @@
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "x509_build.h"
 #include "x509_fixture.h"
 
 #include <unity.h>
@@ -89,6 +90,7 @@ static const uint8_t HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61,
 // RFC 8446 sec 6.2 AlertDescription code points.
 #define ALERT_UNEXPECTED_MESSAGE 10
 #define ALERT_HANDSHAKE_FAILURE 40
+#define ALERT_UNSUPPORTED_CERTIFICATE 43
 #define ALERT_DECODE_ERROR 50
 #define ALERT_DECRYPT_ERROR 51
 #define ALERT_INSUFFICIENT_SECURITY 71
@@ -2003,4 +2005,67 @@ void test_rfc8446_s4_6_1_the_client_reads_only_tickets_after_the_handshake(void)
     TEST_ASSERT_FALSE(client_opens_handshake(CUT_HEADER, sizeof(CUT_HEADER), &len));
     TEST_ASSERT_FALSE(client_opens_handshake(CUT_BODY, sizeof(CUT_BODY), &len));
     TEST_ASSERT_FALSE(client_opens_handshake(OTHER, sizeof(OTHER), &len));
+}
+
+// A CA and one leaf. The seed of the leaf of the fixture signs both.
+static uint8_t g_made_ca[X509_BUILD_MAX];
+static uint8_t g_made_leaf[X509_BUILD_MAX];
+static uint8_t g_sign_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(16)));
+
+// Write the certificate with the @p len octets of extensions at @p extensions. The count of its octets.
+static size_t made_cert(uint8_t *out, const uint8_t *extensions, size_t len)
+{
+    static uint8_t tail[X509_BUILD_MAX];
+    static uint8_t body[X509_BUILD_MAX];
+    uint8_t spki[sizeof(X509_BUILD_SPKI)];
+    uint8_t sig[3u + 64u] = {0x03, 0x41, 0x00};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = X509_BUILD_SPKI, .bytes = sizeof(spki));
+    Ed25519.pubkey(g_sign_work, X509_ED25519_LEAF_SEED, spki + 12u);
+    X509Parts parts = x509_parts();
+    parts.part[X509_PART_SPKI] = X509_BYTES(spki);
+    parts.part[X509_PART_TAIL].p = tail;
+    parts.part[X509_PART_TAIL].len = x509_extensions(tail, extensions, len);
+    Ed25519.sign(g_sign_work, X509_ED25519_LEAF_SEED, body, x509_tbs(body, &parts), sig + 3u);
+    parts.part[X509_PART_SIG] = X509_BYTES(sig);
+    return x509_build(out, &parts);
+}
+
+// The alert of a client whose anchor and whose server certificate have these extensions, or 0 where the handshake
+// completes.
+static uint8_t made_chain_alert(const uint8_t *ca_ext, size_t ca_len, const uint8_t *leaf_ext, size_t leaf_len)
+{
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, NULL);
+    cli.ca_len = made_cert(g_made_ca, ca_ext, ca_len);
+    cli.ca_der = g_made_ca;
+    srv.cert_len = made_cert(g_made_leaf, leaf_ext, leaf_len);
+    srv.cert_der = g_made_leaf;
+    return run_handshake(&cli, &srv) ? 0u : client_alert();
+}
+
+// RFC 5280 sec 4.2.1.12 and RFC 8446 sec 4.4.2.2: the certificate of a server is for serverAuth, and its key signs. A
+// certificate that the CA gave to a client proves no server.
+void test_a_certificate_for_another_purpose_does_not_authenticate_a_server(void)
+{
+    static const uint8_t CA[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+    static const uint8_t SERVER[] = {0x30, 0x0A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01};
+    static const uint8_t CLIENT[] = {0x30, 0x0A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x02};
+    static const uint8_t ENCIPHER[] = {0x03, 0x02, 0x05, 0x20};
+    static const uint8_t LIMITS[] = {0x30, 0x00};
+    uint8_t ca_ext[64];
+    uint8_t leaf_ext[64];
+    size_t ca_len = x509_extension(ca_ext, 19u, EMBED_TRUE, CA, sizeof(CA));
+    size_t leaf_len = x509_extension(leaf_ext, 37u, EMBED_TRUE, SERVER, sizeof(SERVER));
+    TEST_ASSERT_EQUAL_UINT8(0u, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
+    leaf_len = x509_extension(leaf_ext, 37u, EMBED_TRUE, CLIENT, sizeof(CLIENT));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
+    leaf_len = x509_extension(leaf_ext, 15u, EMBED_TRUE, ENCIPHER, sizeof(ENCIPHER));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
+
+    // sec 4.2: critical name constraints, which this end does not know, end the use of the leaf and of the anchor
+    leaf_len = x509_extension(leaf_ext, 30u, EMBED_TRUE, LIMITS, sizeof(LIMITS));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
+    leaf_len = x509_extension(leaf_ext, 37u, EMBED_TRUE, SERVER, sizeof(SERVER));
+    ca_len += x509_extension(ca_ext + ca_len, 30u, EMBED_TRUE, LIMITS, sizeof(LIMITS));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
 }

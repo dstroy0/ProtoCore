@@ -541,7 +541,7 @@ The native test matrix has **447 environments**, one for each feature. [`harness
 | `native_ws_deflate` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | WebSocket permessage-deflate (RFC 7692) inbound path wired through the real WS stack. |
 | `native_wycheproof_kat` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/crypto/mac/test_crypto_kat` | Data-driven external known-answer tests for the shared crypto primitives. |
 | `native_wycheproof_kat_hw` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_HW_SHA=1`, `PROTOCORE_HAS_HW_AES=1`, `PROTOCORE_HAS_HW_AESGCM=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/host/test_host_sha_hal`, `unit/ports/host/test_host_aes_hal`, `unit/src/crypto/mac/test_crypto_kat`, `unit/ports/host/test_host_hw_reg` | The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively. |
-| `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 6125 name matching (crypto/x509). |
+| `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509). |
 | `native_x509_verify` | `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509_verify` | RFC 5280 sec 6.1 path validation (crypto/x509_verify). |
 | `native_xmpp` | `PROTOCORE_ENABLE_XMPP=1` | `unit/src/services/iot/xmpp/test_xmpp` | XMPP stanza codec (services/iot/xmpp, RFC 6120): XML-escaped stream/message/presence/iq builders and the stanza-name + attribute readers. |
 | `native_xmss_sign` | `PROTOCORE_ENABLE_XMSS=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1` | `unit/src/crypto/pqc/test_xmss_sign` | XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module. |
@@ -779,7 +779,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6524 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6546 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -10850,7 +10850,7 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_der (32 tests)</b></summary>
+<summary><b>test_der (35 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_short_form_value_reports_its_content_and_successor</b></summary>
@@ -11112,6 +11112,35 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
 
     * **Assertions**:
       * `Assert false (time_at(v, sizeof(v)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_time_with_one_field_out_of_range_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (time_at(value, 15u), BAD[k])`
+      * `Assert false (time_at(value, 15u))`
+      * `Assert false message (time_at(value, 17u), LONG_FORM[k])`
+      * `Assert false (time_at(value, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_time_at_each_edge_of_the_calendar_is_read</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (time_at(value, sizeof(value)), GOOD[k].text)`
+      * `TEST_ASSERT_EQUAL_UINT64_MESSAGE(GOOD[k].want, DerV.u64, GOOD[k].text);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_entry_refuses_a_value_that_is_cut</b> &mdash; <i>An INTEGER of nine octets, with no zero ahead of them</i></summary>
+
+    * **Objective**: An INTEGER of nine octets, with no zero ahead of them
+    * **Assertions**:
+      * `Assert false (DerV.ok)`
+      * `Assert false (DerV.ok)`
+      * `Assert false (uint_at(WIDE, sizeof(WIDE)))`
+      * `Assert false (DerV.ok)`
   </details>
 
 </details>
@@ -66018,7 +66047,7 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (36 tests)</b></summary>
+<summary><b>test_tls_conn (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -66439,6 +66468,18 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
       * `Assert false (client_opens_handshake(CUT_HEADER, sizeof(CUT_HEADER), &len))`
       * `Assert false (client_opens_handshake(CUT_BODY, sizeof(CUT_BODY), &len))`
       * `Assert false (client_opens_handshake(OTHER, sizeof(OTHER), &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_for_another_purpose_does_not_authenticate_a_server</b> &mdash; <i>sec 4.2: critical name constraints, which this end does not know, end the use of the leaf and of the anchor</i></summary>
+
+    * **Objective**: sec 4.2: critical name constraints, which this end does not know, end the use of the leaf and of the anchor
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));`
   </details>
 
 </details>
@@ -74446,7 +74487,7 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_x509 (16 tests)</b></summary>
+<summary><b>test_x509 (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ed25519_leaf_reads_as_openssl_wrote_it</b> &mdash; <i>-set_serial 4919 == 0x1337, and sec 4.1.2.2 keeps it as it was encoded.</i></summary>
@@ -74618,10 +74659,141 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
       * `Assert false (X509V.ok)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_of_good_parts_parses</b> &mdash; <i>sec 4.1.2.1: a version that is not there is v1.</i></summary>
+
+    * **Objective**: sec 4.1.2.1: a version that is not there is v1.
+    * **Assertions**:
+      * `Assert true (parse_parts(&parts))`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, X509V.cert.version);`
+      * `Assert equal (PROTOCORE_X509_SIG_ED25519, X509V.cert.sig_alg)`
+      * `Assert equal (PROTOCORE_X509_KEY_ED25519, X509V.cert.key_alg)`
+      * `Assert equal uint (32u, X509V.cert.key.len)`
+      * `Assert true (parse_parts(&parts))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, X509V.cert.version);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_part_that_is_malformed_is_refused</b> &mdash; <i>The TBSCertificate has another type, or the certificate holds nothing</i></summary>
+
+    * **Objective**: The TBSCertificate has another type, or the certificate holds nothing
+    * **Assertions**:
+      * `Assert false message (parse_parts(&parts), "a part of the wrong form parsed")`
+      * `Assert false message (parse_parts(&parts), "a part with no whole value parsed")`
+      * `Assert false (parse(NO_TBS, sizeof(NO_TBS)))`
+      * `Assert false (parse(NOTHING, sizeof(NOTHING)))`
+      * `Assert false (parse(EMPTY_TBS, sizeof(EMPTY_TBS)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_outside_its_structure_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parse_parts(&parts))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_signature_algorithm_and_its_two_copies</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (inner == outer, parse_parts(&parts), "the two algorithm fields")`
+      * `Assert true (parse_parts(&parts))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALG[k].want, X509V.cert.sig_alg);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_key_algorithm</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse_parts(&parts))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALG[k].want, X509V.cert.key_alg);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5280_an_unknown_critical_extension_is_refused</b> &mdash; <i>critical has the default FALSE.</i></summary>
+
+    * **Objective**: critical has the default FALSE.
+    * **Assertions**:
+      * `Assert false (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, sizeof(VALUE)))`
+      * `Assert true (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, sizeof(VALUE)))`
+      * `Assert true (parse_list(sizeof(WRITTEN)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5280_a_repeated_extension_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse_list(used))`
+      * `Assert false (parse_list(used))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_extension_value_that_is_malformed_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse_extension(BAD[k].leaf, EMBED_FALSE, BAD[k].octets, BAD[k].len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_extension_that_is_malformed_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse_list(BAD[k].len), "a malformed extension parsed")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_extension_value_reads_as_it_is_written</b> &mdash; <i>sec 4.2.1.3: bit 8, decipherOnly, is the first bit of the second octet.</i></summary>
+
+    * **Objective**: sec 4.2.1.3: bit 8, decipherOnly, is the first bit of the second octet.
+    * **Assertions**:
+      * `Assert true (parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, NO_CA, sizeof(NO_CA)))`
+      * `Assert true (X509V.cert.has_bc)`
+      * `Assert false (X509V.cert.is_ca)`
+      * `Assert false (X509V.cert.has_path_len)`
+      * `Assert true (parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, WRITTEN_NO_CA, sizeof(WRITTEN_NO_CA)))`
+      * `Assert false (X509V.cert.is_ca)`
+      * `Assert true (parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, LENGTH_ONLY, sizeof(LENGTH_ONLY)))`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, X509V.cert.path_len);`
+      * `Assert true (parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, NINE_BITS, sizeof(NINE_BITS)))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x0180u, X509V.cert.key_usage);`
+      * `Assert true (parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, MORE_BITS, sizeof(MORE_BITS)))`
+      * `TEST_ASSERT_EQUAL_HEX16(PROTOCORE_X509_KU_DIGITAL_SIGNATURE, X509V.cert.key_usage);`
+      * `Assert true (parse_extension(LEAF_EXT_KEY_USAGE, EMBED_TRUE, PURPOSE, sizeof(PURPOSE)))`
+      * `Assert true (X509V.cert.has_eku)`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_X509_EKU_SERVER_AUTH | PROTOCORE_X509_EKU_ANY, X509V.cert.ext_key_usage);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9525_a_wildcard_is_the_whole_first_label</b> &mdash; <i>Explicit cast reads the text as octets</i></summary>
+
+    * **Objective**: Explicit cast reads the text as octets
+    * **Assertions**:
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, names, len))`
+      * `Assert equal message (CASES[k].want, matches(CASES[k].host), CASES[k].host)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_list_with_another_form_matches_only_its_dns_names</b> &mdash; <i>rfc822Name "a.b", then dNSName "a.b"</i></summary>
+
+    * **Objective**: rfc822Name "a.b", then dNSName "a.b"
+    * **Assertions**:
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MIXED, sizeof(MIXED)))`
+      * `Assert true (matches("a.b"))`
+      * `Assert true (X509V.ok)`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MAIL, sizeof(MAIL)))`
+      * `Assert false (matches("a.b"))`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, CUT, sizeof(CUT)))`
+      * `Assert false (matches("a.b"))`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, sizeof(NO_LIST)))`
+      * `Assert false (matches("a.b"))`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, 0u))`
+      * `Assert false (matches("a.b"))`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_x509_verify (15 tests)</b></summary>
+<summary><b>test_x509_verify (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ed25519_link_verifies</b></summary>
@@ -74770,6 +74942,79 @@ A full directory of all **6524 test cases**, in **386** test suite directories. 
       * `Assert true (load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)))`
       * `Assert equal (PROTOCORE_X509_ERR_ARGS, link_of(&g_leaf, NULL, inside()))`
       * `Assert equal (PROTOCORE_X509_ERR_ARGS, link_of(NULL, &g_leaf, inside()))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_serves_only_its_purposes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_OK, serves(&cert))`
+      * `Assert true (X509VerifyV.ok)`
+      * `Assert equal (PROTOCORE_X509_ERR_PURPOSE, serves(&cert))`
+      * `Assert false (X509VerifyV.ok)`
+      * `Assert equal (PROTOCORE_X509_OK, serves(&cert))`
+      * `Assert equal (PROTOCORE_X509_OK, serves(&cert))`
+      * `Assert equal (PROTOCORE_X509_ERR_NO_DIGITAL_SIGNATURE, serves(&cert))`
+      * `Assert equal (PROTOCORE_X509_OK, serves(&cert))`
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, serves(NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_issuer_with_no_right_to_sign_is_refused</b> &mdash; <i>The same right in a whole link: the CA of the fixture without it</i></summary>
+
+    * **Objective**: The same right in a whole link: the CA of the fixture without it
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_ERR_NOT_A_CA, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_OK, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_ERR_NO_CERT_SIGN, X509VerifyV.status)`
+      * `Assert true (load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)))`
+      * `Assert true (load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)))`
+      * `Assert equal (PROTOCORE_X509_ERR_NO_CERT_SIGN, link_of(&g_leaf, &g_ca, inside()))`
+      * `Assert equal (PROTOCORE_X509_ERR_ISSUER_NAME, link_of(&g_leaf, &g_ca, inside()))`
+      * `Assert true (load(&g_leaf, X509_ED25519_DER, sizeof(X509_ED25519_DER)))`
+      * `Assert equal (PROTOCORE_X509_ERR_ISSUER_NAME, link_of(&g_leaf, &g_ca, inside()))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_check_needs_its_operands</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ecdsa_signature_that_is_malformed_is_refused</b> &mdash; <i>A signature of the right form, and a key that is no point of the curve</i></summary>
+
+    * **Objective**: A signature of the right form, and a key that is no point of the curve
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_rsa_key_or_signature_that_is_malformed_is_refused</b> &mdash; <i>A modulus that is one octet wider than the verifier takes</i></summary>
+
+    * **Objective**: A modulus that is one octet wider than the verifier takes
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL(`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED, judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA,`
+      * `Assert true (load(&g_ca, X509_CA_RSA_DER, sizeof(X509_CA_RSA_DER)))`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED, judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_of_another_length_or_scheme_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
+      * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ALG_UNSUPPORTED,`
   </details>
 
 </details>

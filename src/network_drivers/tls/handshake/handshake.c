@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -103,6 +103,7 @@ static_assert(PROTOCORE_ENABLE_TLS_RPK,
 // RFC 8446 sec 6.2 alerts this driver raises.
 #define TLS_ALERT_UNEXPECTED_MESSAGE 10
 #define TLS_ALERT_HANDSHAKE_FAILURE 40
+#define TLS_ALERT_UNSUPPORTED_CERTIFICATE 43
 #define TLS_ALERT_ILLEGAL_PARAMETER 47
 #define TLS_ALERT_DECODE_ERROR 50
 #define TLS_ALERT_DECRYPT_ERROR 51
@@ -1101,7 +1102,7 @@ static embed_bool peer_key_keep(protocore_x509_key_alg alg, const uint8_t *key, 
 }
 
 // The Certificate of the peer, by the credential that the configuration of this connection accepts. That is an X.509
-// chain to cfg->ca_der (RFC 5280 sec 6.1) plus the RFC 6125 name match, or the RFC 7250 raw public key. In both cases
+// chain to cfg->ca_der (RFC 5280 sec 6.1) plus the RFC 9525 name match, or the RFC 7250 raw public key. In both cases
 // this end keeps the key that it carries, because the CertificateVerify check uses it.
 static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_t len)
 {
@@ -1156,7 +1157,14 @@ static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_
             fail(TLS_ALERT_HANDSHAKE_FAILURE);
             return;
         }
-        // RFC 6125 sec 6.4: the certificate must speak for the name that this end asked for.
+        // The CA gave the certificate to a server, and not to a client or a signer of code.
+        X509Verify.tls_server(work);
+        if (!X509VerifyV.ok)
+        {
+            fail(TLS_ALERT_UNSUPPORTED_CERTIFICATE);
+            return;
+        }
+        // RFC 9525 sec 6: the certificate must speak for the name that this end asked for.
         if (c->cfg->hostname)
         {
             X509V.match_args.cert = &leaf;

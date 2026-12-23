@@ -1,18 +1,17 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file x509_types.h
- * @brief What a certificate SAYS, as types: the algorithm identifiers and the parsed view.
+ * @brief The types of a certificate: the algorithm identifiers and the view of a parse.
  *
- * Vocabulary, not behaviour - no state, no entries, nothing to link. It is a module of its own
- * because two paths need the words and only one needs the parser: a TLS connection that
- * authenticates by RFC 7250 raw public key still carries the peer's key in an @ref X509Cert and
- * still names a signature scheme as a @ref protocore_x509_sig_alg, while the RFC 5280 DER
- * parsing behind PROTOCORE_ENABLE_X509 is exactly what such a build does not compile.
+ * This module has types only. Two paths need them, and only one path needs the parser. A TLS
+ * connection that authenticates by RFC 7250 raw public key has the key of the peer in an
+ * @ref X509Cert. It names a signature scheme as a @ref protocore_x509_sig_alg. Such a build does
+ * not compile the parser of PROTOCORE_ENABLE_X509.
  *
- * A parsed certificate is a VIEW, not a copy: every @ref X509Bytes here points into the caller's
- * own encoding, which has to outlive the view.
+ * Each @ref X509Bytes points into the encoding of the caller. Thus the encoding must stay longer
+ * than the view.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -56,6 +55,12 @@ EMBED_ENUM_BYTE(protocore_x509_key_alg,
 #define PROTOCORE_X509_KU_CRL_SIGN 0x0040u
 /** @} */
 
+/** @name RFC 5280 sec 4.2.1.12 the purposes of ExtendedKeyUsage that this profile reads.
+ *  @{ */
+#define PROTOCORE_X509_EKU_ANY 0x01u         ///< anyExtendedKeyUsage, 2.5.29.37.0
+#define PROTOCORE_X509_EKU_SERVER_AUTH 0x02u ///< id-kp-serverAuth, 1.3.6.1.5.5.7.3.1
+/** @} */
+
 /** @brief A run of the caller's bytes: where a field is, and how much of it there is. */
 typedef struct
 {
@@ -64,15 +69,15 @@ typedef struct
 } X509Bytes;
 
 /**
- * @brief One certificate, as a view over the DER it was read from.
+ * @brief One certificate, as a view of its DER.
  *
  * @var X509Cert::tbs
  *                           the TBSCertificate's own octets, which the signature covers
  * @var X509Cert::serial
- *                           serialNumber's content, as it was encoded (sec 4.1.2.2 allows 20 octets)
+ *                           the content octets of serialNumber (sec 4.1.2.2 allows 20)
  * @var X509Cert::issuer
- *                           the issuer Name, whole and encoded: a chain matches it against a
- *                           subject byte for byte. Thus it is not decoded
+ *                           the DER of the issuer Name. A chain compares it with a subject byte
+ *                           for byte
  * @var X509Cert::subject
  *                           the subject Name, likewise
  * @var X509Cert::spki
@@ -93,6 +98,8 @@ typedef struct
  *                           what its public key is
  * @var X509Cert::key_usage
  *                           the KeyUsage bits, or 0 when the extension is absent
+ * @var X509Cert::ext_key_usage
+ *                           the PROTOCORE_X509_EKU_ purposes of the extKeyUsage extension
  * @var X509Cert::path_len
  *                           basicConstraints pathLenConstraint, when stated
  * @var X509Cert::version
@@ -100,11 +107,13 @@ typedef struct
  * @var X509Cert::is_ca
  *                           basicConstraints cA (sec 4.2.1.9)
  * @var X509Cert::has_bc
- *                           the basicConstraints extension was present at all
+ *                           the certificate has the basicConstraints extension
  * @var X509Cert::has_ku
- *                           the keyUsage extension was present at all
+ *                           the certificate has the keyUsage extension
+ * @var X509Cert::has_eku
+ *                           the certificate has the extKeyUsage extension
  * @var X509Cert::has_path_len
- *                              pathLenConstraint was stated
+ *                              basicConstraints has pathLenConstraint
  */
 typedef struct
 {
@@ -125,9 +134,11 @@ typedef struct
     uint16_t key_usage;
     uint32_t path_len;
     uint8_t version;
+    uint8_t ext_key_usage;
     embed_bool is_ca;
     embed_bool has_bc;
     embed_bool has_ku;
+    embed_bool has_eku;
     embed_bool has_path_len;
 } X509Cert;
 
