@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -2183,8 +2183,11 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     // is already authenticated. Thus resume the open (channel) phase.
     PhaseMachineV.newkeys_done_args.i = i;
     PhaseMachine.newkeys_done(work);
-    // Reset the re-key timer. The volume/time budget starts from this completed KEX.
+    // The volume budget and the time budget start from this completed KEX. A sequence number never goes back (RFC 4253
+    // sec 6.4). Thus the volume is the distance from the numbers of this time.
     ssh_sess[i].last_kex_ms = Clock.ms;
+    ssh_sess[i].last_kex_seq_send = ssh_pkt[i].seq_no_send;
+    ssh_sess[i].last_kex_seq_recv = ssh_pkt[i].seq_no_recv;
     SshTransportV.i32 = 0;
     return;
 }
@@ -4200,8 +4203,8 @@ void ssh_transport_key_re_exchange(uint8_t i)
         return;
     }
     uint32_t elapsed = Clock.ms - s->last_kex_ms;
-    SshTransportV.rekey.seq_send = ssh_pkt[i].seq_no_send;
-    SshTransportV.rekey.seq_recv = ssh_pkt[i].seq_no_recv;
+    SshTransportV.rekey.seq_send = ssh_pkt[i].seq_no_send - s->last_kex_seq_send;
+    SshTransportV.rekey.seq_recv = ssh_pkt[i].seq_no_recv - s->last_kex_seq_recv;
     SshTransportV.rekey.elapsed_ms = elapsed;
     SshTransportV.rekey.pkt_threshold = SSH_REKEY_PACKET_THRESHOLD;
     SshTransportV.rekey.time_threshold_ms = SSH_REKEY_TIME_MS;
