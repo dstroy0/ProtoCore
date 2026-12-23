@@ -5899,14 +5899,15 @@
       "src": []
     },
     "native_sftp_server": {
-      "desc": "The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel. The suite covers a subsystem \"sftp\" CHANNEL_REQUEST tags the channel, SSH_FXP_* requests arrive as CHANNEL_DATA, and responses are read back off the wire. Storage is the RAM mount backend. Expected values are transcribed from draft-ietf-secsh-filexfer-02, the authoritative text for SFTP v3. Nothing else in the matrix compiles this file.",
+      "desc": "The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. The request for the subsystem sftp marks the channel, each request arrives as channel data, and each answer comes from the octets that the stack sent. The store is the RAM mount. The expected values come from draft-ietf-secsh-filexfer-02.",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_SSH_MAX_CHANNELS=3",
         "-DPROTOCORE_ENABLE_MNT=1",
         "-DPROTOCORE_ENABLE_SSH_SFTP=1",
         "-DPROTOCORE_ENABLE_MULTIPART=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_MNT_RAM_FILES=24"
       ],
       "src": [
         "+<shared/ip/ip.c>",
@@ -5975,7 +5976,7 @@
         "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
-        "unit/src/network_drivers/application/sftp/test_ssh_sftp"
+        "unit/src/network_drivers/application/sftp/test_sftp_server"
       ]
     },
     "native_sht3x": {

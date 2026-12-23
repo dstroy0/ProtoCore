@@ -404,7 +404,7 @@ The native test matrix has **442 environments**, one for each feature. [`harness
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
-| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel. |
+| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
 | `native_sha256_kat` | default | `unit/src/crypto/hash/test_digest_vectors` | SHA-256 (crypto/hash/sha256.h) against the RFC 6234 sec 8.5 SHA256 known-answer vectors. |
 | `native_sha256_kat_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_digest_vectors` | The RFC 6234 SHA-256 vectors a second time with the accelerator arm selected, answered by the host SHA HAL so both arms run natively. |
@@ -774,7 +774,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6343 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6370 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1167,7 +1167,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ads (15 tests)</b></summary>
+<summary><b>test_ads (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_constants</b> &mdash; <i>Command ids are the AMS numbering, 1..9 with no gaps.</i></summary>
@@ -1379,6 +1379,19 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_length_near_two_to_the_32_is_refused</b> &mdash; <i>The length of the AMS/TCP header, and then cbData of the AMS header</i></summary>
+
+    * **Objective**: The length of the AMS/TCP header, and then cbData of the AMS header
+    * **Assertions**:
+      * `Assert false (AdsV.ok)`
+      * `Assert true (AdsV.ok)`
+      * `Assert false (AdsV.ok)`
+      * `Assert false (AdsV.ok)`
+      * `Assert false (AdsV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, g_calls);`
   </details>
 
 </details>
@@ -10100,7 +10113,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dbm (23 tests)</b></summary>
+<summary><b>test_dbm (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_put_get_overwrite</b></summary>
@@ -10387,6 +10400,20 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `Assert true (get_eq("a", "1"))`
       * `Assert equal int (0, protocore_dbm_get(&g_db, "empty", 5, b, sizeof(b)))`
       * `Assert true (protocore_dbm_contains(&g_db, "empty", 5))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_replay_skips_a_value_length_near_two_to_the_32</b></summary>
+
+    * **Assertions**:
+      * `Assert true (put_s("good", "yes"))`
+      * `Assert true (raw_append(0, 4, 0xFFFFFFFCu, "abcd", 4))`
+      * `Assert true (raw_append(0, 8, 0, "abcd", 4))`
+      * `Assert true (protocore_dbm_sync(&g_db))`
+      * `Assert true (reboot())`
+      * `Assert true (get_eq("good", "yes"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1, protocore_dbm_count(&g_db));`
+      * `Assert false (protocore_dbm_contains(&g_db, "abcd", 4))`
   </details>
 
 </details>
@@ -21391,7 +21418,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_grpcweb (13 tests)</b></summary>
+<summary><b>test_grpcweb (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_message_length_is_four_octets_big_endian</b> &mdash; <i>The same octets read back give the length again.</i></summary>
@@ -21579,6 +21606,14 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (0u, frame_trailers(-1, NULL))`
       * `Assert false (GrpcWebV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_length_near_two_to_the_32_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parse(FRAME, sizeof(FRAME)))`
+      * `Assert equal uint (0u, GrpcWebV.n)`
   </details>
 
 </details>
@@ -24993,7 +25028,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hpack (13 tests)</b></summary>
+<summary><b>test_hpack (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7541_c1_integer_examples</b></summary>
@@ -25183,6 +25218,16 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(in), back_len);`
       * `Assert equal memory (in, back, sizeof(in))`
       * `TEST_ASSERT_EQUAL_size_t(n, pos);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_string_length_near_two_to_the_32_is_refused</b> &mdash; <i>Sec 5.1: 127 in the prefix, then 0xFFFFFFFC - 127 in groups of seven bits</i></summary>
+
+    * **Objective**: Sec 5.1: 127 in the prefix, then 0xFFFFFFFC - 127 in groups of seven bits
+    * **Assertions**:
+      * `Assert true (HpackPrim.decode_int(hpack_prim_work, block, sizeof(block), 7, &used, &value))`
+      * `TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFCu, value);`
+      * `TEST_ASSERT_FALSE(`
   </details>
 
 </details>
@@ -33083,7 +33128,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_lsv2 (12 tests)</b></summary>
+<summary><b>test_lsv2 (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_bare_t_ok_is_eight_octets</b></summary>
@@ -33233,6 +33278,14 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, NULL));`
       * `TEST_ASSERT_EQUAL_HEX8(0x5A, buf[0]); // header never written on refusal`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_length_near_two_to_the_32_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed))`
+      * `TEST_ASSERT_EQUAL_size_t(12345u, consumed);`
   </details>
 
 </details>
@@ -36671,7 +36724,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_msgpack (19 tests)</b></summary>
+<summary><b>test_msgpack (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_spec_first_byte_table</b> &mdash; <i>positive fixint stores a 7-bit unsigned integer.</i></summary>
@@ -36907,6 +36960,14 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert false (call)`
       * `Assert false (EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_length_near_two_to_the_32_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MsgPack.get_str(&r, &text, &len))`
+      * `Assert false (MsgPack.get_bytes(&r, &bytes, &len))`
   </details>
 
 </details>
@@ -39346,7 +39407,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ntlmssp (9 tests)</b></summary>
+<summary><b>test_ntlmssp (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_challenge_message</b> &mdash; <i>The blob at offset 68 is the AV_PAIR list of 4.2.4.3: MsvAvNbDomainName "Domain", MsvAvNbComputerName "Server", MsvAvEOL.</i></summary>
@@ -39481,6 +39542,13 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(0, le16(buf + at));`
       * `TEST_ASSERT_EQUAL_UINT16(0, le16(buf + at + 2));`
       * `TEST_ASSERT_EQUAL_UINT32(64, le32(buf + at + 4));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_offset_near_two_to_the_32_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &challenge))`
   </details>
 
 </details>
@@ -53699,6 +53767,202 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_sftp_server (17 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s4_init_gives_version_3</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_VERSION, send_request());`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, u32_at(s_answer + 1));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_file_reads_back_as_written</b> &mdash; <i>Sec 5: the flags, and then the size in 64 bits</i></summary>
+
+    * **Objective**: Sec 5: the flags, and then the size in 64 bits
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_DATA, send_request());`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, u32_at(s_answer + 5));`
+      * `Assert equal memory (data + 698, s_answer + 9, 2u)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_ATTRS, send_request());`
+      * `Assert true ((u32_at(s_answer + 5) & PROTOCORE_SSH_FILEXFER_ATTR_SIZE) != 0u)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, u32_at(s_answer + 9));`
+      * `TEST_ASSERT_EQUAL_UINT32(sizeof(data), u32_at(s_answer + 13));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s3_a_request_in_single_octets_gives_the_same_file</b> &mdash; <i>Explicit cast narrows the length of one request, which the buffer bounds</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of one request, which the buffer bounds
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_STATUS, answer());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, u32_at(s_answer + 5));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s3_a_bad_packet_length_closes_the_channel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
+      * `Assert true (s_closed)`
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_write_that_does_not_fill_its_packet_closes_the_channel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, send_request());`
+      * `Assert true (s_closed)`
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_write_that_the_store_refuses_changes_nothing</b> &mdash; <i>The next request still starts at its own first octet</i></summary>
+
+    * **Objective**: The next request still starts at its own first octet
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_2_a_handle_that_is_not_open_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(TYPES[k], HANDLES[h]));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_2_a_full_handle_table_refuses_an_open</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(k, open_file("/a", PROTOCORE_SSH_FXF_READ));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_OPENDIR, "/"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, 1u));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, open_file("/a", PROTOCORE_SSH_FXF_READ));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_text_past_the_packet_gets_an_error</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(EACH[k].code, status_of());`
+      * `Assert true (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_path_past_the_limit_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_PERMISSION_DENIED, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_PERMISSION_DENIED, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_PERMISSION_DENIED, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_REALPATH, path));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_7_a_long_directory_comes_in_more_answers</b> &mdash; <i>Explicit casts keep one digit</i></summary>
+
+    * **Objective**: Explicit casts keep one digit
+    * **Assertions**:
+      * `Assert true (answers < 18u)`
+      * `TEST_ASSERT_EQUAL_UINT32(18u, names);`
+      * `Assert true (answers >= 2u)`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_STATUS, s_answer[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, u32_at(s_answer + 5));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_6_a_directory_and_a_file_change_and_go</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_MKDIR, "/d"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_OPENDIR, "/none"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/none"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(PROTOCORE_SSH_FXP_READDIR, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_REMOVE, "/two"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_REMOVE, "/two"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_RMDIR, "/d"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_RMDIR, "/d"));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_11_no_path_goes_above_the_root</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_NAME, send_request());`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, u32_at(s_answer + 5));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, u32_at(s_answer + 9));`
+      * `TEST_ASSERT_EQUAL_UINT8('/', s_answer[13]);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_PERMISSION_DENIED, path_status(PROTOCORE_SSH_FXP_REALPATH, "/../x"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/../sftp"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, path_status(PROTOCORE_SSH_FXP_REMOVE, "/../x"));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s8_a_request_that_the_server_does_not_have</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_SETSTAT, "/x"));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_FSETSTAT, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OP_UNSUPPORTED, path_status(99u, "/x"));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, send_request());`
+      * `Assert false (s_closed)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, path_status(PROTOCORE_SSH_FXP_SETSTAT, "/x"));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_header_that_never_ends_closes_the_channel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
+      * `Assert true (s_closed)`
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_that_closes_closes_its_files</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_UINT32(0u, sftp_sess[0].open_mask);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, sftp_sess[0].open_mask);`
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_that_cannot_go_out_ends_the_session</b> &mdash; <i>Explicit cast narrows the length of one request, which the buffer bounds</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of one request, which the buffer bounds
+    * **Assertions**:
+      * `Assert false (sftp_sess[0].active)`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_sha384 (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -54531,7 +54795,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smb2 (23 tests)</b></summary>
+<summary><b>test_smb2 (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_smb2_header_layout</b></summary>
@@ -54987,6 +55251,14 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(blob), n);`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, NULL, blob, n, back, sizeof(back)));`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, KEY, blob, n, NULL, sizeof(back)));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_length_near_two_to_the_32_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Smb2.parse_read_response(smb2_work, g_reply, n, &read))`
+      * `Assert false (Smb2.parse_read_response(smb2_work, g_reply, n, &read))`
   </details>
 
 </details>
@@ -60072,7 +60344,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_sftp (17 tests)</b></summary>
+<summary><b>test_ssh_sftp (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_packet_length_excludes_the_length_field</b> &mdash; <i>Stated the other way: the length field is always the total minus the four it sits in.</i></summary>
@@ -60322,6 +60594,17 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `Assert true (n < sizeof(out))`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);`
       * `Assert equal string len ("-rw-r--", out, n < 7 ? n : 7)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_length_near_two_to_the_32_is_refused</b> &mdash; <i>A limit that cannot hold the length field holds no packet</i></summary>
+
+    * **Objective**: A limit that cannot hold the length field holds no packet
+    * **Assertions**:
+      * `Assert false (SftpV.ok)`
+      * `Assert null (text)`
+      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
   </details>
 
 </details>
@@ -68755,7 +69038,7 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_vxi11 (17 tests)</b></summary>
+<summary><b>test_vxi11 (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_destroy_link_call_is_byte_exact</b></summary>
@@ -68982,6 +69265,14 @@ A full directory of all **6343 test cases**, in **379** test suite directories. 
       * `Assert equal uint (0u, protocore_vxi11_build_device_readstb(buf, 59, 1, 1, 0, 0, 0))`
       * `Assert equal uint (0u, protocore_vxi11_build_device_trigger(buf, 59, 1, 1, 0, 0, 0))`
       * `Assert equal uint (0u, protocore_vxi11_build_device_clear(buf, 59, 1, 1, 0, 0, 0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_opaque_length_near_two_to_the_32_is_refused</b> &mdash; <i>The last length fits, and its pad does not</i></summary>
+
+    * **Objective**: The last length fits, and its pad does not
+    * **Assertions**:
+      * `Assert false (protocore_vxi11_parse_read_resp(rpc, o + 5u, &r))`
   </details>
 
 </details>

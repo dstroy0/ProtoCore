@@ -9307,9 +9307,9 @@ protocore_env(native_session
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The SFTP v3 server subsystem (application/sftp/ssh_sftp.c) driven over a real SSH session channel.
+# The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel.
 protocore_env(native_sftp_server
-  SUITE unit/src/network_drivers/application/sftp/test_ssh_sftp
+  SUITE unit/src/network_drivers/application/sftp/test_sftp_server
   SOURCES
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
@@ -9380,6 +9380,7 @@ protocore_env(native_sftp_server
     "PROTOCORE_ENABLE_SSH_SFTP=1"
     "PROTOCORE_ENABLE_MULTIPART=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_MNT_RAM_FILES=24"
   LIBS
     pc_idemip
   INCLUDES
