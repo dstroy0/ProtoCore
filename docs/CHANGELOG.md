@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`723535a`](https://github.com/dstroy0/ProtoCore/commit/723535a4578445143229a2636139f14958fe19dc))
 - update CHANGELOG.md [skip ci] ([`f2ac1fa`](https://github.com/dstroy0/ProtoCore/commit/f2ac1fa9f52cd0bb4b7471ddf07d3ba90c2887bd))
 - update CHANGELOG.md [skip ci] ([`1c5644c`](https://github.com/dstroy0/ProtoCore/commit/1c5644ce4421fd14519a918ce251de00b98c25ec))
 - update CHANGELOG.md [skip ci] ([`7126f04`](https://github.com/dstroy0/ProtoCore/commit/7126f04ba9e1091de76e54dcea2b5e8e5eb4d2f6))
@@ -60,6 +61,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Refuse an SFTP write that does not fill its packet or that the store cannot place, and test the SFTP server. ([`2e15d57`](https://github.com/dstroy0/ProtoCore/commit/2e15d57af20a1b066d00572f25900b335f1dee38))
+- Refuse a length or an offset near 2^32 in each parser where the sum does not fit in 32 bits. ([`b8d1a09`](https://github.com/dstroy0/ProtoCore/commit/b8d1a094662f473909cd9c5e8894b14bfcdcbe1e))
 - Refuse an SSH packet length near 2^32, and test each bad length and frame in each cipher mode. ([`cc950f4`](https://github.com/dstroy0/ProtoCore/commit/cc950f4f948c15abc570ad46dd29a2c7cb66e77a))
 - Take idemIP 5c303e9, and keep its TCP Authentication Option off. ([`8bfd95f`](https://github.com/dstroy0/ProtoCore/commit/8bfd95fdb13643604a438c314a393659411bd6a1))
 - Refuse an SSH packet with no payload, and test the input that the SSH transport refuses. ([`9d32deb`](https://github.com/dstroy0/ProtoCore/commit/9d32deb6b6192004dfa6525f6bd532bf3ab6eead))
@@ -125,6 +128,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`7c84c48`](https://github.com/dstroy0/ProtoCore/commit/7c84c485aae7631d2f5b2f8f88a0c15c948a3ed8))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`486c333`](https://github.com/dstroy0/ProtoCore/commit/486c333c3880eac56243eee332d4838fccc83240))
 - update the ESP32 build footprint table [skip ci] ([`4d16992`](https://github.com/dstroy0/ProtoCore/commit/4d16992e700496c52459ee157e1e54b0cb8c5c88))
 - update the ESP32 build footprint table [skip ci] ([`2c0bc2c`](https://github.com/dstroy0/ProtoCore/commit/2c0bc2c2b7e56a9fa29a8e00a783fe72a7914622))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`7b11d98`](https://github.com/dstroy0/ProtoCore/commit/7b11d9826ab4eb413fd5bf5cee092c7835220224))
