@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,6 +65,7 @@ typedef struct
     void *ctx;          ///< caller state passed to source (must outlive the send).
     int status;         ///< response status, for note_response.
     int total;          ///< body bytes emitted so far (excludes framing).
+    uint32_t serial;    ///< serial of the connection that the response belongs to.
     embed_bool keep;    ///< keep-alive vs close at completion.
     embed_bool active;  ///< a chunked response is in progress on this connection.
     embed_bool raw;     ///< HTTP/1.0 client: stream the body unframed, close-delimited (no chunk wrapping).
@@ -166,7 +167,9 @@ void set_cache_control(const char *value)
 
 embed_bool protocore_resp_holds_slot(uint8_t slot)
 {
-    return s_resp.chunk[slot].active;
+    // A new connection can take the entry before the pump sees the end of the old one. The rest of the old body is
+    // not for it.
+    return s_resp.chunk[slot].active && s_resp.chunk[slot].serial == conn_pool[slot].serial;
 }
 
 void protocore_resp_reset(void)
@@ -415,6 +418,7 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
     s->ctx = ctx;
     s->status = code;
     s->total = 0;
+    s->serial = conn_pool[slot_id].serial;
     s->keep = keep;
     s->active = EMBED_TRUE;
     s->raw = raw;

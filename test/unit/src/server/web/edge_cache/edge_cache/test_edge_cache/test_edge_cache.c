@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CDN edge-cache engine (server/web/edge_cache/edge_cache.h) and the shared
@@ -37,6 +37,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/http_range/http_range.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
+#include "server/core/worker/worker.h" // protocore_plain_guard: the pool of a temporary cell
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
 
@@ -1567,4 +1568,360 @@ void test_rfc9111_vary_name_past_the_bound_gives_no_key(void)
     EdgeCache.vary_serialize(edge_cache_work);
     TEST_ASSERT_TRUE(EdgeCacheV.ok);
     TEST_ASSERT_EQUAL_STRING("accept-encoding\x1egzip\x1f", out);
+}
+
+// A second free of an entry does nothing. Two validations of one entry can each replace it. Each other entry stays
+// in the order of the evictions, thus new entries still replace it.
+void test_a_second_free_keeps_the_store_whole(void)
+{
+    char canon[] = "GET\nh\n/0";
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    const EdgeEntry *const freed = store("GET\nh\n/x", "");
+    (void)store("GET\nh\n/y", "");
+    for (uint32_t k = 0u; k < 2u; k++)
+    {
+        EdgeCacheV.store_free_entry_args.s = &g_store;
+        EdgeCacheV.store_free_entry_args.e = freed;
+        EdgeCache.store_free_entry(edge_cache_work);
+    }
+    for (uint32_t k = 0u; k < 2u * PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    {
+        // Explicit cast keeps the character, because the count stays below the printable range
+        canon[sizeof(canon) - 2u] = (char)('0' + (k % 64u));
+        TEST_ASSERT_NOT_NULL_MESSAGE(store(canon, ""), "the store takes no new entry");
+    }
+    EdgeCacheV.store_lookup_args.s = &g_store;
+    EdgeCacheV.store_lookup_args.canon = "GET\nh\n/y";
+    EdgeCacheV.store_lookup_args.vary_key = "";
+    EdgeCacheV.store_lookup_args.now_ms = 0u;
+    EdgeCache.store_lookup(edge_cache_work);
+    TEST_ASSERT_NULL_MESSAGE(EdgeCacheV.entry, "no new entry can replace the old one");
+}
+
+// A date in each form has a field that is not there, or that is out of its range.
+void test_a_date_with_one_bad_field_names_no_instant(void)
+{
+    static const char *const BAD[] = {
+        "Sun, xx Nov 1994 08:49:37 GMT",
+        "Sun, 06/Nov 1994 08:49:37 GMT",
+        "Sun, 06 Nov xxxx 08:49:37 GMT",
+        "Sun, 06 Nov 1994 xx:49:37 GMT",
+        "Sun, 06 Nov 1994 08-49:37 GMT",
+        "Sun, 06 Nov 1994 08:xx:37 GMT",
+        "Sun, 06 Nov 1994 08:49:xx GMT",
+        "Sun, 00 Nov 1994 08:49:37 GMT",
+        "Sun, 06 Nov 1994 08:60:37 GMT",
+        "Sun, 06 Nov 1994 08:49:61 GMT",
+        "Sun",
+        "Sun Nov xx 08:49:37 1994",
+        "Sun Nov  6 08",
+        "Sun Nov  6 08:49:37",
+        " \t ",
+        "Sun, 06 Nov 1994 08:49:37 GMT and a text that goes past the bound",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
+    }
+    EdgeCacheV.parse_http_date_args.s = NULL;
+    EdgeCacheV.parse_http_date_args.len = 4u;
+    EdgeCache.parse_http_date(edge_cache_work);
+    TEST_ASSERT_EQUAL_INT64((int64_t)-1, EdgeCacheV.epoch);
+
+    // The RFC 850 form with a year of four digits, and one of two digits before the epoch
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));
+    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));
+    TEST_ASSERT_TRUE(date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000);
+    // A leap second is a second of its minute (sec 5.6.7), and a year before the epoch is a time below zero
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));
+    TEST_ASSERT_TRUE(date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0);
+}
+
+// Give @p e the 304 whose header block is @p hdrs.
+static void apply(EdgeEntry *e, const char *hdrs, int64_t response_time)
+{
+    EdgeCacheV.apply_304_args.e = e;
+    EdgeCacheV.apply_304_args.new_hdrs = hdrs;
+    EdgeCacheV.apply_304_args.hdr_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = MMGR_CARCER_MAX);
+    EdgeCacheV.apply_304_args.response_time_epoch = response_time;
+    EdgeCacheV.apply_304_args.now_ms = 0u;
+    EdgeCache.apply_304(edge_cache_work);
+}
+
+// RFC 9111 sec 5.3: a cache takes an Expires that is no date, "0" above all, as a time in the past. The answer is
+// stale then, with a Date and with none. The default lifetime is only for an answer with no such field.
+void test_rfc9111_an_expires_that_is_no_date_is_in_the_past(void)
+{
+    static const char *const PAST[] = {
+        "HTTP/1.1 304 Not Modified\r\nExpires: 0\r\n\r\n",
+        "HTTP/1.1 304 Not Modified\r\nExpires: -1\r\n\r\n",
+        "HTTP/1.1 304 Not Modified\r\nDate: Sun, 06 Nov 1994 08:49:37 GMT\r\nExpires: 0\r\n\r\n",
+        "HTTP/1.1 304 Not Modified\r\nExpires: Thu, 01 Jan 1970 00:00:00 GMT\r\n\r\n",
+    };
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    EdgeEntry *const e = store("GET\nh\n/x", "");
+    for (size_t k = 0u; k < sizeof(PAST) / sizeof(PAST[0]); k++)
+    {
+        e->lifetime_s = -1;
+        apply(e, PAST[k], NOV6_1994);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE(0, e->lifetime_s, PAST[k]);
+    }
+    // max-age wins over Expires (sec 5.3)
+    apply(e, "HTTP/1.1 304 Not Modified\r\nCache-Control: max-age=9\r\nExpires: 0\r\n\r\n", NOV6_1994);
+    TEST_ASSERT_EQUAL_INT32(9, e->lifetime_s);
+    // A 304 with no field at all takes the default, and keeps no lifetime that nobody knew
+    e->lifetime_s = -1;
+    apply(e, "HTTP/1.1 304 Not Modified\r\n\r\n", -1);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_EDGE_DEFAULT_TTL_S, e->lifetime_s);
+}
+
+// RFC 9110 sec 6.6.1: a recipient with a clock takes the time of the arrival for a Date that is not there.
+void test_an_expires_with_no_date_counts_from_the_arrival(void)
+{
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    EdgeEntry *const e = store("GET\nh\n/x", "");
+    e->lifetime_s = -1;
+    apply(e, "HTTP/1.1 304 Not Modified\r\nExpires: Sun, 06 Nov 1994 08:49:47 GMT\r\n\r\n", NOV6_1994);
+    TEST_ASSERT_EQUAL_INT32(10, e->lifetime_s);
+}
+
+// Sec 4.3.4: the 304 gives the stored answer its newer validators. One that does not fit leaves the stored one.
+void test_a_304_gives_only_the_validators_that_fit(void)
+{
+    static char hdrs[400];
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    EdgeEntry *const e = store("GET\nh\n/x", "");
+    e->lifetime_s = 1000;
+    e->no_stale = EMBED_TRUE;
+    apply(e, "HTTP/1.1 304 Not Modified\r\nLast-Modified: Sun, 06 Nov 1994 08:49:37 GMT\r\nAge: x\r\n\r\n", NOV6_1994);
+    TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", e->last_modified);
+    TEST_ASSERT_TRUE(e->no_stale);
+    TEST_ASSERT_EQUAL_INT32(0, e->initial_age);
+    // The next one has no Last-Modified. The heuristic then takes the stored one: a tenth of 1000 s.
+    e->lifetime_s = -1;
+    apply(e, "HTTP/1.1 304 Not Modified\r\nDate: Sun, 06 Nov 1994 09:06:17 GMT\r\n\r\n", NOV6_1994 + 1000);
+    TEST_ASSERT_EQUAL_INT32(100, e->lifetime_s);
+
+    static const char *const NAMES[] = {"ETag: ", "Last-Modified: "};
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->etag, .src = "\"kept\"", .cap = sizeof(e->etag));
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        const size_t name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = NAMES[k], .cap = 32u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = hdrs, .val = (uint8_t)'v', .bytes = name + 120u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs, .src = NAMES[k], .bytes = name);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs + name + 120u, .src = "\r\n\r\n", .bytes = 5u);
+        apply(e, hdrs, NOV6_1994);
+        TEST_ASSERT_EQUAL_STRING("\"kept\"", e->etag);
+        TEST_ASSERT_EQUAL_STRING("Sun, 06 Nov 1994 08:49:37 GMT", e->last_modified);
+    }
+}
+
+// The builders write a whole text or none. Each capacity below the length gives none.
+void test_each_text_that_does_not_fit_gives_none(void)
+{
+    char out[256];
+    size_t full = 0u;
+    for (size_t cap = sizeof(out); cap > 0u; cap--)
+    {
+        EdgeCacheV.key_canon_args.method = "GET";
+        EdgeCacheV.key_canon_args.host = "Host";
+        EdgeCacheV.key_canon_args.path = "/path";
+        EdgeCacheV.key_canon_args.query = "q=1";
+        EdgeCacheV.key_canon_args.include_query = EMBED_TRUE;
+        EdgeCacheV.key_canon_args.out = out;
+        EdgeCacheV.key_canon_args.out_cap = cap;
+        EdgeCache.key_canon(edge_cache_work);
+        full = (cap == sizeof(out)) ? EdgeCacheV.n : full;
+        TEST_ASSERT_EQUAL_size_t((cap > full) ? full : 0u, EdgeCacheV.n);
+    }
+    const EdgeCacheKeyCanonArgs whole = EdgeCacheV.key_canon_args;
+    for (uint32_t k = 0u; k < 5u; k++)
+    {
+        EdgeCacheV.key_canon_args = whole;
+        EdgeCacheV.key_canon_args.out_cap = (k == 4u) ? 0u : sizeof(out);
+        EdgeCacheV.key_canon_args.method = (k == 0u) ? NULL : "GET";
+        EdgeCacheV.key_canon_args.host = (k == 1u) ? NULL : "h";
+        EdgeCacheV.key_canon_args.path = (k == 2u) ? NULL : "/";
+        EdgeCacheV.key_canon_args.out = (k == 3u) ? NULL : out;
+        EdgeCache.key_canon(edge_cache_work);
+        TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
+    }
+
+    static const char WANT[] = "accept-encoding\x1egzip\x1f";
+    for (size_t cap = sizeof(WANT); cap > 0u; cap--)
+    {
+        EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
+        EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
+        EdgeCacheV.vary_serialize_args.out = out;
+        EdgeCacheV.vary_serialize_args.out_cap = cap;
+        EdgeCache.vary_serialize(edge_cache_work);
+        TEST_ASSERT_EQUAL(cap == sizeof(WANT), EdgeCacheV.ok);
+    }
+    EdgeCacheV.vary_serialize_args.out_cap = 0u;
+    EdgeCache.vary_serialize(edge_cache_work);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+    EdgeCacheV.vary_serialize_args.out = NULL;
+    EdgeCacheV.vary_serialize_args.out_cap = sizeof(out);
+    EdgeCache.vary_serialize(edge_cache_work);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+    // With no lookup, no request has the field
+    EdgeCacheV.vary_serialize_args.out = out;
+    EdgeCacheV.vary_serialize_args.lookup = NULL;
+    EdgeCache.vary_serialize(edge_cache_work);
+    TEST_ASSERT_TRUE(EdgeCacheV.ok);
+    TEST_ASSERT_EQUAL_STRING("accept-encoding\x1e\x1d", out);
+
+    static EdgeEntry entry;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = entry.etag, .src = "\"e\"", .cap = sizeof(entry.etag));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = entry.last_modified, .src = "Sun, 06 Nov 1994 08:49:37 GMT",
+               .cap = sizeof(entry.last_modified));
+    EdgeCacheV.build_conditional_args.e = &entry;
+    EdgeCacheV.build_conditional_args.out = out;
+    for (size_t cap = sizeof(out); cap > 0u; cap--)
+    {
+        EdgeCacheV.build_conditional_args.cap = cap;
+        EdgeCache.build_conditional(edge_cache_work);
+        full = (cap == sizeof(out)) ? EdgeCacheV.n : full;
+        TEST_ASSERT_EQUAL_size_t((cap > full) ? full : 0u, EdgeCacheV.n);
+    }
+    EdgeCacheV.build_conditional_args.cap = 0u;
+    EdgeCache.build_conditional(edge_cache_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
+    EdgeCacheV.build_conditional_args.cap = sizeof(out);
+    EdgeCacheV.build_conditional_args.out = NULL;
+    EdgeCache.build_conditional(edge_cache_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EdgeCacheV.n);
+}
+
+// Read each line of the list field @p name of @p hdrs into a buffer of @p cap octets.
+static const char *list_of(const char *hdrs, const char *name, size_t cap)
+{
+    static char out[64];
+    out[0] = '\0';
+    EdgeCacheV.header_list_args.hdrs = hdrs;
+    EdgeCacheV.header_list_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = MMGR_CARCER_MAX);
+    EdgeCacheV.header_list_args.name = name;
+    EdgeCacheV.header_list_args.out = out;
+    EdgeCacheV.header_list_args.out_cap = cap;
+    EdgeCache.header_list(edge_cache_work);
+    return out;
+}
+
+// The last line of a block can have no line end, and a line with no colon is no field.
+void test_a_header_block_with_no_last_line_end(void)
+{
+    TEST_ASSERT_EQUAL_STRING("a", list_of("HTTP/1.1 200 OK\nVary: a", "Vary", 64u));
+    TEST_ASSERT_TRUE(EdgeCacheV.ok);
+    TEST_ASSERT_EQUAL_STRING("a,b", list_of("no colon\nVary: a\nX: y\nVary: b\n\nVary: c\n", "Vary", 64u));
+    (void)list_of("HTTP/1.1 200 OK", "Vary", 64u);
+    TEST_ASSERT_FALSE(EdgeCacheV.ok);
+    TEST_ASSERT_FALSE(EdgeCacheV.too_long);
+    // The second line does not fit, first by its value and then by its comma
+    for (size_t cap = 1u; cap <= sizeof("a,b"); cap++)
+    {
+        (void)list_of("HTTP/1.1 200 OK\r\nVary: a\r\nVary: b\r\n\r\n", "Vary", cap);
+        TEST_ASSERT_EQUAL(cap < sizeof("a,b"), EdgeCacheV.too_long);
+        TEST_ASSERT_EQUAL(cap == sizeof("a,b"), EdgeCacheV.ok);
+    }
+}
+
+// The room that the temporary end of the plaintext pool gives in one cell.
+static size_t plain_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_plain_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
+        protocore_plain_guard()->buf_release(p, protocore_plain_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// A pool with no cell for the Cache-Control reads no directive. The answer then counts as no-store.
+void test_a_full_pool_makes_an_answer_no_store(void)
+{
+    static const char HDRS[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\n\r\n";
+    protocore_cache_control cc;
+    EdgeCacheV.response_control_args.hdrs = HDRS;
+    EdgeCacheV.response_control_args.len = sizeof(HDRS) - 1u;
+    EdgeCacheV.response_control_args.cc = &cc;
+    void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
+    EdgeCache.response_control(edge_cache_work);
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    TEST_ASSERT_TRUE(cc.no_store);
+    EdgeCache.response_control(edge_cache_work);
+    TEST_ASSERT_FALSE(cc.no_store);
+    TEST_ASSERT_EQUAL_INT32(60, cc.max_age);
+}
+
+static uint32_t s_evicted;
+
+static void count_evicted(void *ctx, const EdgeEntry *e)
+{
+    (void)ctx;
+    TEST_ASSERT_TRUE(e->key[0] != '\0');
+    s_evicted++;
+}
+
+// The eviction gives each entry with a key to the hook, and a transient entry has none. A purge by path passes a key
+// that has no path.
+void test_the_store_passes_the_entries_with_no_key(void)
+{
+    static char long_key[PROTOCORE_EDGE_KEY_MAX + 1u];
+    char canon[] = "GET\nh\n/0";
+    s_evicted = 0u;
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    g_store.on_evict = count_evicted;
+    EdgeEntry *const transient = store("GET\nh\n/t", NULL);
+    TEST_ASSERT_EQUAL_STRING("", transient->vary_vals);
+    transient->key[0] = '\0';
+    for (uint32_t k = 0u; k <= PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    {
+        // Explicit cast keeps the character, because the count stays below the printable range
+        canon[sizeof(canon) - 2u] = (char)('0' + (k % 64u));
+        TEST_ASSERT_NOT_NULL(store(canon, ""));
+    }
+    TEST_ASSERT_EQUAL_UINT32(1u, s_evicted);
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_key, .val = (uint8_t)'k', .bytes = sizeof(long_key) - 1u);
+    TEST_ASSERT_NULL(store(long_key, ""));
+
+    EdgeCache.store_init(edge_cache_work);
+    (void)store("GET", "");
+    (void)store("GET\nh", "");
+    (void)store("GET\nh\n/a", "");
+    EdgeCacheV.store_purge_prefix_args.s = &g_store;
+    EdgeCacheV.store_purge_prefix_args.prefix = "/";
+    EdgeCache.store_purge_prefix(edge_cache_work);
+    TEST_ASSERT_EQUAL_UINT32(1u, EdgeCacheV.count);
+}
+
+// RFC 9111 sec 4.1: an answer with "Vary: *" matches no request.
+void test_an_entry_that_varies_by_all_matches_no_request(void)
+{
+    EdgeCacheV.store_init_args.s = &g_store;
+    EdgeCache.store_init(edge_cache_work);
+    EdgeEntry *const e = store("GET\nh\n/x", "");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->vary_names, .src = "*", .cap = sizeof(e->vary_names));
+    EdgeCacheV.store_find_args.s = &g_store;
+    EdgeCacheV.store_find_args.canon = "GET\nh\n/x";
+    EdgeCacheV.store_find_args.lookup = lookup_nothing;
+    EdgeCache.store_find(edge_cache_work);
+    TEST_ASSERT_NULL(EdgeCacheV.entry);
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,6 +35,7 @@ typedef const char *(*EdgeHdrLookup)(void *ctx, const char *name);
 typedef struct EdgeEntry
 {
     embed_bool used;
+    embed_bool no_stale;                            ///< no stale answer from this entry (RFC 9111 sec 4.2.4)
     char key[PROTOCORE_EDGE_KEY_MAX];               ///< canonical key (collision-safe exact compare)
     uint8_t digest[32];                             ///< sha256.hash(key) - the L2 dbm key
     char vary_names[PROTOCORE_EDGE_VARY_MAX];       ///< the response Vary header value (field-name list), "" if none
@@ -93,8 +94,9 @@ typedef struct
     uint16_t lru_head; ///< MRU end (PROTOCORE_EDGE_LRU_NONE when empty)
     uint16_t lru_tail; ///< LRU end (PROTOCORE_EDGE_LRU_NONE when empty)
     EdgeCacheStats stats;
-    EdgeEvictFn on_evict; ///< nullptr = no L2 write-back; else called with each evicted victim
-    void *evict_ctx;      ///< opaque context passed to on_evict
+    EdgeEvictFn on_evict;                     ///< nullptr = no L2 write-back; else called with each evicted victim
+    void *evict_ctx;                          ///< opaque context passed to on_evict
+    embed_bool (*in_use)(const EdgeEntry *e); ///< true while a fetch or a response reads e; nullptr = never
     // The bytes the key digest works out of. Live with the store. Thus hashing a key costs no borrow.
     uint8_t digest_work[PROTOCORE_SHA256_BORROW];
 } EdgeCacheStore;
@@ -111,6 +113,21 @@ typedef struct
     char *out;
     size_t out_cap;
 } EdgeCacheHeaderValueArgs;
+
+/** @brief What response_control takes: hdrs, len, cc. */
+typedef struct
+{
+    const char *hdrs;
+    size_t len;
+    struct protocore_cache_control *cc;
+} EdgeCacheResponseControlArgs;
+
+/** @brief What response_expires takes: hdrs, len. */
+typedef struct
+{
+    const char *hdrs;
+    size_t len;
+} EdgeCacheResponseExpiresArgs;
 
 /** @brief What parse_http_date takes: s, len. */
 typedef struct
@@ -378,6 +395,14 @@ typedef struct
  *                                     what apply_304 takes: e, new_hdrs, hdr_len,
  * @var EdgeCacheVars::age_seconds_args
  *                                       what age_seconds takes: s, cap
+ * @var EdgeCacheVars::header_list_args
+ *                                       what header_list takes: hdrs, len, name, out, out_cap
+ * @var EdgeCacheVars::response_control_args
+ *                                            what response_control takes: hdrs, len, cc
+ * @var EdgeCacheVars::response_expires_args
+ *                                            what response_expires takes: hdrs, len
+ * @var EdgeCacheVars::too_long
+ *                               header_list: the lines of the field do not fit the buffer
  * @var EdgeCacheVars::ok
  *                         a call's true/false outcome
  * @var EdgeCacheVars::epoch
@@ -443,6 +468,12 @@ typedef struct
  * @var EdgeCacheNs::age_seconds
  *                                the delta-seconds of an Age field in EdgeCacheV.secs, and EdgeCacheV.ok false when no
  *                                digit opens it. A value past INT32_MAX gives INT32_MAX (RFC 9111 sec 1.2.2).
+ * @var EdgeCacheNs::header_list
+ *                                join each line of a list field with commas into one text (RFC 9110 sec 5.3)
+ * @var EdgeCacheNs::response_control
+ *                                     read the Cache-Control of an answer. One that does not fit counts as no-store.
+ * @var EdgeCacheNs::response_expires
+ *                                     read the Expires of an answer into epoch: -1 for none, 0 for one that is no date
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -474,7 +505,11 @@ typedef struct
     EdgeCacheBuildConditionalArgs build_conditional_args;
     EdgeCacheApply304Args apply_304_args;
     EdgeCacheAgeSecondsArgs age_seconds_args;
+    EdgeCacheHeaderValueArgs header_list_args;
+    EdgeCacheResponseControlArgs response_control_args;
+    EdgeCacheResponseExpiresArgs response_expires_args;
     embed_bool ok;
+    embed_bool too_long;
     int64_t epoch;
     long secs;
     size_t n;
@@ -513,6 +548,9 @@ typedef struct
     void (*const build_conditional)(const uint8_t *work);
     void (*const apply_304)(const uint8_t *work);
     void (*const age_seconds)(const uint8_t *work);
+    void (*const header_list)(const uint8_t *work);
+    void (*const response_control)(const uint8_t *work);
+    void (*const response_expires)(const uint8_t *work);
 } EdgeCacheNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -542,6 +580,9 @@ void protocore_edge_cache_is_storeable(const uint8_t *work);
 void protocore_edge_cache_build_conditional(const uint8_t *work);
 void protocore_edge_cache_apply_304(const uint8_t *work);
 void protocore_edge_cache_age_seconds(const uint8_t *work);
+void protocore_edge_cache_header_list(const uint8_t *work);
+void protocore_edge_cache_response_control(const uint8_t *work);
+void protocore_edge_cache_response_expires(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `EdgeCache.header_value(work)` resolves to a named
@@ -573,6 +614,9 @@ static const EdgeCacheNs EdgeCache __attribute__((unused)) = {
     .build_conditional = protocore_edge_cache_build_conditional,
     .apply_304 = protocore_edge_cache_apply_304,
     .age_seconds = protocore_edge_cache_age_seconds,
+    .header_list = protocore_edge_cache_header_list,
+    .response_control = protocore_edge_cache_response_control,
+    .response_expires = protocore_edge_cache_response_expires,
 };
 
 EMBED_END_DECLS

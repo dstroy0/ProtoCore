@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -292,6 +292,7 @@ void protocore_edge_mesh_deserialize_entry(const uint8_t *work)
     e->date_epoch = date;
     e->expires_epoch = expires;
     e->lifetime_s = (long)lifetime;
+    e->no_stale = EMBED_TRUE; // the frame carries no directive of the origin
     e->age_hdr = (int32_t)age_hdr;
     e->initial_age = (long)current_age; // the sender's age at transfer -> receiver keeps propagating it
     e->insert_ms = now_ms;
