@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PQ/T hybrid key exchanges of the SSH transport in its KEXINIT. The kex_algorithms list of RFC 4253
@@ -10,6 +10,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "crypto/asymmetric/curve25519/curve25519.h"
+#include "crypto/asymmetric/ecdsa/ecdsa.h"
 #include "crypto/pqc/mlkem/mlkem.h"
 #include "crypto/pqc/sntrup761/sntrup761.h"
 #include "memoria_operor/memoria_operor.h"
@@ -57,7 +58,7 @@ void setUp(void)
 {
     ssh_transport_init(0);
     ssh_pkt_init(0);
-    TEST_ASSERT_TRUE(ssh_pkt_slot_storage(&ssh_pkt[0]));
+    ssh_pkt_slot_storage(&ssh_pkt[0]);
     ssh_kex_set_prefer_rsa(EMBED_TRUE);
     s_guess = 0u;
     s_cut = 0u;
@@ -365,4 +366,84 @@ void test_a_cut_kexinit_fails_at_each_length(void)
         s_cut = cut;
         TEST_ASSERT_EQUAL_INT(-1, server_parses("mlkem768x25519-sha256"));
     }
+}
+
+// The client side of a hybrid takes S_REPLY: the ciphertext of @p ct_len octets, then Q_S. Each fault below gives no
+// K: a wrong length, no work region, no KEM secret key, and a Q_S of low order (RFC 7748 sec 6.1).
+static void client_refuses_each_bad_reply(SshKexAlg alg, size_t ct_len, const uint8_t *kem_secret)
+{
+    static const uint8_t SCALAR[32] = {0x65, 0x01};
+    static uint8_t s_k[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_reply, .val = 0, .bytes = ct_len + 32u);
+    s_reply[ct_len] = 9u; // the base point of X25519
+    // Explicit cast narrows the length of S_REPLY, which s_reply bounds
+    const uint32_t len = (uint32_t)(ct_len + 32u);
+    SshKexEphemeral end = {.alg = alg, .priv = SCALAR, .hybrid_sk = kem_secret, .work = ssh_pkt[0].crypto_work};
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len - 1u, s_k));
+    end.work = NULL;
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
+    end.work = ssh_pkt[0].crypto_work;
+    end.hybrid_sk = NULL;
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
+    end.hybrid_sk = kem_secret;
+    s_reply[ct_len] = 0u;
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
+    TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, sizeof(s_k));
+}
+
+void test_the_client_refuses_a_bad_mlkem768x25519_reply(void)
+{
+    (void)client_init(MLKEM768_EK_BYTES);
+    client_refuses_each_bad_reply(SSH_KEX_MLKEM768_X25519, MLKEM768_CT_BYTES, s_mlkem_dk);
+}
+
+void test_the_client_refuses_a_bad_sntrup761x25519_reply(void)
+{
+    (void)client_init(PROTOCORE_SNTRUP761_PK_BYTES);
+    client_refuses_each_bad_reply(SSH_KEX_SNTRUP761_X25519, PROTOCORE_SNTRUP761_CT_BYTES, s_sntrup_sk);
+}
+
+// RFC 5656 sec 4: a build with the hybrids still answers a client that has only ecdh-sha2-nistp256. Q_C is the public
+// point of the scalar 1, and the client takes K from Q_S. A build of hybrids only refuses that client.
+void test_the_server_answers_a_p256_init_in_a_hybrid_build(void)
+{
+#if PROTOCORE_SSH_KEX_HYBRID_ONLY
+    TEST_ASSERT_EQUAL_INT(-1, server_parses("ecdh-sha2-nistp256"));
+#else
+    static const uint8_t ONE[PROTOCORE_ECDSA_P256_PRIV_LEN] = {[PROTOCORE_ECDSA_P256_PRIV_LEN - 1u] = 1u};
+    static uint8_t s_k[256];
+    s_init[0] = SSH_MSG_KEXDH_INIT;
+    put_u32(s_init + 1u, PROTOCORE_ECDSA_P256_PUB_LEN);
+    TEST_ASSERT_TRUE(Ecdsa.pubkey(ssh_pkt[0].crypto_work, ONE, s_init + 5u));
+    TEST_ASSERT_EQUAL_INT(0, server_replies("ecdh-sha2-nistp256", 5u + PROTOCORE_ECDSA_P256_PUB_LEN));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
+    // byte(31) || string(K_S) || string(Q_S)
+    const uint32_t ks_len = get_u32(s_reply + 1u);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ECDSA_P256_PUB_LEN, get_u32(s_reply + 5u + ks_len));
+    const SshKexEphemeral end = {.alg = SSH_KEX_ECDH_NISTP256, .priv = ONE, .work = ssh_pkt[0].crypto_work};
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, s_reply + 9u + ks_len, PROTOCORE_ECDSA_P256_PUB_LEN, s_k));
+    // With the scalar 1, K is the x coordinate of Q_S
+    TEST_ASSERT_EQUAL_MEMORY(s_reply + 10u + ks_len, s_k + 224u, 32u);
+#endif
+}
+
+// The classical methods stay in a build with the hybrids. The method curve25519-sha256 gets its key. A DH group14
+// value in range gives a K (RFC 4253 sec 8). A value of 1 and a method that does not exist each give none.
+void test_a_hybrid_build_keeps_the_classical_methods(void)
+{
+    static const uint8_t TWO[32] = {[31] = 2u};
+    static const uint8_t LOW[1] = {1u};
+    static const uint8_t GOOD[1] = {4u};
+    static uint8_t s_k[256];
+    ssh_sess[0].kex_alg = SSH_KEX_CURVE25519;
+    SshTransportV.slot = 0;
+    SshTransport.kex_generate(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+    SshKexEphemeral end = {.alg = SSH_KEX_DH_GROUP14, .priv = TWO, .work = ssh_pkt[0].crypto_work};
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, GOOD, sizeof(GOOD), s_k));
+    TEST_ASSERT_EQUAL_UINT8(16u, s_k[255]); // 4 to the power 2
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, LOW, sizeof(LOW), s_k));
+    end.alg = (SshKexAlg)0x7F;
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, GOOD, sizeof(GOOD), s_k));
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The receive side of the binary packet protocol of RFC 4253 sec 6, for each cipher and MAC that the transport offers.
@@ -16,6 +16,7 @@
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "server/core/worker/worker.h" // protocore_plain_guard
 #include <unity.h>
 
 #define SERVER 0u
@@ -69,7 +70,7 @@ static void keys_for(uint8_t cipher, uint8_t mac)
     {
         ssh_transport_init(slot);
         ssh_pkt_init(slot);
-        TEST_ASSERT_TRUE(ssh_pkt_slot_storage(&ssh_pkt[slot]));
+        ssh_pkt_slot_storage(&ssh_pkt[slot]);
         ssh_sess[slot].cipher_alg_c2s = cipher;
         ssh_sess[slot].cipher_alg_s2c = cipher;
         ssh_sess[slot].mac_alg_c2s = mac;
@@ -419,4 +420,139 @@ void test_s6_4_each_mode_ends_at_the_close_limit(void)
                                       MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
     }
+}
+
+// Cells that hold the whole plaintext cellblock.
+static void *s_hog[4096];
+
+// Takes each octet of the plaintext cellblock that a cell of 16 octets or more can hold. Returns the count of cells.
+static size_t pool_fill(void)
+{
+    size_t held = 0u;
+    for (size_t size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
+    {
+        while (held < sizeof(s_hog) / sizeof(s_hog[0]))
+        {
+            void *const cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+            if (cell == NULL)
+            {
+                break;
+            }
+            s_hog[held] = cell;
+            held++;
+        }
+    }
+    return held;
+}
+
+// Gives back the @p held cells of pool_fill.
+static void pool_empty(size_t held)
+{
+    while (held > 0u)
+    {
+        held--;
+        protocore_plain_guard()->buf_release(s_hog[held], protocore_plain_owner());
+    }
+}
+
+// Sec 6: the padding fills the last cipher block, and it is four octets or more. Forty payload lengths give each count
+// of padding, in each mode and in each direction.
+void test_s6_each_payload_length_arrives_in_both_directions(void)
+{
+    static const uint8_t payload[40] = {SSH_MSG_IGNORE, 1u, 2u, 3u};
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        const SshDir server = server_out();
+        const SshDir client = client_in();
+        for (size_t n = 1u; n <= sizeof(payload); n++)
+        {
+            size_t len = 0u;
+            s_seen_count = 0u;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(SERVER, payload, n, s_wire, &len, sizeof(s_wire), &server),
+                                          MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, len), MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(n, s_seen_len, MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(CLIENT, payload, n, s_wire, &len, sizeof(s_wire), &client),
+                                          MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_recv(SERVER, s_wire, len, on_message, &server), MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(n, s_seen_len, MODES[k].name);
+            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(payload, s_seen, n, MODES[k].name);
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
+        }
+    }
+}
+
+// A packet that arrives one octet at a time gives its message with the last octet, and not before.
+void test_s6_a_packet_can_arrive_one_octet_at_a_time(void)
+{
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        const size_t len = frame_ignore();
+        for (size_t at = 0u; at < len; at++)
+        {
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire + at, 1u), MODES[k].name);
+        }
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+        s_seen_count = 0u;
+    }
+}
+
+// Sec 6: a packet has a payload. A packet with none, and one that is one octet too long for its output, does not go
+// out. Neither uses a sequence number.
+void test_s6_a_packet_that_does_not_fit_is_not_sent(void)
+{
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        const SshDir dir = server_out();
+        size_t len = 0u;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &len, sizeof(s_wire), &dir));
+        const uint32_t next = ssh_pkt[SERVER].seq_no_send;
+        size_t none = 0u;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &none, len - 1u, &dir),
+                                      MODES[k].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, ssh_pkt_send(SERVER, IGNORE, 0u, s_wire, &none, sizeof(s_wire), &dir),
+                                      MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(next, ssh_pkt[SERVER].seq_no_send, MODES[k].name);
+        TEST_ASSERT_EQUAL_size_t(0u, none);
+    }
+}
+
+// Sec 6: under aes256-ctr the encrypted part is a whole count of cipher blocks. A length that is off the block ends the
+// connection before the rest of the packet arrives.
+void test_s6_a_length_off_the_cipher_block_ends_the_connection(void)
+{
+    for (size_t k = 2u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        (void)frame_ignore();
+        s_wire[3] ^= 0x01u; // the cipher is a stream, thus the same bit of the length changes in each mode
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, 16u), MODES[k].name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);
+    }
+}
+
+// The plaintext of an aes256-gcm packet needs a cell. With no cell, the connection ends and its region is empty.
+void test_a_full_pool_ends_an_aes256_gcm_connection(void)
+{
+    keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
+    const size_t len = frame_ignore();
+    const size_t held = pool_fill();
+    const int refused = client_reads(s_wire, len);
+    pool_empty(held);
+    TEST_ASSERT_EQUAL_INT(-1, refused);
+    TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);
+    TEST_ASSERT_EQUAL_size_t(0u, ssh_pkt[CLIENT].rx_len);
+}
+
+// A region that is full and holds no whole packet ends the connection. The next octet has no place to go.
+void test_a_full_region_ends_the_connection(void)
+{
+    keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
+    ssh_pkt[CLIENT].rx_len = SSH_RX_ASM_CAP;
+    TEST_ASSERT_EQUAL_INT(-1, client_reads(IGNORE, 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, ssh_pkt[CLIENT].rx_len);
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -476,10 +476,10 @@ void ssh_transport_init(uint8_t i);
 /**
  * @brief Take the one persistent borrow of the connection if it has none yet, and split it.
  *
- * Sets @ref SshPacketState::tx_wire, @ref SshPacketState::mac_work and @ref SshPacketState::crypto_work. Idempotent,
- * and false only when the pool cannot cover the connection.
+ * Sets @ref SshPacketState::tx_wire, @ref SshPacketState::mac_work and @ref SshPacketState::crypto_work. Idempotent.
+ * The cellblock of each connection holds exactly its span. Thus a connection in the pool always has one.
  */
-embed_bool ssh_pkt_slot_storage(SshPacketState *s);
+void ssh_pkt_slot_storage(SshPacketState *s);
 
 /**
  * @brief Mark connection @p i as the SSH client role (call one time, directly after ssh_pkt_init).

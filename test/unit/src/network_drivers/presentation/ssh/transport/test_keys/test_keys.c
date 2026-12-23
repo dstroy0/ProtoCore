@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the key checks of the SSH transport. The checks read the public key blobs of RFC 4253 sec 6.6, RFC
@@ -29,7 +29,7 @@ void setUp(void)
 {
     ssh_transport_init(0);
     ssh_pkt_init(0);
-    TEST_ASSERT_TRUE(ssh_pkt_slot_storage(&ssh_pkt[0]));
+    ssh_pkt_slot_storage(&ssh_pkt[0]);
 }
 void tearDown(void)
 {
@@ -313,6 +313,127 @@ void test_a_full_pool_fails_each_check_closed(void)
     TEST_ASSERT_FALSE(valid);
     TEST_ASSERT_FALSE(verified);
     TEST_ASSERT_FALSE(host);
+}
+
+// The offsets of the fields in the vectors. Each string has a length of four octets in front of it (RFC 4251 sec 5).
+#define ED25519_KEY_LEN_AT (4u + 11u)
+#define ECDSA_POINT_LEN_AT (4u + 19u + 4u + 8u)
+#define RSA_E_LEN_AT (4u + 7u)
+#define RSA_N_AT (RSA_E_LEN_AT + 4u + 3u + 4u)
+#define ECDSA_S_AT (4u + 33u)
+
+// The result of the host key check for algorithm @p alg, blob @p ks and raw signature @p raw over @p msg.
+static embed_bool host_key_verifies(SshHostkeyAlg alg, const uint8_t *ks, size_t ks_len, const uint8_t *raw,
+                                    size_t raw_len, const uint8_t *msg, size_t msg_len)
+{
+    ssh_sess[0].hostkey_alg = alg;
+    const size_t n = signature_of("name", raw, raw_len);
+    return ssh_hostkey_verify(0, ks, ks_len, s_sig, n, msg, msg_len);
+}
+
+// The client takes K_S from the server. A blob with another name of the same length, or with a key of another length,
+// is not the key of the negotiated algorithm.
+void test_a_host_key_blob_with_one_wrong_field_fails(void)
+{
+    uint8_t *blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    blob[4 + 10] ^= 0x01u;
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ED25519, blob, sizeof(ED25519_BLOB), ED25519_SIG,
+                                        sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, sizeof(ED25519_BLOB)));
+    blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    blob[ED25519_KEY_LEN_AT + 3u] = 31u;
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ED25519_BLOB)));
+    blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    blob[3] = 10u;
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, sizeof(ED25519_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, 4u + 10u));
+
+    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    blob[4 + 18] ^= 0x01u;
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, blob, sizeof(ECDSA_BLOB), ECDSA_SIG,
+                                        sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
+    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    blob[ECDSA_POINT_LEN_AT + 3u] = 64u;
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)));
+
+    blob = copy_of(RSA_BLOB, sizeof(RSA_BLOB));
+    blob[RSA_E_LEN_AT + 4u] = 1u;
+    blob[RSA_E_LEN_AT + 3u] = 7u; // e runs into the length of n, and it is longer than four octets
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)));
+    blob = copy_of(RSA_BLOB, sizeof(RSA_BLOB));
+    TEST_ASSERT_EQUAL_HEX8(0u, blob[RSA_N_AT]);
+    blob[RSA_N_AT] = 1u; // n is longer than 2048 bits
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)));
+}
+
+// RFC 5656 sec 3.1.2: the raw signature is mpint(r) || mpint(s). Each is at most 32 octets apart from its sign octet.
+void test_an_ecdsa_signature_with_a_bad_mpint_fails(void)
+{
+    static const size_t LONG_AT[2] = {4u, ECDSA_S_AT + 4u};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        uint8_t *const sig = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
+        TEST_ASSERT_EQUAL_HEX8(0u, sig[LONG_AT[k]]);
+        sig[LONG_AT[k]] = 1u;
+        TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), sig,
+                                            sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
+        TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), sig,
+                                            sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
+    }
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG,
+                                        ECDSA_S_AT, ECDSA_MSG, sizeof(ECDSA_MSG)));
+    uint8_t *const changed = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
+    changed[sizeof(ECDSA_SIG) - 1u] ^= 0x01u;
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), changed,
+                                        sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, 10u, ED25519_SIG, sizeof(ED25519_SIG),
+                                        ED25519_MSG, sizeof(ED25519_MSG)));
+}
+
+// RFC 4253 sec 6.6: the signature starts with the name of its algorithm. One that ends in front of it fails, and so
+// does a host key algorithm that this end does not have.
+void test_a_host_key_signature_with_no_name_fails(void)
+{
+    ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
+    (void)signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, 2u, ED25519_MSG, sizeof(ED25519_MSG)));
+    TEST_ASSERT_FALSE(host_key_verifies((SshHostkeyAlg)0x7F, ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG,
+                                        sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG)));
+}
+
+// With room for some of its cells only, each check fails closed. With room for all of them, each one passes. Thus a
+// check gives each cell back.
+void test_a_pool_with_room_for_some_cells_fails_each_check_closed(void)
+{
+    const size_t room = plain_room();
+    embed_bool passed[4] = {EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE};
+    for (size_t free_octets = 0u; free_octets <= 1024u; free_octets += 16u)
+    {
+        void *const hog = protocore_plain_guard()->temporary_buf_alloc(room - free_octets, protocore_plain_owner());
+        const embed_bool now[4] = {
+            ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB)),
+            ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG, sizeof(ECDSA_SIG),
+                              ECDSA_MSG, sizeof(ECDSA_MSG)),
+            ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG, sizeof(ED25519_SIG),
+                              ED25519_MSG, sizeof(ED25519_MSG)),
+            host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG, sizeof(ECDSA_SIG),
+                              ECDSA_MSG, sizeof(ECDSA_MSG)),
+        };
+        protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+        TEST_ASSERT_NOT_NULL(hog);
+        for (size_t k = 0u; k < 4u; k++)
+        {
+            TEST_ASSERT_TRUE_MESSAGE(now[k] || !passed[k], "a check failed with more room than one that passed");
+            TEST_ASSERT_FALSE_MESSAGE(now[k] && free_octets == 0u, "a check passed with no room");
+            passed[k] = now[k];
+        }
+    }
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        TEST_ASSERT_TRUE(passed[k]);
+    }
+    TEST_ASSERT_EQUAL_size_t(room, plain_room());
 }
 
 // Ask if a re-key is due with these counts and times (RFC 4253 sec 9).
