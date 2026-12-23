@@ -774,7 +774,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6340 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6343 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -49657,7 +49657,7 @@ A full directory of all **6340 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_recv (8 tests)</b></summary>
+<summary><b>test_recv (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s6_each_mode_carries_the_payload</b> &mdash; <i>The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).</i></summary>
@@ -49730,6 +49730,35 @@ A full directory of all **6340 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int message (-1, client_reads(s_wire, len), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_bad_length_ends_the_connection_at_once</b> &mdash; <i>Explicit cast narrows the length of one frame, which SSH_WIRE_CAP bounds</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of one frame, which SSH_WIRE_CAP bounds
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads(s_wire, 16u), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_a_bad_frame_under_a_good_tag_ends_the_connection</b> &mdash; <i>Explicit cast keeps the packet_length of seal(), which is 28 or 32</i></summary>
+
+    * **Objective**: Explicit cast keeps the packet_length of seal(), which is 28 or 32
+    * **Assertions**:
+      * `Assert equal int message (0, client_reads(s_wire, seal(&MODES[k], 19u, 0u)), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+      * `Assert equal int message (-1, client_reads(s_wire, seal(&MODES[k], bad[b], 0u)), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_each_mode_ends_at_the_close_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads(s_wire, seal(&MODES[k], 19u, SSH_SEQ_CLOSE_THRESHOLD))`
       * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
   </details>
 
