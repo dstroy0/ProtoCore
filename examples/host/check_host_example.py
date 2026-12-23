@@ -829,18 +829,27 @@ def relay_refusals(kex):
     Each case starts the server again with one change to its configuration. The program must answer the key exchange
     and keep the tunnel. It must take each refusal as a failure, and dial again. After each refusal the server starts
     with no change, and the page comes back.
+
+    sshd starts no key exchange before one packet goes in or out under the present keys. Thus the check reads the page
+    again and again until the log holds the key exchanges.
     """
     results = []
     mark = len(RELAY.log())
     RELAY.restart(kex, {"RekeyLimit": RELAY_REKEY})
     before = tunnel_get()
-    rekeyed = relay_log_holds(mark, f"kex: algorithm: {kex}", 3)
-    after = tunnel_get()
+    deadline = time.monotonic() + RELAY_REDIAL_SECONDS
+    pages = [before]
+    while time.monotonic() < deadline and RELAY.log()[mark:].count(f"kex: algorithm: {kex}") < 3:
+        time.sleep(1)
+        pages.append(tunnel_get())
+    log = RELAY.log()[mark:]
+    rekeyed = log.count(f"kex: algorithm: {kex}") >= 3 and log.count("Accepted publickey") == 1
+    pages.append(tunnel_get())
     results.append(
         (
             "the server starts two more key exchanges in the session, the program answers each, and GET / gives the "
             "page before and after them (RFC 4253 sec 9)",
-            rekeyed and before == TUNNEL_PAGE and after == TUNNEL_PAGE,
+            rekeyed and all(page == TUNNEL_PAGE for page in pages),
         )
     )
 
