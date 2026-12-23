@@ -6,10 +6,13 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`e3e7d1b`](https://github.com/dstroy0/ProtoCore/commit/e3e7d1b69f72e96ce3a8e32314e6afd6ce5c8c83))
 - update CHANGELOG.md [skip ci] ([`94e36af`](https://github.com/dstroy0/ProtoCore/commit/94e36af7c4fa227274840283a171b0228ce65556))
 
 ### Changes
 
+- Take idemIP fddb0fa. ([`8d4fb72`](https://github.com/dstroy0/ProtoCore/commit/8d4fb7257a787d33f5caefc3546a7ed91a21e51c))
+- Follow the path MTU over IPv6: act on a Packet Too Big, and take the MTU of the link from a Router Advertisement. ([`9e927a2`](https://github.com/dstroy0/ProtoCore/commit/9e927a2922ac81d0f71d09803143fcbc32d5c8d5))
 - State the license in the PlatformIO manifest as its registry reads it, and build the package in CI. ([`fa6f775`](https://github.com/dstroy0/ProtoCore/commit/fa6f775576fa739fed64863f45cb927c49ea3030))
 
 ## [2.0.1] - 2026-12-23
