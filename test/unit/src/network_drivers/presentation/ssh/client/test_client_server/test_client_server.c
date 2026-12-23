@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SSH client role (ssh/client/client.c) against the SSH server role (ssh/server/server.c), in one process.
@@ -47,6 +47,7 @@
 static const uint8_t HOST_SEED[32] = {0x51, 0x02};
 static const uint8_t LOGIN_SEED[32] = {0x71, 0x03};
 static uint8_t s_pin[32];
+static uint8_t s_host_blob[51];
 static uint8_t s_login_pub[32];
 static uint8_t s_copy[PROTOCORE_NET_HOST_TXCAP];
 static int s_to_server;
@@ -84,13 +85,13 @@ static void pin_of_the_host_key(void)
 {
     static const uint8_t NAME[15] = {0, 0, 0, 11, 's', 's', 'h', '-', 'e', 'd', '2', '5', '5', '1', '9'};
     static const uint8_t KEY_LEN[4] = {0, 0, 0, 32};
-    uint8_t blob[51];
+    uint8_t *const blob = s_host_blob;
     uint8_t *const work = (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work);
     TEST_ASSERT_NOT_NULL(work);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob, .src = NAME, .bytes = sizeof(NAME));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob + 15u, .src = KEY_LEN, .bytes = sizeof(KEY_LEN));
     Ed25519.pubkey(work, HOST_SEED, blob + 19u);
-    Sha256.hash(work, blob, sizeof(blob), s_pin);
+    Sha256.hash(work, blob, sizeof(s_host_blob), s_pin);
     Ed25519.pubkey(work, LOGIN_SEED, s_login_pub);
 }
 
@@ -159,8 +160,8 @@ void tearDown(void)
 }
 
 // Copy what the stack sent since the last reset of the capture to connection @p conn of the peer. The octet at place
-// @p damage_at of the whole stream goes out inverted. A message of a hybrid exchange is larger than the receive ring of
-// the server. Thus the server reads between the parts.
+// @p damage_at of the whole stream goes out inverted. A message of a hybrid exchange can be larger than the window of
+// the end that gets it. Thus that end reads between the parts.
 static void forward_capture(int conn, size_t *total, size_t damage_at)
 {
     size_t len = 0u;
@@ -181,6 +182,12 @@ static void forward_capture(int conn, size_t *total, size_t damage_at)
         if (conn == s_to_server)
         {
             server_pass();
+        }
+        else if (at < len)
+        {
+            protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+            SshClient.poll(protocore_ssh_client_span());
+            host_peer_pump();
         }
     }
     TEST_ASSERT_EQUAL_size_t_MESSAGE(len, at, "the relay kept octets that an end did not take");
@@ -733,6 +740,313 @@ static void test_the_client_serves_no_request_of_a_server_role(void)
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, host_peer_connect(8023u), "the client opened a listener");
 }
 
+// RFC 4253 sec 11.2 to sec 11.4 and RFC 8308 sec 2.5: the client takes each of these messages, and answers none.
+static void test_a_control_message_draws_no_answer(void)
+{
+    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE};
+    static const uint8_t DEBUG[10] = {SSH_MSG_DEBUG};
+    static const uint8_t UNIMPLEMENTED[5] = {SSH_MSG_UNIMPLEMENTED};
+    static const uint8_t EXT_INFO[5] = {SSH_MSG_EXT_INFO};
+    open_the_tunnel();
+    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    server_sends(IGNORE, sizeof(IGNORE));
+    server_sends(DEBUG, sizeof(DEBUG));
+    server_sends(UNIMPLEMENTED, sizeof(UNIMPLEMENTED));
+    server_sends(EXT_INFO, sizeof(EXT_INFO));
+    relay_pass();
+    TEST_ASSERT_EQUAL_UINT32(taken + 4u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
+    TEST_ASSERT_EQUAL_UINT32(sent, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+}
+
+// Run passes until the client is in @p phase. The answer of the server to that phase waits in the capture.
+static void relay_to_phase(uint8_t phase)
+{
+    for (unsigned pass = 0u; pass < RELAY_PASSES && ssh_sess[CLIENT_SLOT].phase != phase; pass++)
+    {
+        relay_pass();
+    }
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(phase, ssh_sess[CLIENT_SLOT].phase, "the client did not reach the phase");
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_CONNECTING, client_state());
+}
+
+// RFC 4253 sec 11.4: a message with an unknown number gets one SSH_MSG_UNIMPLEMENTED, and the login goes on. Each one
+// here follows the answer of the server to phase @p after. Thus the client reads it in the next phase.
+static void an_unknown_message_after(uint8_t after)
+{
+    static const uint8_t UNKNOWN[1] = {192u};
+    start(s_pin);
+    relay_to_phase(after);
+    server_sends(UNKNOWN, sizeof(UNKNOWN));
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+}
+
+static void test_an_unknown_message_gets_one_answer_in_each_phase(void)
+{
+    // With zlib@openssh.com, a server reads compressed packets from the moment that it accepts the login. An answer
+    // that the client sent before it read SSH_MSG_USERAUTH_SUCCESS has no compression, and the server cannot read it
+    // (RFC 8308 sec 3.2). Thus that build does not send the message behind the login request.
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    static const uint8_t AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_AUTH};
+#else
+    static const uint8_t AFTER[] = {SSH_PHASE_DH_INIT, SSH_PHASE_SERVICE, SSH_PHASE_AUTH};
+#endif
+    open_the_tunnel();
+    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    for (size_t k = 0u; k < sizeof(AFTER); k++)
+    {
+        tearDown();
+        setUp();
+        an_unknown_message_after(AFTER[k]);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(sent + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send, "not one answer");
+    }
+}
+
+// Before the keys, the message goes in plain text. The client answers it, and stays in its phase.
+static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
+{
+    static const uint8_t PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
+    // packet_length 12, padding_length 10, the message and the padding (RFC 4253 sec 6)
+    static const uint8_t PACKET[16] = {[3] = 12u, [4] = 10u, [5] = 192u};
+    for (size_t k = 0u; k < sizeof(PHASES); k++)
+    {
+        tearDown();
+        setUp();
+        start(s_pin);
+        relay_to_phase(PHASES[k]);
+        const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+        TEST_ASSERT_EQUAL_size_t(sizeof(PACKET), host_peer_send(host_peer_conn_to(RELAY_PORT), PACKET, sizeof(PACKET)));
+        host_peer_pump();
+        protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+        SshClient.poll(protocore_ssh_client_span());
+        TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_CONNECTING, client_state());
+        TEST_ASSERT_EQUAL_UINT8(PHASES[k], ssh_sess[CLIENT_SLOT].phase);
+        TEST_ASSERT_EQUAL_UINT32(sent + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    }
+}
+
+// RFC 4254 sec 4: the server can send a global request of its own before it answers the forward request. The client
+// still waits for its answer, and the tunnel opens.
+static void test_a_global_request_before_the_forward_answer(void)
+{
+    static const uint8_t REQUEST[7] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 0};
+    start(s_pin);
+    relay_to_phase(SSH_PHASE_AUTH);
+    server_sends(REQUEST, sizeof(REQUEST));
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+}
+
+// RFC 4254 sec 7.1: SSH_MSG_REQUEST_FAILURE tells that the server does not listen. The client ends, and reports it.
+static void test_a_refused_forward_ends_the_client(void)
+{
+    static const uint8_t REFUSED[1] = {SSH_MSG_REQUEST_FAILURE};
+    start(s_pin);
+    relay_to_phase(SSH_PHASE_AUTH);
+    server_sends(REFUSED, sizeof(REFUSED));
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
+}
+
+// RFC 4254 sec 4: an answer with no request behind it does not change a tunnel that is up.
+static void test_an_answer_with_no_request_changes_nothing(void)
+{
+    static const uint8_t ANSWERS[2] = {SSH_MSG_REQUEST_SUCCESS, SSH_MSG_REQUEST_FAILURE};
+    open_the_tunnel();
+    for (size_t k = 0u; k < sizeof(ANSWERS); k++)
+    {
+        server_sends(&ANSWERS[k], 1u);
+        relay_pass();
+        TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    }
+}
+
+// A sequence number must not come back to zero under one key. Thus the transport sends nothing past its
+// threshold. The client then ends in each phase, and does not wait for an answer to a message that did not go.
+static void test_a_message_that_does_not_go_ends_the_client(void)
+{
+    static const struct
+    {
+        uint8_t phase;
+        uint32_t seq;
+    } STEPS[] = {{SSH_PHASE_IDENT, SSH_SEQ_CLOSE_THRESHOLD},   {SSH_PHASE_KEXINIT, SSH_SEQ_CLOSE_THRESHOLD},
+                 {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD - 1u},
+                 {SSH_PHASE_SERVICE, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_AUTH, SSH_SEQ_CLOSE_THRESHOLD}};
+    for (size_t k = 0u; k < sizeof(STEPS) / sizeof(STEPS[0]); k++)
+    {
+        tearDown();
+        setUp();
+        start(s_pin);
+        relay_to_phase(STEPS[k].phase);
+        ssh_pkt[CLIENT_SLOT].seq_no_send = STEPS[k].seq;
+        TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end(), "the client did not end");
+    }
+}
+
+// RFC 4253 sec 9: the client answers the KEXINIT of a re-exchange with its own. A KEXINIT that does not go, and one
+// that is only a message number, end the client.
+static void test_a_failed_re_exchange_ends_the_client(void)
+{
+    static const uint8_t SHORT[1] = {SSH_MSG_KEXINIT};
+    open_the_tunnel();
+    server_sends(SHORT, sizeof(SHORT));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+
+    tearDown();
+    setUp();
+    open_the_tunnel();
+    ssh_pkt[CLIENT_SLOT].seq_no_send = SSH_SEQ_CLOSE_THRESHOLD;
+    server_sends(SHORT, sizeof(SHORT));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
+// Octets that arrive with the end of the connection still go to the client. The next poll reports the end.
+static void test_the_last_octets_go_before_the_end(void)
+{
+    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE};
+    open_the_tunnel();
+    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    const int conn = host_peer_conn_to(RELAY_PORT);
+    server_sends(IGNORE, sizeof(IGNORE));
+    server_pass();
+    forward_capture(conn, &s_server_octets, 0u);
+    host_peer_close(conn);
+    host_peer_pump();
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshClient.poll(protocore_ssh_client_span());
+    TEST_ASSERT_EQUAL_UINT32(taken + 1u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    SshClient.poll(protocore_ssh_client_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
+// The client does not start with a part of its configuration, and opens no connection.
+static void test_a_configuration_with_a_part_missing_does_not_start(void)
+{
+    const protocore_ssh_client_cfg whole = {
+        .ipv4 = HOST_PEER_IP, .port = RELAY_PORT, .user = "device", .auth_seed = LOGIN_SEED, .host_pin = s_pin};
+    protocore_ssh_client_cfg parts[4] = {whole, whole, whole, whole};
+    parts[0].ipv4 = 0u;
+    parts[1].user = NULL;
+    parts[2].auth_seed = NULL;
+    parts[3].host_pin = NULL;
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        SshClient.cfg = &parts[k];
+        SshClient.begin(protocore_ssh_client_span());
+        TEST_ASSERT_FALSE(SshClient.ok);
+    }
+    SshClient.cfg = NULL;
+    SshClient.begin(protocore_ssh_client_span());
+    TEST_ASSERT_FALSE(SshClient.ok);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(RELAY_PORT));
+}
+
+// RFC 4254 sec 5.1: with no free connection to the local service, the client refuses the forwarded channel. The tunnel
+// stays up for the next one.
+static void test_a_forwarded_open_with_no_free_connection_is_refused(void)
+{
+    // byte 90, string type, uint32 channel 1, window 4096 and packet 1024. Then an empty address, the port of the
+    // request (0x1F56), an empty originator and its uint32 port.
+    static const char OPEN[] = "\132\000\000\000\017forwarded-tcpip\000\000\000\001\000\000\020\000\000\000\004\000"
+                               "\000\000\000\000\000\000\037\126\000\000\000\000\000\000\000\000";
+    int held[PROTOCORE_CLIENT_CONNS];
+    size_t count = 0u;
+    open_the_tunnel();
+    for (embed_bool free_entry = EMBED_TRUE; free_entry && count < PROTOCORE_CLIENT_CONNS;)
+    {
+        TcpClientV.dial.ipv4 = HOST_PEER_IP;
+        TcpClientV.dial.port = 9u;
+        TcpClientV.dial.timeout_ms = 1000u;
+        TcpClient.open(protocore_tcp_client_span());
+        free_entry = (embed_bool)(TcpClientV.i32 >= 0);
+        if (free_entry)
+        {
+            held[count] = TcpClientV.i32;
+            count++;
+        }
+    }
+    host_peer_pump();
+    tcp_capture_reset();
+    const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    // Explicit cast reads the message as octets
+    server_sends((const uint8_t *)OPEN, sizeof(OPEN) - 1u);
+    relay_pass();
+    const unsigned channels = forwarded_channels();
+    for (size_t k = 0u; k < count; k++)
+    {
+        TcpClientV.cid = held[k];
+        TcpClient.close(protocore_tcp_client_span());
+    }
+    TEST_ASSERT_TRUE(count > 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, channels);
+    TEST_ASSERT_EQUAL_UINT32(sent + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+}
+
+// RFC 4253 sec 8: a KEXDH_REPLY with the pinned host key and an empty exchange value gives no shared secret. The client
+// ends, and takes no keys from it.
+static void test_an_empty_exchange_value_ends_the_client(void)
+{
+    // packet_length 76, padding_length 11, the message number and the length of the host key. After the key, the
+    // lengths of the exchange value and of the signature are zero (RFC 4253 sec 6).
+    uint8_t packet[80] = {[3] = 76u, [4] = 11u, [5] = SSH_MSG_KEXDH_REPLY, [9] = sizeof(s_host_blob)};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet + 10u, .src = s_host_blob, .bytes = sizeof(s_host_blob));
+    start(s_pin);
+    relay_to_phase(SSH_PHASE_DH_INIT);
+    TEST_ASSERT_EQUAL_size_t(sizeof(packet), host_peer_send(host_peer_conn_to(RELAY_PORT), packet, sizeof(packet)));
+    host_peer_pump();
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshClient.poll(protocore_ssh_client_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+    size_t len = 0u;
+    TEST_ASSERT_NULL(ssh_session_id(CLIENT_SLOT, &len));
+}
+
+// Cells that hold the whole plaintext cellblock.
+static void *s_hog[4096];
+
+// A plaintext cellblock with no room ends the client in its key exchange. The client does not send a part of its
+// message.
+static void test_a_full_pool_ends_the_key_exchange(void)
+{
+    size_t held = 0u;
+    start(s_pin);
+    relay_to_phase(SSH_PHASE_KEXINIT);
+    server_pass();
+    forward_capture(host_peer_conn_to(RELAY_PORT), &s_server_octets, 0u);
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    for (size_t size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
+    {
+        void *cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+        while (cell != NULL && held < sizeof(s_hog) / sizeof(s_hog[0]) - 1u)
+        {
+            s_hog[held] = cell;
+            held++;
+            cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+        }
+        if (cell != NULL)
+        {
+            s_hog[held] = cell;
+            held++;
+        }
+    }
+    SshClient.poll(protocore_ssh_client_span());
+    const protocore_ssh_client_state state = client_state();
+    while (held > 0u)
+    {
+        held--;
+        protocore_plain_guard()->buf_release(s_hog[held], protocore_plain_owner());
+    }
+#if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, state);
+#else
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_SSH_CLIENT_UP, state);
+#endif
+}
+
 // RFC 4253 sec 9: end @p starter asks for new keys on an open tunnel. Each end then uses the other key epoch. The
 // session identifier and the state of the connection do not change, and the tunnel still carries messages.
 static void keys_change_from(uint8_t starter)
@@ -877,6 +1191,19 @@ int main(void)
     RUN_TEST(test_no_free_connection_stops_the_start);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
     RUN_TEST(test_the_client_serves_no_request_of_a_server_role);
+    RUN_TEST(test_a_control_message_draws_no_answer);
+    RUN_TEST(test_an_unknown_message_gets_one_answer_in_each_phase);
+    RUN_TEST(test_an_unknown_message_before_the_keys_gets_one_answer);
+    RUN_TEST(test_a_global_request_before_the_forward_answer);
+    RUN_TEST(test_a_refused_forward_ends_the_client);
+    RUN_TEST(test_an_answer_with_no_request_changes_nothing);
+    RUN_TEST(test_a_message_that_does_not_go_ends_the_client);
+    RUN_TEST(test_a_failed_re_exchange_ends_the_client);
+    RUN_TEST(test_the_last_octets_go_before_the_end);
+    RUN_TEST(test_a_configuration_with_a_part_missing_does_not_start);
+    RUN_TEST(test_a_forwarded_open_with_no_free_connection_is_refused);
+    RUN_TEST(test_an_empty_exchange_value_ends_the_client);
+    RUN_TEST(test_a_full_pool_ends_the_key_exchange);
     RUN_TEST(test_the_server_changes_the_keys);
     RUN_TEST(test_the_client_changes_the_keys);
     RUN_TEST(test_the_server_refuses_a_malformed_kexinit);
