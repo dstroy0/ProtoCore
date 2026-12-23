@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/protocol/protocol.h. They check the connection pool, its RX
@@ -182,12 +182,16 @@ void test_recv_does_not_reopen_the_window_on_copy(void)
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
 }
 
-// The window reopens by exactly what the reader took, and by nothing else.
-void test_window_reopens_by_exactly_the_bytes_consumed(void)
+// The least space that moves the right edge of the window: half of the buffer (RFC 9293 sec 3.8.6.2.2 MUST-39).
+#define WINDOW_STEP (RING_USABLE / 2)
+
+// A read that frees less than one step leaves the window where it is. The read that completes the step opens the window
+// by each octet that the reader took, and by nothing else.
+void test_window_reopens_in_steps_by_the_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 200);
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200, host_peer_window(conn));
+    send_from_peer(conn, 0, 600);
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
 
     uint8_t buf[80];
     ConnPoolV.slot = 0;
@@ -197,12 +201,22 @@ void test_window_reopens_by_exactly_the_bytes_consumed(void)
     TEST_ASSERT_EQUAL_UINT(80, ConnPoolV.n);
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200 + 80, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
+
+    uint8_t rest[WINDOW_STEP - 80];
+    ConnPoolV.slot = 0;
+    ConnPoolV.io.buf = rest;
+    ConnPoolV.io.cap = sizeof(rest);
+    ConnPool.read(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT(sizeof(rest), ConnPoolV.n);
+    ConnPoolV.slot = 0;
+    ConnPool.ack_consumed(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + WINDOW_STEP, host_peer_window(conn));
 
     // Bytes still unread stay charged against the window.
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(120, ConnPoolV.n);
+    TEST_ASSERT_EQUAL_UINT(600 - WINDOW_STEP, ConnPoolV.n);
 }
 
 // A second ack with no bytes used between the two opens no more window. The right window edge does
@@ -210,27 +224,27 @@ void test_window_reopens_by_exactly_the_bytes_consumed(void)
 void test_ack_with_nothing_consumed_issues_no_window_update(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 64);
+    send_from_peer(conn, 0, 600);
 
-    uint8_t buf[32];
+    uint8_t buf[568];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
     ConnPool.read(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));
 
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));
 }
 
 // The invariant behind ack-on-consume. Across each sequence of arrivals and partial drains, the
-// total window that opens again equals the total bytes that the reader took, and never more. More
-// advertises buffer space that unread bytes still use.
+// total window that opens again is never more than the total bytes that the reader took. More
+// advertises buffer space that unread bytes still use. The part that waits is less than one step.
 void test_reopened_window_never_exceeds_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
@@ -242,7 +256,7 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
 
     for (size_t r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
     {
-        if (arrive[r] <= rx_vacant(&conn_pool[0]))
+        if (arrive[r] <= host_peer_window(conn))
         {
             send_from_peer(conn, r * 32, arrive[r]);
             delivered_total += arrive[r];
@@ -256,7 +270,9 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
         ConnPool.ack_consumed(protocore_conn_pool_span());
 
         // The window that opened again is the window now, less what the unread octets left of it.
-        TEST_ASSERT_EQUAL_UINT32(consumed_total, host_peer_window(conn) + delivered_total - RING_USABLE);
+        const uint32_t opened = host_peer_window(conn) + delivered_total - RING_USABLE;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(consumed_total, opened);
+        TEST_ASSERT_LESS_THAN_UINT32(WINDOW_STEP, consumed_total - opened);
         // Unread bytes plus the space handed back never exceeds the buffer.
         ConnPoolV.slot = 0;
         ConnPool.available(protocore_conn_pool_span());
@@ -315,12 +331,22 @@ void test_ack_is_correct_across_the_ring_wrap(void)
     ConnPoolV.io.cap = sizeof(buf);
     ConnPool.read(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(64, ConnPoolV.n);
-    ConnPoolV.slot = 0;
-    ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn));
 
     // The bytes survived the wrap in order.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 64);
+    ConnPoolV.slot = 0;
+    ConnPool.ack_consumed(protocore_conn_pool_span());
+
+    // The 64 octets are less than one step. The next segment completes the step, and the whole ring is open again.
+    send_from_peer(conn, 0, WINDOW_STEP);
+    ConnPoolV.slot = 0;
+    ConnPoolV.io.buf = buf;
+    ConnPoolV.io.cap = sizeof(buf);
+    ConnPool.read(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT(WINDOW_STEP, ConnPoolV.n);
+    ConnPoolV.slot = 0;
+    ConnPool.ack_consumed(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn));
 }
 
 // Lossless backpressure: the layer refuses a whole segment that does not fit. The stack keeps it, and

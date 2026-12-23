@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,6 +41,8 @@ typedef struct
     uint32_t stack_wnd;  ///< the window that the stack advertised last
     embed_bool hold;     ///< the peer holds back its acknowledgment of the data of the stack
     embed_bool stalled;  ///< the peer reads nothing, and advertises a zero window
+    uint16_t narrow;     ///< the window that the peer advertises, or 0 for the largest one
+    embed_bool mute;     ///< the peer answers no segment
     embed_bool served;   ///< the peer took the connection as a server, from a SYN of the stack
     embed_bool established;
     embed_bool fin_seen;     ///< the stack sent a FIN
@@ -62,6 +64,7 @@ typedef struct
     uint32_t next_iss;           ///< the sequence number of the next SYN, 0 for one from the place of its record
     embed_bool next_refuse;      ///< the peer answers the SYN,ACK of the next connection with a RST
     int resets;                  ///< the RST segments that the stack sent
+    unsigned probes;             ///< the segments with data that a stalled peer got
     int unreachables;            ///< the ICMP Destination Unreachable messages that the stack sent
     protocore_pcb *accepted;     ///< the control block that the test listener took last
     protocore_pcb *listener;     ///< the test listener of the stack
@@ -192,7 +195,8 @@ static void peer_tcp_send(PeerConn *c, uint8_t flags, const uint8_t *data, size_
     }
     seg[12] = (uint8_t)((hdr / 4u) << 4);
     seg[13] = flags;
-    const uint16_t wnd = c->stalled ? 0u : 0xFFFFu;
+    const uint16_t open = c->narrow != 0u ? c->narrow : 0xFFFFu;
+    const uint16_t wnd = c->stalled ? 0u : open;
     seg[14] = (uint8_t)(wnd >> 8);
     seg[15] = (uint8_t)wnd;
     if ((flags & IDEMIP_TCP_SYN) != 0u)
@@ -418,7 +422,9 @@ static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, cons
     embed_bool answer = EMBED_FALSE;
     if (text != 0u)
     {
-        if (seq == c->rcv_nxt)
+        // RFC 9293 sec 3.10.7.4 first: with a zero window, no segment with data is acceptable.
+        s_peer.probes += c->stalled ? 1u : 0u;
+        if (seq == c->rcv_nxt && !c->stalled)
         {
             peer_capture(seg + hdr, text);
             c->rcv_nxt += (uint32_t)text;
@@ -432,7 +438,7 @@ static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, cons
         answer = EMBED_TRUE;
     }
     // A peer that holds its ACKs back sends none, and the data of the stack stays in its retransmission queue.
-    if (answer && !c->hold)
+    if (answer && !c->hold && !c->mute)
     {
         peer_tcp_send(c, IDEMIP_TCP_ACK, NULL, 0u);
     }
@@ -1729,6 +1735,39 @@ void host_peer_stall(int conn, embed_bool stall)
     c->stalled = stall;
     peer_tcp_send(c, IDEMIP_TCP_ACK, NULL, 0u);
     host_peer_pump();
+}
+
+void host_peer_stall_ends_unseen(int conn)
+{
+    if (conn >= 0 && conn < (int)HOST_PEER_CONNS && s_peer.conn[conn].used)
+    {
+        s_peer.conn[conn].stalled = EMBED_FALSE;
+    }
+}
+
+void host_peer_mute(int conn, embed_bool mute)
+{
+    if (conn >= 0 && conn < (int)HOST_PEER_CONNS && s_peer.conn[conn].used)
+    {
+        s_peer.conn[conn].mute = mute;
+    }
+}
+
+void host_peer_narrow(int conn, uint16_t window)
+{
+    if (conn < 0 || conn >= (int)HOST_PEER_CONNS || !s_peer.conn[conn].used)
+    {
+        return;
+    }
+    host_peer_pump();
+    s_peer.conn[conn].narrow = window;
+    peer_tcp_send(&s_peer.conn[conn], IDEMIP_TCP_ACK, NULL, 0u);
+    host_peer_pump();
+}
+
+unsigned host_peer_probes(void)
+{
+    return s_peer.probes;
 }
 
 // The octets that fill the send storage of the stack.
