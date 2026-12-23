@@ -58,9 +58,9 @@ EMBED_BEGIN_DECLS
 
 #define MBUS_MAX_DATA 252u ///< max user-data octets (L is one octet; 255 - 3)
 
-#define MBUS_DIF_MANUFACTURER 0x0Fu      ///< the DIF of the manufacturer data, which ends the telegram
-#define MBUS_DIF_MANUFACTURER_MORE 0x1Fu ///< the same, and the next telegram has more records
-#define MBUS_VAR_HEADER_LEN 12u          ///< octets of the fixed header preceding the records in a CI=0x72 response
+#define PROTOCORE_MBUS_DIF_MANUFACTURER 0x0Fu ///< the DIF of the manufacturer data, which ends the telegram
+#define PROTOCORE_MBUS_DIF_MORE_FOLLOW 0x1Fu  ///< the same, and the next telegram has more records
+#define MBUS_VAR_HEADER_LEN 12u ///< octets of the fixed header preceding the records in a CI=0x72 response
 
 // Common medium / device-type codes (EN 13757-3 §6.4).
 #define MBUS_MEDIUM_OTHER 0x00u

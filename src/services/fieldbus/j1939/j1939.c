@@ -63,7 +63,8 @@ void protocore_j1939_encode_id(const uint8_t *work)
 {
     (void)work;
     const J1939EncodeIdArgs *const args = &J1939V.encode_id_args;
-    J1939V.ok = args->id != NULL && args->priority <= J1939_PRIORITY_MAX && args->pgn <= J1939_PGN_MAX;
+    J1939V.ok =
+        args->id != NULL && args->priority <= PROTOCORE_J1939_PRIORITY_MAX && args->pgn <= PROTOCORE_J1939_PGN_MAX;
     if (J1939V.ok)
     {
         *args->id = id_of(args->priority, args->pgn, args->sa, args->da);
@@ -156,7 +157,8 @@ void protocore_j1939_build_message(uint8_t *work)
     const uint8_t *data = J1939V.build_message_args.data;
     uint8_t len = J1939V.build_message_args.len;
 
-    if (!out || priority > J1939_PRIORITY_MAX || pgn > J1939_PGN_MAX || len > PROTOCORE_CAN_MAX_DLC || (len && !data))
+    if (!out || priority > PROTOCORE_J1939_PRIORITY_MAX || pgn > PROTOCORE_J1939_PGN_MAX ||
+        len > PROTOCORE_CAN_MAX_DLC || (len && !data))
     {
         J1939V.ok = EMBED_FALSE;
         return;
@@ -182,7 +184,7 @@ void protocore_j1939_build_request(uint8_t *work)
     uint8_t da = J1939V.build_request_args.da;
     uint32_t requested_pgn = J1939V.build_request_args.requested_pgn;
 
-    if (!out || requested_pgn > J1939_PGN_MAX)
+    if (!out || requested_pgn > PROTOCORE_J1939_PGN_MAX)
     {
         J1939V.ok = EMBED_FALSE;
         return;
@@ -272,7 +274,7 @@ void protocore_j1939_build_bam_cm(uint8_t *work)
     uint32_t pgn = J1939V.build_bam_cm_args.pgn;
     uint16_t total_size = J1939V.build_bam_cm_args.total_size;
 
-    if (!out || total_size < 9 || total_size > PROTOCORE_J1939_TP_MAX || pgn > J1939_PGN_MAX)
+    if (!out || total_size < 9 || total_size > PROTOCORE_J1939_TP_MAX || pgn > PROTOCORE_J1939_PGN_MAX)
     {
         J1939V.ok = EMBED_FALSE; // BAM is for 9..1785 octet messages
         return;
