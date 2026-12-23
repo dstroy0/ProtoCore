@@ -65,8 +65,8 @@ A network server for a microcontroller, with many protocols and a fully determin
 
 | | |
 | --- | --- |
-| Host test suite | **7,962 tests** pass across 437 native environments |
-| Measured coverage | **96.3% line**, **86.8% branch** over 406 instrumented files |
+| Host test suite | **8,164 tests** pass across 441 native environments |
+| Measured coverage | **96.9% line**, **88.4% branch** over 406 instrumented files |
 | External audit | **none** - no third party has reviewed this library |
 
 CI measures the coverage over all of `src/`, and it excludes nothing. The numbers come from `test/coverage.xml` and `test/TEST_REPORT.md`, and CI writes both files.
