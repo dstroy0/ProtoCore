@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // ssh.c: the per-slot storage handed out by ssh_conn_slot(), and the region map
@@ -123,6 +123,7 @@ void test_every_region_ends_within_the_borrow(void)
     TEST_ASSERT_TRUE(SSH_OFF_ECDH_PK < SSH_SLOT_BORROW);
     TEST_ASSERT_TRUE(SSH_OFF_MAC_WORK < SSH_SLOT_BORROW);
     TEST_ASSERT_TRUE(SSH_OFF_CRYPTO_WORK < SSH_SLOT_BORROW);
+    TEST_ASSERT_TRUE(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP <= SSH_SLOT_BORROW);
     TEST_ASSERT_TRUE(SSH_OFF_RX_READ + RX_BUF_SIZE <= SSH_SLOT_BORROW);
     TEST_ASSERT_TRUE(SSH_OFF_RX_ASM + SSH_RX_ASM_CAP <= SSH_SLOT_BORROW);
 }
@@ -149,22 +150,25 @@ void test_offsets_are_laid_out_in_ascending_order(void)
     TEST_ASSERT_TRUE(SSH_OFF_DH_K < SSH_OFF_ECDH_SK);
     TEST_ASSERT_TRUE(SSH_OFF_ECDH_SK < SSH_OFF_ECDH_PK);
     TEST_ASSERT_TRUE(SSH_OFF_ECDH_PK < SSH_OFF_CRYPTO_WORK);
-    // packet, then rx.
+    // packet, then the messages that wait, then rx.
     TEST_ASSERT_TRUE(SSH_OFF_CRYPTO_WORK < SSH_OFF_MAC_WORK);
-    TEST_ASSERT_TRUE(SSH_OFF_MAC_WORK < SSH_OFF_RX_READ);
+    TEST_ASSERT_TRUE(SSH_OFF_MAC_WORK < PROTOCORE_SSH_OFF_HELD);
+    TEST_ASSERT_TRUE(PROTOCORE_SSH_OFF_HELD < SSH_OFF_RX_READ);
     TEST_ASSERT_TRUE(SSH_OFF_RX_READ < SSH_OFF_RX_ASM);
 }
 
-// The five regions partition the slot: each begins where the last ended, and together they are the
+// The six regions partition the slot: each begins where the last ended, and together they are the
 // whole span. A region that grew without its neighbours moving would break one of these.
 void test_regions_partition_the_slot(void)
 {
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_V_C, (uint32_t)(SSH_OFF_WIRE + SSH_WIRE_CAP));
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_IDENT, (uint32_t)SSH_SESSION_END);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_MAC_WORK, (uint32_t)SSH_EXCHANGE_END);
-    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)SSH_PACKET_END);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_SSH_OFF_HELD, (uint32_t)SSH_PACKET_END);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP));
 
-    const size_t sum = (size_t)SSH_WIRE_CAP + SSH_SESSION_SIZE + SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE + SSH_RX_SIZE;
+    const size_t sum = (size_t)SSH_WIRE_CAP + SSH_SESSION_SIZE + SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE +
+                       PROTOCORE_SSH_HELD_CAP + SSH_RX_SIZE;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)sum);
 }
 

@@ -3170,64 +3170,86 @@ int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t h
     // packet to drain it, then append more. Thus one TCP read with several pipelined packets goes through. The
     // step does not reject it when the read is larger than the region. An example is a large SFTP write in
     // back-to-back CHANNEL_DATA messages.
-    while (len > 0)
+    int r = 0;
+    while (len > 0 && r >= 0)
     {
-        size_t space = SSH_RX_ASM_CAP - s->rx_len;
-        if (space == 0)
-        {
-            // The buffer is full, and the step cannot extract a complete packet. Thus a single packet is larger than
-            // the buffer. Discard and disconnect.
-            mmgr_buf_zero(s->rx_buf, s->rx_len);
-            s->rx_len = 0;
-            return -1;
-        }
-        size_t take = len < space ? len : space;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->rx_buf + s->rx_len, .src = data, .bytes = take);
-        s->rx_len += take;
+        // The extraction below leaves room, or it ends the connection. Thus each step takes one byte or more.
+        const size_t space = ssh_pkt_room(i);
+        const size_t take = len < space ? len : space;
+        (void)ssh_pkt_append(i, data, take);
         data += take;
         len -= take;
-
-        // Extract complete packets.
-        while (s->rx_len >= 4)
+        do
         {
-            int r = 0;
-            // A NEWKEYS in this read moves the epoch of the direction (RFC 4253 sec 7.3), and the packet after it
-            // takes the new keys. Thus each packet reads the keys of the epoch it arrives in.
-            SshKeyMat *km = &ssh_keys[i][dir->epoch];
-            const uint8_t recv_cipher = km_recv_cipher(km, s->is_client);
-            if (dir->enc && recv_cipher == SSH_CIPHER_CHACHA20POLY1305)
-            {
-                r = ssh_recv_chachapoly(i, s, km, handler);
-            }
-            else if (dir->enc && recv_cipher == SSH_CIPHER_AES256GCM)
-            {
-                r = ssh_recv_aesgcm(i, s, km, handler);
-            }
-            else if (dir->enc && ssh_mac_is_etm(km_recv_mac_mode(km, s->is_client)))
-            {
-                r = ssh_recv_ctr_etm(i, s, km, handler);
-            }
-            else if (dir->enc)
-            {
-                r = ssh_recv_ctr_emac(i, s, km, handler);
-            }
-            else
-            {
-                r = ssh_recv_plain(i, s, km, handler);
-            }
+            r = ssh_pkt_next(i, handler, dir);
+        } while (r > 0);
+    }
+    return r;
+}
 
-            if (r < 0)
-            {
-                return -1;
-            }
-            if (r == 0)
-            {
-                break; // incomplete packet - append more input and retry
-            }
-        } // extract-complete-packets loop
-    } // incremental-append loop
+size_t ssh_pkt_room(uint8_t i)
+{
+    return SSH_RX_ASM_CAP - ssh_pkt[i].rx_len;
+}
 
-    return 0;
+embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, size_t len)
+{
+    if (i >= MAX_SSH_CONNS || len > ssh_pkt_room(i))
+    {
+        return EMBED_FALSE;
+    }
+    SshPacketState *const s = &ssh_pkt[i];
+    ssh_pkt_slot_storage(s);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->rx_buf + s->rx_len, .src = data, .bytes = len);
+    s->rx_len += len;
+    return EMBED_TRUE;
+}
+
+int ssh_pkt_next(uint8_t i, ssh_msg_handler_t handler, const SshDir *dir)
+{
+    if (i >= MAX_SSH_CONNS)
+    {
+        return -1;
+    }
+    SshPacketState *const s = &ssh_pkt[i];
+    if (s->rx_len < 4u)
+    {
+        return 0;
+    }
+    int r = 0;
+    // A NEWKEYS moves the epoch of the direction (RFC 4253 sec 7.3), and the packet after it takes the new keys. Thus
+    // each packet reads the keys of the epoch it arrives in.
+    SshKeyMat *km = &ssh_keys[i][dir->epoch];
+    const uint8_t recv_cipher = km_recv_cipher(km, s->is_client);
+    if (dir->enc && recv_cipher == SSH_CIPHER_CHACHA20POLY1305)
+    {
+        r = ssh_recv_chachapoly(i, s, km, handler);
+    }
+    else if (dir->enc && recv_cipher == SSH_CIPHER_AES256GCM)
+    {
+        r = ssh_recv_aesgcm(i, s, km, handler);
+    }
+    else if (dir->enc && ssh_mac_is_etm(km_recv_mac_mode(km, s->is_client)))
+    {
+        r = ssh_recv_ctr_etm(i, s, km, handler);
+    }
+    else if (dir->enc)
+    {
+        r = ssh_recv_ctr_emac(i, s, km, handler);
+    }
+    else
+    {
+        r = ssh_recv_plain(i, s, km, handler);
+    }
+    if (r == 0 && s->rx_len == SSH_RX_ASM_CAP)
+    {
+        // The buffer is full, and it has no complete packet. Thus a single packet is larger than the buffer. Discard
+        // and disconnect.
+        mmgr_buf_zero(s->rx_buf, s->rx_len);
+        s->rx_len = 0;
+        return -1;
+    }
+    return r;
 }
 
 // ---------------------------------------------------------------------------
@@ -4218,7 +4240,7 @@ void ssh_transport_key_re_exchange(uint8_t i)
     // The peer can send channel messages until it reads the KEXINIT of this end (RFC 4253 sec 7.1). Thus a due re-key
     // starts after a pause in the data, when few of them are on the way.
     s->rekey_waits = EMBED_TRUE;
-    if (Clock.ms - s->last_data_ms < PROTOCORE_SSH_REKEY_QUIET_MS)
+    if (Clock.ms - s->last_data_ms < PROTOCORE_SSH_REKEY_QUIET_MS || s->held_len != 0u)
     {
         return;
     }

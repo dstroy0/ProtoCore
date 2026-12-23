@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,6 +82,8 @@ typedef struct
  *                                   frame one built SSH message and write it now
  * @var SshNetworkNs::payload_region
  *                                   the span where a caller can build a message for a frame without a copy
+ * @var SshNetworkNs::wire_busy
+ *                                   true while a live stream has no room for an answer
  * @var SshNetworkNs::write_msg_at
  *                                   frame what is already in that span and write it
  *
@@ -145,6 +147,7 @@ typedef struct
     void (*const emit)(const uint8_t *work);
     void (*const write_msg)(const uint8_t *work);
     void (*const payload_region)(const uint8_t *work);
+    void (*const wire_busy)(const uint8_t *work);
     void (*const write_msg_at)(const uint8_t *work);
 
     void (*const chan_adopt)(uint8_t *work);
@@ -167,6 +170,7 @@ void protocore_ssh_network_tx_drain(const uint8_t *work);
 void protocore_ssh_network_emit(const uint8_t *work);
 void protocore_ssh_network_write_msg(const uint8_t *work);
 void protocore_ssh_network_payload_region(const uint8_t *work);
+void protocore_ssh_network_wire_busy(const uint8_t *work);
 void protocore_ssh_network_write_msg_at(const uint8_t *work);
 
 void protocore_ssh_network_chan_adopt(uint8_t *work);
@@ -191,6 +195,7 @@ static const SshNetworkNs SshNetwork __attribute__((unused)) = {
     .emit = protocore_ssh_network_emit,
     .write_msg = protocore_ssh_network_write_msg,
     .payload_region = protocore_ssh_network_payload_region,
+    .wire_busy = protocore_ssh_network_wire_busy,
     .write_msg_at = protocore_ssh_network_write_msg_at,
 
     .chan_adopt = protocore_ssh_network_chan_adopt,

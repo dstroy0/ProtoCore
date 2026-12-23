@@ -3099,7 +3099,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SSH_FWD_CONNECT_MS` | `3000` | Blocking connect timeout (ms) when opening a forward target. |
 | `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length, with the null terminator. |
 | `PROTOCORE_SSH_FWD_MAX` | `2` | Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). |
-| `PROTOCORE_SSH_HELD_CAP` | `2048u` | The room for the channel messages that wait for the end of a key exchange, in bytes, for each connection. |
 | `PROTOCORE_SSH_IDLE_MS` | `600000u` | Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens. |
 | `PROTOCORE_SSH_PORT_FORWARD` | `PROTOCORE_ENABLE_SSH_CLIENT` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |

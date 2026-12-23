@@ -304,6 +304,8 @@ typedef struct
     const uint8_t *payload;  ///< the message body
     size_t len;              ///< how many bytes it has
     const uint8_t *data;     ///< payload bytes a send carries
+    uint32_t taken;          ///< bytes of the data that a service took; the rest waits for the wire
+    uint32_t left;           ///< bytes at the end of a CHANNEL_DATA that a service did not take
     uint8_t *out;            ///< where the codec writes a reply
     size_t out_len;          ///< what the codec wrote
     size_t cap;              ///< how much room it has

@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6610 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6611 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -55175,7 +55175,7 @@ A full directory of all **6610 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sftp_server (21 tests)</b></summary>
+<summary><b>test_sftp_server (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s4_init_gives_version_3</b></summary>
@@ -55400,6 +55400,19 @@ A full directory of all **6610 test cases**, in **390** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(0u, sftp_sess[0].acc_len);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, answer());`
       * `Assert false (s_closed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_1_many_reads_in_one_message_each_get_an_answer</b> &mdash; <i>Explicit cast narrows the length of one request, which the buffer bounds</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of one request, which the buffer bounds
+    * **Assertions**:
+      * `Assert equal int (0, SshConnectionV.i32)`
+      * `TEST_ASSERT_EQUAL_UINT32(READS, answered);`
+      * `TEST_ASSERT_EQUAL_size_t(s_stream_len, s_stream_at);`
+      * `Assert false (s_closed)`
+      * `Assert true (sftp_sess[0].active)`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -61258,6 +61271,7 @@ A full directory of all **6610 test cases**, in **390** test suite directories. 
       * `Assert true (SSH_OFF_ECDH_PK < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_MAC_WORK < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_CRYPTO_WORK < SSH_SLOT_BORROW)`
+      * `Assert true (PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP <= SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_RX_READ + RX_BUF_SIZE <= SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_RX_ASM + SSH_RX_ASM_CAP <= SSH_SLOT_BORROW)`
   </details>
@@ -61284,7 +61298,8 @@ A full directory of all **6610 test cases**, in **390** test suite directories. 
       * `Assert true (SSH_OFF_ECDH_SK < SSH_OFF_ECDH_PK)`
       * `Assert true (SSH_OFF_ECDH_PK < SSH_OFF_CRYPTO_WORK)`
       * `Assert true (SSH_OFF_CRYPTO_WORK < SSH_OFF_MAC_WORK)`
-      * `Assert true (SSH_OFF_MAC_WORK < SSH_OFF_RX_READ)`
+      * `Assert true (SSH_OFF_MAC_WORK < PROTOCORE_SSH_OFF_HELD)`
+      * `Assert true (PROTOCORE_SSH_OFF_HELD < SSH_OFF_RX_READ)`
       * `Assert true (SSH_OFF_RX_READ < SSH_OFF_RX_ASM)`
   </details>
 
@@ -61295,7 +61310,8 @@ A full directory of all **6610 test cases**, in **390** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_V_C, (uint32_t)(SSH_OFF_WIRE + SSH_WIRE_CAP));`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_IDENT, (uint32_t)SSH_SESSION_END);`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_MAC_WORK, (uint32_t)SSH_EXCHANGE_END);`
-      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)SSH_PACKET_END);`
+      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_SSH_OFF_HELD, (uint32_t)SSH_PACKET_END);`
+      * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP));`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)sum);`
   </details>
 

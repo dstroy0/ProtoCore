@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -997,6 +997,37 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
     // The SFTP VERSION reply goes out when the client's INIT packet arrives.
 }
 
+// The fields of a WRITE request to the length of its handle: the packet length, the type, the id and that length. The
+// fields after the handle are the offset and the length of the data (draft-ietf-secsh-filexfer-02 sec 6.4).
+#define SFTP_WRITE_HEAD 13u
+#define SFTP_WRITE_TAIL 12u
+
+// The bytes that the accumulator needs for its next step. A step ends at the type of a request, at the fields of a
+// WRITE, or at the end of the request. Thus it never has bytes of a second request, and one step gives one answer or
+// none.
+static size_t acc_wants(const SftpSession *s)
+{
+    size_t end = 5u;
+    if (s->acc_len >= end)
+    {
+        // Explicit cast widens the length, which process_acc holds within the buffer for each request but a WRITE
+        end = (size_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc, .width = MMGR_ENDIAN_32) + 4u;
+        if (s->acc[4] == PROTOCORE_SSH_FXP_WRITE)
+        {
+            end = SFTP_WRITE_HEAD;
+        }
+        if (s->acc[4] == PROTOCORE_SSH_FXP_WRITE && s->acc_len >= SFTP_WRITE_HEAD)
+        {
+            const size_t handle =
+                EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc + 9, .width = MMGR_ENDIAN_32);
+            end = handle < sizeof(s->acc) ? SFTP_WRITE_HEAD + handle + SFTP_WRITE_TAIL : sizeof(s->acc);
+        }
+    }
+    return end - s->acc_len;
+}
+
+// The server answers a request in the pass that takes it. Thus it takes no byte while the wire has no room for an
+// answer. SshConnectionV.chan.taken then gives the count that it took, and the rest comes again.
 static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
@@ -1012,8 +1043,17 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
     {
         return;
     }
+    const size_t all = len;
     while (len > 0)
     {
+        SshNetworkV.ssh_slot = slot;
+        SshNetwork.wire_busy(protocore_ssh_network_span());
+        if (SshNetworkV.ok)
+        {
+            // Explicit cast narrows the count, which one message bounds
+            SshConnectionV.chan.taken = (uint32_t)(all - len);
+            return;
+        }
         if (s->writing)
         {
             size_t take = len < s->wr_remaining ? len : s->wr_remaining;
@@ -1035,7 +1075,9 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
             s->active = EMBED_FALSE;
             return;
         }
-        size_t take = len < space ? len : space;
+        const size_t want = acc_wants(s);
+        size_t take = want < space ? want : space;
+        take = len < take ? len : take;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->acc + s->acc_len, .src = data, .bytes = take);
         s->acc_len += (uint16_t)take;
         data += take;
