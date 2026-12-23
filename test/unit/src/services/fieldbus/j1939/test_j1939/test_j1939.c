@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SAE J1939 message codec (services/fieldbus/j1939/j1939.h).
@@ -935,4 +935,196 @@ void test_decode_dm1(void)
     J1939.decode_dm1(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_EQUAL_UINT8(1u, d.dtc_count);
+}
+
+// Each builder refuses a call with no frame to fill, and each field past its range. It writes no frame then.
+void test_the_builders_refuse_a_bad_operand(void)
+{
+    static const uint8_t DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    CanFrame frame;
+    J1939V.build_message_args =
+        (J1939BuildMessageArgs){.out = &frame, .priority = 6u, .pgn = J1939_PGN_EEC1, .len = 0u};
+    J1939.build_message(protocore_j1939_span());
+    TEST_ASSERT_TRUE_MESSAGE(J1939V.ok, "a message with no octets is a frame");
+    TEST_ASSERT_EQUAL_UINT8(0u, frame.dlc);
+
+    const J1939BuildMessageArgs messages[] = {
+        {.out = NULL, .priority = 6u, .pgn = J1939_PGN_EEC1, .data = DATA, .len = 8u},
+        {.out = &frame, .priority = 6u, .pgn = J1939_PGN_EEC1, .data = DATA, .len = 9u},
+        {.out = &frame, .priority = 6u, .pgn = J1939_PGN_EEC1, .data = NULL, .len = 8u},
+        {.out = &frame, .priority = 8u, .pgn = J1939_PGN_EEC1, .data = DATA, .len = 8u},
+        {.out = &frame, .priority = 6u, .pgn = 0x40000u, .data = DATA, .len = 8u},
+    };
+    for (size_t k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
+    {
+        J1939V.build_message_args = messages[k];
+        J1939.build_message(protocore_j1939_span());
+        TEST_ASSERT_FALSE(J1939V.ok);
+    }
+
+    J1939V.build_request_args = (J1939BuildRequestArgs){.out = NULL, .requested_pgn = J1939_PGN_EEC1};
+    J1939.build_request(protocore_j1939_span());
+    TEST_ASSERT_FALSE(J1939V.ok);
+    J1939V.build_request_args = (J1939BuildRequestArgs){.out = &frame, .requested_pgn = 0x40000u};
+    J1939.build_request(protocore_j1939_span());
+    TEST_ASSERT_FALSE(J1939V.ok);
+
+    J1939V.build_address_claim_args = (J1939BuildAddressClaimArgs){.out = NULL, .sa = 1u, .name = 1u};
+    J1939.build_address_claim(protocore_j1939_span());
+    TEST_ASSERT_FALSE(J1939V.ok);
+
+    const J1939BuildBamCmArgs announces[] = {
+        {.out = NULL, .pgn = J1939_PGN_DM1, .total_size = 9u},
+        {.out = &frame, .pgn = J1939_PGN_DM1, .total_size = 8u},
+        {.out = &frame, .pgn = J1939_PGN_DM1, .total_size = PROTOCORE_J1939_TP_MAX + 1u},
+        {.out = &frame, .pgn = 0x40000u, .total_size = 9u},
+    };
+    for (size_t k = 0u; k < sizeof(announces) / sizeof(announces[0]); k++)
+    {
+        J1939V.build_bam_cm_args = announces[k];
+        J1939.build_bam_cm(protocore_j1939_span());
+        TEST_ASSERT_FALSE(J1939V.ok);
+    }
+
+    const J1939BuildTpDtArgs packets[] = {
+        {.out = NULL, .seq = 1u, .chunk = DATA, .chunk_len = 7u},
+        {.out = &frame, .seq = 0u, .chunk = DATA, .chunk_len = 7u},
+        {.out = &frame, .seq = 1u, .chunk = DATA, .chunk_len = 0u},
+        {.out = &frame, .seq = 1u, .chunk = DATA, .chunk_len = 8u},
+        {.out = &frame, .seq = 1u, .chunk = NULL, .chunk_len = 7u},
+    };
+    for (size_t k = 0u; k < sizeof(packets) / sizeof(packets[0]); k++)
+    {
+        J1939V.build_tp_dt_args = packets[k];
+        J1939.build_tp_dt(protocore_j1939_span());
+        TEST_ASSERT_FALSE(J1939V.ok);
+    }
+}
+
+static J1939TpResult feed(J1939TpRx *rx, const CanFrame *frame)
+{
+    J1939V.tp_feed_args.rx = rx;
+    J1939V.tp_feed_args.f = frame;
+    J1939.tp_feed(protocore_j1939_span());
+    return J1939V.tp;
+}
+
+// J1939-21 sec 5.10: a TP.CM and a TP.DT have 8 octets. A receiver starts no session from a frame that is not one of
+// them, and takes no octet that a short packet does not carry.
+void test_transport_protocol_ignores_a_frame_of_another_form(void)
+{
+    J1939TpRx rx;
+    CanFrame announce;
+    J1939V.tp_reset_args.rx = NULL;
+    J1939.tp_reset(protocore_j1939_span()); // no session to clear
+    J1939V.tp_reset_args.rx = &rx;
+    J1939.tp_reset(protocore_j1939_span());
+    J1939V.build_bam_cm_args =
+        (J1939BuildBamCmArgs){.out = &announce, .sa = 0x21u, .pgn = J1939_PGN_DM1, .total_size = 14u};
+    J1939.build_bam_cm(protocore_j1939_span());
+    TEST_ASSERT_TRUE(J1939V.ok);
+
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(NULL, &announce));
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(&rx, NULL));
+    CanFrame frame = announce;
+    frame.extended = EMBED_FALSE;
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(&rx, &frame));
+    frame = announce;
+    frame.dlc = 7u;
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(&rx, &frame));
+    frame = announce;
+    frame.data[0] = J1939_TP_CM_CTS;
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(&rx, &frame));
+    pdu2(&frame, J1939_PGN_EEC1, announce.data);
+    TEST_ASSERT_EQUAL(J1939_TP_IGNORED, feed(&rx, &frame));
+
+    // A size below 9 octets fits one frame, and a size past the largest message fits no session
+    frame = announce;
+    frame.data[1] = 8u;
+    TEST_ASSERT_EQUAL(J1939_TP_ERROR, feed(&rx, &frame));
+    frame.data[1] = 0xFFu;
+    frame.data[2] = 0xFFu;
+    TEST_ASSERT_EQUAL(J1939_TP_ERROR, feed(&rx, &frame));
+
+    // A Request To Send starts a session as the broadcast does
+    frame = announce;
+    frame.data[0] = J1939_TP_CM_RTS;
+    TEST_ASSERT_EQUAL(J1939_TP_STARTED, feed(&rx, &frame));
+
+    static const uint8_t CHUNK[7] = {1u, 2u, 3u, 4u, 5u, 6u, 7u};
+    CanFrame packet;
+    J1939V.build_tp_dt_args = (J1939BuildTpDtArgs){
+        .out = &packet, .sa = 0x21u, .da = J1939_ADDR_GLOBAL, .seq = 1u, .chunk = CHUNK, .chunk_len = 7u};
+    J1939.build_tp_dt(protocore_j1939_span());
+    TEST_ASSERT_TRUE(J1939V.ok);
+    packet.dlc = 4u;
+    TEST_ASSERT_EQUAL_MESSAGE(J1939_TP_IGNORED, feed(&rx, &packet),
+                              "a short packet gave octets that it does not carry");
+    TEST_ASSERT_EQUAL_UINT16(0u, rx.received);
+    packet.dlc = 8u;
+    TEST_ASSERT_EQUAL(J1939_TP_PROGRESS, feed(&rx, &packet));
+}
+
+// Each decoder takes only a whole frame of its own PGN, and a place to put the values.
+void test_the_decoders_refuse_a_frame_that_is_not_theirs(void)
+{
+    static const uint8_t DATA[8] = {0u};
+    static union {
+        J1939Eec1 eec1;
+        J1939Et1 et1;
+        J1939Lfe lfe;
+        J1939Amb amb;
+        J1939Ic1 ic1;
+        J1939Vd vd;
+        J1939Ccvs ccvs;
+    } values;
+    static const uint32_t PGNS[] = {J1939_PGN_EEC1, J1939_PGN_ET1, J1939_PGN_LFE, J1939_PGN_AMB,
+                                    J1939_PGN_IC1,  J1939_PGN_VD,  J1939_PGN_CCVS};
+    for (size_t k = 0u; k < sizeof(PGNS) / sizeof(PGNS[0]); k++)
+    {
+        CanFrame whole;
+        CanFrame part;
+        CanFrame other;
+        pdu2(&whole, PGNS[k], DATA);
+        pdu2(&part, PGNS[k], DATA);
+        part.dlc = 7u;
+        pdu2(&other, J1939_PGN_DM1, DATA);
+        const struct
+        {
+            const CanFrame *frame;
+            void *out;
+            embed_bool ok;
+        } calls[] = {
+            {&whole, &values, EMBED_TRUE}, {NULL, &values, EMBED_FALSE},   {&whole, NULL, EMBED_FALSE},
+            {&part, &values, EMBED_FALSE}, {&other, &values, EMBED_FALSE},
+        };
+        for (size_t c = 0u; c < sizeof(calls) / sizeof(calls[0]); c++)
+        {
+            J1939V.decode_eec1_args = (J1939DecodeEec1Args){calls[c].frame, calls[c].out};
+            J1939V.decode_et1_args = (J1939DecodeEt1Args){calls[c].frame, calls[c].out};
+            J1939V.decode_lfe_args = (J1939DecodeLfeArgs){calls[c].frame, calls[c].out};
+            J1939V.decode_amb_args = (J1939DecodeAmbArgs){calls[c].frame, calls[c].out};
+            J1939V.decode_ic1_args = (J1939DecodeIc1Args){calls[c].frame, calls[c].out};
+            J1939V.decode_vd_args = (J1939DecodeVdArgs){calls[c].frame, calls[c].out};
+            J1939V.decode_ccvs_args = (J1939DecodeCcvsArgs){calls[c].frame, calls[c].out};
+            void (*const decoders[])(const uint8_t *) = {J1939.decode_eec1, J1939.decode_et1, J1939.decode_lfe,
+                                                         J1939.decode_amb,  J1939.decode_ic1, J1939.decode_vd,
+                                                         J1939.decode_ccvs};
+            decoders[k](protocore_j1939_span());
+            TEST_ASSERT_EQUAL(calls[c].ok, J1939V.ok);
+        }
+    }
+}
+
+// J1939-73: a DM1 with SPN 0 and FMI 0 has no active code. A caller with no table still gets the count of the codes.
+void test_dm1_counts_the_codes_with_no_table(void)
+{
+    static const uint8_t BODY[14] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u, 0u, 5u, 0u, 0u, 0u};
+    J1939Dm1 dm1;
+    J1939V.decode_dm1_args =
+        (J1939DecodeDm1Args){.body = BODY, .len = sizeof(BODY), .out = &dm1, .out_dtcs = NULL, .max = 4u};
+    J1939.decode_dm1(protocore_j1939_span());
+    TEST_ASSERT_TRUE(J1939V.ok);
+    // The first block is the placeholder, the second has FMI 3, and the third has SPN 5
+    TEST_ASSERT_EQUAL_UINT8(2u, dm1.dtc_count);
 }
