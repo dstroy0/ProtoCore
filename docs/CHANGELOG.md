@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`c11bf3e`](https://github.com/dstroy0/ProtoCore/commit/c11bf3e6fa5353a9bf96da9b5795ec76b5add672))
 - update test report + coverage [skip ci] ([`8212f55`](https://github.com/dstroy0/ProtoCore/commit/8212f559c0b8bab0076db02e8496d094d5ec456a))
 - update CHANGELOG.md [skip ci] ([`8a37e06`](https://github.com/dstroy0/ProtoCore/commit/8a37e06942064e4500ed4224a1c0442dbda827f0))
 - update CHANGELOG.md [skip ci] ([`cbc1e9d`](https://github.com/dstroy0/ProtoCore/commit/cbc1e9d64354d2583eb0668c42bd4b044b3f5d8a))
@@ -14,6 +15,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The lifetime state of an IPv6 address reads the net storage as const. ([`3e05f73`](https://github.com/dstroy0/ProtoCore/commit/3e05f7303e2afbcb5bd0cfad979fc390114a7fc8))
 - List a file with the longest name over SFTP, and give FAILURE for a file that does not open. ([`aac994a`](https://github.com/dstroy0/ProtoCore/commit/aac994a122f228bc6ea9398b1f8e20ee20d07ad2))
 - Take idemIP 0dbb2ac, and give the listener a connection that a newer SYN opens from TIME-WAIT. ([`db510ab`](https://github.com/dstroy0/ProtoCore/commit/db510ab10d6f6d4af120df10aa17dbe1dc9e6475))
 - Take idemIP fddb0fa. ([`8d4fb72`](https://github.com/dstroy0/ProtoCore/commit/8d4fb7257a787d33f5caefc3546a7ed91a21e51c))
@@ -22,6 +24,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`bb552e2`](https://github.com/dstroy0/ProtoCore/commit/bb552e2815c9b2d986723dc6c5fbbc67082e1a96))
 - update the ESP32 build footprint table [skip ci] ([`84572b8`](https://github.com/dstroy0/ProtoCore/commit/84572b84f2caa7d43772e79b281222130b32724a))
 - update the ESP32 build footprint table [skip ci] ([`9e2cace`](https://github.com/dstroy0/ProtoCore/commit/9e2cace49d75ddba82ef1aacef459f5a67e53e27))
 
