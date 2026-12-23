@@ -2,10 +2,14 @@
 
 This file records each important change to ProtoCore.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-23
 
-### CI / Build
+<details>
+<summary><b>Show Changelog for version 2.0.1 - 2026-12-23</b></summary>
 
+<h3>CI / Build</h3>
+- update test report + coverage [skip ci] ([`2eff728`](https://github.com/dstroy0/ProtoCore/commit/2eff728072055a761751e6c9f60384f91aae978a))
+- update CHANGELOG.md [skip ci] ([`5beb2cc`](https://github.com/dstroy0/ProtoCore/commit/5beb2cc567b5026a163abcf1b71e1d8ab78c12cd))
 - update test report + coverage [skip ci] ([`6abc617`](https://github.com/dstroy0/ProtoCore/commit/6abc617beaa6340712a320195128f1ff07fa05b5))
 - update CHANGELOG.md [skip ci] ([`b11b282`](https://github.com/dstroy0/ProtoCore/commit/b11b282fad59cc8fbdadf89d43e26c80cd4f2210))
 - update CHANGELOG.md [skip ci] ([`723535a`](https://github.com/dstroy0/ProtoCore/commit/723535a4578445143229a2636139f14958fe19dc))
@@ -61,8 +65,8 @@ This file records each important change to ProtoCore.
 - update test report + coverage [skip ci] ([`cbd87f7`](https://github.com/dstroy0/ProtoCore/commit/cbd87f70e3b52e2e3020e7d552b8e4628a03bc20))
 - update CHANGELOG.md [skip ci] ([`08b0b84`](https://github.com/dstroy0/ProtoCore/commit/08b0b848209c92d1933cb6e3a16fc453fb9d5952))
 
-### Changes
-
+<h3>Changes</h3>
+- The version is 2.0.1. ([`a132832`](https://github.com/dstroy0/ProtoCore/commit/a13283242ab103b0829083ffeeb9fc4fcfba1c01))
 - List each commit since the last tag in the summary of a release. ([`e1cda97`](https://github.com/dstroy0/ProtoCore/commit/e1cda976b2bf137b76b60b94b3ac4fefa415396a))
 - Take idemIP 8ab5883, end a connect on a hard ICMP error, and free 6 KB of the static RAM of the ESP32-S3. ([`7a26474`](https://github.com/dstroy0/ProtoCore/commit/7a2647446e5a8678f8b5d51588e082ffcd1b16fc))
 - Refuse an SFTP write that does not fill its packet or that the store cannot place, and test the SFTP server. ([`2e15d57`](https://github.com/dstroy0/ProtoCore/commit/2e15d57af20a1b066d00572f25900b335f1dee38))
@@ -130,8 +134,8 @@ This file records each important change to ProtoCore.
 - Each tool of dev_env and core_package, each build script and the word hook has a test that covers each line and branch. ([`c7edf30`](https://github.com/dstroy0/ProtoCore/commit/c7edf30d13e497ddd374ca5e1759b5d8245daf68))
 - SonarCloud does not measure the coverage of MMgr, embedded_types and idemIP, because their own projects test them. ([`65963ce`](https://github.com/dstroy0/ProtoCore/commit/65963cec476b9dbfbdd8b14e1fb028461f19a0db))
 
-### Documentation
-
+<h3>Documentation</h3>
+- update the ESP32 build footprint table [skip ci] ([`f954b90`](https://github.com/dstroy0/ProtoCore/commit/f954b9099fe24602e5245ce28806983722d00ac5))
 - update the ESP32 build footprint table [skip ci] ([`6dfd472`](https://github.com/dstroy0/ProtoCore/commit/6dfd472550941dbc53fbd8675ff53a7d40b7b392))
 - update the ESP32 build footprint table [skip ci] ([`6b0ed78`](https://github.com/dstroy0/ProtoCore/commit/6b0ed781d07ed44df15fafc288c7b57963ecc91b))
 - update the ESP32 build footprint table [skip ci] ([`7c84c48`](https://github.com/dstroy0/ProtoCore/commit/7c84c485aae7631d2f5b2f8f88a0c15c948a3ed8))
@@ -180,6 +184,8 @@ This file records each important change to ProtoCore.
 - update the ESP32 build footprint table [skip ci] ([`36315d4`](https://github.com/dstroy0/ProtoCore/commit/36315d42158a9d615ec24149fadfb0898d08d6cc))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`531cfd1`](https://github.com/dstroy0/ProtoCore/commit/531cfd1559de010b32d4636e28da41b8b130038c))
 - update the ESP32 build footprint table [skip ci] ([`81d1f2b`](https://github.com/dstroy0/ProtoCore/commit/81d1f2bfe78e83f8ead455784147c5d4ebe11eab))
+
+</details>
 
 ## [2.0.0] - 2026-12-10
 
