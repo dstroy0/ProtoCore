@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -3058,12 +3058,13 @@
 #endif
 
 /**
- * @brief Largest serialized SSH_FXP_NAME entry of one READDIR: filename, `ls -l` longname and attributes. It sets the
- *        size of the per-handle stash for an entry that does not fit. That stash is a field of SftpHandle in session.h.
- *        Thus this file states it, and not the .c of the server.
+ * @brief Largest serialized SSH_FXP_NAME entry of one READDIR: filename, `ls -l` longname and attributes. The longname
+ *        has the filename in it. Thus the entry has room for two of them. It sets the size of the per-handle stash for
+ *        an entry that does not fit. That stash is a field of SftpHandle in session.h. Thus this file states it,
+ *        and not the .c of the server.
  */
 #ifndef PROTOCORE_SFTP_ENTRY_MAX
-#define PROTOCORE_SFTP_ENTRY_MAX (PROTOCORE_FILESYSTEM_PATH_MAX + 320)
+#define PROTOCORE_SFTP_ENTRY_MAX (2 * PROTOCORE_FILESYSTEM_PATH_MAX + 96)
 #endif
 
 /**
@@ -3297,12 +3298,13 @@
 
 // The bound root and the registration flag of the SFTP server, and its single response-build buffer. Also the READ
 // scratch, two request paths, and one serialized READDIR entry with its longname and its own name. Also a handle on its
-// way into a HANDLE response. Measured at 5008 bytes for the default SSH_PKT_BUF_SIZE, PROTOCORE_SFTP_MAX_READ and
+// way into a HANDLE response. Measured at 5072 bytes for the default SSH_PKT_BUF_SIZE, PROTOCORE_SFTP_MAX_READ and
 // PROTOCORE_FILESYSTEM_PATH_MAX, and scales with all three. File bytes and paths, no key material. Thus the plaintext
 // end.
 #ifndef PROTOCORE_SSH_SFTP_BORROW
 #define PROTOCORE_SSH_SFTP_BORROW                                                                                      \
-    ((size_t)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 5u * PROTOCORE_FILESYSTEM_PATH_MAX + 656u)
+    ((size_t)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 2u * PROTOCORE_SFTP_ENTRY_MAX +                              \
+     3u * PROTOCORE_FILESYSTEM_PATH_MAX + 32u)
 #endif
 
 // The bound accessor root of the static file server. Measured at 4 bytes. The per-connection transfer state, which this
