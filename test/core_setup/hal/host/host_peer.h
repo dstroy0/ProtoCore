@@ -238,6 +238,14 @@ embed_bool host_peer_udp_bound(uint16_t port);
 void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
 
 /**
+ * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the stack, with IPv4 options (RFC 791 sec 3.1).
+ * @param dst_port the port of the stack
+ * @param options  the options, with their padding
+ * @param len      the octets of the options: a multiple of 4, and 40 at most
+ */
+void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8_t len);
+
+/**
  * @brief Give the stack one lease, as the DHCP server at the gateway does (RFC 2131 sec 4.3). The static address of
  *        the stack goes, and its client starts. The virtual clock moves over the startup delay of the client.
  *

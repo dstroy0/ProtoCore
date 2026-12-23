@@ -779,7 +779,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6523 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6524 test cases**, in **386** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27478,7 +27478,7 @@ A full directory of all **6523 test cases**, in **386** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_ip4 (7 tests)</b></summary>
+<summary><b>test_idemip_net_ip4 (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_datagram_with_no_address_is_refused</b></summary>
@@ -27545,6 +27545,14 @@ A full directory of all **6523 test cases**, in **386** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, send_to(IP4_UNRESOLVED))`
       * `Assert equal uint (1u, host_peer_arp_requests())`
       * `Assert not null (taken())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc6274_a_datagram_with_a_source_route_is_dropped</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, s_heard_len);`
   </details>
 
 </details>

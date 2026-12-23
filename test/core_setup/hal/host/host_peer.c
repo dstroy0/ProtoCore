@@ -1968,6 +1968,30 @@ void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, 
     host_peer_pump();
 }
 
+void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8_t len)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const header = frame + IDEMIP_ETH_HDR_LEN;
+    const size_t header_len = IDEMIP_IPV4_HDR_LEN + len;
+    uint8_t *const dgram = header + header_len;
+    const uint16_t udp_len = IDEMIP_UDP_HDR_LEN + 4u;
+    idemip_udp_build(dgram, 40000u, dst_port, udp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = "opts", .bytes = 4u);
+    idemip_udp_cksum_write(dgram, udp_len, HOST_PEER_IP, HOST_PEER_STACK_IP);
+    peer_ip4_frame(frame, HOST_PEER_IP, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_UDP, len + udp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + IDEMIP_IPV4_HDR_LEN, .src = options, .bytes = len);
+    // RFC 791 sec 3.1: IHL counts words of 4 octets. The cast is safe, because the header is 60 octets at most.
+    header[0] = (uint8_t)(0x40u | (header_len / 4u));
+    header[10] = 0u;
+    header[11] = 0u;
+    const uint16_t sum = idemip_cksum(header, header_len);
+    // Explicit casts take one octet each out of the checksum
+    header[10] = (uint8_t)(sum >> 8);
+    header[11] = (uint8_t)sum;
+    peer_put(frame, header_len + udp_len);
+    host_peer_pump();
+}
+
 // ---------------------------------------------------------------------------
 // The start of a case
 // ---------------------------------------------------------------------------

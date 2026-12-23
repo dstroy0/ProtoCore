@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -191,6 +191,27 @@
  */
 #ifndef IDEMIP_ENABLE_TCP_AO
 #define IDEMIP_ENABLE_TCP_AO 0
+#endif
+
+/**
+ * @brief The IPv4 source routes of idemIP (RFC 791 sec 3.1): off.
+ *
+ * A source route lets a host give the address of another host as its source, and still get the answers. Thus a filter
+ * on the address of a peer proves nothing while the option works. RFC 6274 sec 3.13.2.3 asks a host to drop each
+ * datagram that has one by default. With 0, idemIP drops them, and the adapter writes no route in a header.
+ */
+#ifndef IDEMIP_ENABLE_IP4_SOURCE_ROUTE
+#define IDEMIP_ENABLE_IP4_SOURCE_ROUTE 0
+#endif
+
+/**
+ * @brief The IPv4 options of a datagram that idemIP forwards (RFC 1812 sec 5.3.13): off.
+ *
+ * A router records itself in these options. The adapter is a host, and it forwards no datagram. Thus the code has no
+ * caller.
+ */
+#ifndef IDEMIP_ENABLE_IP4_FORWARD_OPTIONS
+#define IDEMIP_ENABLE_IP4_FORWARD_OPTIONS 0
 #endif
 
 #endif // PROTOCORE_STACK_PROFILE_H
