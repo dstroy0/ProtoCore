@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f2ac1fa`](https://github.com/dstroy0/ProtoCore/commit/f2ac1fa9f52cd0bb4b7471ddf07d3ba90c2887bd))
 - update CHANGELOG.md [skip ci] ([`1c5644c`](https://github.com/dstroy0/ProtoCore/commit/1c5644ce4421fd14519a918ce251de00b98c25ec))
 - update CHANGELOG.md [skip ci] ([`7126f04`](https://github.com/dstroy0/ProtoCore/commit/7126f04ba9e1091de76e54dcea2b5e8e5eb4d2f6))
 - update CHANGELOG.md [skip ci] ([`06747e6`](https://github.com/dstroy0/ProtoCore/commit/06747e66f3acef3dce1b4ae0a9c157fea4e26ce0))
@@ -59,6 +60,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Refuse an SSH packet length near 2^32, and test each bad length and frame in each cipher mode. ([`cc950f4`](https://github.com/dstroy0/ProtoCore/commit/cc950f4f948c15abc570ad46dd29a2c7cb66e77a))
 - Take idemIP 5c303e9, and keep its TCP Authentication Option off. ([`8bfd95f`](https://github.com/dstroy0/ProtoCore/commit/8bfd95fdb13643604a438c314a393659411bd6a1))
 - Refuse an SSH packet with no payload, and test the input that the SSH transport refuses. ([`9d32deb`](https://github.com/dstroy0/ProtoCore/commit/9d32deb6b6192004dfa6525f6bd532bf3ab6eead))
 - Take idemIP 0976145 with a random key for its IPv4 Identification, and follow each preferred lifetime of a prefix. ([`1b14a11`](https://github.com/dstroy0/ProtoCore/commit/1b14a112b6649f7dcb623fbb2885981a25baa7ad))
@@ -123,6 +125,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`4d16992`](https://github.com/dstroy0/ProtoCore/commit/4d16992e700496c52459ee157e1e54b0cb8c5c88))
 - update the ESP32 build footprint table [skip ci] ([`2c0bc2c`](https://github.com/dstroy0/ProtoCore/commit/2c0bc2c2b7e56a9fa29a8e00a783fe72a7914622))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`7b11d98`](https://github.com/dstroy0/ProtoCore/commit/7b11d9826ab4eb413fd5bf5cee092c7835220224))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`42ab2af`](https://github.com/dstroy0/ProtoCore/commit/42ab2af3cf44557eea039e395e582e2f7a6e8d8f))
