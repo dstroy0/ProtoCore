@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`46f26e1`](https://github.com/dstroy0/ProtoCore/commit/46f26e1d5105be9b797c92cae327d390c1dc4d14))
 - update CHANGELOG.md [skip ci] ([`3cc3902`](https://github.com/dstroy0/ProtoCore/commit/3cc390294cb43661958b9b08ab88fc029b4e671b))
 - update CHANGELOG.md [skip ci] ([`8077e4e`](https://github.com/dstroy0/ProtoCore/commit/8077e4ee3219f8074ef217db871ce576a1293865))
 - update CHANGELOG.md [skip ci] ([`1f19c99`](https://github.com/dstroy0/ProtoCore/commit/1f19c99380ec2beb10977bfebde893d8828565ea))
@@ -55,6 +56,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Keep SSH sessions through a key re-exchange, and start each compression stream at its own NEWKEYS. ([`d2e0830`](https://github.com/dstroy0/ProtoCore/commit/d2e0830da187f23382d0e6d84a23d5309efc95d4))
 - Take idemIP e672199, and keep its Router Advertisement table at one item. ([`76a9549`](https://github.com/dstroy0/ProtoCore/commit/76a954924b44602ffd16db2834d096ffa48d949b))
 - Test how the SSH client ends on a bad server, a bad packet and a bad configuration. ([`3cec191`](https://github.com/dstroy0/ProtoCore/commit/3cec191dd3e5335a8ec4b7d7c027075ca81df95d))
 - Fix SSH with sntrup761 as the only hybrid, and test the SSH client against the SSH server. ([`de7338f`](https://github.com/dstroy0/ProtoCore/commit/de7338f2371b2465578a2eb74c28bd1afaa2aa52))
@@ -113,6 +115,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`f9a14dd`](https://github.com/dstroy0/ProtoCore/commit/f9a14ddb86627b1aae147e13260d7beae080f826))
+- update the ESP32 build footprint table [skip ci] ([`075e76d`](https://github.com/dstroy0/ProtoCore/commit/075e76d776702ad56bed4f744c0c9971fc1ac1f9))
 - update the ESP32 build footprint table [skip ci] ([`c027432`](https://github.com/dstroy0/ProtoCore/commit/c0274328b94649508f2fddea42179f15dfb2bf04))
 - update the ESP32 build footprint table [skip ci] ([`3834cb9`](https://github.com/dstroy0/ProtoCore/commit/3834cb95a757d7cfb84feb3a19ab5e00ae1d936e))
 - update the ESP32 build footprint table [skip ci] ([`b4f73b4`](https://github.com/dstroy0/ProtoCore/commit/b4f73b45a47d72cfc339a8bd20165c7ab15dfbce))
