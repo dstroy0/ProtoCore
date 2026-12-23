@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-23 14:58:12
+**Generated:** 2026-12-23 16:51:19
 **Command:** `harness.py run` over 437 native envs
-**Result:** ✅ 7953 passed, 0 failed - 263s
+**Result:** ✅ 7962 passed, 0 failed - 4178s
 
 ---
 
@@ -363,21 +363,21 @@
 | test_server                | native_ssh                      |    16 |   ✅   |        - |
 | test_network               | native_ssh                      |    20 |   ✅   |        - |
 | test_auth                  | native_ssh                      |    57 |   ✅   |        - |
-| test_connection            | native_ssh                      |   100 |   ✅   |        - |
+| test_connection            | native_ssh                      |   101 |   ✅   |        - |
 | test_keys                  | native_ssh_keys                 |    26 |   ✅   |        - |
 | test_recv                  | native_ssh_recv                 |    17 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat               |    11 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat_hw            |    11 |   ✅   |        - |
 | test_ssh_chachapoly        | native_chachapoly_kat           |     8 |   ✅   |        - |
 | test_client                | native_ssh_client               |     9 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server        |    26 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_mlkem  |    25 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_sntrup |    25 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_zlib   |    27 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server        |    27 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_mlkem  |    26 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_sntrup |    26 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_zlib   |    28 |   ✅   |        - |
 | test_transport_refusals    | native_ssh_transport_refusals   |    34 |   ✅   |        - |
 | test_random_fault          | native_ssh_random_fault         |     4 |   ✅   |        - |
 | test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
-| test_connection            | native_ssh_conn                 |   100 |   ✅   |        - |
+| test_connection            | native_ssh_conn                 |   101 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa                |    14 |   ✅   |        - |
 | test_ssh_rsa               | native_ssh_rsa                  |    12 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa_hw             |    14 |   ✅   |        - |
@@ -388,9 +388,9 @@
 | test_rsa_kat               | native_rsa_kat_hw               |    12 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14           |    10 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14_hw        |    10 |   ✅   |        - |
-| test_connection            | native_ssh_flow                 |   100 |   ✅   |        - |
-| test_connection            | native_ssh_flow_sw              |   100 |   ✅   |        - |
-| test_connection            | native_ssh_forward              |   100 |   ✅   |        - |
+| test_connection            | native_ssh_flow                 |   101 |   ✅   |        - |
+| test_connection            | native_ssh_flow_sw              |   101 |   ✅   |        - |
+| test_connection            | native_ssh_forward              |   101 |   ✅   |        - |
 | test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
 | test_auth                  | native_ssh_kbdint               |    70 |   ✅   |        - |
 | test_kex_hybrid            | native_ssh_pqc                  |    20 |   ✅   |        - |
@@ -10348,7 +10348,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 100 passed
+## test_connection - native_ssh - ✅ 101 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10419,42 +10419,43 @@
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                     |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
 |  63 | `test_s6_10_exit_signal_reaches_the_client`                               |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
 |  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                 |   ✅   |                                                                                                                                                                          |
-|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
-|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
-|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
-|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
-|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
-|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
-|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
-|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
-|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
-|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  75 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
-|  76 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
-|  77 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
-|  78 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
-|  79 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
-|  80 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
-|  81 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
-|  82 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
-|  83 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
-|  84 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
-|  85 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
-|  86 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
-|  87 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  88 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ✅   |                                                                                                                                                                          |
-|  89 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
-|  90 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
-|  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
-|  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
-|  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
-|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
-|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
-|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
-|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
-|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+|  65 | `test_sec6_a_tcp_channel_takes_no_session_request`                        |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
+|  68 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  69 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
+|  75 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  76 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
+|  77 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
+|  78 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
+|  79 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
+|  80 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
+|  81 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
+|  82 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
+|  83 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
+|  84 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
+|  85 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  86 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
+|  87 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
+|  88 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  89 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ✅   |                                                                                                                                                                          |
+|  90 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
+|  91 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
+|  92 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
+|  93 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
+|  94 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  95 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  96 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -10614,7 +10615,7 @@
 
 ---
 
-## test_client_server - native_ssh_client_server - ✅ 26 passed
+## test_client_server - native_ssh_client_server - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10643,6 +10644,45 @@
 |  20 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
 |  21 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
 |  22 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  23 | `test_the_client_serves_no_request_of_a_server_role`    |   ✅   |             |
+|  24 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  25 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  26 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  27 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+
+</details>
+
+---
+
+## test_client_server - native_ssh_client_server_mlkem - ✅ 26 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                    | Status | Description |
+| --: | :------------------------------------------------------ | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
+|   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
+|   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
+|   4 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
+|   5 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
+|   6 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   7 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   8 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   9 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|  10 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  11 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  12 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  13 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  14 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  15 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  16 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  17 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  18 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  19 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  20 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  22 | `test_the_client_serves_no_request_of_a_server_role`    |   ✅   |             |
 |  23 | `test_the_server_changes_the_keys`                      |   ✅   |             |
 |  24 | `test_the_client_changes_the_keys`                      |   ✅   |             |
 |  25 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
@@ -10652,7 +10692,7 @@
 
 ---
 
-## test_client_server - native_ssh_client_server_mlkem - ✅ 25 passed
+## test_client_server - native_ssh_client_server_sntrup - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10680,53 +10720,17 @@
 |  19 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
 |  20 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
 |  21 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  22 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  23 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  24 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  25 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|  22 | `test_the_client_serves_no_request_of_a_server_role`    |   ✅   |             |
+|  23 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  24 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  25 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  26 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
 
 </details>
 
 ---
 
-## test_client_server - native_ssh_client_server_sntrup - ✅ 25 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                                    | Status | Description |
-| --: | :------------------------------------------------------ | :----: | :---------- |
-|   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
-|   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
-|   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
-|   4 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
-|   5 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
-|   6 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
-|   7 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
-|   8 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
-|   9 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
-|  10 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
-|  11 | `test_a_banner_changes_nothing`                         |   ✅   |             |
-|  12 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
-|  13 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
-|  14 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
-|  15 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
-|  16 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
-|  17 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
-|  18 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
-|  19 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
-|  20 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
-|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  22 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  23 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  24 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  25 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
-
-</details>
-
----
-
-## test_client_server - native_ssh_client_server_zlib - ✅ 27 passed
+## test_client_server - native_ssh_client_server_zlib - ✅ 28 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10755,11 +10759,12 @@
 |  20 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
 |  21 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
 |  22 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  23 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  24 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  25 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  26 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
-|  27 | `test_the_tunnel_opens_with_plain_zlib`                 |   ✅   |             |
+|  23 | `test_the_client_serves_no_request_of_a_server_role`    |   ✅   |             |
+|  24 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  25 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  26 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  27 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|  28 | `test_the_tunnel_opens_with_plain_zlib`                 |   ✅   |             |
 
 </details>
 
@@ -10856,7 +10861,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 100 passed
+## test_connection - native_ssh_conn - ✅ 101 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10927,42 +10932,43 @@
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                     |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
 |  63 | `test_s6_10_exit_signal_reaches_the_client`                               |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
 |  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                 |   ✅   |                                                                                                                                                                          |
-|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
-|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
-|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
-|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
-|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
-|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
-|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
-|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
-|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
-|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  75 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
-|  76 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
-|  77 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
-|  78 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
-|  79 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
-|  80 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
-|  81 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
-|  82 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
-|  83 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
-|  84 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
-|  85 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
-|  86 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
-|  87 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  88 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
-|  89 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
-|  90 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
-|  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
-|  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
-|  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
-|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
-|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
-|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
-|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
-|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+|  65 | `test_sec6_a_tcp_channel_takes_no_session_request`                        |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
+|  68 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  69 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
+|  75 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  76 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
+|  77 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
+|  78 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
+|  79 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
+|  80 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
+|  81 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
+|  82 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
+|  83 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
+|  84 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
+|  85 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  86 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
+|  87 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
+|  88 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  89 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
+|  90 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
+|  91 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
+|  92 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
+|  93 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
+|  94 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  95 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  96 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -11209,7 +11215,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 100 passed
+## test_connection - native_ssh_flow - ✅ 101 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11280,48 +11286,49 @@
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                     |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
 |  63 | `test_s6_10_exit_signal_reaches_the_client`                               |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
 |  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                 |   ✅   |                                                                                                                                                                          |
-|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
-|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
-|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
-|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
-|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
-|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
-|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
-|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
-|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
-|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  75 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
-|  76 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
-|  77 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
-|  78 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
-|  79 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
-|  80 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
-|  81 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
-|  82 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
-|  83 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
-|  84 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
-|  85 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
-|  86 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
-|  87 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  88 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
-|  89 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
-|  90 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
-|  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
-|  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
-|  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
-|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
-|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
-|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
-|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
-|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+|  65 | `test_sec6_a_tcp_channel_takes_no_session_request`                        |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
+|  68 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  69 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
+|  75 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  76 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
+|  77 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
+|  78 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
+|  79 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
+|  80 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
+|  81 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
+|  82 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
+|  83 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
+|  84 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
+|  85 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  86 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
+|  87 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
+|  88 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  89 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
+|  90 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
+|  91 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
+|  92 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
+|  93 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
+|  94 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  95 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  96 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 100 passed
+## test_connection - native_ssh_flow_sw - ✅ 101 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11392,48 +11399,49 @@
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                     |   ⚠️   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
 |  63 | `test_s6_10_exit_signal_reaches_the_client`                               |   ⚠️   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
 |  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                 |   ✅   |                                                                                                                                                                          |
-|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
-|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
-|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
-|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
-|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
-|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
-|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
-|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
-|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
-|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  75 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
-|  76 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
-|  77 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
-|  78 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
-|  79 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
-|  80 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
-|  81 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
-|  82 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
-|  83 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
-|  84 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
-|  85 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
-|  86 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
-|  87 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  88 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
-|  89 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
-|  90 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
-|  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
-|  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
-|  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
-|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
-|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
-|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
-|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
-|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+|  65 | `test_sec6_a_tcp_channel_takes_no_session_request`                        |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
+|  68 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  69 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
+|  75 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  76 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
+|  77 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
+|  78 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
+|  79 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
+|  80 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
+|  81 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
+|  82 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
+|  83 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
+|  84 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
+|  85 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  86 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
+|  87 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
+|  88 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  89 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
+|  90 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
+|  91 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
+|  92 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
+|  93 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
+|  94 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  95 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ⚠️   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  96 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ⚠️   |                                                                                                                                                                          |
+|  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
+|  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
+|  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 100 passed
+## test_connection - native_ssh_forward - ✅ 101 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11504,42 +11512,43 @@
 |  62 | `test_s7_2_a_remote_forward_carries_octets_both_ways`                     |   ✅   | The SSH connection: an accepted socket on 2222, bound to SSH entry 0.                                                                                                    |
 |  63 | `test_s6_10_exit_signal_reaches_the_client`                               |   ✅   | byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name, boolean core dumped, string error message, string language tag. |
 |  64 | `test_sec6_each_session_request_with_its_fields_succeeds`                 |   ✅   |                                                                                                                                                                          |
-|  65 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
-|  66 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
-|  67 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
-|  68 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
-|  69 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
-|  70 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
-|  71 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
-|  72 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
-|  73 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
-|  74 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  75 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
-|  76 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
-|  77 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
-|  78 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
-|  79 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
-|  80 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
-|  81 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
-|  82 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
-|  83 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
-|  84 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
-|  85 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
-|  86 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
-|  87 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
-|  88 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
-|  89 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
-|  90 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
-|  91 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
-|  92 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
-|  93 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
-|  94 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ✅   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
-|  95 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ✅   |                                                                                                                                                                          |
-|  96 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ✅   |                                                                                                                                                                          |
-|  97 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ✅   |                                                                                                                                                                          |
-|  98 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ✅   |                                                                                                                                                                          |
-|  99 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
-| 100 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
+|  65 | `test_sec6_a_tcp_channel_takes_no_session_request`                        |   ✅   |                                                                                                                                                                          |
+|  66 | `test_sec5_4_a_request_with_no_reply_or_no_room`                          |   ✅   |                                                                                                                                                                          |
+|  67 | `test_sec6_2_a_pty_req_with_no_terminal_to_give_fails`                    |   ✅   |                                                                                                                                                                          |
+|  68 | `test_sec6_7_a_window_change_resizes_the_pty_that_it_names`               |   ✅   | A window-change with no owner hook still resizes the pty.                                                                                                                |
+|  69 | `test_sec6_7_a_window_change_with_no_pty_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+|  70 | `test_sec5_2_an_inbound_window_adjust_widens_the_peer_window`             |   ✅   |                                                                                                                                                                          |
+|  71 | `test_sec5_2_extended_data_takes_the_window_and_draws_a_refill`           |   ✅   |                                                                                                                                                                          |
+|  72 | `test_sec5_2_extended_data_past_the_window_or_malformed_is_refused`       |   ✅   |                                                                                                                                                                          |
+|  73 | `test_sec5_1_an_open_failure_frees_the_channel_that_waits`                |   ✅   |                                                                                                                                                                          |
+|  74 | `test_sec6_2_the_pty_fields_are_present_only_when_whole`                  |   ✅   |                                                                                                                                                                          |
+|  75 | `test_sec5_1_an_open_confirmation_opens_the_channel_that_waits`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  76 | `test_dispatch_each_message_before_authentication_fails`                  |   ✅   |                                                                                                                                                                          |
+|  77 | `test_dispatch_routes_each_channel_message_after_authentication`          |   ✅   |                                                                                                                                                                          |
+|  78 | `test_sec5_each_build_refuses_a_short_buffer`                             |   ✅   |                                                                                                                                                                          |
+|  79 | `test_a_connection_past_the_pool_has_no_channels`                         |   ✅   |                                                                                                                                                                          |
+|  80 | `test_sec5_1_a_full_channel_table_refuses_a_new_channel`                  |   ✅   |                                                                                                                                                                          |
+|  81 | `test_sec4_an_unknown_global_request_fails`                               |   ✅   |                                                                                                                                                                          |
+|  82 | `test_sec7_1_a_remote_forward_request_goes_to_its_owner`                  |   ✅   |                                                                                                                                                                          |
+|  83 | `test_sec5_1_a_bad_channel_open_is_refused`                               |   ✅   |                                                                                                                                                                          |
+|  84 | `test_sec5_1_an_open_with_no_free_channel_fails`                          |   ✅   |                                                                                                                                                                          |
+|  85 | `test_sec5_1_a_bad_open_answer_is_refused`                                |   ✅   |                                                                                                                                                                          |
+|  86 | `test_sec6_each_pty_parse_needs_a_request`                                |   ✅   |                                                                                                                                                                          |
+|  87 | `test_sec5_2_bad_channel_data_is_refused`                                 |   ✅   |                                                                                                                                                                          |
+|  88 | `test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill`           |   ✅   | A build can have a pool of one channel.                                                                                                                                  |
+|  89 | `test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service`           |   ⚠️   |                                                                                                                                                                          |
+|  90 | `test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails` |   ✅   |                                                                                                                                                                          |
+|  91 | `test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write`          |   ✅   |                                                                                                                                                                          |
+|  92 | `test_sec6_a_request_that_is_near_a_known_one_fails`                      |   ✅   |                                                                                                                                                                          |
+|  93 | `test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none`          |   ✅   |                                                                                                                                                                          |
+|  94 | `test_sec5_2_data_goes_out_only_on_an_open_channel`                       |   ✅   |                                                                                                                                                                          |
+|  95 | `test_s5_each_send_puts_its_message_on_the_stream`                        |   ✅   | Each forwarded open gives the channel that it took, and not the connection number.                                                                                       |
+|  96 | `test_s7_1_the_forward_owner_refuses_what_it_cannot_bind`                 |   ✅   |                                                                                                                                                                          |
+|  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ✅   |                                                                                                                                                                          |
+|  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ✅   |                                                                                                                                                                          |
+|  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ✅   |                                                                                                                                                                          |
+| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
+| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
 
 </details>
 
