@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,29 +47,27 @@ void protocore_j1939_decode_id(const uint8_t *work);
 void protocore_j1939_tp_num_packets(const uint8_t *work);
 void protocore_j1939_tp_reset(const uint8_t *work);
 
+// The identifier of a frame, from operands in their range. PDU1 (peer-to-peer) carries the destination address in PS.
+// PDU2 (broadcast) carries the low octet of the PGN there.
+static uint32_t id_of(uint8_t priority, uint32_t pgn, uint8_t sa, uint8_t da)
+{
+    // Explicit casts keep one octet of the PGN each
+    const uint8_t pf = (uint8_t)(pgn >> 8u);
+    const uint8_t ps = (pf < J1939_PDU2_THRESHOLD) ? da : (uint8_t)pgn;
+    // EDP and DP are bits 17 and 16 of the PGN, and go to bits 25 and 24
+    return ((uint32_t)priority << 26u) | ((pgn >> 16u) << 24u) | ((uint32_t)pf << 16u) | ((uint32_t)ps << 8u) |
+           (uint32_t)sa;
+}
+
 void protocore_j1939_encode_id(const uint8_t *work)
 {
     (void)work;
-    uint32_t *id = J1939V.encode_id_args.id;
-    uint8_t priority = J1939V.encode_id_args.priority;
-    uint32_t pgn = J1939V.encode_id_args.pgn;
-    uint8_t sa = J1939V.encode_id_args.sa;
-    uint8_t da = J1939V.encode_id_args.da;
-
-    if (!id || priority > 7 || pgn > 0x3FFFFu)
+    const J1939EncodeIdArgs *const args = &J1939V.encode_id_args;
+    J1939V.ok = args->id != NULL && args->priority <= J1939_PRIORITY_MAX && args->pgn <= J1939_PGN_MAX;
+    if (J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
+        *args->id = id_of(args->priority, args->pgn, args->sa, args->da);
     }
-    uint8_t edp = (uint8_t)((pgn >> 17) & 1u);
-    uint8_t dp = (uint8_t)((pgn >> 16) & 1u);
-    uint8_t pf = (uint8_t)((pgn >> 8) & 0xFFu);
-    // PDU1 (peer-to-peer) carries the destination address in PS; PDU2 (broadcast) carries
-    // the PGN's group-extension low octet there.
-    uint8_t ps = (pf < J1939_PDU2_THRESHOLD) ? da : (uint8_t)(pgn & 0xFFu);
-    *id = ((uint32_t)(priority & 7u) << 26) | ((uint32_t)edp << 25) | ((uint32_t)dp << 24) | ((uint32_t)pf << 16) |
-          ((uint32_t)ps << 8) | (uint32_t)sa;
-    J1939V.ok = EMBED_TRUE;
 }
 
 void protocore_j1939_decode_id(const uint8_t *work)
@@ -136,29 +134,16 @@ static_assert(J1939_OFF_CTX % _Alignof(J1939Ctx) == 0,
         const uint8_t *: (const J1939Ctx *)(const void *)((w) + J1939_OFF_CTX),                                        \
         default: (J1939Ctx *)(void *)((w) + J1939_OFF_CTX))
 
-// Fill a CanFrame as a 29-bit extended frame, from the operands on the context.
-static embed_bool ext_frame(uint8_t *work)
+// Fill a CanFrame as a 29-bit extended frame, from the operands on the context. Each caller holds the priority and the
+// PGN in their range. J1939 pads the octets with no value with 0xFF.
+static void ext_frame(uint8_t *work)
 {
-    uint32_t id;
-    J1939V.encode_id_args.id = &id;
-    J1939V.encode_id_args.priority = J1939_CTX(work)->priority;
-    J1939V.encode_id_args.pgn = J1939_CTX(work)->pgn;
-    J1939V.encode_id_args.sa = J1939_CTX(work)->sa;
-    J1939V.encode_id_args.da = J1939_CTX(work)->da;
-    protocore_j1939_encode_id(work);
-    J1939V.encode_id_args.id = NULL;
-    if (!J1939V.ok)
-    {
-        return EMBED_FALSE;
-    }
-    J1939_CTX(work)->f->id = id;
-    J1939_CTX(work)->f->extended = EMBED_TRUE;
-    J1939_CTX(work)->f->rtr = EMBED_FALSE;
-    J1939_CTX(work)->f->dlc = J1939_CTX(work)->dlc;
-    // J1939 pads unused octets with 0xFF (not available)
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = J1939_CTX(work)->f->data, .val = 0xFF,
-               .bytes = sizeof(J1939_CTX(work)->f->data));
-    return EMBED_TRUE;
+    const J1939Ctx *const ctx = J1939_CTX(work);
+    ctx->f->id = id_of(ctx->priority, ctx->pgn, ctx->sa, ctx->da);
+    ctx->f->extended = EMBED_TRUE;
+    ctx->f->rtr = EMBED_FALSE;
+    ctx->f->dlc = ctx->dlc;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->f->data, .val = 0xFF, .bytes = sizeof(ctx->f->data));
 }
 
 void protocore_j1939_build_message(uint8_t *work)
@@ -171,7 +156,7 @@ void protocore_j1939_build_message(uint8_t *work)
     const uint8_t *data = J1939V.build_message_args.data;
     uint8_t len = J1939V.build_message_args.len;
 
-    if (!out || len > PROTOCORE_CAN_MAX_DLC || (len && !data))
+    if (!out || priority > J1939_PRIORITY_MAX || pgn > J1939_PGN_MAX || len > PROTOCORE_CAN_MAX_DLC || (len && !data))
     {
         J1939V.ok = EMBED_FALSE;
         return;
@@ -182,11 +167,7 @@ void protocore_j1939_build_message(uint8_t *work)
     J1939_CTX(work)->sa = sa;
     J1939_CTX(work)->da = da;
     J1939_CTX(work)->dlc = len;
-    if (!ext_frame(work))
-    {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
+    ext_frame(work);
     if (len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->data, .src = data, .bytes = len);
@@ -201,7 +182,7 @@ void protocore_j1939_build_request(uint8_t *work)
     uint8_t da = J1939V.build_request_args.da;
     uint32_t requested_pgn = J1939V.build_request_args.requested_pgn;
 
-    if (!out || requested_pgn > 0x3FFFFu)
+    if (!out || requested_pgn > J1939_PGN_MAX)
     {
         J1939V.ok = EMBED_FALSE;
         return;
@@ -213,13 +194,7 @@ void protocore_j1939_build_request(uint8_t *work)
     J1939_CTX(work)->sa = sa;
     J1939_CTX(work)->da = da;
     J1939_CTX(work)->dlc = 3;
-    if (!ext_frame(work))
-    // J1939_PGN_REQUEST (<=0x3FFFF), encode can't fail
-    {
-        J1939V.ok = EMBED_FALSE;
-        return;
-        // can't fail
-    }
+    ext_frame(work);
     out->data[0] = (uint8_t)requested_pgn;
     out->data[1] = (uint8_t)(requested_pgn >> 8);
     out->data[2] = (uint8_t)(requested_pgn >> 16);
@@ -262,6 +237,11 @@ void protocore_j1939_build_address_claim(uint8_t *work)
     uint8_t sa = J1939V.build_address_claim_args.sa;
     uint64_t name = J1939V.build_address_claim_args.name;
 
+    if (!out)
+    {
+        J1939V.ok = EMBED_FALSE;
+        return;
+    }
     // Address Claimed (priority 6, broadcast): NAME as 8 octets, little-endian.
     J1939_CTX(work)->f = out;
     J1939_CTX(work)->priority = 6;
@@ -269,14 +249,7 @@ void protocore_j1939_build_address_claim(uint8_t *work)
     J1939_CTX(work)->sa = sa;
     J1939_CTX(work)->da = J1939_ADDR_GLOBAL;
     J1939_CTX(work)->dlc = 8;
-    if (!ext_frame(work))
-    // priority 6 + PGN_ADDRESS_CLAIM
-    // (<=0x3FFFF), encode can't fail
-    {
-        J1939V.ok = EMBED_FALSE;
-        return;
-        // encode can't fail
-    }
+    ext_frame(work);
     for (int i = 0; i < 8; i++)
     {
         out->data[i] = (uint8_t)(name >> (8 * i));
@@ -299,7 +272,7 @@ void protocore_j1939_build_bam_cm(uint8_t *work)
     uint32_t pgn = J1939V.build_bam_cm_args.pgn;
     uint16_t total_size = J1939V.build_bam_cm_args.total_size;
 
-    if (!out || total_size < 9 || total_size > PROTOCORE_J1939_TP_MAX || pgn > 0x3FFFFu)
+    if (!out || total_size < 9 || total_size > PROTOCORE_J1939_TP_MAX || pgn > J1939_PGN_MAX)
     {
         J1939V.ok = EMBED_FALSE; // BAM is for 9..1785 octet messages
         return;
@@ -310,14 +283,7 @@ void protocore_j1939_build_bam_cm(uint8_t *work)
     J1939_CTX(work)->sa = sa;
     J1939_CTX(work)->da = J1939_ADDR_GLOBAL;
     J1939_CTX(work)->dlc = 8;
-    if (!ext_frame(work))
-    // 7 + J1939_PGN_TP_CM (<=0x3FFFF), encode
-    // can't fail
-    {
-        J1939V.ok = EMBED_FALSE;
-        return;
-        // can't fail
-    }
+    ext_frame(work);
     out->data[0] = J1939_TP_CM_BAM;
     out->data[1] = (uint8_t)total_size; // message size, little-endian
     out->data[2] = (uint8_t)(total_size >> 8);
@@ -351,13 +317,7 @@ void protocore_j1939_build_tp_dt(uint8_t *work)
     J1939_CTX(work)->sa = sa;
     J1939_CTX(work)->da = da;
     J1939_CTX(work)->dlc = 8;
-    if (!ext_frame(work))
-    // J1939_PGN_TP_DT (<=0x3FFFF), encode can't fail
-    {
-        J1939V.ok = EMBED_FALSE;
-        return;
-        // can't fail
-    }
+    ext_frame(work);
     out->data[0] = seq; // sequence number, 1-based
     // remaining octets stay 0xFF padding
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->data + 1, .src = chunk, .bytes = chunk_len);
@@ -390,13 +350,6 @@ void protocore_j1939_tp_feed(const uint8_t *work)
     J1939V.decode_id_args.out = &id;
     protocore_j1939_decode_id(work);
     J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok)
-    // is non-null
-    {
-        J1939V.tp = J1939_TP_IGNORED;
-        return;
-        // &id is non-null
-    }
 
     if (id.pgn == J1939_PGN_TP_CM && f->dlc >= 8)
     {
@@ -434,7 +387,8 @@ void protocore_j1939_tp_feed(const uint8_t *work)
         return;
     }
 
-    if (id.pgn == J1939_PGN_TP_DT && f->dlc >= 1)
+    // J1939-21 sec 5.10.2: each TP.DT has 8 octets. A shorter one does not carry the octets that the session counts.
+    if (id.pgn == J1939_PGN_TP_DT && f->dlc >= 8)
     {
         if (!rx->active || id.sa != rx->sa)
         {
@@ -469,24 +423,29 @@ void protocore_j1939_tp_feed(const uint8_t *work)
 
 // --- typed decoders (SAE J1939-71) ---
 
-void protocore_j1939_decode_eec1(const uint8_t *work)
+// True where @p f is a whole frame of @p pgn, and the caller gives a place @p out for its values.
+static embed_bool frame_has_pgn(const uint8_t *work, const CanFrame *f, const void *out, uint32_t pgn)
 {
-    const CanFrame *f = J1939V.decode_eec1_args.f;
-    J1939Eec1 *out = J1939V.decode_eec1_args.out;
-
     if (!f || !out || f->dlc < 8)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
+        return EMBED_FALSE;
     }
     J1939Id id;
     J1939V.decode_id_args.id = f->id;
     J1939V.decode_id_args.out = &id;
     protocore_j1939_decode_id(work);
     J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_EEC1)
+    return id.pgn == pgn;
+}
+
+void protocore_j1939_decode_eec1(const uint8_t *work)
+{
+    const CanFrame *f = J1939V.decode_eec1_args.f;
+    J1939Eec1 *out = J1939V.decode_eec1_args.out;
+
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_EEC1);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     out->torque_mode = (uint8_t)(f->data[0] & 0x0Fu);
@@ -504,19 +463,9 @@ void protocore_j1939_decode_et1(const uint8_t *work)
     const CanFrame *f = J1939V.decode_et1_args.f;
     J1939Et1 *out = J1939V.decode_et1_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_ET1);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_ET1)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     out->coolant_valid = (f->data[0] <= 0xFAu);
@@ -534,19 +483,9 @@ void protocore_j1939_decode_lfe(const uint8_t *work)
     const CanFrame *f = J1939V.decode_lfe_args.f;
     J1939Lfe *out = J1939V.decode_lfe_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_LFE);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_LFE)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     uint16_t fr = (uint16_t)(f->data[0] | ((uint16_t)f->data[1] << 8)); // SPN 183, 0.05 L/h/bit
@@ -568,19 +507,9 @@ void protocore_j1939_decode_amb(const uint8_t *work)
     const CanFrame *f = J1939V.decode_amb_args.f;
     J1939Amb *out = J1939V.decode_amb_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_AMB);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_AMB)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     out->baro_valid = (f->data[0] <= 0xFAu); // SPN 108, 0.5 kPa/bit
@@ -604,19 +533,9 @@ void protocore_j1939_decode_ic1(const uint8_t *work)
     const CanFrame *f = J1939V.decode_ic1_args.f;
     J1939Ic1 *out = J1939V.decode_ic1_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_IC1);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_IC1)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     out->trap_inlet_valid = (f->data[0] <= 0xFAu); // SPN 81, 0.5 kPa/bit
@@ -642,19 +561,9 @@ void protocore_j1939_decode_vd(const uint8_t *work)
     const CanFrame *f = J1939V.decode_vd_args.f;
     J1939Vd *out = J1939V.decode_vd_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_VD);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_VD)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     // SPN 244 trip distance + SPN 245 total distance: 4-octet little-endian, 0.125 km/bit.
@@ -674,19 +583,9 @@ void protocore_j1939_decode_ccvs(const uint8_t *work)
     const CanFrame *f = J1939V.decode_ccvs_args.f;
     J1939Ccvs *out = J1939V.decode_ccvs_args.out;
 
-    if (!f || !out || f->dlc < 8)
+    J1939V.ok = frame_has_pgn(work, f, out, J1939_PGN_CCVS);
+    if (!J1939V.ok)
     {
-        J1939V.ok = EMBED_FALSE;
-        return;
-    }
-    J1939Id id;
-    J1939V.decode_id_args.id = f->id;
-    J1939V.decode_id_args.out = &id;
-    protocore_j1939_decode_id(work);
-    J1939V.decode_id_args.out = NULL;
-    if (!J1939V.ok || id.pgn != J1939_PGN_CCVS)
-    {
-        J1939V.ok = EMBED_FALSE;
         return;
     }
     // SPN 84 Wheel-Based Vehicle Speed: bytes 2-3, little-endian, 1/256 km/h per bit, 0 offset.

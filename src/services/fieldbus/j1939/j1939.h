@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,6 +45,8 @@ EMBED_BEGIN_DECLS
 #define J1939_PGN_REQUEST 0x00EA00u       ///< Request PGN (59904)
 #define J1939_ADDR_GLOBAL 0xFFu           ///< broadcast destination address
 #define J1939_ADDR_NULL 0xFEu             ///< null / unclaimed source address
+#define J1939_PRIORITY_MAX 7u             ///< the priority has 3 bits
+#define J1939_PGN_MAX 0x3FFFFu            ///< the PGN has 18 bits: EDP, DP, PF and PS
 #define J1939_PDU2_THRESHOLD 240u         ///< PF >= 240 is PDU2 (broadcast); < 240 is PDU1 (peer)
 
 // TP.CM control bytes (data[0] of a TP.CM frame).
