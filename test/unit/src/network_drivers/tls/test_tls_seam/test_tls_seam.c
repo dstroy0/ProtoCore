@@ -592,3 +592,184 @@ void test_a_slot_stands_up_again_after_a_free(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
     TEST_ASSERT_FALSE(protocore_tls_established(0));
 }
+
+// ---------------------------------------------------------------------------
+// The alerts of RFC 8446 sec 6
+// ---------------------------------------------------------------------------
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+// Both ends completed the handshake on connection 0, and the capture of the wire is empty.
+static void both_ends_up(void)
+{
+    push(0, g_client_out, client_finished_make());
+    TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
+    tcp_capture_reset();
+}
+
+// Send @p body to the server in one protected record of the client, of the inner type @p type.
+static void client_sends(uint8_t type, const uint8_t *body, size_t len)
+{
+    TlsRecordV.key.keys = &g_client.ap_tx;
+    TlsRecordV.content_type = type;
+    TlsRecordV.sealed.pt = body;
+    TlsRecordV.sealed.pt_len = len;
+    TlsRecordV.out_args.out = g_client_out;
+    TlsRecordV.out_args.out_cap = sizeof(g_client_out);
+    TlsRecord.protect(NULL);
+    TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
+    push(0, g_client_out, TlsRecordV.n);
+}
+
+// The one record that the server sent is an alert of @p level and @p description under its application write keys.
+static void server_sent_alert(uint8_t level, uint8_t description)
+{
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(24u, len);
+    uint8_t opened[32];
+    TlsCiphertext info;
+    TlsRecordV.key.keys = &g_client.ap_rx;
+    TlsRecordV.sealed.rec = sent;
+    TlsRecordV.sealed.rec_len = len;
+    TlsRecordV.sealed.info = &info;
+    TlsRecordV.out_args.out = opened;
+    TlsRecordV.out_args.out_cap = sizeof(opened);
+    TlsRecord.unprotect(NULL);
+    TEST_ASSERT_TRUE(TlsRecordV.ok);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_ALERT, info.content_type);
+    TEST_ASSERT_EQUAL_UINT8(level, opened[0]);
+    TEST_ASSERT_EQUAL_UINT8(description, opened[1]);
+}
+
+static void client_gone(void)
+{
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+}
+#endif
+
+// Sec 6.2: an end that fails sends its fatal alert. Ahead of the handshake keys, it goes in the clear (sec 5.1).
+void test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    static const uint8_t EARLY[6] = {0x17, 0x03, 0x03, 0x00, 0x01, 0xAA}; // application data ahead of the hello
+    push(0, EARLY, sizeof(EARLY));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
+    tcp_capture_reset();
+
+    protocore_tls_conn_end(0);
+
+    static const uint8_t FATAL[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x02u, 10u}; // fatal, unexpected_message
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(sizeof(FATAL), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
+}
+
+// Sec 6.2: an end that gets a fatal alert closes, and sends no alert of its own.
+void test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert(void)
+{
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    static const uint8_t FATAL[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x02u, 40u};
+    push(0, FATAL, sizeof(FATAL));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
+    tcp_capture_reset();
+    protocore_tls_conn_end(0);
+    size_t len = 0u;
+    (void)protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(0u, len);
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static const uint8_t BAD_RECORD_MAC[2] = {2u, 20u};
+    both_ends_up();
+    client_sends(PROTOCORE_TLS_CT_ALERT, BAD_RECORD_MAC, sizeof(BAD_RECORD_MAC));
+    uint8_t got[16];
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    protocore_tls_conn_end(0);
+    (void)protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(0u, len);
+    client_gone();
+#endif
+}
+
+// Sec 5.2: a record that does not open ends the connection with a bad_record_mac. A handshake message with no place
+// here is an unexpected_message, and an alert of one octet is a decode_error.
+void test_rfc8446_s5_2_a_bad_application_record_ends_with_its_alert(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    uint8_t got[16];
+    both_ends_up();
+    static const uint8_t FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
+    push(0, FORGED, sizeof(FORGED));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    protocore_tls_conn_end(0);
+    server_sent_alert(2u, 20u);
+    client_gone();
+
+    static const uint8_t MESSAGE[4] = {TLS_HS_FINISHED, 0u, 0u, 0u};
+    both_ends_up();
+    client_sends(PROTOCORE_TLS_CT_HANDSHAKE, MESSAGE, sizeof(MESSAGE));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    protocore_tls_conn_end(0);
+    server_sent_alert(2u, 10u);
+    client_gone();
+
+    static const uint8_t HALF[1] = {1u};
+    both_ends_up();
+    client_sends(PROTOCORE_TLS_CT_ALERT, HALF, sizeof(HALF));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    protocore_tls_conn_end(0);
+    server_sent_alert(2u, 50u);
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
+// Sec 6.1: a close_notify closes the write side of the client only. The server ignores what comes behind it, and still
+// writes its answer. Then the end of the server sends a close_notify too. A user_canceled changes nothing.
+void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static const uint8_t USER_CANCELED[2] = {1u, 90u};
+    static const uint8_t CLOSE_NOTIFY[2] = {1u, 0u};
+    static const uint8_t DATA[3] = {'a', 'b', 'c'};
+    uint8_t got[16];
+    both_ends_up();
+    client_sends(PROTOCORE_TLS_CT_ALERT, USER_CANCELED, sizeof(USER_CANCELED));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, sizeof(DATA));
+    TEST_ASSERT_EQUAL_INT(3, protocore_tls_read(0, got, sizeof(got)));
+    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, sizeof(CLOSE_NOTIFY));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, sizeof(DATA));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
+
+    TEST_ASSERT_EQUAL_INT(3, protocore_tls_write(0, DATA, sizeof(DATA)));
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TlsCiphertext info;
+    TlsRecordV.key.keys = &g_client.ap_rx;
+    TlsRecordV.sealed.rec = sent;
+    TlsRecordV.sealed.rec_len = len;
+    TlsRecordV.sealed.info = &info;
+    TlsRecordV.out_args.out = got;
+    TlsRecordV.out_args.out_cap = sizeof(got);
+    TlsRecord.unprotect(NULL);
+    TEST_ASSERT_TRUE(TlsRecordV.ok);
+    TEST_ASSERT_EQUAL_UINT(3u, info.pt_len);
+    tcp_capture_reset();
+    protocore_tls_conn_end(0);
+    server_sent_alert(1u, 0u);
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
