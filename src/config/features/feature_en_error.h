@@ -1745,6 +1745,9 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #endif
 
 #if PROTOCORE_ENABLE_SSH_ZLIB
+#if !PROTOCORE_ENABLE_DEFLATE_RFC1951
+#error "ProtoCore: PROTOCORE_ENABLE_SSH_ZLIB builds its Huffman codes from the PROTOCORE_ENABLE_DEFLATE_RFC1951 tables"
+#endif
 // Window must be a power of two in [256, 32768] (32 KB is zlib's max; the client's inflate window).
 #if (PROTOCORE_SSH_ZLIB_WINDOW & (PROTOCORE_SSH_ZLIB_WINDOW - 1)) != 0 || PROTOCORE_SSH_ZLIB_WINDOW < 256 ||           \
     PROTOCORE_SSH_ZLIB_WINDOW > 32768

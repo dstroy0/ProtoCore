@@ -17,10 +17,14 @@
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#if PROTOCORE_ENABLE_SSH_ZLIB
+#include "network_drivers/presentation/ssh/transport/comp/comp.h"
+#endif
 #include "network_drivers/session/session.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
+#include "server/clock/clock.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/core/worker/worker.h"
 #include "test/core_setup/hal/host/host_peer.h"
@@ -120,7 +124,7 @@ void setUp(void)
 }
 
 // One pass of the server, as service_once() of protocore.c does it. The events come first. Then the receive window of
-// each connection opens by the octets that its handler took.
+// each connection opens by the octets that its handler took, and the handler polls the connection.
 static void server_pass(void)
 {
     protocore_worker_set_self(0);
@@ -129,6 +133,13 @@ static void server_pass(void)
     {
         ConnPoolV.slot = slot;
         ConnPool.ack_consumed(protocore_conn_pool_span());
+        ConnPool.proto_of(protocore_conn_pool_span());
+        ProtocolsV.proto = ConnPoolV.proto;
+        Protocols.get(protocore_session_span());
+        if (ProtocolsV.handler != NULL && ProtocolsV.handler->on_poll != NULL)
+        {
+            ProtocolsV.handler->on_poll(slot);
+        }
     }
     host_peer_pump();
 }
@@ -244,6 +255,13 @@ static void test_the_client_opens_a_tunnel_to_the_server(void)
     TEST_ASSERT_EQUAL_size_t(server_len, client_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(server_id, client_id, server_len);
     TEST_ASSERT_TRUE(ssh_sess[SERVER_SLOT].authed);
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    // The client names zlib@openssh.com first. Each direction then has its stream after the login, at each end.
+    TEST_ASSERT_TRUE(Comp.s2c_active(protocore_ssh_comp_span(), CLIENT_SLOT));
+    TEST_ASSERT_TRUE(Comp.c2s_active(protocore_ssh_comp_span(), CLIENT_SLOT));
+    TEST_ASSERT_TRUE(Comp.s2c_active(protocore_ssh_comp_span(), SERVER_SLOT));
+    TEST_ASSERT_TRUE(Comp.c2s_active(protocore_ssh_comp_span(), SERVER_SLOT));
+#endif
 }
 
 #if !PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761
@@ -529,6 +547,122 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     TEST_ASSERT_EQUAL_UINT(1u, forwarded_channels());
 }
 
+// RFC 4253 sec 9: end @p starter asks for new keys on an open tunnel. Each end then uses the other key epoch. The
+// session identifier and the state of the connection do not change, and the tunnel still carries messages.
+static void keys_change_from(uint8_t starter)
+{
+    static const uint8_t IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
+    open_the_tunnel();
+    size_t len = 0u;
+    uint8_t before[SSH_KEXHASH_MAX_LEN];
+    const uint8_t *const id = ssh_session_id(CLIENT_SLOT, &len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = id, .bytes = len);
+    const uint8_t client_epoch = ssh_sess[CLIENT_SLOT].out.epoch;
+    const uint8_t server_epoch = ssh_sess[SERVER_SLOT].out.epoch;
+
+    ssh_sess[starter].last_kex_ms = Clock.ms - SSH_REKEY_TIME_MS;
+    tcp_capture_reset();
+    ssh_transport_key_re_exchange(starter);
+    TEST_ASSERT_TRUE_MESSAGE(ssh_sess[starter].kex_active, "no key exchange started");
+    host_peer_pump();
+    if (starter == CLIENT_SLOT)
+    {
+        forward_capture(s_to_server, &s_client_octets, 0u);
+    }
+    for (unsigned pass = 0u; pass < 8u; pass++)
+    {
+        relay_pass();
+    }
+    TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_SSH_CLIENT_UP, client_state(), "the client is down after the key exchange");
+    TEST_ASSERT_TRUE_MESSAGE(ssh_sess[SERVER_SLOT].authed, "the server closed the connection");
+    TEST_ASSERT_NOT_EQUAL_UINT8(client_epoch, ssh_sess[CLIENT_SLOT].out.epoch);
+    TEST_ASSERT_NOT_EQUAL_UINT8(server_epoch, ssh_sess[SERVER_SLOT].out.epoch);
+    TEST_ASSERT_FALSE(ssh_sess[CLIENT_SLOT].kex_active);
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(before, ssh_session_id(CLIENT_SLOT, &len), len);
+
+    const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
+    server_sends(IGNORE, sizeof(IGNORE));
+    relay_pass();
+    TEST_ASSERT_EQUAL_UINT32(taken + 1u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+}
+
+static void test_the_server_changes_the_keys(void)
+{
+    keys_change_from(SERVER_SLOT);
+}
+
+static void test_the_client_changes_the_keys(void)
+{
+    keys_change_from(CLIENT_SLOT);
+}
+
+// Run a handshake that inverts octet @p at of message @p message of the client. The server closes, and no login
+// passes. Message 1 is the KEXINIT, and message 2 is the KEXDH_INIT.
+static void server_refuses(unsigned message, size_t at)
+{
+    start(s_pin);
+    size_t begun = s_client_octets;
+    for (unsigned seen = 0u, pass = 0u; pass < 8u && seen < message; pass++)
+    {
+        begun = s_client_octets;
+        s_damage_client_at = begun + at;
+        if (seen + 1u < message)
+        {
+            s_damage_client_at = 0u;
+        }
+        relay_pass();
+        seen += (s_client_octets != begun) ? 1u : 0u;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(s_client_octets != begun, "the client did not send the message");
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].authed);
+}
+
+// RFC 4253 sec 7.1: octet 23 of the packet is the first of the length of the first name-list.
+static void test_the_server_refuses_a_malformed_kexinit(void)
+{
+    server_refuses(1u, 23u);
+}
+
+// RFC 4253 sec 8: octet 7 of the packet is the first of the length of the exchange value.
+static void test_the_server_refuses_a_malformed_kexdh_init(void)
+{
+    server_refuses(2u, 7u);
+}
+
+#if PROTOCORE_ENABLE_SSH_ZLIB
+// Give end @p slot the "zlib" method in each direction, as a KEXINIT with that name selects it. The end is in its key
+// exchange, and its SSH_MSG_NEWKEYS did not go out.
+static void select_plain_zlib(uint8_t slot)
+{
+    TEST_ASSERT_TRUE(ssh_sess[slot].kex_active);
+    TEST_ASSERT_FALSE(ssh_sess[slot].out.enc);
+    Comp.set_s2c(protocore_ssh_comp_span(), slot, SSH_COMP_ZLIB);
+    Comp.set_c2s(protocore_ssh_comp_span(), slot, SSH_COMP_ZLIB);
+}
+
+// RFC 4253 sec 6.2 and sec 7.3: "zlib" starts in each direction after the SSH_MSG_NEWKEYS of that direction. That
+// message itself goes out with no compression. The tunnel opens.
+static void test_the_tunnel_opens_with_plain_zlib(void)
+{
+    start(s_pin);
+    // The first pass ends with the KEXINIT of the client at the server.
+    relay_pass();
+    select_plain_zlib(SERVER_SLOT);
+    // The client reads the KEXINIT of the server. Its KEXDH_INIT goes to the server after the choice.
+    server_pass();
+    forward_capture(host_peer_conn_to(RELAY_PORT), &s_server_octets, 0u);
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshClient.poll(protocore_ssh_client_span());
+    select_plain_zlib(CLIENT_SLOT);
+    host_peer_pump();
+    forward_capture(s_to_server, &s_client_octets, 0u);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+}
+#endif
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -554,5 +688,12 @@ int main(void)
     RUN_TEST(test_a_port_of_zero_dials_port_22);
     RUN_TEST(test_no_free_connection_stops_the_start);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
+    RUN_TEST(test_the_server_changes_the_keys);
+    RUN_TEST(test_the_client_changes_the_keys);
+    RUN_TEST(test_the_server_refuses_a_malformed_kexinit);
+    RUN_TEST(test_the_server_refuses_a_malformed_kexdh_init);
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    RUN_TEST(test_the_tunnel_opens_with_plain_zlib);
+#endif
     return UNITY_END();
 }

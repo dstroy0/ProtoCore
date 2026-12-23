@@ -23,6 +23,13 @@ void tearDown(void)
     Comp.reset(protocore_ssh_comp_span(), 0);
 }
 
+// The SSH_MSG_NEWKEYS of each end of connection @p slot: one goes out, and one arrives.
+static void new_keys(uint8_t slot)
+{
+    Comp.newkeys_sent(protocore_ssh_comp_span(), slot);
+    Comp.newkeys_received(protocore_ssh_comp_span(), slot);
+}
+
 // ---------------------------------------------------------------------------
 // sec 6.2  "Initially, compression MUST be "none""
 // ---------------------------------------------------------------------------
@@ -40,7 +47,7 @@ static void test_sec6_2_none_never_activates(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_NONE);
     Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_NONE);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
@@ -67,7 +74,7 @@ static void test_sec6_2_zlib_starts_at_newkeys_not_at_negotiation(void)
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
 
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_TRUE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
@@ -80,7 +87,7 @@ static void test_sec7_1_the_two_directions_are_independent(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
     Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_NONE);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_TRUE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
@@ -92,7 +99,7 @@ static void test_sec7_1_the_two_directions_are_independent(void)
 static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
     const size_t len = sizeof(msg) - 1;
@@ -105,7 +112,7 @@ static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(na, nb); // the second was matched out of the window
 
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0); // a re-exchange completes
+    new_keys(0); // a re-exchange completes
     comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, c, sizeof(c), &nc);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
@@ -122,7 +129,7 @@ static void test_delayed_does_not_start_at_newkeys(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
     Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
@@ -133,7 +140,7 @@ static void test_delayed_starts_at_authentication_success(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
     Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_TRUE(comp_ok);
@@ -145,7 +152,7 @@ static void test_delayed_starts_at_authentication_success(void)
 static void test_auth_success_does_not_disturb_plain_zlib(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
     const size_t len = sizeof(msg) - 1;
@@ -164,7 +171,7 @@ static void test_auth_success_does_not_disturb_plain_zlib(void)
 static void test_delayed_start_is_idempotent(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
@@ -178,6 +185,52 @@ static void test_delayed_start_is_idempotent(void)
     comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(na, nb); // the stream continued and not restarting
+}
+
+// Sec 7.3: each direction changes at the SSH_MSG_NEWKEYS of that direction. The message that arrives after this end
+// sent its own still has no compression.
+static void test_sec7_3_each_direction_starts_at_its_own_newkeys(void)
+{
+    Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
+    Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
+    Comp.newkeys_sent(protocore_ssh_comp_span(), 0);
+    TEST_ASSERT_TRUE(Comp.s2c_active(protocore_ssh_comp_span(), 0));
+    TEST_ASSERT_FALSE(Comp.c2s_active(protocore_ssh_comp_span(), 0));
+    Comp.newkeys_received(protocore_ssh_comp_span(), 0);
+    TEST_ASSERT_TRUE(Comp.c2s_active(protocore_ssh_comp_span(), 0));
+}
+
+// Sec 6.2: a key re-exchange starts the delayed stream over too. The third copy of the message then costs what the
+// first one did.
+static void test_delayed_starts_over_at_a_key_re_exchange(void)
+{
+    Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB_DELAYED);
+    new_keys(0);
+    Comp.on_auth_success(protocore_ssh_comp_span(), 0);
+
+    static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
+    const size_t len = sizeof(msg) - 1;
+    uint8_t out[2048];
+    size_t first = 0, second = 0, third = 0;
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &first));
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &second));
+    TEST_ASSERT_LESS_THAN_size_t(first, second);
+    new_keys(0);
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &third));
+    TEST_ASSERT_EQUAL_size_t(first, third);
+}
+
+// A key re-exchange that selects "none" ends the compression of each direction.
+static void test_a_key_re_exchange_can_end_the_compression(void)
+{
+    Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
+    Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
+    new_keys(0);
+    Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_NONE);
+    Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_NONE);
+    new_keys(0);
+    TEST_ASSERT_FALSE(Comp.s2c_active(protocore_ssh_comp_span(), 0));
+    TEST_ASSERT_FALSE(Comp.c2s_active(protocore_ssh_comp_span(), 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +266,7 @@ static void test_active_direction_transforms_the_payload(void)
         src[k] = (uint8_t)('A' + (k % 4u));
     }
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
 
     uint8_t out[2048];
     size_t n = 0;
@@ -231,7 +284,7 @@ static void test_reset_clears_both_directions(void)
 {
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
     Comp.set_c2s(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_TRUE(comp_ok);
 
@@ -241,7 +294,7 @@ static void test_reset_clears_both_directions(void)
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
 
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0); // no algorithm negotiated on the new connection yet
+    new_keys(0); // no algorithm negotiated on the new connection yet
     comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
@@ -258,7 +311,7 @@ static void test_state_is_per_slot(void)
     }
     Comp.reset(protocore_ssh_comp_span(), 1);
     Comp.set_s2c(protocore_ssh_comp_span(), 0, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), 0);
+    new_keys(0);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_TRUE(comp_ok);
     comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 1);
@@ -271,7 +324,7 @@ static void test_slot_past_the_pool_is_inert(void)
     const uint8_t bad = MAX_SSH_CONNS;
     Comp.reset(protocore_ssh_comp_span(), bad);
     Comp.set_s2c(protocore_ssh_comp_span(), bad, SSH_COMP_ZLIB);
-    Comp.on_newkeys(protocore_ssh_comp_span(), bad);
+    new_keys(bad);
     Comp.on_auth_success(protocore_ssh_comp_span(), bad);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), bad);
     TEST_ASSERT_FALSE(comp_ok);
@@ -291,6 +344,9 @@ int main(void)
     RUN_TEST(test_delayed_starts_at_authentication_success);
     RUN_TEST(test_auth_success_does_not_disturb_plain_zlib);
     RUN_TEST(test_delayed_start_is_idempotent);
+    RUN_TEST(test_sec7_3_each_direction_starts_at_its_own_newkeys);
+    RUN_TEST(test_delayed_starts_over_at_a_key_re_exchange);
+    RUN_TEST(test_a_key_re_exchange_can_end_the_compression);
     RUN_TEST(test_inactive_direction_refuses_rather_than_transforming);
     RUN_TEST(test_active_direction_transforms_the_payload);
     RUN_TEST(test_reset_clears_both_directions);
