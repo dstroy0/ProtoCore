@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,7 +61,8 @@ typedef struct
 
 /**
  * @brief Parse and validate the 100-byte database header at @p buf (@p len must be >= 100).
- * @return false if the magic string is wrong or the page size is not a valid power of two.
+ * @return false if the magic string is wrong or the page size is not a valid power of two. It is also false if a
+ * page has fewer than ::SQLITE_USABLE_MIN usable octets.
  */
 embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, SqliteDbHeader *out);
 
@@ -104,6 +105,12 @@ embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_
 uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, const SqliteBtreeHeader *bh,
                                        size_t page_offset, uint16_t i);
 
+/** @brief The fewest usable octets of a page: its size less the reserved ones (fileformat2.html 1.3.4). */
+#define SQLITE_USABLE_MIN 480u
+
+/** @brief The most octets of a row that SQLite writes (its SQLITE_MAX_LENGTH limit). */
+#define SQLITE_PAYLOAD_MAX 0x7FFFFFFFu
+
 /** @brief A parsed table-b-tree leaf cell (a table row): its rowid and where its record payload lives. */
 typedef struct
 {
@@ -120,7 +127,7 @@ typedef struct
  * Computes the local payload extent with the SQLite overflow threshold (@p page_size and @p reserved size
  * the usable area). This call does not read the overflow-page chain. The flag @c has_overflow tells you
  * when the record is only partially present in this page.
- * @return false on a truncated/invalid cell.
+ * @return false on a truncated/invalid cell, or a payload longer than ::SQLITE_PAYLOAD_MAX.
  */
 embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out);
@@ -178,8 +185,7 @@ typedef embed_bool (*SqlitePageReader)(void *ctx, uint32_t pgno, uint8_t *page, 
  * @param out_cap     capacity of @p out - a payload larger than this fails closed (no overrun).
  * @param work_page   a @p page_size scratch buffer for reading overflow pages (must not alias @p leaf_page).
  * @return true when @p out holds the @c payload_len reassembled bytes. False on a short buffer, a read error,
- * or a broken chain, or a chain with a loop. The page count has a bound. Thus a corrupt pointer cannot spin
- * forever.
+ * or a broken chain. The payload length bounds the pages of the chain. Thus a corrupt pointer cannot spin forever.
  */
 embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint32_t page_size, uint8_t reserved,
                                          const uint8_t *leaf_page, const SqliteTableLeafCell *cell, uint8_t *out,

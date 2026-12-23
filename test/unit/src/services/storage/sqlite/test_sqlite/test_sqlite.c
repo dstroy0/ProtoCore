@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SQLite3 on-disk file-format reader (services/storage/sqlite/sqlite_format.h).
@@ -835,4 +835,340 @@ void test_leaf_cell_refuses_a_truncated_cell(void)
     // A cell offset at or past the page has no cell.
     TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, sizeof(page), 512, 0, 512, &cell));
     TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, sizeof(page), 512, 0, 4096, &cell));
+}
+
+// --- a damaged file -----------------------------------------------------------------------------
+
+#define PAGE 512u
+
+// A database of four pages in RAM. The reader can refuse one read, or give another page for it.
+typedef struct
+{
+    uint8_t pages[4][PAGE];
+    uint32_t reads;     ///< the reads until now
+    uint32_t refuse_at; ///< the read that fails, 0 for none
+    uint32_t blank_at;  ///< the read that gives a page of zeros, 0 for none
+} DamagedDb;
+
+static DamagedDb s_db;
+static uint8_t s_leaf[PAGE];
+static uint8_t s_work[PAGE];
+
+static embed_bool damaged_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t page_size)
+{
+    DamagedDb *const db = (DamagedDb *)ctx;
+    db->reads++;
+    if (pgno < 1u || pgno > 4u || db->reads == db->refuse_at)
+    {
+        return EMBED_FALSE;
+    }
+    if (db->reads == db->blank_at)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .val = 0u, .bytes = page_size);
+        return EMBED_TRUE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page, .src = db->pages[pgno - 1u], .bytes = page_size);
+    return EMBED_TRUE;
+}
+
+static void db_clear(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_db, .val = 0u, .bytes = sizeof(s_db));
+}
+
+// Make page @p pgno a leaf with one cell at offset 400.
+static uint8_t *one_cell_leaf(uint32_t pgno)
+{
+    uint8_t *const page = s_db.pages[pgno - 1u];
+    page[0] = SQLITE_BTREE_LEAF_TABLE;
+    page[4] = 1u;    // cell count
+    page[8] = 0x01u; // the cell pointer: 400
+    page[9] = 0x90u;
+    return page + 400;
+}
+
+// Make page @p pgno an interior page with one cell at offset 400 that names @p left, and @p right as the last child.
+static void interior_page(uint32_t pgno, uint8_t left, uint8_t right)
+{
+    uint8_t *const page = s_db.pages[pgno - 1u];
+    page[0] = SQLITE_BTREE_INTERIOR_TABLE;
+    page[4] = 1u;
+    page[11] = right;
+    page[12] = 0x01u;
+    page[13] = 0x90u;
+    page[403] = left;
+}
+
+static embed_bool cursor_at(SqliteTableCursor *c, uint32_t root)
+{
+    return protocore_sqlite_table_cursor_begin(c, damaged_read, &s_db, PAGE, 0u, root, s_leaf, s_work);
+}
+
+static embed_bool cursor_row(SqliteTableCursor *c)
+{
+    uint64_t rowid = 0u;
+    SqliteRecordCursor row;
+    return protocore_sqlite_table_cursor_next(c, &rowid, &row);
+}
+
+// A payload length has 64 bits in the file. A length past 32 bits must not come back as a short one, because the caller
+// sizes its buffer by it.
+void test_a_payload_length_past_32_bits_writes_nothing(void)
+{
+    static const uint8_t CELL[6] = {0x90u, 0x80u, 0x80u, 0x80u, 0x0Au, 0x01u}; // 2^32 + 10 octets, rowid 1
+    db_clear();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = one_cell_leaf(2u), .src = CELL, .bytes = sizeof(CELL));
+    SqliteTableLeafCell cell;
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(s_db.pages[1], PAGE, PAGE, 0u, 400u, &cell));
+
+    uint8_t big[64];
+    uint8_t untouched[64];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = 0xA5u, .bytes = sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = untouched, .val = 0xA5u, .bytes = sizeof(untouched));
+    SqliteTableCursor c;
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    protocore_sqlite_table_cursor_set_overflow_buf(&c, big, 16u);
+    TEST_ASSERT_FALSE(cursor_row(&c));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(untouched + 16, big + 16, 48, "the row went past the end of the buffer");
+}
+
+// The size of a value comes from a serial type of 64 bits. A size past 32 bits must not wrap to one that fits.
+void test_a_column_size_past_32_bits_is_no_value(void)
+{
+    static const uint8_t WRAPS[8] = {0x06u, 0xA0u, 0x80u, 0x80u, 0x80u, 0x09u, 'a', 'b'};   // 2^32 - 2 octets of text
+    static const uint8_t NARROWS[8] = {0x06u, 0xA0u, 0x80u, 0x80u, 0x80u, 0x0Cu, 'a', 'b'}; // a blob of 2^32 octets
+    static const uint8_t *const RECORDS[] = {WRAPS, NARROWS};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        SqliteRecordCursor c;
+        uint64_t st = 0u;
+        const uint8_t *val = NULL;
+        uint32_t vlen = 0u;
+        TEST_ASSERT_TRUE(protocore_sqlite_record_begin(&c, RECORDS[k], 8u));
+        TEST_ASSERT_FALSE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
+    }
+}
+
+void test_a_varint_with_no_end_is_no_value(void)
+{
+    static const uint8_t OPEN[8] = {0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu};
+    uint64_t v = 0u;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_sqlite_varint_decode(OPEN, sizeof(OPEN), &v));
+
+    // The record has one column, and its serial type does not end in the header
+    static const uint8_t RECORD[3] = {0x02u, 0x80u, 0x01u};
+    SqliteRecordCursor c;
+    uint64_t st = 0u;
+    const uint8_t *val = NULL;
+    uint32_t vlen = 0u;
+    TEST_ASSERT_TRUE(protocore_sqlite_record_begin(&c, RECORD, sizeof(RECORD)));
+    TEST_ASSERT_FALSE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
+
+    // An integer column with fewer octets than its type has, and a column that is no integer
+    static const uint8_t ONE[1] = {0x7Fu};
+    TEST_ASSERT_EQUAL_INT64(0, protocore_sqlite_column_int(2u, ONE, 1u));
+    TEST_ASSERT_EQUAL_INT64(0, protocore_sqlite_column_int(0u, ONE, 1u));
+    TEST_ASSERT_EQUAL_INT64(0, protocore_sqlite_column_int(7u, ONE, 1u));
+}
+
+void test_a_cell_past_the_page_is_no_row(void)
+{
+    static uint8_t page[PAGE];
+    SqliteTableLeafCell cell;
+    page[511] = 0xFFu; // the length does not end in the page
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, PAGE, PAGE, 0u, 511u, &cell));
+    page[450] = 100u; // 100 octets from offset 452
+    page[451] = 1u;
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, PAGE, PAGE, 0u, 450u, &cell));
+    // Sec 1.3.4: a page has 480 usable octets at least
+    page[0] = 1u;
+    page[1] = 1u;
+    TEST_ASSERT_TRUE(protocore_sqlite_parse_table_leaf_cell(page, PAGE, PAGE, 32u, 0u, &cell));
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, PAGE, PAGE, 33u, 0u, &cell));
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_table_leaf_cell(page, PAGE, 16u, 32u, 0u, &cell));
+}
+
+// The payload goes to the buffer of the caller only where the whole chain is there and fits.
+void test_a_payload_with_a_broken_chain_is_no_row(void)
+{
+    static uint8_t out[1000];
+    db_clear();
+    uint8_t *const leaf = s_db.pages[1];
+    leaf[200] = 7u;
+    const SqliteTableLeafCell inside = {.rowid = 1u, .payload_len = 4u, .local_off = 200u, .local_len = 4u};
+    TEST_ASSERT_TRUE(protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 0u, leaf, &inside, out, 4u, s_work));
+    TEST_ASSERT_EQUAL_UINT8(7u, out[0]);
+
+    const SqliteTableLeafCell refused[] = {
+        {.payload_len = 1001u, .local_off = 200u, .local_len = 100u, .has_overflow = EMBED_TRUE}, // past the buffer
+        {.payload_len = 200u, .local_off = 500u, .local_len = 100u, .has_overflow = EMBED_TRUE},  // past the page
+        {.payload_len = 50u, .local_off = 200u, .local_len = 100u},                               // past the payload
+        {.payload_len = 50u, .local_off = 200u, .local_len = 10u},                               // short, with no chain
+        {.payload_len = 200u, .local_off = 409u, .local_len = 100u, .has_overflow = EMBED_TRUE}, // no page number
+        {.payload_len = 200u, .local_off = 200u, .local_len = 100u, .has_overflow = EMBED_TRUE}, // a chain with no page
+    };
+    for (size_t k = 0u; k < sizeof(refused) / sizeof(refused[0]); k++)
+    {
+        TEST_ASSERT_FALSE(
+            protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 0u, leaf, &refused[k], out, sizeof(out), s_work));
+    }
+    leaf[303] = 9u; // the chain begins at a page that the file does not have
+    TEST_ASSERT_FALSE(
+        protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 0u, leaf, &refused[5], out, sizeof(out), s_work));
+    leaf[303] = 3u;
+    TEST_ASSERT_TRUE(
+        protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 0u, leaf, &refused[5], out, sizeof(out), s_work));
+    TEST_ASSERT_FALSE(
+        protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 33u, leaf, &refused[5], out, sizeof(out), s_work));
+}
+
+void test_the_cursor_refuses_a_damaged_tree(void)
+{
+    SqliteTableCursor c;
+    db_clear();
+    TEST_ASSERT_FALSE(cursor_at(&c, 2u)); // a page of no type
+    s_db.pages[1][0] = SQLITE_BTREE_LEAF_INDEX;
+    TEST_ASSERT_FALSE(cursor_at(&c, 2u)); // an index, and not a table
+    interior_page(2u, 2u, 2u);
+    TEST_ASSERT_FALSE(cursor_at(&c, 2u)); // a page that is its own child
+    s_db.pages[1][12] = 0u;
+    s_db.pages[1][13] = 0u;
+    TEST_ASSERT_FALSE(cursor_at(&c, 2u)); // no cell pointer
+    s_db.pages[1][12] = 0x01u;
+    s_db.pages[1][13] = 0xFEu;
+    TEST_ASSERT_FALSE(cursor_at(&c, 2u)); // a cell that does not fit the page
+}
+
+// A cell that does not parse gives no row, and the cursor goes on.
+void test_the_cursor_passes_a_damaged_cell(void)
+{
+    static const uint8_t GOOD[4] = {0x02u, 0x05u, 0x02u, 0x08u}; // two octets, rowid 5: one column with the value 0
+    db_clear();
+    uint8_t *const page = s_db.pages[1];
+    page[0] = SQLITE_BTREE_LEAF_TABLE;
+    page[4] = 4u;
+    page[10] = 0x03u; // cell 1 lies past the page
+    page[12] = 0x01u; // cell 2, at 300, has a record header of no octets
+    page[13] = 0x2Cu;
+    page[300] = 1u;
+    page[301] = 4u;
+    page[14] = 0x01u; // cell 3, at 400, is whole. Cell 0 has no pointer.
+    page[15] = 0x90u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page + 400, .src = GOOD, .bytes = sizeof(GOOD));
+    SqliteTableCursor c;
+    uint64_t rowid = 0u;
+    SqliteRecordCursor row;
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_TRUE(protocore_sqlite_table_cursor_next(&c, &rowid, &row));
+    TEST_ASSERT_EQUAL_UINT64(5u, rowid);
+    TEST_ASSERT_FALSE(protocore_sqlite_table_cursor_next(&c, &rowid, &row));
+}
+
+// The cursor reads an interior page again when it comes back to it. That read can fail, or give another page.
+void test_the_cursor_stops_where_a_page_does_not_come_back(void)
+{
+    SqliteTableCursor c;
+    db_clear();
+    interior_page(2u, 3u, 4u);
+    s_db.pages[2][0] = SQLITE_BTREE_LEAF_TABLE;
+    s_db.pages[3][0] = SQLITE_BTREE_LEAF_TABLE;
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u)); // the reads 1 and 2
+    TEST_ASSERT_FALSE(cursor_row(&c));   // the empty table ends after each page
+    TEST_ASSERT_EQUAL_UINT32(5u, s_db.reads);
+
+    s_db.reads = 0u;
+    s_db.refuse_at = 3u;
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_FALSE(cursor_row(&c));
+    TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);
+
+    s_db.reads = 0u;
+    s_db.refuse_at = 0u;
+    s_db.blank_at = 3u;
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_FALSE(cursor_row(&c));
+    TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);
+
+    s_db.blank_at = 0u;
+    static const uint8_t LAST_CHILD[2] = {0u, 9u}; // no page, and a page that the file does not have
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        interior_page(2u, 3u, LAST_CHILD[k]);
+        TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+        TEST_ASSERT_FALSE(cursor_row(&c));
+    }
+}
+
+// --- the bounds of the writer -------------------------------------------------------------------
+
+// A record of 130 columns has a header of more than 127 octets. Thus the size of the header takes two octets.
+void test_encode_record_with_a_long_header(void)
+{
+    static SqliteValue cols[130];
+    static uint8_t rec[200];
+    for (size_t k = 0u; k < 130u; k++)
+    {
+        cols[k] = (SqliteValue){.type = SQLITE_COL_NULL};
+    }
+    cols[129] = (SqliteValue){.type = SQLITE_COL_INT, .i = 5};
+    cols[0] = (SqliteValue){.type = SQLITE_COL_TEXT}; // an empty text
+    TEST_ASSERT_EQUAL_UINT32(133u, protocore_sqlite_encode_record(cols, 130u, rec, sizeof(rec)));
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_encode_record(cols, 130u, rec, 132u));
+    SqliteRecordCursor c;
+    uint64_t st = 0u;
+    const uint8_t *val = NULL;
+    uint32_t vlen = 0u;
+    TEST_ASSERT_TRUE(protocore_sqlite_record_begin(&c, rec, 133u));
+    for (size_t k = 0u; k < 130u; k++)
+    {
+        TEST_ASSERT_TRUE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
+    }
+    TEST_ASSERT_EQUAL_INT64(5, protocore_sqlite_column_int(st, val, vlen));
+    TEST_ASSERT_FALSE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
+}
+
+// The sum of the lengths passes 32 bits. It must not wrap to a size that fits the buffer.
+void test_encode_record_refuses_a_length_past_32_bits(void)
+{
+    static const uint8_t TEXT[1] = {'x'};
+    const SqliteValue cols[2] = {{.type = SQLITE_COL_TEXT, .data = TEXT, .len = 0x80000000u},
+                                 {.type = SQLITE_COL_BLOB, .data = TEXT, .len = 0x80000000u}};
+    uint8_t rec[64];
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_encode_record(cols, 2u, rec, sizeof(rec)));
+}
+
+void test_build_table_db_bounds_each_page(void)
+{
+    static uint8_t image[131072];
+    static SqliteRow rows[200];
+    static char sql[600];
+    const SqliteValue one = {.type = SQLITE_COL_INT, .i = 1};
+    for (size_t k = 0u; k < 200u; k++)
+    {
+        rows[k] = (SqliteRow){.rowid = k + 1u, .cols = &one, .ncols = 1u};
+    }
+    static const char SQL[] = "CREATE TABLE t(a)";
+    // Each row fits the page, and all of them do not
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_build_table_db(512u, "t", SQL, rows, 200u, image, sizeof(image)));
+    // The row of the schema does not fit page 1
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sql, .val = (uint8_t)'x', .bytes = sizeof(sql) - 1u);
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_build_table_db(512u, "t", sql, rows, 1u, image, sizeof(image)));
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_build_table_db(1000u, "t", SQL, rows, 1u, image, sizeof(image)));
+    TEST_ASSERT_EQUAL_UINT32(0u, protocore_sqlite_build_table_db(131072u, "t", SQL, rows, 1u, image, sizeof(image)));
+
+    // The largest page: the file has 1 for its size, and 0 for the start of the content of an empty page
+    TEST_ASSERT_EQUAL_UINT32(131072u,
+                             protocore_sqlite_build_table_db(65536u, "t", SQL, NULL, 0u, image, sizeof(image)));
+    SqliteDbHeader db;
+    TEST_ASSERT_TRUE(protocore_sqlite_parse_db_header(image, sizeof(image), &db));
+    TEST_ASSERT_EQUAL_UINT32(65536u, db.page_size);
+    SqliteBtreeHeader leaf;
+    TEST_ASSERT_TRUE(protocore_sqlite_parse_btree_header(image + 65536, 65536u, 0u, &leaf));
+    TEST_ASSERT_EQUAL_UINT32(65536u, leaf.cell_content_start);
+    image[20] = 255u;
+    TEST_ASSERT_TRUE(protocore_sqlite_parse_db_header(image, sizeof(image), &db));
+
+    TEST_ASSERT_EQUAL_UINT32(1024u, protocore_sqlite_build_table_db(512u, "t", SQL, rows, 1u, image, sizeof(image)));
+    image[20] = 33u; // fewer than 480 usable octets
+    TEST_ASSERT_FALSE(protocore_sqlite_parse_db_header(image, sizeof(image), &db));
 }
