@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Sparkplug B codec (services/iot/sparkplug/sparkplug.h).
@@ -13,6 +13,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "services/iot/sparkplug/sparkplug.h"
 
 #include <unity.h>
@@ -432,4 +433,122 @@ void test_payload_with_no_metrics(void)
     TEST_ASSERT_TRUE(SparkplugV.ok);
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), SparkplugV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, sizeof(WANT));
+}
+
+// Decode @p len octets of @p metric.
+static void decode_metric(const uint8_t *metric, size_t len)
+{
+    SparkplugV.source.buf = metric;
+    SparkplugV.source.len = len;
+    Sparkplug.parse_metric(protocore_sparkplug_span());
+}
+
+// Sec 6.4.1: each kind of value has its own field of the oneof. A decoder gives back the kind and the value of each.
+void test_each_value_kind_round_trips(void)
+{
+    SpbMetric m = {.has_timestamp = EMBED_TRUE, .timestamp = 1700000000000u, .datatype = SPB_DT_UINT64};
+    m.kind = SPB_M_LONG;
+    m.long_value = 0x1122334455667788u;
+    decode_metric(g_out, encode_metric(&m));
+    TEST_ASSERT_TRUE(SparkplugV.ok);
+    TEST_ASSERT_TRUE(SparkplugV.metric.has_timestamp);
+    TEST_ASSERT_EQUAL_UINT64(1700000000000u, SparkplugV.metric.timestamp);
+    TEST_ASSERT_EQUAL(SPB_M_LONG, SparkplugV.metric.kind);
+    TEST_ASSERT_EQUAL_UINT64(0x1122334455667788u, SparkplugV.metric.long_value);
+
+    m.kind = SPB_M_FLOAT;
+    m.float_value = -2.5f;
+    decode_metric(g_out, encode_metric(&m));
+    TEST_ASSERT_EQUAL(SPB_M_FLOAT, SparkplugV.metric.kind);
+    TEST_ASSERT_TRUE(SparkplugV.metric.float_value == -2.5f);
+
+    m.kind = SPB_M_DOUBLE;
+    m.double_value = 1.0e100;
+    decode_metric(g_out, encode_metric(&m));
+    TEST_ASSERT_EQUAL(SPB_M_DOUBLE, SparkplugV.metric.kind);
+    TEST_ASSERT_TRUE(SparkplugV.metric.double_value == 1.0e100);
+
+    m.kind = SPB_M_BOOL;
+    m.bool_value = EMBED_TRUE;
+    decode_metric(g_out, encode_metric(&m));
+    TEST_ASSERT_EQUAL(SPB_M_BOOL, SparkplugV.metric.kind);
+    TEST_ASSERT_TRUE(SparkplugV.metric.bool_value);
+
+    // A text metric with no text has no value
+    m.kind = SPB_M_STRING;
+    m.string_value = NULL;
+    decode_metric(g_out, encode_metric(&m));
+    TEST_ASSERT_TRUE(SparkplugV.ok);
+    TEST_ASSERT_FALSE(SparkplugV.metric.has_value);
+}
+
+// A field with the wire type of another type gives no value. The decoder reads past it.
+void test_a_field_of_another_wire_type_gives_no_value(void)
+{
+    // The fields 1, 12, 13 and 15 are VARINT here, and the fields 2, 3, 4, 10, 11 and 14 are LEN
+    static const uint8_t METRIC[] = {0x08u, 0x01u, 0x12u, 0x00u, 0x1Au, 0x00u, 0x22u, 0x00u, 0x52u, 0x00u,
+                                     0x5Au, 0x00u, 0x60u, 0x01u, 0x68u, 0x01u, 0x72u, 0x00u, 0x78u, 0x01u};
+    decode_metric(METRIC, sizeof(METRIC));
+    TEST_ASSERT_TRUE(SparkplugV.ok);
+    TEST_ASSERT_NULL(SparkplugV.metric.name);
+    TEST_ASSERT_FALSE(SparkplugV.metric.has_alias);
+    TEST_ASSERT_FALSE(SparkplugV.metric.has_timestamp);
+    TEST_ASSERT_EQUAL_UINT32(0u, SparkplugV.metric.datatype);
+    TEST_ASSERT_FALSE(SparkplugV.metric.has_value);
+
+    static const uint8_t PAYLOAD[] = {
+        0x0Au, 0x00u, // timestamp(1) as LEN
+        0x1Au, 0x00u, // seq(3) as LEN
+        0x10u, 0x05u, // metrics(2) as VARINT
+    };
+    SparkplugV.source.buf = PAYLOAD;
+    SparkplugV.source.len = sizeof(PAYLOAD);
+    Sparkplug.parse_payload(protocore_sparkplug_span());
+    TEST_ASSERT_TRUE(SparkplugV.ok);
+    TEST_ASSERT_FALSE(SparkplugV.header.has_timestamp);
+    TEST_ASSERT_FALSE(SparkplugV.header.has_seq);
+    SparkplugV.source.cursor = 0u;
+    Sparkplug.next_metric(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), SparkplugV.source.cursor);
+}
+
+void test_a_call_with_no_operand_is_refused(void)
+{
+    SparkplugV.source.buf = NULL;
+    SparkplugV.source.len = 4u;
+    SparkplugV.source.cursor = 0u;
+    Sparkplug.parse_payload(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    Sparkplug.next_metric(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    Sparkplug.parse_metric(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    static const uint8_t OPEN[] = {0x20u, 0x80u}; // the datatype does not end
+    decode_metric(OPEN, sizeof(OPEN));
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+
+    TEST_ASSERT_EQUAL_UINT(0u, encode_metric(NULL));
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    Sparkplug.build_payload(protocore_sparkplug_span()); // one metric, and no list
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+
+    SparkplugV.topic = (SpbTopicArgs){.group_id = "g", .message_type = SPB_MSG_NDATA, .edge_node_id = "n"};
+    SparkplugV.topic_out = (SpbTopicOutArgs){.out = NULL, .cap = sizeof(g_topic)};
+    Sparkplug.build_topic(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+}
+
+// One metric that does not fit the store of a metric fails the whole payload.
+void test_a_metric_past_its_store_fails_the_payload(void)
+{
+    static char text[PROTOCORE_SPB_METRIC_MAX + 1u];
+    static uint8_t out[2u * PROTOCORE_SPB_METRIC_MAX];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (uint8_t)'x', .bytes = sizeof(text) - 1u);
+    const SpbMetric m = {.datatype = SPB_DT_STRING, .kind = SPB_M_STRING, .string_value = text};
+    SparkplugV.out = (SpbOutArgs){.buf = out, .cap = sizeof(out)};
+    SparkplugV.metrics = (SpbMetricsArgs){.list = &m, .count = 1u};
+    Sparkplug.build_payload(protocore_sparkplug_span());
+    TEST_ASSERT_FALSE(SparkplugV.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, SparkplugV.n);
 }

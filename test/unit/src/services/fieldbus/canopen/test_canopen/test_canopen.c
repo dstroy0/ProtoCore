@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CANopen (CiA 301) message codec (services/fieldbus/canopen/canopen.h).
@@ -861,7 +861,7 @@ void test_segmented_upload_reassembly(void)
     TEST_ASSERT_EQUAL_size_t(17u, r.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SRC, buf, 17);
 
-    // Nothing is accepted after the last segment.
+    // The reassembly takes nothing after the last segment.
     CanopenV.sdo_reasm_feed_args.r = &r;
     CanopenV.sdo_reasm_feed_args.data = SRC;
     CanopenV.sdo_reasm_feed_args.len = 1;
@@ -929,4 +929,204 @@ void test_segmented_upload_reassembly(void)
     CanopenV.sdo_reasm_init_args.buf = buf;
     CanopenV.sdo_reasm_init_args.cap = sizeof(buf);
     Canopen.sdo_reasm_init(canopen_work); // must not fault
+}
+
+// CiA 301: a node has a number from 1 to 127. Each builder refuses a call with no frame, and a node out of that range.
+void test_each_builder_refuses_no_frame_and_a_bad_node(void)
+{
+    static const uint8_t DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    CanFrame frame;
+    CanopenV.build_sync_args.out = NULL;
+    Canopen.build_sync(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+    CanopenV.build_time_args = (CanopenBuildTimeArgs){.out = NULL};
+    Canopen.build_time(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+
+    const struct
+    {
+        CanFrame *out;
+        uint8_t node;
+        embed_bool ok;
+    } calls[] = {
+        {NULL, 5u, EMBED_FALSE}, {&frame, 0u, EMBED_FALSE}, {&frame, 128u, EMBED_FALSE}, {&frame, 127u, EMBED_TRUE}};
+    for (size_t k = 0u; k < sizeof(calls) / sizeof(calls[0]); k++)
+    {
+        CanFrame *const out = calls[k].out;
+        const uint8_t node = calls[k].node;
+        CanopenV.build_heartbeat_args = (CanopenBuildHeartbeatArgs){.out = out, .node_id = node};
+        CanopenV.build_emcy_args = (CanopenBuildEmcyArgs){.out = out, .node_id = node, .msef = NULL};
+        CanopenV.build_tpdo_args =
+            (CanopenBuildTpdoArgs){.out = out, .pdo_num = 1u, .node_id = node, .data = DATA, .len = 8u};
+        CanopenV.build_rpdo_args = (CanopenBuildRpdoArgs){.out = out, .pdo_num = 1u, .node_id = node, .len = 0u};
+        CanopenV.build_sdo_read_args = (CanopenBuildSdoReadArgs){.out = out, .node_id = node};
+        CanopenV.build_sdo_write_args =
+            (CanopenBuildSdoWriteArgs){.out = out, .node_id = node, .data = DATA, .len = 4u};
+        CanopenV.build_sdo_abort_args = (CanopenBuildSdoAbortArgs){.out = out, .node_id = node};
+        CanopenV.build_sdo_download_init_args = (CanopenBuildSdoDownloadInitArgs){.out = out, .node_id = node};
+        CanopenV.build_sdo_download_segment_args =
+            (CanopenBuildSdoDownloadSegmentArgs){.out = out, .node_id = node, .data = DATA, .len = 7u};
+        CanopenV.build_sdo_upload_segment_req_args = (CanopenBuildSdoUploadSegmentReqArgs){.out = out, .node_id = node};
+        void (*const builders[])(const uint8_t *) = {
+            Canopen.build_heartbeat,
+            Canopen.build_emcy,
+            Canopen.build_tpdo,
+            Canopen.build_rpdo,
+            Canopen.build_sdo_read,
+            Canopen.build_sdo_write,
+            Canopen.build_sdo_abort,
+            Canopen.build_sdo_download_init,
+            Canopen.build_sdo_download_segment,
+            Canopen.build_sdo_upload_segment_req,
+        };
+        for (size_t b = 0u; b < sizeof(builders) / sizeof(builders[0]); b++)
+        {
+            builders[b](canopen_work);
+            TEST_ASSERT_EQUAL(calls[k].ok, CanopenV.ok);
+        }
+    }
+}
+
+// A payload has a bound for each frame. A builder refuses a length that has no octets with it.
+void test_each_builder_refuses_a_bad_payload(void)
+{
+    static const uint8_t DATA[16] = {0u};
+    CanFrame frame;
+    const CanopenBuildTpdoArgs pdos[] = {
+        {.out = &frame, .pdo_num = 1u, .node_id = 1u, .data = DATA, .len = 9u},
+        {.out = &frame, .pdo_num = 1u, .node_id = 1u, .data = NULL, .len = 1u},
+        {.out = &frame, .pdo_num = 0u, .node_id = 1u, .data = DATA, .len = 1u},
+        {.out = &frame, .pdo_num = 5u, .node_id = 1u, .data = DATA, .len = 1u},
+    };
+    for (size_t k = 0u; k < sizeof(pdos) / sizeof(pdos[0]); k++)
+    {
+        CanopenV.build_tpdo_args = pdos[k];
+        Canopen.build_tpdo(canopen_work);
+        TEST_ASSERT_FALSE(CanopenV.ok);
+    }
+    const struct
+    {
+        const uint8_t *data;
+        uint8_t len;
+    } writes[] = {{NULL, 4u}, {DATA, 0u}, {DATA, 8u}};
+    for (size_t k = 0u; k < sizeof(writes) / sizeof(writes[0]); k++)
+    {
+        CanopenV.build_sdo_write_args =
+            (CanopenBuildSdoWriteArgs){.out = &frame, .node_id = 1u, .data = writes[k].data, .len = writes[k].len};
+        Canopen.build_sdo_write(canopen_work);
+        TEST_ASSERT_FALSE(CanopenV.ok);
+        CanopenV.build_sdo_download_segment_args = (CanopenBuildSdoDownloadSegmentArgs){
+            .out = &frame, .node_id = 1u, .data = writes[k].data, .len = writes[k].len};
+        Canopen.build_sdo_download_segment(canopen_work);
+        TEST_ASSERT_FALSE(CanopenV.ok);
+    }
+}
+
+// CiA 301 predefined connection set: 0x580 is the answer of an SDO server, and 0x600 the request to it.
+void test_the_classifier_tells_the_two_sdo_directions(void)
+{
+    CanopenMsg msg;
+    CanFrame frame = {.id = 0x585u, .dlc = 8u};
+    CanopenV.parse_args = (CanopenParseArgs){.f = &frame, .out = &msg};
+    Canopen.parse(canopen_work);
+    TEST_ASSERT_TRUE(CanopenV.ok);
+    TEST_ASSERT_EQUAL(CANOPEN_T_SDO_TX, msg.type);
+    TEST_ASSERT_EQUAL_UINT8(5u, msg.node_id);
+    frame.id = 0x605u;
+    Canopen.parse(canopen_work);
+    TEST_ASSERT_EQUAL(CANOPEN_T_SDO_RX, msg.type);
+    CanopenV.parse_args.out = NULL;
+    Canopen.parse(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+}
+
+// Give @p frame to each decoder that takes one kind of frame, and hold each result against @p want.
+static void decoders_say(const CanFrame *frame, const embed_bool want[5])
+{
+    static CanopenTime time;
+    static CanopenSdoResponse response;
+    CanopenV.parse_emcy_args = (CanopenParseEmcyArgs){.f = frame};
+    CanopenV.parse_heartbeat_args = (CanopenParseHeartbeatArgs){.f = frame};
+    CanopenV.parse_time_args = (CanopenParseTimeArgs){.f = frame, .out = &time};
+    CanopenV.parse_sdo_response_args = (CanopenParseSdoResponseArgs){.f = frame, .out = &response};
+    CanopenV.parse_sdo_segment_args = (CanopenParseSdoSegmentArgs){.f = frame};
+    void (*const decoders[])(const uint8_t *) = {Canopen.parse_emcy, Canopen.parse_heartbeat, Canopen.parse_time,
+                                                 Canopen.parse_sdo_response, Canopen.parse_sdo_segment};
+    for (size_t k = 0u; k < sizeof(decoders) / sizeof(decoders[0]); k++)
+    {
+        decoders[k](canopen_work);
+        TEST_ASSERT_EQUAL(want[k], CanopenV.ok);
+    }
+}
+
+// Each decoder takes its own frame only: 11-bit, whole, and with its function code. Each result is optional.
+void test_each_decoder_takes_only_its_own_frame(void)
+{
+    static const embed_bool NONE[5] = {EMBED_FALSE};
+    static const struct
+    {
+        CanFrame frame;
+        embed_bool want[5];
+    } OWN[] = {
+        {{.id = 0x085u, .dlc = 8u}, {EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_TRUE}},
+        {{.id = 0x705u, .dlc = 1u}, {EMBED_FALSE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE}},
+        {{.id = 0x100u, .dlc = 6u}, {EMBED_FALSE, EMBED_FALSE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE}},
+        // An upload answer with no size: each of the four octets counts
+        {{.id = 0x585u, .dlc = 8u, .data = {0x42u}}, {EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_TRUE, EMBED_FALSE}},
+        // A server node of 0, and a command that no server sends
+        {{.id = 0x580u, .dlc = 8u, .data = {0x42u}}, {EMBED_FALSE}},
+        {{.id = 0x585u, .dlc = 8u, .data = {0xE0u}}, {EMBED_FALSE}},
+    };
+    for (size_t k = 0u; k < sizeof(OWN) / sizeof(OWN[0]); k++)
+    {
+        decoders_say(&OWN[k].frame, OWN[k].want);
+        CanFrame other = OWN[k].frame;
+        other.dlc = 0u;
+        decoders_say(&other, NONE);
+        other = OWN[k].frame;
+        other.extended = EMBED_TRUE;
+        other.data[0] = 0xE0u; // not a segment
+        decoders_say(&other, NONE);
+    }
+    decoders_say(NULL, NONE);
+    CanopenV.parse_time_args = (CanopenParseTimeArgs){.f = &OWN[2].frame, .out = NULL};
+    Canopen.parse_time(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+    CanopenV.parse_sdo_response_args = (CanopenParseSdoResponseArgs){.f = &OWN[3].frame, .out = NULL};
+    Canopen.parse_sdo_response(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+    CanopenSdoResponse response;
+    CanopenV.parse_sdo_response_args.out = &response;
+    Canopen.parse_sdo_response(canopen_work);
+    TEST_ASSERT_TRUE(CanopenV.ok);
+    TEST_ASSERT_EQUAL_UINT8(4u, response.len);
+}
+
+void test_the_reassembly_refuses_a_missing_operand(void)
+{
+    static const uint8_t DATA[1] = {9u};
+    uint8_t buf[4];
+    CanopenSdoReasm r;
+    CanopenV.sdo_reasm_init_args = (CanopenSdoReasmInitArgs){.r = NULL};
+    Canopen.sdo_reasm_init(canopen_work); // no state to set
+    CanopenV.sdo_reasm_init_args = (CanopenSdoReasmInitArgs){.r = &r, .buf = NULL, .cap = 0u};
+    Canopen.sdo_reasm_init(canopen_work);
+    CanopenV.sdo_reasm_feed_args = (CanopenSdoReasmFeedArgs){.r = &r, .data = DATA, .len = 1u};
+    Canopen.sdo_reasm_feed(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+    CanopenV.sdo_reasm_feed_args.r = NULL;
+    Canopen.sdo_reasm_feed(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+
+    CanopenV.sdo_reasm_init_args = (CanopenSdoReasmInitArgs){.r = &r, .buf = buf, .cap = sizeof(buf)};
+    Canopen.sdo_reasm_init(canopen_work);
+    CanopenV.sdo_reasm_feed_args = (CanopenSdoReasmFeedArgs){.r = &r, .data = NULL, .len = 1u};
+    Canopen.sdo_reasm_feed(canopen_work);
+    TEST_ASSERT_FALSE(CanopenV.ok);
+    // A last segment with no octets ends the transfer
+    CanopenV.sdo_reasm_feed_args = (CanopenSdoReasmFeedArgs){.r = &r, .data = NULL, .len = 0u, .last = EMBED_TRUE};
+    Canopen.sdo_reasm_feed(canopen_work);
+    TEST_ASSERT_TRUE(CanopenV.ok);
+    TEST_ASSERT_TRUE(r.done);
+    TEST_ASSERT_EQUAL_size_t(0u, r.len);
 }
