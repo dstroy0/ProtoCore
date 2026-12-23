@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,9 +27,16 @@ static uint32_t be32(const uint8_t *p)
 // The 16-byte file magic, including the trailing NUL.
 static const char SQLITE_MAGIC[16] = {'S', 'Q', 'L', 'i', 't', 'e', ' ', 'f', 'o', 'r', 'm', 'a', 't', ' ', '3', '\0'};
 
-static embed_bool is_pow2(uint32_t v)
+// Sec 1.3.2: a page size is a power of two from 512 to 65536.
+static embed_bool page_size_ok(uint32_t page_size)
 {
-    return v && (v & (v - 1)) == 0;
+    return page_size >= 512u && page_size <= 65536u && (page_size & (page_size - 1u)) == 0u;
+}
+
+// Sec 1.3.4: the usable octets of a page are its size less the reserved ones, and are 480 at least.
+static embed_bool usable_ok(uint32_t page_size, uint8_t reserved)
+{
+    return page_size >= SQLITE_USABLE_MIN + reserved;
 }
 
 size_t protocore_sqlite_varint_decode(const uint8_t *buf, size_t len, uint64_t *out)
@@ -86,8 +93,7 @@ uint64_t protocore_sqlite_serial_type_size(uint64_t t)
         return 0; // reserved for internal use
     default:
         // >=12 even -> BLOB of (t-12)/2; >=13 odd -> TEXT of (t-13)/2. Floor division covers both.
-        return t >= 12 ? (t - 12) / 2 : 0;
-        // absent from any valid record
+        return (t - 12) / 2;
     }
 }
 
@@ -100,8 +106,7 @@ embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, Sqli
 
     uint16_t raw_ps = be16(buf + 16);
     uint32_t page_size = (raw_ps == 1) ? 65536u : raw_ps;
-    // A valid page size is a power of two in [512, 65536].
-    if (page_size < 512 || page_size > 65536 || !is_pow2(page_size))
+    if (!page_size_ok(page_size) || !usable_ok(page_size, buf[20]))
     {
         return EMBED_FALSE;
     }
@@ -173,14 +178,14 @@ uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, con
 embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out)
 {
-    if (cell_off >= page_len)
+    if (cell_off >= page_len || !usable_ok(page_size, reserved))
     {
         return EMBED_FALSE;
     }
     uint64_t payload_len = 0;
     uint64_t rowid = 0;
     size_t n1 = protocore_sqlite_varint_decode(page + cell_off, page_len - cell_off, &payload_len);
-    if (n1 == 0)
+    if (n1 == 0 || payload_len > SQLITE_PAYLOAD_MAX)
     {
         return EMBED_FALSE;
     }
@@ -225,7 +230,8 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
     {
         return EMBED_FALSE; // fail closed and not overrun the caller buffer
     }
-    if ((size_t)cell->local_off + cell->local_len > page_size)
+    if ((size_t)cell->local_off + cell->local_len > page_size || cell->local_len > cell->payload_len ||
+        !usable_ok(page_size, reserved))
     {
         return EMBED_FALSE;
     }
@@ -245,24 +251,11 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
     }
     uint32_t next = be32(leaf_page + ptr_off);
 
-    uint32_t usable = page_size - reserved;
-    uint32_t content = usable - 4; // per overflow page: 4-byte next pointer + content
-    if (content == 0)
-    {
-        return EMBED_FALSE;
-    }
-    // A chain cannot legitimately be longer than this; the bound turns a corrupt/looping
-    // next-pointer into a clean failure instead of an unbounded read.
-    uint32_t max_pages = cell->payload_len / content + 2;
+    const uint32_t content = page_size - reserved - 4u; // per overflow page: 4-byte next pointer + content
 
-    for (uint32_t pages = 0; next != 0 && got < cell->payload_len; pages++)
+    // Each page adds its content, and the payload has a bound. Thus a chain with a loop ends too.
+    while (next != 0 && got < cell->payload_len)
     {
-        // Unreachable belt-and-suspenders: `got` grows by `content` every iteration. Thus it reaches
-        // payload_len in fewer than max_pages steps - kept only as a guard against future logic changes.
-        if (pages >= max_pages)
-        {
-            return EMBED_FALSE;
-        }
         if (!read(ctx, next, work_page, page_size))
         {
             return EMBED_FALSE;
@@ -272,12 +265,6 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
         if (chunk > content)
         {
             chunk = content;
-        }
-        // Also unreachable: got < payload_len <= out_cap and chunk <= payload_len - got. Thus got + chunk
-        // never exceeds out_cap - the entry check at the top already bounded the write.
-        if (got + chunk > out_cap)
-        {
-            return EMBED_FALSE;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + got, .src = work_page + 4, .bytes = chunk);
         got += chunk;
@@ -315,11 +302,13 @@ embed_bool protocore_sqlite_record_next(SqliteRecordCursor *c, uint64_t *serial_
     {
         return EMBED_FALSE;
     }
-    uint32_t sz = (uint32_t)protocore_sqlite_serial_type_size(st);
-    if (c->val_pos + sz > c->rec_len)
+    const uint64_t size = protocore_sqlite_serial_type_size(st);
+    if (size > c->rec_len - c->val_pos)
     {
         return EMBED_FALSE; // value runs past the record (a truncated / overflowing row)
     }
+    // Explicit cast narrows a size that the record holds, and the record has 32 bits of octets at most
+    const uint32_t sz = (uint32_t)size;
     *serial_type = st;
     *val = c->rec + c->val_pos;
     *val_len = sz;
@@ -698,31 +687,32 @@ static uint32_t write_value(const SqliteValue *v, uint64_t st, uint32_t vlen, ui
     return 0; // NULL / 0 / 1 constants carry no bytes
 }
 
-// Total encoded length of a record (header + values), or 0 on invalid input.
-static uint32_t record_len(const SqliteValue *cols, uint32_t n)
+// The octets of a record: its header, and the header with the values. The lengths of the values can sum past 32 bits.
+typedef struct
 {
-    uint32_t st_len = 0;
-    uint32_t val_len = 0;
+    uint64_t header;
+    uint64_t total;
+} RecordSize;
+
+static RecordSize record_size(const SqliteValue *cols, uint32_t n)
+{
+    uint64_t types = 0u;
+    uint64_t values = 0u;
     for (uint32_t c = 0; c < n; c++)
     {
         uint64_t st = 0;
         uint32_t vl = 0;
         value_serial(&cols[c], &st, &vl);
-        st_len += (uint32_t)varint_len(st);
-        val_len += vl;
+        types += varint_len(st);
+        values += vl;
     }
-    // header_size counts its own length varint, which can grow the total - resolve the fixed point.
-    size_t hs_varlen = 1;
-    for (;;)
+    // The header size counts its own varint. A longer varint can make the size need one octet more.
+    size_t own = 1u;
+    while (varint_len(own + types) != own)
     {
-        uint64_t hs = hs_varlen + st_len;
-        if (varint_len(hs) == hs_varlen)
-        {
-            break;
-        }
-        hs_varlen = varint_len(hs);
+        own = varint_len(own + types);
     }
-    return (uint32_t)hs_varlen + st_len + val_len;
+    return (RecordSize){.header = own + types, .total = own + types + values};
 }
 
 // Write a leaf-table page (b-tree header at hdr_off, then the rows as cells) into `page`. hdr_off is 100 for
@@ -733,61 +723,46 @@ static embed_bool write_leaf_page(uint8_t *page, uint32_t page_size, uint32_t hd
     const uint32_t usable = page_size; // reserved = 0 for images we build
     const uint32_t max_local = usable - 35;
 
-    // Measure each cell up front so we can lay them out and fail closed before writing.
-    uint32_t total = 0;
+    // Measure each cell first. Thus a page that does not fit gets no octet.
+    uint64_t total = 0u;
     for (uint32_t r = 0; r < nrows; r++)
     {
-        uint32_t rl = record_len(rows[r].cols, rows[r].ncols);
-        // record_len() >= 2 whenever ncols != 0 (st_len >= ncols >= 1, plus the >=1 header varint). Thus
-        // rl == 0 implies ncols == 0; the guard is defense against future drift, not a reachable state.
-        if (rl == 0 && rows[r].ncols != 0)
-        {
-            return EMBED_FALSE;
-        }
+        const uint64_t rl = record_size(rows[r].cols, rows[r].ncols).total;
         if (rl > max_local)
         {
             return EMBED_FALSE; // would need an overflow page - out of scope for the bounded writer
         }
-        total += (uint32_t)varint_len(rl) + (uint32_t)varint_len(rows[r].rowid) + rl;
+        total += varint_len(rl) + varint_len(rows[r].rowid) + rl;
     }
-    uint32_t header_end = hdr_off + 8 + 2 * nrows; // 8-byte leaf header + 2-byte cell pointer each
-    if ((uint64_t)header_end + total > page_size)
+    const uint64_t header_end = hdr_off + 8u + 2u * (uint64_t)nrows; // 8-byte leaf header + 2-byte pointer each
+    if (header_end + total > page_size)
     {
         return EMBED_FALSE; // does not fit one leaf page
     }
 
-    uint32_t content_start = page_size - total;
+    // Explicit cast narrows a size that the page holds
+    const uint32_t content_start = page_size - (uint32_t)total;
 
     // b-tree leaf-table header.
     uint8_t *h = page + hdr_off;
     h[0] = (uint8_t)SQLITE_BTREE_LEAF_TABLE;
-    wr_be16(h + 1, 0);               // first freeblock
-    wr_be16(h + 3, (uint16_t)nrows); // cell count
-    wr_be16(h + 5, (uint16_t)(content_start == 65536 ? 0 : content_start));
-    h[7] = 0; // fragmented free bytes
+    wr_be16(h + 1, 0);                       // first freeblock
+    wr_be16(h + 3, (uint16_t)nrows);         // cell count
+    wr_be16(h + 5, (uint16_t)content_start); // the cast makes 65536 the 0 that stands for it
+    h[7] = 0;                                // fragmented free bytes
 
     // Pack cells from the top of the content area downward; pointer array (rowid order) follows the header.
     uint32_t off = page_size;
     for (uint32_t r = 0; r < nrows; r++)
     {
-        uint32_t rl = record_len(rows[r].cols, rows[r].ncols);
-        uint32_t cell_len = (uint32_t)varint_len(rl) + (uint32_t)varint_len(rows[r].rowid) + rl;
+        // Explicit casts narrow sizes that the page holds
+        const uint32_t rl = (uint32_t)record_size(rows[r].cols, rows[r].ncols).total;
+        const uint32_t cell_len = (uint32_t)varint_len(rl) + (uint32_t)varint_len(rows[r].rowid) + rl;
         off -= cell_len;
-        uint8_t *cp = page + off;
+        uint8_t *const cp = page + off;
         size_t k = protocore_sqlite_varint_encode(rl, cp, cell_len);
         k += protocore_sqlite_varint_encode(rows[r].rowid, cp + k, cell_len - k);
-        uint32_t w = protocore_sqlite_encode_record(rows[r].cols, rows[r].ncols, cp + k, cell_len - (uint32_t)k);
-        // Unreachable: cp+k was given exactly `rl` bytes of capacity (cell_len - k, where cell_len was
-        // sized from this same `rl`). Inside protocore_sqlite_encode_record(), the header-size varint, the
-        // per-column serial-type varints, and the per-column value bytes are each derived from the
-        // identical deterministic value_serial() calls (same cols/n, no mutation in between) that
-        // record_len() used to compute `rl`. Thus their lengths sum to exactly `rl` - the same budget the
-        // caller handed it. No internal capacity check can ever trip short for these args. Thus
-        // pos == rl == w always. Kept only as a guard against future logic drift between the two.
-        if (w != rl)
-        {
-            return EMBED_FALSE;
-        }
+        (void)protocore_sqlite_encode_record(rows[r].cols, rows[r].ncols, cp + k, rl);
         wr_be16(page + hdr_off + 8 + 2 * r, (uint16_t)off); // cell pointer for row r
     }
     return EMBED_TRUE;
@@ -821,39 +796,13 @@ size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap)
 
 uint32_t protocore_sqlite_encode_record(const SqliteValue *cols, uint32_t n, uint8_t *out, uint32_t out_cap)
 {
-    uint32_t total = record_len(cols, n);
-    // record_len() >= 2 whenever n != 0 (see protocore_sqlite_encode_page). Thus total == 0 implies n == 0.
-    if (total == 0 && n != 0)
-    {
-        return 0;
-    }
-    if (total > out_cap)
+    const RecordSize size = record_size(cols, n);
+    if (size.total > out_cap)
     {
         return 0;
     }
 
-    // Compute the header size (length varint + serial-type varints), same fixed point as record_len.
-    uint32_t st_len = 0;
-    for (uint32_t c = 0; c < n; c++)
-    {
-        uint64_t st = 0;
-        uint32_t vl = 0;
-        value_serial(&cols[c], &st, &vl);
-        st_len += (uint32_t)varint_len(st);
-    }
-    size_t hs_varlen = 1;
-    for (;;)
-    {
-        uint64_t hs = hs_varlen + st_len;
-        if (varint_len(hs) == hs_varlen)
-        {
-            break;
-        }
-        hs_varlen = varint_len(hs);
-    }
-    uint32_t header_size = (uint32_t)hs_varlen + st_len;
-
-    uint32_t pos = (uint32_t)protocore_sqlite_varint_encode(header_size, out, out_cap);
+    uint32_t pos = (uint32_t)protocore_sqlite_varint_encode(size.header, out, out_cap);
     // Serial-type varints (the header body).
     for (uint32_t c = 0; c < n; c++)
     {
@@ -876,7 +825,7 @@ uint32_t protocore_sqlite_encode_record(const SqliteValue *cols, uint32_t n, uin
 uint32_t protocore_sqlite_build_table_db(uint32_t page_size, const char *table_name, const char *create_sql,
                                          const SqliteRow *rows, uint32_t nrows, uint8_t *out, uint32_t out_cap)
 {
-    if (page_size < 512 || page_size > 65536 || !is_pow2(page_size))
+    if (!page_size_ok(page_size))
     {
         return 0;
     }
