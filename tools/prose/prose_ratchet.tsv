@@ -573,7 +573,7 @@ src/services/storage/dbm/dbm.c	9
 src/services/storage/dbm/dbm.h	21
 src/services/storage/docstore/docstore.c	1
 src/services/storage/docstore/docstore.h	6
-src/services/storage/sqlite/sqlite_format/sqlite_format.c	14
+src/services/storage/sqlite/sqlite_format/sqlite_format.c	9
 src/services/storage/wal/wal/wal.c	1
 src/services/storage/wal/wal/wal.h	15
 src/services/storage/wal/wal_fs/wal_fs.h	11
@@ -1250,7 +1250,7 @@ test/unit/src/server/signaling/test_signaling/test_signaling.c	28
 test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	23
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
-test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	9
+test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	7
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	22
 test/unit/src/services/energy/goose/test_goose/test_goose.c	14
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
@@ -1260,7 +1260,7 @@ test/unit/src/services/energy/openadr/test_openadr/test_openadr.c	16
 test/unit/src/services/energy/sunspec/test_sunspec/test_sunspec.c	16
 test/unit/src/services/fieldbus/ads/test_ads/test_ads.c	16
 test/unit/src/services/fieldbus/bacnet/test_bacnet/test_bacnet.c	24
-test/unit/src/services/fieldbus/canopen/test_canopen/test_canopen.c	19
+test/unit/src/services/fieldbus/canopen/test_canopen/test_canopen.c	18
 test/unit/src/services/fieldbus/cclink/test_cclink/test_cclink.c	27
 test/unit/src/services/fieldbus/cip/test_cip/test_cip.c	13
 test/unit/src/services/fieldbus/cotp/test_cotp/test_cotp.c	12

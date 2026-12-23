@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/tcp.h - the one table joining the halves of the
@@ -466,15 +466,16 @@ void test_check_timeouts_reaps_a_stale_slot(void)
                                                        .word = &conn_pool[0].state));
 }
 
+// RFC 9293 sec 3.8.6.2.2 MUST-39: the window opens again when the reader took half of the buffer or more.
 void test_ack_consumed_reopens_the_window(void)
 {
     const int conn = arm_slot(0);
-    uint8_t payload[16];
+    uint8_t payload[RX_BUF_SIZE / 2];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xAB), .bytes = (sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT(16, host_peer_send(conn, payload, sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - 16, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
 
-    uint8_t got[16];
+    uint8_t got[sizeof(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);
@@ -507,9 +508,10 @@ void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
     Tcp.conn->read(g_conn);
     TEST_ASSERT_EQUAL_MEMORY(payload, got, sizeof(payload));
 
+    // A read of less than half of the buffer leaves the right edge of the window where it is (RFC 9293 sec 3.8.6.2.2)
     ConnPoolV.slot = 0;
     Tcp.conn->ack_consumed(g_conn);
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
 }
 
 // A connection in LAST-ACK that still retransmits its data must not disturb a connection on the next TCB. The first

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -146,6 +146,21 @@ void host_peer_ack(int conn, uint32_t octets);
  * update, and the data that waits goes out.
  */
 void host_peer_stall(int conn, embed_bool stall);
+
+/**
+ * @brief End the stall of the peer on connection @p conn, as a peer whose window update the network lost. The stack
+ * gets no message of it, and learns the new window from the answer to its next segment.
+ */
+void host_peer_stall_ends_unseen(int conn);
+
+/** @brief Stop each answer of the peer to the data of the stack on connection @p conn, or start them again. */
+void host_peer_mute(int conn, embed_bool mute);
+
+/** @brief Advertise a window of @p window octets on connection @p conn, or the largest one for 0. */
+void host_peer_narrow(int conn, uint16_t window);
+
+/** @brief The segments with data that a stalled peer got. Each one is a probe of RFC 9293 sec 3.8.6.1. */
+unsigned host_peer_probes(void);
 
 /**
  * @brief Leave @p room octets of send storage on the connection of @p pcb. The call writes filler, and the peer holds
