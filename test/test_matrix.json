@@ -9046,6 +9046,54 @@
         "unit/src/network_drivers/tls/test_tls13_msg_psk"
       ]
     },
+    "native_tls13_msg_extensions": {
+      "desc": "The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg). The suite writes a ClientHello, a ServerHello and a HelloRetryRequest with one block each, and tests the rules of RFC 8446 sec 4.2. It also covers the lists that do not hold together, the hybrid key share, and the length of each message of the server flight.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_TLS=1",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DMAX_TLS_CONNS=2",
+        "-Itest/unit/src/crypto/x509/test_x509",
+        "-DPROTOCORE_ENABLE_X509=1",
+        "-DPROTOCORE_ENABLE_TLS_RESUMPTION=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1",
+        "-DPROTOCORE_ENABLE_PQC_KEX=1"
+      ],
+      "src": [
+        "+<network_drivers/tls/handshake/handshake.c>",
+        "+<network_drivers/tls/record/record.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<crypto/kdf/hkdf/hkdf.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/asymmetric/curve25519/curve25519.c>",
+        "+<crypto/asymmetric/ed25519/ed25519.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<server/clock/clock.c>",
+        "+<crypto/mac/ghash/ghash.c>",
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<crypto/x509/x509/x509.c>",
+        "+<crypto/x509/x509_verify/x509_verify.c>",
+        "+<src/shared/der/der.c>",
+        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
+        "+<crypto/asymmetric/rsa/rsa.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/asymmetric/bignum/bignum.c>",
+        "+<ports/portable/portable_bignum.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
+        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
+        "+<crypto/aead/aesgcm/aesgcm.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<crypto/hash/sha3/sha3.c>",
+        "+<crypto/pqc/mlkem/mlkem.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/tls/test_tls13_msg_extensions"
+      ]
+    },
     "native_tls_policy": {
       "desc": "TLS version negotiation + pinned cipher policy (server/security/tls_policy). The suite covers the server-style\nversion pick (highest supported not above the client's), the version name, cipher selection by server\npreference from the offered set, and the AEAD-suite classifier. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_TLS_POLICY=1"],

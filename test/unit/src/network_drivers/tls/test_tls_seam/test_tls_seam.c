@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/tls/tls.h, the surface with a connection index that the transport and the
@@ -34,9 +34,9 @@ static const uint8_t SERVER_ED_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x
 // A ClientHello in one record (RFC 8446 sec 4.1.2, sec 5.1). It offers TLS 1.3, TLS_AES_128_GCM_SHA256, the x25519
 // group with a key share, and the ed25519 signature scheme. The key share is the public key of the client in RFC 8448
 // sec 3.
-static const uint8_t CLIENT_HELLO_RECORD[117] = {
-    0x16, 0x03, 0x01, 0x00, 0x70,                                     // TLSPlaintext: handshake, 112 octets
-    0x01, 0x00, 0x00, 0x6c,                                           // ClientHello, 108 octets
+static const uint8_t CLIENT_HELLO_RECORD[123] = {
+    0x16, 0x03, 0x01, 0x00, 0x76,                                     // TLSPlaintext: handshake, 118 octets
+    0x01, 0x00, 0x00, 0x72,                                           // ClientHello, 114 octets
     0x03, 0x03,                                                       // legacy_version
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, // random
     0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, //
@@ -44,10 +44,11 @@ static const uint8_t CLIENT_HELLO_RECORD[117] = {
     0x00,                                                             // legacy_session_id: empty
     0x00, 0x02, 0x13, 0x01,                                           // cipher_suites: TLS_AES_128_GCM_SHA256
     0x01, 0x00,                                                       // legacy_compression_methods: null
-    0x00, 0x41,                                                       // extensions, 65 octets
+    0x00, 0x47,                                                       // extensions, 71 octets
     0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04,                         // supported_versions: TLS 1.3
     0x00, 0x0a, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1d,                   // supported_groups: x25519
     0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07,                   // signature_algorithms: ed25519
+    0x00, 0x14, 0x00, 0x02, 0x01, 0x02,                               // server_certificate_type: RawPublicKey
     0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20,       // key_share: x25519, 32 octets
     0x99, 0x38, 0x1d, 0xe5, 0x60, 0xe4, 0xbd, 0x43, 0xd2, 0x3d, 0x8e, //
     0x43, 0x5a, 0x7d, 0xba, 0xfe, 0xb3, 0xc0, 0x6e, 0x51, 0xc1, 0x3c, //

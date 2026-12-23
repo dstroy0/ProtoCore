@@ -166,6 +166,11 @@ static embed_bool ext_carries(const uint8_t *ext, size_t ext_len, uint16_t type,
     return EMBED_FALSE;
 }
 
+// The server_certificate_type list of the next hello (RFC 7250 sec 3), and its count. A count of 0 leaves the
+// extension out.
+static const uint8_t BOTH_TYPES[2] = {0x02u, 0x00u}; // RawPublicKey, X.509
+static size_t g_type_count = 2u;
+
 // Build a ClientHello per RFC 8446 sec 4.1.2: legacy_version 0x0303, Random(32),
 // legacy_session_id<0..32>, cipher_suites<2..2^16-2>, legacy_compression_methods<1..2^8-1>,
 // extensions<8..2^16-1>. The extension code points are the sec 4.2 table:
@@ -229,6 +234,17 @@ static size_t build_client_hello(uint8_t *out, embed_bool with_x25519_group, emb
         out[i++] = 0x02;
         out[i++] = 0x08;
         out[i++] = 0x07;
+    }
+    if (g_type_count != 0u)
+    {
+        out[i++] = 0x00;
+        out[i++] = 0x14;
+        out[i++] = 0x00;
+        // Explicit casts narrow a count of at most 2
+        out[i++] = (uint8_t)(g_type_count + 1u);
+        out[i++] = (uint8_t)g_type_count;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + i), .src = BOTH_TYPES, .bytes = g_type_count);
+        i += g_type_count;
     }
     if (with_share)
     {
@@ -1398,6 +1414,10 @@ static uint8_t g_edit_type; // the handshake type of the message that the edit c
 
 static size_t g_client_room = sizeof(g_cli_out); // the room that the client gets for its answer
 
+static const char *const *g_client_alpn; // the one protocol that the client offers, or NULL
+
+static embed_bool g_client_anchor; // the client has an anchor for a certificate chain
+
 // Run a handshake, and pass the flight of the server through @p edit on its way to the client. The result is the
 // result of the client on the last record that it took: -1 when it refused one.
 static int run_edited_flight(FlightEdit edit)
@@ -1408,6 +1428,13 @@ static int run_edited_flight(FlightEdit edit)
     g_cli_cfg.peer_pub = SERVER_ED_PUB;
     g_cli_cfg.hostname = "example.com";
     g_cli_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
+    if (g_client_anchor)
+    {
+        g_cli_cfg.ca_der = X509_CA_ED25519_DER;
+        g_cli_cfg.ca_len = sizeof(X509_CA_ED25519_DER);
+    }
+    g_cli_cfg.alpn = g_client_alpn;
+    g_cli_cfg.alpn_count = (g_client_alpn != NULL) ? 1u : 0u;
     g_cfg.cipher = TLS_CIPHER_AES_128_GCM_SHA256;
     TlsConnectionV.conn = &g_cli_conn;
     TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
@@ -1699,11 +1726,32 @@ static size_t hello_cut(uint8_t *msg, size_t len)
     return len;
 }
 
+// The ServerHello with no key_share. The extension has a header of 4 octets, a group, a length and 32 octets of share.
+static size_t hello_no_share(uint8_t *msg, size_t len)
+{
+    const size_t at = hello_extension(msg, len, 0x0033u) - 4u;
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = msg + at, .src = msg + at + 40u, .bytes = len - at - 40u);
+    // Explicit casts: the message is below 256 octets, and thus the low octet of each length holds it
+    msg[3] = (uint8_t)(msg[3] - 40u);
+    msg[HELLO_EXTENSIONS_AT - 1u] = (uint8_t)(msg[HELLO_EXTENSIONS_AT - 1u] - 40u);
+    return len - 40u;
+}
+
 // A HelloRetryRequest with no key_share of its own.
 static size_t hello_retry(uint8_t *msg, size_t len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + HELLO_RANDOM_AT, .src = HRR_RANDOM, .bytes = sizeof(HRR_RANDOM));
-    msg[hello_extension(msg, len, 0x0033u) - 4u] = 0xFAu;
+    return hello_no_share(msg, len);
+}
+
+static uint16_t g_type; // the type that the next edit gives to the key_share
+
+static size_t hello_other_type(uint8_t *msg, size_t len)
+{
+    const size_t at = hello_extension(msg, len, 0x0033u) - 4u;
+    // Explicit casts keep each octet of the 16-bit type
+    msg[at] = (uint8_t)(g_type >> 8);
+    msg[at + 1u] = (uint8_t)g_type;
     return len;
 }
 
@@ -1716,12 +1764,6 @@ static size_t hello_version(uint8_t *msg, size_t len)
 static size_t hello_suite(uint8_t *msg, size_t len)
 {
     msg[HELLO_SUITE_AT + 1u] = 0x02u;
-    return len;
-}
-
-static size_t hello_no_share(uint8_t *msg, size_t len)
-{
-    msg[hello_extension(msg, len, 0x0033u) - 4u] = 0xFAu;
     return len;
 }
 
@@ -1774,6 +1816,16 @@ void test_rfc8446_s4_1_3_a_bad_server_hello_is_refused(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(-1, run_edited_flight(HELLOS[k].edit), "the client took the ServerHello");
         TEST_ASSERT_EQUAL_UINT8(HELLOS[k].alert, client_alert());
         TEST_ASSERT_FALSE(g_cli_conn.hs_keys_ready);
+    }
+    // Sec 4.2: a type that the client did not offer, then two that the client knows and that a ServerHello does not
+    // have
+    static const uint16_t TYPES[3] = {0xFA33u, 0x0010u, 0x002Cu};
+    static const uint8_t ALERTS[3] = {110u, ALERT_ILLEGAL_PARAMETER, ALERT_ILLEGAL_PARAMETER};
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        g_type = TYPES[k];
+        TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(hello_other_type));
+        TEST_ASSERT_EQUAL_UINT8(ALERTS[k], client_alert());
     }
 }
 
@@ -2068,4 +2120,173 @@ void test_a_certificate_for_another_purpose_does_not_authenticate_a_server(void)
     leaf_len = x509_extension(leaf_ext, 37u, EMBED_TRUE, SERVER, sizeof(SERVER));
     ca_len += x509_extension(ca_ext + ca_len, 30u, EMBED_TRUE, LIMITS, sizeof(LIMITS));
     TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, made_chain_alert(ca_ext, ca_len, leaf_ext, leaf_len));
+}
+
+// ---------------------------------------------------------------------------
+// The order of the flight, and EncryptedExtensions
+// ---------------------------------------------------------------------------
+
+#define ALERT_UNSUPPORTED_EXTENSION 110
+
+static size_t edit_to_extensions(uint8_t *msg, size_t len)
+{
+    msg[0] = TLS_HS_ENCRYPTED_EXTENSIONS;
+    return len;
+}
+
+// RFC 8446 sec 4 has one order: EncryptedExtensions, Certificate, CertificateVerify, Finished. Each other one is an
+// unexpected_message.
+void test_rfc8446_s4_a_flight_in_another_order_is_refused(void)
+{
+    static const uint8_t DROPPED[3] = {TLS_HS_ENCRYPTED_EXTENSIONS, TLS_HS_CERTIFICATE, TLS_HS_CERTIFICATE_VERIFY};
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        g_edit_type = DROPPED[k];
+        TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_drop));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+    }
+    g_edit_type = TLS_HS_CERTIFICATE;
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_to_extensions));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNEXPECTED_MESSAGE, client_alert());
+}
+
+/** @brief One block of EncryptedExtensions, and the alert of the client. */
+typedef struct
+{
+    uint8_t len;
+    uint8_t octets[16];
+    uint8_t alert;
+    const char *what;
+} BlockCase;
+
+static const BlockCase *g_block;
+
+// Put the block of the case in the place of the one that the server sent. The length of the block is right.
+static size_t edit_block(uint8_t *msg, size_t len)
+{
+    (void)len;
+    msg[3] = (uint8_t)(2u + g_block->len);
+    msg[4] = 0u;
+    msg[5] = g_block->len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + 6u, .src = g_block->octets, .bytes = sizeof(g_block->octets));
+    return 6u + g_block->len;
+}
+
+// A block that ends one octet ahead of the message.
+static size_t edit_block_short(uint8_t *msg, size_t len)
+{
+    const size_t whole = edit_block(msg, len);
+    msg[5]--;
+    return whole;
+}
+
+// Sec 4.2: no type comes twice, and the client offered each type of the block. RFC 7301 sec 3.2: the server selects one
+// protocol of the offer. A block that is good leaves the CertificateVerify with another transcript, which is a
+// decrypt_error here.
+void test_rfc8446_s4_3_1_encrypted_extensions_hold_only_what_the_client_offers(void)
+{
+    static const char *const OFFER[1] = {"h2"};
+    static const BlockCase CASES[] = {
+        {0u, {0u}, ALERT_DECRYPT_ERROR, "no extension"},
+        {4u, {0x00, 0x00, 0x00, 0x00}, ALERT_DECRYPT_ERROR, "server_name"},
+        {5u, {0x00, 0x00, 0x00, 0x01, 0x00}, ALERT_DECODE_ERROR, "server_name with a body"},
+        {8u, {0x00, 0x0A, 0x00, 0x04, 0x00, 0x02, 0x00, 0x1D}, ALERT_DECRYPT_ERROR, "supported_groups"},
+        {9u, {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '2'}, ALERT_DECRYPT_ERROR, "ALPN of the offer"},
+        {9u, {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'}, ALERT_ILLEGAL_PARAMETER, "another ALPN"},
+        {8u, {0x00, 0x10, 0x00, 0x04, 0x00, 0x02, 0x01, 'h'}, ALERT_ILLEGAL_PARAMETER, "ALPN of another length"},
+        {11u, {0x00, 0x10, 0x00, 0x07, 0x00, 0x05, 0x02, 'h', '2', 0x01, 'h'}, ALERT_DECODE_ERROR, "two names"},
+        {7u, {0x00, 0x10, 0x00, 0x03, 0x00, 0x01, 0x00}, ALERT_DECODE_ERROR, "an empty name"},
+        {6u, {0x00, 0x10, 0x00, 0x02, 0x00, 0x00}, ALERT_DECODE_ERROR, "no name"},
+        {9u, {0x00, 0x10, 0x00, 0x05, 0x00, 0x02, 0x02, 'h', '2'}, ALERT_DECODE_ERROR, "a list of another length"},
+        {9u, {0x00, 0x14, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00}, ALERT_DECRYPT_ERROR, "RawPublicKey"},
+        {5u, {0x00, 0x14, 0x00, 0x01, 0x00}, ALERT_ILLEGAL_PARAMETER, "a certificate type with no offer"},
+        {6u, {0x00, 0x14, 0x00, 0x02, 0x02, 0x00}, ALERT_DECODE_ERROR, "two certificate types"},
+        {4u, {0x00, 0x2A, 0x00, 0x00}, ALERT_UNSUPPORTED_EXTENSION, "early_data"},
+        {4u, {0xFA, 0x33, 0x00, 0x00}, ALERT_UNSUPPORTED_EXTENSION, "a type that this end does not know"},
+        {4u, {0x00, 0x33, 0x00, 0x00}, ALERT_ILLEGAL_PARAMETER, "key_share"},
+        {8u, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, ALERT_DECODE_ERROR, "server_name twice"},
+        {3u, {0x00, 0x00, 0x00}, ALERT_DECODE_ERROR, "a cut header"},
+    };
+    g_edit_type = TLS_HS_ENCRYPTED_EXTENSIONS;
+    g_client_alpn = OFFER;
+    for (size_t k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    {
+        g_block = &CASES[k];
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, run_edited_flight(edit_block), CASES[k].what);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(CASES[k].alert, client_alert(), CASES[k].what);
+    }
+    g_block = &CASES[1];
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_block_short));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECODE_ERROR, client_alert());
+
+    // A client with no offer
+    g_client_alpn = NULL;
+    g_block = &CASES[4];
+    TEST_ASSERT_EQUAL_INT(-1, run_edited_flight(edit_block));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, client_alert());
+}
+
+// RFC 7250 sec 4.2: a server whose one credential is a raw public key has nothing for a client that did not list
+// RawPublicKey. A server with a certificate has nothing for a client that listed RawPublicKey only.
+void test_rfc7250_a_server_presents_only_a_type_that_the_client_takes(void)
+{
+    uint8_t ch[512];
+    g_type_count = 0u;
+    size_t len = build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    const int raw_unlisted = answer_hello(ch, len, sizeof(g_srv_out));
+    const uint8_t raw_alert = server_alert();
+    TlsConnConfig cli;
+    x509_configs(&cli, &g_cfg, "leaf.example.com");
+    const int chain_default = answer_hello(ch, len, sizeof(g_srv_out));
+    g_type_count = 1u;
+    len = build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    const int chain_unlisted = answer_hello(ch, len, sizeof(g_srv_out));
+    const uint8_t chain_alert = server_alert();
+    g_type_count = 2u;
+    TEST_ASSERT_EQUAL_INT(-1, raw_unlisted);
+    TEST_ASSERT_EQUAL_UINT8(43u, raw_alert); // unsupported_certificate
+    TEST_ASSERT_GREATER_THAN_INT(0, chain_default);
+    TEST_ASSERT_EQUAL_INT(-1, chain_unlisted);
+    TEST_ASSERT_EQUAL_UINT8(43u, chain_alert);
+}
+
+// RFC 7250 sec 4.1: a client with an anchor takes a certificate chain only. Thus its hello has no
+// server_certificate_type, and it refuses a server that selects RawPublicKey.
+void test_rfc7250_a_client_with_an_anchor_offers_no_raw_public_key(void)
+{
+    TlsConnConfig cli;
+    TlsConnConfig srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
+    TEST_ASSERT_FALSE(g_conn.hello->offers_rpk_server_cert);
+
+    static const BlockCase RAW = {5u, {0x00, 0x14, 0x00, 0x01, 0x02}, ALERT_UNSUPPORTED_EXTENSION, "RawPublicKey"};
+    g_cfg = srv;
+    g_client_anchor = EMBED_TRUE;
+    g_edit_type = TLS_HS_ENCRYPTED_EXTENSIONS;
+    g_block = &RAW;
+    const int result = run_edited_flight(edit_block);
+    g_client_anchor = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(-1, result);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_EXTENSION, client_alert());
+}
+
+// RFC 7301 sec 3.2: the client reads the protocol of the connection from EncryptedExtensions.
+void test_the_client_knows_the_protocol_that_the_server_selected(void)
+{
+    static const char *const CLIENT_ALPN[] = {"h2"};
+    static const char *const SERVER_ALPN[] = {"http/1.1", "h2"};
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.alpn = CLIENT_ALPN;
+    cli.alpn_count = 1;
+    srv.alpn = SERVER_ALPN;
+    srv.alpn_count = 2;
+    TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
+    TEST_ASSERT_EQUAL_PTR(CLIENT_ALPN[0], g_cli_conn.alpn);
+    // The next connection in the same place starts with no protocol
+    srv.alpn = NULL;
+    srv.alpn_count = 0;
+    TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
+    TEST_ASSERT_NULL(g_cli_conn.alpn);
 }

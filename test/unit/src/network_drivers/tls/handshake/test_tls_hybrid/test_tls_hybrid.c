@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the X25519MLKEM768 group of the TLS 1.3 stream handshake driver (network_drivers/tls/tls.h).
@@ -178,6 +178,10 @@ static size_t build_client_hello(uint8_t *out, unsigned parts)
     put16(out, &at, 4u);
     put16(out, &at, 2u);
     put16(out, &at, TLS_SIG_ED25519);
+
+    put16(out, &at, 0x0014u); // server_certificate_type (RFC 7250 sec 3): RawPublicKey
+    put16(out, &at, 2u);
+    put16(out, &at, 0x0102u);
 
     const size_t hybrid_entry = ((parts & CH_HYBRID_SHARE) != 0u) ? 4u + MLKEM768_EK_BYTES + 32u : 0u;
     const size_t classical_entry = ((parts & CH_X25519_SHARE) != 0u) ? 4u + 32u : 0u;

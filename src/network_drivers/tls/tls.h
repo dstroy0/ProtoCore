@@ -153,6 +153,7 @@ typedef struct
     embed_bool hs_keys_ready; ///< the handshake traffic keys are in use
     embed_bool ap_keys_ready; ///< the application traffic keys are in use
     embed_bool peer_verified; ///< client: the CertificateVerify of the server verified (sec 4.4.3)
+    uint8_t flight_last;      ///< client: the last handshake type of the flight of the server, 0 ahead of the first
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     embed_bool psk_offered;             ///< client: the ClientHello offers the PSK of TlsConnConfig::resume_ticket
     embed_bool psk_resumed;             ///< the handshake runs from a PSK, with no certificate (sec 2.2)
@@ -167,7 +168,7 @@ typedef struct
     uint8_t *sign_work;      ///< the wider of the Ed25519 and X25519 borrows: the signature and each key share
     uint8_t *ks_work;        ///< PROTOCORE_TLS13_KS_BORROW: the bytes the key schedule works out of
     Tls13ClientHello *hello; ///< the peer's parsed ClientHello
-    const char *alpn;        ///< the protocol selected from TlsConnConfig::alpn, or NULL when none was
+    const char *alpn;        ///< the protocol of TlsConnConfig::alpn that the server selected, or NULL for none
 } TlsConn;
 
 // The handle that drives one connection (network_drivers/tls/handshake). Declared here because

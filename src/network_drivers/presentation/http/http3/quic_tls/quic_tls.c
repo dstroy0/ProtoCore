@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,17 +20,6 @@ EMBED_BEGIN_DECLS
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
-
-// TLS alert codes we may raise (RFC 8446 sec 6).
-#define TLS_ALERT_UNEXPECTED_MESSAGE 10
-#define TLS_ALERT_HANDSHAKE_FAILURE 40
-#define TLS_ALERT_ILLEGAL_PARAMETER 47
-#define TLS_ALERT_DECODE_ERROR 50
-#define TLS_ALERT_DECRYPT_ERROR 51
-#define TLS_ALERT_PROTOCOL_VERSION 70
-#define TLS_ALERT_INTERNAL_ERROR 80
-#define TLS_ALERT_MISSING_EXTENSION 109
-#define TLS_ALERT_NO_APPLICATION_PROTOCOL 120
 
 /// Capacity of the buffer of encoded transport parameters that goes to the EncryptedExtensions build.
 #define PROTOCORE_QUIC_TLS_TP_ENC_CAP 512

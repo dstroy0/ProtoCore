@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 handshake message codec
@@ -718,13 +718,15 @@ static size_t server_hello_with(const uint8_t *random, const uint8_t *exts, size
     return 4u + body;
 }
 
+static embed_bool g_dtls; // the ServerHello is one of DTLS
+
 static embed_bool server_hello_parses(const uint8_t *msg, size_t len)
 {
     Tls13ServerHello sh;
     Tls13MsgV.parse_server_hello_args.msg = msg;
     Tls13MsgV.parse_server_hello_args.len = len;
     Tls13MsgV.parse_server_hello_args.out = &sh;
-    Tls13MsgV.parse_server_hello_args.dtls = EMBED_FALSE;
+    Tls13MsgV.parse_server_hello_args.dtls = g_dtls;
     Tls13Msg.parse_server_hello(tls13_msg_work);
     return Tls13MsgV.ok;
 }
@@ -786,7 +788,7 @@ void test_server_hello_parse_refuses_a_bad_cookie(void)
 }
 
 // RFC 9146 sec 3: the connection_id extension holds cid<0..2^8-1>, and its 1-octet length fills the extension. An
-// empty cid is legal.
+// empty cid is legal. RFC 9147 sec 9: the extension is for DTLS, and a HelloRetryRequest does not have it.
 void test_server_hello_parse_reads_the_connection_id(void)
 {
     static const uint8_t CID[] = {0x00, 0x36, 0x00, 0x03, 0x02, 0xc1, 0xd2};
@@ -794,7 +796,7 @@ void test_server_hello_parse_reads_the_connection_id(void)
     Tls13MsgV.parse_server_hello_args.msg = g_sh;
     Tls13MsgV.parse_server_hello_args.len = server_hello_with(RFC8448_SERVER_RANDOM, CID, sizeof(CID));
     Tls13MsgV.parse_server_hello_args.out = &sh;
-    Tls13MsgV.parse_server_hello_args.dtls = EMBED_FALSE;
+    Tls13MsgV.parse_server_hello_args.dtls = EMBED_TRUE;
     Tls13Msg.parse_server_hello(tls13_msg_work);
     TEST_ASSERT_TRUE(Tls13MsgV.ok);
     TEST_ASSERT_TRUE(sh.has_conn_id);
@@ -803,12 +805,17 @@ void test_server_hello_parse_reads_the_connection_id(void)
     TEST_ASSERT_EQUAL_HEX8(0xd2, sh.conn_id[1]);
 
     static const uint8_t EMPTY[] = {0x00, 0x36, 0x00, 0x01, 0x00};
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_ILLEGAL_PARAMETER, Tls13MsgV.alert);
+    g_dtls = EMBED_TRUE;
+    TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(protocore_tls13_hrr_random, EMPTY, sizeof(EMPTY))));
     TEST_ASSERT_TRUE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, EMPTY, sizeof(EMPTY))));
     static const uint8_t NO_LENGTH[] = {0x00, 0x36, 0x00, 0x00};
     TEST_ASSERT_FALSE(
         server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, NO_LENGTH, sizeof(NO_LENGTH))));
     static const uint8_t SHORT[] = {0x00, 0x36, 0x00, 0x02, 0x02, 0xc1}; // 2 claimed, 1 there
     TEST_ASSERT_FALSE(server_hello_parses(g_sh, server_hello_with(RFC8448_SERVER_RANDOM, SHORT, sizeof(SHORT))));
+    g_dtls = EMBED_FALSE;
 }
 
 // Write @p value as a 24-bit big-endian length at @p at.
