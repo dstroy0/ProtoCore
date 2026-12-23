@@ -122,6 +122,11 @@ jobs:
           python3 -m pip install --quiet --upgrade platformio
           python3 test/harness.py libs
 
+      # The registry refuses a package whose manifest is not valid. The license field takes only the identifiers of
+      # the SPDX license list, and that list has no exceptions. The headers and LICENSES/ name the exception.
+      - name: Build the PlatformIO package
+        run: pio pkg pack --output "$RUNNER_TEMP/protocore.tar.gz" .
+
       - name: src/ guards (ci.py check)
         run: python3 -m tools.ci_tooling.ci check
 
