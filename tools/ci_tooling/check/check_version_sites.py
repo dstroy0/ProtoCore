@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Every place the project version is written is registered in .bumpversion.cfg.
 
@@ -20,7 +20,8 @@ enhanced status codes, Sparkplug spec versions, RFC section numbers, and every d
 in a vendored RFC text. Counting raw substrings makes each of those a version site the day the
 project bumps onto its digits. Two conditions narrow a match to the project's own version: the
 digits stand alone and not sitting inside a longer dotted run. They carry a `v` prefix or
-follow the word `version` within three lines, which is the shape of all nine registered sites.
+follow the word `version` within three lines and 200 characters. Each registered site has that shape.
+A generated page has lines of many thousand characters, and the character bound keeps them apart.
 
 Scanning is over the working tree minus .git, .pio, node_modules, __pycache__, build output and
 vendored dependency trees, whose versions are their own. Resolved dependency locks name the
@@ -70,6 +71,8 @@ SKIP_NAMES = {"package-lock.json", "dependencies.lock", "sdkconfig", "sdkconfig.
 SKIP_PREFIXES = ("docs/learn/rfc/",)
 # Lines of context before a bare version in which the word `version` marks it as one.
 KEY_LOOKBACK = 3
+# Characters on each side of a bare version in which the word marks it as one. It bounds a file with long lines.
+KEY_REACH = 200
 # The per-file stamp (tools/ci_tooling/check/stamp_version.py), which the pre-commit hook moves
 # per file and not per release. It names a version and is not a site a bump rewrites.
 STAMP_RE = re.compile(r"ProtoCore v\d+\.\d+\.\d+ - Copyright \(C\) 2026 Douglas Quigg")
@@ -97,7 +100,9 @@ def version_hits(text, cur):
         if col > 0 and lines[li][col - 1] == "v":
             n += 1
             continue
-        if "version" in "\n".join(lines[max(0, li - KEY_LOOKBACK) : li + 1]).lower():
+        near = max(starts[max(0, li - KEY_LOOKBACK)], m.start() - KEY_REACH)
+        after = min(starts[li] + len(lines[li]), m.end() + KEY_REACH)
+        if "version" in text[near:after].lower():
             n += 1
     return n
 
