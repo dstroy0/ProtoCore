@@ -2,6 +2,18 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update test report + coverage [skip ci] ([`8227c81`](https://github.com/dstroy0/ProtoCore/commit/8227c8126049302d0c2f189ab567a785f2ed2133))
+- update CHANGELOG.md [skip ci] ([`2f65eb1`](https://github.com/dstroy0/ProtoCore/commit/2f65eb1f91af36f27268b8800a2a1c7ae3a298d1))
+
+### Changes
+
+- The SSH server reads an Ed25519 signature only at its full length, and new cases reach each path of the SSH transport. ([`b9fdbb2`](https://github.com/dstroy0/ProtoCore/commit/b9fdbb2c9db10dbd4f4208042161384313e4c063))
+- The SSH client and server drop each packet behind the one that ends the connection. ([`6c0c6a3`](https://github.com/dstroy0/ProtoCore/commit/6c0c6a3840749ddef5420ba912bb5dc8f3205d6c))
+
 ## [2.0.2] - 2026-12-23
 
 <details>
