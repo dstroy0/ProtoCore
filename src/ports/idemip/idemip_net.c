@@ -4663,6 +4663,7 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     di->input_args.rand = protocore_platform_rand_u32();
     di->input_args.desc = desc;
     di->input_args.netif = netif;
+    di->input_args.again = EMBED_FALSE; // each frame goes to Dispatch one time
     Dispatch.input(n->u.dispatch);
     net_answer(n, request);
     net6_nd_act(n, request);
