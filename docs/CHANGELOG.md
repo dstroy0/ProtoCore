@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`de9c673`](https://github.com/dstroy0/ProtoCore/commit/de9c673796f9896db0003f99486d52b9e7b7aaf7))
 - update test report + coverage [skip ci] ([`5deb718`](https://github.com/dstroy0/ProtoCore/commit/5deb718fd0df24bd2e99e140432752d484abf597))
 - update CHANGELOG.md [skip ci] ([`c92a42b`](https://github.com/dstroy0/ProtoCore/commit/c92a42baa9033e11830230b32b34408c958d3dd4))
 - update CHANGELOG.md [skip ci] ([`f80490b`](https://github.com/dstroy0/ProtoCore/commit/f80490bbd798db50d3e8dcfdfcb0cadd084cbab7))
@@ -13,6 +14,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Take idemIP 470d48d. ([`1191d3a`](https://github.com/dstroy0/ProtoCore/commit/1191d3aeda69e504be159c9ba44383c98257f40b))
+- A UDP bind that fails for IPv6 gives its IPv4 port back, and a suite covers the errors of the idemIP adapter. ([`77d5179`](https://github.com/dstroy0/ProtoCore/commit/77d5179d9bb71bd3c8957cef3b1bb2417e9196e5))
+- Take idemIP 99f0a5e, and keep its counters at 32 bits. ([`3023723`](https://github.com/dstroy0/ProtoCore/commit/302372367223a5c5851de6ae2bc26749cc7c6df4))
 - The X.509 reader includes the header of each constant that it reads. ([`171e111`](https://github.com/dstroy0/ProtoCore/commit/171e1113cec97269d530fdf1903a4a6ec2d322e5))
 - The IPv6 source address follows each rule of RFC 6724. ([`60c3085`](https://github.com/dstroy0/ProtoCore/commit/60c308546e27f858a7a9cd931a3084534f246774))
 - Take idemIP e59ba1f, and keep the list of the P flag at one prefix. ([`dfc4a38`](https://github.com/dstroy0/ProtoCore/commit/dfc4a38b6bf5171121bd0110cd3311679e916f55))
@@ -38,6 +42,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3f91157`](https://github.com/dstroy0/ProtoCore/commit/3f9115746231ecf778d807e6202d6a5bc0910ad8))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`18078a0`](https://github.com/dstroy0/ProtoCore/commit/18078a033f8154258901fab552168c0969829782))
 - update the ESP32 build footprint table [skip ci] ([`7996db2`](https://github.com/dstroy0/ProtoCore/commit/7996db27ddf6724bba0a6f580add005fa62d6d4b))
 - update the ESP32 build footprint table [skip ci] ([`09d29c6`](https://github.com/dstroy0/ProtoCore/commit/09d29c67920a89ca22163f804ebcd8faefa88e8f))
 - update the ESP32 build footprint table [skip ci] ([`9eb09c0`](https://github.com/dstroy0/ProtoCore/commit/9eb09c04c697a3ffc631d9396f6f6ae75205efdf))
