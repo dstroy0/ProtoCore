@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-23 10:32:10
-**Command:** `harness.py run` over 436 native envs
-**Result:** ✅ 7901 passed, 0 failed - 5759s
+**Generated:** 2026-12-23 14:58:12
+**Command:** `harness.py run` over 437 native envs
+**Result:** ✅ 7953 passed, 0 failed - 263s
 
 ---
 
@@ -364,17 +364,18 @@
 | test_network               | native_ssh                      |    20 |   ✅   |        - |
 | test_auth                  | native_ssh                      |    57 |   ✅   |        - |
 | test_connection            | native_ssh                      |   100 |   ✅   |        - |
-| test_keys                  | native_ssh_keys                 |    22 |   ✅   |        - |
-| test_recv                  | native_ssh_recv                 |    11 |   ✅   |        - |
+| test_keys                  | native_ssh_keys                 |    26 |   ✅   |        - |
+| test_recv                  | native_ssh_recv                 |    17 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat               |    11 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat_hw            |    11 |   ✅   |        - |
 | test_ssh_chachapoly        | native_chachapoly_kat           |     8 |   ✅   |        - |
 | test_client                | native_ssh_client               |     9 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server        |    24 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_mlkem  |    23 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_sntrup |    23 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_zlib   |    25 |   ✅   |        - |
-| test_transport_refusals    | native_ssh_transport_refusals   |    12 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server        |    26 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_mlkem  |    25 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_sntrup |    25 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_zlib   |    27 |   ✅   |        - |
+| test_transport_refusals    | native_ssh_transport_refusals   |    34 |   ✅   |        - |
+| test_random_fault          | native_ssh_random_fault         |     4 |   ✅   |        - |
 | test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
 | test_connection            | native_ssh_conn                 |   100 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa                |    14 |   ✅   |        - |
@@ -392,8 +393,8 @@
 | test_connection            | native_ssh_forward              |   100 |   ✅   |        - |
 | test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
 | test_auth                  | native_ssh_kbdint               |    70 |   ✅   |        - |
-| test_kex_hybrid            | native_ssh_pqc                  |    16 |   ✅   |        - |
-| test_kex_hybrid            | native_ssh_kex_hybrid_only      |    16 |   ✅   |        - |
+| test_kex_hybrid            | native_ssh_pqc                  |    20 |   ✅   |        - |
+| test_kex_hybrid            | native_ssh_kex_hybrid_only      |    20 |   ✅   |        - |
 | test_ssh_sftp              | native_ssh_sftp                 |    18 |   ✅   |        - |
 | test_ssh_sftp              | native_sftp_wire                |    18 |   ✅   |        - |
 | test_zlib                  | native_ssh_zlib                 |     6 |   ✅   |        - |
@@ -10459,41 +10460,45 @@
 
 ---
 
-## test_keys - native_ssh_keys - ✅ 22 passed
+## test_keys - native_ssh_keys - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                         | Status | Description                                                                                                 |
-| --: | :----------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------- |
-|   1 | `test_x25519_shared_secret_is_the_rfc_7748_k`                |   ✅   |                                                                                                             |
-|   2 | `test_x25519_refuses_a_low_order_point_and_a_wrong_length`   |   ✅   |                                                                                                             |
-|   3 | `test_p256_shared_secret_is_the_rfc_5903_girx`               |   ✅   |                                                                                                             |
-|   4 | `test_p256_refuses_a_point_off_the_curve_and_a_wrong_length` |   ✅   |                                                                                                             |
-|   5 | `test_group14_shared_secret_and_its_range`                   |   ✅   |                                                                                                             |
-|   6 | `test_shared_secret_refuses_null_and_an_unknown_method`      |   ✅   |                                                                                                             |
-|   7 | `test_each_rfc_blob_is_valid`                                |   ✅   |                                                                                                             |
-|   8 | `test_each_broken_blob_is_not_valid`                         |   ✅   |                                                                                                             |
-|   9 | `test_each_algorithm_name_takes_its_own_blob`                |   ✅   |                                                                                                             |
-|  10 | `test_each_rfc_signature_verifies`                           |   ✅   |                                                                                                             |
-|  11 | `test_each_changed_signature_fails`                          |   ✅   |                                                                                                             |
-|  12 | `test_each_host_key_signature_verifies`                      |   ✅   |                                                                                                             |
-|  13 | `test_each_wrong_host_key_signature_fails`                   |   ✅   | A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks. |
-|  14 | `test_a_full_pool_fails_each_check_closed`                   |   ✅   |                                                                                                             |
-|  15 | `test_s9_a_re_key_is_due_at_the_volume_or_the_time_bound`    |   ✅   |                                                                                                             |
-|  16 | `test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral`       |   ✅   |                                                                                                             |
-|  17 | `test_s9_a_re_key_that_cannot_build_its_kexinit_fails`       |   ✅   |                                                                                                             |
-|  18 | `test_s9_the_poll_starts_a_re_key_only_when_it_is_due`       |   ✅   |                                                                                                             |
-|  19 | `test_s7_1_a_kexinit_negotiates_each_algorithm`              |   ✅   |                                                                                                             |
-|  20 | `test_s7_1_a_kexinit_cut_inside_a_field_fails`               |   ✅   |                                                                                                             |
-|  21 | `test_s7_1_a_list_with_no_common_name_fails`                 |   ✅   |                                                                                                             |
-|  22 | `test_s7_1_a_kexinit_out_of_place_or_too_long_fails`         |   ✅   |                                                                                                             |
+|   # | Test                                                           | Status | Description                                                                                                 |
+| --: | :------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------- |
+|   1 | `test_x25519_shared_secret_is_the_rfc_7748_k`                  |   ✅   |                                                                                                             |
+|   2 | `test_x25519_refuses_a_low_order_point_and_a_wrong_length`     |   ✅   |                                                                                                             |
+|   3 | `test_p256_shared_secret_is_the_rfc_5903_girx`                 |   ✅   |                                                                                                             |
+|   4 | `test_p256_refuses_a_point_off_the_curve_and_a_wrong_length`   |   ✅   |                                                                                                             |
+|   5 | `test_group14_shared_secret_and_its_range`                     |   ✅   |                                                                                                             |
+|   6 | `test_shared_secret_refuses_null_and_an_unknown_method`        |   ✅   |                                                                                                             |
+|   7 | `test_each_rfc_blob_is_valid`                                  |   ✅   |                                                                                                             |
+|   8 | `test_each_broken_blob_is_not_valid`                           |   ✅   |                                                                                                             |
+|   9 | `test_each_algorithm_name_takes_its_own_blob`                  |   ✅   |                                                                                                             |
+|  10 | `test_each_rfc_signature_verifies`                             |   ✅   |                                                                                                             |
+|  11 | `test_each_changed_signature_fails`                            |   ✅   |                                                                                                             |
+|  12 | `test_each_host_key_signature_verifies`                        |   ✅   |                                                                                                             |
+|  13 | `test_each_wrong_host_key_signature_fails`                     |   ✅   | A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks. |
+|  14 | `test_a_full_pool_fails_each_check_closed`                     |   ✅   |                                                                                                             |
+|  15 | `test_a_host_key_blob_with_one_wrong_field_fails`              |   ✅   |                                                                                                             |
+|  16 | `test_an_ecdsa_signature_with_a_bad_mpint_fails`               |   ✅   |                                                                                                             |
+|  17 | `test_a_host_key_signature_with_no_name_fails`                 |   ✅   |                                                                                                             |
+|  18 | `test_a_pool_with_room_for_some_cells_fails_each_check_closed` |   ✅   |                                                                                                             |
+|  19 | `test_s9_a_re_key_is_due_at_the_volume_or_the_time_bound`      |   ✅   |                                                                                                             |
+|  20 | `test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral`         |   ✅   |                                                                                                             |
+|  21 | `test_s9_a_re_key_that_cannot_build_its_kexinit_fails`         |   ✅   |                                                                                                             |
+|  22 | `test_s9_the_poll_starts_a_re_key_only_when_it_is_due`         |   ✅   |                                                                                                             |
+|  23 | `test_s7_1_a_kexinit_negotiates_each_algorithm`                |   ✅   |                                                                                                             |
+|  24 | `test_s7_1_a_kexinit_cut_inside_a_field_fails`                 |   ✅   |                                                                                                             |
+|  25 | `test_s7_1_a_list_with_no_common_name_fails`                   |   ✅   |                                                                                                             |
+|  26 | `test_s7_1_a_kexinit_out_of_place_or_too_long_fails`           |   ✅   |                                                                                                             |
 
 </details>
 
 ---
 
-## test_recv - native_ssh_recv - ✅ 11 passed
+## test_recv - native_ssh_recv - ✅ 17 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10511,6 +10516,12 @@
 |   9 | `test_s6_a_bad_length_ends_the_connection_at_once`                   |   ✅   | Explicit cast narrows the length of one frame, which SSH_WIRE_CAP bounds                         |
 |  10 | `test_s6_a_bad_frame_under_a_good_tag_ends_the_connection`           |   ✅   | Explicit cast keeps the packet_length of seal(), which is 28 or 32                               |
 |  11 | `test_s6_4_each_mode_ends_at_the_close_limit`                        |   ✅   |                                                                                                  |
+|  12 | `test_s6_each_payload_length_arrives_in_both_directions`             |   ✅   |                                                                                                  |
+|  13 | `test_s6_a_packet_can_arrive_one_octet_at_a_time`                    |   ✅   |                                                                                                  |
+|  14 | `test_s6_a_packet_that_does_not_fit_is_not_sent`                     |   ✅   |                                                                                                  |
+|  15 | `test_s6_a_length_off_the_cipher_block_ends_the_connection`          |   ✅   |                                                                                                  |
+|  16 | `test_a_full_pool_ends_an_aes256_gcm_connection`                     |   ✅   |                                                                                                  |
+|  17 | `test_a_full_region_ends_the_connection`                             |   ✅   |                                                                                                  |
 
 </details>
 
@@ -10603,7 +10614,7 @@
 
 ---
 
-## test_client_server - native_ssh_client_server - ✅ 24 passed
+## test_client_server - native_ssh_client_server - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10614,32 +10625,34 @@
 |   2 | `test_the_tunnel_opens_with_group14`                    |   ✅   |             |
 |   3 | `test_another_host_key_stops_the_client`                |   ✅   |             |
 |   4 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
-|   5 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
-|   6 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
-|   7 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
-|   8 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
-|   9 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
-|  10 | `test_a_banner_changes_nothing`                         |   ✅   |             |
-|  11 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
-|  12 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
-|  13 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
-|  14 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
-|  15 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
-|  16 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
-|  17 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
-|  18 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
-|  19 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
-|  20 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  21 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  22 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  23 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  24 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|   5 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
+|   6 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
+|   7 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   8 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   9 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|  10 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|  11 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  12 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  13 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  14 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  15 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  16 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  17 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  18 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  19 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  20 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  21 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  22 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  23 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  24 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  25 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  26 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
 
 </details>
 
 ---
 
-## test_client_server - native_ssh_client_server_mlkem - ✅ 23 passed
+## test_client_server - native_ssh_client_server_mlkem - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10649,32 +10662,34 @@
 |   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
 |   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
 |   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
-|   4 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
-|   5 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
-|   6 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
-|   7 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
-|   8 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
-|   9 | `test_a_banner_changes_nothing`                         |   ✅   |             |
-|  10 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
-|  11 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
-|  12 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
-|  13 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
-|  14 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
-|  15 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
-|  16 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
-|  17 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
-|  18 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
-|  19 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  20 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  21 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  22 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  23 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|   4 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
+|   5 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
+|   6 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   7 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   8 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   9 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|  10 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  11 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  12 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  13 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  14 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  15 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  16 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  17 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  18 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  19 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  20 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  22 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  23 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  24 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  25 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
 
 </details>
 
 ---
 
-## test_client_server - native_ssh_client_server_sntrup - ✅ 23 passed
+## test_client_server - native_ssh_client_server_sntrup - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10684,32 +10699,34 @@
 |   1 | `test_the_client_opens_a_tunnel_to_the_server`          |   ✅   |             |
 |   2 | `test_another_host_key_stops_the_client`                |   ✅   |             |
 |   3 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
-|   4 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
-|   5 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
-|   6 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
-|   7 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
-|   8 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
-|   9 | `test_a_banner_changes_nothing`                         |   ✅   |             |
-|  10 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
-|  11 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
-|  12 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
-|  13 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
-|  14 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
-|  15 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
-|  16 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
-|  17 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
-|  18 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
-|  19 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  20 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  21 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  22 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  23 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|   4 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
+|   5 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
+|   6 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   7 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   8 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|   9 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|  10 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  11 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  12 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  13 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  14 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  15 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  16 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  17 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  18 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  19 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  20 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  22 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  23 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  24 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  25 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
 
 </details>
 
 ---
 
-## test_client_server - native_ssh_client_server_zlib - ✅ 25 passed
+## test_client_server - native_ssh_client_server_zlib - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10720,51 +10737,91 @@
 |   2 | `test_the_tunnel_opens_with_group14`                    |   ✅   |             |
 |   3 | `test_another_host_key_stops_the_client`                |   ✅   |             |
 |   4 | `test_a_refused_login_stops_the_client`                 |   ✅   |             |
-|   5 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
-|   6 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
-|   7 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
-|   8 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
-|   9 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
-|  10 | `test_a_banner_changes_nothing`                         |   ✅   |             |
-|  11 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
-|  12 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
-|  13 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
-|  14 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
-|  15 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
-|  16 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
-|  17 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
-|  18 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
-|  19 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
-|  20 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
-|  21 | `test_the_server_changes_the_keys`                      |   ✅   |             |
-|  22 | `test_the_client_changes_the_keys`                      |   ✅   |             |
-|  23 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
-|  24 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
-|  25 | `test_the_tunnel_opens_with_plain_zlib`                 |   ✅   |             |
+|   5 | `test_a_message_behind_a_disconnect_is_not_handled`     |   ✅   |             |
+|   6 | `test_one_read_gives_no_login_past_the_limit`           |   ✅   |             |
+|   7 | `test_a_changed_kexinit_stops_the_client`               |   ✅   |             |
+|   8 | `test_a_changed_encrypted_packet_closes_the_connection` |   ✅   |             |
+|   9 | `test_a_silent_server_ends_the_handshake`               |   ✅   |             |
+|  10 | `test_a_closed_connection_ends_the_handshake`           |   ✅   |             |
+|  11 | `test_a_disconnect_message_ends_the_client`             |   ✅   |             |
+|  12 | `test_a_banner_changes_nothing`                         |   ✅   |             |
+|  13 | `test_a_changed_packet_of_the_server_ends_the_client`   |   ✅   |             |
+|  14 | `test_an_old_protocol_version_ends_the_client`          |   ✅   |             |
+|  15 | `test_a_malformed_kexinit_ends_the_client`              |   ✅   |             |
+|  16 | `test_a_malformed_kexdh_reply_ends_the_client`          |   ✅   |             |
+|  17 | `test_a_user_name_past_the_request_ends_the_client`     |   ✅   |             |
+|  18 | `test_a_bind_address_past_the_request_ends_the_client`  |   ✅   |             |
+|  19 | `test_no_bind_address_binds_each_address`               |   ✅   |             |
+|  20 | `test_a_port_of_zero_dials_port_22`                     |   ✅   |             |
+|  21 | `test_no_free_connection_stops_the_start`               |   ✅   |             |
+|  22 | `test_a_forwarded_open_needs_the_port_of_the_request`   |   ✅   |             |
+|  23 | `test_the_server_changes_the_keys`                      |   ✅   |             |
+|  24 | `test_the_client_changes_the_keys`                      |   ✅   |             |
+|  25 | `test_the_server_refuses_a_malformed_kexinit`           |   ✅   |             |
+|  26 | `test_the_server_refuses_a_malformed_kexdh_init`        |   ✅   |             |
+|  27 | `test_the_tunnel_opens_with_plain_zlib`                 |   ✅   |             |
 
 </details>
 
 ---
 
-## test_transport_refusals - native_ssh_transport_refusals - ✅ 12 passed
+## test_transport_refusals - native_ssh_transport_refusals - ✅ 34 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                       | Status | Description |
-| --: | :--------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_each_entry_refuses_a_connection_past_the_pool`       |   ✅   |             |
-|   2 | `test_a_kexinit_that_ends_early_is_refused_at_each_length` |   ✅   |             |
-|   3 | `test_each_method_refuses_a_message_that_is_no_kexdh_init` |   ✅   |             |
-|   4 | `test_group14_refuses_a_bad_public_value`                  |   ✅   |             |
-|   5 | `test_curve25519_refuses_a_bad_public_value`               |   ✅   |             |
-|   6 | `test_nistp256_refuses_a_bad_public_value`                 |   ✅   |             |
-|   7 | `test_a_key_exchange_holds_back_each_other_message`        |   ✅   |             |
-|   8 | `test_a_packet_with_a_bad_frame_is_refused`                |   ✅   |             |
-|   9 | `test_a_connection_ends_before_its_sequence_number_wraps`  |   ✅   |             |
-|  10 | `test_newkeys_outside_a_key_exchange_is_refused`           |   ✅   |             |
-|  11 | `test_a_bad_service_request_is_refused`                    |   ✅   |             |
-|  12 | `test_an_ecdsa_host_key_out_of_range_is_refused`           |   ✅   |             |
+|   # | Test                                                          | Status | Description                                                                                                |
+| --: | :------------------------------------------------------------ | :----: | :--------------------------------------------------------------------------------------------------------- |
+|   1 | `test_each_entry_refuses_a_connection_past_the_pool`          |   ✅   |                                                                                                            |
+|   2 | `test_a_kexinit_that_ends_early_is_refused_at_each_length`    |   ✅   |                                                                                                            |
+|   3 | `test_each_method_refuses_a_message_that_is_no_kexdh_init`    |   ✅   |                                                                                                            |
+|   4 | `test_group14_refuses_a_bad_public_value`                     |   ✅   |                                                                                                            |
+|   5 | `test_curve25519_refuses_a_bad_public_value`                  |   ✅   |                                                                                                            |
+|   6 | `test_nistp256_refuses_a_bad_public_value`                    |   ✅   |                                                                                                            |
+|   7 | `test_a_key_exchange_holds_back_each_other_message`           |   ✅   |                                                                                                            |
+|   8 | `test_a_packet_with_a_bad_frame_is_refused`                   |   ✅   |                                                                                                            |
+|   9 | `test_a_connection_ends_before_its_sequence_number_wraps`     |   ✅   |                                                                                                            |
+|  10 | `test_newkeys_outside_a_key_exchange_is_refused`              |   ✅   |                                                                                                            |
+|  11 | `test_a_bad_service_request_is_refused`                       |   ✅   |                                                                                                            |
+|  12 | `test_a_bad_identification_string_is_refused`                 |   ✅   |                                                                                                            |
+|  13 | `test_the_version_step_takes_one_string`                      |   ✅   |                                                                                                            |
+|  14 | `test_an_output_that_is_too_small_is_refused`                 |   ✅   |                                                                                                            |
+|  15 | `test_a_client_refuses_a_list_with_no_common_name`            |   ✅   | The two MAC lists count only for a cipher with no MAC of its own, and the client takes an AEAD cipher here |
+|  16 | `test_a_zero_mpint_hashes_as_an_empty_string`                 |   ✅   |                                                                                                            |
+|  17 | `test_a_reply_that_the_server_cannot_make_fails_the_exchange` |   ✅   |                                                                                                            |
+|  18 | `test_the_old_keys_go_after_both_newkeys`                     |   ✅   |                                                                                                            |
+|  19 | `test_the_old_keys_stay_while_one_direction_uses_them`        |   ✅   |                                                                                                            |
+|  20 | `test_a_full_wire_refuses_a_packet`                           |   ✅   |                                                                                                            |
+|  21 | `test_the_session_identifier_latches_one_time`                |   ✅   |                                                                                                            |
+|  22 | `test_a_message_with_no_output_fails`                         |   ✅   |                                                                                                            |
+|  23 | `test_a_message_out_of_its_phase_is_refused`                  |   ✅   |                                                                                                            |
+|  24 | `test_a_wrong_guess_costs_one_packet`                         |   ✅   |                                                                                                            |
+|  25 | `test_a_full_pool_fails_the_dispatch`                         |   ✅   |                                                                                                            |
+|  26 | `test_an_identification_string_that_is_too_long_is_refused`   |   ✅   |                                                                                                            |
+|  27 | `test_a_disconnect_ends_the_connection`                       |   ✅   |                                                                                                            |
+|  28 | `test_a_bad_compressed_payload_ends_the_connection`           |   ✅   | A stored block with SSH_MSG_IGNORE and an empty string, then an empty stored block (RFC 1951 sec 3.2.4)    |
+|  29 | `test_a_compressed_payload_with_no_room_is_not_sent`          |   ✅   |                                                                                                            |
+|  30 | `test_an_ecdsa_host_key_out_of_range_is_refused`              |   ✅   |                                                                                                            |
+|  31 | `test_an_exchange_can_start_again_with_mixed_ciphers`         |   ✅   |                                                                                                            |
+|  32 | `test_ext_info_goes_out_one_time`                             |   ✅   |                                                                                                            |
+|  33 | `test_half_of_an_rsa_key_fails_the_exchange`                  |   ✅   |                                                                                                            |
+|  34 | `test_a_p256_exchange_with_no_private_key_fails`              |   ✅   |                                                                                                            |
+
+</details>
+
+---
+
+## test_random_fault - native_ssh_random_fault - ✅ 4 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                             | Status | Description |
+| --: | :----------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_source_of_zeros_gives_no_p256_key`       |   ✅   |             |
+|   2 | `test_a_kexinit_with_no_key_ends_the_connection` |   ✅   |             |
+|   3 | `test_a_re_exchange_with_no_key_does_not_start`  |   ✅   |             |
+|   4 | `test_a_full_pool_starts_no_re_exchange`         |   ✅   |             |
 
 </details>
 
@@ -11584,7 +11641,7 @@
 
 ---
 
-## test_kex_hybrid - native_ssh_pqc - ✅ 16 passed
+## test_kex_hybrid - native_ssh_pqc - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11607,12 +11664,16 @@
 |  14 | `test_the_server_answers_an_sntrup761x25519_init`          |   ✅   |             |
 |  15 | `test_the_server_refuses_a_bad_sntrup761x25519_init`       |   ✅   |             |
 |  16 | `test_a_cut_kexinit_fails_at_each_length`                  |   ✅   |             |
+|  17 | `test_the_client_refuses_a_bad_mlkem768x25519_reply`       |   ✅   |             |
+|  18 | `test_the_client_refuses_a_bad_sntrup761x25519_reply`      |   ✅   |             |
+|  19 | `test_the_server_answers_a_p256_init_in_a_hybrid_build`    |   ✅   | byte(31) \\ | \\  | string(K_S) \\ | \\  | string(Q_S) |
+|  20 | `test_a_hybrid_build_keeps_the_classical_methods`          |   ✅   |             |
 
 </details>
 
 ---
 
-## test_kex_hybrid - native_ssh_kex_hybrid_only - ✅ 16 passed
+## test_kex_hybrid - native_ssh_kex_hybrid_only - ✅ 20 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11635,6 +11696,10 @@
 |  14 | `test_the_server_answers_an_sntrup761x25519_init`          |   ✅   |             |
 |  15 | `test_the_server_refuses_a_bad_sntrup761x25519_init`       |   ✅   |             |
 |  16 | `test_a_cut_kexinit_fails_at_each_length`                  |   ✅   |             |
+|  17 | `test_the_client_refuses_a_bad_mlkem768x25519_reply`       |   ✅   |             |
+|  18 | `test_the_client_refuses_a_bad_sntrup761x25519_reply`      |   ✅   |             |
+|  19 | `test_the_server_answers_a_p256_init_in_a_hybrid_build`    |   ✅   | byte(31) \\ | \\  | string(K_S) \\ | \\  | string(Q_S) |
+|  20 | `test_a_hybrid_build_keeps_the_classical_methods`          |   ✅   |             |
 
 </details>
 
