@@ -782,7 +782,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6589 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6591 test cases**, in **389** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27709,7 +27709,7 @@ A full directory of all **6589 test cases**, in **389** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (11 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -27820,6 +27820,16 @@ A full directory of all **6589 test cases**, in **389** test suite directories. 
       * `Assert equal message (second, send_off_link_to(pcb, host, src), "a destination changed its router")`
       * `Assert not equal message (0u, to_second, "the second router took no destination")`
       * `Assert not equal message (ND6_TEST_DESTINATIONS, to_second, "the first router took no destination")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_label_picks_the_source_with_the_unique_local_address_first</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_label_picks_the_source_with_the_global_address_first</b></summary>
+
   </details>
 
   <details style="margin-left: 20px;">
