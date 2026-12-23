@@ -6,10 +6,17 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f80490b`](https://github.com/dstroy0/ProtoCore/commit/f80490bbd798db50d3e8dcfdfcb0cadd084cbab7))
 - update CHANGELOG.md [skip ci] ([`c155e5f`](https://github.com/dstroy0/ProtoCore/commit/c155e5fa41c1efdf62d4cf3ace547f78259cdd89))
 
 ### Changes
 
+- The TLS handshake takes messages that share a record or span records. ([`72ec00c`](https://github.com/dstroy0/ProtoCore/commit/72ec00c35b633507696e9d5bbd71045b92e75235))
+- Take idemIP 26d213d, and drop each DHCPv6 server that a Reply no longer gives. ([`87b0e7e`](https://github.com/dstroy0/ProtoCore/commit/87b0e7e46869a33c3abd53ac6bb64fdee98ce858))
+- The TLS client refuses a server flight out of order and each extension that it did not offer. ([`e2eedf6`](https://github.com/dstroy0/ProtoCore/commit/e2eedf605dbda43f867990fa137488745b1d116c))
+- Six public macros take the project prefix. ([`7aa26e4`](https://github.com/dstroy0/ProtoCore/commit/7aa26e4a35167050d617781a5baf250ef69597fa))
+- The DER reader refuses a day past the end of its month. ([`09946a7`](https://github.com/dstroy0/ProtoCore/commit/09946a7ca63ab91c2080e1312382d87ab50d0d54))
+- The X.509 reader refuses an unknown critical extension, and the TLS client refuses a certificate for another purpose. ([`d59d0d0`](https://github.com/dstroy0/ProtoCore/commit/d59d0d0a802ad1a15d8640a0ac2578ff84fa4deb))
 - Take idemIP 539b662. ([`d273ab2`](https://github.com/dstroy0/ProtoCore/commit/d273ab2419f3c061223271ee55caf100068e1f7d))
 - The tests of the SSH client, CANopen and Sparkplug cover each input that the code refuses. ([`0b7e7a0`](https://github.com/dstroy0/ProtoCore/commit/0b7e7a0d5a7f1adc67cc8ac4b469a04bdd8d04c6))
 - The J1939 receiver takes only whole transport packets, and one check serves each decoder. ([`a0697cc`](https://github.com/dstroy0/ProtoCore/commit/a0697cca6b090f0d82eb742388979b8b25b72f2a))
@@ -22,6 +29,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`09d29c6`](https://github.com/dstroy0/ProtoCore/commit/09d29c67920a89ca22163f804ebcd8faefa88e8f))
 - update the ESP32 build footprint table [skip ci] ([`9eb09c0`](https://github.com/dstroy0/ProtoCore/commit/9eb09c04c697a3ffc631d9396f6f6ae75205efdf))
 
 ## [2.0.3] - 2026-12-23
