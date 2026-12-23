@@ -890,7 +890,6 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
         {
             return EMBED_FALSE; // malformed
         }
-        size_t total = (size_t)plen + 4;
         uint8_t type = s->acc[4];
 
         if (type == PROTOCORE_SSH_FXP_WRITE)
@@ -925,6 +924,12 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             {
                 return EMBED_TRUE; // the WRITE header has not fully arrived - wait
             }
+            // draft-ietf-secsh-filexfer-02 sec 6.4: the data is the last field, and it ends with the packet. If not,
+            // the server takes the next request as data, or takes data as a request.
+            if (r.off > plen || datalen != plen - r.off)
+            {
+                return EMBED_FALSE; // malformed
+            }
 
             int hi = handle_index(s, h, hl);
             s->wr_id = id;
@@ -937,6 +942,7 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
                 Fs.io.handle = s->handles[hi].fh;
                 Fs.io.off = off;
                 Fs.seek(protocore_filesystem_span());
+                s->wr_err = !Fs.ok; // a store that cannot reach the offset must not write at another one
             }
             s->writing = EMBED_TRUE;
 
@@ -959,10 +965,13 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             continue; // write finished within the accumulator; process the next packet
         }
 
-        if (total > sizeof(s->acc))
+        // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+        if (plen > sizeof(s->acc) - 4u)
         {
             return EMBED_FALSE; // a non-WRITE packet larger than the buffer -> drop the channel
         }
+        // Explicit cast widens the length, which the buffer bounds
+        const size_t total = (size_t)plen + 4u;
         if (s->acc_len < total)
         {
             return EMBED_TRUE; // wait for the rest
