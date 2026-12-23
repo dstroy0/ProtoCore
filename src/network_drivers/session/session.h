@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -244,6 +244,8 @@ extern SftpSession sftp_sess[MAX_SSH_CONNS];
  *                            by the sweep that this layer drives
  * @var SessionNs::tick
  *                            drive the layer for one loop iteration: sweep, drain, dispatch
+ * @var SessionNs::stop
+ *                            release what this layer holds for each connection, at the stop of the server
  * @var SessionVars::workers
  *                              the worker tasks that turn the pipeline, their deferred-callback
  *                            path, and the queue that they jump when the build has one
@@ -265,11 +267,13 @@ extern SessionVars SessionV;
 typedef struct
 {
     void (*const tick)(const uint8_t *work);
+    void (*const stop)(const uint8_t *work);
 } SessionNs;
 
 // What the table binds, defined one time in the .c, with one parameter each. All other data of an entry is an operand
 // in SessionV, or a region of the borrow at a fixed offset.
 void protocore_session_tick(const uint8_t *work);
+void protocore_session_stop(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Session.tick(work)` resolves to a named function
@@ -277,6 +281,7 @@ void protocore_session_tick(const uint8_t *work);
 // included.
 static const SessionNs Session __attribute__((unused)) = {
     .tick = protocore_session_tick,
+    .stop = protocore_session_stop,
 };
 
 /**

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -221,13 +221,13 @@ void protocore_http_conn_parse(uint8_t *work)
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_TLS
-// Abort a TLS connection (fatal handshake/read error). ConnPool.abort_slot owns the whole close. It frees the TLS
-// context (abrupt), detaches the pcb, resets the pool entry, and then sends RST. Thus this code never touches the raw
-// control block.
-static void tls_abort(uint8_t slot)
+// End a TLS connection that failed. ConnPool.close owns the whole close: it sends the fatal alert (RFC 8446 sec 6.2),
+// frees the TLS context, sends the FIN and frees the pool entry. An RST lets the stack of the peer throw the alert
+// away.
+static void tls_end(uint8_t slot)
 {
     ConnPoolV.slot = slot;
-    ConnPool.abort_slot(protocore_conn_pool_span());
+    ConnPool.close(protocore_conn_pool_span());
     HttpConnV.slot = slot;
     protocore_http_conn_reset(protocore_http_conn_span());
 }
@@ -242,7 +242,7 @@ static void tls_data(uint8_t slot)
         int h = protocore_tls_handshake(slot);
         if (h < 0)
         {
-            tls_abort(slot);
+            tls_end(slot);
             return;
         }
         if (h == 0)
@@ -271,6 +271,10 @@ static void tls_data(uint8_t slot)
     {
         H2Server.slot = slot;
         H2Server.data(protocore_h2_server_span());
+        if (protocore_tls_conn_at(slot)->state == TLS_CONN_FAILED)
+        {
+            tls_end(slot);
+        }
         return;
     }
 #endif
@@ -303,7 +307,7 @@ static void tls_data(uint8_t slot)
     }
     if (n < 0)
     {
-        tls_abort(slot);
+        tls_end(slot);
     }
 }
 #endif // PROTOCORE_ENABLE_TLS

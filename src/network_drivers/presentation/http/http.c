@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1083,7 +1083,7 @@ void protocore_http_poll_slot(uint8_t *work)
                 WsV.slot = i;
                 Ws.free(protocore_ws_span());
                 ConnPoolV.slot = i;
-                ConnPool.abort_slot(protocore_conn_pool_span()); // transport owns TLS-free + detach + reset + RST
+                ConnPool.close(protocore_conn_pool_span()); // the alert of TLS, then the FIN (RFC 6455 sec 7.1.1)
                 HttpConnV.slot = i;
                 HttpConn.reset(protocore_http_conn_span());
             }

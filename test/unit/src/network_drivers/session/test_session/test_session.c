@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/presentation/presentation.h"
@@ -556,5 +556,7 @@ void test_a_zero_stamp_still_reads_as_armed()
     stage_data_evt(0);
     SessionV.worker_id = 0;
     Session.tick(protocore_session_span());
-    TEST_ASSERT_EQUAL_UINT32(1, http_req_start_ms[0]);
+    TEST_ASSERT_NOT_EQUAL_UINT32(0u, http_req_start_ms[0]);
+    // The stamp is never later than the clock. An elapsed time from a later stamp wraps past each deadline.
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1u, 0u - http_req_start_ms[0]);
 }

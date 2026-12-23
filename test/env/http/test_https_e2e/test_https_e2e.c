@@ -1,0 +1,340 @@
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+//
+// HTTPS from the wire to the route handler (RFC 8446, RFC 9112). The server runs whole: the stack, the TLS listener,
+// the session layer, the HTTP parser and the routes. The other end is a TLS client of the same library, over a TCP
+// connection of the host peer.
+//
+// The suite covers what a browser does. It sends a request in one large record, or in several records. It sends two
+// requests on one connection, and a close_notify right behind a request. A connection that fails ends with the fatal
+// alert, then the FIN of the server. A restart leaves nothing of an old connection.
+
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "network_drivers/tls/record/record.h"
+#include "network_drivers/tls/tls.h"
+#include "network_drivers/transport/tcp/tcp.h"
+#include "protocore.h"
+#include "protocore_net_host.h"
+#include "server/clock/clock.h"
+
+#include <unity.h>
+
+// RFC 8032 sec 7.1 TEST 1: the seed and the public key of the server.
+static const uint8_t SERVER_SEED[32] = {0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a,
+                                        0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32,
+                                        0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60};
+static const uint8_t SERVER_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
+                                       0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
+                                       0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+
+#define HTTPS_PORT 443u
+#define CLIENT_ROOM 4096u
+
+static TlsConn g_client;
+static TlsConnConfig g_client_config;
+static uint8_t g_scalar[32];
+static uint8_t g_random[32];
+static uint8_t g_out[CLIENT_ROOM];
+static char g_reply[CLIENT_ROOM]; // the application data that the client opened
+static size_t g_reply_length;
+static int g_connection;
+static unsigned g_calls;
+static size_t g_body_length;
+static uint8_t g_alert[2]; // the last alert that the client opened
+
+static void hello_handler(uint8_t slot, HttpReq *request)
+{
+    g_calls++;
+    g_body_length = request->body_len;
+    send_text(slot, 200, "text/plain", "hello from https");
+}
+
+void setUp(void)
+{
+    host_peer_begin();
+    protocore_server_reset();
+    g_calls = 0u;
+    g_body_length = 0u;
+    g_reply_length = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_alert, .val = 0xFF, .bytes = sizeof(g_alert));
+    on_http("/hello", HTTP_GET, hello_handler);
+    on_http("/hello", HTTP_POST, hello_handler);
+}
+
+void tearDown(void)
+{
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+    stop();
+}
+
+// One pass of the network and of the server.
+static void pass(void)
+{
+    host_peer_pump();
+    service_once(0);
+    host_peer_pump();
+}
+
+static size_t record_length(const uint8_t *record)
+{
+    return 5u + (((size_t)record[3] << 8) | record[4]);
+}
+
+// The client opens each record that the server sent since the last capture reset.
+static void client_reads(void)
+{
+    size_t length = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&length);
+    size_t at = 0u;
+    while (at < length)
+    {
+        const size_t record = record_length(sent + at);
+        TEST_ASSERT_LESS_OR_EQUAL_size_t(length, at + record);
+        static uint8_t opened[CLIENT_ROOM];
+        TlsCiphertext info;
+        TlsRecordV.key.keys = &g_client.ap_rx;
+        TlsRecordV.sealed.rec = sent + at;
+        TlsRecordV.sealed.rec_len = record;
+        TlsRecordV.sealed.info = &info;
+        TlsRecordV.out_args.out = opened;
+        TlsRecordV.out_args.out_cap = sizeof(opened);
+        TlsRecord.unprotect(NULL);
+        TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "a record of the server did not open");
+        if (info.content_type == PROTOCORE_TLS_CT_ALERT)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_alert, .src = opened, .bytes = sizeof(g_alert));
+        }
+        else
+        {
+            TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
+            TEST_ASSERT_LESS_THAN_size_t(sizeof(g_reply) - g_reply_length, info.pt_len);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_reply + g_reply_length, .src = opened, .bytes = info.pt_len);
+            g_reply_length += info.pt_len;
+        }
+        at += record;
+    }
+    g_reply[g_reply_length] = '\0';
+    tcp_capture_reset();
+}
+
+static embed_bool reply_has(const char *text)
+{
+    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_reply, .cap = sizeof(g_reply), .other = text,
+                                   .other_cap = 64u) != NULL);
+}
+
+// The client connects and completes the handshake.
+static void client_connects(void)
+{
+    g_connection = host_peer_connect(HTTPS_PORT);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_scalar, .val = 0x33u, .bytes = sizeof(g_scalar));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_random, .val = 0x5Au, .bytes = sizeof(g_random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0u, .bytes = sizeof(g_client_config));
+    g_client_config.ephemeral_priv = g_scalar;
+    g_client_config.random = g_random;
+    g_client_config.peer_pub = SERVER_PUB;
+    g_client_config.hostname = "example.com";
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.init_args.role = TLS_ROLE_CLIENT;
+    TlsConnectionV.init_args.cfg = &g_client_config;
+    TlsConnection.init(NULL);
+    TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    TlsConnectionV.out_args.out = g_out;
+    TlsConnectionV.out_args.out_cap = sizeof(g_out);
+    TlsConnection.start(NULL);
+    const size_t hello = TlsConnectionV.n;
+    TEST_ASSERT_GREATER_THAN_size_t(0u, hello);
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(hello, host_peer_send(g_connection, g_out, hello));
+    pass();
+
+    size_t length = 0u;
+    const uint8_t *const flight = protocore_net_host_sent(&length);
+    TEST_ASSERT_GREATER_THAN_size_t(0u, length);
+    size_t finished = 0u;
+    for (size_t at = 0u; at < length;)
+    {
+        const size_t record = record_length(flight + at);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_client.rx + g_client.rx_held, .src = flight + at, .bytes = record);
+        TlsConnectionV.conn = &g_client;
+        TlsConnectionV.io.rx_len = record;
+        TlsConnectionV.out_args.out = g_out;
+        TlsConnectionV.out_args.out_cap = sizeof(g_out);
+        TlsConnection.process(NULL);
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(0, TlsConnectionV.i32);
+        finished = (size_t)TlsConnectionV.i32;
+        at += record;
+    }
+    TEST_ASSERT_GREATER_THAN_size_t(0u, finished);
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(finished, host_peer_send(g_connection, g_out, finished));
+    pass();
+    tcp_capture_reset(); // a server with tickets sends one here
+}
+
+// The server listens on the HTTPS port, and the client connects to it.
+static void https_connects(void)
+{
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_tls(HTTPS_PORT, SERVER_PUB, 32u, SERVER_SEED, 32u, NULL));
+    pass();
+    client_connects();
+}
+
+// The client sends @p octets in one record of the inner type @p type.
+static void client_sends(uint8_t type, const void *octets, size_t length)
+{
+    TlsRecordV.key.keys = &g_client.ap_tx;
+    TlsRecordV.content_type = type;
+    TlsRecordV.sealed.pt = (const uint8_t *)octets;
+    TlsRecordV.sealed.pt_len = length;
+    TlsRecordV.out_args.out = g_out;
+    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecord.protect(NULL);
+    TEST_ASSERT_GREATER_THAN_size_t(0u, TlsRecordV.n);
+    TEST_ASSERT_EQUAL_size_t(TlsRecordV.n, host_peer_send(g_connection, g_out, TlsRecordV.n));
+}
+
+static size_t text_length(const char *text)
+{
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CLIENT_ROOM);
+}
+
+// A request of the size that a browser sends: more than 500 octets of header fields, all in one record.
+static const char LARGE_REQUEST[] =
+    "GET /hello HTTP/1.1\r\n"
+    "Host: example.com\r\n"
+    "Connection: keep-alive\r\n"
+    "Upgrade-Insecure-Requests: 1\r\n"
+    "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8\r\n"
+    "Sec-Fetch-Site: none\r\n"
+    "Sec-Fetch-Mode: navigate\r\n"
+    "Sec-Fetch-Dest: document\r\n"
+    "Accept-Encoding: gzip, deflate, br, zstd\r\n"
+    "Accept-Language: en-US,en;q=0.9\r\n"
+    "Cookie: a=0123456789012345678901234567890123456789; b=0123456789012345678901234567890123456789; "
+    "c=0123456789012345678901234567890123456789; d=0123456789012345678901234567890123456789\r\n"
+    "\r\n";
+
+void test_a_request_in_one_large_record_gets_its_answer(void)
+{
+    https_connects();
+    TEST_ASSERT_GREATER_THAN_size_t(500u, sizeof(LARGE_REQUEST));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
+    TEST_ASSERT_TRUE(reply_has("hello from https"));
+
+    // The connection stays, and a second request on it gets its answer too
+    g_reply_length = 0u;
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(2u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("hello from https"));
+}
+
+// The clock of a target reads 0 at the start, and again at each wrap of its 32 bits. A connection that begins in that
+// millisecond gets its answer, and no 408 (RFC 9110 sec 15.5.9).
+void test_a_connection_at_a_clock_of_zero_gets_its_answer(void)
+{
+    set_millis(0u);
+    Clock.millis(Clock.internal);
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
+}
+
+void test_a_post_with_its_body_in_another_record_gets_its_answer(void)
+{
+    static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 300\r\n\r\n";
+    static char body[300];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .val = 'b', .bytes = sizeof(body));
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, HEAD, text_length(HEAD));
+    pass();
+    TEST_ASSERT_EQUAL_UINT(0u, g_calls);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, body, sizeof(body));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_EQUAL_size_t(sizeof(body), g_body_length);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
+}
+
+// A restart ends a connection in the middle of its request. The next client gets the same pool entry. It must find no
+// TLS keys of the old connection there, and no start time of the old request.
+void test_a_restart_leaves_nothing_of_the_old_connection(void)
+{
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, 30u);
+    pass();
+    TEST_ASSERT_EQUAL_UINT(0u, g_calls);
+    set_millis(millis() + 2u * PROTOCORE_REQUEST_TIMEOUT_MS);
+    Clock.millis(Clock.internal);
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, restart(NULL));
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+    pass();
+    client_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
+}
+
+// RFC 8446 sec 6.1: a client that sends its close_notify right behind the request still reads the answer.
+void test_a_close_notify_behind_the_request_still_draws_the_answer(void)
+{
+    static const uint8_t CLOSE_NOTIFY[2] = {1u, 0u};
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, sizeof(CLOSE_NOTIFY));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("hello from https"));
+}
+
+// RFC 8446 sec 5.2 and sec 6.2: a forged record ends the connection with a fatal bad_record_mac. The FIN of the server
+// comes behind the alert. A reset instead lets the stack of the client throw the alert away.
+void test_a_forged_record_ends_with_the_alert_and_a_fin(void)
+{
+    static const uint8_t FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
+    https_connects();
+    TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT8(2u, g_alert[0]);
+    TEST_ASSERT_EQUAL_UINT8(20u, g_alert[1]);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+    TEST_ASSERT_EQUAL_UINT(0u, g_calls);
+}
+
+// The same end for a handshake that fails, in the clear.
+void test_a_failed_handshake_ends_with_the_alert_and_a_fin(void)
+{
+    static const uint8_t EARLY[6] = {0x17, 0x03, 0x03, 0x00, 0x01, 0xAA}; // application data ahead of the hello
+    static const uint8_t FATAL[7] = {0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 10u};
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_tls(HTTPS_PORT, SERVER_PUB, 32u, SERVER_SEED, 32u, NULL));
+    pass();
+    g_connection = host_peer_connect(HTTPS_PORT);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_size_t(sizeof(EARLY), host_peer_send(g_connection, EARLY, sizeof(EARLY)));
+    pass();
+    size_t length = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&length);
+    TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+}
