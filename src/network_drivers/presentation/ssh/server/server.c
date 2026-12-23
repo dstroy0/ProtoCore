@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -79,6 +79,12 @@ uint8_t *protocore_ssh_server_span(void)
 // ssh_pkt_recv handler: dispatch one decrypted message, remember fatal results.
 static void msg_handler(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
 {
+    // One read can hold more packets after the one that ends the connection. The server drops each of them. Thus a
+    // client gets no more logins from one read than the limit of RFC 4252 sec 4 gives.
+    if (SSH_SERVER_CTX(protocore_ssh_server_span())->close[i])
+    {
+        return;
+    }
     if (ssh_transport_dispatch(i, msg_type, payload, len) < 0)
     {
         SSH_SERVER_CTX(protocore_ssh_server_span())->close[i] = EMBED_TRUE;

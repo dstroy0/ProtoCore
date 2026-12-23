@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SSH client role (ssh/client/client.c) against the SSH server role (ssh/server/server.c), in one process.
@@ -53,6 +53,7 @@ static int s_to_server;
 
 // The login that the server takes. A case clears it, and the server then refuses the key.
 static embed_bool s_login_ok;
+static unsigned s_login_checks;
 
 // The user and the bind address of the next start.
 static const char *s_user;
@@ -66,6 +67,7 @@ static size_t s_server_octets;
 
 static embed_bool login_check(const char *user, const uint8_t *blob, size_t blob_len)
 {
+    s_login_checks++;
     // RFC 8709 sec 4: the blob is string "ssh-ed25519", then string key. The key is thus the last 32 octets.
     return (embed_bool)(s_login_ok && blob_len == 51u && user[0] == 'd' &&
                         EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob + 19u, .other = s_login_pub, .bytes = 32u) == 0);
@@ -108,6 +110,7 @@ void setUp(void)
     SshAuthV.cbs.pubkey_cb = login_check;
     SshAuth.set_pubkey_cb(protocore_ssh_auth_span());
     s_login_ok = EMBED_TRUE;
+    s_login_checks = 0u;
     s_user = "device";
     s_bind_addr = "";
     s_damage_client_at = 0u;
@@ -294,6 +297,143 @@ static void test_a_refused_login_stops_the_client(void)
     start(s_pin);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].authed);
+}
+
+// RFC 4253 sec 11.1: after an SSH_MSG_DISCONNECT, an end must not accept data. The KEXDH_REPLY behind it arrives in the
+// same read, before the keys. The client must not handle it, because it holds no pin then.
+static void test_a_message_behind_a_disconnect_is_not_handled(void)
+{
+    // Each packet has 32 octets: packet_length, padding_length, the payload and the padding (sec 6)
+    static const uint8_t PACKETS[64] = {[3] = 28u,  [4] = 14u,  [5] = SSH_MSG_DISCONNECT,   [9] = 11u,
+                                        [35] = 28u, [36] = 11u, [37] = SSH_MSG_KEXDH_REPLY, [41] = 1u,
+                                        [46] = 1u,  [51] = 1u};
+    start(s_pin);
+    for (unsigned pass = 0u; pass < RELAY_PASSES && ssh_sess[CLIENT_SLOT].phase != SSH_PHASE_DH_INIT; pass++)
+    {
+        relay_pass();
+    }
+    TEST_ASSERT_EQUAL_INT(SSH_PHASE_DH_INIT, ssh_sess[CLIENT_SLOT].phase);
+    TEST_ASSERT_EQUAL_size_t(sizeof(PACKETS), host_peer_send(host_peer_conn_to(RELAY_PORT), PACKETS, sizeof(PACKETS)));
+    host_peer_pump();
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshClient.poll(protocore_ssh_client_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+    TEST_ASSERT_EQUAL_INT(SSH_PHASE_DH_INIT, ssh_sess[CLIENT_SLOT].phase);
+}
+
+// The client sends @p count login requests to the server in one write. Each one asks for a key with no signature
+// (RFC 4252 sec 7).
+static void send_logins(unsigned count)
+{
+    static const uint8_t HEAD[] = {SSH_MSG_USERAUTH_REQUEST,
+                                   0,
+                                   0,
+                                   0,
+                                   1,
+                                   'd',
+                                   0,
+                                   0,
+                                   0,
+                                   14,
+                                   's',
+                                   's',
+                                   'h',
+                                   '-',
+                                   'c',
+                                   'o',
+                                   'n',
+                                   'n',
+                                   'e',
+                                   'c',
+                                   't',
+                                   'i',
+                                   'o',
+                                   'n',
+                                   0,
+                                   0,
+                                   0,
+                                   9,
+                                   'p',
+                                   'u',
+                                   'b',
+                                   'l',
+                                   'i',
+                                   'c',
+                                   'k',
+                                   'e',
+                                   'y',
+                                   0,
+                                   0,
+                                   0,
+                                   0,
+                                   11,
+                                   's',
+                                   's',
+                                   'h',
+                                   '-',
+                                   'e',
+                                   'd',
+                                   '2',
+                                   '5',
+                                   '5',
+                                   '1',
+                                   '9',
+                                   0,
+                                   0,
+                                   0,
+                                   51,
+                                   0,
+                                   0,
+                                   0,
+                                   11,
+                                   's',
+                                   's',
+                                   'h',
+                                   '-',
+                                   'e',
+                                   'd',
+                                   '2',
+                                   '5',
+                                   '5',
+                                   '1',
+                                   '9',
+                                   0,
+                                   0,
+                                   0,
+                                   32};
+    static uint8_t s_burst[1024];
+    uint8_t request[sizeof(HEAD) + 32u];
+    size_t at = 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request, .src = HEAD, .bytes = sizeof(HEAD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request + sizeof(HEAD), .src = s_login_pub, .bytes = 32u);
+    for (unsigned k = 0u; k < count; k++)
+    {
+        size_t len = 0u;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT_SLOT, request, sizeof(request), s_burst + at, &len,
+                                              sizeof(s_burst) - at, &ssh_sess[CLIENT_SLOT].out));
+        at += len;
+    }
+    TEST_ASSERT_EQUAL_size_t(at, host_peer_send(s_to_server, s_burst, at));
+    host_peer_pump();
+    server_pass();
+}
+
+// RFC 4252 sec 4: the server ends the connection after its count of failed logins. The requests behind the last one
+// arrive in the same read, and the server must not check them.
+static void test_one_read_gives_no_login_past_the_limit(void)
+{
+    s_login_ok = EMBED_FALSE;
+    start(s_pin);
+    for (unsigned pass = 0u; pass < RELAY_PASSES && ssh_sess[SERVER_SLOT].phase != SSH_PHASE_AUTH; pass++)
+    {
+        relay_pass();
+    }
+    TEST_ASSERT_EQUAL_INT(SSH_PHASE_AUTH, ssh_sess[SERVER_SLOT].phase);
+    TEST_ASSERT_EQUAL_UINT(0u, s_login_checks);
+    send_logins(SSH_MAX_AUTH_ATTEMPTS - 1u);
+    TEST_ASSERT_EQUAL_UINT(SSH_MAX_AUTH_ATTEMPTS - 1u, s_login_checks);
+    send_logins(3u);
+    TEST_ASSERT_EQUAL_UINT(SSH_MAX_AUTH_ATTEMPTS, s_login_checks);
 }
 
 // RFC 4253 sec 8: the exchange hash covers the KEXINIT of each end. A changed cookie of the server gives the client
@@ -672,6 +812,8 @@ int main(void)
 #endif
     RUN_TEST(test_another_host_key_stops_the_client);
     RUN_TEST(test_a_refused_login_stops_the_client);
+    RUN_TEST(test_a_message_behind_a_disconnect_is_not_handled);
+    RUN_TEST(test_one_read_gives_no_login_past_the_limit);
     RUN_TEST(test_a_changed_kexinit_stops_the_client);
     RUN_TEST(test_a_changed_encrypted_packet_closes_the_connection);
     RUN_TEST(test_a_silent_server_ends_the_handshake);

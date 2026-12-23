@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -645,15 +645,11 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
 // ---------------------------------------------------------------------------
 
 // The client is one connection on one pool entry. Thus its handshake crypto works in the bytes of that entry. That is
-// the same borrow as for the wire and the packet MAC. Null when the pool cannot cover the entry.
+// the same borrow as for the wire and the packet MAC.
 static void cli_crypto_work(const uint8_t *work)
 {
     (void)work;
-    if (!ssh_pkt_slot_storage(&ssh_pkt[SSH_CLI_SLOT]))
-    {
-        SshClient.work = NULL;
-        return;
-    }
+    ssh_pkt_slot_storage(&ssh_pkt[SSH_CLI_SLOT]);
     SshClient.work = ssh_pkt[SSH_CLI_SLOT].crypto_work;
 }
 
@@ -856,6 +852,12 @@ static embed_bool send_userauth_publickey(void)
 static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, size_t len)
 {
     (void)slot;
+    // One read can hold more packets after the one that ended the connection. RFC 4253 sec 11.1: an end must not accept
+    // data after a DISCONNECT. The failure wiped the pin and the keys. Thus the client drops each later packet.
+    if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state == PROTOCORE_SSH_CLIENT_FAILED)
+    {
+        return;
+    }
     // RFC 4253 sec 11: legal in every phase. DISCONNECT terminates immediately (11.1). The client consumes IGNORE
     // (11.2), DEBUG (11.3) and UNIMPLEMENTED (11.4), and never answers them.
     if (type == SSH_MSG_DISCONNECT)
