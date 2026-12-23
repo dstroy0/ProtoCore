@@ -6,13 +6,22 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`dde07a8`](https://github.com/dstroy0/ProtoCore/commit/dde07a8dd80c4345f428d28b15aaf8b657486438))
+- update CHANGELOG.md [skip ci] ([`1fef24a`](https://github.com/dstroy0/ProtoCore/commit/1fef24afefe4b540a3cae5c412373ac98b3de7aa))
 - update test report + coverage [skip ci] ([`8227c81`](https://github.com/dstroy0/ProtoCore/commit/8227c8126049302d0c2f189ab567a785f2ed2133))
 - update CHANGELOG.md [skip ci] ([`2f65eb1`](https://github.com/dstroy0/ProtoCore/commit/2f65eb1f91af36f27268b8800a2a1c7ae3a298d1))
 
 ### Changes
 
+- Take idemIP 5240cce. ([`e8bf0b4`](https://github.com/dstroy0/ProtoCore/commit/e8bf0b47f5eebbba7a6cdcf4bf25e969eb20e6b0))
+- Take idemIP 051e4ff. ([`48feaf8`](https://github.com/dstroy0/ProtoCore/commit/48feaf8797ac9557f5d608c240d27f092b59614f))
+- The SSH client refuses a session, a direct connection and a remote forward from a server, and a TCP channel takes no session request. ([`7aaead6`](https://github.com/dstroy0/ProtoCore/commit/7aaead692a5967fe293dc8a96ee0769272c94813))
 - The SSH server reads an Ed25519 signature only at its full length, and new cases reach each path of the SSH transport. ([`b9fdbb2`](https://github.com/dstroy0/ProtoCore/commit/b9fdbb2c9db10dbd4f4208042161384313e4c063))
 - The SSH client and server drop each packet behind the one that ends the connection. ([`6c0c6a3`](https://github.com/dstroy0/ProtoCore/commit/6c0c6a3840749ddef5420ba912bb5dc8f3205d6c))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`a3c0382`](https://github.com/dstroy0/ProtoCore/commit/a3c03825b2cad0777e6562590323bbcf32dca9b9))
 
 ## [2.0.2] - 2026-12-23
 
