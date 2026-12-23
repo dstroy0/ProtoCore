@@ -773,7 +773,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6326 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6327 test cases**, in **378** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27040,7 +27040,7 @@ A full directory of all **6326 test cases**, in **378** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (9 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (10 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -27126,6 +27126,18 @@ A full directory of all **6326 test cases**, in **378** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(other, &second, ND6_TEST_PORT))`
       * `Assert true message (send_off_link(other, src), "the second prefix did not go to the second router")`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_equal_routers_divide_the_destinations</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, ND6_TEST_PORT))`
+      * `Assert equal message (second, send_off_link_to(pcb, host, src), "a destination changed its router")`
+      * `Assert not equal message (0u, to_second, "the second router took no destination")`
+      * `Assert not equal message (ND6_TEST_DESTINATIONS, to_second, "the first router took no destination")`
   </details>
 
   <details style="margin-left: 20px;">
