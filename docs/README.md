@@ -2999,6 +2999,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_HTTP_CLOCK_BORROW` | `32u` | The rendered `Date` header value, kept between the render and the read of the caller. |
 | `PROTOCORE_HTTP_PARSER_BORROW` | `32u` | The HTTP request parser's streaming-body hooks: the three callbacks an application installs to take a body as it arrives. |
 | `PROTOCORE_HTTP_ROUTE_BORROW` | `PROTOCORE_WORK_ROUTE_TABLE` | The route table's borrow: every entry plus the count. |
+| `PROTOCORE_HTTP_RX_CHUNK` | `256` | Bytes that the HTTP step copies out of a receive ring at a time, for the parser. |
 | `PROTOCORE_IKE_BORROW` | `PROTOCORE_CRYPTO_BORROW_MAX` | One IKE SA's crypto: the cookie hash, the prf+ chain, the AUTH MAC and the ECDSA / RSA signature, which run in sequence. |
 | `PROTOCORE_INA219_CURRENT_LSB_UA` | `100` | Default INA219 current LSB in microamps per bit (calibration input). |
 | `PROTOCORE_INA219_I2C_ADDR` | `0x40` | I2C address of the INA219 (0x40 default; the A0/A1 pins select 0x40..0x4F). |

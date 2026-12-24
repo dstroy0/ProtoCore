@@ -36,14 +36,9 @@ uint32_t protocore_ap_ip = 0;
 
 /**
  * @brief The pool's compile-time storage.
- *
- * The zeroed template that init uses to reset a connection. It is here, and not a compound literal, because a compound
- * literal puts a whole connection, with its ring, on the stack of the caller. That overflows the stack of the loop task
- * when RX_BUF_SIZE is large.
  */
 struct ConnPoolStorage
 {
-    TcpConn blank;
 #if PROTOCORE_ENABLE_OBSERVABILITY
     embed_atomic_u32 ctr[9]; ///< one per protocore_conn_reason, indexed by the reason itself
 #endif
@@ -643,13 +638,13 @@ void protocore_conn_pool_init(uint8_t *work)
     CONN_POOL_CTX(work)->conn_timeout_ms = ConnPoolV.life.conn_timeout_ms;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &protocore_conn_slots, .buf = s_conn_slots_bytes,
                      .capacity = sizeof(s_conn_slots_bytes), .segment_count = 1u);
-    // The template is in storage, and the copy runs before a listener accepts. Thus the non-atomic struct assignment
-    // over the atomic members races nothing.
+    // This runs before a listener accepts. Thus the non-atomic write over the atomic members races nothing. It zeroes
+    // each entry in place, because a compound literal puts a whole connection, with its ring, on the stack.
     for (int i = 0; i < MAX_CONNS; i++)
     {
         // The serial goes on. A body or a fetch of a connection before the stop can still hold the last one.
         const uint32_t serial = conn_pool[i].serial;
-        conn_pool[i] = CONN_POOL_CTX(work)->blank;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &conn_pool[i], .val = 0, .bytes = sizeof(conn_pool[i]));
         conn_pool[i].serial = serial;
         conn_pool[i].id = (uint8_t)i;
         protocore_conn_set_state((uint8_t)i, CONN_FREE);

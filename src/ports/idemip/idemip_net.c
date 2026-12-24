@@ -2249,7 +2249,6 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
             to->timer_args.flight = (to->vars.snd_nxt - to->vars.snd_una) + acked;
             // RFC 6298 sec 2: the ACK that covers the timed segment ends the sample. RFC 9406 sec 4.2 reads the sample
             // of this ACK in slow start, and 0 is no sample.
-            NetSend *const s = &n->send[tcb];
             const embed_bool sampled = (embed_bool)(s->rtt_timing && (int32_t)(to->vars.snd_una - to->ctl.rtseq) >= 0);
             to->timer_args.sample_ms = sampled ? n->now_ms - s->rtt_start_ms : 0u;
             // RFC 5681 sec 3.2 step 6: an ACK of new data ends fast recovery. RFC 5681 sec 3.1: the window then
@@ -2365,7 +2364,7 @@ static embed_bool net_tcb_reclaim(struct IdemipNetStorage *n)
 // ACK before it. A lone segment of the peer gets its ACK here. Without it, the peer sends the segment again.
 static void net_tcp_delack(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
 {
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
+    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
     net_out_load(n);
     TcpOut.delack_expire(n->u.tcp_out);
     const TcpOutReply reply = to->reply;

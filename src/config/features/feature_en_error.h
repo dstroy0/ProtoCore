@@ -424,14 +424,11 @@
 #define PROTOCORE_TCP_LOWER_BORROW ((size_t)CONN_POOL_SLOTS * 96u + 64u)
 #endif
 
-// The own state of the connection pool. It has the zeroed template that init uses to reset a connection, one whole
-// TcpConn with its receive ring. It also has the nine close-reason counters, the idle deadline, and the installed
-// observer. No key material, because the connection payloads are in conn_pool, and not here. Thus the plaintext end.
-//
-// Proved against sizeof(struct ConnPoolStorage) by a static_assert in tcp/protocol/protocol.c. The receive ring of the
-// template is one ring of MMgr, counted at its own size.
+// The own state of the connection pool: the nine close-reason counters, the idle deadline, and the installed observer.
+// No key material, because the connection payloads are in conn_pool, and not here. Thus the plaintext end. Proved
+// against sizeof(struct ConnPoolStorage) by a static_assert in tcp/protocol/protocol.c.
 #ifndef PROTOCORE_CONN_POOL_BORROW
-#define PROTOCORE_CONN_POOL_BORROW ((size_t)RX_BUF_SIZE + PROTOCORE_RING_STORAGE_BYTES + 256u)
+#define PROTOCORE_CONN_POOL_BORROW 64u
 #endif
 
 // The accept-time state of the accept side: the global fixed-window throttle, the per-source-address bucket table, and

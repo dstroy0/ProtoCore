@@ -4971,6 +4971,18 @@
       "base": "env:native_stack_l46",
       "tests": ["unit/src/network_drivers/presentation/test_presentation"]
     },
+    
+    "native_presentation_ws": {
+      "desc": "test_presentation with WebSocket and SSE in the build. The HTTP parser takes no byte of a connection that upgraded.",
+      "base": "env:native_stack_l46",
+      "flags": [
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_SSE=1"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/test_presentation"
+      ]
+    },
     "native_primitives": {
       "desc": "Shared no-stdlib primitives (shared). The suite covers the base-10 protocore_strtol/strtoul/strtof\nnumber parsers (numparse.h), the strict RFC 3629 UTF-8 validator (utf8.h), and the parameterized\nRocksoft/Williams CRC engine (crc.h). Every preset is asserted against its published cataloge check\nvalue (the CRC of \"123456789\"), and the engine is then diffed against the hand-rolled CRC loops the\nin-tree services used to carry - X-25, CCITT-FALSE, ARC, MODBUS, DNP, CRC-32, ESP3 CRC-8 and the\nSensirion CRC-8 - across every length 0..64. Those loops are interop-proven against real peers, so\nthe 13 services now calling the engine are proven byte-identical to the code they retired rather\nthan merely plausible; the transcriptions here are what still pins that behaviour. Plus the streaming\nsplit, the reflect flags, width masking, and single-bit-flip detection. Header-only; pure host tests.",
       "flags": [],
