@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`d48c0dc`](https://github.com/dstroy0/ProtoCore/commit/d48c0dc259686c06437e74c3c9f3ef651af1e0f4))
 - update test report + coverage [skip ci] ([`0a8cee0`](https://github.com/dstroy0/ProtoCore/commit/0a8cee0aa4adce28534adee2110aa6ca3694b42f))
 - update CHANGELOG.md [skip ci] ([`8521aa0`](https://github.com/dstroy0/ProtoCore/commit/8521aa08c1057ee1d5943783c0fcb97b388429cb))
 - update CHANGELOG.md [skip ci] ([`a406538`](https://github.com/dstroy0/ProtoCore/commit/a40653884b7e223b39e2a6419fc0b7e11625f1b1))
@@ -48,6 +49,23 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The list of faults has the faults of this work, and the test page has their cases. ([`5f0ab29`](https://github.com/dstroy0/ProtoCore/commit/5f0ab29eb23f0a4bd13531d34dec59f20e39f110))
+- The JWT and OIDC modules read each claim from the outer object of the payload. ([`14adaa7`](https://github.com/dstroy0/ProtoCore/commit/14adaa7796179662127adce8e8a11afd41014ba3))
+- The JSON reader gives a number with a fraction, and it tells when an object does not have a member. ([`9a13b74`](https://github.com/dstroy0/ProtoCore/commit/9a13b74dee750191c3206d00d9bde61df9b0c6a5))
+- The Haas codec refuses a frame that is not complete and a number that does not fit in 32 bits. ([`40dd71c`](https://github.com/dstroy0/ProtoCore/commit/40dd71c2300251fcb59e3f3b9ec6ee7ad21a3fcb))
+- The tests of the UBX codec cover each branch of the codec. ([`4ec45ac`](https://github.com/dstroy0/ProtoCore/commit/4ec45ac8ed36a81b52754c32f6df60788ee97a56))
+- The protobuf codec refuses a field number out of its range. ([`28fd855`](https://github.com/dstroy0/ProtoCore/commit/28fd855c56901e1f7a0ca2c0d3d6195ce2cc711b))
+- The tests of the Modbus master cover each branch of its codec. ([`93cd269`](https://github.com/dstroy0/ProtoCore/commit/93cd269f5bb477f726e09cecd936664c5c5b1cd7))
+- The EtherNet/IP codec refuses a CIP message that does not fit in the length field. ([`2d08838`](https://github.com/dstroy0/ProtoCore/commit/2d088386cd25a1a2459685f9b14a7baeea643208))
+- The SCPI codec reads and writes numbers with the MMgr calls and refuses one that is too large. ([`78d9ebc`](https://github.com/dstroy0/ProtoCore/commit/78d9ebc28aab4c24916f82237df7a56f9f8a7bd3))
+- The MMS codec bounds each element by the PDU around it. ([`7fb9a97`](https://github.com/dstroy0/ProtoCore/commit/7fb9a97cc9ca7dbeae66bdfdb52487b339b80346))
+- The NATS codec refuses a field that has a delimiter and a count that is too large. ([`ab1048b`](https://github.com/dstroy0/ProtoCore/commit/ab1048b1ff1c9d7d1e790cd355889e7e4cb4bda9))
+- The IEC 60870 codec gives a normalized value its limits before the cast. ([`50b7ec8`](https://github.com/dstroy0/ProtoCore/commit/50b7ec85a42dfe1a9e1092a1df6476a5cb36d938))
+- The RESP parser refuses a number that does not fit in 64 bits. ([`81858a7`](https://github.com/dstroy0/ProtoCore/commit/81858a7f4e9d32d44d8a162e5e5eb85f09ae56a7))
+- The ADS codec refuses a length of data that does not fit in a frame. ([`79ebda2`](https://github.com/dstroy0/ProtoCore/commit/79ebda2bc737281af84b14fcfc9d2337d0d97966))
+- The tests of the HMMD codec cover each branch of its stream. ([`3df003e`](https://github.com/dstroy0/ProtoCore/commit/3df003eb46a0c18091e7b731a2f0362244b30f38))
+- The 3964R station of low priority sends its own block after the block of the partner. ([`e99d985`](https://github.com/dstroy0/ProtoCore/commit/e99d985b37ac395ae5a3dfe1bb5e2fcf0af4a595))
+- The UDP server drops a datagram that is longer than its buffer. ([`dd1959f`](https://github.com/dstroy0/ProtoCore/commit/dd1959f20150d9b41c6044887abb6a322a852d98))
 - The dependency idemIP is at 2d52b6a, and it sends each acknowledgment and each reset of a TCP connection. ([`5f9ec11`](https://github.com/dstroy0/ProtoCore/commit/5f9ec11110e978322ded82ea042f72ce86e689c6))
 - The inflate decoder refuses a block that names more codes than RFC 1951 has. ([`1c9bc95`](https://github.com/dstroy0/ProtoCore/commit/1c9bc95853f61ad6fb931e8e3dc263820469f986))
 - The tests of RSA, ECDSA and ML-DSA cover each branch of the sign and verify code. ([`d7219b2`](https://github.com/dstroy0/ProtoCore/commit/d7219b2fd16475600a5143d5b99c2edddd447ef8))
@@ -156,6 +174,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3dccfa3`](https://github.com/dstroy0/ProtoCore/commit/3dccfa366255eebdac5619a7b299b75bab1d2a57))
 - update the ESP32 build footprint table [skip ci] ([`edbc098`](https://github.com/dstroy0/ProtoCore/commit/edbc098218198f66886a6e5da1c59ad85be32c3d))
 - update the ESP32 build footprint table [skip ci] ([`962fc97`](https://github.com/dstroy0/ProtoCore/commit/962fc9780c6a1de78af72d65b3c95117c4fac70f))
 - update the ESP32 build footprint table [skip ci] ([`2e444ed`](https://github.com/dstroy0/ProtoCore/commit/2e444ed9317d2598f042a90a696882993b071b0c))
