@@ -78,6 +78,13 @@
 #define IDEMIP_TCP_OOSEQ_SEGS 2u
 #endif
 
+// The port reads no deadline of a delayed acknowledgment. RFC 9293 sec 3.8.6.3 MUST-40 holds the delay below 0.5
+// seconds. Thus each data segment gets its acknowledgment in the pass that takes it, and one acknowledgment covers a
+// batch.
+#ifndef IDEMIP_TCP_DELACK_MS
+#define IDEMIP_TCP_DELACK_MS 0u
+#endif
+
 // A UDP block of ProtoCore takes both IP versions. Each block thus holds one entry of idemIP for each version, and 8
 // blocks take 16 entries.
 #ifndef IDEMIP_UDP_PCBS

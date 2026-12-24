@@ -793,7 +793,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7074 test cases**, in **397** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7077 test cases**, in **397** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -29301,7 +29301,7 @@ A full directory of all **7074 test cases**, in **397** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_ip4 (11 tests)</b></summary>
+<summary><b>test_idemip_net_ip4 (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_datagram_with_no_address_is_refused</b></summary>
@@ -29410,10 +29410,26 @@ A full directory of all **7074 test cases**, in **397** test suite directories. 
       * `Assert equal uint (sent + 1u, host_peer_icmp4().count)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_segment_with_no_data_has_the_marks_of_its_connection</b> &mdash; <i>A TTL of 0 names no value.</i></summary>
+
+    * **Objective**: A TTL of 0 names no value.
+    * **Assertions**:
+      * `Assert not null (pcb)`
+      * `Assert equal uint (1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));`
+      * `TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);`
+      * `TEST_ASSERT_EQUAL_UINT8(33u, marks.ttl);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x28u, marks.tos);`
+      * `TEST_ASSERT_EQUAL_UINT8(IDEMIP_IP_DEFAULT_TTL, marks.ttl);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x48u, marks.tos);`
+      * `TEST_ASSERT_EQUAL_UINT8(9u, marks.ttl);`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (15 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -29563,6 +29579,18 @@ A full directory of all **7074 test cases**, in **397** test suite directories. 
       * `Assert equal uint (0u, tcp_captured_len())`
       * `Assert equal uint (ND6_PATH_WRITE, tcp_captured_len())`
       * `Assert equal uint (ND6_PATH_WRITE, host_peer_tcp_text_max())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_acknowledgment_has_the_traffic_class_of_its_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert not null (pcb)`
+      * `Assert equal uint (1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));`
+      * `TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);`
+      * `TEST_ASSERT_EQUAL_UINT8(64u, marks.ttl);`
   </details>
 
 </details>
@@ -32442,7 +32470,7 @@ A full directory of all **7074 test cases**, in **397** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_inflate (20 tests)</b></summary>
+<summary><b>test_inflate (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc1951_hand_built_blocks</b> &mdash; <i>"AB": 'B' is 66.</i></summary>
@@ -32516,6 +32544,11 @@ A full directory of all **7074 test cases**, in **397** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_too_many_codes_are_refused</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_empty_code_length_code_is_refused</b></summary>
 
   </details>
 

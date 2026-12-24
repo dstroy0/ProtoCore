@@ -237,3 +237,34 @@ void test_the_rate_of_port_unreachable_has_a_limit(void)
     host_peer_udp_send(9u, IP4_CLOSED_PORT, "x", 1u);
     TEST_ASSERT_EQUAL_UINT(sent + 1u, host_peer_icmp4().count);
 }
+
+// RFC 9293 sec 3.9.1.9 MUST-48: the application names the TOS of the segments of a connection. The transport writes it
+// and the TTL into the block of the connection at any time. The acknowledgment, the window update and the reset have
+// them, as the segments with data do.
+void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
+{
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    pcb->tos = 0xB8u;
+    pcb->ttl = 33u;
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u));
+    TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));
+    HostPeerMarks marks = host_peer_control_marks();
+    TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);
+    TEST_ASSERT_EQUAL_UINT8(33u, marks.ttl);
+
+    // A TTL of 0 names no value. Thus the segment has the default of the stack.
+    pcb->tos = 0x28u;
+    pcb->ttl = 0u;
+    protocore_net_recved(pcb, 1u);
+    marks = host_peer_control_marks();
+    TEST_ASSERT_EQUAL_HEX8(0x28u, marks.tos);
+    TEST_ASSERT_EQUAL_UINT8(IDEMIP_IP_DEFAULT_TTL, marks.ttl);
+
+    pcb->tos = 0x48u;
+    pcb->ttl = 9u;
+    protocore_net_abort(pcb);
+    marks = host_peer_control_marks();
+    TEST_ASSERT_EQUAL_HEX8(0x48u, marks.tos);
+    TEST_ASSERT_EQUAL_UINT8(9u, marks.ttl);
+}

@@ -538,7 +538,7 @@ static void net_clear_all(const NetUnits *u)
 }
 
 // Binds the send path of idemIP, and then the units that send through it. Igmp and Mld6 send each message that they
-// owe.
+// owe. TcpOut sends each acknowledgment and each reset.
 static embed_bool net_bind_output(const NetUnits *u)
 {
     OutputIo *const oi = IDEMIP_OUTPUT_IO(u->output);
@@ -563,7 +563,12 @@ static embed_bool net_bind_output(const NetUnits *u)
     Mld6Io *const mi = IDEMIP_MLD6_IO(u->mld6);
     mi->bind_args.output = u->output;
     Mld6.bind(u->mld6);
-    return (embed_bool)(oi->status == IDEMIP_OK && gi->status == IDEMIP_OK && mi->status == IDEMIP_OK);
+    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(u->tcp_out);
+    to->bind_args = (TcpOutBindArgs){
+        .stats = u->stats, .netif = u->netif, .output = u->output, .tcp_pcb = u->tcp_pcb, .tcp_isn = u->tcp_isn};
+    TcpOut.bind(u->tcp_out);
+    return (embed_bool)(oi->status == IDEMIP_OK && gi->status == IDEMIP_OK && mi->status == IDEMIP_OK &&
+                        to->status == IDEMIP_OK);
 }
 
 // Binds the units that each interface shares: the receive path and the scheduler.
@@ -590,6 +595,7 @@ static embed_bool net_bind_shared(const NetUnits *u)
     di->bind_args.tcp_pcb = u->tcp_pcb;
     di->bind_args.tcp_in = u->tcp_in;
     di->bind_args.tcp_isn = u->tcp_isn;
+    di->bind_args.tcp_out = u->tcp_out;
     Dispatch.bind(u->dispatch);
     if (di->status != IDEMIP_OK)
     {
@@ -935,55 +941,35 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
     return (embed_bool)(to->status == IDEMIP_OK && net_tcp_segment(n, tos, ttl));
 }
 
-// A reply to a segment that names no TCB, with the addresses of the frame. That is the reset of RFC 9293 sec 3.10.7.1,
-// or the SYN,ACK of a SYN cookie (RFC 4987 sec 3.6). The SYN,ACK takes the window of a listener and the MSS option of
-// each SYN,ACK of this end, and no other option.
-static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame)
+// The TOS and the TTL of block @p p go into its TCB, for each segment that TcpOut.reply sends (RFC 9293 sec 3.9.1.9
+// MUST-48). The transport writes the two members of the block at any time. The TTL of a block names IPv4 alone, and a
+// zero takes CurHopLimit for IPv6. TcpPcb.opt writes each option of the TCB. Thus the others get the values of an open.
+static void net_tcb_marks(struct IdemipNetStorage *n, const protocore_pcb *p)
 {
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if (di->ip_version != 4u && di->ip_version != 6u)
+    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    if (!net_tcb_load(n, p->index))
     {
         return;
     }
-    const embed_bool v6 = (embed_bool)(di->ip_version == 6u);
-    const uint8_t *const ip = frame + di->ip_off;
-    const uint8_t *const seg = frame + di->payload_off;
-    uint8_t local[IDEMIP_TCP_PCB_ADDR_BYTES] = {0};
-    uint8_t remote[IDEMIP_TCP_PCB_ADDR_BYTES] = {0};
-    if (v6)
+    const uint8_t ttl4 = p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL;
+    const uint8_t ttl = tp->info.ip_version == 6u ? 0u : ttl4;
+    if (tp->info.tos == p->tos && tp->info.ttl == ttl)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = local, .src = idemip_ip6_dst(ip), .bytes = IDEMIP_IP6_ADDR_LEN);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = remote, .src = idemip_ip6_src(ip), .bytes = IDEMIP_IP6_ADDR_LEN);
+        return;
     }
-    else
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = local, .src = ip + 16u, .bytes = 4u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = remote, .src = ip + 12u, .bytes = 4u);
-    }
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    TcpOutBuildArgs *const b = &to->build_args;
-    *b = (TcpOutBuildArgs){0};
-    b->buf = n->message;
-    b->cap = NET_MESSAGE_BYTES;
-    b->local_ip = local;
-    b->remote_ip = remote;
-    b->local_port = idemip_tcp_dst_port(seg);
-    b->remote_port = idemip_tcp_src_port(seg);
-    b->seq = di->reply.seq;
-    b->ack = di->reply.ack;
-    b->flags = di->reply.flags;
-    b->ip_version = v6 ? 6u : 4u;
-    if ((b->flags & IDEMIP_TCP_SYN) != 0u)
-    {
-        b->wnd = PROTOCORE_NET_RCV_WND;
-        b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        b->mss = v6 ? NET_MSS6 : NET_MSS;
-    }
-    TcpOut.build(n->u.tcp_out);
-    if (to->status == IDEMIP_OK)
-    {
-        (void)net_tcp_segment(n, 0u, IDEMIP_IP_DEFAULT_TTL);
-    }
+    tp->opt_args = (TcpPcbOptArgs){
+        .index = p->index, .tos = p->tos, .ttl = ttl, .r2 = IDEMIP_TCP_MAXRTX, .r2_syn = IDEMIP_TCP_SYNMAXRTX};
+    TcpPcb.opt(n->u.tcp_pcb);
+}
+
+// Sends one segment with no data on the TCB of block @p p, with the options and the window of the connection.
+static void net_tcp_control(struct IdemipNetStorage *n, const protocore_pcb *p, uint32_t seq, uint32_t ack,
+                            uint8_t flags)
+{
+    net_tcb_marks(n, p);
+    IDEMIP_TCP_OUT_IO(n->u.tcp_out)->reply_args =
+        (TcpOutReplyArgs){.seq = seq, .ack = ack, .now_ms = n->now_ms, .pcb = p->index, .flags = flags};
+    TcpOut.reply(n->u.tcp_out);
 }
 
 // Frees control block @p p. Where @p release is EMBED_TRUE, the TCB of the block closes too.
@@ -1288,28 +1274,22 @@ static embed_bool net_tcp_fin(struct IdemipNetStorage *n, uint16_t tcb)
     return EMBED_TRUE;
 }
 
-// The reply that Dispatch asks for: the SYN,ACK of a passive OPEN, an acknowledgment or a reset.
-static void net_tcp_reply(struct IdemipNetStorage *n, const uint8_t *frame)
+// The SYN,ACK of a passive OPEN, the one reply that Dispatch leaves to its caller. The TCB of a passive OPEN has no
+// block yet, because the accept comes with the ACK of the peer. The TCB of a simultaneous open has one.
+static void net_tcp_syn_ack(struct IdemipNetStorage *n)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if ((di->tcp_act & (IDEMIP_TCP_IN_ACT_ACK | IDEMIP_TCP_IN_ACT_RST)) == 0u)
+    if ((di->tcp_act & IDEMIP_TCP_IN_ACT_ACK) == 0u || di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP ||
+        !net_tcb_load(n, di->pcb))
     {
-        return;
-    }
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP || !net_tcb_load(n, di->pcb))
-    {
-        if ((di->tcp_act & IDEMIP_TCP_IN_ACT_RST) != 0u || (di->reply.flags & IDEMIP_TCP_SYN) != 0u)
-        {
-            net_tcp_frame_reply(n, frame);
-        }
         return;
     }
     const protocore_pcb *const p = net_pcb_of(n, di->pcb);
-    const uint8_t tos = (p != NULL && p->kind != NET_PCB_FREE) ? p->tos : 0u;
-    const uint8_t ttl = (p != NULL && p->kind != NET_PCB_FREE && p->ttl != 0u) ? p->ttl : IDEMIP_IP_DEFAULT_TTL;
+    const embed_bool open = (embed_bool)(p != NULL && p->kind != NET_PCB_FREE);
     // Explicit cast keeps the eight control bits of the reply
-    (void)net_tcp_send(n, di->reply.seq, di->reply.ack, (uint8_t)di->reply.flags, NULL, 0u, tos, ttl);
-    if ((di->reply.flags & IDEMIP_TCP_SYN) != 0u && net_tcb_load(n, di->pcb))
+    (void)net_tcp_send(n, di->reply.seq, di->reply.ack, (uint8_t)di->reply.flags, NULL, 0u, open ? p->tos : 0u,
+                       (open && p->ttl != 0u) ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
+    if (net_tcb_load(n, di->pcb))
     {
         // The SYN,ACK is on the wire. RFC 6298 (5.1) starts the timer, which resends it until the ACK arrives.
         net_out_load(n);
@@ -1392,7 +1372,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     {
         return;
     }
-    net_tcp_reply(n, frame);
+    net_tcp_syn_ack(n);
     // RFC 9293 sec 3.9.2.2 SHLD-26: a hard ICMP error ends the connection that it quotes, as a reset does.
     if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP && di->tcp_icmp != IDEMIP_TCP_ICMP_ABORT)
     {
@@ -3559,21 +3539,19 @@ void protocore_net_pass(void)
         }
         Tick.service(n->u.tick);
     }
-    // The TCP_ACK step names one connection that owes the aggregate acknowledgment (RFC 9293 MUST-58). The
-    // scheduler sends each Time Exceeded itself.
+    // The scheduler sends the aggregate acknowledgment of each connection that owes one (RFC 9293 MUST-58), and each
+    // Time Exceeded.
+    for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
+    {
+        const protocore_pcb *const p = &n->pcb[tcb];
+        if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
+        {
+            net_tcb_marks(n, p);
+        }
+    }
     Tick.flush(n->u.tick);
     while (ti->status == IDEMIP_OK)
     {
-        if (ti->unit == IDEMIP_TICK_UNIT_TCP_ACK)
-        {
-            const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-            if (net_tcb_load(n, di->pcb))
-            {
-                const protocore_pcb *const p = &n->pcb[di->pcb];
-                (void)net_tcp_send(n, di->reply.seq, di->reply.ack, IDEMIP_TCP_ACK, NULL, 0u, p->tos,
-                                   p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
-            }
-        }
         Tick.flush(n->u.tick);
     }
     net6_pass(n);
@@ -4418,7 +4396,7 @@ void protocore_net_abort(protocore_pcb *p)
         // RFC 9293 sec 3.10.5 ABORT: "Send a reset segment: <SEQ=SND.NXT><CTL=RST>".
         if (net_tcb_load(n, tcb) && tp->state != IDEMIP_TCP_STATE_SYN_SENT)
         {
-            (void)net_tcp_send(n, tp->vars.snd_nxt, 0u, IDEMIP_TCP_RST, NULL, 0u, p->tos, p->ttl);
+            net_tcp_control(n, p, tp->vars.snd_nxt, 0u, IDEMIP_TCP_RST);
         }
         // The error callback of an aborted block gets ERR_ABRT, and the transport frees its entry there.
         net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
@@ -4630,7 +4608,7 @@ void protocore_net_recved(const protocore_pcb *p, uint16_t len)
     // RFC 9293 sec 3.8.6.2.2: the receiver tells the peer of a window that opened by one MSS or more, or from zero.
     if (before == 0u || (after - before) >= net_mss(n) || after == PROTOCORE_NET_RCV_WND)
     {
-        (void)net_tcp_send(n, tp->vars.snd_nxt, tp->vars.rcv_nxt, IDEMIP_TCP_ACK, NULL, 0u, p->tos, p->ttl);
+        net_tcp_control(n, p, tp->vars.snd_nxt, tp->vars.rcv_nxt, IDEMIP_TCP_ACK);
     }
 }
 
