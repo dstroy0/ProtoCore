@@ -405,7 +405,7 @@ The native test matrix has **458 environments**, one for each feature. [`harness
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
-| `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c). |
+| `native_scp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_MNT_RAM_FILES=8`, `PROTOCORE_MNT_RAM_FILE_SIZE=2048` | `unit/src/network_drivers/application/scp/test_ssh_scp` | The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. |
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6765 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6780 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63093,7 +63093,7 @@ A full directory of all **6765 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_scp (10 tests)</b></summary>
+<summary><b>test_ssh_scp (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_context</b> &mdash; <i>A borrow arrives zeroed and root 0 is a valid root.</i></summary>
@@ -63181,6 +63181,111 @@ A full directory of all **6765 test cases**, in **395** test suite directories. 
       * `Assert equal uint (10, scp_conns[0].cl_len)`
       * `Assert equal int (-1, scp_conns[0].fh)`
       * `Assert true (scp_conns[0].st == WAIT_CLINE)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_upload_takes_each_file_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (scp_conns[0].active)`
+      * `Assert equal uint (0u, g_answer.statuses)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_target_names_a_file_or_a_directory</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_of_times_draws_an_ack</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_error_of_the_source_gives_a_bad_status</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_upload_that_ends_early_has_a_bad_status</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_failure_gives_its_record_and_ends_the_channel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(acks + text_len(ROWS[row].answer), g_answer.data_len);`
+      * `Assert equal memory (ROWS[row].answer, g_answer.data + acks, text_len(ROWS[row].answer))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_store_gives_an_error_behind_the_file</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(13u, g_answer.data_len);`
+      * `Assert equal memory ("\x02write error\n", g_answer.data, 13u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_download_follows_the_window_of_the_client</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sink_ends_a_download_with_an_error_byte</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_fault_of_the_store_ends_a_download</b></summary>
+
+    * **Assertions**:
+      * `Assert equal memory ("\x02no such file\n", g_answer.data, 14u)`
+      * `Assert equal memory ("\x02read error\n", g_answer.data, 12u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_command_on_the_same_channel_starts_again</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_transfer_does_not_take_the_entry_of_the_first</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(BUSY) - 1u, g_answer.data_len);`
+      * `Assert equal memory (BUSY, g_answer.data, sizeof(BUSY) - 1u)`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, g_answer.status);`
+      * `Assert equal uint (1u, g_answer.closes)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_of_the_channel_frees_the_entry</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(second, scp_conns[0].channel);`
+      * `Assert false (scp_conns[0].active)`
+      * `Assert equal int (-1, scp_conns[0].fh)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_an_upload_waits_for_the_wire</b></summary>
+
+    * **Assertions**:
+      * `Assert true (scp_conns[0].active)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_ack_ends_the_transfer</b></summary>
+
   </details>
 
 </details>

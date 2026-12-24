@@ -1,7 +1,7 @@
 # SSHSftp - SFTP (and SCP) file server over SSH
 
 This sketch serves files from a filesystem **over the one authenticated SSH port**. The `sftp` session of a
-client reads, writes and lists files, and `scp` puts a file on the device.
+client reads, writes and lists files, and `scp` moves files to and from the device.
 
 It is the standard and safe path to push files to the device, for example NC / G-code
 programs. A shell can run on the same port at the same time.
@@ -20,8 +20,10 @@ a property of the mount. Thus two servers over the same storage cannot disagree 
   `rename` / `stat` / `realpath`. Reads and writes stream, with no heap other than the file handle of the
   fs layer, and a fixed handle table (`PROTOCORE_SFTP_MAX_HANDLES`). The server checks each path for `..`
   traversal before it touches the filesystem.
-- **SCP upload** (`scp localfile admin@<ip>:/path`): the rcp SINK direction, one file for each transfer.
-  The server does not support the download (`scp <ip>:/path localfile`). Use `sftp get`.
+- **SCP** (`scp -O`, which selects the legacy rcp protocol): an upload of one or more files
+  (`scp -O a b admin@<ip>:/dir`), and a download of a file (`scp -O admin@<ip>:/path localfile`). The server
+  does not take a directory (`-r`), and it does not keep the times of `-p`. With no `-O`, the OpenSSH `scp`
+  client of version 9 and later uses SFTP.
 
 ## What you will need
 
@@ -44,7 +46,7 @@ sftp> mkdir /gcode
 sftp> rename /fw.bin /gcode/fw.bin
 sftp> rm /gcode/fw.bin
 
-scp -P 22 part.nc admin@<board-ip>:/gcode/part.nc   # upload via scp
+scp -O -P 22 part.nc admin@<board-ip>:/gcode/       # upload via scp
 ```
 
 ## Troubleshooting
@@ -56,8 +58,8 @@ scp -P 22 part.nc admin@<board-ip>:/gcode/part.nc   # upload via scp
 - **A big `put`/`scp` writes a broken pipe, or an exit code that is not zero, at the end, but the file is
   correct.** The SSH server closes the connection with no `SSH_MSG_DISCONNECT` (a plain
   `ssh <host> exit` also shows it, with exit 0). The transfer itself is correct, byte for byte.
-- **`scp <ip>:/path local` stops, or gives "not supported".** The server does not support the download
-  over SCP. Use `sftp get`.
+- **`scp -O` gives "another transfer runs on this connection".** Each SSH connection has one SCP transfer
+  at a time. Wait for its end, or start the second `scp` on a connection of its own.
 
 ## Going further
 

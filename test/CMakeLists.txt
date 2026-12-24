@@ -9550,7 +9550,7 @@ protocore_env(native_scp
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The SCP server (application/scp/ssh_scp/ssh_scp.c).
+# The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link.
 protocore_env(native_scp_server
   SUITE unit/src/network_drivers/application/scp/test_ssh_scp
   SOURCES
@@ -9621,6 +9621,9 @@ protocore_env(native_scp_server
     "PROTOCORE_ENABLE_SSH_SCP=1"
     "PROTOCORE_ENABLE_MULTIPART=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_MNT_RAM_FILES=8"
+    "PROTOCORE_MNT_RAM_FILE_SIZE=2048"
   LIBS
     pc_idemip
   INCLUDES

@@ -180,9 +180,10 @@ typedef struct
     char dest[PROTOCORE_FILESYSTEM_PATH_MAX]; ///< the -t target (a file, or a dir if it ends with '/')
     embed_bool dest_is_dir;
     int fh;             ///< open file handle, or -1
-    uint64_t remaining; ///< data bytes still to receive
-    embed_bool err;
-    uint16_t cl_len; ///< control-line accumulator length
+    uint64_t remaining; ///< the bytes of the file that still go over the channel
+    embed_bool err;     ///< a write of the open file failed
+    embed_bool lost;    ///< the source could not send a file. Thus the exit status is 1
+    uint16_t cl_len;    ///< control-line accumulator length
     char cl[PROTOCORE_FILESYSTEM_PATH_MAX + 64];
 } ScpConn;
 

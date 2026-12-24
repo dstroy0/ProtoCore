@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SSH_SCP_H
@@ -12,9 +12,10 @@ EMBED_BEGIN_DECLS
  * @file ssh_scp.h
  * @brief SCP server - the rcp SINK and SOURCE state machines over an SSH exec channel (PROTOCORE_ENABLE_SSH_SCP).
  *
- * Drives the SCP/RCP codec (network_drivers/application/scp) over an SSH `exec "scp …"` channel. A client puts a file
- * onto the device with `scp localfile admin@device:/path` (the SINK, `scp -t`), and takes one from it with
- * `scp admin@device:/path localfile` (the SOURCE, `scp -f`).
+ * Drives the SCP/RCP codec (network_drivers/application/scp) over an SSH `exec "scp …"` channel. A client puts one or
+ * more files onto the device with `scp -O a b admin@device:/dir` (the SINK, `scp -t`). It takes one from the device
+ * with `scp -O admin@device:/path localfile` (the SOURCE, `scp -f`). The server takes no directory (`-r`), and it does
+ * not keep the times of `-p`. Each SSH connection has one transfer at a time.
  *
  * The filesystem accessor (server/storage/filesystem.h) gives the storage. Thus this file names no
  * vendor type, and has no mount, root or path buffer. Mount the backend and set the root one time
