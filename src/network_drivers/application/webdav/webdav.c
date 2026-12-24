@@ -529,7 +529,7 @@ static embed_bool dav_lock_overlap(const char *pa, embed_bool ia, const char *pb
 static embed_bool dav_lock_covers(const DavLock *l, const char *path, size_t n)
 {
     const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
-    if (own > n ||
+    if (own == 0u || own > n ||
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = l->path, .other = path, .cap = own, .ci = EMBED_FALSE) != own)
     {
         return EMBED_FALSE;
@@ -541,7 +541,7 @@ static embed_bool dav_lock_covers(const DavLock *l, const char *path, size_t n)
 static embed_bool dav_lock_is_under(const DavLock *l, const char *path, size_t n)
 {
     const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
-    if (own < n ||
+    if (n == 0u || own < n ||
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = path, .other = l->path, .cap = n, .ci = EMBED_FALSE) != n)
     {
         return EMBED_FALSE;

@@ -278,11 +278,13 @@ void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen
         return;
     }
     add_header(req, name, name_len, value, value_len);
+#if PROTOCORE_CAPTURE_LONG_HEADERS
     // The HTTP/1.1 parser gives 400 for a value that does not fit the buffer of its header.
     if (!HttpParser.keep_header(protocore_http_parser_span(), req, name, name_len, value, value_len))
     {
         refuse(req, PARSE_ERROR);
     }
+#endif
     if (TEXT_IS(name, name_len, "content-length"))
     {
         take_content_length(req, seen, value, value_len);
