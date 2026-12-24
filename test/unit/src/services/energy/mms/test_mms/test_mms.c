@@ -1,18 +1,16 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 61850 MMS PDU codec (services/energy/mms/mms.h).
 //
-// ISO 9506 is not obtainable. Thus the MMS tag assignments and the Read PDU nesting are taken from the
-// module's own documented structure and not from the standard, and this header says so. The
-// encoding underneath is BER, and every length and every INTEGER asserted below is derived from
-// ITU-T X.690: sec 8.1.3.4 short-form definite length, sec 8.1.3.5 long form for 128 octets and up,
-// sec 8.3.2 minimal two's-complement INTEGER contents.
+// ISO 9506 is not a free document. Thus the MMS tags and the structure of the Read PDU come from the documentation of
+// the module. The encoding is BER, and ITU-T X.690 gives each length and each INTEGER of these cases. Sec 8.1.3.4 has
+// the short form of a length, and sec 8.1.3.5 the long form for 128 octets and more. Sec 8.3.2 has the shortest
+// two's-complement contents of an INTEGER.
 //
-// test_read_request_ber_nesting is the load-bearing case. Each of the seven nested lengths is one
-// more than the length inside it plus that element's own tag and length octets. Thus a single wrong
-// length octet anywhere makes the server read the wrong number of octets for every enclosing
-// element. It asserts the whole PDU and not sampling it.
+// The case test_read_request_ber_nesting compares a whole PDU. It has seven elements, each inside the one before it.
+// The length of an element counts the tag, the length and the contents of the element inside it. Thus one wrong length
+// makes the server read a wrong count of octets for each element around it.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/energy/mms/mms.h"
@@ -56,7 +54,7 @@ void test_read_request_ber_nesting(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
 }
 
-// A Read response carrying one pre-encoded Data value, invokeID 1:
+// A Read response with one Data value that is already BER, invokeID 1:
 //
 // ```
 //   A1 03 85 01 01                   listOfAccessResult wrapping the value -> 5
@@ -118,8 +116,8 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
     }
 }
 
-// X.690 sec 8.1.3.5: a content length of 128 or more takes the long form - 0x81 then the length
-// octet. A 128-character item name pushes every enclosing element past that boundary.
+// X.690 sec 8.1.3.5: a content length of 128 or more takes the long form, 0x81 and then the length
+// octet. An item name of 128 characters gives each element around it such a length.
 //
 //   1A 81 80 <128>   -> 131      A0 81 83 <131> -> 134     30 81 86 <134> -> 137
 //   A0 81 89 <137>   -> 140      A1 81 8C <140> -> 143     A4 81 8F <143> -> 146
@@ -146,7 +144,7 @@ void test_long_form_length_boundary(void)
     TEST_ASSERT_EQUAL_HEX8(MMS_SERVICE_READ, p.service_tag);
     TEST_ASSERT_EQUAL_UINT(143u, p.service_len);
 
-    // One character more than the module's item-name ceiling is refused and not truncated.
+    // The module refuses a name with one character more than its limit, and it does not cut the name.
     char over[130];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (over), .val = (uint8_t)('x'), .bytes = (129));
     over[129] = '\0';
@@ -178,8 +176,8 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     TEST_ASSERT_EQUAL_UINT(5u, p.service_len);
 }
 
-// A PDU carrying only an invokeID has no confirmedService at all, which reads as tag 0 and an empty
-// body and not as whatever octets follow the PDU.
+// A PDU with only an invokeID has no confirmedService. The parse gives tag 0 and an empty body, and it does not take
+// the octets after the PDU.
 void test_parse_of_a_pdu_with_no_service_element(void)
 {
     static const uint8_t BARE[5] = {0xA0, 0x03, 0x02, 0x01, 0x2A};
@@ -198,8 +196,8 @@ void test_parse_of_a_pdu_with_no_service_element(void)
     TEST_ASSERT_EQUAL_UINT32(9u, p.invoke_id);
 }
 
-// A PDU that is not a confirmed one, whose lengths overrun the buffer, or whose first inner element
-// is not the invokeID, is refused and not read past.
+// The parse refuses a PDU that is no confirmed one, and a PDU with a length past the buffer. It also refuses a PDU
+// whose first element is no invokeID. It reads no octet past the buffer.
 void test_parse_rejects_malformed_pdus(void)
 {
     MmsPdu p;
@@ -240,4 +238,65 @@ void test_build_refuses_bad_arguments_and_undersized_buffers(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), out, 11u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), NULL, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, NULL, 4u, out, sizeof(out)));
+}
+
+// X.690 sec 8.1.3.5: contents of 256 octets and more take a length field of three octets. A response carries Data of
+// each size up to the two octets of that field, and the parse gives the same Data back.
+void test_a_response_with_each_length_form(void)
+{
+    static uint8_t data[0x10000];
+    static uint8_t out[0x10010];
+    static const size_t SIZES[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x100u, 1000u, 65520u};
+    MmsPdu p;
+    for (size_t i = 0; i < sizeof(data); i++)
+    {
+        data[i] = (uint8_t)i;
+    }
+    for (size_t k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    {
+        const size_t size = SIZES[k];
+        const size_t n = protocore_mms_read_response(0xFFFFFFFFu, data, size, out, sizeof(out));
+        TEST_ASSERT_TRUE(n > size);
+        TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
+        TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, p.invoke_id);
+        TEST_ASSERT_EQUAL_HEX8(MMS_SERVICE_READ, p.service_tag);
+        TEST_ASSERT_TRUE(p.service_body + p.service_len == out + n);
+        TEST_ASSERT_EQUAL_HEX8(0xA1u, p.service_body[0]);
+        if (size != 0u)
+        {
+            TEST_ASSERT_EQUAL_MEMORY(data, out + n - size, size);
+        }
+        // One octet less in the buffer gives no PDU.
+        TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(0xFFFFFFFFu, data, size, out, n - 1u));
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, 65521u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, SIZE_MAX, out, sizeof(out)));
+}
+
+// The octets behind a PDU belong to another message. An element that needs them is wrong.
+void test_an_element_past_the_end_of_its_pdu_is_refused(void)
+{
+    MmsPdu p;
+    static const uint8_t SERVICE[9] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x02, 0x55, 0x55};
+    static const uint8_t SERVICE_HEAD[7] = {0xA0, 0x04, 0x02, 0x01, 0x01, 0xA4, 0x00};
+    static const uint8_t INVOKE_ID[5] = {0xA0, 0x02, 0x02, 0x01, 0x01};
+    static const uint8_t INVOKE_HEAD[5] = {0xA0, 0x01, 0x02, 0x01, 0x01};
+    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE, sizeof(SERVICE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_HEAD, sizeof(SERVICE_HEAD), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_ID, sizeof(INVOKE_ID), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_HEAD, sizeof(INVOKE_HEAD), &p));
+}
+
+// A definite length has one or two octets here. The indefinite form, a form of three octets and a cut form are wrong.
+void test_a_length_form_that_the_codec_does_not_take(void)
+{
+    MmsPdu p;
+    static const uint8_t INDEFINITE[5] = {0xA0, 0x80, 0x02, 0x01, 0x01};
+    static const uint8_t THREE[8] = {0xA0, 0x83, 0x00, 0x00, 0x03, 0x02, 0x01, 0x01};
+    static const uint8_t TWO[7] = {0xA0, 0x82, 0x00, 0x03, 0x02, 0x01, 0x01};
+    TEST_ASSERT_FALSE(protocore_mms_parse(INDEFINITE, sizeof(INDEFINITE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(THREE, sizeof(THREE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(TWO, 3u, &p));
+    TEST_ASSERT_TRUE(protocore_mms_parse(TWO, sizeof(TWO), &p));
+    TEST_ASSERT_EQUAL_UINT32(1u, p.invoke_id);
 }
