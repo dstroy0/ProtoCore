@@ -575,8 +575,16 @@ static embed_bool json_name(JsonText *text, const char *key, size_t key_len, emb
     return EMBED_TRUE;
 }
 
+// Put @p value at the end of a text that is no JSON, and give false.
+static embed_bool json_broken(JsonText *value)
+{
+    value->at = value->end;
+    return EMBED_FALSE;
+}
+
 // Find the value of the member @p key in the object @p json, and put @p value at its first octet. False when the object
-// does not have the member, and when the text up to it is no JSON.
+// does not have the member, and when the text up to it is no JSON. A whole object that does not have the member leaves
+// @p value at the closing brace.
 static embed_bool json_find_value(const char *json, const char *key, JsonText *value)
 {
     if (json == NULL || key == NULL)
@@ -593,14 +601,18 @@ static embed_bool json_find_value(const char *json, const char *key, JsonText *v
         embed_bool same = EMBED_FALSE;
         value->at++;
         skip_whitespace(value);
+        if (before == '{' && value->at[0] == '}')
+        {
+            return EMBED_FALSE; // the object is empty
+        }
         if (value->at[0] != '"' || !json_name(value, key, key_len, &same))
         {
-            return EMBED_FALSE;
+            return json_broken(value);
         }
         skip_whitespace(value);
         if (value->at[0] != ':')
         {
-            return EMBED_FALSE;
+            return json_broken(value);
         }
         value->at++;
         skip_whitespace(value);
@@ -610,7 +622,7 @@ static embed_bool json_find_value(const char *json, const char *key, JsonText *v
         }
         if (!skip_value(value))
         {
-            return EMBED_FALSE;
+            return json_broken(value);
         }
         skip_whitespace(value);
         before = ',';
@@ -722,6 +734,69 @@ void protocore_json_get_bool(const uint8_t *work)
         *out = is_true;
         JsonV.ok = EMBED_TRUE;
     }
+}
+
+// The count of octets that the number at @p value takes, or 0 when RFC 8259 sec 6 has no such number. A number has a
+// minus, digits with no zero in front of them, a fraction, and an exponent. Only the digits are necessary.
+static size_t json_number(const JsonText *value)
+{
+    JsonText step = *value;
+    step.at += (step.at[0] == '-') ? 1 : 0;
+    const size_t whole = text_span(&step, "0123456789");
+    if (whole == 0u || (whole > 1u && step.at[0] == '0'))
+    {
+        return 0u;
+    }
+    step.at += whole;
+    if (step.at[0] == '.')
+    {
+        step.at++;
+        const size_t fraction = text_span(&step, "0123456789");
+        if (fraction == 0u)
+        {
+            return 0u;
+        }
+        step.at += fraction;
+    }
+    if (step.at[0] == 'e' || step.at[0] == 'E')
+    {
+        step.at++;
+        step.at += (step.at[0] == '+' || step.at[0] == '-') ? 1 : 0;
+        const size_t exponent = text_span(&step, "0123456789");
+        if (exponent == 0u)
+        {
+            return 0u;
+        }
+        step.at += exponent;
+    }
+    // Explicit cast takes a distance inside the document, which is not negative
+    return (size_t)(step.at - value->at);
+}
+
+void protocore_json_get_double(const uint8_t *work)
+{
+    (void)work;
+    double *out = JsonV.get_double_args.out;
+    JsonText value;
+
+    JsonV.ok = EMBED_FALSE;
+    if (out == NULL || !json_find_value(JsonV.get_double_args.json, JsonV.get_double_args.key, &value))
+    {
+        return;
+    }
+    const size_t length = json_number(&value);
+    if (length != 0u && length == json_token(&value))
+    {
+        *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = value.at, .end = NULL);
+        JsonV.ok = EMBED_TRUE;
+    }
+}
+
+void protocore_json_lacks(const uint8_t *work)
+{
+    (void)work;
+    JsonText value = {"", ""}; // a call with no document has no closing brace
+    JsonV.ok = !json_find_value(JsonV.lacks_args.json, JsonV.lacks_args.key, &value) && value.at[0] == '}';
 }
 
 /** @brief The operands and the outcome. */

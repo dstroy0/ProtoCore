@@ -245,6 +245,21 @@ typedef struct
     embed_bool *out;
 } JsonGetBoolArgs;
 
+/** @brief What get_double takes: json, key, out. */
+typedef struct
+{
+    const char *json;
+    const char *key;
+    double *out;
+} JsonGetDoubleArgs;
+
+/** @brief What lacks takes: json, key. */
+typedef struct
+{
+    const char *json;
+    const char *key;
+} JsonLacksArgs;
+
 /**
  * @brief Layer 6 (Presentation) - zero-heap JSON: a bounded writer and top-level reader.
  *
@@ -300,6 +315,10 @@ typedef struct
  *                              what get_int takes: json, key, out
  * @var JsonVars::get_bool_args
  *                               what get_bool takes: json, key, out
+ * @var JsonVars::get_double_args
+ *                                 what get_double takes: json, key, out
+ * @var JsonVars::lacks_args
+ *                            what lacks takes: json, key
  * @var JsonVars::ok
  *                    a call's true/false outcome
  * @var JsonNs::init
@@ -344,6 +363,11 @@ typedef struct
  *                       a top-level member that parses as an integer
  * @var JsonNs::get_bool
  *                        a top-level member that is a JSON boolean
+ * @var JsonNs::get_double
+ *                          a top-level member that is a JSON number
+ * @var JsonNs::lacks
+ *                     true when the document is a whole object that does not have the member. A get that fails and a
+ *                     lacks that fails name a member that is there with another value, or a text that is no JSON
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -371,6 +395,8 @@ typedef struct
     JsonGetStrArgs get_str_args;
     JsonGetIntArgs get_int_args;
     JsonGetBoolArgs get_bool_args;
+    JsonGetDoubleArgs get_double_args;
+    JsonLacksArgs lacks_args;
     embed_bool ok;
 } JsonVars;
 
@@ -401,6 +427,8 @@ typedef struct
     void (*const get_str)(const uint8_t *work);
     void (*const get_int)(const uint8_t *work);
     void (*const get_bool)(const uint8_t *work);
+    void (*const get_double)(const uint8_t *work);
+    void (*const lacks)(const uint8_t *work);
 } JsonNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -426,6 +454,8 @@ void protocore_json_kv_raw(const uint8_t *work);
 void protocore_json_get_str(const uint8_t *work);
 void protocore_json_get_int(const uint8_t *work);
 void protocore_json_get_bool(const uint8_t *work);
+void protocore_json_get_double(const uint8_t *work);
+void protocore_json_lacks(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Json.init(work)` resolves to a named function and
@@ -453,6 +483,8 @@ static const JsonNs Json __attribute__((unused)) = {
     .get_str = protocore_json_get_str,
     .get_int = protocore_json_get_int,
     .get_bool = protocore_json_get_bool,
+    .get_double = protocore_json_get_double,
+    .lacks = protocore_json_lacks,
 };
 
 EMBED_END_DECLS

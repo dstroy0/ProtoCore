@@ -785,3 +785,64 @@ void test_writer_raw_literal(void)
     TEST_ASSERT_TRUE(protocore_json_ok(w));
     TEST_ASSERT_EQUAL_STRING("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w));
 }
+
+static embed_bool get_double(const char *doc, double *out)
+{
+    JsonV.get_double_args = (JsonGetDoubleArgs){.json = doc, .key = "n", .out = out};
+    Json.get_double(json_work);
+    return JsonV.ok;
+}
+
+// RFC 8259 sec 6: number = [ minus ] int [ frac ] [ exp ]. The value is whole or not there at all.
+void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
+{
+    static const char *const DOC[] = {"{\"n\":0}",   "{\"n\":-1.5}",  "{\"n\":1300819380.25,\"m\":1}",
+                                      "{\"n\":2e3}", "{\"n\":25E-1}", "{\"n\":1.5e+2 }",
+                                      "{\"n\":-0}"};
+    static const double WANT[] = {0.0, -1.5, 1300819380.25, 2000.0, 2.5, 150.0, 0.0};
+    for (size_t row = 0u; row < sizeof(DOC) / sizeof(DOC[0]); row++)
+    {
+        double got = 7.0;
+        TEST_ASSERT_TRUE_MESSAGE(get_double(DOC[row], &got), DOC[row]);
+        TEST_ASSERT_TRUE_MESSAGE(got == WANT[row], DOC[row]);
+    }
+    static const char *const REFUSED[] = {
+        "{\"n\":}",   "{\"n\":-}",  "{\"n\":01}", "{\"n\":.5}",    "{\"n\":1.}",   "{\"n\":1e}", "{\"n\":1e+}",
+        "{\"n\":1x}", "{\"n\":+1}", "{\"n\":1.5", "{\"n\":\"1\"}", "{\"n\":true}", "{\"m\":1}",  "{\"n\":1.2.3}",
+    };
+    for (size_t row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    {
+        double got = 7.0;
+        TEST_ASSERT_FALSE_MESSAGE(get_double(REFUSED[row], &got), REFUSED[row]);
+        TEST_ASSERT_TRUE_MESSAGE(got == 7.0, REFUSED[row]);
+    }
+    TEST_ASSERT_FALSE(get_double("{\"n\":1}", NULL));
+}
+
+static embed_bool lacks(const char *doc, const char *key)
+{
+    JsonV.lacks_args = (JsonLacksArgs){.json = doc, .key = key};
+    Json.lacks(json_work);
+    return JsonV.ok;
+}
+
+// Only a whole object can say that it does not have a member. A nested member and a string value with the text of the
+// name are not the member.
+void test_lacks_needs_a_whole_object(void)
+{
+    static const char *const WITHOUT[] = {"{}", " { } ", "{\"a\":1}", "{\"a\":\"n\",\"b\":{\"n\":1}}"};
+    static const char *const OTHER[] = {
+        "",        "[]",       "{",        "{\"n\":1}",  "{\"a\":1,\"n\":null}", "{\"n\"}",
+        "{\"a\"}", "{\"a\":}", "{\"a\":1", "{\"a\":1,}", "{\"a\":1 \"b\":2}",
+    };
+    for (size_t row = 0u; row < sizeof(WITHOUT) / sizeof(WITHOUT[0]); row++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(lacks(WITHOUT[row], "n"), WITHOUT[row]);
+    }
+    for (size_t row = 0u; row < sizeof(OTHER) / sizeof(OTHER[0]); row++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(lacks(OTHER[row], "n"), OTHER[row]);
+    }
+    TEST_ASSERT_FALSE(lacks(NULL, "n"));
+    TEST_ASSERT_FALSE(lacks("{}", NULL));
+}
