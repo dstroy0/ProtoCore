@@ -370,3 +370,48 @@ void test_the_source_is_in_a_prefix_of_the_next_hop(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);
     protocore_net_udp_remove(pcb);
 }
+
+/** @brief The MTU of the path behind the router: more than the 1280 octets of RFC 8200 sec 5, and less than the link.
+ */
+#define ND6_PATH_MTU 1300u
+
+/** @brief The octets of one write: one segment on the link, and too long for the path. */
+#define ND6_PATH_WRITE 1400u
+
+// One write of ND6_PATH_WRITE octets over IPv6, on a path of ND6_PATH_MTU octets. Each Packet Too Big adds
+// @p quote_shift to the sequence number that it quotes.
+static void write_on_a_narrow_path(uint32_t quote_shift)
+{
+    static const uint8_t text[ND6_PATH_WRITE];
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_pcb *const pcb = host_peer_test_open6();
+    TEST_ASSERT_NOT_NULL(pcb);
+    host_peer_path_mtu((uint16_t)ND6_PATH_MTU, quote_shift);
+    tcp_capture_reset();
+    (void)host_peer_tcp_text_max();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (uint16_t)ND6_PATH_WRITE, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
+    host_peer_advance(5000u);
+    TEST_ASSERT_TRUE(host_peer_too_bigs() >= 1u);
+}
+
+// RFC 8201 sec 4: a Packet Too Big lowers the path MTU, and TCP sends the dropped octets again in segments that fit.
+void test_a_packet_too_big_lowers_the_segment_size(void)
+{
+    write_on_a_narrow_path(0u);
+    host_peer_path_mtu(0u, 0u);
+    TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, tcp_captured_len());
+    TEST_ASSERT_TRUE(host_peer_tcp_text_max() <= ND6_PATH_MTU - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN);
+}
+
+// RFC 5927 sec 4.1: a message that quotes a sequence number out of the window has no effect. Thus no segment gets
+// shorter, and the write reaches the peer when the path has no limit.
+void test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored(void)
+{
+    write_on_a_narrow_path(0x40000000u);
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
+    host_peer_path_mtu(0u, 0u);
+    host_peer_advance(20000u);
+    TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, host_peer_tcp_text_max());
+}

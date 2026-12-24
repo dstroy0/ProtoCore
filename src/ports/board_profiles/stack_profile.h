@@ -238,15 +238,6 @@
 #endif
 
 /**
- * @brief The RFC 7739 Identification source of idemIP for the fragments of IPv6 packets: off.
- *
- * The adapter sends no IPv6 fragment. The source takes RAM for its key and its hash state, and no code reads them.
- */
-#ifndef IDEMIP_ENABLE_IP6_IDENT
-#define IDEMIP_ENABLE_IP6_IDENT 0
-#endif
-
-/**
  * @brief The RFC 7844 anonymity profiles of idemIP for DHCPv4 and DHCPv6: off.
  *
  * The adapter asks for no profile. Each profile adds 8 octets to the block of each interface, and no code reads them.

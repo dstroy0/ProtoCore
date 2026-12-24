@@ -1,17 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNS resolver (network_drivers/application/dns/dns_resolver.h).
 //
-// RFC 1035 governs the wire: sec 4.1.1 the header, sec 4.1.2 the question, sec 4.1.3 a resource
-// record, sec 4.1.4 the name compression pointer, sec 3.4.1 the four-octet A RDATA, sec 4.2.1 the
-// server port. RFC 5452 sec 9.1 makes the ID one of the attributes a response has to match before
-// its data is used. The answer classifier is judged against the IPv4 Special-Purpose Address
-// Registry (RFC 6890 sec 2.2.2) and the host group range (RFC 1112 sec 4).
+// RFC 1035 has the format. Sec 4.1.1 is the header, sec 4.1.2 the question, and sec 4.1.3 a resource record. Sec
+// 4.1.4 is the pointer that compresses a name, sec 3.4.1 the A RDATA of four octets, and sec 4.2.1 the server port.
+// RFC 5452 sec 9.1: the ID of a response matches the ID of the question. The classes of an address come from the
+// IPv4 Special-Purpose Address Registry (RFC 6890 sec 2.2.2) and the host group range (RFC 1112 sec 4).
 //
-// test_rfc1035_published_qname is the load-bearing case: sec 4.1.4 prints the octets of F.ISI.ARPA
-// on the wire. Thus the builder's QNAME is checked against a name the standard itself lays out rather
-// than against this encoder's own idea of one.
+// Sec 4.1.4 prints the octets of the name F.ISI.ARPA. test_rfc1035_published_qname compares the QNAME of the builder
+// with them. Thus the expected value comes from the RFC.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
@@ -30,8 +28,8 @@ void setUp(void)
     Resolver.set_server(protocore_dns_resolver_span());
 }
 
-// The module holds one query across calls. Thus a case that left one in flight releases it here by
-// walking past its deadline. Otherwise the next case inherits it.
+// The module keeps one query across calls. Thus this moves the clock past the deadline of a query that a case left.
+// The next case then starts with no query.
 void tearDown(void)
 {
     Resolver.busy(protocore_dns_resolver_span());
@@ -108,9 +106,9 @@ static embed_bool set_server(const char *ip)
     return ResolverV.ok;
 }
 
-// --- a response, assembled the way a server writes one ---------------------------------------
+// --- a response, as a server writes one ------------------------------------------------------
 
-// RFC 1035 sec 4.1.2: a QNAME is a sequence of length-prefixed labels ending in a zero octet.
+// RFC 1035 sec 4.1.2: a QNAME is a list of labels, each with its length in front, and a zero octet ends it.
 static size_t put_name(uint8_t *o, size_t n, const char *dotted)
 {
     size_t i = 0;
@@ -135,8 +133,8 @@ static size_t put_name(uint8_t *o, size_t n, const char *dotted)
     return n;
 }
 
-// RFC 1035 sec 4.1.3: NAME, TYPE, CLASS, TTL, RDLENGTH, RDATA. The owner is written as the sec
-// 4.1.4 pointer back to the question at offset 12, which is what a real server emits.
+// RFC 1035 sec 4.1.3: NAME, TYPE, CLASS, TTL, RDLENGTH, RDATA. The owner is the pointer of sec 4.1.4 to the question
+// at offset 12, as a server writes it.
 static size_t put_rr(uint8_t *o, size_t n, uint16_t type, uint16_t cls, const uint8_t *rd, uint16_t rdlen)
 {
     o[n++] = 0xC0;
@@ -176,11 +174,12 @@ static size_t put_response_head(uint8_t *o, uint16_t id, uint16_t flags, uint16_
 
 // --- the question ------------------------------------------------------------------------------
 
-// RFC 1035 sec 4.1.4 shows the domain name F.ISI.ARPA on the wire as
+// RFC 1035 sec 4.1.4 shows the octets of the domain name F.ISI.ARPA:
+//
 //     1 'F'  3 'I' 'S' 'I'  4 'A' 'R' 'P' 'A'  0
-// and sec 4.1.1 fixes the header: the ID the asker chose, RD set, QDCOUNT 1 and nothing else
-// counted. sec 4.1.2 puts QTYPE and QCLASS after the name, and A / IN are 1 and 1
-// (sec 3.2.2, sec 3.2.4).
+//
+// Sec 4.1.1: the header has the ID of the question, RD, and QDCOUNT 1. Each other count is 0. Sec 4.1.2 puts QTYPE
+// and QCLASS behind the name. A is 1 (sec 3.2.2), and IN is 1 (sec 3.2.4).
 void test_rfc1035_published_qname(void)
 {
     uint8_t q[128];
@@ -209,7 +208,7 @@ void test_rfc1035_published_qname(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, q[n - 1]); // QCLASS IN
 }
 
-// A question that does not fit is not half-written: the caller gets nothing to send.
+// The builder gives 0 for a question that does not fit. Thus the caller has nothing to send.
 void test_query_build_refuses_what_does_not_fit(void)
 {
     uint8_t q[128];
@@ -222,7 +221,7 @@ void test_query_build_refuses_what_does_not_fit(void)
 
 // --- the answer --------------------------------------------------------------------------------
 
-// RFC 1035 sec 3.4.1: "ADDRESS  A 32 bit Internet address", carried in a four-octet RDATA.
+// RFC 1035 sec 3.4.1: "ADDRESS  A 32 bit Internet address", in an RDATA of four octets.
 void test_answer_parse_reads_the_a_record(void)
 {
     uint8_t p[256];
@@ -235,8 +234,7 @@ void test_answer_parse_reads_the_a_record(void)
     TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ip);
 }
 
-// An alias answers with the CNAME first and the address behind it. Thus the first record is not the
-// one to read.
+// The answer for an alias has the CNAME first and the address behind it. Thus the parser reads past the first record.
 void test_answer_parse_walks_past_other_types(void)
 {
     uint8_t p[256];
@@ -252,8 +250,8 @@ void test_answer_parse_walks_past_other_types(void)
     TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 7), ip);
 }
 
-// RFC 5452 sec 9.1 names the ID among the attributes a response must match; a message answering a
-// question this resolver did not ask is not its answer.
+// RFC 5452 sec 9.1: the ID of a response matches the ID of the question. The parser takes no address from a message
+// with another ID.
 void test_answer_parse_requires_the_id_to_match(void)
 {
     uint8_t p[256];
@@ -263,7 +261,7 @@ void test_answer_parse_requires_the_id_to_match(void)
 
     uint32_t ip = 1;
     TEST_ASSERT_FALSE(answer_parse(p, n, 0x9999, &ip));
-    TEST_ASSERT_EQUAL_HEX32(0u, ip); // and no address is reported
+    TEST_ASSERT_EQUAL_HEX32(0u, ip); // no address
     TEST_ASSERT_TRUE(answer_parse(p, n, 0x1234, &ip));
 }
 
@@ -284,8 +282,7 @@ void test_answer_parse_requires_a_response_with_rcode_zero(void)
     TEST_ASSERT_FALSE(answer_parse(p, n, 0x1234, &ip));
 }
 
-// The address has to come from a record that is TYPE A, CLASS IN and four octets long; nothing else
-// carries one.
+// The address comes from a record of TYPE A and CLASS IN with four octets of RDATA. No other record has one.
 void test_answer_parse_requires_an_a_record_in_class_in(void)
 {
     uint8_t p[256];
@@ -297,7 +294,7 @@ void test_answer_parse_requires_an_a_record_in_class_in(void)
     uint8_t cname[32];
     size_t cl = put_name(cname, 0, "cdn.example.net");
     n = put_response_head(p, 0x1234, 0x8180, 1);
-    n = put_rr(p, n, 5, 1, cname, (uint16_t)cl); // a CNAME and nothing else
+    n = put_rr(p, n, 5, 1, cname, (uint16_t)cl); // a CNAME alone
     TEST_ASSERT_FALSE(answer_parse(p, n, 0x1234, &ip));
 
     const uint8_t addr[4] = {192, 0, 2, 1};
@@ -311,7 +308,7 @@ void test_answer_parse_requires_an_a_record_in_class_in(void)
     TEST_ASSERT_FALSE(answer_parse(p, n, 0x1234, &ip));
 }
 
-// A record whose RDATA runs off the end of the datagram is not read past the buffer.
+// The parser does not read past the end of the datagram for a record that says it is longer.
 void test_answer_parse_refuses_a_truncated_message(void)
 {
     uint8_t p[256];
@@ -347,8 +344,8 @@ void test_classify_matches_the_registry(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_PUBLIC, classify(IPV4(240, 0, 0, 1)));          // one above it
 }
 
-// An A record naming this host, naming nothing, or naming a group is not an answer about a remote
-// name; the private and link-local blocks are, because a name may legitimately point into them.
+// The verified resolve takes no address of this host, of a group, or of 0.0.0.0/8. It takes a private address and a
+// link-local address, because a name of a local host has one.
 void test_verify_refuses_what_cannot_be_a_remote_host(void)
 {
     TEST_ASSERT_FALSE(verify(0u));
@@ -362,7 +359,7 @@ void test_verify_refuses_what_cannot_be_a_remote_host(void)
 
 // --- the resolve -------------------------------------------------------------------------------
 
-// A dotted quad is already an address. Thus nothing is asked and no port is bound.
+// A dotted quad is an address. Thus the module sends no question and binds no port.
 void test_a_literal_answers_itself(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("192.168.4.7"));
@@ -401,7 +398,7 @@ void test_a_name_puts_one_question_on_the_wire(void)
     TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());
 }
 
-// The answer arrives on the listener's own drain, and the next ask reports it.
+// The listener takes the answer in its own drain, and the next call reports it.
 void test_the_answer_completes_the_resolve(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -421,7 +418,7 @@ void test_the_answer_completes_the_resolve(void)
     TEST_ASSERT_FALSE(busy());
 }
 
-// A response carrying somebody else's ID does not end the query in flight; it keeps waiting.
+// A response with another ID does not end the query. The query stays until its answer or its deadline.
 void test_a_foreign_response_does_not_end_the_query(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -440,7 +437,7 @@ void test_a_foreign_response_does_not_end_the_query(void)
     TEST_ASSERT_TRUE(busy());
 }
 
-// Nothing answers. Thus the query ends at its own deadline and the module is free again.
+// No answer comes. Thus the query ends at its deadline, and the module takes the next one.
 void test_the_query_ends_at_its_deadline(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -451,7 +448,7 @@ void test_the_query_ends_at_its_deadline(void)
     TEST_ASSERT_FALSE(busy());
 }
 
-// A nameserver is an address literal, and one that is not leaves the previous server standing.
+// A name server is an address. A text that is no address does not change the server.
 void test_set_server_takes_only_an_address(void)
 {
     TEST_ASSERT_FALSE(set_server(NULL));
@@ -459,9 +456,10 @@ void test_set_server_takes_only_an_address(void)
     TEST_ASSERT_FALSE(set_server("999.1.1.1"));
     TEST_ASSERT_TRUE(set_server("192.0.2.53"));
 
-    TEST_ASSERT_FALSE(set_server("256.0.0.1")); // refused. Thus the last good one is still asked
+    TEST_ASSERT_FALSE(set_server("256.0.0.1")); // the server above stays
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    TEST_ASSERT_NOT_NULL(d);
     TEST_ASSERT_EQUAL_UINT8(192, d->addr[0]);
     TEST_ASSERT_EQUAL_UINT8(53, d->addr[3]);
 }
@@ -519,8 +517,7 @@ void test_with_no_server_the_resolver_asks_the_default(void)
                             asked_server());
 }
 
-// The verified resolve applies the classifier to whatever came back. Thus an answer that points at
-// this host or at a group is refused and not reported.
+// The verified resolve gives the answer to the classifier. Thus it reports no address of this host or of a group.
 void test_resolve_verified_refuses_an_implausible_answer(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, resolve_verified("127.0.0.1"));

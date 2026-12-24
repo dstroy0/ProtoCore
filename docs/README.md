@@ -891,6 +891,7 @@ src/
 │   │   │   │   ├── ip6_frag.c
 │   │   │   │   ├── ip6_ident.c
 │   │   │   │   ├── ip6_options.c
+│   │   │   │   ├── ip6_packet.c
 │   │   │   │   ├── ip6_path.c
 │   │   │   │   ├── ip6_reass.c
 │   │   │   │   ├── ip6_select.c
@@ -2174,6 +2175,7 @@ src/
 │   │   ├── ip6_frag.h
 │   │   ├── ip6_ident.h
 │   │   ├── ip6_options.h
+│   │   ├── ip6_packet.h
 │   │   ├── ip6_path.h
 │   │   ├── ip6_reass.h
 │   │   ├── ip6_select.h

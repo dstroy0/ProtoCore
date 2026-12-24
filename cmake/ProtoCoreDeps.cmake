@@ -93,6 +93,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ip/ip6_ident.c"
   "ip/ip6_options.c"
   "ip/ip6_reass.c"
+  "ip/ip6_packet.c"
   "ip/ip6_path.c"
   "ip/ip6_select.c"
   "mld/mld6.c"
