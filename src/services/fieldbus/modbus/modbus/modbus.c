@@ -42,6 +42,8 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MODBUS_OFF_CTX 0u
+// A request waits in the receive ring until it is whole, and the ring holds RX_BUF_SIZE - 1 octets.
+static_assert(MODBUS_ADU_MAX < RX_BUF_SIZE, "RX_BUF_SIZE must hold a Modbus request - raise RX_BUF_SIZE");
 static_assert(MODBUS_OFF_CTX + sizeof(ModbusCtx) <= PROTOCORE_MODBUS_BORROW,
               "PROTOCORE_MODBUS_BORROW is short of the module context - raise it in protocore_config.h, which"
               " sums it into its arena");

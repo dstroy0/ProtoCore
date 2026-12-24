@@ -4430,6 +4430,21 @@
       "tests": ["unit/src/services/opcua/test_opcua"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
+    
+    "native_opcua_server": {
+      "desc": "The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1). A message of each size up to the one that the server advertises arrives whole, in each division into segments. A header that the server cannot take draws an Error message and ends the connection, and a new connection starts at a header.",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_OPCUA=1",
+        "-DPROTOCORE_HAS_NET_STACK=1"
+      ],
+      "src": [
+        "+<services/opcua/opcua.c>"
+      ],
+      "tests": [
+        "unit/src/services/opcua/test_opcua_server"
+      ]
+    },
     "native_opcua_client": {
       "flags": [
         "-DPROTOCORE_ENABLE_OPCUA=1",

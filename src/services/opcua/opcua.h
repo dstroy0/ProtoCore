@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -688,6 +688,10 @@ void protocore_opcua_set_write_handler(OpcUaWriteHandler fn);
  * GetEndpoints, CreateSession, ActivateSession, Read, Write, Browse, BrowseNext or CloseSession gets its response.
  * Read, Write, Browse and BrowseNext call the registered resolvers, and an unknown service gets a ServiceFault.
  * `CLO` (CloseSecureChannel) closes the connection.
+ *
+ * PROTOCORE_OPCUA_MAX_CONNS clients have room at one time, and each one can send messages of PROTOCORE_OPCUA_BUF
+ * octets. A client past that count gets an `ERR` message, and the server closes its connection. A header with an
+ * unknown type or with a size past the limit gets the same answer.
  */
 void protocore_opcua_rx(uint8_t slot);
 

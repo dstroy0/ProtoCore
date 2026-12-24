@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **457 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **458 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -337,6 +337,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_oidc_rfc7515` | `PROTOCORE_ENABLE_OIDC=1` | `unit/src/services/security/oidc/test_oidc` | OpenID Connect RS256 ID Token verifier (services/security/oidc). |
 | `native_opcua` | `PROTOCORE_ENABLE_OPCUA=1` | `unit/src/services/opcua/test_opcua` | OPC UA Binary server core (services/fieldbus/opcua). |
 | `native_opcua_client` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1` | `unit/src/services/opcua/opcua_client/test_opcua_client` |  |
+| `native_opcua_server` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_HAS_NET_STACK=1` | `unit/src/services/opcua/test_opcua_server` | The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1). |
 | `native_openadr` | `PROTOCORE_ENABLE_OPENADR=1` | `unit/src/services/energy/openadr/test_openadr` | OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter. |
 | `native_ota` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_OTA=1` | `env/http/test_http_ota` | Parser streaming-body hook (OTA) - exercises http_parser with PROTOCORE_ENABLE_OTA=1 with a mock sink (no ESP32 Update dependency). |
 | `native_ota_rollback` | `PROTOCORE_ENABLE_OTA_ROLLBACK=1`, `PROTOCORE_HAS_VENDOR_OTA=1` | `unit/src/server/update/test_ota_rollback` | OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested; the esp_ota commit/rollback are ESP32-only. |
@@ -392,10 +393,10 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
-| `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
 | `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
@@ -495,10 +496,10 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
 | `native_tcp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_tcp_callbacks` | The TCP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
-| `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 | `native_tcp_evt` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp_evt` | tcp_evt.h. |
 | `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
 | `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
@@ -789,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6725 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6738 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -44230,6 +44231,118 @@ A full directory of all **6725 test cases**, in **394** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(9, refs[0].target_id);`
       * `TEST_ASSERT_EQUAL_UINT16(2, refs[0].target_ns);`
       * `TEST_ASSERT_EQUAL_UINT32(OPCUA_NODECLASS_OBJECT, refs[0].node_class);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_opcua_server (13 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_hello_gets_an_acknowledge</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+      * `Assert false (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_of_each_size_arrives_whole</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(SIZES[row], client_sends(g_message, SIZES[row]));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_header_in_parts_waits_for_its_rest</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(4u, client_sends(g_message, 4u));`
+      * `TEST_ASSERT_EQUAL_size_t(4u, client_sends(g_message + 4u, 4u));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, length);`
+      * `TEST_ASSERT_EQUAL_size_t(52u, client_sends(g_message + 8u, 52u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_messages_of_one_segment_get_two_answers</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(120u, client_sends(g_message, 120u));`
+      * `TEST_ASSERT_EQUAL_size_t(2u * ACK_OCTETS, length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_connection_starts_at_a_header</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_past_the_limit_gets_an_error</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal int (0, g_connection)`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_restart_leaves_no_client_behind</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(100u, client_sends(g_message, 100u));`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_restart_gives_each_entry_back</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal int (0, host_peer_connect(80u))`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_clients_do_not_mix_their_messages</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(30u, client_sends(g_message, 30u));`
+      * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
+      * `TEST_ASSERT_EQUAL_size_t(30u, client_sends(g_message + 30u, 30u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_past_the_limit_gets_an_error</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_type_that_the_server_does_not_know_gets_an_error</b> &mdash; <i>An unknown type, a type that only a server sends, and a size with no room for its own header</i></summary>
+
+    * **Objective**: An unknown type, a type that only a server sends, and a size with no room for its own header
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_malformed_message_ends_the_connection</b> &mdash; <i>A Hello with no sizes, an OpenSecureChannel and a Message with no body</i></summary>
+
+    * **Objective**: A Hello with no sizes, an OpenSecureChannel and a Message with no body
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));`
+      * `Assert true message (host_peer_fin_seen(g_connection), TYPES[row])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_message_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(24u, client_sends(g_message, 24u));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
   </details>
 
 </details>
