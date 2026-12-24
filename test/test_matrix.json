@@ -8648,6 +8648,37 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ]
     },
+    
+    "native_tcp_secure": {
+      "desc": "The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. The suite covers the send room and the send of a TLS connection, and the release of its context at each end: a close, an abort, the dwell of RFC 9293 sec 3.6, a stop of the pool, and an end whose event the queue refuses.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_TLS=1"
+      ],
+      "src": [
+        "+<shared/ip/ip.c>",
+        "+<network_drivers/transport/tcp/tcp.c>",
+        "+<network_drivers/application/dns/dial/dial.c>",
+        "+<network_drivers/transport/tcp/client/client.c>",
+        "+<network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<network_drivers/transport/tcp/server/server.c>",
+        "+<server/core/worker/worker.c>",
+        "+<server/clock/clock.c>",
+        "+<shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<network_drivers/transport/net_addr/net_addr.c>",
+        "+<ports/idemip/idemip_net.c>",
+        "+<network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/transport/tcp/protocol/test_tcp_secure"
+      ]
+    },
     "native_tcp_evt": {
       "desc": "tcp_evt.h. The suite covers the event type and record every layer above the transport reads - the packed\none-byte enum the listener queue storage is sized on, and a round trip through a real\nplatform queue.",
       "src": [

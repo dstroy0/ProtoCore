@@ -17,7 +17,7 @@
 #include "protocol.h"
 #include "../../net_addr/net_addr.h" // The stack address as a protocore_ip, from protocore_net_addr_to_ip().
 #include "../lower/lower.h"          // Every call into the stack below goes through the seam.
-#include "../server/server.h"        // TcpListener.enqueue: the listener of the connection posts the event.
+#include "../server/server.h"        // protocore_tcp_listener_post: the listener of the connection posts the event.
 #include "config/platform/platform.h"
 #include "network_drivers/transport/tcp/common/common.h" // TcpConn and conn_pool: the connections of this engine.
 #include "proximus_operor/proximus_operor.h"             // The unaligned v6 address load (proxim.read).
@@ -355,8 +355,9 @@ void protocore_conn_pool_flush(const uint8_t *work)
 #if PROTOCORE_ENABLE_TLS
     if (conn_pool[ConnPoolV.slot].tls)
     {
-        return; // the BIO already pushed ciphertext per record; a flush must not end the session,
-                // since persistent TLS reuses it
+        // Each send of the security layer already gave its record to the stack. Thus no octet waits for a flush.
+        ConnPoolV.ok = EMBED_TRUE;
+        return;
     }
 #endif
     TcpLowerV.op = PROTOCORE_OP_OUTPUT;
@@ -535,9 +536,11 @@ void protocore_conn_pool_abort_slot(const uint8_t *work)
 // ---------------------------------------------------------------------------
 // These run in the stack's context. So they touch the control block directly.
 
-// Remove the connection, and free its entry.
-static void conn_closing_finalize_at(uint8_t slot, protocore_pcb *pcb)
+// Remove the connection, and free its entry. The answer is EMBED_TRUE where the block found no memory for its FIN, and
+// a reset ended it. A callback of the stack then reports PROTOCORE_NET_ERR_ABRT, because its block is no more.
+static embed_bool conn_remove_at(uint8_t slot, protocore_pcb *pcb)
 {
+    embed_bool aborted = EMBED_FALSE;
     TcpConn *c = &conn_pool[slot];
 #if PROTOCORE_ENABLE_TLS
     if (c->tls && protocore_tcp_secure_layer != NULL)
@@ -552,44 +555,38 @@ static void conn_closing_finalize_at(uint8_t slot, protocore_pcb *pcb)
         if (protocore_net_close(pcb) != PROTOCORE_NET_OK)
         {
             protocore_net_abort(pcb);
+            aborted = EMBED_TRUE;
         }
     }
     conn_free_unless_end_queued(slot);
+    return aborted;
+}
+
+embed_bool protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
+{
+    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state) != CONN_CLOSING)
+    {
+        return EMBED_FALSE;
+    }
+    if (pcb != NULL && pcb->snd_queuelen != 0)
+    {
+        return EMBED_FALSE;
+    }
+    const embed_bool aborted = conn_remove_at(slot, pcb);
     PROTOCORE_OBS_TRANSITION(slot, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_DRAINED);
+    return aborted;
 }
 
-void protocore_conn_pool_closing_finalize(const uint8_t *work)
+// The queue refused the last event of connection @p slot, and its block is no more. Thus the worker gets no event that
+// ends the connection. This call releases the security context and frees the entry in its place. Otherwise the next
+// connection on the entry finds the keys of this one.
+static void conn_end_unreported(TcpConn *slot)
 {
-    (void)work;
-    conn_closing_finalize_at(ConnPoolV.slot, ConnPoolV.pcb);
-}
-
-// Finalize connection @p slot now if it is in the dwell and the transmit queue of @p pcb drained. The stack task calls
-// this from its sent callback while the worker writes ConnPoolV for its own calls. Thus it takes its operands as
-// parameters.
-static void protocore_conn_closing_check(uint8_t slot, protocore_pcb *pcb)
-{
-    if (slot >= MAX_CONNS ||
-        EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state) != CONN_CLOSING)
-    {
-        return;
-    }
-    if (pcb == NULL || pcb->snd_queuelen == 0)
-    {
-        conn_closing_finalize_at(slot, pcb);
-    }
-}
-
-// Finalize now if the connection is in the dwell and its transmit queue drained.
-void protocore_conn_pool_closing_check(const uint8_t *work)
-{
-    (void)work;
-    protocore_conn_closing_check(ConnPoolV.slot, ConnPoolV.pcb);
-}
-
-void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
-{
-    protocore_conn_closing_check(slot, pcb);
+    slot->end_queued = EMBED_FALSE;
+#if PROTOCORE_ENABLE_TLS
+    secure_conn_free(slot->id);
+#endif
+    protocore_conn_set_state(slot->id, CONN_FREE);
 }
 
 void protocore_conn_pool_begin_close(const uint8_t *work)
@@ -620,33 +617,11 @@ void protocore_conn_pool_begin_close(const uint8_t *work)
     TcpLower.marshal(protocore_tcp_lower_span());
 }
 
-// Forward the event to the queue of the listener of the connection. The enqueue does not block, and returns immediately
-// if the queue is full. A full queue means that the application does not drain fast enough. The idle sweep recovers
-// dropped events.
-void protocore_conn_pool_enqueue(const uint8_t *work)
-{
-    (void)work;
-    if (ConnPoolV.slot >= CONN_POOL_SLOTS)
-    {
-        TcpListenerV.ok = EMBED_FALSE;
-        return;
-    }
-    TcpListenerV.idx = conn_pool[ConnPoolV.slot].listener_id;
-    TcpListenerV.q.evt = ConnPoolV.evt;
-    TcpListener.enqueue(protocore_tcp_listener_span());
-    if (!TcpListenerV.ok)
-    {
-        PROTOCORE_OBS_NOTICE(
-            ConnPoolV.slot,
-            EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[ConnPoolV.slot].state),
-            PROTOCORE_CONN_R_DEFER_DROP);
-    }
-}
-
-// Posts @p evt for connection @p slot. The stack task calls this from its callbacks, while the worker writes ConnPoolV
-// and TcpListenerV for its own calls. A member that both write can hold the operands of the other task at random. The
-// event then goes to the wrong listener or to none, and the worker never gets it. Thus this call passes its operands
-// as parameters.
+// Posts @p evt for connection @p slot. The post does not block, and a full queue refuses the event.
+//
+// The stack task calls this from its callbacks, while the worker writes ConnPoolV and TcpListenerV for its own calls. A
+// member that both write can hold the operands of the other task at random. The event then goes to the wrong listener
+// or to none, and the worker never gets it. Thus this call passes its operands as parameters.
 static embed_bool protocore_conn_enqueue(const TcpConn *slot, const TcpEvt *evt)
 {
     const embed_bool posted = protocore_tcp_listener_post(slot->listener_id, evt);
@@ -970,8 +945,7 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
         TcpEvt evt = {EVT_ERROR, (uint8_t)i, 0};
         if (!protocore_conn_enqueue(slot, &evt))
         {
-            slot->end_queued = EMBED_FALSE;
-            protocore_conn_set_state(slot->id, CONN_FREE);
+            conn_end_unreported(slot);
         }
     }
 }
@@ -1055,13 +1029,7 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
         {
             // The worker never hears of the close. Thus this task closes the connection, and frees the entry.
             slot->end_queued = EMBED_FALSE;
-            protocore_conn_set_state(slot->id, CONN_FREE);
-            slot->pcb = NULL;
-            protocore_net_arg(tpcb, NULL);
-            if (protocore_net_close(tpcb) != PROTOCORE_NET_OK)
-            {
-                protocore_net_abort(tpcb);
-            }
+            return conn_remove_at(slot->id, tpcb) ? PROTOCORE_NET_ERR_ABRT : PROTOCORE_NET_OK;
         }
         return PROTOCORE_NET_OK;
     }
@@ -1117,14 +1085,12 @@ protocore_net_err lowlevel_sent_cb(void *arg, protocore_pcb *tpcb, embed_u16 len
         slot->last_activity_ms = Clock.ms;
         if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state) == CONN_CLOSING)
         {
-            protocore_conn_closing_check(slot->id, tpcb); // drained? remove the connection, and free its entry
+            // Where the transmit queue drained, this removes the connection and frees its entry.
+            return protocore_conn_pool_closing_check_at(slot->id, tpcb) ? PROTOCORE_NET_ERR_ABRT : PROTOCORE_NET_OK;
         }
-        else
-        {
-            // The send window has space now. Wake the worker that owns the connection. Thus a paced response continues
-            // now, and not on the next idle sweep.
-            protocore_workers_wake_id(slot->owner);
-        }
+        // The send window has space now. Wake the worker that owns the connection. Thus a paced response continues now,
+        // and not on the next idle sweep.
+        protocore_workers_wake_id(slot->owner);
     }
     return PROTOCORE_NET_OK;
 }
@@ -1167,8 +1133,7 @@ void lowlevel_err_cb(void *arg, protocore_net_err err)
     TcpEvt evt = {EVT_ERROR, slot->id, 0};
     if (!protocore_conn_enqueue(slot, &evt))
     {
-        slot->end_queued = EMBED_FALSE;
-        protocore_conn_set_state(slot->id, CONN_FREE);
+        conn_end_unreported(slot);
     }
 }
 
