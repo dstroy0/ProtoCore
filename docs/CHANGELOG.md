@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`df647b0`](https://github.com/dstroy0/ProtoCore/commit/df647b0d39d3a0467b6936a517afe16f96cd4744))
 - update CHANGELOG.md [skip ci] ([`5154866`](https://github.com/dstroy0/ProtoCore/commit/5154866efa5ee3fa5e8f5daae37d49b12e9705e2))
 - update CHANGELOG.md [skip ci] ([`1d997b6`](https://github.com/dstroy0/ProtoCore/commit/1d997b6b4ddbc60d977af02ecac68d1c9e2afe9b))
 - update test report + coverage [skip ci] ([`27c1f15`](https://github.com/dstroy0/ProtoCore/commit/27c1f15c779690042ffca77888f0106c3069948d))
@@ -31,6 +32,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- An SSH tunnel loses no byte for a slow target, and a new tunnel takes no socket of the old one. ([`f0f1b03`](https://github.com/dstroy0/ProtoCore/commit/f0f1b0372dcdceccbfc656b3dea48d26b3cdee12))
+- The SCP server takes several files from one command, a record of times and a target directory, and it ends each channel one time. ([`3de7fd6`](https://github.com/dstroy0/ProtoCore/commit/3de7fd67976ff413c6fa9529ff6a511b49638a08))
 - An OPC UA answer that does not fit is a fault with a reason, and the cases call each service through the client. ([`1fd77de`](https://github.com/dstroy0/ProtoCore/commit/1fd77de8303e664f91a6a829bd0b645ad23c4a3f))
 - Each WebDAV document is whole, and a Destination path and an escaped name go through with no cut. ([`e4b5cbb`](https://github.com/dstroy0/ProtoCore/commit/e4b5cbbcba2c09413abfffad482fcaff9c714ae1))
 - The HTTP parser takes the host from an absolute target and refuses a target with no path, and a WebDAV list obeys its limit. ([`d7ce652`](https://github.com/dstroy0/ProtoCore/commit/d7ce652eadbf1d17b80d907545c8f861bc757468))
@@ -91,6 +94,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`21c77a4`](https://github.com/dstroy0/ProtoCore/commit/21c77a4c328a4c45d2ea8f940d896d70c8ada686))
+- update the ESP32 build footprint table [skip ci] ([`6405261`](https://github.com/dstroy0/ProtoCore/commit/64052617348952e05693cee04016a7caff484a70))
 - update the ESP32 build footprint table [skip ci] ([`cfe321a`](https://github.com/dstroy0/ProtoCore/commit/cfe321ae4c375466773cc7ccb75e630fe48a6951))
 - update the ESP32 build footprint table [skip ci] ([`1a38cc7`](https://github.com/dstroy0/ProtoCore/commit/1a38cc70439330a08b49eb76b2c2d35f7d6d2f59))
 - update the ESP32 build footprint table [skip ci] ([`d67c7f4`](https://github.com/dstroy0/ProtoCore/commit/d67c7f4118b06c78db46f5b6a4c38164b49660b7))
