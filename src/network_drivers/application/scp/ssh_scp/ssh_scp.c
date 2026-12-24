@@ -382,7 +382,9 @@ static void sink_record(ScpConn *c)
     char *const leaf = SSH_SCP_CTX(work)->leaf;
     uint32_t mode = 0u;
     uint64_t size = 0u;
-    if (!Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, sizeof(SSH_SCP_CTX(work)->leaf)))
+    // A line that fills its buffer can have more octets than the buffer took. Its name would then be a cut one.
+    if (line_len == sizeof(c->cl) - 1u ||
+        !Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, sizeof(SSH_SCP_CTX(work)->leaf)))
     {
         // For example a D or an E record of a directory. This server takes no scp -r.
         scp_fail(c, SCP_ERR_BAD_RECORD, sizeof(SCP_ERR_BAD_RECORD) - 1);
