@@ -1,13 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file hmmd.c
  * @brief Waveshare HMMD mmWave radar codec - implementation. See hmmd.h.
  *
- * Frame layout (little-endian throughout), per the S3KM1110 serial protocol:
+ * The S3KM1110 serial protocol gives the layout of each frame. Each number is little-endian.
+ * @code
  *   report:  F4 F3 F2 F1 | len(2)=35 | detect(1) | dist(2) | gate[16](2 each) | F8 F7 F6 F5
  *   command: FD FC FB FA | len(2)    | word(2)   | [value]                    | 04 03 02 01
+ * @endcode
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -25,21 +27,18 @@ EMBED_BEGIN_DECLS
 
 // --- the borrow, carved above the capability gate ---------------------------
 //
-// Above it, because the borrow is the MODULE's and not the seam's: it is the same size, at the same
-// offset, with the same alignment, whether or not a UART exists behind it. The carving used to sit
-// inside `#if PROTOCORE_HAS_BUS` while protocore_hmmd_span() hands the bytes out unconditionally,
-// so with the capability off the module owned a borrow and had nothing to read it with.
+// The borrow is the MODULE's and not the seam's. Thus it has the same size, offset and alignment
+// with a UART and without one. protocore_hmmd_span() gives the bytes in each build. Thus the borrow
+// stays outside `#if PROTOCORE_HAS_BUS`.
 
 // Bytes taken from the UART per poll. A report frame is far shorter. Thus one poll carries at least
 // a whole frame and the read stays bounded (SRC_LAW rule 5).
 #define HMMD_RX_CHUNK 64
 
-// All HMMD state, owned by one instance (internal linkage): the frame reassembler, the last decoded
-// report, the have-report flag, and the receive chunk, grouped so it is one named owner unreachable
-// from any other translation unit. The chunk is a member and not a local because it is filled
-// per poll on the request path - by the bus arm; with no bus it is carried and never written, which
-// costs the same bytes as making the record's size depend on a hardware answer would cost in
-// arithmetic in protocore_config.h.
+// All HMMD UART-binding state, in one instance with internal linkage. It holds the frame stream
+// assembler, the last decoded report, the have-report flag and the receive chunk. Thus it is one
+// named owner, and no other translation unit reaches it. The request path fills the chunk. Thus the
+// chunk is a member of it.
 typedef struct
 {
     HmmdStream stream;
@@ -203,7 +202,7 @@ static void hmmd_stream_push(const uint8_t *work)
         s->buf[s->pos++] = b;
         if (s->pos == 6)
         {
-            // Widen before comparing: 6 + 0xFFFF + 4 wraps a uint16_t, defeating the guard.
+            // The sum has 32 bits, because 6 + 0xFFFF + 4 wraps a uint16_t and then passes the test.
             uint32_t total = 6u + (uint32_t)rd16(s->buf + 4) + 4u;
             if (total > PROTOCORE_HMMD_FRAME_MAX)
             {
@@ -475,27 +474,19 @@ static void hmmd_last(uint8_t *work)
     Hmmd.report = HMMD_CTX(work)->have ? &HMMD_CTX(work)->last : NULL;
 }
 
-#else // no bus seam: the codec half still builds, the three UART entries answer "nothing here"
+#else // no bus seam: the host tests cover the codec above, and these three answer "nothing here"
 
-// These are the SAME THREE ENTRIES the table binds, not a second API beside it. This arm used to
-// define protocore_hmmd_begin(int, int), protocore_hmmd_poll(void) and protocore_hmmd_last(void) -
-// the flat shape from before the namespace - so with PROTOCORE_HAS_BUS at 0 the table below still
-// named hmmd_begin, hmmd_poll and hmmd_last and nothing defined them. The arm did not compile at
-// all, and nothing noticed: every host env states PROTOCORE_PLATFORM_HAS_BUS 1. Thus this half has
-// never been built. The flat three were declared by no header and called by nothing.
-//
-// A stub, not an #error. The eleven I2C parts refuse outright because a part on the other end of a
-// bus has no software stand-in; this one is a codec with a UART seam bolted to it, and the codec -
-// the framing, the resyncing reassembler, the command builders - is exactly what a host can test.
+// These are the same three entries that the table binds, and not a second API beside it. A build with PROTOCORE_HAS_BUS
+// at 0 compiles this arm, and native_hmmd_nobus is that build.
 
 static void hmmd_begin(uint8_t *work)
 {
-    // The stream still resets: the reassembler is pure, and a caller that pushes captured bytes at
+    // The stream still resets: the reassembler is pure. Thus a caller that pushes captured bytes at
     // it after begin() gets the same answers here as it does with a radio wired up.
     Hmmd.stream_reset_args.s = &HMMD_CTX(work)->stream;
     hmmd_stream_reset(work);
     HMMD_CTX(work)->have = EMBED_FALSE;
-    Hmmd.ok = EMBED_FALSE; // no UART was opened, and no caller should act as though one was
+    Hmmd.ok = EMBED_FALSE; // no UART is open, and no caller may act as though one is
 }
 
 static void hmmd_poll(uint8_t *work)
@@ -506,9 +497,9 @@ static void hmmd_poll(uint8_t *work)
 
 static void hmmd_last(uint8_t *work)
 {
-    // Whatever the reassembler last accepted, exactly as the bus arm reports it. A report only ever
-    // arrives through stream_push, which does not need the seam.
-    Hmmd.report = HMMD_CTX(work)->have ? &HMMD_CTX(work)->last : NULL;
+    // Only a poll of the UART keeps a report, and this arm has no UART. Thus there is never a last report.
+    (void)work;
+    Hmmd.report = NULL;
 }
 
 #endif // PROTOCORE_HAS_BUS

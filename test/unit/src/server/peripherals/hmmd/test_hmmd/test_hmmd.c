@@ -1,18 +1,16 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Waveshare HMMD mmWave radar codec (server/peripherals/hmmd/hmmd.h).
 //
-// No vendor protocol document for the S3KM1110 is obtainable. Thus the report path here is PROPERTIES
-// against the layout the module's own header states: header F4 F3 F2 F1, a little-endian
-// intra-frame length of 35, detect(1) + distance(2) + 16 gate energies(2 each), footer F8 F7 F6 F5.
+// The vendor publishes no protocol document for the S3KM1110. Thus the cases of the report use the layout that the
+// header of the module gives. The frame starts with F4 F3 F2 F1 and a little-endian length of 35. Then come detect(1),
+// distance(2) and 16 gate energies(2 each), and the end is F8 F7 F6 F5.
 //
-// The command path is anchored on a published document. The header states the HMMD shares the
-// LD2410's framing exactly, and Hi-Link's "HLK-LD2410 Serial communication protocol" V1.02 prints
-// that envelope in Tables 2 and 3 and prints the open- and close-command frames octet for octet in
-// sec 2.2.1 and 2.2.2. test_ld2410_v102_published_command_envelope is therefore the load-bearing
-// case: those exact octets are what a module of this family accepts. Thus an encoder that got the
-// little-endian length or the word order wrong could not produce them.
+// The cases of the command use a published document. The HMMD has the frames of the LD2410. The document "HLK-LD2410
+// Serial communication protocol" V1.02 of Hi-Link prints the envelope in Tables 2 and 3. Sec 2.2.1 and 2.2.2 print the
+// frames of the open and the close command. The case test_ld2410_v102_published_command_envelope compares the encoder
+// with those octets. An encoder with a wrong length or a wrong order of octets cannot give them.
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/hmmd/hmmd.h"
@@ -57,8 +55,8 @@ void test_declared_frame_geometry(void)
     TEST_ASSERT_EQUAL_INT(4 + 2 + PROTOCORE_HMMD_REPORT_LEN + 4, PROTOCORE_HMMD_FRAME_MAX);
 }
 
-// Every field comes back where it was put: the detection flag, the little-endian distance, and all
-// sixteen little-endian gate energies including ones whose two octets differ.
+// Each field comes back with its value: the detection flag, the little-endian distance, and all sixteen
+// little-endian gate energies. The two octets of some energies are different.
 void test_report_fields_round_trip(void)
 {
     uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
@@ -146,8 +144,8 @@ void test_detection_flag_is_exactly_one(void)
     TEST_ASSERT_EQUAL_UINT16(0u, Hmmd.cm);
 }
 
-// Header: "the header, footer, and the length agreeing with the buffer are the whole of the
-// validation". Each of those three is broken in turn, and each refusal is required.
+// The parser checks the header, the footer and the length of a frame. The case breaks each of the three, and the parser
+// must refuse each frame.
 void test_malformed_report_frames_are_refused(void)
 {
     uint8_t good[PROTOCORE_HMMD_FRAME_MAX];
@@ -218,8 +216,8 @@ void test_malformed_report_frames_are_refused(void)
     TEST_ASSERT_FALSE(Hmmd.ok);
 }
 
-// The reassembler must find a frame in a stream that starts mid-noise, must not report until the
-// last octet arrives, and must be ready for the next frame afterwards.
+// The reassembler must find a frame in a stream that starts with noise. It must report only at the last octet, and it
+// must then be ready for the next frame.
 void test_stream_resyncs_past_noise_and_reports_once(void)
 {
     static const uint8_t NOISE[] = {0x00, 0xF4, 0xF3, 0x11, 0xFF, 0xF4, 0x00, 0x5A};
@@ -294,8 +292,8 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     TEST_ASSERT_EQUAL_UINT16(77u, r.distance_cm);
 }
 
-// A length field wider than the fixed buffer is dropped and not overrunning it, and the stream
-// recovers to decode the next real frame.
+// The stream drops a frame whose length is past the buffer, and writes no octet past the buffer. It then decodes the
+// next good frame.
 void test_stream_drops_an_absurd_length_and_recovers(void)
 {
     static const uint8_t OVERSIZE[6] = {0xF4, 0xF3, 0xF2, 0xF1, 0xFF, 0xFF};
@@ -333,7 +331,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_EQUAL_UINT16(42u, r.distance_cm);
 }
 
-// A frame whose body fails validation is dropped and the reassembler resyncs and not wedging.
+// The stream drops a frame with a bad body. The reassembler then finds the next good frame.
 void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
     uint8_t good[PROTOCORE_HMMD_FRAME_MAX];
@@ -390,10 +388,10 @@ void test_stream_null_arguments_are_refused(void)
     Hmmd.stream_reset(protocore_hmmd_span()); // must not fault
 }
 
-// HLK-LD2410 Serial communication protocol V1.02, Tables 2 and 3: header FD FC FB FA, a 2-octet
-// little-endian frame data length covering the command word plus its value, the little-endian
-// command word, the value, then MFR 04 03 02 01. Sec 2.2.1 prints the open-command frame and 2.2.2
-// the close-command frame in full; the header states this module shares that framing exactly.
+// HLK-LD2410 Serial communication protocol V1.02, Tables 2 and 3. A frame starts with FD FC FB FA. Then comes a
+// little-endian length of 2 octets, the count of the command word and its value. The command word is also
+// little-endian. The value follows, and MFR 04 03 02 01 is the end. Sec 2.2.1 prints the whole frame of the open
+// command, and sec 2.2.2 the one of the close command.
 void test_ld2410_v102_published_command_envelope(void)
 {
     uint8_t buf[32];
@@ -443,7 +441,7 @@ void test_named_command_words(void)
     TEST_ASSERT_EQUAL_size_t(12u, Hmmd.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CONFIG, buf, 12u);
 
-    // The register selector is passed through verbatim and counts toward the frame data length.
+    // The register selector goes out with no change, and the length of the frame data counts it.
     static const uint8_t SEL[3] = {0xAA, 0xBB, 0xCC};
     static const uint8_t REGISTER[15] = {0xFD, 0xFC, 0xFB, 0xFA, 0x05, 0x00, 0x02, 0x00,
                                          0xAA, 0xBB, 0xCC, 0x04, 0x03, 0x02, 0x01};
@@ -456,8 +454,8 @@ void test_named_command_words(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(REGISTER, buf, 15u);
 }
 
-// The frame data length is always 2 (the command word) plus the value octets, and the whole frame
-// is 10 more than that, for every value length the builder accepts.
+// The length of the frame data is always 2, for the command word, plus the octets of the value. The whole frame has 10
+// octets more. The case uses each length of a value that the encoder accepts.
 void test_command_length_field_tracks_the_value(void)
 {
     static const uint8_t VALUE[16] = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
@@ -689,4 +687,55 @@ void test_malformed_ack_frames_are_refused(void)
     Hmmd.parse_report_args.out = &r;
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
+}
+
+// ---- the UART binding: begin, poll and last ------------------------------------------------------------------------
+// native_hmmd builds the bus arm. The host UART seam gives the preload queue to each read. The environment
+// native_hmmd_nobus builds the arm with no bus, where each entry reports that nothing is there.
+
+static const HmmdReport *uart_last(void)
+{
+    Hmmd.last(protocore_hmmd_span());
+    return Hmmd.report;
+}
+
+static embed_bool uart_poll(void)
+{
+    Hmmd.poll(protocore_hmmd_span());
+    return Hmmd.ok;
+}
+
+// Begin opens the UART. Each poll takes the bytes that arrived, and a whole report frame becomes the last report. A
+// frame split over two reads is one report.
+void test_poll_takes_report_frames_off_the_uart(void)
+{
+    Hmmd.begin_args.rx_pin = -1;
+    Hmmd.begin_args.tx_pin = -1;
+    Hmmd.begin(protocore_hmmd_span());
+#if PROTOCORE_HAS_BUS
+    uint8_t frame[PROTOCORE_HMMD_FRAME_MAX];
+    protocore_bus_host_reset();
+    TEST_ASSERT_TRUE(Hmmd.ok);
+    TEST_ASSERT_NULL(uart_last());
+    TEST_ASSERT_FALSE(uart_poll()); // nothing arrived
+
+    build_report(frame, 1u, 120u, GATES);
+    protocore_bus_host_preload(frame, sizeof(frame));
+    TEST_ASSERT_TRUE(uart_poll());
+    TEST_ASSERT_NOT_NULL(uart_last());
+    TEST_ASSERT_EQUAL_UINT16(120u, uart_last()->distance_cm);
+
+    build_report(frame, 1u, 55u, GATES);
+    protocore_bus_host_preload(frame, 20u);
+    TEST_ASSERT_FALSE(uart_poll());
+    TEST_ASSERT_EQUAL_UINT16(120u, uart_last()->distance_cm); // the earlier report stands
+    protocore_bus_host_preload(frame + 20, sizeof(frame) - 20u);
+    TEST_ASSERT_TRUE(uart_poll());
+    TEST_ASSERT_EQUAL_UINT16(55u, uart_last()->distance_cm);
+    protocore_bus_host_reset();
+#else
+    TEST_ASSERT_FALSE(Hmmd.ok); // the call opened no UART
+    TEST_ASSERT_FALSE(uart_poll());
+    TEST_ASSERT_NULL(uart_last());
+#endif
 }
