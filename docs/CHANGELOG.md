@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ed128f7`](https://github.com/dstroy0/ProtoCore/commit/ed128f7ec6d6ef9a9ba3b25e2278e8c2324e7e64))
 - update CHANGELOG.md [skip ci] ([`df647b0`](https://github.com/dstroy0/ProtoCore/commit/df647b0d39d3a0467b6936a517afe16f96cd4744))
 - update CHANGELOG.md [skip ci] ([`5154866`](https://github.com/dstroy0/ProtoCore/commit/5154866efa5ee3fa5e8f5daae37d49b12e9705e2))
 - update CHANGELOG.md [skip ci] ([`1d997b6`](https://github.com/dstroy0/ProtoCore/commit/1d997b6b4ddbc60d977af02ecac68d1c9e2afe9b))
@@ -32,6 +33,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A second begin of the SSH forward closes each listener and each socket of the open forwards. ([`7a158ee`](https://github.com/dstroy0/ProtoCore/commit/7a158ee7b142a1088170b0557a8a4521f68453dc))
 - An SSH tunnel loses no byte for a slow target, and a new tunnel takes no socket of the old one. ([`f0f1b03`](https://github.com/dstroy0/ProtoCore/commit/f0f1b0372dcdceccbfc656b3dea48d26b3cdee12))
 - The SCP server takes several files from one command, a record of times and a target directory, and it ends each channel one time. ([`3de7fd6`](https://github.com/dstroy0/ProtoCore/commit/3de7fd67976ff413c6fa9529ff6a511b49638a08))
 - An OPC UA answer that does not fit is a fault with a reason, and the cases call each service through the client. ([`1fd77de`](https://github.com/dstroy0/ProtoCore/commit/1fd77de8303e664f91a6a829bd0b645ad23c4a3f))
