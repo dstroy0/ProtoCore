@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`3aff6f7`](https://github.com/dstroy0/ProtoCore/commit/3aff6f7380b38dbd41e0565e4862d92e90a537c2))
 - update CHANGELOG.md [skip ci] ([`9409f22`](https://github.com/dstroy0/ProtoCore/commit/9409f22f86025b7975accb356a320cfc398e6a9e))
 - update CHANGELOG.md [skip ci] ([`5f3f79c`](https://github.com/dstroy0/ProtoCore/commit/5f3f79cfb1a60b43948f4d51c78c93d8971e7370))
 - update CHANGELOG.md [skip ci] ([`93e8cb4`](https://github.com/dstroy0/ProtoCore/commit/93e8cb4a038b300fd73b7a175196c10ea2780762))
@@ -37,6 +38,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The port takes idemIP main, and idemIP gives each datagram that came in fragments to its socket whole. ([`8c71175`](https://github.com/dstroy0/ProtoCore/commit/8c71175cb0fea7fce9c8a258d91658af74ce10ee))
 - One module owns each state machine: the end of a TCP connection, the SSH key exchange window, the HTTP/2 and HTTP/3 request, the TLS handshake. ([`70ade4e`](https://github.com/dstroy0/ProtoCore/commit/70ade4e4f171766b4befd88fb6214156b8355399))
 - The idemIP port holds no part of five state machines of the stack, and quic_conn.c holds its packet number spaces. ([`c474d40`](https://github.com/dstroy0/ProtoCore/commit/c474d407289ed04036f10087e2428e65f3844a10))
 - After the login timeout, the SSH server removes the keys of the client and gives its entry to the next client. ([`be8abf2`](https://github.com/dstroy0/ProtoCore/commit/be8abf22d0d4a5787c414245894eee791bdaad3d))
@@ -108,6 +110,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`17d2dee`](https://github.com/dstroy0/ProtoCore/commit/17d2deeb938449452a73303d32df81e75bdd4731))
+- update the ESP32 build footprint table [skip ci] ([`1538e69`](https://github.com/dstroy0/ProtoCore/commit/1538e696869b04e53296e9b8a1774ee1efca9dcc))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`86e6622`](https://github.com/dstroy0/ProtoCore/commit/86e6622baa850b6755e5bdd8a2982454048cb9ce))
 - update the ESP32 build footprint table [skip ci] ([`3e418d1`](https://github.com/dstroy0/ProtoCore/commit/3e418d167d7e838473b5cb0d6a6565e7720abad9))
 - update the ESP32 build footprint table [skip ci] ([`743a8d8`](https://github.com/dstroy0/ProtoCore/commit/743a8d824465098e7c6cbc049243d3adeba0ee85))
 - update the ESP32 build footprint table [skip ci] ([`498c13c`](https://github.com/dstroy0/ProtoCore/commit/498c13ce5907bac456fd04628d74b867adbb365a))
