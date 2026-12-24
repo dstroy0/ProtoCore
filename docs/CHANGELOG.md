@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1d997b6`](https://github.com/dstroy0/ProtoCore/commit/1d997b6b4ddbc60d977af02ecac68d1c9e2afe9b))
 - update test report + coverage [skip ci] ([`27c1f15`](https://github.com/dstroy0/ProtoCore/commit/27c1f15c779690042ffca77888f0106c3069948d))
 - update CHANGELOG.md [skip ci] ([`495c9c6`](https://github.com/dstroy0/ProtoCore/commit/495c9c63fbc5fa08e776414c26aa5622507982f8))
 - update CHANGELOG.md [skip ci] ([`3490ba8`](https://github.com/dstroy0/ProtoCore/commit/3490ba87f3a81382bfb6e824bb5786f79d3627be))
@@ -29,6 +30,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The HTTP parser takes the host from an absolute target and refuses a target with no path, and a WebDAV list obeys its limit. ([`d7ce652`](https://github.com/dstroy0/ProtoCore/commit/d7ce652eadbf1d17b80d907545c8f861bc757468))
+- The OPC UA server takes each message up to its advertised size from two clients, and answers a bad header with an Error message. ([`e89c39c`](https://github.com/dstroy0/ProtoCore/commit/e89c39c80cef7f1f604a260f22897efdcae2687b))
 - The SSH, base64, Modbus and OPC UA code has one copy of each repeated block. ([`2f88494`](https://github.com/dstroy0/ProtoCore/commit/2f884947ca4f565145a7dc4ececcf885fc9c63b9))
 - The ESP die profiles with the same sizes take them from one header. ([`3da5008`](https://github.com/dstroy0/ProtoCore/commit/3da50084539a8088684158a32c4161ab9c36a1b2))
 - The CSRF gate and a plain listener of a TLS build each have their own cases. ([`ad3ed50`](https://github.com/dstroy0/ProtoCore/commit/ad3ed50935e1075b241f8f943a899a1205675352))
