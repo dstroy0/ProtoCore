@@ -5,16 +5,15 @@
  * @file websocket_sse.c
  * @brief WebSocket (RFC 6455) and Server-Sent Events upgrade, and the send/broadcast API for both.
  *
- * The WS handshake (Sec-WebSocket-Accept over SHA-1+base64, optional permessage-deflate) and the
- * SSE 200 upgrade. The frame codecs live in the presentation layer (websocket/, sse/); this file is
- * the half that owns the slot handoff. The upgrade entry points are declared in protocore.h and
- * called by the route dispatcher.
+ * This file does the WebSocket handshake, with the optional permessage-deflate, and the 200 of an event stream. It
+ * gives the connection to the frame code in websocket/ or sse/. protocore.h declares the two upgrade functions, and the
+ * route dispatch calls them.
  */
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.has: the permessage-deflate token in Sec-WebSocket-Extensions
 #include "memoria_operor/memoria_operor.h"
-#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_pool: the request being upgraded
-#include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the slot a refusal is written on
+#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_pool: the request of the upgrade
+#include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the connection of a refusal
 #include "network_drivers/transport/tcp/tcp.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -48,9 +47,8 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /**
  * @brief Compute the Sec-WebSocket-Accept value for the HTTP 101 response.
  *
- * Concatenates the client key with the RFC 6455 magic GUID, SHA-1 hashes
- * the result, and base64-encodes the 20-byte digest into @p out.
- * @p out must be at least 29 bytes (28 base64 chars + null terminator).
+ * RFC 6455 sec 4.2.2: the value is the base64 text of the SHA-1 digest over the client key and a fixed GUID. @p out
+ * needs 29 bytes, for 28 characters and the NUL.
  */
 static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, char *out)
 {
@@ -128,10 +126,7 @@ void ws_send_version_required(uint8_t slot_id)
 }
 
 /**
- * @brief Send the HTTP 101 Switching Protocols handshake and upgrade the slot.
- *
- * Does NOT close the TCP connection: the slot moves from HTTP parse ownership to WS frame parse
- * ownership.
+ * @brief Send the HTTP 101 Switching Protocols answer, and give the connection to the frame parser.
  */
 int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
@@ -213,7 +208,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
     ConnPoolV.slot = slot_id;
     ConnPool.flush(protocore_conn_pool_span());
 
-    // Reset HTTP parser but keep the TCP slot -- WS owns it now
+    // The frame parser has the connection now, and the next request on it starts with an empty parser
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
 
     WsV.slot = slot_id;
@@ -228,7 +223,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
 
 #if PROTOCORE_ENABLE_SSE
 /**
- * @brief Send the HTTP 200 + SSE headers and promote the slot to SSE mode.
+ * @brief Send the header fields of an event stream, and give the connection to the stream.
  */
 embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
@@ -295,8 +290,7 @@ void ws_send_text(uint8_t ws_id, const char *text)
     Ws.send_frame(protocore_ws_span());
     if (WsV.ok)
     {
-        // has itself checked protocore_conn_active(), and nothing between the two can tear the slot down
-        // on a single-threaded run. It is a re-check for the marshalled send path.
+        // The send can go through the queue of another task. Thus the connection can end before the flush.
         ConnPoolV.slot = ws->slot_id;
         ConnPool.active(protocore_conn_pool_span());
         if (ConnPoolV.ok)
@@ -376,7 +370,7 @@ void protocore_sse_send(uint8_t protocore_sse_id, const char *data, const char *
     Sse.write(protocore_sse_span());
     if (SseV.ok)
     {
-        // has itself checked protocore_conn_active(). Thus the slot is still live here.
+        // The send can go through the queue of another task. Thus the connection can end before the flush.
         ConnPoolV.slot = sse->slot_id;
         ConnPool.active(protocore_conn_pool_span());
         if (ConnPoolV.ok)

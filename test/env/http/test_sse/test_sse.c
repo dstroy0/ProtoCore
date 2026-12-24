@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -372,6 +372,41 @@ void test_sse_format_all_fields_ordering()
                       n);
 }
 
+// WHATWG HTML, Server-sent events: a line end ends a field. Thus each line of the data needs a data field of its own.
+// An empty line in the data then ends no event.
+void test_sse_format_gives_each_line_its_data_field()
+{
+    char buf[96];
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "one\ntwo\r\nthree\rfour", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING("data: one\ndata: two\ndata: three\ndata: four\n\n", buf);
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "a\n\nevent: b", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING("data: a\ndata: \ndata: event: b\n\n", buf);
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "end\n", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING("data: end\ndata: \n\n", buf);
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING("data: \n\n", buf);
+}
+
+void test_sse_format_refuses_a_line_end_in_a_name_or_an_id()
+{
+    char buf[96];
+    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, sizeof(buf), "x", "name\ndata: forged", NULL));
+    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, sizeof(buf), "x", NULL, "7\rdata: forged"));
+}
+
+// Each place of the record where the bytes can run out gives 0. A size one byte larger than the record gives it whole.
+void test_sse_format_at_each_size_is_whole_or_nothing()
+{
+    static const char WHOLE[] = "event: e\nid: 1\ndata: a\ndata: b\n\n";
+    char buf[sizeof(WHOLE)];
+    for (size_t size = 0u; size < sizeof(WHOLE); size++)
+    {
+        TEST_ASSERT_EQUAL_INT(0, sse_format(buf, size, "a\nb", "e", "1"));
+    }
+    TEST_ASSERT_EQUAL_INT((int)sizeof(WHOLE) - 1, sse_format(buf, sizeof(WHOLE), "a\nb", "e", "1"));
+    TEST_ASSERT_EQUAL_STRING(WHOLE, buf);
+}
+
 void test_sse_format_null_data_returns_zero()
 {
     char buf[64];
@@ -550,6 +585,9 @@ int main()
     RUN_TEST(test_sse_format_event_and_data);
     RUN_TEST(test_sse_format_id_and_data);
     RUN_TEST(test_sse_format_all_fields_ordering);
+    RUN_TEST(test_sse_format_gives_each_line_its_data_field);
+    RUN_TEST(test_sse_format_refuses_a_line_end_in_a_name_or_an_id);
+    RUN_TEST(test_sse_format_at_each_size_is_whole_or_nothing);
     RUN_TEST(test_sse_format_null_data_returns_zero);
     RUN_TEST(test_sse_format_overflow_returns_zero);
     RUN_TEST(test_sse_format_zero_size_returns_zero);

@@ -5,22 +5,20 @@
  * @file sse.h
  * @brief Layer 6 (Presentation) -- Server-Sent Events connection pool.
  *
- * SSE (WHATWG HTML Living Standard, Server-sent events; the W3C EventSource
- * API) is a long-lived HTTP GET response with Content-Type: text/event-stream.
- * After the initial headers the connection stays open indefinitely; the server
- * pushes newline-delimited event records at any time.
+ * An event stream (WHATWG HTML Living Standard, Server-sent events) is the response to one GET request, with the
+ * Content-Type text/event-stream. The connection stays open after the header fields. Then the server can send an event
+ * record at any time.
  *
  * **Event record format** (WHATWG HTML, Server-sent events)
  * ```
  * [event: <name>\n]
  * [id: <id>\n]
- * data: <payload>\n
+ * data: <line>\n      (one for each line of the data)
  * \n
  * ```
  *
- * Each SseConn occupies one TCP slot from conn_pool[] for the lifetime of
- * the subscription.  The total number of simultaneous SSE connections is
- * capped at MAX_SSE_CONNS.
+ * Each SseConn has one connection of conn_pool[] until the client ends the subscription. MAX_SSE_CONNS bounds the
+ * number of streams at one time.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -42,13 +40,12 @@ EMBED_BEGIN_DECLS
 /**
  * @brief SSE connection state stored in protocore_sse_pool[].
  *
- * Allocated when the SSE handshake (200 + headers) is sent.  slot_id ties
- * this entry back to conn_pool[] and the underlying TCP PCB.
+ * The upgrade takes an entry before it sends the header fields. slot_id is the index of its connection in conn_pool[].
  */
 typedef struct
 {
     uint8_t protocore_sse_id; ///< Index into protocore_sse_pool[] (set at init).
-    uint8_t slot_id;          ///< Owning TCP slot in conn_pool[].
+    uint8_t slot_id;          ///< The connection of this stream in conn_pool[].
     embed_bool active;        ///< True when this entry is in use.
 
     /** Path this client subscribed to (for protocore_sse_broadcast() matching). */
@@ -103,7 +100,7 @@ typedef struct
  * same handle.
  *
  * @var SseVars::slot
- *                           the TCP slot a call acts on
+ *                           the connection that a call acts on
  * @var SseVars::id
  *                           the route id a lookup names
  * @var SseVars::route
@@ -119,7 +116,7 @@ typedef struct
  * @var SseVars::u8
  *                           the route id an add reports, or ::PROTOCORE_SSE_NONE when full
  * @var SseVars::n
- *                           bytes format wrote, excluding the terminator
+ *                           bytes that format wrote, without the NUL at the end
  * @var SseVars::conn
  *                           the stream an alloc or a find reports, or NULL
  * @var SseVars::handler
@@ -127,18 +124,17 @@ typedef struct
  * @var SseNs::route_add
  *                             record one route's subscribe handler
  * @var SseNs::route_reset
- *                             empty the handler table; a route holds the id an add returned. Thus
- *                            this empties with the routes
+ *                             empty the handler table, together with the routes that have its ids
  * @var SseNs::route_connect
  *                             the subscribe handler an id names
  * @var SseNs::init
- *                             set every pool slot inactive; called once from begin()
+ *                             set each entry of the pool inactive
  * @var SseNs::alloc
- *                             take a stream and bind it to a TCP slot
+ *                             take a stream and bind it to a connection
  * @var SseNs::find
- *                             the stream bound to a TCP slot
+ *                             the stream of a connection
  * @var SseNs::free
- *                             release the stream bound to a TCP slot
+ *                             release the stream of a connection
  * @var SseNs::stream_open
  *                             run the connect of the route for the stream of a TCP connection; ok tells if the
  *                             connection has one
@@ -152,14 +148,13 @@ typedef struct
  * Every entry takes the borrow of the module. The file sse.c alone sets the layout of those bytes, and this
  * file never names it. A caller gets one from ::protocore_sse_span.
  *
- * format emits `event: <event>\n` (if event), `id: <event_id>\n` (if event_id), then
- * `data: <data>\n\n` per the WHATWG event-stream format. It touches no connection state. Thus it is
- * unit-testable on its own; write wraps it with the send. A caller that needs immediate delivery
- * flushes the connection itself afterwards.
+ * format writes the event name and the id when the caller gives them. Then it writes one data field for each line of
+ * the data. It refuses a name or an id with a line end in it, because the rest of the text is a new field to the
+ * client. It uses no connection. write sends the record that format wrote, and the caller flushes the connection.
  */
 typedef struct
 {
-    uint8_t slot;            ///< the TCP slot a call acts on
+    uint8_t slot;            ///< the connection that a call acts on
     uint8_t id;              ///< the route id a lookup names
     SseConn *stream;         ///< the stream a write goes to
     SseRouteArgs route;      ///< what one subscribe route records

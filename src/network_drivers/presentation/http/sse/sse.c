@@ -12,7 +12,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a stream sends on
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a stream.
 #include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #include "spatium/spatium.h"                                 // spat.ok: whether the pool had the bytes
 #include "sse.h"
@@ -21,11 +21,9 @@ EMBED_BEGIN_DECLS
 
 SseConn protocore_sse_pool[MAX_SSE_CONNS];
 
-// The per-route subscribe handlers and the framing buffer. A handler belongs here and not in
-// the route table: a route decides where a request goes, and what runs once a client subscribes is
-// this module's business. A route carries the id that names the set. Only what is not derivable:
-// the regions live at fixed offsets in the caller's borrow. Thus the macro below computes them from
-// the pointer and not the context storing them.
+// The subscribe handler of each route, and the buffer of the format. The route table decides where a request goes, and
+// this module decides what runs when a client subscribes. Thus the handler is here, and a route has its id. Each region
+// has a fixed offset in the borrow of the caller. Thus the macro below computes it from the pointer.
 typedef struct
 {
     SseConnectHandler on_connect[MAX_ROUTES]; ///< one subscribe handler per route
@@ -66,9 +64,8 @@ void protocore_sse_route_add(uint8_t *work)
     SseV.u8 = SSE_CTX(work)->count++;
 }
 
-// Empty the handler table. A route holds the id an add returned. Thus this belongs with whatever
-// empties the routes - otherwise every re-registration appends a handler nothing can reach any
-// more, and the table, which is bounded, fills and starts refusing.
+// Empty the handler table. A route has the id that an add gave. Thus this call goes with the call that empties the
+// routes. Without it, each new set of routes adds handlers that nothing can reach, until the table has no free row.
 void protocore_sse_route_reset(uint8_t *work)
 {
     SSE_CTX(work)->count = 0;
@@ -168,9 +165,8 @@ void protocore_sse_stream_close(uint8_t *work)
     Sse.free(work);
 }
 
-// Append `len` bytes of `src` at *pos if the whole record still leaves room for a trailing NUL (content must
-// fit in n-1). Returns false the moment it would not fit. Thus a record that overflows reports 0 and not a
-// truncated frame. memcpy of a known-length span, no format parsing.
+// Append `len` bytes of `src` at *pos when they fit in n-1 bytes, because a NUL ends the record. The result is false
+// when they do not fit. Thus a record that is too long gives 0, and no cut record goes out.
 static inline embed_bool sse_append(char *buf, size_t n, size_t *pos, const char *src, size_t len)
 {
     if (*pos + len > n - 1)
@@ -179,6 +175,39 @@ static inline embed_bool sse_append(char *buf, size_t n, size_t *pos, const char
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + *pos, .src = src, .bytes = len);
     *pos += len;
+    return EMBED_TRUE;
+}
+
+// True when `text` has no line end in its first `n` bytes. A line end in an event name or in an id starts a new field.
+static embed_bool sse_one_line(const char *text, size_t n)
+{
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = n);
+    return (embed_bool)(EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = len, .other = "\r\n") == len);
+}
+
+// Append one data field for each line of `data`. The client puts the lines together again, with a line feed between two
+// of them. A line ends with CR LF, with LF or with CR.
+static embed_bool sse_append_lines(char *buf, size_t n, size_t *pos, const char *data)
+{
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = data, .cap = n);
+    size_t at = 0u;
+    embed_bool more = EMBED_TRUE;
+    while (more)
+    {
+        const size_t line =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = data + at, .cap = len - at, .other = "\r\n");
+        if (!sse_append(buf, n, pos, "data: ", 6u) || !sse_append(buf, n, pos, data + at, line) ||
+            !sse_append(buf, n, pos, "\n", 1u))
+        {
+            return EMBED_FALSE;
+        }
+        at += line;
+        more = at < len;
+        if (more)
+        {
+            at += (data[at] == '\r' && data[at + 1u] == '\n') ? 2u : 1u;
+        }
+    }
     return EMBED_TRUE;
 }
 
@@ -193,15 +222,15 @@ void protocore_sse_format(uint8_t *work)
         return;
     }
 
-    // WHATWG event-stream field order: event, then id, then data (blank line terminates the record). A
-    // branchless memcpy framer - fixed prefixes + cellul.len/memcpy of each value + the terminators - instead of
-    // three snprintf("%s") calls; ~an order of magnitude cheaper on the Xtensa vsnprintf path, which matters
-    // for a high-rate broadcast fan-out (many subscribers). Byte-identical output (test_sse_format).
-    // Bounded lengths (cellul.len, cap n): a field can never exceed the output buffer (an over-long value makes
-    // the append fail and the record report 0), and cellul.len never reads past `n` if a value is unterminated.
+    // The fields go in the order event, id, data, and an empty line ends the record. Each length has the bound n. Thus
+    // a value that does not fit makes the append fail, and the record gives 0.
     size_t pos = 0;
     const char *event = SseV.event_args.event;
     const char *id = SseV.event_args.event_id;
+    if ((event && !sse_one_line(event, n)) || (id && !sse_one_line(id, n)))
+    {
+        return;
+    }
     if (event && (!sse_append(buf, n, &pos, "event: ", 7) ||
                   !sse_append(buf, n, &pos, event, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = event, .cap = n)) ||
                   !sse_append(buf, n, &pos, "\n", 1)))
@@ -214,15 +243,12 @@ void protocore_sse_format(uint8_t *work)
     {
         return;
     }
-    if (!sse_append(buf, n, &pos, "data: ", 6) ||
-        !sse_append(buf, n, &pos, SseV.event_args.data,
-                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SseV.event_args.data, .cap = n)) ||
-        !sse_append(buf, n, &pos, "\n\n", 2))
+    if (!sse_append_lines(buf, n, &pos, SseV.event_args.data) || !sse_append(buf, n, &pos, "\n", 1))
     {
         return;
     }
 
-    buf[pos] = '\0'; // pos <= n-1 by construction. Thus the NUL always fits
+    buf[pos] = '\0'; // each append leaves one byte free
     SseV.n = (int)pos;
 }
 
@@ -247,7 +273,7 @@ void protocore_sse_write(uint8_t *work)
     ConnPoolV.io.data = SSE_CTX(work)->buf;
     ConnPoolV.io.len = (embed_u16)SseV.n;
     ConnPool.send(protocore_conn_pool_span());
-    SseV.ok = EMBED_TRUE;
+    SseV.ok = ConnPoolV.ok;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

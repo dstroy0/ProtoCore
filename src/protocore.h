@@ -1267,8 +1267,9 @@ void on_sse(const char *path, SseConnectHandler on_connect);
 /**
  * @brief Push an event to one SSE client.
  *
- * Formats and sends `event: ...\ndata: ...\nid: ...\n\n` to the client on @p protocore_sse_id. A field can be NULL, and
- * the output then has no such field. The data field is necessary, and NULL there sends nothing.
+ * The event goes to the client on @p protocore_sse_id. A name or an id can be NULL, and the event then has no such
+ * field. The data is necessary, and NULL there sends nothing. The data can have several lines, and the client gets them
+ * as they are. A name or an id with a line end in it sends nothing.
  *
  * @param protocore_sse_id  Index into protocore_sse_pool[].
  * @param data    Event data string (required).
