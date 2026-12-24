@@ -514,8 +514,10 @@ void test_a_control_line_past_the_buffer_draws_an_error(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line + sizeof(line) - (sizeof(NAME_AT_THE_END) - 1u),
                .src = NAME_AT_THE_END, .bytes = sizeof(NAME_AT_THE_END) - 1u);
     sends(channel, line, sizeof(line));
-    expect_data("\x02unsupported scp record\n", 24u);
+    static const char REFUSAL[] = "\x02unsupported scp record\n";
     expect_end(1u);
+    TEST_ASSERT_EQUAL_size_t(text_len(REFUSAL), g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY(REFUSAL, g_answer.data, text_len(REFUSAL));
 }
 
 // The source tells of a file that it cannot open, or that it cannot read to its end. The other files arrive, and the
