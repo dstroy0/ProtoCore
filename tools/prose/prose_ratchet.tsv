@@ -135,7 +135,6 @@ src/network_drivers/application/ntp_service/ntp_service.h	7
 src/network_drivers/application/nts/nts.h	7
 src/network_drivers/application/ptp/ptp.c	2
 src/network_drivers/application/ptp/ptp.h	10
-src/network_drivers/application/smb/ntlm/ntlm.h	3
 src/network_drivers/application/smb/ntlmssp/ntlmssp.h	7
 src/network_drivers/application/smb/spnego/spnego.c	1
 src/network_drivers/application/smb/spnego/spnego.h	2
@@ -578,8 +577,6 @@ src/shared/der/der.c	5
 src/shared/der/der.h	11
 src/shared/hex/hex.c	7
 src/shared/hex/hex.h	7
-src/shared/ip/ip.c	14
-src/shared/ip/ip.h	7
 src/shared/log/log.c	10
 src/shared/log/log.h	15
 src/shared/pcap/pcap.c	4
@@ -587,8 +584,6 @@ src/shared/pcap/pcap.h	5
 src/shared/speed_opt/speed_opt.h	10
 src/shared/time_compat/time_compat.c	3
 src/shared/time_compat/time_compat.h	3
-src/shared/utf8/utf8.c	2
-src/shared/utf8/utf8.h	4
 src/web_assets/wizard/build_assets.py	2
 src/web_assets/wizard/gen_favicons.py	7
 src/web_assets/wizard/gen_theme_blobs.py	8
@@ -1264,11 +1259,9 @@ test/unit/src/services/transportation/nema_ts2/test_nema_ts2/test_nema_ts2.c	10
 test/unit/src/services/transportation/ntcip/test_ntcip/test_ntcip.c	12
 test/unit/src/shared/crc/test_crc/test_crc.c	21
 test/unit/src/shared/hex/test_hex/test_hex.c	12
-test/unit/src/shared/ip/test_ip/test_ip.c	16
 test/unit/src/shared/log/test_log/test_log.c	26
 test/unit/src/shared/pcap/test_pcap/test_pcap.c	8
 test/unit/src/shared/time_compat/test_time_compat/test_time_compat.c	7
-test/unit/src/shared/utf8/test_utf8/test_utf8.c	13
 tools/ci_tooling/assets/pack_favicons.sh	1
 tools/ci_tooling/assets/render_diagrams.sh	12
 tools/ci_tooling/assets/svg_tooltips.py	4

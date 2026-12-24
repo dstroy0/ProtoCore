@@ -310,7 +310,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
-| `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | - | MQTT with a net stack: the session arm, its storage borrow and the transport half the codec env compiles away |
+| `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
 | `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
 | `native_msgpack_wire` | `PROTOCORE_ENABLE_MSGPACK=1` | `unit/src/network_drivers/presentation/codec/msgpack/test_msgpack` | MessagePack codec (network_drivers/presentation/codec/msgpack). |
 | `native_mtconnect` | `PROTOCORE_ENABLE_MTCONNECT=1` | `unit/src/services/machine_tool/mtconnect/test_mtconnect` | MTConnect agent response codec (services/machine_tool/mtconnect, ANSI/MTC1.4). |
@@ -335,7 +335,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_oidc_rfc7515` | `PROTOCORE_ENABLE_OIDC=1` | `unit/src/services/security/oidc/test_oidc` | OpenID Connect RS256 ID Token verifier (services/security/oidc). |
 | `native_opcua` | `PROTOCORE_ENABLE_OPCUA=1` | `unit/src/services/opcua/test_opcua` | OPC UA Binary server core (services/fieldbus/opcua). |
 | `native_opcua_client` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1` | `unit/src/services/opcua/opcua_client/test_opcua_client` |  |
-| `native_opcua_server` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1` | `unit/src/services/opcua/test_opcua_server` | The OPC UA server on a TCP connection. |
+| `native_opcua_server` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/services/opcua/test_opcua_server` | The OPC UA server on a TCP connection. |
 | `native_openadr` | `PROTOCORE_ENABLE_OPENADR=1` | `unit/src/services/energy/openadr/test_openadr` | OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter. |
 | `native_ota` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_OTA=1` | `env/http/test_http_ota` | Parser streaming-body hook (OTA) - exercises http_parser with PROTOCORE_ENABLE_OTA=1 with a mock sink (no ESP32 Update dependency). |
 | `native_ota_rollback` | `PROTOCORE_ENABLE_OTA_ROLLBACK=1`, `PROTOCORE_HAS_VENDOR_OTA=1` | `unit/src/server/update/test_ota_rollback` | OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested; the esp_ota commit/rollback are ESP32-only. |
@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6931 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6990 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -32392,7 +32392,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ip (12 tests)</b></summary>
+<summary><b>test_ip (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_v4_round_trip</b></summary>
@@ -32400,9 +32400,9 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc5952_canonical_output</b> &mdash; <i>sec 4.1: leading zeros in a field are suppressed</i></summary>
+    <summary><b>test_rfc5952_canonical_output</b> &mdash; <i>sec 4.1: a field has no zero in front</i></summary>
 
-    * **Objective**: sec 4.1: leading zeros in a field are suppressed
+    * **Objective**: sec 4.1: a field has no zero in front
     * **Assertions**:
       * `Assert true message (parse(CASES[i].in, &ip), CASES[i].in)`
       * `Assert equal string message (CASES[i].want, format(&ip, out, sizeof(out)), CASES[i].in)`
@@ -32429,6 +32429,58 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_count_of_fields_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse(BAD[i], &ip), BAD[i])`
+      * `Assert true message (parse(GOOD[i], &ip), GOOD[i])`
+      * `Assert true (parse("1:2:3:4:5:6:102:304", &six))`
+      * `Assert true (parse("1:2:3:4:5:6:1.2.3.4", &dotted))`
+      * `Assert true (protocore_ip_equal_at(&six, &dotted))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_octet_has_no_zero_in_front</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse(BAD[i], &ip), BAD[i])`
+      * `Assert true (parse("10.0.0.100", &ip))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_text_leaves_the_address</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse(BAD[i], &ip), BAD[i])`
+      * `Assert true message (protocore_ip_equal_at(&before, &ip), BAD[i])`
+      * `Assert false (parse(NULL, &ip))`
+      * `Assert false (parse("1.2.3.4", NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_empty_address</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, IpV.n)`
+      * `Assert equal uint (0u, IpV.n)`
+      * `Assert equal uint (0u, IpV.n)`
+      * `Assert equal uint (0u, IpV.n)`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope)`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope)`
+      * `Assert true (protocore_ip_equal_at(&none, &none))`
+      * `Assert false (protocore_ip_equal_at(NULL, &none))`
+      * `Assert false (protocore_ip_equal_at(&none, NULL))`
+      * `Assert true (protocore_ip_unspecified_at(&none))`
+      * `Assert true (protocore_ip_unspecified_at(NULL))`
+      * `Assert false (protocore_ip_is_v4_mapped(NULL))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, protocore_ip_to_v4_be(NULL));`
+      * `Assert false (protocore_ip_prefix_match_at(NULL, &four, 0u))`
+      * `Assert false (protocore_ip_prefix_match_at(&four, NULL, 0u))`
+      * `Assert false (protocore_ip_prefix_match_at(&four, &none, 0u))`
+      * `Assert false (protocore_ip_prefix_match_at(&none, &none, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_constructors_match_the_parser</b></summary>
 
     * **Assertions**:
@@ -32440,9 +32492,9 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_to_v4_be</b> &mdash; <i>a v6 address that is not v4-mapped has no v4 form</i></summary>
+    <summary><b>test_to_v4_be</b> &mdash; <i>an IPv6 address has no IPv4 form, unless it is a mapped address</i></summary>
 
-    * **Objective**: a v6 address that is not v4-mapped has no v4 form
+    * **Objective**: an IPv6 address has no IPv4 form, unless it is a mapped address
     * **Assertions**:
       * `Assert true (parse("1.2.3.4", &ip))`
       * `TEST_ASSERT_EQUAL_HEX32(0x01020304u, protocore_ip_to_v4_be(&ip));`
@@ -32490,11 +32542,19 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("8.8.8.8"))`
       * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.15.255.255"))`
       * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.32.0.0"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("169.253.0.1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("192.167.0.1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_MULTICAST, scope_of("239.255.255.255"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("240.0.0.1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.1.0.0"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.0.1.0"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.0.0.1"))`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_classify_v6</b></summary>
+    <summary><b>test_classify_v6</b> &mdash; <i>fe80::/10 ends at febf.</i></summary>
 
+    * **Objective**: fe80::/10 ends at febf.
     * **Assertions**:
       * `Assert equal int (PROTOCORE_IP_SCOPE_UNSPECIFIED, scope_of("::"))`
       * `Assert equal int (PROTOCORE_IP_SCOPE_LOOPBACK, scope_of("::1"))`
@@ -32503,6 +32563,12 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `Assert equal int (PROTOCORE_IP_SCOPE_PRIVATE, scope_of("fd00::1"))`
       * `Assert equal int (PROTOCORE_IP_SCOPE_MULTICAST, scope_of("ff02::1"))`
       * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("2001:db8::1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_LINK_LOCAL, scope_of("febf::1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("fec0::1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_PRIVATE, scope_of("::ffff:10.0.0.1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_LOOPBACK, scope_of("::ffff:127.0.0.1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("::ff00:0:1"))`
+      * `Assert equal int (PROTOCORE_IP_SCOPE_GLOBAL, scope_of("::ff:0:2"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -32517,6 +32583,25 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `Assert false (IpV.ok)`
       * `Assert true (parse("8.8.8.8", &addr))`
       * `Assert true (IpV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_prefix_ends_inside_an_octet</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse(ROWS[row].address, &address))`
+      * `Assert true (parse(ROWS[row].block, &block))`
+      * `Assert equal message (ROWS[row].inside, protocore_ip_prefix_match_at(&address, &block, ROWS[row].length)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_format_needs_the_whole_text</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse(TEXTS[row], &ip))`
+      * `Assert equal string (TEXTS[row], out)`
+      * `TEST_ASSERT_EQUAL_size_t(length, IpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, IpV.n);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -39072,7 +39157,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mqtt (19 tests)</b></summary>
+<summary><b>test_mqtt (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_table_2_4_remaining_length_boundaries</b></summary>
@@ -39131,7 +39216,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `Assert equal uint (sizeof(WANT), MqttV.n)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));`
       * `Assert true (MqttV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8(0x34, g_out[9]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x36, g_out[9]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -39333,6 +39418,449 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `Assert false (MqttV.ok)`
       * `Assert false (MqttV.ok)`
       * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_connect_refuses_what_the_document_does_not_allow</b> &mdash; <i>A room that ends inside the variable header takes no octet past its end.</i></summary>
+
+    * **Objective**: A room that ends inside the variable header takes no octet past its end.
+    * **Assertions**:
+      * `Assert true (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `Assert false (build_connect())`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA5, g_body[7]);`
+      * `Assert false (build_connect())`
+      * `Assert true (build_connect())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_topic_filter_has_its_wildcards_alone_in_a_level</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (MqttV.ok, GOOD[index])`
+      * `Assert true message (MqttV.ok, GOOD[index])`
+      * `Assert false message (MqttV.ok, BAD[index])`
+      * `Assert false message (MqttV.ok, BAD[index])`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_has_an_identifier_and_a_topic</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert true (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x30, g_out[0]);`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_build_can_use_one_area</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (sizeof(WANT), MqttV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_malformed_header_is_not_a_short_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse_header(header, sizeof(header)))`
+      * `Assert false (MqttV.malformed)`
+      * `Assert false (parse_header(header, sizeof(header)))`
+      * `Assert true (MqttV.malformed)`
+      * `Assert false (parse_header(LONG, 4u))`
+      * `Assert false (MqttV.malformed)`
+      * `Assert false (parse_header(LONG, 5u))`
+      * `Assert true (MqttV.malformed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_body_that_is_not_all_there_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_received_message_obeys_the_rules_of_a_topic</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_with_a_reserved_value_is_malformed</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_INT32(-1, MqttV.i32);`
+      * `Assert false (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_MQTT_SUBACK_FAILURE, MqttV.u8);`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_codec_refuses_a_call_with_no_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_mqtt_session (35 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_connect_goes_out_and_the_connack_opens_the_session</b></summary>
+
+    * **Assertions**:
+      * `Assert true (MqttV.ok)`
+      * `Assert false (publish("t", "x", 1u, 0))`
+      * `Assert false (subscribe("t", 0))`
+      * `Assert false (connected())`
+      * `Assert true (connected())`
+      * `Assert true (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_that_is_not_an_accepted_connack_closes</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_connack_closes</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_that_cannot_start_reports_it</b> &mdash; <i>Each connection of the TCP client is in use.</i></summary>
+
+    * **Objective**: Each connection of the TCP client is in use.
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+      * `Assert true (DialV.i32 >= 0)`
+      * `Assert false (MqttV.ok)`
+      * `Assert false (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_does_not_open_ends_the_connect</b> &mdash; <i>The time of the connect bounds a silent Server.</i></summary>
+
+    * **Objective**: The time of the connect bounds a silent Server.
+    * **Assertions**:
+      * `Assert true (MqttV.ok)`
+      * `Assert false (connected())`
+      * `Assert true (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_does_not_resolve_ends_the_connect</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_connect_closes_the_first_connection</b> &mdash; <i>A connection that stayed open would keep its entry, and a later connect would then have none.</i></summary>
+
+    * **Objective**: A connection that stayed open would keep its entry, and a later connect would then have none.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_qos_0_message_goes_out_once</b></summary>
+
+    * **Assertions**:
+      * `Assert true (publish("a/b", "hi", 2u, 0))`
+      * `Assert false (publish("a/+", "hi", 2u, 0))`
+      * `Assert false (publish("a", g_big, sizeof(g_big), 0))`
+      * `Assert false (publish("a", g_big, sizeof(g_big), 1))`
+      * `Assert false (publish("a", "x", 1u, 3))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_qos_1_message_goes_again_until_its_puback</b> &mdash; <i>MQTT-3.3.1-1: the second PUBLISH has DUP, the same identifier and the same payload.</i></summary>
+
+    * **Objective**: MQTT-3.3.1-1: the second PUBLISH has DUP, the same identifier and the same payload.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(8u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_HEX8(0x3A, tcp_captured()[0]);`
+      * `Assert equal char ('1', tcp_captured()[7])`
+      * `TEST_ASSERT_EQUAL_UINT16(packet_id, id_at(5u));`
+      * `Assert true (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_resend_is_the_publish_and_not_the_last_packet</b></summary>
+
+    * **Assertions**:
+      * `Assert true (subscribe("other/#", 2))`
+      * `Assert true (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(8u, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_HEX8(0x3A, tcp_captured()[0]);`
+      * `TEST_ASSERT_EQUAL_UINT16(packet_id, id_at(5u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_qos_2_message_runs_its_four_packets</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0x3C, tcp_captured()[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_window_is_bounded_and_keeps_its_order</b></summary>
+
+    * **Assertions**:
+      * `Assert false (publish("t", "x", 1u, 1))`
+      * `Assert true (publish("t", "x", 1u, 0))`
+      * `TEST_ASSERT_EQUAL_size_t(8u * (PROTOCORE_MQTT_MAX_INFLIGHT - 1u), tcp_captured_len());`
+      * `Assert equal char ('0', wire[7])`
+      * `TEST_ASSERT_EQUAL_HEX8(0x3A, wire[8]);`
+      * `Assert equal char ('2', wire[15])`
+      * `Assert equal char ('3', wire[23])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_store_refuses_a_message</b></summary>
+
+    * **Assertions**:
+      * `Assert true (publish("t", g_big, 600u, 1))`
+      * `Assert false (publish("t", g_big, 600u, 1))`
+      * `Assert true (publish("t", g_big, PROTOCORE_MQTT_BUF_SIZE - 608u - 8u - 2u, 1))`
+      * `Assert false (publish("t", "x", 1u, 1))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_MQTT_BUF_SIZE - 2u, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_packet_identifiers_wrap_past_zero</b> &mdash; <i>The count goes back to 1, and goes on to the identifiers of the two exchanges.</i></summary>
+
+    * **Objective**: The count goes back to 1, and goes on to the identifiers of the two exchanges.
+    * **Assertions**:
+      * `Assert true (second > kept)`
+      * `Assert false (subscribe("a/#/b", 0))`
+      * `Assert true (subscribe("s", 0))`
+      * `Assert true (packet_id > before)`
+      * `Assert true (packet_id != kept && packet_id != second)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_of_each_qos_goes_to_the_sink</b> &mdash; <i>MQTT-4.3.3-2: a second copy before the PUBREL goes to nobody.</i></summary>
+
+    * **Objective**: MQTT-4.3.3-2: a second copy before the PUBREL goes to nobody.
+    * **Assertions**:
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert equal string ("a/b", g_topic)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_payload_len);`
+      * `Assert equal uint (2u, g_messages)`
+      * `Assert equal string ("q", g_topic)`
+      * `TEST_ASSERT_EQUAL_UINT8('1', g_payload[0]);`
+      * `Assert equal uint (3u, g_messages)`
+      * `Assert equal uint (4u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_sink_still_acknowledges</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_several_packets_in_one_segment_each_get_an_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (3u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_in_parts_survives_a_publish</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_messages)`
+      * `Assert true (publish("out", "x", 1u, 0))`
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert equal string ("a/b", g_topic)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("hi", g_payload, 2u);`
+      * `TEST_ASSERT_EQUAL_size_t(8u * sizeof(PACKET) + 4u, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_that_breaks_a_rule_closes</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_too_many_qos_2_messages_close</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (PROTOCORE_MQTT_RX_QOS2_SLOTS, g_messages)`
+      * `Assert true (connected())`
+      * `Assert equal uint (PROTOCORE_MQTT_RX_QOS2_SLOTS, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_subscription_answers_leave_the_session_up</b></summary>
+
+    * **Assertions**:
+      * `Assert true (subscribe("a/b", 1))`
+      * `Assert true (connected())`
+      * `Assert false (subscribe("a/b", 3))`
+      * `Assert true (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xA2, tcp_captured()[0]);`
+      * `Assert true (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sink_can_disconnect</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sink_can_connect_again</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x10, tcp_captured()[0]);`
+      * `Assert true (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sink_can_publish</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_quiet_session_pings</b> &mdash; <i>No PINGRESP comes this time.</i></summary>
+
+    * **Objective**: No PINGRESP comes this time.
+    * **Assertions**:
+      * `Assert true (connected())`
+      * `Assert true (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_keep_alive_of_zero_never_pings</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_queue_refuses_and_damages_nothing</b> &mdash; <i>The packets of the Server stay where they are until the queue has room for the answers.</i></summary>
+
+    * **Objective**: The packets of the Server stay where they are until the queue has room for the answers.
+    * **Assertions**:
+      * `Assert true (packets > 1u)`
+      * `Assert true (publish("t", g_big, 60u, 1))`
+      * `TEST_ASSERT_FALSE(subscribe("filter/with/a/name/that/the/full/queue/has/no/room/for/at/this/time/and/not/before/"`
+      * `Assert true (connected())`
+      * `Assert equal uint (1u, g_messages)`
+      * `TEST_ASSERT_EQUAL_size_t(tcp_captured_len(), at);`
+      * `Assert equal uint (packets, seen)`
+      * `Assert equal uint (1u, kept)`
+      * `Assert equal uint (1u, acks)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pubrel_waits_for_room_in_the_queue</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connected())`
+      * `Assert true (length > 4u)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x62, wire[length - 4u]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_never_reads_ends_the_session</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connected())`
+      * `Assert false (connected())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_disconnect_goes_out_before_the_close</b></summary>
+
+    * **Assertions**:
+      * `Assert true (publish("t", "x", 1u, 0))`
+      * `Assert true (MqttV.ok)`
+      * `Assert false (connected())`
+      * `Assert true (host_peer_fin_seen(g_conn))`
+      * `Assert true (MqttV.ok)`
+      * `Assert false (MqttV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_disconnect_goes_on_until_the_server_reads</b></summary>
+
+    * **Assertions**:
+      * `Assert false (host_peer_fin_seen(g_conn))`
+      * `Assert false (publish("t", "x", 1u, 0))`
+      * `TEST_ASSERT_EQUAL_HEX8(0xE0, wire[tcp_captured_len() - 2u]);`
+      * `Assert true (host_peer_fin_seen(g_conn))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_disconnect_ends_with_its_time_or_with_the_connection</b> &mdash; <i>The Client closed the connection.</i></summary>
+
+    * **Objective**: The Client closed the connection.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_closes_ends_the_session</b></summary>
+
+    * **Assertions**:
+      * `Assert false (connected())`
+      * `Assert false (publish("t", "x", 1u, 0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_kept_session_sends_its_messages_again</b> &mdash; <i>The Server sends its message again.</i></summary>
+
+    * **Objective**: The Server sends its message again.
+    * **Assertions**:
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert false (connected())`
+      * `Assert true (connected())`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(want), tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, tcp_captured(), sizeof(want));`
+      * `Assert equal uint (1u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_clean_session_drops_its_messages</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, g_messages)`
   </details>
 
 </details>
@@ -42188,7 +42716,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ntlm (15 tests)</b></summary>
+<summary><b>test_ntlm (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_ntowfv2_worked_example</b></summary>
@@ -42339,10 +42867,61 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_the_password_goes_to_utf16_as_characters</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Ntlm.nt_hash(ntlm_work, "\xC3\xBC\xE2\x82\xAC", nt_hash))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, nt_hash, sizeof(want));`
+      * `Assert false (Ntlm.nt_hash(ntlm_work, "\xFC", nt_hash))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_user_outside_ascii_has_capital_letters</b> &mdash; <i>MS-NLMP sec 2.2.2.1: AvLen counts the octets of the value, and the value of MsvAvFlags has 32 bits.</i></summary>
+
+    * **Objective**: MS-NLMP sec 2.2.2.1: AvLen counts the octets of the value, and the value of MsvAvFlags has 32 bits.
+    * **Assertions**:
+      * `Assert true (Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash))`
+      * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, "j\xC3\xBCrgen{", DOMAIN_NAME, lower))`
+      * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, "J\xC3\x9CRGEN{", DOMAIN_NAME, upper))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(upper, lower, sizeof(upper));`
+      * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\xBC", lower))`
+      * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\x9C", upper))`
+      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = lower, .other = upper, .bytes = sizeof(upper)) != 0)`
+      * `Assert false (Ntlm.ntowfv2(ntlm_work, nt_hash, "\xFC", DOMAIN_NAME, lower))`
+      * `Assert false (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xFC", lower))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, PAST_END, sizeof(PAST_END), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, SHORT_FLAGS, sizeof(SHORT_FLAGS), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, CUT_FLAGS, sizeof(CUT_FLAGS), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(14u, Ntlm.set_mic_flag(ntlm_work, NO_EOL, sizeof(NO_EOL), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(PAIR, out + sizeof(NO_EOL), sizeof(PAIR));`
+      * `Assert not null (hog)`
+      * `Assert false (hash_made)`
+      * `Assert false (owf_made)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, length);`
+      * `Assert equal memory (ZERO, nt_hash, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, session_key, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, mic, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, out, sizeof(ZERO))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_malformed_target_info_is_refused</b> &mdash; <i>A list with no MsvAvEOL gets the pair at its end</i></summary>
+
+    * **Objective**: A list with no MsvAvEOL gets the pair at its end
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, PAST_END, sizeof(PAST_END), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, SHORT_FLAGS, sizeof(SHORT_FLAGS), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, CUT_FLAGS, sizeof(CUT_FLAGS), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_size_t(14u, Ntlm.set_mic_flag(ntlm_work, NO_EOL, sizeof(NO_EOL), out, sizeof(out)));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(PAIR, out + sizeof(NO_EOL), sizeof(PAIR));`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_full_secure_pool_gives_no_response</b></summary>
 
     * **Assertions**:
       * `Assert not null (hog)`
+      * `Assert false (hash_made)`
       * `Assert false (owf_made)`
       * `TEST_ASSERT_EQUAL_size_t(0u, length);`
       * `Assert equal memory (ZERO, nt_hash, sizeof(ZERO))`
@@ -42354,7 +42933,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ntlmssp (10 tests)</b></summary>
+<summary><b>test_ntlmssp (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_challenge_message</b> &mdash; <i>The blob at offset 68 is the AV_PAIR list of 4.2.4.3: MsvAvNbDomainName "Domain", MsvAvNbComputerName "Server", MsvAvEOL.</i></summary>
@@ -42437,6 +43016,14 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(76, n); // 64 + 8 + 2 + 2`
       * `Assert true (le32(buf + at + 4) >= 64)`
       * `Assert true ((le32(buf + 60) & NTLMSSP_NEGOTIATE_VERSION) == 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_names_go_out_as_characters</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(64u + 8u + 4u + 4u + 2u, length);`
+      * `TEST_ASSERT_EQUAL_size_t(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -45366,7 +45953,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_opcua_server (21 tests)</b></summary>
+<summary><b>test_opcua_server (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_hello_gets_an_acknowledge</b></summary>
@@ -45489,6 +46076,17 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, get_u32(answer + AT_SERVICE_RESULT));`
       * `TEST_ASSERT_EQUAL_size_t(close_len, client_sends(g_request, close_len));`
       * `Assert true (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_has_the_time_of_the_time_source</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(0u, get_u32(answer + AT_TIMESTAMP));`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, get_u32(answer + AT_TIMESTAMP + 4u));`
+      * `Assert true (protocore_time_source_add("test", 0u, clock_of_rfc_9110))`
+      * `TEST_ASSERT_EQUAL_HEX32(0x54912680u, get_u32(answer + AT_TIMESTAMP));`
+      * `TEST_ASSERT_EQUAL_HEX32(0x01B98D53u, get_u32(answer + AT_TIMESTAMP + 4u));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -59220,7 +59818,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smb_client (88 tests)</b></summary>
+<summary><b>test_smb_client (89 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_open_close_success</b></summary>
@@ -59272,6 +59870,14 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert equal int (SMB_ERR_ARG, smb_client_value)`
       * `Assert equal int (SMB_ERR_ARG, smb_client_value2)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_that_is_not_utf8_is_refused</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG,`
+      * `Assert equal int (0, m.req_count)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -59475,7 +60081,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
     <summary><b>test_av_truncated_timestamp</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (SMB_OK, smb_client_value)`
+      * `Assert equal int (SMB_ERR_PROTOCOL, smb_client_value)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74306,7 +74912,7 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_utf8 (9 tests)</b></summary>
+<summary><b>test_utf8 (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_shortest_form_boundaries_are_accepted</b></summary>
@@ -74392,6 +74998,41 @@ A full directory of all **6931 test cases**, in **393** test suite directories. 
 
     * **Assertions**:
       * `Assert true (ok_of("", 0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_utf16le_has_one_unit_or_a_pair</b> &mdash; <i>With no place for the result, the call gives the same length</i></summary>
+
+    * **Objective**: With no place for the result, the call gives the same length
+    * **Assertions**:
+      * `Assert true (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(ROWS[row].length, Utf8V.n);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ROWS[row].units, out, sizeof(out));`
+      * `Assert true (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(ROWS[row].length, Utf8V.n);`
+      * `Assert true (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Utf8V.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_utf16le_gives_the_whole_text_or_none</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Utf8V.n);`
+      * `Assert true (Utf8V.ok)`
+      * `Assert false (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Utf8V.n);`
+      * `Assert false (Utf8V.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_utf16le_gives_capital_letters</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Utf8V.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(WANT), Utf8V.n);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));`
   </details>
 
 </details>

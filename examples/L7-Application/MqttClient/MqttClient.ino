@@ -66,17 +66,7 @@ void setup()
     MqttV.session.keep_alive = 30;
     MqttV.session.clean_session = true;
     Mqtt.connect(protocore_mqtt_span());
-    if (MqttV.ok)
-    {
-        Serial.println("MQTT connected");
-        MqttV.filter.topic_filter = TOPIC;
-        MqttV.filter.qos = 1;
-        Mqtt.subscribe(protocore_mqtt_span());
-    }
-    else
-    {
-        Serial.println("MQTT connect failed");
-    }
+    Serial.println(MqttV.ok ? "MQTT connect started" : "MQTT connect failed");
 }
 
 void loop()
@@ -85,7 +75,18 @@ void loop()
 
     static uint32_t last = 0;
     static uint32_t n = 0;
+    static bool subscribed = false;
     Mqtt.connected(protocore_mqtt_span());
+    if (MqttV.ok && !subscribed)
+    {
+        // The broker accepted the connect. A subscribe before that has no session to use.
+        Serial.println("MQTT connected");
+        MqttV.filter.topic_filter = TOPIC;
+        MqttV.filter.qos = 1;
+        Mqtt.subscribe(protocore_mqtt_span());
+        subscribed = MqttV.ok;
+        Mqtt.connected(protocore_mqtt_span());
+    }
     if (MqttV.ok && millis() - last >= 1000)
     {
         last = millis();
