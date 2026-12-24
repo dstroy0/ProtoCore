@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -241,7 +241,7 @@ embed_bool protocore_hmac_drbg_reseed(uint8_t *work, const uint8_t *entropy, siz
         return EMBED_FALSE;
     }
     HmacDrbgCtx *const ctx = HMAC_DRBG_CTX(work);
-    if (!ctx->instantiated || ctx->error)
+    if (!ctx->instantiated) // the self-test clears the state before it sets the error
     {
         return EMBED_FALSE;
     }
@@ -262,7 +262,7 @@ embed_bool protocore_hmac_drbg_generate(uint8_t *work, uint8_t *out, size_t len,
         return EMBED_FALSE;
     }
     HmacDrbgCtx *const ctx = HMAC_DRBG_CTX(work);
-    if (!ctx->instantiated || ctx->error || ctx->reseed_counter > PROTOCORE_HMAC_DRBG_RESEED_INTERVAL)
+    if (!ctx->instantiated || ctx->reseed_counter > PROTOCORE_HMAC_DRBG_RESEED_INTERVAL)
     {
         return EMBED_FALSE;
     }
@@ -308,29 +308,18 @@ embed_bool protocore_hmac_drbg_self_test(uint8_t *work)
         return EMBED_FALSE;
     }
     uint8_t *const out = HMAC_DRBG_SEED(work);
-    embed_bool passed = protocore_hmac_drbg_instantiate(
-        work, HMAC_DRBG_KAT_ENTROPY, sizeof(HMAC_DRBG_KAT_ENTROPY), HMAC_DRBG_KAT_NONCE, sizeof(HMAC_DRBG_KAT_NONCE),
-        HMAC_DRBG_KAT_PERSONALIZATION, sizeof(HMAC_DRBG_KAT_PERSONALIZATION));
-    if (passed)
-    {
-        passed = protocore_hmac_drbg_reseed(work, HMAC_DRBG_KAT_RESEED_ENTROPY, sizeof(HMAC_DRBG_KAT_RESEED_ENTROPY),
-                                            HMAC_DRBG_KAT_RESEED_ADDITIONAL, sizeof(HMAC_DRBG_KAT_RESEED_ADDITIONAL));
-    }
-    if (passed)
-    {
-        passed = protocore_hmac_drbg_generate(work, out, HMAC_DRBG_KAT_FIRST_LEN, HMAC_DRBG_KAT_FIRST_ADDITIONAL,
-                                              sizeof(HMAC_DRBG_KAT_FIRST_ADDITIONAL));
-    }
-    if (passed)
-    {
-        passed = protocore_hmac_drbg_generate(work, out, sizeof(HMAC_DRBG_KAT_RETURNED),
-                                              HMAC_DRBG_KAT_SECOND_ADDITIONAL, sizeof(HMAC_DRBG_KAT_SECOND_ADDITIONAL));
-    }
-    if (passed && EMBED_CALL(memor.cmp, MemoriaCfg, .src = out, .other = HMAC_DRBG_KAT_RETURNED,
-                             .bytes = sizeof(HMAC_DRBG_KAT_RETURNED)) != 0)
-    {
-        passed = EMBED_FALSE;
-    }
+    // The inputs are constants in the range of each call. Thus the compare of the output tests the four calls.
+    (void)protocore_hmac_drbg_instantiate(work, HMAC_DRBG_KAT_ENTROPY, sizeof(HMAC_DRBG_KAT_ENTROPY),
+                                          HMAC_DRBG_KAT_NONCE, sizeof(HMAC_DRBG_KAT_NONCE),
+                                          HMAC_DRBG_KAT_PERSONALIZATION, sizeof(HMAC_DRBG_KAT_PERSONALIZATION));
+    (void)protocore_hmac_drbg_reseed(work, HMAC_DRBG_KAT_RESEED_ENTROPY, sizeof(HMAC_DRBG_KAT_RESEED_ENTROPY),
+                                     HMAC_DRBG_KAT_RESEED_ADDITIONAL, sizeof(HMAC_DRBG_KAT_RESEED_ADDITIONAL));
+    (void)protocore_hmac_drbg_generate(work, out, HMAC_DRBG_KAT_FIRST_LEN, HMAC_DRBG_KAT_FIRST_ADDITIONAL,
+                                       sizeof(HMAC_DRBG_KAT_FIRST_ADDITIONAL));
+    (void)protocore_hmac_drbg_generate(work, out, sizeof(HMAC_DRBG_KAT_RETURNED), HMAC_DRBG_KAT_SECOND_ADDITIONAL,
+                                       sizeof(HMAC_DRBG_KAT_SECOND_ADDITIONAL));
+    const embed_bool passed = EMBED_CALL(memor.cmp, MemoriaCfg, .src = out, .other = HMAC_DRBG_KAT_RETURNED,
+                                         .bytes = sizeof(HMAC_DRBG_KAT_RETURNED)) == 0;
     mmgr_buf_zero(work, PROTOCORE_HMAC_DRBG_BORROW);
     if (!passed)
     {

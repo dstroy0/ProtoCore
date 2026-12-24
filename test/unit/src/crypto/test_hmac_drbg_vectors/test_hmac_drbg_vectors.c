@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of HMAC_DRBG with SHA-512 (crypto/hmac_drbg/hmac_drbg.h). The suite runs each SHA-512 case of the ACVP
@@ -310,4 +310,26 @@ void test_program_span(void)
     TEST_ASSERT_NOT_NULL(span);
     TEST_ASSERT_EQUAL_PTR(span, protocore_hmac_drbg_span());
     TEST_ASSERT_TRUE(HmacDrbg.draw(span, g_big, PROTOCORE_HMAC_DRBG_REQUEST_MAX));
+}
+
+// An input past 2^32 octets is out of range (SP 800-90A sec 10.1 Table 2), and a call with no borrow does nothing.
+void test_an_input_out_of_range_is_refused(void)
+{
+    instantiate_fixed();
+#if SIZE_MAX > UINT32_MAX
+    const size_t past = (size_t)PROTOCORE_HMAC_DRBG_INPUT_MAX + 1u;
+    TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, past, g_input, PROTOCORE_HMAC_DRBG_NONCE_MIN, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input, past, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.reseed(g_work, g_input, past, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.generate(g_work, g_out, 1u, g_input, past));
+#endif
+    TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL,
+                                           PROTOCORE_HMAC_DRBG_NONCE_MIN, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.instantiate(NULL, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,
+                                           PROTOCORE_HMAC_DRBG_NONCE_MIN, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.reseed(NULL, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.reseed(g_work, NULL, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u));
+    TEST_ASSERT_FALSE(HmacDrbg.generate(NULL, g_out, 1u, NULL, 0u));
+    HmacDrbg.uninstantiate(NULL);
+    TEST_ASSERT_TRUE(HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u));
 }
