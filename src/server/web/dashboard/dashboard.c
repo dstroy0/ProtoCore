@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,18 +18,14 @@
 #include "server/web/dashboard/dashboard.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "network_drivers/presentation/codec/json/json.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"                 // on_http / on_sse / on_ws: the tables the begin entry installs on
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
+#include <float.h>
+
 EMBED_BEGIN_DECLS
-
-// The white space octets that a control message can have around its name separator (RFC 8259 sec 2): the space and
-// the horizontal tab. The NUL ends the set.
-static const char kControlGap[] = " \t";
-
-// The quotation mark alone. The NUL ends the set.
-static const char kQuote[] = "\"";
 
 // The octets of the key of one control message, with its terminator.
 #define DASHBOARD_CONTROL_KEY_LEN 32u
@@ -307,73 +303,38 @@ void protocore_dashboard_on_control(uint8_t *work)
     DASHBOARD_CTX(work)->control_cb = cb;
 }
 
-// Find the value of the member @p quoted_name in a {"k":...,"v":...} object. Give the octet after the ':' and the white
-// space after it, or NULL. @p quoted_name has its quotation marks. Thus it matches only a member name of the message,
-// and not a widget key that has k or v in it.
-static const char *control_value_ptr(const char *s, const char *quoted_name)
-{
-    const size_t s_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = 0xFFFF);
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = quoted_name, .cap = 0xFFFF);
-    const char *p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s, .cap = s_len + 1u, .other = quoted_name,
-                               .other_cap = name_len + 1u, .ci = EMBED_FALSE);
-    if (!p)
-    {
-        return NULL;
-    }
-    p += name_len;
-    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = 0xFFFF, .other = kControlGap,
-                    .other_cap = sizeof(kControlGap));
-    if (*p != ':')
-    {
-        return NULL;
-    }
-    p++;
-    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = 0xFFFF, .other = kControlGap,
-                    .other_cap = sizeof(kControlGap));
-    return p;
-}
-
+// A control message is a JSON object with the key of a widget in the member k, and its new value in the member v. The
+// JSON reader takes only the members of that object. The call refuses a key that does not fit, and a value that no
+// float has. The value moves an output of the device. Thus a message with an error gives no value.
 void protocore_dashboard_parse_control(const uint8_t *work)
 {
-    (void)work;
     const char *msg = DashboardV.parse_control_args.msg;
     char *key_out = DashboardV.parse_control_args.key_out;
-    size_t key_cap = DashboardV.parse_control_args.key_cap;
+    const size_t key_cap = DashboardV.parse_control_args.key_cap;
     float *value_out = DashboardV.parse_control_args.value_out;
 
+    DashboardV.ok = EMBED_FALSE;
     if (!msg || !key_out || key_cap == 0 || !value_out)
     {
-        DashboardV.ok = EMBED_FALSE;
         return;
     }
     key_out[0] = '\0';
-    const char *kp = control_value_ptr(msg, "\"k\"");
-    const char *vp = control_value_ptr(msg, "\"v\"");
-    if (!kp || !vp || *kp != '"')
+    double number = 0.0;
+    JsonV.get_double_args = (JsonGetDoubleArgs){.json = msg, .key = "v", .out = &number};
+    Json.get_double(work);
+    if (!JsonV.ok || number > (double)FLT_MAX || number < -(double)FLT_MAX)
     {
-        DashboardV.ok = EMBED_FALSE;
         return;
     }
-    kp++;
-    // The run stops at the closing quotation mark or at the NUL. A key with no closing mark, or a key with no room for
-    // its terminator, is a refusal.
-    const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = kp, .cap = key_cap, .other = kQuote,
-                                  .other_cap = sizeof(kQuote));
-    if (run + 1u > key_cap || kp[run] != '"')
+    JsonV.get_str_args = (JsonGetStrArgs){.json = msg, .key = "k", .out = key_out, .out_cap = key_cap};
+    Json.get_str(work);
+    if (!JsonV.ok)
     {
-        DashboardV.ok = EMBED_FALSE;
+        key_out[0] = '\0';
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key_out, .src = kp, .bytes = run);
-    key_out[run] = '\0';
-    const char *end = NULL;
-    float v = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = vp, .end = &end);
-    if (end == vp)
-    {
-        DashboardV.ok = EMBED_FALSE;
-        return; // no numeric value
-    }
-    *value_out = v;
+    // Explicit cast rounds a number in the range of a float to the nearest float
+    *value_out = (float)number;
     DashboardV.ok = EMBED_TRUE;
 }
 
@@ -455,18 +416,16 @@ void protocore_dashboard_begin(uint8_t *work)
     {
         return;
     }
-    embed_bool fits = route_path(layout_path, path, "/layout") &&
-                      route_path(DASHBOARD_CTX(work)->stream_path, path, "/stream") &&
-                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MAX_PATH_LEN) < MAX_PATH_LEN;
-#if PROTOCORE_ENABLE_WEBSOCKET
-    fits = fits && route_path(DASHBOARD_CTX(work)->ws_path, path, "/ws");
-#endif
+    // The suffix of the layout is as long as each other one. Thus the other paths fit when this path fits.
+    const embed_bool fits = route_path(layout_path, path, "/layout");
     if (fits)
     {
+        (void)route_path(DASHBOARD_CTX(work)->stream_path, path, "/stream");
         on_http(path, HTTP_GET, dash_page_handler);
         on_http(layout_path, HTTP_GET, dash_layout_handler);
         on_sse(DASHBOARD_CTX(work)->stream_path, dash_sse_connect);
 #if PROTOCORE_ENABLE_WEBSOCKET
+        (void)route_path(DASHBOARD_CTX(work)->ws_path, path, "/ws");
         on_ws(DASHBOARD_CTX(work)->ws_path, dash_ws_connect, dash_ws_message, dash_ws_close);
 #endif
         DASHBOARD_CTX(work)->started = EMBED_TRUE; // last: a publish has a use only after the stream route exists

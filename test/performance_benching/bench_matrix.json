@@ -959,6 +959,7 @@
       "path": "services/dashboard",
       "flags": [
         "-DPROTOCORE_ENABLE_DASHBOARD=1",
+        "-DPROTOCORE_ENABLE_JSON=1",
         "-DPROTOCORE_ENABLE_SSE=1"
       ],
       "src": [
@@ -976,6 +977,7 @@
         "src/mmgr/span/span.c",
         "src/mmgr/swar/swar.c",
         "src/network_drivers/application/web_assets/web_assets.c",
+        "src/network_drivers/presentation/codec/json/json.c",
         "src/network_drivers/presentation/http/http.c",
         "src/network_drivers/presentation/http/http_parser/http_parser.c",
         "src/network_drivers/presentation/http/route/http_route/http_route.c",

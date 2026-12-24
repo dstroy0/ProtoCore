@@ -1,6 +1,6 @@
 # Dashboard - a real-time SVG dashboard with live telemetry and controls
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_SSE`, `PROTOCORE_ENABLE_WEBSOCKET`, `PROTOCORE_ENABLE_WEB_ASSETS`
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_JSON`, `PROTOCORE_ENABLE_SSE`, `PROTOCORE_ENABLE_WEBSOCKET`, `PROTOCORE_ENABLE_WEB_ASSETS`
 
 ## What this example teaches
 
@@ -50,7 +50,7 @@ protocore_dashboard_publish();
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_JSON=1" \
   --lib="." examples/L7-Application/Dashboard/Dashboard.ino
 ```
 
@@ -79,7 +79,8 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
  * NOTE: enable the dashboard for the whole build (a .ino #define does not reach
  * the separately compiled library). In platformio.ini:
  *     build_flags = -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1
- * (PROTOCORE_ENABLE_SSE is required,
+ *                   -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_JSON=1
+ * (The dashboard needs PROTOCORE_ENABLE_SSE and PROTOCORE_ENABLE_JSON. PROTOCORE_ENABLE_WEB_ASSETS has the page,
  * WebSocket enables the controls. Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it
  * builds as-is.)
  *
@@ -87,6 +88,7 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
  */
 
 #define PROTOCORE_ENABLE_DASHBOARD 1
+#define PROTOCORE_ENABLE_JSON 1
 #define PROTOCORE_ENABLE_SSE 1
 #define PROTOCORE_ENABLE_WEBSOCKET 1
 

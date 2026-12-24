@@ -9,6 +9,8 @@ cmake_minimum_required(VERSION 3.16)
 # translation unit. Must precede project().
 add_compile_definitions(
     PROTOCORE_ENABLE_DASHBOARD=1
+    PROTOCORE_ENABLE_JSON=1
+    PROTOCORE_ENABLE_SSE=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")
