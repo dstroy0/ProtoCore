@@ -1124,6 +1124,14 @@ static void protocore_ssh_client_poll(const uint8_t *work)
     // A drop of the connection in the receive path above leaves nothing to pump and nothing to send.
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state == PROTOCORE_SSH_CLIENT_UP)
     {
+        // The messages that wait go to their channels, and each channel gets the window that its socket has room for.
+        SshConnectionV.chan.slot = SSH_CLI_SLOT;
+        SshConnection.resume(protocore_ssh_connection_span());
+        if (SshConnectionV.i32 != 0)
+        {
+            cli_fail("relay channel message invalid");
+            return;
+        }
         SshConnectionV.fwd.slot = SSH_CLI_SLOT;
         SshConnection.forward_pump(protocore_ssh_connection_span());
     }

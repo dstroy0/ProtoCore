@@ -17,6 +17,7 @@
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/server/server.h"
 #include "network_drivers/session/session.h"
+#include "network_drivers/transport/tcp/common/common.h" // conn_pool: the block of an accepted socket
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "server/core/proto_handler/proto_handler.h"
@@ -3002,6 +3003,179 @@ void test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange(void)
     pump();
     TEST_ASSERT_TRUE_MESSAGE(c->eof_sent, "the EOF is lost in the key exchange");
     TEST_ASSERT_TRUE_MESSAGE(c->close_sent, "the CLOSE is lost in the key exchange");
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+#define UPLOAD_OCTETS 20000u
+#define UPLOAD_PART 1000u
+
+// Send up to @p want octets of the client on the channel @p ch, as far as its window permits. Gives the count.
+static uint32_t client_uploads(int ch, uint32_t want)
+{
+    static uint8_t message[9u + UPLOAD_PART];
+    uint32_t sent = 0u;
+    while (sent < want && ssh_chan[0][ch].flow.local_window != 0u)
+    {
+        uint32_t part = want - sent;
+        part = part < UPLOAD_PART ? part : UPLOAD_PART;
+        part = part < ssh_chan[0][ch].flow.local_window ? part : ssh_chan[0][ch].flow.local_window;
+        message[0] = SSH_MSG_CHANNEL_DATA;
+        wr_u32(message + 1, (uint32_t)ch); // Explicit cast widens a channel index
+        wr_u32(message + 5, part);
+        TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, 9u + part));
+        sent += part;
+    }
+    return sent;
+}
+
+// Run the poll of connection 0 one time, as the server does it.
+static void connection_poll(void)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnection.resume(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+    pump();
+    bridges_poll();
+}
+
+// The client uploads through the channel @p ch to the connection @p target of the peer. The target does not read, and
+// then it reads. Each octet arrives.
+static void upload_waits_for_the_target(int ch, int target)
+{
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    const uint32_t before = host_peer_rcv_nxt(target);
+    host_peer_stall(target, EMBED_TRUE);
+    uint32_t sent = 0u;
+    for (unsigned turn = 0u; turn < 8u; turn++)
+    {
+        sent += client_uploads(ch, UPLOAD_OCTETS - sent);
+        connection_poll();
+    }
+    TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(UPLOAD_OCTETS, sent, "the window stayed open for a target that does not read");
+    TEST_ASSERT_NOT_EQUAL_UINT32(0u, sent);
+    host_peer_stall(target, EMBED_FALSE);
+    for (unsigned turn = 0u; turn < 64u && sent < UPLOAD_OCTETS; turn++)
+    {
+        host_peer_advance(10u);
+        connection_poll();
+        sent += client_uploads(ch, UPLOAD_OCTETS - sent);
+    }
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(UPLOAD_OCTETS, sent, "the window did not open again");
+    host_peer_advance(500u);
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(UPLOAD_OCTETS, host_peer_rcv_nxt(target) - before,
+                                     "octets of the client are lost");
+    ssh_sess[0].authed = EMBED_FALSE;
+}
+
+// The entry of the connection pool that has the other end of connection @p conn of the peer.
+static const TcpConn *pool_entry_of(int conn)
+{
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        if (conn_pool[slot].pcb != NULL && host_peer_conn_of(conn_pool[slot].pcb) == conn)
+        {
+            return &conn_pool[slot];
+        }
+    }
+    TEST_FAIL_MESSAGE("no entry of the pool has the connection");
+    return NULL;
+}
+#endif
+
+// RFC 4254 sec 5.2: the window of a channel holds the client back while the target of a tunnel does not read. The
+// tunnel of ssh -L dials its target. The tunnel of ssh -R has the socket that the server accepted.
+void test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    int ch = 0;
+    while (ch < PROTOCORE_SSH_MAX_CHANNELS && !ssh_chan[0][ch].open)
+    {
+        ch++;
+    }
+    TEST_ASSERT_TRUE(ch < PROTOCORE_SSH_MAX_CHANNELS);
+    host_peer_pump();
+    upload_waits_for_the_target(ch, host_peer_conn_to(8080u));
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    upload_waits_for_the_target(ch, rfwd_conn);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.3: the client can use a channel number again as soon as both ends sent a CLOSE. A CLOSE and an open
+// can come in one segment, before a poll. The new tunnel then has its own socket, and the old socket closes.
+void test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    const int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    const TcpConn *const old_socket = pool_entry_of(rfwd_conn);
+
+    ssh_chan[0][ch].open = EMBED_FALSE; // each end sent its CLOSE
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].open);
+    host_peer_pump();
+    const int second = host_peer_conn_to(8080u);
+    const uint32_t second_start = host_peer_rcv_nxt(second);
+    TEST_ASSERT_EQUAL_UINT32(5u, client_uploads(ch, 5u));
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(second_start + 5u, host_peer_rcv_nxt(second), "the target got no octets");
+    TEST_ASSERT_NULL_MESSAGE(old_socket->pcb, "the socket of the old tunnel stays open");
+
+    ssh_chan[0][ch].open = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8081));
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].open);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, host_peer_conn_to(8080u), "the dialed socket of the old tunnel stays open");
+    ssh_sess[0].authed = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// The stack can refuse a write while the store of the socket has room, because its segments are all in use. The octets
+// of the client wait, and they go out after the target acknowledges.
+void test_sec5_2_a_refused_write_to_a_target_loses_no_octet(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    const int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    TEST_ASSERT_TRUE(host_peer_segments(pool_entry_of(rfwd_conn)->pcb, 0u));
+    const uint32_t before = host_peer_rcv_nxt(rfwd_conn);
+    TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(rfwd_conn));
+    host_peer_hold(rfwd_conn, EMBED_FALSE);
+    host_peer_pump();
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(before + 3u, host_peer_rcv_nxt(rfwd_conn), "octets of the client are lost");
+    ssh_sess[0].authed = EMBED_FALSE;
     rfwd_bridge_end();
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");

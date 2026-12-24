@@ -1948,6 +1948,16 @@ uint32_t host_peer_held(int conn)
     return c->rcv_nxt - c->rcv_acked;
 }
 
+uint32_t host_peer_rcv_nxt(int conn)
+{
+    if (conn < 0 || conn >= (int)HOST_PEER_CONNS)
+    {
+        return 0u;
+    }
+    host_peer_pump();
+    return s_peer.conn[conn].rcv_nxt;
+}
+
 embed_bool host_peer_fin_seen(int conn)
 {
     host_peer_pump();

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #ifndef PROTOCORE_TCP_CLIENT_H
 #define PROTOCORE_TCP_CLIENT_H
@@ -75,7 +75,9 @@ typedef struct
  * @var TcpClientNs::is_closed
  *                              step the open along, and report a close, an error, or the timeout
  * @var TcpClientNs::send
- *                              queue wire bytes for transmission
+ *                              queue wire bytes for transmission: all of them, or none when ok is false
+ * @var TcpClientNs::sndbuf
+ *                              the bytes that a send takes now, in n; ok is false when the socket takes no more bytes
  * @var TcpClientNs::available
  *                              wire bytes buffered and ready to read
  * @var TcpClientNs::read
@@ -106,6 +108,7 @@ typedef struct
     void (*const connected)(uint8_t *work);
     void (*const is_closed)(uint8_t *work);
     void (*const send)(uint8_t *work);
+    void (*const sndbuf)(uint8_t *work);
     void (*const available)(uint8_t *work);
     void (*const read)(uint8_t *work);
     void (*const close)(uint8_t *work);
@@ -117,6 +120,7 @@ void protocore_tcp_client_open(uint8_t *work);
 void protocore_tcp_client_connected(uint8_t *work);
 void protocore_tcp_client_is_closed(uint8_t *work);
 void protocore_tcp_client_send(uint8_t *work);
+void protocore_tcp_client_sndbuf(uint8_t *work);
 void protocore_tcp_client_available(uint8_t *work);
 void protocore_tcp_client_read(uint8_t *work);
 void protocore_tcp_client_close(uint8_t *work);
@@ -130,6 +134,7 @@ static const TcpClientNs TcpClient __attribute__((unused)) = {
     .connected = protocore_tcp_client_connected,
     .is_closed = protocore_tcp_client_is_closed,
     .send = protocore_tcp_client_send,
+    .sndbuf = protocore_tcp_client_sndbuf,
     .available = protocore_tcp_client_available,
     .read = protocore_tcp_client_read,
     .close = protocore_tcp_client_close,

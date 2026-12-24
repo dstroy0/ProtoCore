@@ -348,6 +348,7 @@ typedef struct
     const char *bind_addr; ///< the address it bound
     uint8_t conn_slot;     ///< the accepted socket of a remote-forward bridge
     uint32_t channel;      ///< the forwarded-tcpip channel of that bridge
+    uint32_t window;       ///< the window that a forwarded-tcpip open offers, or 0 for SSH_CHAN_WINDOW
 } SshFwdArgs;
 
 /**

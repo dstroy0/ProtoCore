@@ -255,6 +255,53 @@ void protocore_ssh_connection_flow_peer_add(const uint8_t *work)
     f->peer_window = (w + add < w) ? 0xFFFFFFFFu : (w + add);
 }
 
+#if PROTOCORE_SSH_PORT_FORWARD
+static SshRFwdBridge *rbridge_by_channel(uint8_t ssh_slot, uint32_t channel);
+
+// The bytes that the socket of the tunnel channel @p c takes now. Only the channel writes to that socket. Thus a window
+// that stays within this room never overflows the socket. For a socket that takes no more bytes, the room is a whole
+// window. The bytes then go nowhere, and the client reads on to the end of the channel.
+static uint32_t tunnel_room(uint8_t i, const SshChannel *c)
+{
+    const SshRFwdBridge *const br = rbridge_by_channel(i, c->local_id);
+    if (br != NULL && !br->ended)
+    {
+        ConnPoolV.slot = br->conn_slot;
+        ConnPool.sndbuf(protocore_conn_pool_span());
+        return ConnPoolV.u16;
+    }
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.stream.channel = c->local_id;
+    SshNetwork.chan_room(protocore_ssh_network_span());
+    return (br == NULL && SshNetworkV.ok) ? (uint32_t)SshNetworkV.n : SSH_CHAN_WINDOW; // Explicit cast: 16-bit room
+}
+#endif
+
+// The bytes to add to the receive window of the channel @p c now, or 0. The refill of a tunnel waits until its target
+// read enough for half a window.
+static uint32_t window_refill(const uint8_t *work, uint8_t i, SshChannel *c)
+{
+    SshConnectionV.flow.f = &c->flow;
+    protocore_ssh_connection_flow_replenish_due(work);
+    if (!SshConnectionV.ok)
+    {
+        return 0u;
+    }
+    const uint32_t add = SshConnectionV.flow.add;
+#if PROTOCORE_SSH_PORT_FORWARD
+    if (c->type != SSH_CHAN_SESSION)
+    {
+        const uint32_t room = tunnel_room(i, c);
+        const uint32_t more = room > c->flow.local_window ? room - c->flow.local_window : 0u;
+        const uint32_t bounded = add < more ? add : more;
+        return bounded >= c->flow.local_max / 2u ? bounded : 0u;
+    }
+#else
+    (void)i;
+#endif
+    return add;
+}
+
 // ---------------------------------------------------------------------------
 // Channel signals (RFC 4254 sec 5)
 // ---------------------------------------------------------------------------
@@ -583,6 +630,27 @@ static SshChannel *chan_pending_by_id(uint8_t i, uint32_t id)
     return &ssh_chan[i][id];
 }
 
+#if PROTOCORE_SSH_PORT_FORWARD
+// Close the socket that an earlier tunnel left on the channel number @p slot. The poll closes it too. But an open can
+// take the number before that poll, and no byte of the new channel goes to the old socket.
+static void tunnel_drop(uint8_t i, uint32_t slot)
+{
+    SshRFwdBridge *const br = rbridge_by_channel(i, slot);
+    if (br != NULL)
+    {
+        br->active = EMBED_FALSE;
+        if (!br->ended)
+        {
+            ConnPoolV.slot = br->conn_slot;
+            ConnPool.close(protocore_conn_pool_span());
+        }
+    }
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.stream.channel = slot;
+    SshNetwork.chan_close(protocore_ssh_network_span());
+}
+#endif
+
 // Take the entry `slot` for a new channel, and clear what the earlier channel left behind.
 //
 // RFC 4254 sec 5.3: after a party sent and received SSH_MSG_CHANNEL_CLOSE, its channel is not open. It can then use the
@@ -591,6 +659,9 @@ static SshChannel *chan_pending_by_id(uint8_t i, uint32_t id)
 // none of it.
 static SshChannel *chan_take(uint8_t i, int slot)
 {
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_drop(i, (uint32_t)slot); // Explicit cast widens a channel index, which is at or above 0
+#endif
     SshChannel *c = &ssh_chan[i][slot];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .val = 0, .bytes = sizeof(*c));
     c->local_id = (uint32_t)slot;
@@ -754,6 +825,8 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     uint16_t conn_port = SshConnectionV.fwd.conn_port;
     const char *orig_addr = SshConnectionV.fwd.orig_addr;
     uint16_t orig_port = SshConnectionV.fwd.orig_port;
+    const uint32_t offered = SshConnectionV.fwd.window;
+    const uint32_t window = (offered != 0u && offered < SSH_CHAN_WINDOW) ? offered : SSH_CHAN_WINDOW;
     uint8_t *out = SshConnectionV.chan.out;
     size_t *out_len = &SshConnectionV.chan.out_len;
     size_t cap = SshConnectionV.chan.cap;
@@ -793,7 +866,7 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     off += 4 + tl;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + off, .val = (uint32_t)slot,
                .width = MMGR_ENDIAN_32); // our sender channel id
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + off + 4, .val = SSH_CHAN_WINDOW, .width = MMGR_ENDIAN_32);
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + off + 4, .val = window, .width = MMGR_ENDIAN_32);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + off + 8, .val = SSH_CHAN_MAX_PACKET,
                .width = MMGR_ENDIAN_32);
     off += 12;
@@ -812,7 +885,7 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     c->pending = EMBED_TRUE; // until the CHANNEL_OPEN_CONFIRMATION of the client
     c->type = SSH_CHAN_FORWARDED_TCPIP;
     SshConnectionV.flow.f = &c->flow;
-    SshConnectionV.flow.local_window = SSH_CHAN_WINDOW;
+    SshConnectionV.flow.local_window = window;
     SshConnectionV.flow.peer_window = 0;
     SshConnectionV.flow.peer_max_pkt = 0;
     protocore_ssh_connection_flow_init(work);
@@ -1012,6 +1085,14 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         SshConnectionV.i32 = build_open_failure(out, cap, sender, reason, out_len);
         return;
     }
+#if PROTOCORE_SSH_PORT_FORWARD
+    if (is_bridge)
+    {
+        const uint32_t room = tunnel_room(i, c);
+        c->flow.local_max = room < SSH_CHAN_WINDOW ? room : SSH_CHAN_WINDOW;
+        c->flow.local_window = c->flow.local_max;
+    }
+#endif
     SshConnectionV.i32 = build_open_confirm(c, out, cap, out_len);
     return;
 }
@@ -1416,8 +1497,12 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
         case SSH_CHAN_FORWARDED_TCPIP: // forwarded TCP bytes (ssh -L / -R) -> the forward owner
             if (SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_data_cb)
             {
+                SshConnectionV.chan.taken = dlen;
                 SSH_CONNECTION_CTX(protocore_ssh_connection_span())
                     ->handlers.forward_data_cb(i, c->local_id, data, dlen);
+                // Bytes that the socket refused come here again, as a message of their own.
+                left = dlen - SshConnectionV.chan.taken;
+                c->flow.local_window += left;
             }
             break;
         default: {
@@ -1462,11 +1547,8 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
     // write.
     *out_len = 0;
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
-    uint32_t add = 0;
-    SshConnectionV.flow.f = &c->flow;
-    protocore_ssh_connection_flow_replenish_due(work);
-    add = SshConnectionV.flow.add;
-    if (SshConnectionV.ok && !ssh_sess[i].rekey_waits &&
+    const uint32_t add = window_refill(work, i, c);
+    if (add != 0u && !ssh_sess[i].rekey_waits &&
         protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
@@ -1530,11 +1612,8 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
     ssh_sess[i].last_data_ms = Clock.ms;
 
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
-    uint32_t add = 0;
-    SshConnectionV.flow.f = &c->flow;
-    protocore_ssh_connection_flow_replenish_due(work);
-    add = SshConnectionV.flow.add;
-    if (SshConnectionV.ok && !ssh_sess[i].rekey_waits &&
+    const uint32_t add = window_refill(work, i, c);
+    if (add != 0u && !ssh_sess[i].rekey_waits &&
         protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
@@ -2154,6 +2233,10 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
 
 // Inbound channel bytes. direct-tcpip (ssh -L): client -> outbound target socket.
 // forwarded-tcpip (ssh -R): client -> the accepted socket we bridged back to it.
+//
+// The window of the channel keeps the bytes within the room of the socket. A write can fail with that room free, while
+// the segments of the stack are all in use. The bytes then wait, and the next poll writes them. A socket that takes no
+// more bytes has no room, and the bytes go nowhere.
 static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *data, size_t len)
 {
     const SshRFwdBridge *const br = rbridge_by_channel(ssh_slot, channel);
@@ -2166,7 +2249,16 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
             // Explicit cast narrows the length, which SSH_CHAN_MAX_PACKET holds below 65536
             ConnPoolV.io.len = (embed_u16)len;
             ConnPool.send(protocore_conn_pool_span());
-            ConnPool.flush(protocore_conn_pool_span());
+            if (ConnPoolV.ok)
+            {
+                ConnPool.flush(protocore_conn_pool_span());
+                return;
+            }
+            ConnPool.sndbuf(protocore_conn_pool_span());
+            if (ConnPoolV.u16 >= len)
+            {
+                SshConnectionV.chan.taken = 0u;
+            }
         }
         return;
     }
@@ -2176,6 +2268,14 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
     SshNetworkV.msg.payload = data;
     SshNetworkV.msg.len = len;
     SshNetwork.chan_write(protocore_ssh_network_span());
+    if (SshNetworkV.i32 < 0)
+    {
+        SshNetwork.chan_room(protocore_ssh_network_span());
+        if (SshNetworkV.n >= len)
+        {
+            SshConnectionV.chan.taken = 0u;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2607,7 +2707,11 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
     SshConnectionV.fwd.conn_port = bind_port;
     SshConnectionV.fwd.orig_addr = orig;
     SshConnectionV.fwd.orig_port = 0;
+    ConnPoolV.slot = conn_slot;
+    ConnPool.sndbuf(protocore_conn_pool_span());
+    SshConnectionV.fwd.window = ConnPoolV.u16; // the window of a tunnel stays within the room of its socket
     SshConnection.channel_send_open_forwarded(protocore_ssh_connection_span());
+    SshConnectionV.fwd.window = 0u;
     protocore_plain_guard()->buf_release(orig, protocore_plain_owner());
     const int ch = SshConnectionV.i32;
     if (ch < 0)
@@ -2763,10 +2867,8 @@ static void windows_refill(const uint8_t *work, uint8_t i)
     for (uint32_t ch = 0; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
     {
         SshChannel *const c = &ssh_chan[i][ch];
-        SshConnectionV.flow.f = &c->flow;
-        protocore_ssh_connection_flow_replenish_due(work);
-        const uint32_t add = SshConnectionV.flow.add;
-        if (!c->open || !SshConnectionV.ok || !wire_takes(i))
+        const uint32_t add = c->open ? window_refill(work, i, c) : 0u;
+        if (add == 0u || !wire_takes(i))
         {
             continue;
         }
