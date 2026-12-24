@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -6,16 +6,15 @@
  * @brief Layer 3 (Network) - a family-tagged IP address (IPv4 or IPv6) with RFC-faithful
  *        text parsing, canonical formatting, and scope classification.
  *
- * One representation for both address families so the rest of the stack can carry a peer
- * address without caring whether it is v4 or v6. The address bytes are stored in network
- * (big-endian, left-to-right) order: a v4 address uses bytes[0..3], a v6 address bytes[0..15].
+ * One type has the addresses of both families. Thus the rest of the stack can use the address of a peer of each family.
+ * The octets are in network order: an IPv4 address has bytes[0..3], and an IPv6 address has bytes[0..15].
  *
- * Pure and host-testable - no Arduino, no heap, no stdlib parsing. The parser reads the text forms of RFC 4291
- * §2.2: dotted-quad v4, and v6 with `::` zero-compression and the embedded-v4 `::ffff:a.b.c.d` tail. The formatter
- * emits the RFC 5952 canonical form: lower-case, no leading zeros, the longest zero run compressed to `::`, and
- * v4-mapped shown as dotted. The physical layer starts the ESP32 dual stack (IPv6 on the netif) behind
- * PROTOCORE_ENABLE_IPV6. The TCP/UDP listeners already bind the address of any. Thus the server accepts v6
- * connections the moment the interface has a v6 address.
+ * The parser reads the text forms of RFC 4291 sec 2.2, with one "::" and with an IPv4 address at the end. The formatter
+ * writes the form of RFC 5952. It has small letters, no zero in front, and "::" for the longest zero run. A mapped
+ * address ends with its IPv4 text. The module allocates nothing.
+ *
+ * PROTOCORE_ENABLE_IPV6 starts IPv6 on the interface. A listener binds the address of any. Thus the server takes IPv6
+ * connections when the interface has an IPv6 address.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -32,7 +31,7 @@ EMBED_BEGIN_DECLS
 static_assert(sizeof(IpFamily) == 1, "IpFamily must stay one byte (EMBED_ENUM_BYTE); "
                                      "protocore_ip is embedded wherever an address is stored");
 
-/** @brief Address scope, in rough order of reachability (used for allow/deny policy + logging). */
+/** @brief The scope of an address, from the smallest reach to the largest. */
 EMBED_ENUM_BYTE(protocore_ip_scope,
                 PROTOCORE_IP_SCOPE_UNSPECIFIED = 0, ///< 0.0.0.0 / ::
                 PROTOCORE_IP_SCOPE_LOOPBACK,        ///< 127.0.0.0/8 / ::1
@@ -43,21 +42,8 @@ EMBED_ENUM_BYTE(protocore_ip_scope,
 );
 static_assert(sizeof(protocore_ip_scope) == 1, "protocore_ip_scope must stay one byte (EMBED_ENUM_BYTE)");
 
-/** @brief Longest text an ::IpNs::format can produce, including the NUL (RFC 5952 v4-mapped). */
+/** @brief The octets of the longest address text of RFC 4291, with its NUL. */
 #define PROTOCORE_IP_STR_MAX 46
-
-/**
- * @brief Parse an IPv4 or IPv6 textual address (RFC 4291 §2.2) into @p out.
- * @return true on success (@p out->family set to PROTOCORE_IP_V4/V6), false if @p s is malformed.
- */
-
-/**
- * @brief Format @p ip into @p out as its RFC 5952 canonical text.
- * @return the length written (excluding the NUL), or 0 if @p ip is empty or @p cap is too small
- *         (need up to ::PROTOCORE_IP_STR_MAX).
- */
-
-/** @brief Classify @p ip into a ::protocore_ip_scope. */
 
 /** @brief True if @p a and @p b are the same family and address. */
 embed_bool protocore_ip_equal_at(const protocore_ip *a, const protocore_ip *b);
@@ -90,7 +76,7 @@ embed_bool protocore_ip_unspecified_at(const protocore_ip *ip);
  * The two must be the same family. @p prefix_len is 0..32 for v4, 0..128 for v6. The top
  * @p prefix_len bits of the address bytes must match @p net (a prefix of 0 matches everything).
  * This is the standard v4/v6 allowlist match.
- * @return true if @p addr is covered; false on a family mismatch or an out-of-range prefix.
+ * @return true when the block has @p addr. False for two families, and for a prefix that is too long.
  */
 embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocore_ip *net, uint8_t prefix_len);
 
@@ -110,9 +96,11 @@ typedef struct
  * @brief An IP address, as a value.
  *
  * @var IpNs::parse
- *                            read a textual address, v4 or v6, into @c out
+ *                            read the address in @c text, v4 or v6 (RFC 4291 sec 2.2), into @c out. When the text is
+ *                            malformed, ok is false and @c out stays as it is.
  * @var IpNs::format
- *                            write @c ip as text into @c out, returning the length
+ *                            write @c ip as its RFC 5952 text into the @c cap octets at @c buf. The result n is the
+ *                            length with no terminator, or 0 for an empty address and for a buffer that is too short.
  * @var IpNs::classify
  *                            what scope the address names
  * @var IpNs::equal
