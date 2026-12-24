@@ -130,6 +130,9 @@ void protocore_server_reset(void)
     Auth.reset(protocore_http_auth_span());
 #endif
     Mnt.reset(mnt_work); // the same, for the mount id a static or DAV route holds
+#if PROTOCORE_ENABLE_WEBDAV
+    Dav.reset(protocore_webdav_handler_span());
+#endif
 #if PROTOCORE_ENABLE_WEBSOCKET
     // And the same for the ws / sse handler sets: a route holds the id that route_add returned. Thus the tables empty
     // with the routes. If they stay, each new registration appends a set that no route can get to. Both tables have a

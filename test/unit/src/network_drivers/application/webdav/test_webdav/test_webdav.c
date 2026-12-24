@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WebDAV wire core (network_drivers/application/webdav/webdav.h).
@@ -139,34 +139,34 @@ void test_write_needs_the_covering_lock_token(void)
 {
     DavLockTable t;
     Webdav.lock_init(webdav_work, &t);
-    embed_bool webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL);
+    embed_bool webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok); // nothing locked yet
 
     const DavLock *webdav_ptr =
         Webdav.lock_acquire(webdav_work, &t, "/r", "opaquelocktoken:1", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", NULL, EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "opaquelocktoken:2");
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "(<opaquelocktoken:2>)", EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "opaquelocktoken:1");
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/r", "(<opaquelocktoken:1>)", EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/other", NULL);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/other", NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
 
     // A Depth-infinity lock gates its whole subtree the same way.
     Webdav.lock_init(webdav_work, &t);
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/c", "opaquelocktoken:9", EMBED_TRUE, EMBED_TRUE, 0);
     TEST_ASSERT_NOT_NULL(webdav_ptr);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL, EMBED_FALSE);
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", "opaquelocktoken:9");
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", "(<opaquelocktoken:9>)", EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
 
     // UNLOCK releases by token and the resource becomes writable again.
     webdav_ok = Webdav.lock_release(webdav_work, &t, "opaquelocktoken:9");
     TEST_ASSERT_TRUE(webdav_ok);
-    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL);
+    webdav_ok = Webdav.lock_can_write(webdav_work, &t, "/c/deep/file", NULL, EMBED_FALSE);
     TEST_ASSERT_TRUE(webdav_ok);
     webdav_ok = Webdav.lock_release(webdav_work, &t, "opaquelocktoken:9");
     TEST_ASSERT_FALSE(webdav_ok); // already gone

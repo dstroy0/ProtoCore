@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -497,14 +497,21 @@ static embed_bool dav_lock_copy(char *dst, size_t cap, const char *src)
     return EMBED_TRUE;
 }
 
-// Normalize a path into dst, stripping trailing '/' (but keeping a lone root "/"). false on overflow.
-static embed_bool dav_lock_norm(char *dst, size_t cap, const char *path)
+// The length of a path without the '/' at its end. Thus "/a/" and "/a" are one resource. The root keeps its '/'.
+static size_t dav_lock_path_len(const char *path)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = cap);
-    while (n > 1 && path[n - 1] == '/') // drop trailing slashes so "/a/" and "/a" are one resource
+    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    while (n > 1 && path[n - 1] == '/')
     {
         n--;
     }
+    return n;
+}
+
+// Copy a path into dst without the '/' at its end. false when it does not fit.
+static embed_bool dav_lock_norm(char *dst, size_t cap, const char *path)
+{
+    const size_t n = dav_lock_path_len(path);
     if (n + 1 > cap)
     {
         return EMBED_FALSE;
@@ -552,14 +559,61 @@ static embed_bool dav_lock_overlap(const char *pa, embed_bool ia, const char *pb
     return EMBED_FALSE;
 }
 
-// Does an active lock's scope cover the normalized query path?
-static embed_bool dav_lock_covers(const DavLock *l, const char *np)
+// True when the scope of lock @p l covers the path of @p n characters at @p path.
+static embed_bool dav_lock_covers(const DavLock *l, const char *path, size_t n)
 {
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->path, .other = np, .cap = sizeof(l->path), .ci = EMBED_FALSE))
+    const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
+    if (own > n ||
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = l->path, .other = path, .cap = own, .ci = EMBED_FALSE) != own)
     {
-        return EMBED_TRUE;
+        return EMBED_FALSE;
     }
-    return l->depth_infinity && dav_lock_same_or_under(l->path, np);
+    return (embed_bool)(own == n || (l->depth_infinity && (path[own] == '/' || l->path[own - 1u] == '/')));
+}
+
+// True when the root of lock @p l is the path of @p n characters at @p path, or is under it.
+static embed_bool dav_lock_is_under(const DavLock *l, const char *path, size_t n)
+{
+    const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
+    if (own < n ||
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = path, .other = l->path, .cap = n, .ci = EMBED_FALSE) != n)
+    {
+        return EMBED_FALSE;
+    }
+    return (embed_bool)(own == n || l->path[n] == '/' || path[n - 1u] == '/');
+}
+
+// True when the If header has the token of lock @p l as a Coded-URL (RFC 4918 sec 10.4.2).
+static embed_bool dav_lock_presented(const DavLock *l, const char *if_header)
+{
+    if (if_header == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->token, .cap = sizeof(l->token));
+    const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = SIZE_MAX,
+                                      .other = l->token, .other_cap = len + 1u, .ci = EMBED_FALSE);
+    return (embed_bool)(at != NULL && at != if_header && at[-1] == '<' && at[len] == '>');
+}
+
+// True when no lock covers the path, or the If header has the token of one that does.
+static embed_bool dav_lock_lets_write(const DavLockTable *t, const char *path, size_t n, const char *if_header)
+{
+    embed_bool covered = EMBED_FALSE;
+    for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
+    {
+        const DavLock *l = &t->locks[i];
+        if (!l->active || !dav_lock_covers(l, path, n))
+        {
+            continue;
+        }
+        if (dav_lock_presented(l, if_header))
+        {
+            return EMBED_TRUE;
+        }
+        covered = EMBED_TRUE;
+    }
+    return (embed_bool)!covered;
 }
 
 void protocore_webdav_lock_init(const uint8_t *work, DavLockTable *t)
@@ -679,19 +733,55 @@ const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTabl
     {
         return NULL;
     }
-    char np[PROTOCORE_DAV_LOCK_PATH_MAX];
-    if (!dav_lock_norm(np, sizeof(np), path))
-    {
-        return NULL;
-    }
+    const size_t n = dav_lock_path_len(path);
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
-        if (t->locks[i].active && dav_lock_covers(&t->locks[i], np))
+        if (t->locks[i].active && dav_lock_covers(&t->locks[i], path, n))
         {
             return &t->locks[i];
         }
     }
     return NULL;
+}
+
+const DavLock *protocore_webdav_lock_of(const uint8_t *work, const DavLockTable *t, const char *path, const char *token)
+{
+    (void)work;
+
+    if (!t || !path || !token)
+    {
+        return NULL;
+    }
+    const size_t n = dav_lock_path_len(path);
+    for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
+    {
+        const DavLock *const l = &t->locks[i];
+        if (l->active && dav_lock_covers(l, path, n) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = token, .cap = sizeof(l->token),
+                       .ci = EMBED_FALSE))
+        {
+            return l;
+        }
+    }
+    return NULL;
+}
+
+void protocore_webdav_lock_drop(const uint8_t *work, DavLockTable *t, const char *path)
+{
+    (void)work;
+
+    if (!t || !path)
+    {
+        return;
+    }
+    const size_t n = dav_lock_path_len(path);
+    for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
+    {
+        if (t->locks[i].active && dav_lock_is_under(&t->locks[i], path, n))
+        {
+            t->locks[i].active = EMBED_FALSE;
+        }
+    }
 }
 
 embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, const char *token)
@@ -715,44 +805,45 @@ embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, c
 }
 
 embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTable *t, const char *path,
-                                           const char *presented_token)
+                                           const char *if_header, embed_bool member)
 {
-    embed_bool ok = EMBED_FALSE;
     (void)work;
 
     if (!t)
     {
-        ok = EMBED_TRUE; // no table => nothing is locked
-        return ok;
+        return EMBED_TRUE; // no table => nothing is locked
     }
     if (!path)
     {
         return EMBED_FALSE;
     }
-    char np[PROTOCORE_DAV_LOCK_PATH_MAX];
-    if (!dav_lock_norm(np, sizeof(np), path))
+    const size_t n = dav_lock_path_len(path);
+    if (!dav_lock_lets_write(t, path, n, if_header))
     {
-        ok = EMBED_TRUE; // an unparseable path is not something the lock table can guard
-        return ok;
+        return EMBED_FALSE;
     }
-    embed_bool covered = EMBED_FALSE;
+    if (!member)
+    {
+        return EMBED_TRUE;
+    }
+    // Sec 7.4: the lock of a collection guards the list of its members, with Depth 0 also. Sec 9.6.1: what goes away
+    // with this resource is each resource under it, and a lock of one of them needs its token.
+    const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = n, .byte = (uint8_t)'/');
+    const size_t parent = (slash != NULL && slash != path) ? (size_t)(slash - path) : 1u;
+    if (!dav_lock_lets_write(t, path, parent, if_header))
+    {
+        return EMBED_FALSE;
+    }
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
-        const DavLock *l = &t->locks[i];
-        if (!l->active || !dav_lock_covers(l, np))
+        const DavLock *const l = &t->locks[i];
+        if (l->active && !dav_lock_covers(l, path, n) && dav_lock_is_under(l, path, n) &&
+            !dav_lock_presented(l, if_header))
         {
-            continue;
-        }
-        covered = EMBED_TRUE;
-        if (presented_token && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = presented_token,
-                                          .cap = sizeof(l->token), .ci = EMBED_FALSE))
-        {
-            ok = EMBED_TRUE; // the request holds a covering lock's token
-            return ok;
+            return EMBED_FALSE;
         }
     }
-    ok = !covered; // unlocked => allowed; locked with no / wrong token => denied
-    return ok;
+    return EMBED_TRUE;
 }
 
 embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header, char *out, size_t cap)

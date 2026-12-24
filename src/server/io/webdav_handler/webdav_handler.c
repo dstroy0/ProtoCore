@@ -95,7 +95,15 @@ typedef struct
     // The server-global lock table (RFC 4918 sections 6-7). Zeroed. Thus every entry starts inactive, and no lock
     // exists until a LOCK stores a token.
     DavLockTable table;
+
+    // The token of the LOCK or UNLOCK in progress, and its Coded-URL with the two angle brackets. A response header
+    // reads the second one.
+    char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
+    char coded[PROTOCORE_DAV_LOCK_TOKEN_MAX + 2u];
 } DavCtx;
+
+// The time of a lock in seconds, which each answer to a LOCK gives (RFC 4918 sec 10.7).
+#define DAV_LOCK_SECONDS 3600u
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -119,6 +127,12 @@ static_assert(
     _Generic((w),                                                                                                      \
         const uint8_t *: (const DavCtx *)(const void *)((w) + WEBDAV_HANDLER_OFF_CTX),                                 \
         default: (DavCtx *)(void *)((w) + WEBDAV_HANDLER_OFF_CTX))
+
+// The second of now, on the clock that the locks use.
+static uint32_t dav_now(void)
+{
+    return Clock.ms / 1000u;
+}
 
 // The accessor root, or -1 for "not bound yet". Stated here and not as an initializer so the
 // context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
@@ -237,31 +251,38 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
 }
 
 #if PROTOCORE_ENABLE_STREAM_BODY
-// The server-global lock table (RFC 4918 §6-7). Zero-initialized. Thus every entry starts inactive and
-
-// True if a lock blocks a write to the URL @p path, and the request does not present its token. The token, if there is
-// one, comes from the If header of the request (RFC 4918 §10.4 / §7).
-static embed_bool dav_write_blocked(uint8_t *work, HttpReq *req, const char *path)
+// True when a lock stops a change of @p path. The If header then does not have the token (RFC 4918 sec 7). @p member
+// says that the request makes, replaces or removes the resource. The locks keep file system paths. Thus two names of
+// one file have one lock.
+static embed_bool dav_write_blocked(uint8_t *work, HttpReq *req, const char *path, embed_bool member)
 {
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "If");
-    const char *if_hdr = http_parser_text;
-    char tok[PROTOCORE_DAV_LOCK_TOKEN_MAX];
-    const char *presented = NULL;
-    if (if_hdr)
-    {
-        embed_bool webdav_ok = Webdav.if_token(work, if_hdr, tok, sizeof(tok));
-        presented = webdav_ok ? tok : NULL;
-    }
-    embed_bool webdav_ok = Webdav.lock_can_write(work, &WEBDAV_HANDLER_CTX(work)->table, path, presented);
-    return !webdav_ok;
+    const char *const if_hdr = HttpParser.get_header(protocore_http_parser_span(), req, "If");
+    return (embed_bool)!Webdav.lock_can_write(work, &WEBDAV_HANDLER_CTX(work)->table, path, if_hdr, member);
 }
 
-// True if the (always NUL-terminated) request body contains @p needle - used to spot a <shared> lockscope.
-static embed_bool dav_body_has(HttpReq *req, const char *needle)
+// True when the lockscope of the lockinfo body names a shared lock (RFC 4918 sec 14.13). The owner in the same body is
+// free text, and thus the search stays in the element. A body with no whole element asks for an exclusive lock.
+#define DAV_LOCKSCOPE "lockscope"
+static embed_bool dav_asks_shared(HttpReq *req)
 {
-    return EMBED_CALL(
-        cellul.has, CatenaFinitaCfg, .src = (const char *)req->body, .cap = req->body_len + 1u, .other = needle,
-        .other_cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = 0xFFFF) + 1u, .ci = EMBED_FALSE);
+    const char *const body = (const char *)req->body; // Explicit cast reads the body as text
+    const size_t cap = req->body_len + 1u;
+    const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body, .cap = cap, .other = DAV_LOCKSCOPE,
+                                        .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
+    if (open == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    const char *const inside = open + sizeof(DAV_LOCKSCOPE) - 1u;
+    const char *const close =
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = inside, .cap = cap - (size_t)(inside - body),
+                   .other = DAV_LOCKSCOPE, .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
+    if (close == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = inside, .cap = (size_t)(close - inside), .other = "shared",
+                      .other_cap = sizeof("shared"), .ci = EMBED_FALSE);
 }
 
 // Extract the token from a Lock-Token Coded-URL ("<opaquelocktoken:...>") into @p out; false if malformed.
@@ -357,18 +378,20 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
         d->error = EMBED_FALSE;
         d->locked = EMBED_FALSE;
         d->written = 0;
-        if (dav_write_blocked(work, req, req->path))
+        Fs.path.root = dav_root(work);
+        Fs.path.dir = fs_path;
+        Fs.path.name = "";
+        Fs.exists(protocore_filesystem_span());
+        d->existed = Fs.ok;
+        // The body arrives before the handler runs. Thus the locks whose time is over go here too (RFC 4918 sec 6.6).
+        Webdav.lock_sweep(work, &WEBDAV_HANDLER_CTX(work)->table, dav_now());
+        if (dav_write_blocked(work, req, fs_path, !d->existed))
         {
             // Another principal holds the lock. Consume the body, but open no file. Thus the resource does not change.
             // The PUT handler answers 423 (RFC 4918 §7).
             d->locked = EMBED_TRUE;
             return EMBED_TRUE;
         }
-        Fs.path.root = dav_root(work);
-        Fs.path.dir = fs_path;
-        Fs.path.name = "";
-        Fs.exists(protocore_filesystem_span());
-        d->existed = Fs.ok;
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
         Fs.path.name = "";
@@ -474,6 +497,12 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     HttpParser.set_stream_hooks(protocore_http_parser_span(), dav_stream_put_begin, dav_stream_put_data,
                                 dav_put_abort_tramp);
 #endif
+}
+
+// A lock is on a file of a mount, and a reset ends the mounts. Thus the locks end with them.
+void protocore_dav_reset(uint8_t *work)
+{
+    Webdav.lock_init(work, &WEBDAV_HANDLER_CTX(work)->table);
 }
 
 static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r);
@@ -629,6 +658,148 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
     return len;
 }
 
+// Answer a LOCK with the lock that the request took or refreshed (RFC 4918 sec 9.10.1).
+static void dav_lock_answer(uint8_t *work, uint8_t slot_id, const DavLock *lock, int status)
+{
+    char *const out = WEBDAV_HANDLER_CTX(work)->buf;
+    const size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
+    size_t at = 0;
+    at = EMBED_CALL(
+        verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+        .text = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:prop "
+                "xmlns:D=\"DAV:\"><D:lockdiscovery><D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = lock->exclusive ? "exclusive" : "shared");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = "/></D:lockscope><D:depth>");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = lock->depth_infinity ? "infinity" : "0");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = "</D:depth><D:timeout>Second-");
+    at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = at, .val = DAV_LOCK_SECONDS);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = "</D:timeout><D:locktoken><D:href>");
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = lock->token);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
+                    .text = "</D:href></D:locktoken></D:activelock></D:lockdiscovery></D:prop>\n");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
+    // RFC 4918 §10.5: Lock-Token uses a Coded-URL (angle-bracketed).
+    char *const coded = WEBDAV_HANDLER_CTX(work)->coded;
+    const size_t coded_cap = sizeof(WEBDAV_HANDLER_CTX(work)->coded);
+    size_t n = 0;
+    n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = "<");
+    n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = lock->token);
+    n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = ">");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = coded, .cap = coded_cap, .at = n);
+    proto_add_response_header(slot_id, "Lock-Token", coded);
+    send_text(slot_id, status, "application/xml; charset=utf-8", out);
+}
+
+// Refresh the lock that the If header of a LOCK with no body names (RFC 4918 sec 9.10.2).
+static void dav_lock_refresh(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+{
+    const char *const if_hdr = HttpParser.get_header(protocore_http_parser_span(), req, "If");
+    if (if_hdr == NULL)
+    {
+        dav_send_status(slot_id, 400, "");
+        return;
+    }
+    DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
+    char *const token = WEBDAV_HANDLER_CTX(work)->token;
+    if (!Webdav.if_token(work, if_hdr, token, sizeof(WEBDAV_HANDLER_CTX(work)->token)) ||
+        Webdav.lock_of(work, table, fs_path, token) == NULL)
+    {
+        dav_send_status(slot_id, 412, ""); // sec 9.10.6: the token names no lock of the resource
+        return;
+    }
+    dav_lock_answer(work, slot_id, Webdav.lock_refresh(work, table, token, dav_now() + DAV_LOCK_SECONDS), 200);
+}
+
+// Serve a LOCK (RFC 4918 sec 9.10). A body asks for a new lock, and a request with no body refreshes one.
+static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+{
+    if (req->body_len == 0u)
+    {
+        dav_lock_refresh(work, slot_id, req, fs_path);
+        return;
+    }
+    // Sec 9.10.3: the Depth is 0 or infinity, and infinity when the header is absent.
+    const int depth = Webdav.depth(work, HttpParser.get_header(protocore_http_parser_span(), req, "Depth"),
+                                   PROTOCORE_DAV_DEPTH_INFINITY);
+    if (depth == 1)
+    {
+        dav_send_status(slot_id, 400, "");
+        return;
+    }
+    Fs.path.root = dav_root(work);
+    Fs.path.dir = fs_path;
+    Fs.path.name = "";
+    Fs.exists(protocore_filesystem_span());
+    const embed_bool existed = Fs.ok;
+    if (!existed && dav_write_blocked(work, req, fs_path, EMBED_TRUE))
+    {
+        dav_send_status(slot_id, 423, "");
+        return;
+    }
+    uint32_t drawn = 0;
+    RngV.fill_args.out = (uint8_t *)&drawn; // Explicit cast fills the number as octets
+    RngV.fill_args.len = sizeof(drawn);
+    Rng.fill(protocore_rng_span());
+    char *const token = WEBDAV_HANDLER_CTX(work)->token;
+    const size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->token);
+    size_t at = 0;
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = cap, .at = at, .text = "opaquelocktoken:");
+    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = token, .cap = cap, .at = at, .val = Clock.ms ^ drawn,
+                    .min = 8);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = cap, .at = at, .text = "-pc");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = token, .cap = cap, .at = at);
+    DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
+    const DavLock *const lock = Webdav.lock_acquire(work, table, fs_path, token, !dav_asks_shared(req), depth != 0,
+                                                    dav_now() + DAV_LOCK_SECONDS);
+    if (lock == NULL)
+    {
+        dav_send_status(slot_id, 423, ""); // a lock in conflict already holds this resource / subtree
+        return;
+    }
+    if (!existed)
+    {
+        // Sec 9.10.4: a LOCK of a name with no resource makes an empty one.
+        Fs.path.root = dav_root(work);
+        Fs.path.dir = fs_path;
+        Fs.path.name = "";
+        Fs.io.wbuf = req->body;
+        Fs.io.n = 0u;
+        Fs.write_file(protocore_filesystem_span());
+        if (!Fs.ok)
+        {
+            (void)Webdav.lock_release(work, table, token);
+            dav_send_status(slot_id, 409, ""); // the parent does not exist
+            return;
+        }
+    }
+    dav_lock_answer(work, slot_id, lock, existed ? 200 : 201);
+}
+
+// Serve an UNLOCK (RFC 4918 sec 9.11). The Lock-Token header names the lock, and the lock covers the resource.
+static void dav_unlock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const char *fs_path)
+{
+    const char *const coded = HttpParser.get_header(protocore_http_parser_span(), req, "Lock-Token");
+    char *const token = WEBDAV_HANDLER_CTX(work)->token;
+    if (coded == NULL || !dav_coded_url_token(coded, token, sizeof(WEBDAV_HANDLER_CTX(work)->token)))
+    {
+        dav_send_status(slot_id, 400, "");
+        return;
+    }
+    DavLockTable *const table = &WEBDAV_HANDLER_CTX(work)->table;
+    if (Webdav.lock_of(work, table, fs_path, token) == NULL)
+    {
+        dav_send_status(slot_id, 409, ""); // no such lock to release (RFC 4918 §9.11.1)
+        return;
+    }
+    (void)Webdav.lock_release(work, table, token);
+    dav_send_status(slot_id, 204, "");
+}
+
 static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r)
 {
     char fs_path[256];
@@ -652,8 +823,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 
     // Expire any timed-out locks (RFC 4918 §6.6) before this request consults the table. Thus a stale lock
     // never gates a write. The clock is protocore_millis() (pluggable); seconds are enough for lock lifetimes.
-    uint32_t dav_now_s = (uint32_t)(Clock.ms / 1000u);
-    Webdav.lock_sweep(work, &WEBDAV_HANDLER_CTX(work)->table, dav_now_s);
+    Webdav.lock_sweep(work, &WEBDAV_HANDLER_CTX(work)->table, dav_now());
 
     WebDavMethod webdav_value = Webdav.method(work, req->method);
     switch (webdav_value)
@@ -731,7 +901,12 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         }
 #endif
         // Buffered fallback (streaming disabled): body bounded by BODY_BUF_SIZE.
-        if (dav_write_blocked(work, req, req->path))
+        Fs.path.root = dav_root(work);
+        Fs.path.dir = fs_path;
+        Fs.path.name = "";
+        Fs.exists(protocore_filesystem_span());
+        embed_bool existed = Fs.ok;
+        if (dav_write_blocked(work, req, fs_path, !existed))
         {
             dav_send_status(slot_id, 423, ""); // Locked: no / wrong lock token in the If header
             return;
@@ -748,11 +923,6 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         Fs.path.root = dav_root(work);
         Fs.path.dir = fs_path;
         Fs.path.name = "";
-        Fs.exists(protocore_filesystem_span());
-        embed_bool existed = Fs.ok;
-        Fs.path.root = dav_root(work);
-        Fs.path.dir = fs_path;
-        Fs.path.name = "";
         Fs.io.wbuf = req->body;
         Fs.io.n = req->body_len;
         Fs.write_file(protocore_filesystem_span());
@@ -766,7 +936,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
     }
 
     case DAV_M_DELETE: {
-        if (dav_write_blocked(work, req, req->path))
+        if (dav_write_blocked(work, req, fs_path, EMBED_TRUE))
         {
             dav_send_status(slot_id, 423, "");
             return;
@@ -786,12 +956,18 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         Fs.path.dir = fs_path;
         Fs.path.name = "";
         Fs.remove(protocore_filesystem_span());
-        dav_send_status(slot_id, Fs.ok ? 204 : 403, "");
+        if (!Fs.ok)
+        {
+            dav_send_status(slot_id, 403, "");
+            return;
+        }
+        Webdav.lock_drop(work, &WEBDAV_HANDLER_CTX(work)->table, fs_path);
+        dav_send_status(slot_id, 204, "");
         return;
     }
 
     case DAV_M_MKCOL:
-        if (dav_write_blocked(work, req, req->path))
+        if (dav_write_blocked(work, req, fs_path, EMBED_TRUE))
         {
             dav_send_status(slot_id, 423, "");
             return;
@@ -842,15 +1018,6 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 403, "");
             return;
         }
-        // Both COPY and MOVE write the destination. MOVE also removes the source. Each locked target needs the matching
-        // token in the If header (RFC 4918 §7).
-        WebDavMethod webdav_value = Webdav.method(work, req->method);
-        embed_bool is_move = webdav_value == DAV_M_MOVE;
-        if (dav_write_blocked(work, req, dest_url) || (is_move && dav_write_blocked(work, req, req->path)))
-        {
-            dav_send_status(slot_id, 423, "");
-            return;
-        }
         char dest_fs[256];
         if (!dav_join(root, dest_sub, dest_fs, sizeof(dest_fs)))
         {
@@ -858,6 +1025,16 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             return;
         }
         dav_path_plain(dest_fs);
+        // Both COPY and MOVE write the destination. MOVE also removes the source. Each locked target needs the matching
+        // token in the If header (RFC 4918 §7).
+        WebDavMethod webdav_value = Webdav.method(work, req->method);
+        embed_bool is_move = webdav_value == DAV_M_MOVE;
+        if (dav_write_blocked(work, req, dest_fs, EMBED_TRUE) ||
+            (is_move && dav_write_blocked(work, req, fs_path, EMBED_TRUE)))
+        {
+            dav_send_status(slot_id, 423, "");
+            return;
+        }
 
         // One stat says whether the source exists, and whether it is a collection. It comes before the overwrite. Thus
         // a request with no source changes nothing.
@@ -915,8 +1092,13 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             Fs.dest.dir = dest_fs;
             Fs.dest.name = "";
             Fs.rename(protocore_filesystem_span());
-            embed_bool moved = Fs.ok;
-            dav_send_status(slot_id, moved ? (dest_exists ? 204 : 201) : 409, "");
+            if (!Fs.ok)
+            {
+                dav_send_status(slot_id, 409, "");
+                return;
+            }
+            Webdav.lock_drop(work, &WEBDAV_HANDLER_CTX(work)->table, fs_path); // sec 7.6: a lock does not move
+            dav_send_status(slot_id, dest_exists ? 204 : 201, "");
             return;
         }
 
@@ -958,137 +1140,13 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         return;
     }
 
-    case DAV_M_LOCK: {
-        const uint32_t timeout_s = 3600; // the lock lifetime advertised in <D:timeout> below
-        uint32_t expiry_s = dav_now_s + timeout_s;
-
-        // A LOCK with the token in its If header is a refresh (RFC 4918 §9.10.2). Extend the timeout of the current
-        // lock, and do not take a new one.
-        const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "If");
-        const char *if_hdr = http_parser_text;
-        char iftok[PROTOCORE_DAV_LOCK_TOKEN_MAX];
-        const DavLock *lk = NULL;
-        embed_bool have_token = EMBED_FALSE;
-        if (if_hdr)
-        {
-            embed_bool webdav_ok = Webdav.if_token(work, if_hdr, iftok, sizeof(iftok));
-            have_token = webdav_ok;
-        }
-        if (have_token)
-        {
-            const DavLock *webdav_ptr = Webdav.lock_refresh(work, &WEBDAV_HANDLER_CTX(work)->table, iftok, expiry_s);
-            lk = webdav_ptr;
-        }
-
-        char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
-        embed_bool shared, depth_inf;
-        if (lk) // refreshed a current lock: echo its stored scope / depth / token
-        {
-            size_t sb_token = 0;
-            sb_token = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = sizeof(token), .at = sb_token,
-                                  .text = lk->token);
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = token, .cap = sizeof(token), .at = sb_token) == 0)
-            {
-                token[0] = '\0';
-            }
-            shared = !lk->exclusive;
-            depth_inf = lk->depth_infinity;
-        }
-        else
-        {
-            // New lock: a lockinfo body naming <shared> is a shared lock (else exclusive); a LOCK defaults
-            // to Depth: infinity when the header is absent (RFC 4918 §9.10.3).
-            shared = req->body_len && dav_body_has(req, "shared");
-            const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Depth");
-            int webdav_i32 = Webdav.depth(work, http_parser_text, PROTOCORE_DAV_DEPTH_INFINITY);
-            depth_inf = webdav_i32 != 0;
-            unsigned long tok = (unsigned long)Clock.ms;
-            uint32_t tok_rand = 0;
-            RngV.fill_args.out = (uint8_t *)&tok_rand;
-            RngV.fill_args.len = sizeof(tok_rand);
-            Rng.fill(protocore_rng_span()); // boundary: bytes into the scalar
-            tok ^= (unsigned long)tok_rand;
-            size_t sb_token2 = 0;
-            sb_token2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = sizeof(token),
-                                   .at = sb_token2, .text = "opaquelocktoken:");
-            sb_token2 = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = token, .cap = sizeof(token),
-                                   .at = sb_token2, .val = (uint64_t)(tok), .min = 8);
-            sb_token2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = sizeof(token),
-                                   .at = sb_token2, .text = "-pc");
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = token, .cap = sizeof(token), .at = sb_token2) == 0)
-            {
-                token[0] = '\0';
-            }
-            const DavLock *webdav_ptr = Webdav.lock_acquire(work, &WEBDAV_HANDLER_CTX(work)->table, req->path, token,
-                                                            /*exclusive=*/!shared, depth_inf, expiry_s);
-            if (!webdav_ptr)
-            {
-                dav_send_status(slot_id, 423, ""); // a lock in conflict already holds this resource / subtree
-                return;
-            }
-        }
-        char *const sb_buf_out = WEBDAV_HANDLER_CTX(work)->buf;
-        const size_t sb_buf_cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
-        size_t sb_buf = 0;
-        sb_buf = EMBED_CALL(
-            verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-            .text =
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:prop "
-                "xmlns:D=\"DAV:\"><D:lockdiscovery><D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:");
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = shared ? "shared" : "exclusive");
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = "/></D:lockscope><D:depth>");
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = depth_inf ? "infinity" : "0");
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = "</D:depth><D:timeout>Second-");
-        sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .val = (uint32_t)((unsigned long)timeout_s));
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = "</D:timeout><D:locktoken><D:href>");
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = token);
-        sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf,
-                            .text = "</D:href></D:locktoken></D:activelock></D:lockdiscovery></D:prop>\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_buf_out, .cap = sb_buf_cap, .at = sb_buf) == 0)
-        {
-            WEBDAV_HANDLER_CTX(work)->buf[0] = '\0';
-        }
-        // RFC 4918 §10.5: Lock-Token uses a Coded-URL (angle-bracketed).
-        char lt[64];
-        size_t sb_lt = 0;
-        sb_lt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lt, .cap = sizeof(lt), .at = sb_lt, .text = "<");
-        sb_lt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lt, .cap = sizeof(lt), .at = sb_lt, .text = token);
-        sb_lt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lt, .cap = sizeof(lt), .at = sb_lt, .text = ">");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = lt, .cap = sizeof(lt), .at = sb_lt) == 0)
-        {
-            lt[0] = '\0';
-        }
-        proto_add_response_header(slot_id, "Lock-Token", lt);
-        send_text(slot_id, 200, "application/xml; charset=utf-8", WEBDAV_HANDLER_CTX(work)->buf);
+    case DAV_M_LOCK:
+        dav_lock_request(work, slot_id, req, fs_path);
         return;
-    }
 
-    case DAV_M_UNLOCK: {
-        // Release the lock named by the Lock-Token header (a Coded-URL: "<opaquelocktoken:...>").
-        const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Lock-Token");
-        const char *lt = http_parser_text;
-        char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
-        embed_bool released = EMBED_FALSE;
-        if (lt && dav_coded_url_token(lt, token, sizeof(token)))
-        {
-            embed_bool webdav_ok = Webdav.lock_release(work, &WEBDAV_HANDLER_CTX(work)->table, token);
-            released = webdav_ok;
-        }
-        if (!released)
-        {
-            dav_send_status(slot_id, 409, ""); // no such lock to release (RFC 4918 §9.11.1)
-            return;
-        }
-        dav_send_status(slot_id, 204, "");
+    case DAV_M_UNLOCK:
+        dav_unlock_request(work, slot_id, req, fs_path);
         return;
-    }
 
     case DAV_M_PROPFIND: {
         // Every property reported for the target - collection or not, size, mtime - is a field of

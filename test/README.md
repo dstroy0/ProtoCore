@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6615 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6623 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -73145,7 +73145,7 @@ A full directory of all **6615 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (47 tests)</b></summary>
+<summary><b>test_webdav_handler (55 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -73373,6 +73373,111 @@ A full directory of all **6615 test cases**, in **390** test suite directories. 
       * `Assert true (protocore_resp_status(204))`
       * `Assert true (protocore_resp_status(204))`
       * `Assert true (tree_content_eq("/dav/src/a.txt", "free"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_write_method_obeys_a_lock</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has("<D:exclusive/>"))`
+      * `Assert true message (protocore_resp_status(423), DENIED[k][0])`
+      * `Assert true message (tree_content_eq("/dav/src/a.txt", "alpha"), DENIED[k][0])`
+      * `Assert true message (tree_content_eq("/dav/src/b.txt", "bravo"), DENIED[k][0])`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "bravo"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_lock_of_a_member_stops_a_change_of_its_collection</b> &mdash; <i>The lock of a member does not stop a change of another member.</i></summary>
+
+    * **Objective**: The lock of a member does not stop a change of another member.
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (tree_content_eq("/dav/src/sub/c.txt", "charlie"))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert false (tree_has("/dav/src"))`
+      * `Assert true (protocore_resp_status(204))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_move_leaves_no_lock_behind</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (protocore_resp_status(201))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_depth_0_lock_guards_the_members_of_a_collection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has("<D:depth>0</D:depth>"))`
+      * `Assert true message (protocore_resp_status(423), DENIED[k])`
+      * `Assert false message (tree_has("/dav/src/new"), DENIED[k])`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert false (tree_has("/dav/src/new"))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "text"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lock_refresh_needs_the_token_of_the_resource</b> &mdash; <i>The first time of the lock is over, and the new one is not.</i></summary>
+
+    * **Objective**: The first time of the lock is over, and the new one is not.
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has(token))`
+      * `Assert true (answer_has("<D:shared/>"))`
+      * `Assert true (answer_has("<D:depth>0</D:depth>"))`
+      * `Assert true (protocore_resp_status(412))`
+      * `Assert true (protocore_resp_status(412))`
+      * `Assert true (protocore_resp_status(412))`
+      * `Assert true (protocore_resp_status(400))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(204))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lock_of_a_new_name_makes_an_empty_file</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/new.txt", ""))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(409))`
+      * `Assert true (protocore_resp_status(201))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_scope_and_the_depth_of_a_lock</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(400))`
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has("<D:depth>infinity</D:depth>"))`
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (answer_has("<D:exclusive/>"))`
+      * `Assert true (answer_has("<D:exclusive/>"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unlock_needs_the_token_of_the_resource</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(400))`
+      * `Assert true message (protocore_resp_status(400), BAD[k])`
+      * `Assert true (protocore_resp_status(409))`
+      * `Assert true (protocore_resp_status(423))`
   </details>
 
   <details style="margin-left: 20px;">
