@@ -1,15 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GNSS survey-in core (services/timing_position/gnss/gnss_survey.h).
 //
-// WGS84 publishes its defining parameters as exact numbers: semi-major axis a = 6378137.0 m and
-// flattening 1/f = 298.257223563, from which the semi-minor axis b = a(1-f) = 6356752.3142 m follows.
-// test_wgs84_published_axes is the load-bearing case: the geodetic-to-ECEF transform reduces at the
-// equator and at the pole to exactly those two published lengths. Thus an ellipsoid with the wrong
-// axes, the wrong eccentricity or a degree/radian slip cannot pass it. Everything else is either
-// arithmetic derived from the closed form or a property (round trip, mean, spread) that must hold
-// whatever the implementation.
+// WGS84 gives its parameters as exact numbers: the semi-major axis a = 6378137.0 m and the flattening 1/f =
+// 298.257223563. The semi-minor axis is b = a(1-f) = 6356752.3142 m. The transform from geodetic to ECEF gives exactly
+// these two lengths at the equator and at the pole. The case test_wgs84_published_axes tests that.
+//
+// The other cases take their values from the closed form, or they test a property: a round trip, a mean, a spread.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -38,9 +36,8 @@ static void near_m(double want, double got, double tol)
     TEST_ASSERT_TRUE(dabs(want - got) <= tol);
 }
 
-// The load-bearing case. At latitude 0 the prime-vertical radius is a and the height is added along
-// the equatorial radius. Thus a point on the equator at height 0 sits at distance a from the center;
-// at latitude 90 the same closed form reduces to the semi-minor axis b.
+// At latitude 0 the radius of the prime vertical is a. Thus a point on the equator at height 0 is at the distance a
+// from the center. At latitude 90 the same closed form gives the semi-minor axis b.
 void test_wgs84_published_axes(void)
 {
     GnssGeodetic g;
@@ -281,6 +278,8 @@ void test_survey_completion_gate(void)
     {
         GnssEcef e = {base, 0.0, 0.0};
         protocore_gnss_survey_add_ecef(&s, &e);
+        // One observation has no spread. Thus it never completes a survey, also when the caller asks for one.
+        TEST_ASSERT_EQUAL(i > 0, protocore_gnss_survey_complete(&s, 1, 0.01));
     }
     TEST_ASSERT_TRUE(protocore_gnss_survey_complete(&s, 10, 0.01));
     TEST_ASSERT_FALSE(protocore_gnss_survey_complete(&s, 11, 0.01)); // too few observations
@@ -355,4 +354,67 @@ void test_gga_without_a_fix_is_refused(void)
         RMC, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RMC), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, &g));
     TEST_ASSERT_FALSE(protocore_gnss_survey_add_gga(&s, &m));
+}
+
+// On the axis of the poles the longitude has no value, and the height is along z.
+void test_a_point_on_the_polar_axis(void)
+{
+    GnssGeodetic g;
+    const GnssEcef north = {0.0, 0.0, WGS84_B + 10.0};
+    protocore_gnss_ecef_to_geodetic(&north, &g);
+    TEST_ASSERT_TRUE(g.lat_deg == 90.0);
+    near_m(10.0, g.height_m, 1e-3);
+    const GnssEcef south = {0.0, 0.0, -WGS84_B};
+    protocore_gnss_ecef_to_geodetic(&south, &g);
+    TEST_ASSERT_TRUE(g.lat_deg == -90.0);
+    near_m(0.0, g.height_m, 1e-3);
+}
+
+// Build a sentence from @p body, and decode it.
+static embed_bool fix_of(const char *body, GnssGeodetic *g)
+{
+    static char sentence[128];
+    static Nmea0183 m;
+    const size_t n = protocore_nmea0183_build(sentence, sizeof(sentence), body);
+    TEST_ASSERT_TRUE_MESSAGE(n > 0u, body);
+    TEST_ASSERT_TRUE_MESSAGE(protocore_nmea0183_parse(sentence, n, &m), body);
+    return protocore_gnss_gga_to_geodetic(&m, g);
+}
+
+// The letters S and E give the other two signs, and a small letter is the same as a capital one. A sentence with no
+// geoid separation has the altitude over the sea as its height.
+void test_gga_hemispheres(void)
+{
+    GnssGeodetic g;
+    TEST_ASSERT_TRUE(fix_of("GPGGA,1,4530.0,S,00830.0,E,4,12,1.0,100.0,M", &g));
+    TEST_ASSERT_TRUE(dabs(g.lat_deg + 45.5) < 1e-9);
+    TEST_ASSERT_TRUE(dabs(g.lon_deg - 8.5) < 1e-9);
+    near_m(100.0, g.height_m, 1e-6);
+    TEST_ASSERT_TRUE(fix_of("GPGGA,1,9000.0,n,18000.0,w,4,12,1.0,100.0,M", &g));
+    TEST_ASSERT_TRUE(g.lat_deg == 90.0);
+    TEST_ASSERT_TRUE(g.lon_deg == -180.0);
+}
+
+// Each field that the fix needs must be there and in its range. A position with an error in it moves the mean of the
+// whole survey.
+void test_gga_with_a_bad_field_is_refused(void)
+{
+    static const char *const BAD[] = {
+        "GPGSV,1,4530.0,N,00830.0,E,4,12,1.0,100.0,M",  "GPGGB,1,4530.0,N,00830.0,E,4,12,1.0,100.0,M",
+        "GPGGA,1,4530.0,N,00830.0,E,4,12,1.0",          "GPGGA,1,4530.0,N,00830.0,E,,12,1.0,100.0,M",
+        "GPGGA,1,,N,00830.0,E,4,12,1.0,100.0,M",        "GPGGA,1,9100.0,N,00830.0,E,4,12,1.0,100.0,M",
+        "GPGGA,1,-4530.0,N,00830.0,E,4,12,1.0,100.0,M", "GPGGA,1,4560.0,N,00830.0,E,4,12,1.0,100.0,M",
+        "GPGGA,1,1e300,N,00830.0,E,4,12,1.0,100.0,M",   "GPGGA,1,4530.0,,00830.0,E,4,12,1.0,100.0,M",
+        "GPGGA,1,4530.0,E,00830.0,E,4,12,1.0,100.0,M",  "GPGGA,1,4530.0,N,,E,4,12,1.0,100.0,M",
+        "GPGGA,1,4530.0,N,18100.0,E,4,12,1.0,100.0,M",  "GPGGA,1,4530.0,N,00830.0,,4,12,1.0,100.0,M",
+        "GPGGA,1,4530.0,N,00830.0,E,4,12,1.0,,M",
+    };
+    GnssGeodetic g;
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(fix_of(BAD[i], &g), BAD[i]);
+    }
+    Nmea0183 m;
+    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(NULL, &g));
+    TEST_ASSERT_FALSE(protocore_gnss_gga_to_geodetic(&m, NULL));
 }

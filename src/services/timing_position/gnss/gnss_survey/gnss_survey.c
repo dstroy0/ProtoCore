@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -139,19 +139,9 @@ double protocore_gnss_survey_accuracy_m(const GnssSurvey *s)
     double vx = s->sdx2 / n - mx * mx; // population variance of the shifted coordinates
     double vy = s->sdy2 / n - my * my;
     double vz = s->sdz2 / n - mz * mz;
-    if (vx < 0.0) // clamp tiny negatives from floating-point rounding
-    {
-        vx = 0.0;
-    }
-    if (vy < 0.0)
-    {
-        vy = 0.0;
-    }
-    if (vz < 0.0)
-    {
-        vz = 0.0;
-    }
-    return sqrt(vx + vy + vz);
+    // The rounding of the sums can give a spread a little below zero for equal observations.
+    const double spread = vx + vy + vz;
+    return spread > 0.0 ? sqrt(spread) : 0.0;
 }
 
 embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, uint32_t min_obs, double acc_limit_m)
@@ -165,23 +155,33 @@ embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, uint32_t min_obs,
 
 #if PROTOCORE_ENABLE_NMEA0183
 
-// A GGA lat/lon field is ddmm.mmmm / dddmm.mmmm; split into whole degrees + decimal minutes.
-static embed_bool dm_to_deg(const char *field, uint8_t len, double *out)
+// A coordinate of a GGA is ddmm.mmmm or dddmm.mmmm. The field ends at a comma, and the conversion stops there. A value
+// past @p max_deg degrees, or with 60 minutes or more, is no coordinate.
+static embed_bool dm_to_deg(const char *field, double max_deg, double *out)
 {
-    if (!field || len == 0)
-    {
-        return EMBED_FALSE;
-    }
     const char *end = field;
-    double dm = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = field, .end = &end);
-    if (end == field)
+    const double dm = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = field, .end = &end);
+    if (end == field || !(dm >= 0.0 && dm <= max_deg * 100.0))
     {
         return EMBED_FALSE;
     }
-    double deg = (double)(long)(dm / 100.0); // whole degrees (field is non-negative; sign is N/S,E/W)
-    double minutes = dm - deg * 100.0;
+    const double deg = floor(dm / 100.0);
+    const double minutes = dm - deg * 100.0;
     *out = deg + minutes / 60.0;
-    return EMBED_TRUE;
+    return minutes < 60.0;
+}
+
+// Give @p deg the sign of the hemisphere letter in field @p idx. A field with no letter of the two is an error, because
+// the sign is then not known.
+static embed_bool sign_of(const Nmea0183 *m, uint8_t idx, char plus, char minus, double *deg)
+{
+    const char letter = m->field_len[idx] == 1u ? (char)(m->fields[idx][0] & ~0x20) : '\0'; // to the capital letter
+    if (letter == minus)
+    {
+        *deg = -*deg;
+        return EMBED_TRUE;
+    }
+    return letter == plus;
 }
 
 embed_bool protocore_gnss_gga_to_geodetic(const Nmea0183 *m, GnssGeodetic *out)
@@ -203,21 +203,10 @@ embed_bool protocore_gnss_gga_to_geodetic(const Nmea0183 *m, GnssGeodetic *out)
 
     double lat = 0.0;
     double lon = 0.0;
-    if (!dm_to_deg(m->fields[2], m->field_len[2], &lat))
+    if (!dm_to_deg(m->fields[2], 90.0, &lat) || !sign_of(m, 3, 'N', 'S', &lat) ||
+        !dm_to_deg(m->fields[4], 180.0, &lon) || !sign_of(m, 5, 'E', 'W', &lon))
     {
         return EMBED_FALSE;
-    }
-    if (!dm_to_deg(m->fields[4], m->field_len[4], &lon))
-    {
-        return EMBED_FALSE;
-    }
-    if (m->field_len[3] == 1 && (m->fields[3][0] == 'S' || m->fields[3][0] == 's'))
-    {
-        lat = -lat;
-    }
-    if (m->field_len[5] == 1 && (m->fields[5][0] == 'W' || m->fields[5][0] == 'w'))
-    {
-        lon = -lon;
     }
 
     float msl = 0.0f;
