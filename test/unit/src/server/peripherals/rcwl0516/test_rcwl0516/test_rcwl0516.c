@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the one-GPIO presence facade (server/peripherals/rcwl0516/rcwl0516.h).
@@ -13,6 +13,7 @@
 // boundary at both sides. Presence that decays early turns one person standing still into a stream
 // of arrive/leave events, and presence that never decays reports an empty room as occupied forever.
 
+#include "protocore_net_host.h" // the pins and the clock of the host
 #include "server/peripherals/rcwl0516/rcwl0516.h"
 
 #include <unity.h>
@@ -245,4 +246,33 @@ void test_null_core_is_refused(void)
     TEST_ASSERT_FALSE(rcwl0516_ok);
     rcwl0516_ok = Rcwl0516.presence_take_event(protocore_rcwl0516_span(), NULL);
     TEST_ASSERT_FALSE(rcwl0516_ok);
+}
+
+// The binding reads the pin and the clock itself. A poll reports each start and each end of a presence one time.
+void test_the_pin_and_the_clock_drive_the_binding(void)
+{
+    const uint8_t PIN = 7u;
+    uint8_t *const work = protocore_rcwl0516_span();
+    set_millis(1000u);
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work)); // there is no pin before begin()
+    TEST_ASSERT_FALSE(Rcwl0516.begin(work, -1));
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work));
+    TEST_ASSERT_TRUE(Rcwl0516.begin(work, PIN));
+
+    protocore_gpio_host_set(PIN, PROTOCORE_GPIO_HIGH);
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work)); // the debounce starts
+    set_millis(1000u + PROTOCORE_RCWL0516_DEBOUNCE_MS);
+    TEST_ASSERT_TRUE(Rcwl0516.poll(work));
+    TEST_ASSERT_TRUE(Rcwl0516.present(work));
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work));
+
+    protocore_gpio_host_set(PIN, PROTOCORE_GPIO_LOW);
+    set_millis(5000u);
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work)); // the last sample of the presence
+    set_millis(5000u + PROTOCORE_RCWL0516_DEBOUNCE_MS);
+    TEST_ASSERT_FALSE(Rcwl0516.poll(work));
+    TEST_ASSERT_TRUE(Rcwl0516.present(work));
+    set_millis(5000u + PROTOCORE_RCWL0516_HOLD_MS);
+    TEST_ASSERT_TRUE(Rcwl0516.poll(work));
+    TEST_ASSERT_FALSE(Rcwl0516.present(work));
 }

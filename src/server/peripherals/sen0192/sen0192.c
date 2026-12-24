@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -89,7 +89,7 @@ embed_bool protocore_sen0192_motion_tick(const uint8_t *work, Sen0192Motion *m, 
 {
     (void)work;
 
-    if (m->present && m->seeded && (now_ms - m->last_active_ms) > m->hold_ms)
+    if (m->present && (now_ms - m->last_active_ms) > m->hold_ms)
     {
         m->present = EMBED_FALSE;
     }
@@ -176,15 +176,15 @@ embed_bool protocore_sen0192_poll(uint8_t *work)
     {
         return EMBED_FALSE;
     }
-    embed_bool level = protocore_platform_gpio_read((uint8_t)(pin)) != 0;
-    Sen0192.motion_update(work, &SEN0192_CTX(work)->motion, level, Clock.ms);
-    return EMBED_FALSE;
+    const embed_bool level = protocore_platform_gpio_read((uint8_t)pin) != 0; // cast: the pin is not negative
+    Clock.millis(Clock.internal); // a sketch with no server loop takes no reading of its own
+    return Sen0192.motion_update(work, &SEN0192_CTX(work)->motion, level, Clock.ms);
 }
 
 embed_bool protocore_sen0192_present(uint8_t *work)
 {
-    Sen0192.motion_tick(work, &SEN0192_CTX(work)->motion, Clock.ms); // age presence out even between poll()s
-    return Sen0192.motion_present(work, &SEN0192_CTX(work)->motion);
+    Clock.millis(Clock.internal);
+    return Sen0192.motion_tick(work, &SEN0192_CTX(work)->motion, Clock.ms); // the hold can end between two polls
 }
 
 uint32_t protocore_sen0192_motion_count(uint8_t *work)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -420,6 +420,7 @@ void protocore_wifi_sniffer_begin(uint8_t *work)
     uint8_t last_chan = WifiSnifferV.begin_args.last_chan;
     uint16_t dwell_ms = WifiSnifferV.begin_args.dwell_ms;
 
+    Clock.millis(Clock.internal);
     uint32_t now = Clock.ms;
     WifiSnifferV.stats_reset_args.s = &WIFI_SNIFFER_CTX(work)->stats;
     protocore_wifi_sniffer_stats_reset(work);
@@ -445,6 +446,7 @@ void protocore_wifi_sniffer_tick(uint8_t *work)
     {
         return;
     }
+    Clock.millis(Clock.internal);
     uint32_t now = Clock.ms;
     WifiSnifferV.scan_due_args.s = &WIFI_SNIFFER_CTX(work)->scan;
     WifiSnifferV.scan_due_args.now_ms = now;
@@ -494,6 +496,7 @@ void protocore_wifi_sniffer_begin(uint8_t *work)
     uint8_t last_chan = WifiSnifferV.begin_args.last_chan;
     uint16_t dwell_ms = WifiSnifferV.begin_args.dwell_ms;
 
+    Clock.millis(Clock.internal);
     const uint32_t now = Clock.ms;
     WifiSnifferV.stats_reset_args.s = &WIFI_SNIFFER_CTX(work)->stats;
     protocore_wifi_sniffer_stats_reset(work);

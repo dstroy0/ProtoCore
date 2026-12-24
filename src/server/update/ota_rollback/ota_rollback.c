@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,6 +65,7 @@ void protocore_ota_rollback_tick(const uint8_t *work)
     protocore_ota_rollback_state(work);
     OtaRollbackV.decide_args.img_state = OtaRollbackV.img_state;
     OtaRollbackV.decide_args.self_test_ok = OtaRollbackV.self_test_ok;
+    Clock.millis(Clock.internal);
     OtaRollbackV.decide_args.ms_since_boot = Clock.ms;
     OtaRollbackV.decide_args.window_ms = PROTOCORE_OTA_CONFIRM_WINDOW_MS;
     protocore_ota_rollback_decide(work);

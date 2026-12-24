@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -332,6 +332,7 @@ void protocore_ftp_session_store(uint8_t *work)
     {
         ctrl_port = target->port;
     }
+    Clock.millis(Clock.internal);
     if ((FtpStep)FTP_SESSION_CTX(work)->step == FTP_STEP_IDLE)
     {
         FTP_SESSION_CTX(work)->rx_len = 0;
