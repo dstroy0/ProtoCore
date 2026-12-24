@@ -138,6 +138,10 @@ typedef struct
     uint16_t unreachable_port;       ///< the gateway refuses each TCP segment to this port, 0 for none
     uint8_t unreachable_code;        ///< the code of each Destination Unreachable that it answers with
     unsigned gateway_refusals;       ///< those Destination Unreachable messages
+    unsigned echo_requests;          ///< the ICMP Echo Requests that the stack sent
+    uint32_t echo_target;            ///< the address of the last one
+    embed_bool echo_mute;            ///< the peer answers no Echo Request
+    uint32_t arp_mute;               ///< the peer answers no ARP REQUEST for this address, 0 for none
     HostPeerIcmp4 icmp4;             ///< the ICMPv4 messages of the stack, and the last one
     uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
     embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
@@ -1268,6 +1272,24 @@ static size_t peer_quote(uint8_t *message, const uint8_t *ip)
     return len;
 }
 
+// RFC 792: an Echo Request of the stack, which the host at its destination answers with the same octets.
+static void peer_echo_in(const uint8_t *ip, size_t ip_len)
+{
+    s_peer.echo_requests++;
+    s_peer.echo_target = idemip_ip4_dst(ip);
+    if (s_peer.echo_mute)
+    {
+        return;
+    }
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
+    const size_t len = ip_len - idemip_ip4_hdr_len(ip);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = ip + idemip_ip4_hdr_len(ip), .bytes = len);
+    icmp_build.echo_reply(message, len);
+    peer_ip4_frame(frame, s_peer.echo_target, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
+}
+
 // Keeps what the ICMPv4 message of the stack at @p ip had.
 static void peer_icmp4_in(const uint8_t *ip, size_t ip_len)
 {
@@ -1281,6 +1303,10 @@ static void peer_icmp4_in(const uint8_t *ip, size_t ip_len)
     if (s_peer.icmp4.type == PEER_ICMP_DEST_UNREACHABLE)
     {
         s_peer.unreachables++;
+    }
+    else if (s_peer.icmp4.type == (uint8_t)IDEMIP_ICMP_ECHO)
+    {
+        peer_echo_in(ip, ip_len);
     }
 }
 
@@ -1387,7 +1413,8 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
         }
         // The peer answers for each address of the network but the address of the stack. That is its own, the gateway,
         // and each other host that a suite names. Thus a probe for any other address draws a conflict.
-        if (request && idemip_arp_tpa(payload) != HOST_PEER_STACK_IP)
+        if (request && idemip_arp_tpa(payload) != HOST_PEER_STACK_IP &&
+            (s_peer.arp_mute == 0u || idemip_arp_tpa(payload) != s_peer.arp_mute))
         {
             peer_arp(IDEMIP_ARP_OP_REPLY, idemip_arp_tpa(payload), idemip_arp_sha(payload), idemip_arp_spa(payload));
         }
@@ -2823,6 +2850,46 @@ HostPeerIcmp4 host_peer_icmp4(void)
     peer_ensure();
     host_peer_pump();
     return s_peer.icmp4;
+}
+
+void host_peer_redirect(uint32_t src, uint32_t dst, uint32_t gateway)
+{
+    peer_ensure();
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
+    // The quote is the header of a UDP datagram of the stack and its first 8 octets.
+    IdemIpIp4Fields quoted = {0};
+    quoted.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + IDEMIP_ICMP_ERR_QUOTE_DATA);
+    quoted.ttl = 63u;
+    quoted.proto = IDEMIP_IP4_PROTO_UDP;
+    quoted.src = HOST_PEER_STACK_IP;
+    quoted.dst = dst;
+    idemip_ip4_build(message + IDEMIP_ICMP_ERR_HDR_LEN, &quoted);
+    const size_t len = (size_t)IDEMIP_ICMP_ERR_HDR_LEN + quoted.total_len;
+    icmp_build.error(message, (uint8_t)IDEMIP_ICMP_REDIRECT, 1u, gateway, len);
+    peer_ip4_frame(frame, src, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
+    host_peer_pump();
+}
+
+void host_peer_echo_mute(embed_bool mute)
+{
+    peer_ensure();
+    s_peer.echo_mute = mute;
+}
+
+unsigned host_peer_echo_requests(uint32_t *target)
+{
+    peer_ensure();
+    host_peer_pump();
+    *target = s_peer.echo_target;
+    return s_peer.echo_requests;
+}
+
+void host_peer_arp_mute(uint32_t address)
+{
+    peer_ensure();
+    s_peer.arp_mute = address;
 }
 
 unsigned host_peer_too_bigs(void)

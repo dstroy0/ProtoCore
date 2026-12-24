@@ -9452,6 +9452,28 @@
         "unit/ports/idemip/test_idemip_net_dhcp6"
       ]
     },
+    
+    "native_idemip_net_gateway4": {
+      "desc": "The IPv4 gateways of the idemIP adapter on the host, against the peer. It covers the ICMP Redirect, the probe of a silent gateway and the way around a dead one.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_gateway4"
+      ]
+    },
 
     "native_idemip_net_nd6": {
       "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection. It covers the RFC 8028 choice of the router and the source in a link with two prefixes.",
