@@ -4432,14 +4432,16 @@
     },
     
     "native_opcua_server": {
-      "desc": "The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1). A message of each size up to the one that the server advertises arrives whole, in each division into segments. A header that the server cannot take draws an Error message and ends the connection, and a new connection starts at a header.",
+      "desc": "The OPC UA server on a TCP connection. A message of each size up to the one that the server advertises arrives whole, in each division into segments (OPC UA Part 6 sec 7.1). A header that the server cannot take draws an Error message and ends the connection, and a new connection starts at a header. The OPC UA client of the library opens a Session and calls each service (Part 4), and an answer that does not fit is a ServiceFault.",
       "base": "env:native_stack_http",
       "flags": [
         "-DPROTOCORE_ENABLE_OPCUA=1",
-        "-DPROTOCORE_HAS_NET_STACK=1"
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_OPCUA_CLIENT=1"
       ],
       "src": [
-        "+<services/opcua/opcua.c>"
+        "+<services/opcua/opcua.c>",
+        "+<services/opcua/opcua_client/opcua_client.c>"
       ],
       "tests": [
         "unit/src/services/opcua/test_opcua_server"

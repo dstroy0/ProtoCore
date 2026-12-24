@@ -7456,7 +7456,7 @@ protocore_env(native_opcua_client
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1).
+# The OPC UA server on a TCP connection.
 protocore_env(native_opcua_server
   SUITE unit/src/services/opcua/test_opcua_server
   SOURCES
@@ -7517,6 +7517,7 @@ protocore_env(native_opcua_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
+    "${PROTOCORE_ROOT}/src/services/opcua/opcua_client/opcua_client.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -7534,6 +7535,7 @@ protocore_env(native_opcua_server
     "PROTOCORE_ENABLE_HTTP_CLOCK=1"
     "PROTOCORE_ENABLE_OPCUA=1"
     "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_OPCUA_CLIENT=1"
   LIBS
     pc_idemip
   INCLUDES
