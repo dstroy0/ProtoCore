@@ -255,4 +255,34 @@
 #define IDEMIP_ENABLE_IP4_FORWARD_OPTIONS 0
 #endif
 
+/**
+ * @brief The ICMP counters of idemIP for each message type (RFC 4293 sec 5): off.
+ *
+ * The table has 256 types each way for each IP version, and takes 4096 bytes of RAM. The adapter gives no counter to
+ * its user. Thus no code reads the table.
+ */
+#ifndef IDEMIP_ENABLE_ICMP_MSG_STATS
+#define IDEMIP_ENABLE_ICMP_MSG_STATS 0
+#endif
+
+/**
+ * @brief The ICMP Extended Echo of idemIP (RFC 8335): off.
+ *
+ * An answer tells the peer which interfaces and neighbors a device has. RFC 8335 sec 8 keeps the function off by
+ * default. The adapter permits no peer, and thus the code has no caller.
+ */
+#ifndef IDEMIP_ENABLE_ICMP_PROBE
+#define IDEMIP_ENABLE_ICMP_PROBE 0
+#endif
+
+/**
+ * @brief The Accurate ECN feedback of idemIP (RFC 9768): off.
+ *
+ * Only a connection with ECN uses it, and the adapter opens each connection without ECN. The state of the option takes
+ * RAM in each connection, and no code reads it.
+ */
+#ifndef IDEMIP_ENABLE_TCP_ACCECN
+#define IDEMIP_ENABLE_TCP_ACCECN 0
+#endif
+
 #endif // PROTOCORE_STACK_PROFILE_H
