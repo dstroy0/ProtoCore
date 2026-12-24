@@ -803,26 +803,64 @@ static void test_an_unknown_message_gets_one_answer_in_each_phase(void)
     }
 }
 
-// Before the keys, the message goes in plain text. The client answers it, and stays in its phase.
+// packet_length 12, padding_length 10, the message and the padding (RFC 4253 sec 6).
+static const uint8_t PLAIN_UNKNOWN[16] = {[3] = 12u, [4] = 10u, [5] = 192u};
+static const uint8_t PLAIN_IGNORE[16] = {[3] = 12u, [4] = 10u, [5] = SSH_MSG_IGNORE};
+
+// Before the keys, the message goes in plain text. The client answers it, and stays in its phase. This is the rule for
+// a server that does not offer the strict key exchange.
 static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
 {
     static const uint8_t PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
-    // packet_length 12, padding_length 10, the message and the padding (RFC 4253 sec 6)
-    static const uint8_t PACKET[16] = {[3] = 12u, [4] = 10u, [5] = 192u};
     for (size_t k = 0u; k < sizeof(PHASES); k++)
     {
         tearDown();
         setUp();
         start(s_pin);
         relay_to_phase(PHASES[k]);
+        ssh_sess[CLIENT_SLOT].strict_kex = EMBED_FALSE;
         const uint32_t sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
-        TEST_ASSERT_EQUAL_size_t(sizeof(PACKET), host_peer_send(host_peer_conn_to(RELAY_PORT), PACKET, sizeof(PACKET)));
+        TEST_ASSERT_EQUAL_size_t(sizeof(PLAIN_UNKNOWN),
+                                 host_peer_send(host_peer_conn_to(RELAY_PORT), PLAIN_UNKNOWN, sizeof(PLAIN_UNKNOWN)));
         host_peer_pump();
         protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
         SshClient.poll(protocore_ssh_client_span());
         TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_CONNECTING, client_state());
         TEST_ASSERT_EQUAL_UINT8(PHASES[k], ssh_sess[CLIENT_SLOT].phase);
         TEST_ASSERT_EQUAL_UINT32(sent + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    }
+}
+
+// CVE-2023-48795: an attacker puts a packet into the plain part of the first exchange, and takes the first encrypted
+// packet out. The strict key exchange stops this. Each packet that is not part of the exchange ends the connection, and
+// the KEXINIT is the first packet. The packet here goes to the client in two phases, and then to the server. The end
+// that gets it does not go on to its keys.
+static void test_a_packet_in_the_first_exchange_ends_the_connection(void)
+{
+    static const uint8_t PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
+    static const uint8_t *const PACKETS[2] = {PLAIN_IGNORE, PLAIN_UNKNOWN};
+    for (size_t k = 0u; k < 6u; k++)
+    {
+        tearDown();
+        setUp();
+        start(s_pin);
+        int to = s_to_server;
+        uint8_t slot = SERVER_SLOT;
+        if (k < 4u)
+        {
+            relay_to_phase(PHASES[k / 2u]);
+            to = host_peer_conn_to(RELAY_PORT);
+            slot = CLIENT_SLOT;
+        }
+        TEST_ASSERT_EQUAL_size_t(sizeof(PLAIN_IGNORE), host_peer_send(to, PACKETS[k % 2u], sizeof(PLAIN_IGNORE)));
+        host_peer_pump();
+        for (unsigned pass = 0u; pass < 8u; pass++)
+        {
+            relay_pass();
+            TEST_ASSERT_FALSE(ssh_sess[slot].in.enc);
+        }
+        TEST_ASSERT_NOT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+        TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].authed);
     }
 }
 
@@ -861,7 +899,8 @@ static void test_an_answer_with_no_request_changes_nothing(void)
 }
 
 // A sequence number must not come back to zero under one key. Thus the transport sends nothing past its
-// threshold. The client then ends in each phase, and does not wait for an answer to a message that did not go.
+// threshold. The client then ends in each phase, and does not wait for an answer to a message that did not go. The
+// strict key exchange starts the numbers again at zero. Thus the client here does not have it.
 static void test_a_message_that_does_not_go_ends_the_client(void)
 {
     static const struct
@@ -877,6 +916,7 @@ static void test_a_message_that_does_not_go_ends_the_client(void)
         setUp();
         start(s_pin);
         relay_to_phase(STEPS[k].phase);
+        ssh_sess[CLIENT_SLOT].strict_kex = EMBED_FALSE;
         ssh_pkt[CLIENT_SLOT].seq_no_send = STEPS[k].seq;
         TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end(), "the client did not end");
     }
@@ -1080,6 +1120,11 @@ static void keys_change_from(uint8_t starter)
     TEST_ASSERT_FALSE(ssh_sess[CLIENT_SLOT].kex_active);
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(before, ssh_session_id(CLIENT_SLOT, &len), len);
+    // The strict key exchange sets each sequence number to zero after each SSH_MSG_NEWKEYS.
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_recv);
 
     const uint32_t taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
     server_sends(IGNORE, sizeof(IGNORE));
@@ -1127,7 +1172,6 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
     // byte 80, string "keepalive@example", boolean want_reply TRUE (RFC 4254 sec 4)
     static const char ASK[] = "\120\000\000\000\021keepalive@example\001";
     open_the_tunnel();
-    const uint32_t sent = ssh_pkt[SERVER_SLOT].seq_no_send;
     server_starts_an_exchange();
     tcp_capture_reset();
     for (unsigned k = 0u; k < ASKED; k++)
@@ -1143,8 +1187,8 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
     }
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
-    // The KEXINIT, the KEXDH_REPLY and the NEWKEYS of the server, and one answer for each request.
-    TEST_ASSERT_EQUAL_UINT32(sent + 3u + ASKED, ssh_pkt[SERVER_SLOT].seq_no_send);
+    // The count starts at zero after the NEWKEYS of the server. Then one answer goes out for each request.
+    TEST_ASSERT_EQUAL_UINT32(ASKED, ssh_pkt[SERVER_SLOT].seq_no_send);
     TEST_ASSERT_EQUAL_UINT32(ssh_pkt[SERVER_SLOT].seq_no_send, ssh_pkt[CLIENT_SLOT].seq_no_recv);
 }
 
@@ -1193,9 +1237,12 @@ static void test_a_due_exchange_waits_for_a_pause_in_the_data(void)
 
 // RFC 4253 sec 9: a volume of packets starts one key exchange. The count starts again at the new keys. If not, each
 // exchange starts the next one, because a sequence number does not go back (sec 6.4).
-static void test_a_volume_of_packets_changes_the_keys_one_time(void)
+// Run the case with a peer that offers the strict key exchange, or with one that does not.
+static void volume_changes_the_keys(embed_bool strict)
 {
     open_the_tunnel();
+    ssh_sess[CLIENT_SLOT].strict_kex = strict;
+    ssh_sess[SERVER_SLOT].strict_kex = strict;
     ssh_pkt[CLIENT_SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD * 2u;
     ssh_pkt[SERVER_SLOT].seq_no_recv = SSH_REKEY_PACKET_THRESHOLD * 2u;
     uint8_t epoch = ssh_sess[SERVER_SLOT].out.epoch;
@@ -1209,6 +1256,14 @@ static void test_a_volume_of_packets_changes_the_keys_one_time(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
     TEST_ASSERT_EQUAL_UINT(1u, exchanges);
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+}
+
+static void test_a_volume_of_packets_changes_the_keys_one_time(void)
+{
+    volume_changes_the_keys(EMBED_TRUE);
+    tearDown();
+    setUp();
+    volume_changes_the_keys(EMBED_FALSE);
 }
 
 // Run a handshake that inverts octet @p at of message @p message of the client. The server closes, and no login
@@ -1307,6 +1362,7 @@ int main(void)
     RUN_TEST(test_a_control_message_draws_no_answer);
     RUN_TEST(test_an_unknown_message_gets_one_answer_in_each_phase);
     RUN_TEST(test_an_unknown_message_before_the_keys_gets_one_answer);
+    RUN_TEST(test_a_packet_in_the_first_exchange_ends_the_connection);
     RUN_TEST(test_a_global_request_before_the_forward_answer);
     RUN_TEST(test_a_refused_forward_ends_the_client);
     RUN_TEST(test_an_answer_with_no_request_changes_nothing);

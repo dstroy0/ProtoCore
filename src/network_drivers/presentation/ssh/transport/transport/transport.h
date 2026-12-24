@@ -111,6 +111,7 @@ typedef struct
     // where that was - every exchange ends in SSH_PHASE_NEWKEYS however it started.
     SshPhase phase_before_kex;       ///< What to resume when this exchange completes (sec 9).
     embed_bool drop_guessed_kex_pkt; ///< The peer guessed a KEX that lost negotiation (sec 7.1).
+    embed_bool strict_kex;           ///< Both ends offered the strict key exchange in their first KEXINIT.
     embed_bool ext_info_enabled;     ///< Peer offered its role's RFC 8308 sec 2.2 indicator.
     embed_bool ext_info_sent;        ///< EXT_INFO already went out; RFC 8308 sec 2.4 allows it once.
     embed_bool authed;               ///< True after successful user authentication.

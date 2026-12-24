@@ -100,6 +100,10 @@ session continues.
 - The server sends **`ext-info` / `server-sig-algs`** (RFC 8308), with `rsa-sha2-512`, `rsa-sha2-256`,
   `ecdsa-sha2-nistp256` and `ssh-ed25519`, in order of preference. Thus the client selects a key type that
   it can offer.
+- Both roles offer the **strict key exchange** (`kex-strict-c-v00@openssh.com`,
+  `kex-strict-s-v00@openssh.com`), the answer to CVE-2023-48795. When the peer offers it too, each packet
+  that is not part of the first exchange ends the connection. Each NEWKEYS sets the sequence numbers to
+  zero.
 - The preference of the server selects each suite. The client gets `curve25519-sha256` + `ssh-ed25519`
   (the default choice of a modern client), or `diffie-hellman-group14-sha256` + `rsa-sha2-512`.
 - A hardware test on an ESP32-S3, with a standard OpenSSH client, verified each of the two suite types (curve25519/ed25519
@@ -144,6 +148,7 @@ session continues.
 | RSA-SHA2-512 / -256 verification | RFC 8332, RFC 8017 §8.2 | **Real on both platforms** (small public exponent); hash chosen from the signature-algorithm name; validated against openssl-generated KATs        |
 | Version / KEXINIT negotiation | RFC 4253 §4.2, §7.1        | Implemented - banner exchange + crypto-agnostic negotiation (KEX method, host-key type, cipher [chacha/aes-gcm/aes-ctr], MAC, and s2c compression all negotiated to a runtime preference)      |
 | ext-info / server-sig-algs    | RFC 8308                   | Implemented - advertises accepted client-sig algorithms (`rsa-sha2-512`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`, `ssh-ed25519`) after NEWKEYS         |
+| Strict key exchange           | OpenSSH PROTOCOL           | Implemented - both roles offer it, and use it when the peer offers it too (CVE-2023-48795)         |
 | Exchange hash + NEWKEYS       | RFC 4253 §7.2, §8; RFC 8731 | Implemented - H over `V_C,V_S,I_C,I_S,K_S,` then `e,f` (DH mpints) or `Q_C,Q_S` (curve strings) then `K`; keys activate on NEWKEYS                    |
 | User authentication           | RFC 4252 §5, §7, §8; RFC 4256 | Implemented - `publickey` (`rsa-sha2-512`, `rsa-sha2-256`, `ecdsa-sha2-nistp256`, `ssh-ed25519`), `password`, and (opt-in `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE`) `keyboard-interactive` methods                              |
 | Connection / channel          | RFC 4254 §5, §6            | Implemented - single `session` channel, data stream, window flow control                                                                            |
