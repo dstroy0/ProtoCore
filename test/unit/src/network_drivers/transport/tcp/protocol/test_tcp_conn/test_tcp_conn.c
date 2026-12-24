@@ -1123,6 +1123,127 @@ void test_close_falls_back_to_a_reset_when_the_fin_cannot_be_queued(void)
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
 }
 
+// Post events for entry 0 until the queue of the listener refuses one.
+static void queue_fill(void)
+{
+    const TcpEvt evt = {EVT_DATA, 0u, 0u};
+    unsigned posted = 0u;
+    while (protocore_tcp_listener_post(0u, &evt))
+    {
+        posted++;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT(EVT_QUEUE_DEPTH, posted);
+    }
+}
+
+// Entry 0 is free, and it names no block.
+static void entry_is_free(void)
+{
+    TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                                       .word = &conn_pool[0].state));
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    TEST_ASSERT_FALSE(conn_pool[0].end_queued);
+}
+
+// The queue of the listener is full, and refuses the last event of the connection. The worker then never hears of the
+// end, and the pool frees the entry itself.
+void test_an_end_that_the_queue_refuses_frees_the_entry(void)
+{
+    int conn = arm_slot(0);
+    queue_fill();
+    host_peer_close(conn);
+    entry_is_free();
+
+    conn = host_peer_connect(80u);
+    TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
+    host_peer_reset(conn);
+    entry_is_free();
+
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
+    TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
+    advance_to(Clock.ms + CONN_TIMEOUT_MS);
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+    entry_is_free();
+}
+
+// A callback of the stack that resets its own block must report PROTOCORE_NET_ERR_ABRT, because the block is no more.
+// Each close here finds no send segment for its FIN, and thus becomes a reset.
+void test_a_callback_that_resets_its_block_reports_the_abort(void)
+{
+    // The FIN of the peer, with a queue that refuses the event
+    (void)arm_slot(0);
+    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
+    queue_fill();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT,
+                          lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK));
+    entry_is_free();
+
+    // The FIN of the peer, on a block that the pool detached
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
+    protocore_pcb *const detached = conn_pool[0].pcb;
+    TEST_ASSERT_TRUE(host_peer_segments(detached, 0u));
+    protocore_net_arg(detached, NULL);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(NULL, detached, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(2, mock_abort_call_count());
+}
+
+// The transmit queue of a connection in the dwell drained, and the stack has no segment for the FIN. A TCB that holds
+// each segment and reports an empty queue stands in for a stack whose segment pool another connection took.
+void test_a_sent_callback_that_resets_its_block_reports_the_abort(void)
+{
+    (void)arm_slot(0);
+    protocore_pcb *const pcb = conn_pool[0].pcb;
+    TEST_ASSERT_TRUE(host_peer_segments(pcb, 0u));
+    ConnPoolV.slot = 0;
+    ConnPool.begin_close(protocore_conn_pool_span());
+    pcb->snd_queuelen = 0u;
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, lowlevel_sent_cb(&conn_pool[0], pcb, 1u));
+    entry_is_free();
+    TEST_ASSERT_EQUAL_INT(1, mock_abort_call_count());
+}
+
+// The pool detached the block, and the peer still sends. The callback takes the data, and no entry gets it.
+void test_data_on_a_detached_block_goes_to_no_entry(void)
+{
+    const int conn = arm_slot(0);
+    protocore_net_arg(conn_pool[0].pcb, NULL);
+    TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, g_payload, 4u));
+    host_peer_advance(500u); // RFC 9293 sec 3.8.6.3 MUST-40: the delay of an ACK is less than 0.5 seconds
+    TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(conn));
+    ConnPoolV.slot = 0;
+    ConnPool.available(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT(0u, ConnPoolV.n);
+    TEST_ASSERT_EQUAL_INT(0, drain_events((TcpEvt[4]){0}, 4));
+}
+
+// A reset took the block, and EVT_ERROR waits for the worker. The entry is active with no block until then. The sweep
+// posts no second event, the entry reports no address, a stop frees it, and a close needs no block.
+void test_an_entry_that_waits_for_its_last_event_has_no_block(void)
+{
+    host_peer_reset(arm_slot(0));
+    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    ConnPoolV.slot = 0;
+    ConnPool.remote_ip(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT32(0u, ConnPoolV.u32);
+    protocore_ip address;
+    ConnPoolV.out = &address;
+    ConnPool.remote_addr(protocore_conn_pool_span());
+    TEST_ASSERT_FALSE(ConnPoolV.ok);
+    advance_to(Clock.ms + CONN_TIMEOUT_MS);
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_INT(1, drain_events((TcpEvt[4]){0}, 4));
+    ConnPoolV.slot = 0;
+    ConnPool.begin_close(protocore_conn_pool_span());
+    end_after_last_event(0);
+    entry_is_free();
+
+    host_peer_reset(arm_slot(0));
+    ConnPool.stop(protocore_conn_pool_span());
+    entry_is_free();
+}
+
 void test_close_and_abort_slot_ignore_out_of_range_and_empty_slots(void)
 {
     int aborts_before = mock_abort_call_count();

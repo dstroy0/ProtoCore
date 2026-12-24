@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -121,8 +121,6 @@ typedef struct
  *                             the owner of the connections that the sweep reaps
  * @var ConnPoolVars::out
  *                               the destination of the peer address
- * @var ConnPoolVars::evt
- *                               the event an enqueue posts
  * @var ConnIoArgs::buf
  *                             where a read or a peek lands
  * @var ConnIoArgs::cap
@@ -174,14 +172,8 @@ typedef struct
  *                                    EVT_ERROR, and no event of the connection waits
  * @var ConnPoolNs::abort_slot
  *                                    reset it (RFC 9293 sec 3.9.1 ABORT)
- * @var ConnPoolNs::closing_finalize
- *                                    finish a connection whose TX drained
- * @var ConnPoolNs::closing_check
- *                                    finalize it if it has
  * @var ConnPoolNs::begin_close
  *                                    enter the dwell that precedes the close
- * @var ConnPoolNs::enqueue
- *                                    post an event to the queue of the listener that owns it
  * @var ConnPoolNs::init
  *                                    bring the pool up on the idle deadline of the argument
  * @var ConnPoolNs::stop
@@ -238,7 +230,6 @@ typedef struct
     uint8_t slot;       ///< the connection every call names
     ConnState st;       ///< the state a write installs
     protocore_pcb *pcb; ///< the control block a raw call acts on, or the one pcb_of reports
-    const TcpEvt *evt;  ///< the event an enqueue posts
     ConnIoArgs io;      ///< the bytes a send or a receive moves (RFC 9293 sec 3.9.1)
     ConnLifeArgs life;  ///< what a pool lifecycle call reads
 #if PROTOCORE_ENABLE_OBSERVABILITY
@@ -279,10 +270,7 @@ typedef struct
     void (*const close)(const uint8_t *work);
     void (*const end)(const uint8_t *work);
     void (*const abort_slot)(const uint8_t *work);
-    void (*const closing_finalize)(const uint8_t *work);
-    void (*const closing_check)(const uint8_t *work);
     void (*const begin_close)(const uint8_t *work);
-    void (*const enqueue)(const uint8_t *work);
     void (*const init)(uint8_t *work);
     void (*const stop)(const uint8_t *work);
     void (*const active_count)(const uint8_t *work);
@@ -325,10 +313,7 @@ void protocore_conn_pool_secure_install(const uint8_t *work);
 void protocore_conn_pool_close(const uint8_t *work);
 void protocore_conn_pool_end(const uint8_t *work);
 void protocore_conn_pool_abort_slot(const uint8_t *work);
-void protocore_conn_pool_closing_finalize(const uint8_t *work);
-void protocore_conn_pool_closing_check(const uint8_t *work);
 void protocore_conn_pool_begin_close(const uint8_t *work);
-void protocore_conn_pool_enqueue(const uint8_t *work);
 void protocore_conn_pool_init(uint8_t *work);
 
 /**
@@ -342,8 +327,13 @@ void protocore_conn_pool_init(uint8_t *work);
 int32_t protocore_conn_pool_free_slot(void);
 /** @brief Set entry @p slot to @p st, and claim or free its bit in the pool. */
 void protocore_conn_pool_set_state_at(uint8_t slot, ConnState st);
-/** @brief Finalize entry @p slot now if it is in the dwell and the transmit queue of @p pcb drained. */
-void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
+/**
+ * @brief Finalize entry @p slot, below MAX_CONNS, now if it is in the dwell and the transmit queue of @p pcb drained.
+ *
+ * @return EMBED_TRUE where a reset ended @p pcb, because no memory was free for its FIN. A callback of the stack for
+ *         @p pcb must then report PROTOCORE_NET_ERR_ABRT.
+ */
+embed_bool protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
 /** @} */
 void protocore_conn_pool_stop(const uint8_t *work);
 void protocore_conn_pool_active_count(const uint8_t *work);
@@ -390,10 +380,7 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .close = protocore_conn_pool_close,
     .end = protocore_conn_pool_end,
     .abort_slot = protocore_conn_pool_abort_slot,
-    .closing_finalize = protocore_conn_pool_closing_finalize,
-    .closing_check = protocore_conn_pool_closing_check,
     .begin_close = protocore_conn_pool_begin_close,
-    .enqueue = protocore_conn_pool_enqueue,
     .init = protocore_conn_pool_init,
     .stop = protocore_conn_pool_stop,
     .active_count = protocore_conn_pool_active_count,

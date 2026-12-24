@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **453 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **454 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -499,6 +499,7 @@ The native test matrix has **453 environments**, one for each feature. [`harness
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tcp_secure` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_secure` | The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
 | `native_template` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_template` | test_template against the native_stack_http stack. |
@@ -785,7 +786,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6693 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6707 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63762,7 +63763,7 @@ A full directory of all **6693 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp (33 tests)</b></summary>
+<summary><b>test_tcp (34 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_refused_syn_ack_gives_its_tcb_back</b></summary>
@@ -63770,6 +63771,17 @@ A full directory of all **6693 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `Assert true message (host_peer_syn_refused(80u), "a SYN found no free TCB")`
       * `Assert not equal int (-1, host_peer_connect(80u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lone_segment_gets_its_ack_in_less_than_half_a_second</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (4u, host_peer_send(conn, "ping", 4u))`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the ACK of a lone segment did not go out");`
+      * `Assert equal uint (4u, host_peer_send(conn, "ping", 4u))`
+      * `Assert true (ConnPoolV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the data carried no ACK");`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64420,7 +64432,7 @@ A full directory of all **6693 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_conn (60 tests)</b></summary>
+<summary><b>test_tcp_conn (65 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_recv_does_not_reopen_the_window_on_copy</b></summary>
@@ -64858,6 +64870,58 @@ A full directory of all **6693 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
       * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_end_that_the_queue_refuses_frees_the_entry</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (conn_pool[0].pcb)`
+      * `Assert not equal int (-1, host_peer_connect(80u))`
+      * `Assert not null (conn_pool[0].pcb)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_callback_that_resets_its_block_reports_the_abort</b> &mdash; <i>The FIN of the peer, with a queue that refuses the event</i></summary>
+
+    * **Objective**: The FIN of the peer, with a queue that refuses the event
+    * **Assertions**:
+      * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
+      * `TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT,`
+      * `Assert not equal int (-1, host_peer_connect(80u))`
+      * `Assert true (host_peer_segments(detached, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(NULL, detached, NULL, PROTOCORE_NET_OK))`
+      * `Assert equal int (2, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sent_callback_that_resets_its_block_reports_the_abort</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_segments(pcb, 0u))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, lowlevel_sent_cb(&conn_pool[0], pcb, 1u))`
+      * `Assert equal int (1, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_data_on_a_detached_block_goes_to_no_entry</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (4u, host_peer_send(conn, g_payload, 4u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(conn));`
+      * `Assert equal uint (0u, ConnPoolV.n)`
+      * `Assert equal int (0, drain_events((TcpEvt[4]){0}, 4))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_entry_that_waits_for_its_last_event_has_no_block</b></summary>
+
+    * **Assertions**:
+      * `Assert true (conn_pool[0].end_queued)`
+      * `Assert null (conn_pool[0].pcb)`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ConnPoolV.u32);`
+      * `Assert false (ConnPoolV.ok)`
+      * `Assert equal int (1, drain_events((TcpEvt[4]){0}, 4))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65550,6 +65614,61 @@ A full directory of all **6693 test cases**, in **392** test suite directories. 
       * `Assert true (TcpListenerV.ok)`
       * `Assert equal int (0, drain_events(1, got, 2))`
       * `Assert equal int (1, drain_events(0, got, 2))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_tcp_secure (8 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_send_room_leaves_64_octets_for_the_record</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb) - 64u, ConnPoolV.u16);`
+      * `Assert true (host_peer_room(conn_pool[0].pcb, 64u))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, ConnPoolV.u16);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_send_goes_to_the_security_layer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ConnPoolV.ok)`
+      * `Assert equal uint (1u, s_writes)`
+      * `Assert true (ConnPoolV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_ends_the_session_and_an_abort_frees_it</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_the_dwell_ends_the_session</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_dwell_that_aborts_frees_the_session</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_stop_of_the_pool_frees_the_session</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_end_that_the_queue_refuses_releases_the_session</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_pool_ends_a_connection_with_no_security_layer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (ConnPoolV.ok)`
   </details>
 
 </details>
