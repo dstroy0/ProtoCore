@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`2e472cb`](https://github.com/dstroy0/ProtoCore/commit/2e472cba93810618b5d45a962b105d45f58eb5b4))
 - update CHANGELOG.md [skip ci] ([`072f7a1`](https://github.com/dstroy0/ProtoCore/commit/072f7a13a5fa2814521a4e610b94acbb094d0c5b))
 - update CHANGELOG.md [skip ci] ([`ac87e44`](https://github.com/dstroy0/ProtoCore/commit/ac87e44edaeeab57690dae345c8be261cc237bf4))
 - update CHANGELOG.md [skip ci] ([`0485a2e`](https://github.com/dstroy0/ProtoCore/commit/0485a2e6f61239d94583641d51390084a3550074))
@@ -22,6 +23,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The port obeys an ICMP Redirect from the first hop, and it takes another gateway when one is dead. ([`3a984d4`](https://github.com/dstroy0/ProtoCore/commit/3a984d4f8ac5ce03078ef1c7458017a86374304c))
+- A WebDAV lock with an empty path covers nothing, and the SonarCloud job tests the tools on the committed report. ([`34adc8d`](https://github.com/dstroy0/ProtoCore/commit/34adc8d1206f3fbfc0d7a5563b4f93d334652066))
+- The port takes idemIP main, and an ICMP reply has the TOS of its request. ([`898eaf4`](https://github.com/dstroy0/ProtoCore/commit/898eaf440c3d5afac15bbb4a290a9ff6699aec63))
 - QUIC sends the content of a lost packet again, and it answers each request on a connection. ([`f1c457b`](https://github.com/dstroy0/ProtoCore/commit/f1c457beecdb7577b286da2833ca4ff638c31269))
 - HTTP/3 gives a handler each header, and refuses a request that it cannot read whole. ([`88f4fd8`](https://github.com/dstroy0/ProtoCore/commit/88f4fd8ddd8acebd59f287b976415a48a81c74ed))
 - WebDAV and static files read the escapes in a URL, and a WebDAV list writes them. ([`b9978a4`](https://github.com/dstroy0/ProtoCore/commit/b9978a47604e15f9ebe353ef930d23a08c75bac1))
@@ -62,6 +66,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6bfade2`](https://github.com/dstroy0/ProtoCore/commit/6bfade254f739501a23c3c5dbc077e2a4d60265f))
 - update the ESP32 build footprint table [skip ci] ([`dfc5347`](https://github.com/dstroy0/ProtoCore/commit/dfc5347a2b228f6ebccb9a12832300a4fab1bc04))
 - update the ESP32 build footprint table [skip ci] ([`8574b1f`](https://github.com/dstroy0/ProtoCore/commit/8574b1f43d35889bb08296aefe70af1c14af9615))
 - update the ESP32 build footprint table [skip ci] ([`146e831`](https://github.com/dstroy0/ProtoCore/commit/146e831996aa59ba8fdc0ee9472bc47d2ab4bfbf))
