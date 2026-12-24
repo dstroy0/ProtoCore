@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,6 +58,9 @@ int protocore_worker_self(void);
 
 /** @brief Bind the task/thread that calls to worker id @p id (worker entry / tests). */
 void protocore_worker_set_self(int id);
+
+/** @brief True when the task that calls bound itself to @p id. A context with no binding gives false for each id. */
+embed_bool protocore_worker_is_bound(int id);
 
 // ---------------------------------------------------------------------------
 // Cellblocks - the memory that each worker borrows

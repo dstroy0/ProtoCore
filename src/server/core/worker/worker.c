@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,6 +73,19 @@ void protocore_worker_set_self(int id)
         s_ctx_worker[s_bound] = id;
         s_bound++;
     }
+}
+
+embed_bool protocore_worker_is_bound(int id)
+{
+    const uintptr_t me = protocore_platform_context_id();
+    for (int i = 0; i < s_bound; i++)
+    {
+        if (s_ctx[i] == me)
+        {
+            return s_ctx_worker[i] == id;
+        }
+    }
+    return EMBED_FALSE;
 }
 
 // ---------------------------------------------------------------------------

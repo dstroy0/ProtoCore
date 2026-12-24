@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -343,10 +343,10 @@ static uint32_t dns_now(void)
 static void resolved_store(uint32_t host_order)
 {
     ResolverV.u32 = host_order;
-    ResolverV.ip[0] = (uint8_t)(host_order >> 24); // narrow: the top octet, the first on the wire
-    ResolverV.ip[1] = (uint8_t)(host_order >> 16); // narrow: the second octet
-    ResolverV.ip[2] = (uint8_t)(host_order >> 8);  // narrow: the third octet
-    ResolverV.ip[3] = (uint8_t)host_order;         // narrow: the low octet, the last on the wire
+    ResolverV.ip[0] = (uint8_t)(host_order >> 24); // cast: the top octet
+    ResolverV.ip[1] = (uint8_t)(host_order >> 16); // cast: the second octet
+    ResolverV.ip[2] = (uint8_t)(host_order >> 8);  // cast: the third octet
+    ResolverV.ip[3] = (uint8_t)host_order;         // cast: the low octet
 }
 
 #if PROTOCORE_HAS_VENDOR_DNS_RESOLVER
@@ -535,6 +535,18 @@ static void dns_reply(const uint8_t *data, size_t len, const struct protocore_ud
     }
 }
 
+// Drain the UDP rings. The tick of worker 0 does this where it runs. A client that blocks in a handler of worker 0
+// stops that tick. A sketch that starts no server has no tick. In both cases the answer stays in its ring until this
+// call takes it out.
+static void answer_drain(void)
+{
+    Workers.running(protocore_worker_span());
+    if (!WorkersV.ok || protocore_worker_is_bound(0))
+    {
+        UdpListener.poll(protocore_udp_listener_span());
+    }
+}
+
 // The stack holds the nameserver. Thus the first server of the next DHCPACK takes its
 // place again (RFC 2132 sec 3.8).
 void protocore_resolver_set_server(const uint8_t *work)
@@ -581,6 +593,7 @@ void protocore_resolver_resolve(uint8_t *work)
     // The query already out: the response landed on the listener's drain, or the timer ran out.
     if (DNS_RESOLVER_CTX(work)->busy)
     {
+        answer_drain();
         if (DNS_RESOLVER_CTX(work)->done)
         {
             DNS_RESOLVER_CTX(work)->busy = EMBED_FALSE;

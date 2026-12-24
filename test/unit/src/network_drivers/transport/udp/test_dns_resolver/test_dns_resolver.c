@@ -15,6 +15,7 @@
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
+#include "server/core/worker/worker.h"
 
 #include <unity.h>
 
@@ -416,6 +417,49 @@ void test_the_answer_completes_the_resolve(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("example.com"));
     TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);
     TEST_ASSERT_FALSE(busy());
+}
+
+// A client that blocks has no server loop behind it. Thus the step of the resolver takes the answer out of the ring.
+void test_a_step_takes_the_answer_with_no_server_loop(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com")); // no answer is there yet
+    const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    const uint16_t id = (uint16_t)(((uint16_t)d->data[0] << 8) | d->data[1]);
+
+    uint8_t p[256];
+    size_t n = put_response_head(p, id, 0x8180, 1);
+    const uint8_t addr[4] = {192, 0, 2, 43};
+    n = put_rr(p, n, 1, 1, addr, 4);
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PROTOCORE_DNS_CLIENT_PORT, "9.9.9.9", 53, p, (uint16_t)n));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 43), ResolverV.u32);
+}
+
+// Worker 0 drains the rings where the workers run. Thus another task leaves the answer there. A step on worker 0 itself
+// takes the answer, because the client that blocks there stops the tick.
+void test_beside_the_workers_only_worker_zero_drains(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
+    const uint16_t id = (uint16_t)(((uint16_t)d->data[0] << 8) | d->data[1]);
+    uint8_t p[256];
+    size_t n = put_response_head(p, id, 0x8180, 1);
+    const uint8_t addr[4] = {192, 0, 2, 44};
+    n = put_rr(p, n, 1, 1, addr, 4);
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PROTOCORE_DNS_CLIENT_PORT, "9.9.9.9", 53, p, (uint16_t)n));
+
+    WorkersV.pump = NULL;
+    Workers.start(protocore_worker_span());
+    TEST_ASSERT_FALSE(protocore_worker_is_bound(0)); // this task has no binding
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    protocore_worker_set_self(1);
+    TEST_ASSERT_FALSE(protocore_worker_is_bound(0));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
+    protocore_worker_set_self(0);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("example.com"));
+    TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 44), ResolverV.u32);
+    Workers.stop(protocore_worker_span());
 }
 
 // A response with another ID does not end the query. The query stays until its answer or its deadline.
