@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -400,6 +400,29 @@ void protocore_tcp_client_send(uint8_t *work)
     k.len = (embed_u16)(TcpClientV.io.len > 0xFFFF ? 0xFFFF : TcpClientV.io.len);
     protocore_net_call_marshal(cc_do_send, &k.base);
     TcpClientV.ok = k.result == PROTOCORE_NET_OK;
+}
+
+// A peer that sent its FIN can still read, and its socket takes bytes. A socket with no block, or a connect that did
+// not come up in its time, takes none.
+void protocore_tcp_client_sndbuf(uint8_t *work)
+{
+    TcpClientV.n = 0u;
+    TcpClientV.ok = EMBED_FALSE;
+    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
+    {
+        return;
+    }
+    const ClientConn *const c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
+    const protocore_pcb *const pcb = c->pcb;
+    const embed_bool failed =
+        (embed_bool)(EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->closed) != 0u &&
+                     EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->connected) == 0u);
+    if (pcb == NULL || failed)
+    {
+        return;
+    }
+    TcpClientV.n = protocore_net_sndbuf(pcb);
+    TcpClientV.ok = EMBED_TRUE;
 }
 
 void protocore_tcp_client_available(uint8_t *work)

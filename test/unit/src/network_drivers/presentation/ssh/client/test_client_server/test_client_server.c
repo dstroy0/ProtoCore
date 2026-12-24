@@ -743,6 +743,37 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     TEST_ASSERT_EQUAL_UINT(1u, forwarded_channels());
 }
 
+// RFC 4253 sec 7.1: the client answers no message of the connection protocol in a key exchange. A message that arrives
+// then waits, and it gets its answer after the exchange. A malformed one ends the client at that time.
+static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
+{
+    uint8_t open[60] = {SSH_MSG_CHANNEL_OPEN, 0, 0, 0, 15};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open + 5u, .src = "forwarded-tcpip", .bytes = 15u);
+    open[23] = 1u;    // channel 1
+    open[26] = 0x10u; // a window of 4096
+    open[30] = 0x04u; // a packet of 1024
+    // Explicit casts narrow the two octets of the port.
+    open[38] = (uint8_t)(FORWARD_PORT >> 8);
+    open[39] = (uint8_t)FORWARD_PORT;
+    static const uint8_t SHORT_DATA[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u};
+    open_the_tunnel();
+    ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
+    server_sends(open, 48u);
+    relay_pass();
+    TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
+    ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_FALSE;
+    relay_pass();
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, forwarded_channels(), "the message of the key exchange is lost");
+
+    ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
+    server_sends(SHORT_DATA, sizeof(SHORT_DATA));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_FALSE;
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+}
+
 // The open channels of the client, of each type.
 static unsigned client_channels(void)
 {
@@ -1454,6 +1485,7 @@ int main(void)
     RUN_TEST(test_a_port_of_zero_dials_port_22);
     RUN_TEST(test_no_free_connection_stops_the_start);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
+    RUN_TEST(test_a_message_in_a_key_exchange_waits_for_its_end);
     RUN_TEST(test_the_client_serves_no_request_of_a_server_role);
     RUN_TEST(test_a_control_message_draws_no_answer);
     RUN_TEST(test_an_unknown_message_gets_one_answer_in_each_phase);

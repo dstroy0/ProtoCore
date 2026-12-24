@@ -154,6 +154,7 @@ typedef struct
     void (*const chan_by_cid)(uint8_t *work);
     void (*const chan_write)(uint8_t *work);
     void (*const chan_read)(uint8_t *work);
+    void (*const chan_room)(uint8_t *work);
     void (*const chan_avail)(uint8_t *work);
     void (*const chan_drained)(uint8_t *work);
     void (*const chan_close)(uint8_t *work);
@@ -177,6 +178,7 @@ void protocore_ssh_network_chan_adopt(uint8_t *work);
 void protocore_ssh_network_chan_by_cid(uint8_t *work);
 void protocore_ssh_network_chan_write(uint8_t *work);
 void protocore_ssh_network_chan_read(uint8_t *work);
+void protocore_ssh_network_chan_room(uint8_t *work);
 void protocore_ssh_network_chan_avail(uint8_t *work);
 void protocore_ssh_network_chan_drained(uint8_t *work);
 void protocore_ssh_network_chan_close(uint8_t *work);
@@ -202,6 +204,7 @@ static const SshNetworkNs SshNetwork __attribute__((unused)) = {
     .chan_by_cid = protocore_ssh_network_chan_by_cid,
     .chan_write = protocore_ssh_network_chan_write,
     .chan_read = protocore_ssh_network_chan_read,
+    .chan_room = protocore_ssh_network_chan_room,
     .chan_avail = protocore_ssh_network_chan_avail,
     .chan_drained = protocore_ssh_network_chan_drained,
     .chan_close = protocore_ssh_network_chan_close,

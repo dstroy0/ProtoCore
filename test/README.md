@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6780 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6783 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7784,7 +7784,7 @@ A full directory of all **6780 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (104 tests)</b></summary>
+<summary><b>test_connection (107 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8904,6 +8904,44 @@ A full directory of all **6780 test cases**, in **395** test suite directories. 
       * `Assert false (c->close_sent)`
       * `Assert true message (c->eof_sent, "the EOF is lost in the key exchange")`
       * `Assert true message (c->close_sent, "the CLOSE is lost in the key exchange")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (ch < PROTOCORE_SSH_MAX_CHANNELS)`
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (ssh_chan[0][ch].open)`
+      * `TEST_ASSERT_EQUAL_UINT32(5u, client_uploads(ch, 5u));`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(second_start + 5u, host_peer_rcv_nxt(second), "the target got no octets");`
+      * `Assert null message (old_socket->pcb, "the socket of the old tunnel stays open")`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8081));`
+      * `Assert true (ssh_chan[0][ch].open)`
+      * `Assert equal int message (-1, host_peer_conn_to(8080u), "the dialed socket of the old tunnel stays open")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_a_refused_write_to_a_target_loses_no_octet</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `Assert true (host_peer_segments(pool_entry_of(rfwd_conn)->pcb, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));`
+      * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(rfwd_conn));`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(before + 3u, host_peer_rcv_nxt(rfwd_conn), "octets of the client are lost");`
   </details>
 
   <details style="margin-left: 20px;">

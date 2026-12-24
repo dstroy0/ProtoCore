@@ -510,6 +510,7 @@ void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
 
 static int *chan_cid_of(uint8_t ssh_slot, uint32_t channel)
 {
+    ensure_init(); // the handle 0 is valid. Thus a table that no call filled names no socket
     if (ssh_slot >= MAX_SSH_CONNS || channel >= PROTOCORE_SSH_MAX_CHANNELS)
     {
         return NULL;
@@ -568,6 +569,7 @@ void protocore_ssh_network_chan_by_cid(uint8_t *work)
     return;
 }
 
+// The write takes all of the bytes, or it takes none and gives -1.
 void protocore_ssh_network_chan_write(uint8_t *work)
 {
     (void)work;
@@ -585,7 +587,24 @@ void protocore_ssh_network_chan_write(uint8_t *work)
     TcpClientV.io.data = data;
     TcpClientV.io.len = len;
     TcpClient.send(protocore_tcp_client_span());
-    SshNetworkV.i32 = (int)len;
+    SshNetworkV.i32 = TcpClientV.ok ? (int)len : -1; // Explicit cast: a channel message bounds len below 2^31
+}
+
+// The bytes that the socket of the channel takes now, in n. The outcome ok is false when it takes no more bytes.
+void protocore_ssh_network_chan_room(uint8_t *work)
+{
+    (void)work;
+    const int *const slot = chan_cid_of(SshNetworkV.ssh_slot, SshNetworkV.stream.channel);
+    SshNetworkV.n = 0u;
+    SshNetworkV.ok = EMBED_FALSE;
+    if (slot == NULL || *slot < 0)
+    {
+        return;
+    }
+    TcpClientV.cid = *slot;
+    TcpClient.sndbuf(protocore_tcp_client_span());
+    SshNetworkV.n = TcpClientV.n;
+    SshNetworkV.ok = TcpClientV.ok;
 }
 
 void protocore_ssh_network_chan_read(uint8_t *work)

@@ -188,6 +188,9 @@ uint32_t host_peer_unacked(int conn);
  */
 uint32_t host_peer_held(int conn);
 
+/** @brief The next sequence number that the peer expects on @p conn. Its steps count the octets that the peer took. */
+uint32_t host_peer_rcv_nxt(int conn);
+
 /** @brief EMBED_TRUE when the stack sent a FIN on connection @p conn. */
 embed_bool host_peer_fin_seen(int conn);
 
