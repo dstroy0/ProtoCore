@@ -11,6 +11,7 @@
 #include "shared/utf8/utf8.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length of a text
+#include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 
 // Decode the code point at @p octets, which has @p room octets, into @p point. Gives the octets of its sequence, or 0
 // for octets that RFC 3629 sec 3 does not have as a sequence.
