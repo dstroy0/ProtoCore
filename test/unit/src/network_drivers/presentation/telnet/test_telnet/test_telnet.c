@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -365,6 +365,67 @@ void test_backspace_del_and_empty_noop()
     TEST_ASSERT_EQUAL_STRING("", g_last_cmd);
 }
 
+// Counts the line, and asks the pool for the bytes that wait, as an application can.
+static void pool_query_cb(const char *line, uint8_t id)
+{
+    (void)line;
+    (void)id;
+    ConnPoolV.slot = 0;
+    ConnPool.available(protocore_conn_pool_span());
+    g_cmd_count++;
+}
+
+// Counts the line, and ends the connection.
+static void end_cb(const char *line, uint8_t id)
+{
+    (void)line;
+    (void)id;
+    TelnetV.slot = 0;
+    Telnet.close(protocore_telnet_span());
+    g_cmd_count++;
+}
+
+void test_each_line_of_a_segment_goes_to_the_handler()
+{
+    TelnetV.cb = pool_query_cb;
+    Telnet.on_command(protocore_telnet_span());
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    push_str(0, "one\ntwo\nthree\n");
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(3, g_cmd_count);
+}
+
+void test_a_handler_that_ends_the_connection_gets_no_more_lines()
+{
+    TelnetV.cb = end_cb;
+    Telnet.on_command(protocore_telnet_span());
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    push_str(0, "exit\nmore\n");
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_INT(1, g_cmd_count);
+}
+
+void test_a_segment_longer_than_one_piece_is_read_whole()
+{
+    TelnetV.slot = 0;
+    Telnet.accept(protocore_telnet_span());
+    for (size_t sent = 0; sent < 2u * PROTOCORE_TELNET_RX_CHUNK; sent += sizeof("line\n") - 1u)
+    {
+        push_str(0, "line\n");
+    }
+    push_str(0, "last\n");
+    TelnetV.slot = 0;
+    Telnet.rx(protocore_telnet_span());
+    TEST_ASSERT_EQUAL_STRING("last", g_last_cmd);
+    ConnPoolV.slot = 0;
+    ConnPool.available(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_size_t(0, ConnPoolV.n);
+}
+
 void test_line_buffer_overflow_truncates()
 {
     TelnetV.slot = (uint8_t)(0);
@@ -415,8 +476,7 @@ void test_print_println_null_and_printf_empty()
 void test_protocore_handler_accessor()
 {
     // The three arms are trampolines: the dispatcher gives them a connection index, and they turn that into the
-    // namespace call. So what is checkable is that each is installed and that driving one has the same effect as
-    // invoking the entry - not that it IS the entry, which it cannot be.
+    // namespace call. Thus an arm is not the entry itself, and the case checks that each has the effect of its entry.
     const ProtoHandler *h = (Telnet.proto_handler(protocore_telnet_span()), TelnetV.handler);
     TEST_ASSERT_NOT_NULL(h);
     TEST_ASSERT_NOT_NULL(h->on_accept);

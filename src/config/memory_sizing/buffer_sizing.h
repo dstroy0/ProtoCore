@@ -3405,11 +3405,17 @@
 #define PROTOCORE_MDNS_SERVICE_BORROW 320u
 #endif
 
-// The per-connection NVT table of the Telnet console, and the read scratch that holds the bytes of a connection for the
-// IAC walk. Also the command callback, and the row that a call binds to. Measured at 1568 bytes for the default
-// MAX_TELNET_CONNS and RX_BUF_SIZE, and scales with both. Console lines, no key material. Thus the plaintext end.
+/** @brief Bytes that the Telnet console copies out of a receive ring at a time, for the IAC walk. */
+#ifndef PROTOCORE_TELNET_RX_CHUNK
+#define PROTOCORE_TELNET_RX_CHUNK 128
+#endif
+
+// The per-connection NVT table of the Telnet console, and the read scratch that holds one piece of a receive ring for
+// the IAC walk. Also the command callback, and the row that a call binds to. Console lines, no key material. Thus the
+// plaintext end.
 #ifndef PROTOCORE_TELNET_BORROW
-#define PROTOCORE_TELNET_BORROW ((size_t)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (size_t)RX_BUF_SIZE + 32u)
+#define PROTOCORE_TELNET_BORROW                                                                                        \
+    ((size_t)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (size_t)PROTOCORE_TELNET_RX_CHUNK + 32u)
 #endif
 
 /** @brief Bytes that the HTTP step copies out of a receive ring at a time, for the parser. */

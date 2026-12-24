@@ -318,8 +318,10 @@ void test_status_line(void)
     TEST_ASSERT_EQUAL_INT32(404, HttpClientV.status);
 
     // RFC 9110 sec 15: the range is 100..599, at both ends
-    parse("HTTP/1.1 100 Continue\r\n\r\n");
-    TEST_ASSERT_EQUAL_INT32(100, HttpClientV.status);
+    parse("HTTP/1.1 099 Below\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse("HTTP/1.1 101 Switching Protocols\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(101, HttpClientV.status);
     parse("HTTP/1.1 599 Whatever\r\n\r\n");
     TEST_ASSERT_EQUAL_INT32(599, HttpClientV.status);
 
@@ -334,6 +336,46 @@ void test_status_line(void)
 
 // A message that is not a status-line, or whose field section never ends, is a parse error, not a
 // status of its own.
+void test_interim_responses_come_before_the_final_one(void)
+{
+    // RFC 9110 sec 15.2: a client MUST parse one or more 1xx responses before the final one.
+    parse("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    TEST_ASSERT_EQUAL_size_t(2, HttpClientV.body_len);
+    TEST_ASSERT_EQUAL_MEMORY("ok", g_msg + HttpClientV.body_off, 2);
+
+    // The fields of an interim response say nothing about the final one.
+    parse("HTTP/1.1 103 Early Hints\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n"
+          "HTTP/1.1 102 Processing\r\n\r\nHTTP/1.1 404 Not Found\r\n\r\ngone");
+    TEST_ASSERT_EQUAL_INT32(404, HttpClientV.status);
+    TEST_ASSERT_EQUAL_size_t(4, HttpClientV.body_len);
+
+    // An interim response with no final one, with a part of it, and with other octets after it
+    parse("HTTP/1.1 100 Continue\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Le");
+    TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse("HTTP/1.1 100 Continue\r\n\r\nno status line here");
+    TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+}
+
+// RFC 9112 sec 6.3 item 1: these end at the empty line, whatever their fields say.
+void test_a_101_a_204_and_a_304_have_no_body(void)
+{
+    static const char *const RESPONSES[] = {
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: other\r\n\r\n\x01\x02",
+        "HTTP/1.1 204 No Content\r\nContent-Length: 2\r\n\r\nxx",
+        "HTTP/1.1 304 Not Modified\r\nContent-Length: 2\r\n\r\nxx",
+    };
+    static const int32_t STATUSES[] = {101, 204, 304};
+    for (size_t row = 0u; row < sizeof(STATUSES) / sizeof(STATUSES[0]); row++)
+    {
+        parse(RESPONSES[row]);
+        TEST_ASSERT_EQUAL_INT32(STATUSES[row], HttpClientV.status);
+        TEST_ASSERT_EQUAL_size_t(0, HttpClientV.body_len);
+    }
+}
+
 void test_malformed_responses_are_refused(void)
 {
     static const char *const BAD[] = {
