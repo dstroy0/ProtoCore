@@ -1,16 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QPACK field-section codec
 // (network_drivers/presentation/http/http3/qpack.h).
 //
-// RFC 9204 Appendix B.1 prints a complete encoded field section octet by octet - "0000 510b 2f69
-// 6e64 6578 2e68 746d 6c" carrying :path=/index.html - and test_rfc9204_b1_worked_example decodes
-// exactly those octets. It is the load-bearing case: it exercises the sec 4.5.1 prefix, the sec
-// 4.5.4 literal-with-static-name-reference representation and the sec 3.1 static table in one pass,
-// against bytes the RFC wrote and not bytes this encoder produced. The encoder is not pinned to
-// those octets because Huffman coding is the encoder's choice (sec 5). So it is checked by decoding
-// its output and by the representation byte it selects.
+// RFC 9204 Appendix B.1 prints a complete field section, "0000 510b 2f69 6e64 6578 2e68 746d 6c", with the field
+// :path=/index.html. The case test_rfc9204_b1_worked_example decodes these octets. It covers the prefix of sec 4.5.1,
+// the literal with a static name reference of sec 4.5.4, and the static table of sec 3.1.
+//
+// An encoder can select Huffman or plain text (sec 5). Thus the suite decodes the output of the encoder, and it tests
+// the first octet of each representation.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -47,7 +46,7 @@ static uint8_t g_out[256];
 static char g_scratch[256];
 static Sink g_sink;
 
-// Copy each emitted field into its own slot, NUL-terminated. Thus a case can compare it as a string.
+// Copy each field into its own row with a NUL behind it. Thus a case can compare it as a string.
 static embed_bool collect(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len)
 {
     Sink *s = (Sink *)ctx;
@@ -334,4 +333,86 @@ void test_encoder_refuses_a_short_destination(void)
     TEST_ASSERT_EQUAL_UINT(0u, qpack_n);
     qpack_n = Qpack.encode_header(qpack_work, g_out, 2, "x-protocore-trace", 17, "abc123", 6);
     TEST_ASSERT_EQUAL_UINT(0u, qpack_n);
+}
+
+// Each length of the output below the whole one gives no octet, for each representation: the index, the name
+// reference, a literal name in Huffman, and a plain literal name.
+void test_encoder_refuses_each_short_destination(void)
+{
+    struct
+    {
+        const char *name;
+        size_t name_len;
+        const char *value;
+        size_t value_len;
+    } static const FIELDS[] = {
+        {":status", 7u, "100", 3u},
+        {"server", 6u, "ProtoCore", 9u},
+        {"x-protocore-trace", 17u, "abc123", 6u},
+        {"{}{}{}{}{}", 10u, "{}", 2u},
+    };
+    for (size_t i = 0u; i < sizeof(FIELDS) / sizeof(FIELDS[0]); i++)
+    {
+        const size_t whole = Qpack.encode_header(qpack_work, g_out, sizeof(g_out), FIELDS[i].name, FIELDS[i].name_len,
+                                                 FIELDS[i].value, FIELDS[i].value_len);
+        TEST_ASSERT_TRUE(whole > 0u);
+        for (size_t cap = 0u; cap < whole; cap++)
+        {
+            TEST_ASSERT_EQUAL_UINT(0u, Qpack.encode_header(qpack_work, g_out, cap, FIELDS[i].name, FIELDS[i].name_len,
+                                                           FIELDS[i].value, FIELDS[i].value_len));
+        }
+    }
+}
+
+// A name of 2^32 - 1 octets is longer than each block. The decoder refuses it, and it reads no octet of the name. The
+// H bit tells that the name is in Huffman, and the scratch then gives no bound on the input.
+void test_a_name_longer_than_the_block_is_refused(void)
+{
+    static const uint8_t HUGE_HUFFMAN[] = {0x00, 0x00, 0x2F, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
+    static const uint8_t HUGE_PLAIN[] = {0x00, 0x00, 0x27, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 'a'};
+    static const uint8_t ONE_SHORT[] = {0x00, 0x00, 0x23, 'a', 'b'};
+    TEST_ASSERT_FALSE(decode(HUGE_HUFFMAN, sizeof(HUGE_HUFFMAN)));
+    TEST_ASSERT_FALSE(decode(HUGE_PLAIN, sizeof(HUGE_PLAIN)));
+    TEST_ASSERT_FALSE(decode(ONE_SHORT, sizeof(ONE_SHORT)));
+}
+
+// An integer that ends early is no index and no length, in each representation.
+void test_a_cut_integer_is_refused(void)
+{
+    static const uint8_t FIRST[] = {0xFF, 0x5F, 0x27};
+    for (size_t i = 0u; i < sizeof(FIRST); i++)
+    {
+        const uint8_t block[3] = {0x00, 0x00, FIRST[i]};
+        TEST_ASSERT_FALSE(decode(block, sizeof(block)));
+    }
+}
+
+// A static field comes whole, also with a scratch that is shorter than its texts. Index 85 is the
+// content-security-policy of Appendix A. A literal needs the scratch, and it does not fit.
+void test_a_scratch_shorter_than_the_name(void)
+{
+    static const uint8_t INDEXED[] = {0x00, 0x00, 0xFF, 0x16};
+    static const uint8_t NAME_REFERENCE[] = {0x00, 0x00, 0x5F, 0x46, 0x01, 'v'};
+    static const uint8_t PLAIN_NAME[] = {0x00, 0x00, 0x25, 'a', 'b', 'c', 'd', 'e', 0x01, 'v'};
+    char tiny[4];
+    g_sink.n = 0u;
+    TEST_ASSERT_TRUE(Qpack.decode(qpack_work, INDEXED, sizeof(INDEXED), tiny, sizeof(tiny), collect, &g_sink));
+    TEST_ASSERT_EQUAL_STRING("content-security-policy", g_sink.f[0].name);
+    TEST_ASSERT_EQUAL_STRING("script-src 'none';object-src 'none';base-uri 'none'", g_sink.f[0].value);
+    TEST_ASSERT_FALSE(
+        Qpack.decode(qpack_work, NAME_REFERENCE, sizeof(NAME_REFERENCE), tiny, sizeof(tiny), collect, &g_sink));
+    TEST_ASSERT_FALSE(Qpack.decode(qpack_work, PLAIN_NAME, sizeof(PLAIN_NAME), tiny, sizeof(tiny), collect, &g_sink));
+}
+
+// A literal name with no value behind it is not a field. The refusal of the callback also ends the decode for an
+// indexed field and for a literal name.
+void test_a_literal_name_needs_its_value(void)
+{
+    static const uint8_t NO_VALUE[] = {0x00, 0x00, 0x21, 'a'};
+    static const uint8_t LITERAL[] = {0x00, 0x00, 0x21, 'a', 0x01, 'v'};
+    static const uint8_t INDEXED[] = {0x00, 0x00, 0xD9};
+    TEST_ASSERT_FALSE(decode(NO_VALUE, sizeof(NO_VALUE)));
+    TEST_ASSERT_TRUE(decode(LITERAL, sizeof(LITERAL)));
+    TEST_ASSERT_FALSE(Qpack.decode(qpack_work, LITERAL, sizeof(LITERAL), g_scratch, sizeof(g_scratch), refuse, NULL));
+    TEST_ASSERT_FALSE(Qpack.decode(qpack_work, INDEXED, sizeof(INDEXED), g_scratch, sizeof(g_scratch), refuse, NULL));
 }

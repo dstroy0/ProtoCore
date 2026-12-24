@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -122,7 +122,8 @@ static const char *const QPACK_STATIC[99][2] = {
     {"x-frame-options", "sameorigin"},
 };
 
-// --- the entries -----------------------------------------------------------
+// More octets than each text of the static table has.
+#define QPACK_STATIC_TEXT_MAX 64u
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
@@ -209,7 +210,7 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
     }
     else
     {
-        if (o + name_len > cap)
+        if (name_len > cap - o)
         {
             return 0;
         }
@@ -268,8 +269,8 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
             pos += c;
             const char *nm = QPACK_STATIC[idx][0];
             const char *vl = QPACK_STATIC[idx][1];
-            if (!emit(ctx, nm, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = scratch_cap + 1), vl,
-                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vl, .cap = scratch_cap + 1)))
+            if (!emit(ctx, nm, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = QPACK_STATIC_TEXT_MAX), vl,
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vl, .cap = QPACK_STATIC_TEXT_MAX)))
             {
                 return EMBED_FALSE;
             }
@@ -289,7 +290,7 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
                 return EMBED_FALSE;
             }
             const char *nm = QPACK_STATIC[idx][0];
-            size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = scratch_cap + 1);
+            size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = QPACK_STATIC_TEXT_MAX);
             if (nlen > scratch_cap)
             {
                 return EMBED_FALSE;
@@ -316,7 +317,8 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
                 return EMBED_FALSE;
             }
             pos += c;
-            if (pos + nlen32 > len)
+            // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+            if (nlen32 > len - pos)
             {
                 return EMBED_FALSE;
             }

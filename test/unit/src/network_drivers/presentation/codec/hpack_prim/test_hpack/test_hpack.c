@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the shared primitives that HPACK and QPACK use to code fields
@@ -554,4 +554,23 @@ void test_a_string_length_near_two_to_the_32_is_refused(void)
             HpackPrim.decode_str(hpack_prim_work, block, sizeof(block), &pos, out, sizeof(out), &out_len));
         block[0] = 0xFFu; // the Huffman flag of sec 5.2
     }
+}
+
+// RFC 7541 sec 5.1: a sum past 32 bits is an error, also when each octet is in its range. A prefix of 8 bits gives 255,
+// and the octets after it give 2^32 - 1.
+void test_an_integer_whose_sum_passes_32_bits_is_refused(void)
+{
+    static const uint8_t PAST[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F};
+    size_t used = 0u;
+    uint32_t value = 0u;
+    TEST_ASSERT_FALSE(HpackPrim.decode_int(hpack_prim_work, PAST, sizeof(PAST), 8, &used, &value));
+}
+
+// A plain string into an output with no octet, and into one with room for the length only, gives 0.
+void test_a_plain_string_needs_its_room(void)
+{
+    uint8_t out[3];
+    TEST_ASSERT_EQUAL_UINT(0u, HpackPrim.encode_str(hpack_prim_work, out, 0u, "{}", 2u));
+    TEST_ASSERT_EQUAL_UINT(0u, HpackPrim.encode_str(hpack_prim_work, out, 2u, "{}", 2u));
+    TEST_ASSERT_EQUAL_UINT(3u, HpackPrim.encode_str(hpack_prim_work, out, 3u, "{}", 2u));
 }
