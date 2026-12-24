@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -8,12 +8,10 @@
  * **Encode** is a single portable software codec (RFC 4648) on every target. It only encodes public data
  * here (the SHA-1 in the WebSocket accept). Thus a data-dependent table lookup is fine.
  *
- * **Decode** is one portable **constant-time** codec on every target, base64 and base64url alike. It is the
- * only base64 path that touches a secret - the Basic-auth credential (RFC 7617) and the JWT / JWS segments
- * (RFC 7515, via base64url) - so the character -> value mapping is evaluated with branchless arithmetic range
- * masks: no data-dependent branch and no data-indexed table. Thus neither the timing nor the cache footprint
- * depends on the secret bytes. Padding / length handling may branch (the plaintext length mod 3 is public, not
- * a secret).
+ * **Decode** is one portable **constant-time** codec on every target, for base64 and for base64url. It reads
+ * secrets: the Basic-auth credential (RFC 7617), and the JWT and JWS segments (RFC 7515). Thus arithmetic masks map
+ * each character to its value, with no branch and no table that the data selects. The time and the use of the cache
+ * do not depend on the secret bytes. The padding and the length can select a branch, because they are public.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -79,15 +77,8 @@ void protocore_base64_encode(const uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// Constant-time decode (RFC 4648). Decode is the one base64 path that touches a secret - the Basic-auth
-// credential (RFC 7617) and, via base64url below, the JWT / JWS segments (RFC 7515) - so the
-// character -> value mapping must not leak the bytes through a data-dependent branch or a data-indexed
-// table lookup (either makes the timing / cache footprint depend on the secret). Every alphabet range is
-// evaluated with branchless arithmetic masks. Thus a given input length always costs the same regardless of
-// the byte values. One portable codec on every target.
-// Padding / length handling may branch: the plaintext length mod 3 is public (visible on the wire), not a
-// secret byte value. Verified byte-exact vs RFC 4648 vectors + the reference decoder over a random corpus;
-// timing-invariance measured on the ESP32-S3 (CCOUNT does not vary with the input bytes).
+// Constant-time decode (RFC 4648). The input can be a secret, thus no branch and no table index depends on a
+// character. An arithmetic mask covers each range of the alphabet. Thus two inputs of one length take the same time.
 // ---------------------------------------------------------------------------
 
 // x, lo, hi are byte values (< 256). Thus a byte-domain subtraction's bit 31 is the borrow flag. Each helper
@@ -111,8 +102,8 @@ static inline uint32_t ct_is_zero(uint32_t x)
 
 // Map one character to (6-bit value + 1), or 0 if it is not in the alphabet. The +1 bias distinguishes 'A'
 // (value 0) from "no match" (0) without a branch. Exactly one range matches. Thus the ORed masked terms
-// collapse to that term. `urlsafe` picks the '-' '_' alphabet (RFC 4648 sec 5) over '+' '/'; it is a public
-// per-call constant, never a secret. Thus selecting on it leaks nothing.
+// collapse to that term. `urlsafe` picks the '-' '_' alphabet (RFC 4648 sec 5) over '+' '/'. It is a public
+// constant of the call, and a branch on it gives nothing away.
 static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 {
     uint32_t plus = urlsafe ? (uint32_t)'-' : (uint32_t)'+';
@@ -130,15 +121,13 @@ static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 // ---------------------------------------------------------------------------
 // SWAR variant: classify 4 characters per 32-bit word instead of one at a time (opt-in, PROTOCORE_BASE64_SWAR).
 // The lane math itself is verbum_scrutor; what is base64's own is the classification below.
-// Every base64 character is < 0x80. Thus a byte lane never sets its own high bit, which is what lets the
-// guard-bit subtraction keep borrows inside their lane and the range masks stay data-independent -
-// same constant-time property as the scalar path, four lanes at once. Whether this actually wins is a HW
-// measurement, not an assumption (decode is once-per-request); see docs/FEATURE_PERFORMANCE.md.
+// Every base64 character is < 0x80. Thus a byte lane never sets its own high bit, and a borrow stays in its lane.
+// The masks do not depend on the data, as in the scalar path. docs/FEATURE_PERFORMANCE.md has the measurements.
 // ---------------------------------------------------------------------------
 
 // A base64 quad is four characters by definition of the encoding. Thus this path wants at least four
-// lanes. The quad rides in the low four. Any lane above them holds zero, matches no range, and is
-// dropped when the result is narrowed back to 32 bits.
+// lanes. The quad is in the low four. Each lane above them holds zero and matches no range, and the cast to 32 bits
+// drops it.
 static_assert(MMGR_SWAR_BYTES >= 4, "base64 SWAR decodes one four-character quad per word");
 
 // The lanes of @p a in [@p lo, @p hi], widened to 0xFF per lane.
@@ -166,177 +155,82 @@ static inline uint32_t swar_quad(uint32_t quad, uint32_t *ok)
     return (uint32_t)val;
 }
 
-void protocore_base64_decode(const uint8_t *work)
+// The four 6-bit values of @p quad, one in each octet. A character that is not in the alphabet sets bits of @p bad.
+static inline uint32_t quad_values(uint32_t quad, uint32_t *bad)
 {
-    (void)work;
-    const char *src = Base64V.decode_args.src;
-    uint8_t *dst = Base64V.decode_args.dst;
-    size_t dst_cap = Base64V.decode_args.dst_cap;
-
-    size_t src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = ((dst_cap + 2) / 3) * 4 + 4);
-    if (src_len == 0 || (src_len & 3u) != 0)
-    {
-        Base64V.n = 0;
-        return;
-    }
-    size_t out = 0;
-    uint32_t bad = 0;
-    size_t nquads = src_len / 4;
-    for (size_t q = 0; q < nquads; q++)
-    {
-        size_t i = q * 4;
-        uint32_t c0 = (uint8_t)src[i];
-        uint32_t c1 = (uint8_t)src[i + 1];
-        uint32_t c2 = (uint8_t)src[i + 2];
-        uint32_t c3 = (uint8_t)src[i + 3];
-        int is_last = (q + 1 == nquads);
-        int p2 = is_last && (c2 == '=');
-        int p3 = is_last && (c3 == '=');
-        if (p2 && !p3)
-        {
-            Base64V.n = 0;
-            return;
-        }
-        // A padded final quad: swap each '=' for 'A' (value 0, always valid) so the lane classifies, then
-        // drop the matching output byte. Position is public length info. Thus this branch leaks no secret.
-        uint32_t quad_chars = c0 | (c1 << 8) | ((p2 ? (uint32_t)'A' : c2) << 16) | ((p3 ? (uint32_t)'A' : c3) << 24);
-        uint32_t ok;
-        uint32_t val = swar_quad(quad_chars, &ok);
-        bad |= ~ok; // any invalid lane sets high bits here
-        uint32_t a = val & 0xFF;
-        uint32_t b = (val >> 8) & 0xFF;
-        uint32_t c = (val >> 16) & 0xFF;
-        uint32_t d = (val >> 24) & 0xFF;
-        if (out >= dst_cap)
-        {
-            Base64V.n = 0;
-            return;
-        }
-        dst[out++] = (uint8_t)((a << 2) | (b >> 4));
-        if (!p2)
-        {
-            if (out >= dst_cap)
-            {
-                Base64V.n = 0;
-                return;
-            }
-            dst[out++] = (uint8_t)((b << 4) | (c >> 2));
-        }
-        if (!p3)
-        {
-            if (out >= dst_cap)
-            {
-                Base64V.n = 0;
-                return;
-            }
-            dst[out++] = (uint8_t)((c << 6) | d);
-        }
-    }
-    if (bad)
-    {
-        Base64V.n = 0;
-        return;
-    }
-    Base64V.n = out;
+    uint32_t ok = 0;
+    const uint32_t values = swar_quad(quad, &ok);
+    *bad |= ~ok;
+    return values;
 }
 #else
+// The four 6-bit values of @p quad, one in each octet. A character that is not in the alphabet sets bits of @p bad.
+static inline uint32_t quad_values(uint32_t quad, uint32_t *bad)
+{
+    uint32_t values = 0;
+    for (uint32_t shift = 0; shift < 32u; shift += 8u)
+    {
+        const uint32_t value_plus1 = ct_b64_val_plus1((quad >> shift) & 0xFFu, 0);
+        *bad |= ct_is_zero(value_plus1);
+        values |= ((value_plus1 - 1u) & 0x3Fu) << shift;
+    }
+    return values;
+}
+#endif // PROTOCORE_BASE64_SWAR
+
 void protocore_base64_decode(const uint8_t *work)
 {
     (void)work;
-    const char *src = Base64V.decode_args.src;
-    uint8_t *dst = Base64V.decode_args.dst;
-    size_t dst_cap = Base64V.decode_args.dst_cap;
+    const char *const src = Base64V.decode_args.src;
+    uint8_t *const dst = Base64V.decode_args.dst;
+    const size_t dst_cap = Base64V.decode_args.dst_cap;
+    Base64V.n = 0;
 
-    // Bounded length (a missing NUL cannot run past what dst_cap could ever hold). Canonical base64 is
-    // whole 4-character quads.
-    size_t src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = ((dst_cap + 2) / 3) * 4 + 4);
+    // The bound of the length is what dst_cap can hold. Thus a text with no NUL ends there. Canonical base64 is whole
+    // quads of 4 characters.
+    const size_t src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = ((dst_cap + 2) / 3) * 4 + 4);
     if (src_len == 0 || (src_len & 3u) != 0)
     {
-        Base64V.n = 0;
         return;
     }
 
     size_t out = 0;
-    uint32_t bad = 0; // OR of per-character invalidity masks; a single check at the end (no early leak)
-
+    uint32_t bad = 0; // the OR of all the characters, with one check at the end. Thus the time gives nothing away
     for (size_t i = 0; i < src_len; i += 4)
     {
-        uint32_t c0 = (uint8_t)src[i + 0];
-        uint32_t c1 = (uint8_t)src[i + 1];
-        uint32_t c2 = (uint8_t)src[i + 2];
-        uint32_t c3 = (uint8_t)src[i + 3];
-
-        // '=' padding is legal only as the last 1-2 characters of the final quad. Position is public length
-        // information. Thus this branch reveals nothing about the secret bytes.
-        int is_last = (i + 4 == src_len);
-        int p2 = is_last && (c2 == '=');
-        int p3 = is_last && (c3 == '=');
-        if (p2 && !p3)
+        // '=' is legal only as the last one or two characters of the final quad. The position is public, because it is
+        // the length. Thus these branches give nothing away.
+        const embed_bool is_last = (embed_bool)(i + 4 == src_len);
+        const embed_bool pad2 = (embed_bool)(is_last && src[i + 2] == '=');
+        const embed_bool pad3 = (embed_bool)(is_last && src[i + 3] == '=');
+        const size_t count = 3u - (pad2 ? 1u : 0u) - (pad3 ? 1u : 0u);
+        // "xx=y" has a pad in the third place alone
+        if ((pad2 && !pad3) || dst_cap - out < count)
         {
-            Base64V.n = 0; // "xx=y" - a lone pad must sit in the 4th position, not the 3rd
             return;
         }
-
-        uint32_t v0 = ct_b64_val_plus1(c0, 0);
-        uint32_t v1 = ct_b64_val_plus1(c1, 0);
-        uint32_t v2 = ct_b64_val_plus1(c2, 0);
-        uint32_t v3 = ct_b64_val_plus1(c3, 0);
-
-        // c0/c1 are always alphabet chars; c2/c3 may be padding (only in the final quad).
-        bad |= ct_is_zero(v0);
-        bad |= ct_is_zero(v1);
-        bad |= p2 ? 0u : ct_is_zero(v2);
-        bad |= p3 ? 0u : ct_is_zero(v3);
-
-        uint32_t a = (v0 - 1u) & 0x3Fu;
-        uint32_t b = (v1 - 1u) & 0x3Fu;
-        uint32_t c = p2 ? 0u : ((v2 - 1u) & 0x3Fu);
-        uint32_t d = p3 ? 0u : ((v3 - 1u) & 0x3Fu);
-
-        // Reassemble the 24-bit group; padding trims the tail. Every write is bounded by dst_cap.
-        if (out >= dst_cap)
+        // An 'A' (value 0) takes the place of each pad. Thus the four characters classify in one form.
+        // Explicit casts take each character as its octet
+        const uint32_t quad = (uint32_t)(uint8_t)src[i] | ((uint32_t)(uint8_t)src[i + 1] << 8) |
+                              ((pad2 ? (uint32_t)'A' : (uint32_t)(uint8_t)src[i + 2]) << 16) |
+                              ((pad3 ? (uint32_t)'A' : (uint32_t)(uint8_t)src[i + 3]) << 24);
+        const uint32_t values = quad_values(quad, &bad);
+        const uint32_t group = ((values & 0x3Fu) << 18) | (((values >> 8) & 0x3Fu) << 12) |
+                               (((values >> 16) & 0x3Fu) << 6) | ((values >> 24) & 0x3Fu);
+        for (size_t k = 0; k < count; k++)
         {
-            Base64V.n = 0;
-            return;
+            dst[out + k] = (uint8_t)(group >> (16u - 8u * k)); // Explicit cast keeps one octet of the 24-bit group
         }
-        dst[out++] = (uint8_t)((a << 2) | (b >> 4));
-        if (!p2)
-        {
-            if (out >= dst_cap)
-            {
-                Base64V.n = 0;
-                return;
-            }
-            dst[out++] = (uint8_t)((b << 4) | (c >> 2));
-        }
-        if (!p3)
-        {
-            if (out >= dst_cap)
-            {
-                Base64V.n = 0;
-                return;
-            }
-            dst[out++] = (uint8_t)((c << 6) | d);
-        }
+        out += count;
     }
-
-    if (bad)
-    {
-        Base64V.n = 0;
-        return;
-    }
-    Base64V.n = out;
+    Base64V.n = bad ? 0 : out;
 }
-
-#endif // PROTOCORE_BASE64_SWAR
 
 // ---------------------------------------------------------------------------
 // Base64url (RFC 4648 section 5): '-' / '_' replace '+' / '/', no '=' padding.
 // Shared by JWT (HS256) and OIDC (RS256) so the alphabet lives in one place.
-// Platform-independent: encode builds on protocore_base64_encode then rewrites the two
-// differing characters in place; decode is a direct streaming decoder that
-// accepts the URL and standard alphabets and stops at '='. Thus it needs no temp
-// buffer or re-padding.
+// The encoder calls protocore_base64_encode, then changes the two characters in place. The decoder takes the URL
+// alphabet alone, and stops at '='. Thus it needs no second buffer and no pads.
 // ---------------------------------------------------------------------------
 
 void protocore_base64_url_encode(const uint8_t *work)
@@ -372,9 +266,8 @@ void protocore_base64_url_encode(const uint8_t *work)
 }
 
 // Constant-time base64url decode (RFC 4648 sec 5, '-'/'_'), used by JWT / JWS (RFC 7515) and OIDC - a
-// secret path. Thus it shares the branchless classifier above (the standard '+'/'/' are rejected here). The
-// only difference from protocore_base64_decode is framing: base64url carries no padding, and the final group may
-// be 2 or 3 characters (an unbounded streaming decode and not whole quads).
+// secret path. Thus it takes the classifier above, and refuses the standard '+' and '/'. A base64url text has no pads.
+// Thus its last group can have 2 or 3 characters.
 void protocore_base64_url_decode(const uint8_t *work)
 {
     (void)work;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,13 +21,9 @@ EMBED_BEGIN_DECLS
 // Data model (all BSS - no heap)
 // ---------------------------------------------------------------------------
 
-// All Modbus data-model state, owned by one instance (internal linkage): the coil / discrete
-// bitfields, the holding / input registers, and the write callback, grouped so it is one
-// named owner, unreachable from any other translation unit.
-
 #if PROTOCORE_HAS_NET_STACK
-#include "network_drivers/transport/tcp/common/common.h"     // TcpConn, conn_pool: the slot a frame arrives on
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted slot
+#include "network_drivers/transport/tcp/conn_io/conn_io.h"   // the frames of a connection
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/core/proto_handler/proto_handler.h"
 #endif
@@ -252,8 +248,8 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
     }
     ModbusFunction fc = (ModbusFunction)(pdu[0]);
 
-    // Dispatch on the function code; each case validates its own request length and
-    // address/quantity range, replying with the data or a Modbus exception PDU.
+    // Each function code checks the length of its request, and the range of its address and quantity. The reply is the
+    // data or a Modbus exception PDU.
     switch (fc)
     {
     // FC1/FC2: read up to 2000 single-bit coils / discrete inputs, packed 8 per byte.
@@ -488,8 +484,8 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         return 7;
     }
 
-    // FC23: read/write multiple holding registers in one transaction - the write is applied first, then
-    // the read reflects it (a contiguous read span + a contiguous write span). Reply is the read data.
+    // FC23: one transaction writes a span of holding registers, and then reads a span. Thus the read gives the new
+    // values. The reply is the read data.
     case MODBUS_FC_READ_WRITE_MULTIPLE_REGS: {
         if (pdu_len < 10)
         {
@@ -609,7 +605,7 @@ void protocore_modbus_rtu_process_adu(uint8_t *work)
         return;
     }
 
-    // Validate the trailing CRC over [addr .. last PDU byte] (low byte first).
+    // Check the CRC at the end. It covers the octets from the address to the last PDU octet, low octet first.
     uint16_t want = protocore_modbus_crc16(req, req_len - 2);
     uint16_t got = (uint16_t)(req[req_len - 2] | (req[req_len - 1] << 8));
     if (want != got)
@@ -651,63 +647,17 @@ void protocore_modbus_rtu_process_adu(uint8_t *work)
 #endif // PROTOCORE_ENABLE_MODBUS_RTU
 
 // ---------------------------------------------------------------------------
-// TCP transport (ESP32-only; the core above is host-tested standalone)
+// TCP transport. The code above needs no network stack.
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_HAS_NET_STACK
-
-// Bytes available in the slot's rx ring.
-// Thin adapters over the transport RX read API - the ring is owned by transport;
-// this service never indexes rx_buffer or advances rx_tail itself.
-static size_t ring_avail(const TcpConn *c)
-{
-    ConnPoolV.slot = c->id;
-    ConnPool.available(protocore_conn_pool_span());
-    return ConnPoolV.n;
-}
-static void ring_peek(const TcpConn *c, size_t off, uint8_t *dst, size_t n)
-{
-    ConnPoolV.slot = c->id;
-    ConnPoolV.io.off = off;
-    ConnPoolV.io.buf = dst;
-    ConnPoolV.io.count = n;
-    ConnPool.peek(protocore_conn_pool_span());
-}
-static void ring_consume(const TcpConn *c, size_t n)
-{
-    ConnPoolV.slot = c->id;
-    ConnPoolV.io.count = n;
-    ConnPool.consume(protocore_conn_pool_span());
-}
-
-static void raw_send(uint8_t slot, const void *data, size_t n)
-{
-    ConnPoolV.slot = slot;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok || n == 0)
-    {
-        return;
-    }
-    ConnPoolV.slot = slot;
-    ConnPoolV.io.data = data;
-    ConnPoolV.io.len = (embed_u16)n;
-    ConnPool.send(protocore_conn_pool_span());
-    ConnPoolV.slot = slot;
-    ConnPool.flush(protocore_conn_pool_span());
-}
-
-static void close_conn(uint8_t slot)
-{
-    ConnPoolV.slot = slot;
-    ConnPool.close(protocore_conn_pool_span()); // transport owns detach + slot reset + close
-}
 
 // The ADU length that mbap_frame_total gives for a header that is not one of Modbus TCP.
 #define MODBUS_FRAME_BAD ((size_t)~(size_t)0u)
 
 // The length of the ADU at the front of the rx ring, from its MBAP header. It is 0 while the header and a function
 // code are not in the ring yet. It is MODBUS_FRAME_BAD when the header is not one of Modbus TCP.
-static size_t mbap_frame_total(uint8_t *work, const TcpConn *conn, size_t avail)
+static size_t mbap_frame_total(uint8_t *work, uint8_t slot, size_t avail)
 {
     if (avail < 8) // MBAP (7) + at least a function code
     {
@@ -715,7 +665,7 @@ static size_t mbap_frame_total(uint8_t *work, const TcpConn *conn, size_t avail)
     }
     // The header goes to the head of the request buffer. The peek of the whole frame writes it there again.
     const uint8_t *const hdr = MODBUS_CTX(work)->adu;
-    ring_peek(conn, 0, MODBUS_CTX(work)->adu, 6);
+    conn_io_peek(slot, 0, MODBUS_CTX(work)->adu, 6);
     const uint16_t pid = (uint16_t)((hdr[2] << 8) | hdr[3]);
     const uint16_t len = (uint16_t)((hdr[4] << 8) | hdr[5]);
     if (pid != 0 || len < 2 || len > (MODBUS_ADU_MAX - 6))
@@ -729,16 +679,14 @@ void protocore_modbus_rx(uint8_t *work)
 {
     uint8_t slot = ModbusV.rx_args.slot;
 
-    const TcpConn *conn = &conn_pool[slot];
-
     // Frame complete ADUs out of the rx ring; a partial frame stays buffered.
     for (;;)
     {
-        const size_t avail = ring_avail(conn);
-        const size_t frame_total = mbap_frame_total(work, conn, avail);
+        const size_t avail = conn_io_available(slot);
+        const size_t frame_total = mbap_frame_total(work, slot, avail);
         if (frame_total == MODBUS_FRAME_BAD)
         {
-            close_conn(slot); // not a Modbus TCP frame - drop the connection
+            conn_io_close(slot); // not a Modbus TCP frame - drop the connection
             return;
         }
         if (frame_total == 0 || avail < frame_total)
@@ -746,8 +694,8 @@ void protocore_modbus_rx(uint8_t *work)
             break; // wait for the rest of the frame
         }
 
-        ring_peek(conn, 0, MODBUS_CTX(work)->adu, frame_total);
-        ring_consume(conn, frame_total);
+        conn_io_peek(slot, 0, MODBUS_CTX(work)->adu, frame_total);
+        conn_io_consume(slot, frame_total);
 
         ModbusV.process_adu_args.req = MODBUS_CTX(work)->adu;
         ModbusV.process_adu_args.req_len = frame_total;
@@ -757,19 +705,16 @@ void protocore_modbus_rx(uint8_t *work)
         size_t rl = ModbusV.n;
         if (rl)
         {
-            raw_send(slot, MODBUS_CTX(work)->resp, rl);
+            conn_io_send(slot, MODBUS_CTX(work)->resp, rl);
         }
     }
 }
 
-// The Modbus ProtoHandler (Layer 5 dispatch seam) - only a data handler; a partial ADU waits in the
-// rx ring. Thus there is no per-connection accept/close/poll state. Returned by accessor (no session
-// dependency); Session.proto->register_builtins() installs it.
-// Designated. Thus a member's position in the struct does not decide what it binds to. Only the data
-// seam is served; the rest stay null.
+// The Modbus ProtoHandler has a data handler alone, and the other members stay NULL. A partial ADU waits in the receive
+// ring. Thus a connection has no state here. Session.proto->register_builtins() installs the handler.
 
-// The dispatcher calls one fixed signature. Thus the slot arrives as a parameter and goes onto the
-// args; the module's own borrow carries the data model the entry reads.
+// The dispatcher has one signature for each protocol. Thus the index of the connection is a parameter, and it goes to
+// the operands of the entry.
 static void modbus_on_data(uint8_t slot)
 {
     ModbusV.rx_args.slot = slot;

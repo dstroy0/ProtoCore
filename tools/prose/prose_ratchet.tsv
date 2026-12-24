@@ -158,7 +158,6 @@ src/network_drivers/physical/physical/physical.c	5
 src/network_drivers/physical/physical/physical.h	31
 src/network_drivers/physical/radio_power/radio_power.c	3
 src/network_drivers/physical/radio_power/radio_power.h	5
-src/network_drivers/presentation/codec/base64/base64.c	19
 src/network_drivers/presentation/codec/base64/base64.h	2
 src/network_drivers/presentation/codec/cbor/cbor.c	2
 src/network_drivers/presentation/codec/cbor/cbor.h	6
@@ -419,7 +418,6 @@ src/services/fieldbus/mbus/mbus.c	1
 src/services/fieldbus/mbus/mbus.h	10
 src/services/fieldbus/melsec/melsec.c	1
 src/services/fieldbus/melsec/melsec.h	5
-src/services/fieldbus/modbus/modbus/modbus.c	13
 src/services/fieldbus/modbus/modbus/modbus.h	11
 src/services/fieldbus/modbus/modbus_master/modbus_master.h	5
 src/services/fieldbus/powerlink/powerlink.h	9
