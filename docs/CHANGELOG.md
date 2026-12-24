@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5f3f79c`](https://github.com/dstroy0/ProtoCore/commit/5f3f79cfb1a60b43948f4d51c78c93d8971e7370))
 - update CHANGELOG.md [skip ci] ([`93e8cb4`](https://github.com/dstroy0/ProtoCore/commit/93e8cb4a038b300fd73b7a175196c10ea2780762))
 - update CHANGELOG.md [skip ci] ([`721d661`](https://github.com/dstroy0/ProtoCore/commit/721d66111fb6ba73722d14a8dce41b64d2d5012a))
 - update CHANGELOG.md [skip ci] ([`ed128f7`](https://github.com/dstroy0/ProtoCore/commit/ed128f7ec6d6ef9a9ba3b25e2278e8c2324e7e64))
@@ -35,6 +36,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The idemIP port holds no part of five state machines of the stack, and quic_conn.c holds its packet number spaces. ([`c474d40`](https://github.com/dstroy0/ProtoCore/commit/c474d407289ed04036f10087e2428e65f3844a10))
 - After the login timeout, the SSH server removes the keys of the client and gives its entry to the next client. ([`be8abf2`](https://github.com/dstroy0/ProtoCore/commit/be8abf22d0d4a5787c414245894eee791bdaad3d))
 - The SSH login rejects an unknown algorithm and an invalid key before it asks the application, and cases prove it. ([`d25df79`](https://github.com/dstroy0/ProtoCore/commit/d25df792940caf2f6a5f223c6ac59858956e2694))
 - An SSH login request that is longer than a packet fails at once, and each branch of the login has a case. ([`7e051b3`](https://github.com/dstroy0/ProtoCore/commit/7e051b36597f6796dcfab0e66fa3d40869533cbe))
@@ -104,6 +106,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3e418d1`](https://github.com/dstroy0/ProtoCore/commit/3e418d167d7e838473b5cb0d6a6565e7720abad9))
 - update the ESP32 build footprint table [skip ci] ([`743a8d8`](https://github.com/dstroy0/ProtoCore/commit/743a8d824465098e7c6cbc049243d3adeba0ee85))
 - update the ESP32 build footprint table [skip ci] ([`498c13c`](https://github.com/dstroy0/ProtoCore/commit/498c13ce5907bac456fd04628d74b867adbb365a))
 - update the ESP32 build footprint table [skip ci] ([`313c8f4`](https://github.com/dstroy0/ProtoCore/commit/313c8f473189f531621c9a5d063ec7398ed16702))
