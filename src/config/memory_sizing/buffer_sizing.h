@@ -2745,6 +2745,10 @@
 #ifndef PROTOCORE_QUIC_CRYPTO_RX
 #define PROTOCORE_QUIC_CRYPTO_RX 2048 ///< per-level inbound CRYPTO reassembly window (ClientHello, Finished)
 #endif
+/** @brief QUIC packets in flight for each number space. RFC 9002 sec 7.2 recommends an initial window of ten. */
+#ifndef PROTOCORE_QUIC_INFLIGHT
+#define PROTOCORE_QUIC_INFLIGHT 10
+#endif
 #ifndef PROTOCORE_QUIC_MAX_STREAMS
 #define PROTOCORE_QUIC_MAX_STREAMS PROTOCORE_H3_MAX_STREAMS ///< tracked streams (request + control/QPACK)
 #endif

@@ -1,28 +1,27 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file quic_conn.h
  * @brief Stateful QUIC v1 server connection engine (RFC 9000 / RFC 9001).
  *
- * One connection: each inbound UDP datagram is parsed into its coalesced packets, header and AEAD
- * protection removed at the right encryption level (Initial keys from the client's Destination
- * Connection ID, Handshake and 1-RTT keys from the TLS handshake this runs), the frames dispatched,
- * the CRYPTO stream reassembled to advance the handshake, packet numbers tracked to generate ACKs,
- * and the outbound Initial / Handshake / 1-RTT packets coalesced back into datagrams. Application
- * streams surface through the callbacks below. Thus the transport engine has no HTTP dependency.
+ * A connection takes UDP datagrams and gives UDP datagrams. It opens the packets of a datagram with the keys of their
+ * encryption level, and it acts on their frames. The CRYPTO frames go to the TLS handshake that the connection runs.
+ * The application streams go to the callbacks below. Thus the engine knows nothing of HTTP.
  *
- * Transport-free: @ref QuicConnNs::recv takes a received datagram and @ref QuicConnNs::send
- * pulls the next one to transmit. Thus the engine is host-testable by shuttling byte buffers between a
- * server connection and a client written in the test. protocore_quic_server wires it to protocore_udp.
+ * The engine does no input or output. @ref QuicConnNs::recv takes a datagram, and @ref QuicConnNs::send gives the next
+ * one. protocore_quic_server connects them to protocore_udp.
  *
- * Scope (a faithful minimal server): QUIC v1 only, no Retry / 0-RTT / key update / connection
- * migration / connection-ID rotation, in-order CRYPTO and stream reassembly, and single-range ACKs.
- * Loss recovery is a Probe Timeout (RFC 9002): @ref QuicConnNs::on_timeout retransmits the
- * outstanding ack-eliciting flight with exponential backoff, reset on acknowledged progress. Fatal
- * handshake / frame errors emit a transport CONNECTION_CLOSE (RFC 9000 sec 19.19) instead of timing
- * out. Small packets are padded to the header-protection minimum (RFC 9001 sec 5.4.2). Fixed
- * storage, no heap.
+ * The engine acknowledges the packets that it processed, and no other (RFC 9000 sec 13.1). It has no buffer for data
+ * with a gap before it. Such a packet gets no ACK, and the peer sends its content again. The engine sends the content
+ * of a lost packet again (RFC 9002). An ACK of a later packet or a Probe Timeout shows the loss.
+ *
+ * The stream limits come from the table of streams. An entry is free when the two sides of a stream ended, and the peer
+ * can then open one more stream. The engine obeys the data limits of the peer, and it closes the connection of a peer
+ * that goes past its own.
+ *
+ * The engine speaks QUIC v1. It does not support Retry, 0-RTT, a key update, connection migration or a new connection
+ * ID. A fatal error sends a CONNECTION_CLOSE (RFC 9000 sec 19.19). The engine uses no heap.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -43,16 +42,15 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_QUIC_STREAM_RX 2048 ///< largest run of new in-order stream bytes delivered in one call
 #endif
 #ifndef PROTOCORE_QUIC_PTO_MS
-#define PROTOCORE_QUIC_PTO_MS 1000 ///< base Probe Timeout for retransmitting the handshake flight (RFC 9002)
+#define PROTOCORE_QUIC_PTO_MS 1000 ///< the first Probe Timeout; each one after it doubles (RFC 9002 sec 6.2)
 #endif
 
-// A connection runs out of two spans, both stated in protocore_config.h, which sums each into its
-// own arena: PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes for the context, because the TLS handshake
-// it holds is key material, and PROTOCORE_QUIC_CONN_BORROW plaintext bytes for what it owes each
-// stream and the CRYPTO window per packet-number space. A caller takes both once and binds them.
-// How each is carved is this module's and is never named here.
+// A connection uses two spans of the caller. protocore_config.h has the size of each, and adds it to an arena. The
+// context takes PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes, because the TLS handshake in it is key material. The
+// stream data and the CRYPTO windows take PROTOCORE_QUIC_CONN_BORROW plaintext bytes. Only this module knows how it
+// divides them.
 
-/** @brief The TLS server configuration a connection is initialised against; see quic_tls.h. */
+/** @brief The TLS server configuration of a connection; see quic_tls.h. */
 struct QuicTlsConfig;
 
 /** @brief The two spans one connection runs out of. */
@@ -66,9 +64,11 @@ typedef struct
 {
     /** @brief In-order stream bytes arrived on @p stream_id (@p fin marks the final bytes). */
     void (*on_stream_data)(void *app, uint8_t *qc, uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin);
-    /** @brief The handshake completed (client Finished verified); 1-RTT is open. */
+    /** @brief The handshake completed (client Finished verified), and the 1-RTT keys work. */
     void (*on_handshake_done)(void *app, uint8_t *qc);
     void *app; ///< opaque, passed back to the callbacks
+    /** @brief The stream @p stream_id of the client ended on both sides, or the client reset it. Its entry is free. */
+    void (*on_stream_closed)(void *app, uint8_t *qc, uint64_t stream_id);
 } QuicConnCallbacks;
 
 /** @brief The client's first Initial packet, as a connection is opened from it. */
@@ -102,6 +102,13 @@ typedef struct
 {
     uint32_t now_ms; ///< milliseconds; this engine keeps no clock of its own
 } QuicConnTimeoutArgs;
+
+/** @brief A stream of the client that must end. */
+typedef struct
+{
+    uint64_t stream_id;  ///< the stream
+    uint64_t error_code; ///< the application error code of the STOP_SENDING frame
+} QuicConnStreamStopArgs;
 
 /** @brief Bytes queued to send on one stream. */
 typedef struct
@@ -146,7 +153,7 @@ typedef struct
  * @var QuicConnVars::cb
  *                                      the hooks the engine drives
  * @var QuicConnVars::init_args
- *                                      the client's first Initial, as a connection is opened from it
+ *                                      the client's first Initial, which opens the connection
  * @var QuicConnVars::recv_args
  *                                      one received datagram
  * @var QuicConnVars::send_args
@@ -155,6 +162,8 @@ typedef struct
  *                                      the caller's monotonic clock
  * @var QuicConnVars::stream_send_args
  *                                      bytes queued to send on one stream
+ * @var QuicConnVars::stream_stop_args
+ *                                      a stream of the client that must end, and the error code for it
  * @var QuicConnVars::close_args
  *                                      the error a close reports
  * @var QuicConnVars::ok
@@ -164,7 +173,7 @@ typedef struct
  * @var QuicConnVars::established
  *                                      whether the handshake completed (client Finished verified)
  * @var QuicConnVars::closed
- *                                      whether the connection is closed or draining
+ *                                      whether the connection closed on this side or on the other
  * @var QuicConnNs::init
  *                                    open a server connection from the client's first Initial
  * @var QuicConnNs::callbacks
@@ -177,6 +186,8 @@ typedef struct
  *                                    drive loss recovery; call once per poll before @ref QuicConnNs::send
  * @var QuicConnNs::stream_send
  *                                    queue bytes on a stream
+ * @var QuicConnNs::stream_stop
+ *                                    ask the client to end its side of a stream (RFC 9000 sec 3.5)
  * @var QuicConnNs::owns
  *                                    whether this connection answers to a received DCID
  * @var QuicConnVars::owns_args
@@ -190,15 +201,11 @@ typedef struct
  * @var QuicConnNs::is_closed
  *                                    read the close state into @ref QuicConnVars::closed
  *
- * @ref QuicConnNs::send is called repeatedly until @ref QuicConnVars::n is 0, and honors the
- * pre-validation 3x anti-amplification limit.
+ * Call @ref QuicConnNs::send until @ref QuicConnVars::n is 0. It obeys the limit of three times the received bytes
+ * before the address of the client is valid (RFC 9000 sec 8.1).
  *
- * The bound spans are the CALLER's, at addresses it knows. The caller releases them, and each pool
- * wipes on release; this module neither takes them, holds them past the connection, nor releases
- * them. The context span IS the connection. Thus two connections are two spans and never collide.
- *
- * No storage member: a caller binds, sets operands and reads @ref QuicConnVars::ok, and that is all
- * the surface there is.
+ * The caller takes the spans, and the caller releases them. Each pool wipes a span on release. The context span is the
+ * connection. Thus two connections have two spans, and they do not collide.
  */
 typedef struct
 {
@@ -209,6 +216,7 @@ typedef struct
     QuicConnSendArgs send_args;
     QuicConnTimeoutArgs timeout_args;
     QuicConnStreamSendArgs stream_send_args;
+    QuicConnStreamStopArgs stream_stop_args;
     QuicConnOwnsArgs owns_args;
     QuicConnCloseArgs close_args;
     embed_bool ok;
@@ -229,6 +237,7 @@ typedef struct
     void (*const send)(uint8_t *work);
     void (*const on_timeout)(uint8_t *work);
     void (*const stream_send)(uint8_t *work);
+    void (*const stream_stop)(uint8_t *work);
     void (*const owns)(uint8_t *work);
     void (*const close)(uint8_t *work);
     void (*const close_app)(uint8_t *work);
@@ -244,6 +253,7 @@ void protocore_quic_conn_recv(uint8_t *work);
 void protocore_quic_conn_send(uint8_t *work);
 void protocore_quic_conn_on_timeout(uint8_t *work);
 void protocore_quic_conn_stream_send(uint8_t *work);
+void protocore_quic_conn_stream_stop(uint8_t *work);
 void protocore_quic_conn_owns(uint8_t *work);
 void protocore_quic_conn_close(uint8_t *work);
 void protocore_quic_conn_close_app(uint8_t *work);
@@ -261,6 +271,7 @@ static const QuicConnNs QuicConn __attribute__((unused)) = {
     .send = protocore_quic_conn_send,
     .on_timeout = protocore_quic_conn_on_timeout,
     .stream_send = protocore_quic_conn_stream_send,
+    .stream_stop = protocore_quic_conn_stream_stop,
     .owns = protocore_quic_conn_owns,
     .close = protocore_quic_conn_close,
     .close_app = protocore_quic_conn_close_app,

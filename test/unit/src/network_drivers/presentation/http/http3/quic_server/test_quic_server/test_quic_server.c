@@ -338,6 +338,7 @@ static size_t make_client_initial(uint8_t *dg, size_t cap)
     QuicTp.defaults(quic_tp_work, &ctp);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
+    ctp.initial_max_sd_uni = 1024;
     uint8_t ctpe[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
@@ -471,6 +472,7 @@ void test_quic_server_http3_get()
     QuicTp.defaults(quic_tp_work, &ctp);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
+    ctp.initial_max_sd_uni = 1024;
     uint8_t ctpe[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
@@ -639,8 +641,7 @@ static size_t make_min_initial(uint8_t *dg, size_t cap, const uint8_t *dcid, uin
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, dcid, dcl, &init);
     uint8_t frames[64];
-    size_t quic_frame_n = QuicFrame.build_ack(quic_frame_work, frames, sizeof(frames), 0, 0, 0);
-    size_t fl = quic_frame_n;
+    const size_t fl = QuicFrame.build_padding(quic_frame_work, frames, sizeof(frames), 20);
     return build_long(dg, cap, QUIC_LP_INITIAL, dcid, dcl, CLIENT_SCID, sizeof(CLIENT_SCID), 0, &init.client, frames,
                       fl);
 }
@@ -976,7 +977,7 @@ void test_quic_server_close_reaped_before_idle()
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
 
     uint8_t frames0[64];
-    size_t quic_frame_n = QuicFrame.build_ack(quic_frame_work, frames0, sizeof(frames0), 0, 0, 0);
+    size_t quic_frame_n = QuicFrame.build_padding(quic_frame_work, frames0, sizeof(frames0), 20);
     size_t fl0 = quic_frame_n;
     uint8_t dg0[256];
     size_t dl0 = build_long(dg0, sizeof(dg0), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
@@ -1021,6 +1022,7 @@ void test_quic_server_on_request_null()
     QuicTp.defaults(quic_tp_work, &ctp);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
+    ctp.initial_max_sd_uni = 1024;
     uint8_t ctpe[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;

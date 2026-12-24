@@ -388,6 +388,7 @@ void test_h3_request_served_by_route()
     QuicTp.defaults(quic_tp_work, &ctp);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
+    ctp.initial_max_sd_uni = 1024;
     uint8_t ctpe[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;

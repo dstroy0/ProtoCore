@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_FRAME_H
@@ -10,27 +10,23 @@ EMBED_BEGIN_DECLS
 
 /**
  * @file quic_frame.h
- * @brief QUIC frame parsing and building (RFC 9000 sec 19).
+ * @brief The QUIC frames: read one, and write one (RFC 9000 sec 19).
  *
- * The payload of a QUIC packet is a sequence of frames, each `Frame Type (i)` followed by
- * type-specific fields coded with QUIC varints. This module reads one frame at a time into a
- * tagged QuicFrameHeader and builds the frames a server sends. It covers the frames a minimal HTTP/3
- * server needs - PADDING, PING, ACK, CRYPTO, STREAM, MAX_DATA, CONNECTION_CLOSE, HANDSHAKE_DONE -
- * and reports the frame type for anything else so the caller can decide.
+ * The payload of a QUIC packet is a sequence of frames. Each one has a type, and then the fields of that type as QUIC
+ * varints. The parser reads one frame of any type into a QuicFrameHeader. The builders write the frames that a server
+ * sends.
  *
- * Data-bearing frames (CRYPTO / STREAM / CONNECTION_CLOSE reason) point into the caller's packet
- * buffer; nothing is copied. Pure, zero heap, host-tested.
+ * The data of a frame stays in the packet buffer of the caller, and the header points into it. There is no copy and no
+ * heap.
  *
- * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
- * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
+ * No entry reads @c work, because the module has no state between calls. The parameter lets a caller call each
+ * namespace in the same way.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
  */
 
-// PROTOCORE_QUIC_FRAME_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// protocore_config.h has PROTOCORE_QUIC_FRAME_BORROW, and adds it to the arena of this module.
 
 #define QUIC_FT_PADDING 0x00
 #define QUIC_FT_PING 0x01
@@ -39,15 +35,12 @@ EMBED_BEGIN_DECLS
 #define QUIC_FT_CRYPTO 0x06
 #define QUIC_FT_STREAM 0x08 ///< 0x08..0x0f; low 3 bits are OFF (0x04) / LEN (0x02) / FIN (0x01)
 #define QUIC_FT_MAX_DATA 0x10
-#define QUIC_FT_CONNECTION_CLOSE 0x1c     ///< transport-level close (carries the triggering frame type)
+#define QUIC_FT_CONNECTION_CLOSE 0x1c     ///< close by the transport, with the type of the frame that caused it
 #define QUIC_FT_CONNECTION_CLOSE_APP 0x1d ///< application-level close
 #define QUIC_FT_HANDSHAKE_DONE 0x1e
 
-// Frames the minimal server does not act on but MUST still parse (skip) so a well-formed frame from
-// a real client is not rejected as a FRAME_ENCODING_ERROR (RFC 9000 sec 12.4). Grouped by wire shape
-// in ::QuicFrameNs::parse: 3 varints (RESET_STREAM), 2 varints (STOP_SENDING / MAX_STREAM_DATA /
-// STREAM_DATA_BLOCKED), 1 varint (MAX_STREAMS / DATA_BLOCKED / STREAMS_BLOCKED / RETIRE_CONNECTION_ID),
-// and the length-prefixed / fixed-width shapes (NEW_TOKEN, NEW_CONNECTION_ID, PATH_CHALLENGE/RESPONSE).
+// The parser reads each frame type of RFC 9000 sec 19, also one that the server does not act on. A client sends
+// many of them, and a frame that does not parse closes the connection (sec 12.4).
 #define QUIC_FT_RESET_STREAM 0x04
 #define QUIC_FT_STOP_SENDING 0x05
 #define QUIC_FT_NEW_TOKEN 0x07
@@ -63,6 +56,9 @@ EMBED_BEGIN_DECLS
 #define QUIC_FT_PATH_CHALLENGE 0x1a
 #define QUIC_FT_PATH_RESPONSE 0x1b
 
+/** @brief The Data field of a PATH_CHALLENGE and a PATH_RESPONSE. */
+#define PROTOCORE_QUIC_PATH_DATA_LEN 8u
+
 /** @brief STREAM frame type bits. */
 #define QUIC_STREAM_FIN 0x01
 #define QUIC_STREAM_LEN 0x02
@@ -73,18 +69,23 @@ EMBED_BEGIN_DECLS
 #define QUIC_ERR_INTERNAL 0x01
 #define QUIC_ERR_FLOW_CONTROL 0x03
 #define QUIC_ERR_STREAM_LIMIT 0x04
-#define QUIC_ERR_FRAME_ENCODING 0x07     ///< a frame could not be decoded
-#define QUIC_ERR_PROTOCOL_VIOLATION 0x0a ///< a frame/packet violated the protocol
-#define QUIC_ERR_APPLICATION 0x0c        ///< the application abandoned the connection (sec 20.1)
-#define QUIC_ERR_CRYPTO_BASE 0x0100      ///< 0x0100 + the TLS alert code (RFC 9001 sec 4.8)
+#define PROTOCORE_QUIC_ERR_STREAM_STATE 0x05 ///< a frame for a stream that cannot take it
+#define PROTOCORE_QUIC_ERR_FINAL_SIZE 0x06   ///< the end of a stream changed
+#define QUIC_ERR_FRAME_ENCODING 0x07         ///< a frame does not decode
+#define QUIC_ERR_PROTOCOL_VIOLATION 0x0a     ///< a frame/packet violated the protocol
+#define QUIC_ERR_APPLICATION 0x0c            ///< the application abandoned the connection (sec 20.1)
+#define PROTOCORE_QUIC_ERR_CRYPTO_FULL 0x0d  ///< more CRYPTO data than the window has room for
+#define QUIC_ERR_CRYPTO_BASE 0x0100          ///< 0x0100 + the TLS alert code (RFC 9001 sec 4.8)
 
 /** @brief ACK payload (RFC 9000 sec 19.3). */
 typedef struct
 {
-    uint64_t largest;     ///< Largest Acknowledged
-    uint64_t delay;       ///< ACK Delay (encoded units)
-    uint64_t range_count; ///< number of additional ACK Ranges (skipped, but counted)
-    uint64_t first_range; ///< First ACK Range
+    uint64_t largest;      ///< Largest Acknowledged
+    uint64_t delay;        ///< ACK Delay (encoded units)
+    uint64_t range_count;  ///< number of additional ACK Ranges
+    uint64_t first_range;  ///< First ACK Range
+    const uint8_t *ranges; ///< the Gap and ACK Range Length pairs, in the input buffer
+    size_t ranges_len;     ///< the bytes of those pairs
 } QuicAckFrame;
 
 /** @brief CRYPTO payload (RFC 9000 sec 19.6). @c data aliases the input buffer. */
@@ -111,6 +112,20 @@ typedef struct
     uint64_t max;
 } QuicMaxDataFrame;
 
+/** @brief RESET_STREAM, STOP_SENDING and MAX_STREAM_DATA payloads (RFC 9000 sec 19.4, 19.5, 19.10). */
+typedef struct
+{
+    uint64_t id;    ///< the stream
+    uint64_t value; ///< the application error code, or the limit of MAX_STREAM_DATA
+    uint64_t size;  ///< the Final Size of a RESET_STREAM
+} QuicStreamCtlFrame;
+
+/** @brief PATH_CHALLENGE payload (RFC 9000 sec 19.17). @c data aliases the input buffer. */
+typedef struct
+{
+    const uint8_t *data; ///< PROTOCORE_QUIC_PATH_DATA_LEN bytes
+} QuicPathFrame;
+
 /** @brief CONNECTION_CLOSE payload (RFC 9000 sec 19.19). @c reason aliases the input buffer. */
 typedef struct
 {
@@ -131,6 +146,8 @@ typedef struct
         QuicStreamFrame stream;
         QuicMaxDataFrame max_data;
         QuicCloseFrame close;
+        QuicStreamCtlFrame stream_ctl;
+        QuicPathFrame path;
     };
 } QuicFrameHeader;
 
@@ -145,11 +162,17 @@ typedef struct
     size_t (*build_crypto)(const uint8_t *, uint8_t *, size_t, uint64_t, const uint8_t *, size_t);
     size_t (*build_stream)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, const uint8_t *, size_t, embed_bool);
     size_t (*build_max_data)(const uint8_t *, uint8_t *, size_t, uint64_t);
+    size_t (*build_ack_ranges)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t);
+    size_t (*build_max_streams)(const uint8_t *, uint8_t *, size_t, embed_bool, uint64_t);
+    size_t (*build_reset_stream)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+    size_t (*build_stop_sending)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t);
+    size_t (*build_path_response)(const uint8_t *, uint8_t *, size_t, const uint8_t *);
     size_t (*build_connection_close)(const uint8_t *, uint8_t *, size_t, embed_bool, uint64_t, uint64_t, const char *,
                                      size_t);
 } QuicFrameNs;
 PROTOCORE_NS_LAYOUT(QuicFrameNs, parse, build_padding, build_ping, build_handshake_done, build_ack, build_crypto,
-                    build_stream, build_max_data, build_connection_close);
+                    build_stream, build_max_data, build_ack_ranges, build_max_streams, build_reset_stream,
+                    build_stop_sending, build_path_response, build_connection_close);
 
 /**
  * @brief Parse one frame at buf. bytes consumed, or 0 on malformed / .
@@ -198,7 +221,7 @@ size_t protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *o
 size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
                                       uint64_t first_range);
 /**
- * @brief A CRYPTO frame carrying len bytes at stream offset.
+ * @brief A CRYPTO frame with @p len bytes at the offset @p offset of the handshake stream.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
@@ -210,7 +233,7 @@ size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t 
 size_t protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, size_t cap, uint64_t offset,
                                          const uint8_t *data, size_t len);
 /**
- * @brief A STREAM frame (LEN always set; OFF set when offset > 0; FIN per .
+ * @brief A STREAM frame. It always has the LEN bit, and it has the OFF bit when @p offset is not 0.
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
@@ -232,6 +255,60 @@ size_t protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, size
  * @return The size_t.
  */
 size_t protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, size_t cap, uint64_t max);
+/**
+ * @brief An ACK frame with the exact ranges of the packets that came (RFC 9000 sec 19.3).
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out Where the frame goes.
+ * @param cap The bytes at @p out.
+ * @param largest The largest packet number that came.
+ * @param seen Bit k: the packet @p largest - k came. Bit 0 is always 1.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+size_t protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest,
+                                             uint64_t seen);
+/**
+ * @brief A MAX_STREAMS frame (RFC 9000 sec 19.11).
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out Where the frame goes.
+ * @param cap The bytes at @p out.
+ * @param uni EMBED_TRUE for unidirectional streams, EMBED_FALSE for bidirectional ones.
+ * @param max The streams that the peer can open in total.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+size_t protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *out, size_t cap, embed_bool uni,
+                                              uint64_t max);
+/**
+ * @brief A RESET_STREAM frame (RFC 9000 sec 19.4).
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out Where the frame goes.
+ * @param cap The bytes at @p out.
+ * @param id The stream.
+ * @param error The application error code.
+ * @param size The bytes that went out on the stream.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+size_t protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id,
+                                               uint64_t error, uint64_t size);
+/**
+ * @brief A STOP_SENDING frame (RFC 9000 sec 19.5).
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out Where the frame goes.
+ * @param cap The bytes at @p out.
+ * @param id The stream.
+ * @param error The application error code.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+size_t protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id,
+                                               uint64_t error);
+/**
+ * @brief A PATH_RESPONSE frame (RFC 9000 sec 19.18).
+ * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param out Where the frame goes.
+ * @param cap The bytes at @p out.
+ * @param data The PROTOCORE_QUIC_PATH_DATA_LEN bytes of the PATH_CHALLENGE.
+ * @return The bytes of the frame, or 0 when it does not fit.
+ */
+size_t protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data);
 /**
  * @brief A CONNECTION_CLOSE with a reason phrase. app selects the .
  * @param work PROTOCORE_QUIC_FRAME_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -258,6 +335,11 @@ PROTOCORE_NS QuicFrameNs QuicFrame PROTOCORE_UNUSED = {
     .build_crypto = protocore_quic_frame_build_crypto,
     .build_stream = protocore_quic_frame_build_stream,
     .build_max_data = protocore_quic_frame_build_max_data,
+    .build_ack_ranges = protocore_quic_frame_build_ack_ranges,
+    .build_max_streams = protocore_quic_frame_build_max_streams,
+    .build_reset_stream = protocore_quic_frame_build_reset_stream,
+    .build_stop_sending = protocore_quic_frame_build_stop_sending,
+    .build_path_response = protocore_quic_frame_build_path_response,
     .build_connection_close = protocore_quic_frame_build_connection_close};
 
 EMBED_END_DECLS

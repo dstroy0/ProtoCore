@@ -321,10 +321,8 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     // A real HTTP/3 endpoint must advertise flow-control room, or every request stream (and the
     // client's control / QPACK streams) is blocked - the RFC 9000 sec 18.2 defaults are all zero.
     tc.params.initial_max_data = 1048576;
-    tc.params.initial_max_sd_bidi_remote = 262144; // client-initiated request streams
-    tc.params.initial_max_sd_uni = 262144;         // client control / QPACK encoder+decoder streams
-    tc.params.initial_max_streams_bidi = PROTOCORE_H3_MAX_STREAMS;
-    tc.params.initial_max_streams_uni = PROTOCORE_H3_MAX_STREAMS;
+    tc.params.initial_max_sd_bidi_remote = 262144;       // client-initiated request streams
+    tc.params.initial_max_sd_uni = 262144;               // client control / QPACK encoder+decoder streams
     tc.params.max_idle_timeout = PROTOCORE_QUIC_IDLE_MS; // both ends reclaim the connection after this idle
     QSRV_CTX(work)->cfg.rng(tc.ephemeral_priv, sizeof tc.ephemeral_priv);
     QSRV_CTX(work)->cfg.rng(tc.random, sizeof tc.random);

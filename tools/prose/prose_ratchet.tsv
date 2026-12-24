@@ -190,10 +190,8 @@ src/network_drivers/presentation/http/http3/h3_server/h3_server.c	20
 src/network_drivers/presentation/http/http3/h3_server/h3_server.h	13
 src/network_drivers/presentation/http/http3/qpack/qpack.c	3
 src/network_drivers/presentation/http/http3/qpack/qpack.h	5
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.h	17
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.h	1
 src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h	5
-src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c	6
-src/network_drivers/presentation/http/http3/quic_frame/quic_frame.h	13
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c	2
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.h	9
 src/network_drivers/presentation/http/http3/quic_server/quic_server.c	24

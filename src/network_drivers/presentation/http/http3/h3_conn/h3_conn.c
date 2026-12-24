@@ -453,6 +453,10 @@ static void on_stream_data(void *app, uint8_t *, uint64_t stream_id, const uint8
         if (st->role == H3_ROLE_REQUEST)
         {
             refuse_request(h3, st, excess_status(st));
+            // RFC 9114 sec 4.1: the client does not need to send the remainder of the request.
+            QuicConnV.stream_stop_args.stream_id = stream_id;
+            QuicConnV.stream_stop_args.error_code = H3_NO_ERROR;
+            QuicConn.stream_stop(h3->qc);
             return;
         }
         if (st->role == H3_ROLE_CONTROL)
@@ -482,6 +486,25 @@ static void on_stream_data(void *app, uint8_t *, uint64_t stream_id, const uint8
     if (fin)
     {
         dispatch_request(h3, st);
+    }
+}
+
+// The stream ended, and its entry is free. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a control stream and a QPACK stream
+// stay open for the life of the connection.
+static void on_stream_closed(void *app, uint8_t *, uint64_t stream_id)
+{
+    H3ConnCtx *h3 = (H3ConnCtx *)app;
+    H3Stream *const st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
+    if (!st)
+    {
+        return;
+    }
+    const H3StreamRole role = st->role;
+    st->role = H3_ROLE_FREE;
+    st->id = UINT64_MAX;
+    if (role == H3_ROLE_CONTROL || role == H3_ROLE_QPACK_ENC || role == H3_ROLE_QPACK_DEC)
+    {
+        h3_fail(h3, H3_CLOSED_CRITICAL_STREAM);
     }
 }
 
@@ -551,7 +574,7 @@ static void h3_conn_open(const uint8_t *work, H3ConnCtx *h3, uint8_t *qc, const 
     }
     H3Frame.settings_defaults(work, &h3->peer_settings);
 
-    QuicConnCallbacks cb = {on_stream_data, on_handshake_done, h3};
+    QuicConnCallbacks cb = {on_stream_data, on_handshake_done, h3, on_stream_closed};
     QuicConnV.cb = cb;
     QuicConn.callbacks(qc);
 }

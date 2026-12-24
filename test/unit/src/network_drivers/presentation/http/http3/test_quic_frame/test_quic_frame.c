@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC frame coding (network_drivers/presentation/http/http3/quic_frame.h).
@@ -393,4 +393,96 @@ void test_builders_refuse_a_short_destination(void)
     TEST_ASSERT_EQUAL_UINT(0u, quic_frame_n);
     quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, g_out, 3, EMBED_FALSE, 0, 0, "reason", 6);
     TEST_ASSERT_EQUAL_UINT(0u, quic_frame_n);
+}
+
+// sec 19.3.1: a range that goes below packet number zero is a FRAME_ENCODING_ERROR.
+void test_rfc9000_ack_range_below_zero_is_refused(void)
+{
+    QuicFrameHeader f;
+    static const uint8_t FIRST[5] = {0x02, 0x03, 0x00, 0x00, 0x04};              // first range 4 from largest 3
+    static const uint8_t GAP[7] = {0x02, 0x03, 0x00, 0x01, 0x02, 0x00, 0x00};    // smallest 1, and the gap needs 2
+    static const uint8_t LENGTH[7] = {0x02, 0x05, 0x00, 0x01, 0x01, 0x00, 0x03}; // the next range ends at 2
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, FIRST, sizeof(FIRST), &f));
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, GAP, sizeof(GAP), &f));
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, LENGTH, sizeof(LENGTH), &f));
+}
+
+// sec 19.3.1: the gap and the length are each one less than the packets that they are for.
+void test_rfc9000_ack_with_ranges(void)
+{
+    // 10, 9 and 8 came, 7 and 6 did not, 5 came, 4 did not, 3 came.
+    static const uint8_t WANT[9] = {0x02, 0x0a, 0x00, 0x02, 0x02, 0x01, 0x00, 0x00, 0x00};
+    TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 10u, 0xA7u));
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 9);
+    QuicFrameHeader f;
+    TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.parse(quic_frame_work, WANT, sizeof(WANT), &f));
+    TEST_ASSERT_EQUAL_PTR(WANT + 5, f.ack.ranges);
+    TEST_ASSERT_EQUAL_UINT(4u, f.ack.ranges_len);
+
+    TEST_ASSERT_EQUAL_UINT(5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 0u, 1u));
+    TEST_ASSERT_EQUAL_UINT(5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 63u, UINT64_MAX));
+    for (size_t cap = 0u; cap < 9u; cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, cap, 10u, 0xA7u));
+    }
+}
+
+// sec 19.4, 19.5, 19.10, 19.11, 19.17 and 19.18, each with the fields in the order of its figure.
+void test_rfc9000_stream_control_frames(void)
+{
+    QuicFrameHeader f;
+    static const uint8_t RESET[4] = {0x04, 0x08, 0x25, 0x07};
+    TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.build_reset_stream(quic_frame_work, g_out, sizeof(g_out), 8u, 37u, 7u));
+    TEST_ASSERT_EQUAL_MEMORY(RESET, g_out, 4);
+    TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.parse(quic_frame_work, RESET, 4, &f));
+    TEST_ASSERT_EQUAL_UINT64(8u, f.stream_ctl.id);
+    TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);
+    TEST_ASSERT_EQUAL_UINT64(7u, f.stream_ctl.size);
+
+    static const uint8_t STOP[3] = {0x05, 0x08, 0x25};
+    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_stop_sending(quic_frame_work, g_out, sizeof(g_out), 8u, 37u));
+    TEST_ASSERT_EQUAL_MEMORY(STOP, g_out, 3);
+    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.parse(quic_frame_work, STOP, 3, &f));
+    TEST_ASSERT_EQUAL_UINT64(8u, f.stream_ctl.id);
+    TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);
+
+    static const uint8_t LIMIT[4] = {0x11, 0x04, 0x7b, 0xbd};
+    TEST_ASSERT_EQUAL_UINT(4u, QuicFrame.parse(quic_frame_work, LIMIT, 4, &f));
+    TEST_ASSERT_EQUAL_UINT64(4u, f.stream_ctl.id);
+    TEST_ASSERT_EQUAL_UINT64(15293u, f.stream_ctl.value);
+
+    static const uint8_t BIDI[2] = {0x12, 0x25};
+    static const uint8_t UNI[2] = {0x13, 0x25};
+    TEST_ASSERT_EQUAL_UINT(2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_FALSE, 37u));
+    TEST_ASSERT_EQUAL_MEMORY(BIDI, g_out, 2);
+    TEST_ASSERT_EQUAL_UINT(2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_TRUE, 37u));
+    TEST_ASSERT_EQUAL_MEMORY(UNI, g_out, 2);
+
+    static const uint8_t PATH[9] = {0x1b, 1, 2, 3, 4, 5, 6, 7, 8};
+    TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.build_path_response(quic_frame_work, g_out, sizeof(g_out), PATH + 1));
+    TEST_ASSERT_EQUAL_MEMORY(PATH, g_out, 9);
+    TEST_ASSERT_EQUAL_UINT(9u, QuicFrame.parse(quic_frame_work, PATH, 9, &f));
+    TEST_ASSERT_EQUAL_PTR(PATH + 1, f.path.data);
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, PATH, 8, &f));
+}
+
+// A builder gives 0 when the frame does not fit, and a cut frame does not parse.
+void test_stream_control_frames_without_room(void)
+{
+    QuicFrameHeader f;
+    static const uint8_t RESET[4] = {0x04, 0x08, 0x25, 0x07};
+    for (size_t cap = 0u; cap < 4u; cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 8u, 37u, 7u));
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, RESET, cap, &f));
+    }
+    for (size_t cap = 0u; cap < 3u; cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 8u, 37u));
+    }
+    for (size_t cap = 0u; cap < 2u; cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 37u));
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_path_response(quic_frame_work, g_out, 8, RESET));
 }

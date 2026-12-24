@@ -1169,11 +1169,12 @@
 // plaintext borrow beside it (PROTOCORE_QUIC_CONN_BORROW). Only these carry key material.
 //
 // One for each connection. It comes from the persistent end, and thus it lasts as long as the connection. Measured at
-// 13456 bytes and one record of 56 for each stream. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two
-// transcript contexts (TLS13_TRANSCRIPT_BORROW each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a
-// static_assert in quic_conn.c.
+// 13568 bytes, a record of 80 for each stream, and in each packet number space a record of 16 for each packet in
+// flight. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW
+// each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a static_assert in quic_conn.c.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
-#define PROTOCORE_QUIC_CONN_CTX_BORROW (13504u + (size_t)PROTOCORE_QUIC_MAX_STREAMS * 56u)
+#define PROTOCORE_QUIC_CONN_CTX_BORROW                                                                                 \
+    (13600u + (size_t)PROTOCORE_QUIC_MAX_STREAMS * 80u + 3u * (size_t)PROTOCORE_QUIC_INFLIGHT * 16u)
 #endif
 
 // The modexp is the largest term. A build compiles one backend or the other, and never both. The software arm also
