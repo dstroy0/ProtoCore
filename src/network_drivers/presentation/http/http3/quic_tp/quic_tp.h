@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_TP_H
@@ -48,6 +48,7 @@ extension (RFC 9001 sec 8.2).
 #define QUIC_TP_ACK_DELAY_EXPONENT 0x0a         ///< varint, default 3, max 20
 #define QUIC_TP_MAX_ACK_DELAY 0x0b              ///< varint, default 25, < 2^14
 #define QUIC_TP_DISABLE_ACTIVE_MIGRATION 0x0c   ///< zero-length flag
+#define PROTOCORE_QUIC_TP_PREF_ADDRESS 0x0d     ///< an address (server only)
 #define QUIC_TP_ACTIVE_CID_LIMIT 0x0e           ///< varint, default 2, min 2
 #define QUIC_TP_INITIAL_SCID 0x0f               ///< SCID of this endpoint's first Initial
 #define QUIC_TP_RETRY_SCID 0x10                 ///< server: SCID of a Retry it sent
@@ -77,6 +78,7 @@ typedef struct
     uint64_t max_ack_delay;              ///< default 25 (ms)
     uint64_t active_connection_id_limit; ///< default 2
     embed_bool disable_active_migration; ///< default false
+    embed_bool server_only;              ///< a parse found a parameter that only a server sends (sec 18.2)
 } QuicTransportParams;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */

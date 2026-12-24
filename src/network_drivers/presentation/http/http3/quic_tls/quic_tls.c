@@ -28,13 +28,28 @@ EMBED_BEGIN_DECLS
 /// + the ALPN "h3" extension (9) + the transport-parameters extension header (4) + the parameters.
 #define PROTOCORE_QUIC_TLS_EE_MAX (4 + 2 + 9 + 4 + PROTOCORE_QUIC_TLS_TP_ENC_CAP)
 
-// EncryptedExtensions is the FIRST message in flight_hs, and the code sets flight_hs_len to 0 just before it. Thus
-// its emit() cannot overflow, and that failure path has a coverage exclusion. This holds only while flight_hs holds
-// one whole EncryptedExtensions. PROTOCORE_H3_CRYPTO_BUF is a macro that a build can override (protocore_config.h).
-// Thus the assert below pins the relation. A build with a smaller buffer would make the excluded path reachable.
+// EncryptedExtensions is the FIRST message in flight_hs, and the code sets flight_hs_len to 0 just before it. A build
+// can override PROTOCORE_H3_CRYPTO_BUF (protocore_config.h). Thus the assert below keeps the room for that message.
 static_assert(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
               "PROTOCORE_H3_CRYPTO_BUF (QuicTls.flight_hs) must hold a whole EncryptedExtensions: the fixed "
               "512-byte transport-parameter buffer plus the ALPN and extension framing");
+
+/// The octets of a ServerHello without its key share. They are the handshake header (4), legacy_version (2), the
+/// random (32), the session id with its length (33) and the suite (2). Then come the compression (1), the extensions
+/// length (2), the head of key_share (8) and supported_versions (6).
+#define PROTOCORE_QUIC_TLS_SH_FIXED (4 + 2 + 32 + 33 + 2 + 1 + 2 + 8 + 6)
+
+/// The octets of a HelloRetryRequest with no cookie. Its key_share names a group (6) and has no key.
+#define PROTOCORE_QUIC_TLS_HRR_MAX (PROTOCORE_QUIC_TLS_SH_FIXED - 2)
+
+#if PROTOCORE_ENABLE_PQC_KEX
+static_assert(sizeof(((QuicTls *)0)->flight_initial) >=
+                  PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + MLKEM768_CT_BYTES + 32,
+              "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
+#else
+static_assert(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
+              "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
+#endif
 
 static void fail(QuicTls *qt, uint8_t alert)
 {
@@ -93,19 +108,24 @@ static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
     Tls13Ks.transcript_peek(ctx);
 }
 
-// Append a handshake message to both the outbound flight buffer and the transcript.
-static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *plen, size_t written)
+// Take the @p written octets that a build put behind the first @p plen of the @p flight into the flight and into the
+// transcript.
+static void take_message(QuicTls *qt, const uint8_t *flight, size_t *plen, size_t written)
 {
-    // This append keeps *plen <= cap. Thus cap - *plen never underflows. Refuse a write past the flight buffer.
-    // Each build function stops at the cap that it gets. Thus this test fires only when that contract breaks, and it
-    // keeps flight+*plen in bounds in all cases.
-    if (!written || written > cap - *plen)
-    { // as its own capacity. Thus a non-zero return can never exceed it
+    transcript_add(qt, qt->transcript, flight + *plen, written);
+    *plen += written;
+}
+
+// The same for a message of the Handshake flight whose room depends on the certificate of the caller. A build that has
+// no room gives 0, and the handshake fails.
+static embed_bool take_or_fail(QuicTls *qt, size_t written)
+{
+    if (written == 0u)
+    {
         fail(qt, TLS_ALERT_INTERNAL_ERROR);
         return EMBED_FALSE;
     }
-    transcript_add(qt, qt->transcript, flight + *plen, written);
-    *plen += written;
+    take_message(qt, qt->flight_hs, &qt->flight_hs_len, written);
     return EMBED_TRUE;
 }
 
@@ -114,8 +134,8 @@ static embed_bool emit(QuicTls *qt, const uint8_t *flight, size_t cap, size_t *p
 // Then restart the transcript as sec 4.4.1 gives it: message_hash(Hash(ClientHello1)) || HRR. Thus the transcript
 // becomes message_hash || HRR || ClientHello2 || ServerHello || ... QUIC has its own return-routability (Retry
 // tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
-static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len,
-                                   const Tls13ClientHello *ch)
+static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len,
+                             const Tls13ClientHello *ch)
 {
     uint8_t ch1_hash[TLS13_SECRET_MAX];
     {
@@ -132,13 +152,7 @@ static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8
     Tls13MsgV.build_message_hash_args.cap = sizeof(mh);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
     Tls13Msg.build_message_hash(work);
-    size_t mhn = Tls13MsgV.n;
-    if (!mhn)
-    {
-        fail(qt, TLS_ALERT_INTERNAL_ERROR);
-        return EMBED_FALSE;
-    }
-    transcript_add(qt, qt->transcript, mh, mhn); // message_hash is transcript-only, never sent
+    transcript_add(qt, qt->transcript, mh, Tls13MsgV.n); // message_hash is transcript-only, never sent
 
     qt->flight_initial_len = 0;
     Tls13MsgV.build_hello_retry_request_args.out = qt->flight_initial;
@@ -151,15 +165,20 @@ static embed_bool send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = /*dtls=*/EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(work);
-    size_t n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_initial, sizeof(qt->flight_initial), &qt->flight_initial_len, n))
-    {
-        return EMBED_FALSE;
-    }
-    qt->hrr_sent = EMBED_TRUE;
-    return EMBED_TRUE; // stay in QTLS_START, and wait for ClientHello2 at the Initial level
+    take_message(qt, qt->flight_initial, &qt->flight_initial_len, Tls13MsgV.n);
+    qt->hrr_sent = EMBED_TRUE; // the state stays QTLS_START, and ClientHello2 comes at the Initial level
 }
 #endif
+
+// RFC 9000 sec 18.2: a client sends none of the parameters of a server. Sec 7.3: its initial_source_connection_id is
+// there, and it is the Source Connection ID of its Initial packets. Thus nobody between the two can change that ID.
+static embed_bool client_params_ok(const QuicTls *qt)
+{
+    const QuicTransportParams *const peer = &qt->peer;
+    return !peer->server_only && peer->has_initial_scid && peer->initial_scid_len == qt->cfg.peer_scid_len &&
+           EMBED_CALL(memor.cmp, MemoriaCfg, .src = peer->initial_scid, .other = qt->cfg.peer_scid,
+                      .bytes = peer->initial_scid_len) == 0;
+}
 
 static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
@@ -192,9 +211,10 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     use_hybrid = ch.has_hybrid_share && ch.offers_x25519mlkem768;
     // The client offered X25519MLKEM768 but sent only a classical key_share. Tell it once to retry with the hybrid
     // share, and do not fall back to X25519 without a sign (RFC 8446 sec 4.1.4).
-    if (!use_hybrid && ch.offers_x25519mlkem768 && !ch.has_hybrid_share && !qt->hrr_sent)
+    if (ch.offers_x25519mlkem768 && !ch.has_hybrid_share && !qt->hrr_sent)
     {
-        return send_hello_retry(work, qt, msg, msg_len, &ch);
+        send_hello_retry(work, qt, msg, msg_len, &ch);
+        return EMBED_TRUE;
     }
     // A retry that still lacks the hybrid share is fatal - one HRR only. Thus a client cannot loop us.
     if (qt->hrr_sent && !use_hybrid)
@@ -218,9 +238,9 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
         fail(qt, TLS_ALERT_MISSING_EXTENSION);
         return EMBED_FALSE;
     }
-    embed_bool quic_tp_ok = QuicTp.parse(work, ch.quic_tp, ch.quic_tp_len, &qt->peer);
-    if (!quic_tp_ok)
+    if (!QuicTp.parse(work, ch.quic_tp, ch.quic_tp_len, &qt->peer) || !client_params_ok(qt))
     {
+        qt->params_refused = EMBED_TRUE;
         fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
         return EMBED_FALSE;
     }
@@ -309,12 +329,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     Tls13MsgV.build_server_hello_args.conn_id = /*conn_id=*/NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = /*conn_id_len=*/0;
     Tls13Msg.build_server_hello(work);
-    size_t n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_initial, sizeof(qt->flight_initial), &qt->flight_initial_len, n))
-    {
-        return EMBED_FALSE;
-        // hybrid's ~1.2 KB share fits the PQC-sized 1400B buffer)
-    }
+    take_message(qt, qt->flight_initial, &qt->flight_initial_len, Tls13MsgV.n);
 
     // Handshake keys from Transcript-Hash(ClientHello..ServerHello).
     uint8_t hash[TLS13_SECRET_MAX];
@@ -332,8 +347,12 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     // Handshake-level flight: EncryptedExtensions, Certificate, CertificateVerify, Finished.
     qt->flight_hs_len = 0;
     uint8_t tp_enc[PROTOCORE_QUIC_TLS_TP_ENC_CAP];
-    size_t quic_tp_n = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
-    size_t tp_len = quic_tp_n;
+    const size_t tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
+    if (tp_len == 0u)
+    {
+        fail(qt, TLS_ALERT_INTERNAL_ERROR); // the configuration has a limit past 62 bits
+        return EMBED_FALSE;
+    }
 
     Tls13MsgV.build_encrypted_extensions_args.out = qt->flight_hs + qt->flight_hs_len;
     Tls13MsgV.build_encrypted_extensions_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
@@ -341,20 +360,14 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     Tls13MsgV.build_encrypted_extensions_args.quic_tp_len = tp_len;
     Tls13MsgV.build_encrypted_extensions_args.rpk_server_cert = /*rpk_server_cert=*/EMBED_FALSE;
     Tls13Msg.build_encrypted_extensions(work);
-    n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_hs, sizeof(qt->flight_hs), &qt->flight_hs_len, n))
-    {
-        return EMBED_FALSE;
-        // The static_assert above pins PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX
-    }
+    take_message(qt, qt->flight_hs, &qt->flight_hs_len, Tls13MsgV.n);
 
     Tls13MsgV.build_certificate_args.out = qt->flight_hs + qt->flight_hs_len;
     Tls13MsgV.build_certificate_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
     Tls13MsgV.build_certificate_args.cert_der = qt->cfg.cert_der;
     Tls13MsgV.build_certificate_args.cert_len = qt->cfg.cert_len;
     Tls13Msg.build_certificate(work);
-    n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_hs, sizeof(qt->flight_hs), &qt->flight_hs_len, n))
+    if (!take_or_fail(qt, Tls13MsgV.n))
     {
         return EMBED_FALSE;
     }
@@ -368,8 +381,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     Tls13MsgV.build_cert_verify_args.hash_len = qt->ks.len;
     Tls13MsgV.build_cert_verify_args.seed = qt->cfg.ed25519_seed;
     Tls13Msg.build_cert_verify(work);
-    n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_hs, sizeof(qt->flight_hs), &qt->flight_hs_len, n))
+    if (!take_or_fail(qt, Tls13MsgV.n))
     {
         return EMBED_FALSE;
     }
@@ -383,8 +395,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     Tls13MsgV.build_finished_args.verify_data = verify;
     Tls13MsgV.build_finished_args.verify_len = qt->ks.len;
     Tls13Msg.build_finished(work);
-    n = Tls13MsgV.n;
-    if (!emit(qt, qt->flight_hs, sizeof(qt->flight_hs), &qt->flight_hs_len, n))
+    if (!take_or_fail(qt, Tls13MsgV.n))
     {
         return EMBED_FALSE;
     }
@@ -405,8 +416,8 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
 
 static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
 {
-    if (msg[0] != TLS_HS_FINISHED || msg_len != 4 + 32)
-    { // process_message calls this only for a Finished. Thus no call takes the type arm
+    if (msg_len != 4 + 32)
+    {
         fail(qt, TLS_ALERT_DECODE_ERROR);
         return EMBED_FALSE;
     }

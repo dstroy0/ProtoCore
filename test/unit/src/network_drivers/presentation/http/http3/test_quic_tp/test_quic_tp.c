@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QUIC transport-parameter codec
@@ -376,4 +376,70 @@ void test_encode_refuses_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, quic_tp_n);
     quic_tp_n = QuicTp.encode(quic_tp_work, &tp, exact, n);
     TEST_ASSERT_EQUAL_UINT(n, quic_tp_n);
+}
+
+// Each length of the output below the whole one gives no octet, for a set with each parameter. A limit past 62 bits has
+// no varint (RFC 9000 sec 16), and the encode refuses it.
+void test_encode_refuses_each_short_buffer(void)
+{
+    QuicTransportParams tp;
+    QuicTp.defaults(quic_tp_work, &tp);
+    tp.has_original_dcid = EMBED_TRUE;
+    tp.original_dcid_len = 8u;
+    tp.has_initial_scid = EMBED_TRUE;
+    tp.initial_scid_len = 4u;
+    tp.has_retry_scid = EMBED_TRUE;
+    tp.retry_scid_len = 0u;
+    tp.disable_active_migration = EMBED_TRUE;
+    uint8_t out[256];
+    const size_t whole = QuicTp.encode(quic_tp_work, &tp, out, sizeof(out));
+    TEST_ASSERT_TRUE(whole > 0u);
+    for (size_t cap = 0u; cap < whole; cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicTp.encode(quic_tp_work, &tp, out, cap));
+    }
+    TEST_ASSERT_EQUAL_UINT(whole, QuicTp.encode(quic_tp_work, &tp, out, whole));
+    tp.initial_max_data = UINT64_C(1) << 62;
+    TEST_ASSERT_EQUAL_UINT(0u, QuicTp.encode(quic_tp_work, &tp, out, sizeof(out)));
+}
+
+// RFC 9000 sec 4.6: a count of streams past 2^60 is not valid. A varint that ends early is no value, also for the
+// parameters with a range.
+void test_each_value_with_a_range_needs_a_varint(void)
+{
+    static const uint8_t RANGED[] = {QUIC_TP_MAX_UDP_PAYLOAD_SIZE,    QUIC_TP_INITIAL_MAX_STREAMS_BIDI,
+                                     QUIC_TP_INITIAL_MAX_STREAMS_UNI, QUIC_TP_ACK_DELAY_EXPONENT,
+                                     QUIC_TP_MAX_ACK_DELAY,           QUIC_TP_ACTIVE_CID_LIMIT};
+    QuicTransportParams tp;
+    for (size_t i = 0u; i < sizeof(RANGED); i++)
+    {
+        const uint8_t wire[3] = {RANGED[i], 0x01u, 0x40u}; // a varint of two octets with one octet
+        TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
+    }
+    for (uint8_t id = QUIC_TP_INITIAL_MAX_STREAMS_BIDI; id <= QUIC_TP_INITIAL_MAX_STREAMS_UNI; id++)
+    {
+        uint8_t wire[10] = {id, 0x08u, 0xD0u}; // 2^60
+        TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
+        wire[9] = 1u;
+        TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
+    }
+    static const uint8_t CUT_ID[] = {0x40u}; // an id of two octets with one octet
+    TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, CUT_ID, sizeof(CUT_ID), &tp));
+}
+
+// RFC 9000 sec 18.2: four parameters come from a server only. The parse reports them.
+void test_a_parameter_of_a_server_is_reported(void)
+{
+    static const uint8_t SERVER_ONLY[] = {QUIC_TP_ORIGINAL_DCID, QUIC_TP_STATELESS_RESET_TOKEN,
+                                          PROTOCORE_QUIC_TP_PREF_ADDRESS, QUIC_TP_RETRY_SCID};
+    QuicTransportParams tp;
+    for (size_t i = 0u; i < sizeof(SERVER_ONLY); i++)
+    {
+        const uint8_t wire[3] = {SERVER_ONLY[i], 0x01u, 0x07u};
+        TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
+        TEST_ASSERT_TRUE(tp.server_only);
+    }
+    static const uint8_t OF_BOTH[] = {QUIC_TP_INITIAL_SCID, 0x01u, 0x07u};
+    TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, OF_BOTH, sizeof(OF_BOTH), &tp));
+    TEST_ASSERT_FALSE(tp.server_only);
 }

@@ -125,6 +125,18 @@ static void fill()
     g_stream_fin = EMBED_FALSE;
 }
 
+// The bits that own_scid changes in the first octet of the parameter.
+static uint8_t g_scid_fault;
+
+// Put the Source Connection ID of the client into its parameters, as RFC 9000 sec 7.3 tells.
+static void own_scid(QuicTransportParams *tp, uint8_t len)
+{
+    tp->has_initial_scid = EMBED_TRUE;
+    tp->initial_scid_len = len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tp->initial_scid, .src = CLIENT_SCID, .bytes = len);
+    tp->initial_scid[0] ^= g_scid_fault;
+}
+
 static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32], const uint8_t *tp, size_t tp_len)
 {
     size_t p = 0;
@@ -485,6 +497,7 @@ void test_full_handshake_and_stream()
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, sizeof(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
@@ -788,6 +801,7 @@ void test_pto_retransmits_flight()
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, sizeof(CLIENT_SCID));
     uint8_t ctp_enc[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
@@ -892,6 +906,7 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), init);
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, sizeof(CLIENT_SCID));
     uint8_t ctp_enc[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
@@ -1596,6 +1611,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, peer_scid_len);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
@@ -2570,6 +2586,7 @@ void test_quic_conn_crypto_flight_fragmented()
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, sizeof(CLIENT_SCID));
     uint8_t ctp_enc[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
@@ -3758,4 +3775,65 @@ void test_quic_conn_an_ended_stream_has_no_room(void)
     TEST_ASSERT_FALSE(QuicConnV.ok);
     QuicConn.stream_reset(NULL);
     TEST_ASSERT_FALSE(QuicConnV.ok);
+}
+
+// RFC 9000 sec 7.3: the initial_source_connection_id of the client is the Source Connection ID of its Initial packets.
+// Another value closes the connection with TRANSPORT_PARAMETER_ERROR (sec 20.1).
+void test_quic_conn_refuses_a_wrong_source_connection_id()
+{
+    fill();
+    QuicConnCallbacks cb = {on_stream_data, on_hs_done, NULL};
+    QuicInitialSecrets init;
+    uint8_t ch[512];
+    size_t ch_len = 0;
+    g_scid_fault = 1u;
+    feed_client_initial(&g_qc, &cb, &init, ch, &ch_len);
+    g_scid_fault = 0u;
+    assert_refused(PROTOCORE_QUIC_ERR_PARAMETER);
+}
+
+// RFC 9000 sec 19.19: a CONNECTION_CLOSE of the application has the type 0x1d, and it has the code of the application.
+void test_quic_conn_close_of_the_application()
+{
+    open_app();
+    QuicConnV.close_args.error_code = 0x0102;
+    QuicConn.close_app(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.ok);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    QuicFrameHeader f;
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_CONNECTION_CLOSE_APP, &f));
+    TEST_ASSERT_EQUAL_UINT64(0x0102, f.close.error_code);
+    QuicConn.close_app(NULL);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+}
+
+// RFC 9000 sec 10.2.3: before the 1-RTT keys, a close of the application goes as a transport close. It has the code
+// APPLICATION_ERROR, and it does not show the code of the application.
+void test_quic_conn_close_of_the_application_before_the_keys()
+{
+    fill();
+    init_conn(&g_qc, NULL);
+    QuicConnV.close_args.error_code = 0x0102;
+    QuicConn.close_app(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.ok);
+    assert_refused(QUIC_ERR_APPLICATION);
+    TEST_ASSERT_FALSE(g_qc.close_is_app);
+}
+
+// A connection owns the ID that it chose and the ID that the client used first. An ID of another length or with other
+// octets belongs to another connection.
+void test_quic_conn_owns_its_two_ids()
+{
+    fill();
+    init_conn(&g_qc, NULL);
+    uint8_t other[sizeof(ODCID)] = {0};
+    const uint8_t *const ids[5] = {SERVER_SCID, ODCID, other, other, other};
+    static const uint8_t LENGTHS[5] = {sizeof(SERVER_SCID), sizeof(ODCID), sizeof(SERVER_SCID), sizeof(ODCID), 5};
+    for (size_t i = 0; i < 5u; i++)
+    {
+        QuicConnV.owns_args.dcid = ids[i];
+        QuicConnV.owns_args.dcid_len = LENGTHS[i];
+        QuicConn.owns(g_qc_ctx);
+        TEST_ASSERT_EQUAL(i < 2u, QuicConnV.ok);
+    }
 }

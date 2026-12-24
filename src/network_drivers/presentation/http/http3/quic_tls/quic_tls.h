@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,6 +57,8 @@ typedef struct QuicTlsConfig
     size_t cert_len;
     uint8_t ed25519_seed[32];   ///< Ed25519 private seed matching the certificate
     QuicTransportParams params; ///< the server's transport parameters (caller sets the CIDs)
+    const uint8_t *peer_scid;   ///< the Source Connection ID of the client's first Initial packet
+    uint8_t peer_scid_len;      ///< its length
     uint8_t ephemeral_priv[32]; ///< server X25519 private key
     uint8_t random[32];         ///< ServerHello random
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -113,6 +115,7 @@ typedef struct
 
     QuicTransportParams peer; ///< the client's parsed transport parameters
     embed_bool have_peer;
+    embed_bool params_refused; ///< the failure is TRANSPORT_PARAMETER_ERROR (RFC 9000 sec 20.1), and no TLS alert
 } QuicTls;
 
 /** @brief What server_init takes: qt, cfg. */
