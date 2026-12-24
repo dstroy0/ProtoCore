@@ -12,11 +12,13 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http2/h2_conn/h2_conn.h"
+#include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h" // the error codes of RFC 9113 sec 7
 #include "network_drivers/presentation/http/http2/h2_server/h2_server.h"
 #include "network_drivers/presentation/http/http_fields/http_fields.h" // the fields of a request, shared with HTTP/3
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "network_drivers/session/session.h" // the per-connection tables this reads
 #include "network_drivers/tls/tls.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the send storage of the connection
 #include "network_drivers/transport/tcp/tcp.h"
 
 EMBED_BEGIN_DECLS
@@ -52,8 +54,13 @@ EMBED_BEGIN_DECLS
 // pointer, and no context stores them.
 typedef struct
 {
-    uint8_t seen; ///< what the header block has until now; cb_headers_end clears it when it judges the block
+    uint32_t answer; ///< the stream of the response in progress, from its head to its end; 0 is none
+    uint8_t seen;    ///< what the header block has until now; cb_headers_end clears it when it judges the block
 } H2Slot;
+
+// One request fills the entry of the connection in http_pool, and its response can go out over many loops. Thus a
+// second stream has no place to go.
+static_assert(PROTOCORE_H2_MAX_STREAMS == 1, "the HTTP/2 server has one request for each connection");
 
 // One entry for each transport connection. Only what is not derivable: the region is at a fixed
 // offset in the caller's borrow. Thus the macro below computes it from the pointer.
@@ -92,18 +99,14 @@ static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
 
 // --- engine callbacks (io / app carry the index of the connection) ---------------------------
 
+// The two ends of a connection share the state of HPACK and of the windows. Thus a frame that cannot go out ends the
+// connection. The room of a response leaves H2_CONTROL_ROOM octets for the frames that the engine sends for itself.
 static void cb_write(void *io, const uint8_t *data, size_t len)
 {
-    uint8_t slot = (uint8_t)(uintptr_t)io;
-    size_t off = 0;
-    while (off < len)
+    const uint8_t slot = (uint8_t)(uintptr_t)io;
+    if (protocore_tls_write(slot, data, len) < 0)
     {
-        int w = protocore_tls_write(slot, data + off, len - off);
-        if (w <= 0)
-        {
-            break; // error / would-block: best-effort for this path
-        }
-        off += (size_t)w;
+        protocore_tls_conn_at(slot)->state = TLS_CONN_FAILED;
     }
 }
 
@@ -169,11 +172,13 @@ static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, size_t l
 }
 
 // The engine reset the stream of the request on this connection. The request gets no response. Thus this call drops
-// it, and the handle() loop of the worker does not dispatch it.
+// it, and the handle() loop of the worker does not dispatch it. A request with a response in progress stays for the end
+// of that response.
 static void cb_stream_reset(void *app, uint32_t stream_id)
 {
     const uint8_t slot = (uint8_t)(uintptr_t)app;
-    if (stream_id == http_h2_stream[slot] && http_pool[slot].parse_state != PARSE_METHOD)
+    const embed_bool answered = (embed_bool)(H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer != 0u);
+    if (!answered && stream_id == http_h2_stream[slot] && http_pool[slot].parse_state != PARSE_METHOD)
     {
         HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
     }
@@ -193,6 +198,7 @@ static void open_conn(uint8_t *work)
     cb.io = (void *)(uintptr_t)slot;
     cb.app = (void *)(uintptr_t)slot;
     H2_SERVER_CTX(work)->slot[slot].seen = 0u;
+    H2_SERVER_CTX(work)->slot[slot].answer = 0u;
     H2ConnV.init_args.cb = &cb;
     H2Conn.init(s_conn[slot]); // emits our SETTINGS through cb_write
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
@@ -222,20 +228,93 @@ static void data(const uint8_t *work)
     }
 }
 
-static void respond(const uint8_t *work)
+// --- the response sink ------------------------------------------------------------------------
+
+// The room that a response leaves in the send storage: some acknowledgements, window updates and a RST_STREAM.
+#define H2_CONTROL_ROOM 256u
+// What one DATA frame adds to its octets at most: the frame header, and two records more than its part of the storage.
+#define H2_PART_ADDS 64u
+
+static embed_bool conn_failed(uint8_t slot)
 {
-    (void)work;
-    const uint8_t slot = H2Server.slot;
-    H2ConnV.respond_args.stream_id = http_h2_stream[slot];
-    H2ConnV.respond_args.status = H2Server.resp.code;
-    H2ConnV.respond_args.content_type = H2Server.resp.content_type;
-    H2ConnV.respond_args.body = H2Server.resp.body;
-    H2ConnV.respond_args.body_len = H2Server.resp.len;
-    H2Conn.respond(s_conn[slot]);
-    H2Server.ok = H2ConnV.ok;
-    HttpParser.reset(protocore_http_parser_span(),
-                     &http_pool[slot]); // ready for the next stream; keep the connection open
+    return (embed_bool)(protocore_tls_conn_at(slot)->state == TLS_CONN_FAILED);
 }
+
+// The stream that the response goes to: the one in progress, or else the one of the request.
+static uint32_t answer_stream(uint8_t slot)
+{
+    const uint32_t answer = H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer;
+    return answer != 0u ? answer : http_h2_stream[slot];
+}
+
+static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_bool last)
+{
+    H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer = http_h2_stream[slot];
+    H2ConnV.respond_args.stream_id = http_h2_stream[slot];
+    H2ConnV.respond_args.head = text;
+    H2ConnV.respond_args.head_len = len;
+    H2ConnV.respond_args.end = last;
+    H2Conn.respond_head(s_conn[slot]);
+    return (embed_bool)(H2ConnV.ok && !conn_failed(slot));
+}
+
+static embed_bool answer_room(uint8_t slot, size_t *octets)
+{
+    H2ConnV.respond_args.stream_id = answer_stream(slot);
+    H2Conn.respond_room(s_conn[slot]);
+    *octets = 0u;
+    if (!H2ConnV.ok || conn_failed(slot))
+    {
+        return EMBED_FALSE;
+    }
+    ConnPoolV.slot = slot;
+    ConnPool.sndbuf(protocore_conn_pool_span());
+    const size_t storage = ConnPoolV.u16;
+    const size_t adds = H2_CONTROL_ROOM + (storage / PROTOCORE_H2_HDR_BLOCK + 1u) * H2_PART_ADDS;
+    const size_t fits = storage > adds ? storage - adds : 0u;
+    *octets = fits < H2ConnV.n ? fits : H2ConnV.n;
+    return EMBED_TRUE;
+}
+
+static embed_bool answer_body(uint8_t slot, const void *octets, size_t len, embed_bool last)
+{
+    H2ConnV.respond_args.stream_id = answer_stream(slot);
+    H2ConnV.respond_args.data = (const uint8_t *)octets;
+    H2ConnV.respond_args.data_len = len;
+    H2ConnV.respond_args.end = last;
+    H2Conn.respond_data(s_conn[slot]);
+    return (embed_bool)(H2ConnV.ok && !conn_failed(slot));
+}
+
+// The stream is still open when its response has no last octet with an end, or when it cannot go on. RFC 9113 sec 7:
+// the code HTTP_1_1_REQUIRED tells the client to send the request again over HTTP/1.1.
+static embed_bool answer_end(uint8_t slot, HttpRespEnd how)
+{
+    const uint32_t stream = answer_stream(slot);
+    if (how == HTTP_RESP_WHOLE)
+    {
+        (void)answer_body(slot, NULL, 0u, EMBED_TRUE);
+    }
+    else
+    {
+        H2ConnV.respond_args.stream_id = stream;
+        H2ConnV.respond_args.error = how == HTTP_RESP_CUT ? H2_INTERNAL_ERROR : H2_HTTP_1_1_REQUIRED;
+        H2Conn.respond_reset(s_conn[slot]);
+    }
+    H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer = 0u;
+    const embed_bool failed = conn_failed(slot);
+    if (failed)
+    {
+        ConnPoolV.slot = slot;
+        ConnPool.close(protocore_conn_pool_span());
+    }
+    // The client can cancel a stream and send its next request while the response of the first one goes out. That
+    // request stays.
+    return (embed_bool)(failed || http_h2_stream[slot] == stream);
+}
+
+const HttpRespSink protocore_h2_resp_sink = {
+    .head = answer_head, .room = answer_room, .body = answer_body, .end = answer_end};
 
 static void close_conn(const uint8_t *work)
 {
@@ -246,18 +325,6 @@ static void close_conn(const uint8_t *work)
     http_resp_sink[slot] = NULL;
 }
 
-// The presentation layer installs this at ALPN; its shape is the seam's, not this module's.
-embed_bool protocore_h2_server_respond(uint8_t slot, int code, const char *content_type, const char *body, size_t len)
-{
-    H2Server.slot = slot;
-    H2Server.resp.code = code;
-    H2Server.resp.content_type = content_type;
-    H2Server.resp.body = body;
-    H2Server.resp.len = len;
-    respond(protocore_h2_server_span());
-    return H2Server.ok;
-}
-
 // Designated. Thus a member's position in the struct does not decide what it binds to.
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -266,7 +333,7 @@ uint8_t *protocore_h2_server_span(void)
     return s_work;
 }
 
-H2ServerNs H2Server = {.open = open_conn, .data = data, .respond = respond, .close = close_conn};
+H2ServerNs H2Server = {.open = open_conn, .data = data, .close = close_conn};
 
 EMBED_END_DECLS
 

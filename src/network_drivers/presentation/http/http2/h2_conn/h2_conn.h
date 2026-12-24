@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -83,14 +83,16 @@ typedef struct
     size_t len;          ///< how many
 } H2ConnRecvArgs;
 
-/** @brief RFC 9113 sec 8.3: what one HEADERS + DATA response carries. */
+/** @brief RFC 9113 sec 8.1: what the steps of one response take. */
 typedef struct
 {
-    uint32_t stream_id;       ///< the stream it answers
-    int status;               ///< the status it carries
-    const char *content_type; ///< its media type, or NULL
-    const char *body;         ///< its body bytes
-    size_t body_len;          ///< how many
+    uint32_t stream_id;  ///< the stream it answers
+    const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
+    size_t head_len;     ///< the length of the head
+    const uint8_t *data; ///< the next octets of its body
+    size_t data_len;     ///< how many
+    embed_bool end;      ///< the response ends with this step
+    uint32_t error;      ///< the code of a reset (RFC 9113 sec 7)
 } H2ConnRespondArgs;
 
 /** @brief RFC 9113 sec 6.8: the error a graceful shutdown reports. */
@@ -110,17 +112,25 @@ typedef struct
  * @var H2ConnVars::recv_args
  *                                the bytes a feed carries
  * @var H2ConnVars::respond_args
- *                                what a serialized response carries
+ *                                what a step of a response carries
  * @var H2ConnVars::goaway_args
  *                                the error a shutdown reports
  * @var H2ConnVars::ok
  *                                a call's true/false outcome
+ * @var H2ConnVars::n
+ *                                the octets of DATA that respond_room found
  * @var H2ConnNs::init
  *                         start the engine and send our initial SETTINGS through cb.write
  * @var H2ConnNs::recv
  *                         feed inbound bytes; drives the machine, invokes callbacks, writes control frames
- * @var H2ConnNs::respond
- *                         serialize HEADERS + DATA on a stream and close it
+ * @var H2ConnNs::respond_head
+ *                         send the fields of the head in a HEADERS frame. A FALSE sent nothing
+ * @var H2ConnNs::respond_room
+ *                         the octets of DATA that the flow control windows permit now. FALSE: the stream has no entry
+ * @var H2ConnNs::respond_data
+ *                         send the octets in DATA frames. More octets than the room send nothing, and give FALSE
+ * @var H2ConnNs::respond_reset
+ *                         end the stream with a RST_STREAM of the code in error, because it has no response
  * @var H2ConnNs::goaway
  *                         send a GOAWAY to begin a graceful shutdown
  *
@@ -131,9 +141,10 @@ typedef struct
 {
     H2ConnInitArgs init_args;       ///< the members ::H2ConnNs::init takes
     H2ConnRecvArgs recv_args;       ///< the members ::H2ConnNs::recv takes
-    H2ConnRespondArgs respond_args; ///< the members ::H2ConnNs::respond takes
+    H2ConnRespondArgs respond_args; ///< the members the steps of a response take
     H2ConnGoawayArgs goaway_args;   ///< the members ::H2ConnNs::goaway takes
     embed_bool ok;                  ///< a call's true/false outcome
+    size_t n;                       ///< the octets of DATA that respond_room found
 } H2ConnVars;
 
 /** @brief The operands and the outcome. */
@@ -144,7 +155,10 @@ typedef struct
 {
     void (*const init)(uint8_t *work);
     void (*const recv)(uint8_t *work);
-    void (*const respond)(uint8_t *work);
+    void (*const respond_head)(uint8_t *work);
+    void (*const respond_room)(uint8_t *work);
+    void (*const respond_data)(uint8_t *work);
+    void (*const respond_reset)(uint8_t *work);
     void (*const goaway)(uint8_t *work);
 } H2ConnNs;
 
@@ -152,7 +166,10 @@ typedef struct
 // is an operand in H2ConnV, or a region of the borrow at a fixed offset.
 void protocore_h2_conn_init(uint8_t *work);
 void protocore_h2_conn_recv(uint8_t *work);
-void protocore_h2_conn_respond(uint8_t *work);
+void protocore_h2_conn_respond_head(uint8_t *work);
+void protocore_h2_conn_respond_room(uint8_t *work);
+void protocore_h2_conn_respond_data(uint8_t *work);
+void protocore_h2_conn_respond_reset(uint8_t *work);
 void protocore_h2_conn_goaway(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -162,7 +179,10 @@ void protocore_h2_conn_goaway(uint8_t *work);
 static const H2ConnNs H2Conn __attribute__((unused)) = {
     .init = protocore_h2_conn_init,
     .recv = protocore_h2_conn_recv,
-    .respond = protocore_h2_conn_respond,
+    .respond_head = protocore_h2_conn_respond_head,
+    .respond_room = protocore_h2_conn_respond_room,
+    .respond_data = protocore_h2_conn_respond_data,
+    .respond_reset = protocore_h2_conn_respond_reset,
     .goaway = protocore_h2_conn_goaway,
 };
 

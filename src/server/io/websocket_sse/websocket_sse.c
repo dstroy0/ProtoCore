@@ -15,6 +15,7 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, http_pool: the request of the upgrade
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the connection of a refusal
 #include "network_drivers/transport/tcp/tcp.h"
+#include "protocore.h" // protocore_resp_open and the other calls of an answer, and the two upgrade functions
 #include "verba_scribo/verba_scribo.h"
 
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -102,11 +103,8 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
  */
 void ws_send_version_required(uint8_t slot_id)
 {
-    ConnPoolV.slot = slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
+    if (protocore_resp_needs_http11(slot_id) || !protocore_resp_open(slot_id))
     {
-        HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
         return;
     }
 
@@ -115,14 +113,7 @@ void ws_send_version_required(uint8_t slot_id)
                                "Content-Length: 0\r\n"
                                "Connection: close\r\n\r\n";
 
-    ConnPoolV.slot = slot_id;
-    ConnPoolV.io.data = resp;
-    ConnPoolV.io.len = (embed_u16)(sizeof(resp) - 1);
-    ConnPool.send(protocore_conn_pool_span());
-    ConnPool.flush(protocore_conn_pool_span());
-    ConnPool.begin_close(protocore_conn_pool_span()); // dwell in CONN_CLOSING until the response drains
-
-    HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
+    protocore_resp_close(slot_id, protocore_resp_head(slot_id, resp, sizeof(resp) - 1u, EMBED_TRUE));
 }
 
 /**
@@ -228,6 +219,12 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
 embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
     (void)work;
+    // An event stream takes its connection until the end. An HTTP/2 or HTTP/3 connection has one request at a time, and
+    // each later request of the client would stay without an answer.
+    if (protocore_resp_needs_http11(slot_id))
+    {
+        return EMBED_TRUE;
+    }
     ConnPoolV.slot = slot_id;
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok)

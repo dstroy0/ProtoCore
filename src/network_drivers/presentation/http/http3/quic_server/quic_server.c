@@ -25,9 +25,9 @@
 
 EMBED_BEGIN_DECLS
 
-// The pool (QuicConn + H3Conn per slot) and the ingest ring are large. Thus on a PSRAM board they can
-// be moved to external RAM (like the HTTP/2 pool). Default is internal DRAM; a build that overflows
-// sets PROTOCORE_QUIC_SERVER_IN_PSRAM=1 on a core built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY.
+// The pool of the engines and the ingest ring are large. Thus a board with PSRAM can put them there, as it can the
+// HTTP/2 pool. The default is the internal DRAM. A build that is too large for it sets
+// PROTOCORE_QUIC_SERVER_IN_PSRAM=1. The core then needs CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY.
 #ifndef PROTOCORE_QUIC_SERVER_IN_PSRAM
 #define PROTOCORE_QUIC_SERVER_IN_PSRAM PROTOCORE_POOLS_IN_PSRAM
 #endif
@@ -67,13 +67,13 @@ typedef struct
 typedef struct
 {
     embed_bool used;
-    uint32_t id;  ///< stable handle for protocore_quic_server_respond()
+    uint32_t id;  ///< stable handle for protocore_quic_server_h3()
     uint8_t *qc;  ///< PROTOCORE_QUIC_CONN_CTX_BORROW secure bytes: the QUIC connection
     uint8_t *qcb; ///< PROTOCORE_QUIC_CONN_BORROW plaintext bytes it owes its streams
     uint8_t *h3;  ///< PROTOCORE_H3_CONN_BORROW plaintext bytes: the HTTP/3 connection
     char peer_ip[PROTOCORE_IP_STR_MAX];
     uint16_t peer_port;
-    uint32_t last_ms; ///< protocore_millis() of the last datagram received (idle-reaping clock)
+    uint32_t last_ms; ///< protocore_millis() of the last datagram: the start of the idle time
 } QuicSlot;
 
 /**
@@ -83,8 +83,9 @@ typedef struct
  * @var QuicServerCtx::ring_tail   consumer (poll) advances
  * @var QuicServerCtx::cfg         the installed certificate, key and randomness source
  * @var QuicServerCtx::on_field    what each field of a request goes to
- * @var QuicServerCtx::on_request  what a completed request is delivered to
- * @var QuicServerCtx::app         the opaque pointer that callback is given back
+ * @var QuicServerCtx::on_request  the function that takes a whole request
+ * @var QuicServerCtx::ready       whether the application takes a request now
+ * @var QuicServerCtx::app         the opaque pointer that each callback gets
  * @var QuicServerCtx::port        the bound UDP port
  * @var QuicServerCtx::running     the server is up
  * @var QuicServerCtx::next_id     set to 1 by begin; never handed out as 0
@@ -96,6 +97,7 @@ typedef struct
     QuicServerConfig cfg;
     QuicServerFieldFn on_field;
     QuicServerRequestFn on_request;
+    QuicServerReadyFn ready;
     void *app;
     uint16_t port;
     embed_bool running;
@@ -159,7 +161,7 @@ uint8_t *protocore_quic_server_span(void)
     return s_span;
 }
 
-// Copy @p src into @p dst, stopping at the NUL or one short of @p cap, and terminate.
+// Copy @p src into @p dst up to its NUL, or up to one octet less than @p cap, and write a NUL.
 static void copy_str(char *dst, size_t cap, const char *src)
 {
     size_t n = 0;
@@ -253,9 +255,8 @@ static QuicSlot *alloc_slot(uint8_t *work)
         if (!QSRV_POOL(work)[i].used)
         {
             QuicSlot *s = &QSRV_POOL(work)[i];
-            // Both engines' borrows are bound to the slot, not to the connection on it: they are
-            // carried across the zero, or every claim would draw a fresh one from an end that is
-            // never given back. Each init wipes the bytes it just re-reached.
+            // The borrows of the two engines belong to the entry, and not to its connection. The persistent end takes
+            // nothing back. Thus the zero keeps the borrows, and each init wipes their bytes.
             uint8_t *qc_ctx = s->qc;
             uint8_t *qc_bytes = s->qcb;
             uint8_t *h3_bytes = s->h3;
@@ -291,6 +292,13 @@ static void protocore_h3_on_field(void *app, uint8_t * /*h3*/, uint64_t stream_i
 }
 
 // The HTTP/3 engine surfaces a completed request here. Forward it to the application by conn id.
+static embed_bool protocore_h3_ready(void *app)
+{
+    (void)app; // the application answers for the whole server, and not for one connection
+    const QuicServerReadyFn ready = QSRV_CTX(protocore_quic_server_span())->ready;
+    return (embed_bool)(ready == NULL || ready());
+}
+
 static void protocore_h3_on_request(void *app, uint8_t * /*h3*/, uint64_t stream_id, const uint8_t *body,
                                     size_t body_len)
 {
@@ -318,8 +326,8 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tc.ed25519_seed, .src = QSRV_CTX(work)->cfg.ed25519_seed,
                .bytes = sizeof tc.ed25519_seed);
     QuicTp.defaults(work, &tc.params);
-    // A real HTTP/3 endpoint must advertise flow-control room, or every request stream (and the
-    // client's control / QPACK streams) is blocked - the RFC 9000 sec 18.2 defaults are all zero.
+    // The defaults of RFC 9000 sec 18.2 are all zero, and a zero stops each stream of the client. Thus the server
+    // advertises room for the request, control and QPACK streams.
     tc.params.initial_max_data = 1048576;
     tc.params.initial_max_sd_bidi_remote = 262144;       // client-initiated request streams
     tc.params.initial_max_sd_uni = 262144;               // client control / QPACK encoder+decoder streams
@@ -373,24 +381,23 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     H3ConnV.bind.qc = s->qc;
     H3ConnV.app_args.on_field = protocore_h3_on_field;
     H3ConnV.app_args.on_request = protocore_h3_on_request;
+    H3ConnV.app_args.ready = protocore_h3_ready;
     H3ConnV.app_args.app = s;
     H3Conn.init(s->h3);
 
     copy_str(s->peer_ip, sizeof s->peer_ip, ip);
     s->peer_port = port;
-    return s; // last_ms is set by the poll that received this datagram
+    return s; // the poll that took this datagram sets last_ms
 }
 
-// HttpRoute a datagram to its connection by Destination Connection ID. Sets *is_initial when it is an
-// unmatched Initial (the caller opens a new connection) and copies the parsed long header out.
+// Find the connection of a datagram by its Destination Connection ID. An Initial that no connection owns sets
+// *is_initial, and its long header goes out. The caller then opens a new connection.
 static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool *is_initial, QuicLongHeader *lh_out)
 {
     *is_initial = EMBED_FALSE;
     if (len < 1)
-    // only the true branch is unreachable - route(work)'s sole call site is
-    // protocore_quic_server_poll, fed by ring_pop(work) from a ring that ring_push(work) (both
-    // ingest paths) already refuses to fill with len==0. Thus len>=1 always holds here
     {
+        // Only the poll calls this, with datagrams of the ring, and the ring takes no empty datagram
         return NULL;
     }
     embed_bool quic_packet_ok = QuicPacket.is_long_header(work, dg[0]);
@@ -434,7 +441,7 @@ static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool 
         {
             continue;
         }
-        // A short header carries no length. Thus the id is read at the one length this server chooses.
+        // A short header has no length for its id. Thus the read uses the one length that this server gives.
         QuicConnV.owns_args.dcid = dg + 1;
         QuicConnV.owns_args.dcid_len = PROTOCORE_QUIC_SCID_LEN;
         QuicConn.owns(s->qc);
@@ -459,7 +466,7 @@ static void flush_and_reap(uint8_t *work, uint32_t now_ms)
         QuicConnV.bind.b = s->qcb;
         QuicConnV.timeout_args.now_ms = now_ms;
         QuicConn.on_timeout(s->qc); // retransmit a lost handshake flight (PTO)
-        // Drained: send is called until it reports nothing left. Thus the call is the condition.
+        // Send until the engine has no datagram left
         for (;;)
         {
             QuicConnV.send_args.out = out;
@@ -471,8 +478,8 @@ static void flush_and_reap(uint8_t *work, uint32_t now_ms)
             }
             server_send(work, s->peer_ip, s->peer_port, out, QuicConnV.n);
         }
-        // Reap a closed connection, or one idle past the timeout (wrap-safe delta) so a client that
-        // never closes cannot leak the fixed pool.
+        // A closed connection gives its entry back, and so does one that is idle past the timeout. Thus a client that
+        // does not close cannot fill the pool. The unsigned difference is right across a wrap of the clock.
         QuicConn.is_closed(s->qc);
         if (QuicConnV.closed || (now_ms - s->last_ms) >= PROTOCORE_QUIC_IDLE_MS)
         {
@@ -509,6 +516,7 @@ static void begin(uint8_t *work)
     QSRV_CTX(work)->cfg = *cfg;
     QSRV_CTX(work)->on_field = QuicServer.begin_args.on_field;
     QSRV_CTX(work)->on_request = QuicServer.begin_args.on_request;
+    QSRV_CTX(work)->ready = QuicServer.begin_args.ready;
     QSRV_CTX(work)->app = QuicServer.begin_args.app;
     QSRV_CTX(work)->port = QuicServer.begin_args.port ? QuicServer.begin_args.port : PROTOCORE_HTTP3_PORT;
     for (uint8_t i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
@@ -549,31 +557,20 @@ static void poll(uint8_t *work)
         {
             continue;
         }
-        s->last_ms = now_ms; // liveness for idle reaping
+        s->last_ms = now_ms; // the idle time starts again
         QuicConnV.bind.b = s->qcb;
         QuicConnV.recv_args.datagram = ig.data;
         QuicConnV.recv_args.len = ig.len;
         QuicConn.recv(s->qc);
     }
-    flush_and_reap(work, now_ms);
-}
-
-static void respond(uint8_t *work)
-{
-    QuicSlot *s = slot_by_id(work, QuicServer.stream.conn_id);
-    if (!s)
+    for (uint8_t i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
     {
-        QuicServer.ok = EMBED_FALSE;
-        return;
+        if (QSRV_POOL(work)[i].used)
+        {
+            H3Conn.resume(QSRV_POOL(work)[i].h3); // a request can have its turn now
+        }
     }
-    H3ConnV.bind.qc = s->qc;
-    H3ConnV.respond_args.stream_id = QuicServer.stream.stream_id;
-    H3ConnV.respond_args.status = QuicServer.resp.status;
-    H3ConnV.respond_args.content_type = QuicServer.resp.content_type;
-    H3ConnV.respond_args.body = QuicServer.resp.body;
-    H3ConnV.respond_args.body_len = QuicServer.resp.body_len;
-    H3Conn.respond(s->h3);
-    QuicServer.ok = H3ConnV.ok;
+    flush_and_reap(work, now_ms);
 }
 
 static void active_conns(uint8_t *work)
@@ -592,7 +589,7 @@ static void active_conns(uint8_t *work)
 static void stop(uint8_t *work)
 {
     UdpListenerV.port = QSRV_CTX(work)->port;
-    UdpListener.close(protocore_udp_listener_span()); // drop the bind first: nothing more reaches the ring
+    UdpListener.close(protocore_udp_listener_span()); // the bind goes first, and no datagram then comes into the ring
     QSRV_CTX(work)->running = EMBED_FALSE;
     for (uint8_t i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
     {
@@ -604,23 +601,19 @@ static void stop(uint8_t *work)
                .value = 0);
 }
 
-// The HTTP/3 bridge installs this; its shape is the seam's, not this module's.
-embed_bool protocore_quic_server_respond(uint32_t conn_id, uint64_t stream_id, int status, const char *content_type,
-                                         const uint8_t *body, size_t body_len)
+uint8_t *protocore_quic_server_h3(uint32_t conn_id)
 {
-    QuicServer.stream.conn_id = conn_id;
-    QuicServer.stream.stream_id = stream_id;
-    QuicServer.resp.status = status;
-    QuicServer.resp.content_type = content_type;
-    QuicServer.resp.body = body;
-    QuicServer.resp.body_len = body_len;
-    respond(protocore_quic_server_span());
-    return QuicServer.ok;
+    QuicSlot *const s = slot_by_id(protocore_quic_server_span(), conn_id);
+    if (!s)
+    {
+        return NULL;
+    }
+    H3ConnV.bind.qc = s->qc;
+    return s->h3;
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
-QuicServerNs QuicServer = {
-    .begin = begin, .poll = poll, .respond = respond, .active_conns = active_conns, .stop = stop};
+QuicServerNs QuicServer = {.begin = begin, .poll = poll, .active_conns = active_conns, .stop = stop};
 
 EMBED_END_DECLS
 

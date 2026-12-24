@@ -195,6 +195,20 @@ static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
     return ConnPoolV.ok;
 }
 
+// The octets that one record adds to its plaintext: the header, the content type and the tag (RFC 8446 sec 5.2).
+#define TLS_RECORD_ADDS (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1u + PROTOCORE_TLS_TAG_LEN)
+/** @brief The plaintext of the largest record that the flight buffer holds. */
+#define TLS_RECORD_TEXT (PROTOCORE_TLS_SEAM_OUT_CAP - TLS_RECORD_ADDS)
+static_assert(TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
+              "PROTOCORE_TLS_SEAM_OUT_CAP is larger than the largest record of RFC 8446 sec 5.1");
+
+// The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter.
+static size_t tls_room(size_t wire)
+{
+    const size_t last = wire % PROTOCORE_TLS_SEAM_OUT_CAP;
+    return wire / PROTOCORE_TLS_SEAM_OUT_CAP * TLS_RECORD_TEXT + (last > TLS_RECORD_ADDS ? last - TLS_RECORD_ADDS : 0u);
+}
+
 // ---------------------------------------------------------------------------
 // The indexed surface
 // ---------------------------------------------------------------------------
@@ -202,6 +216,7 @@ static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
 // The calls that the transport makes on a connection with tls set. protocore_tls_global_init puts them in.
 static const TcpSecureLayer s_tcp_secure_layer = {
     .write = protocore_tls_write,
+    .room = tls_room,
     .conn_end = protocore_tls_conn_end,
     .conn_free = protocore_tls_conn_free,
 };
@@ -510,25 +525,40 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
 int protocore_tls_write(uint8_t slot, const void *data, size_t len)
 {
     uint8_t *work = protocore_tls_span();
-    if (slot >= MAX_CONNS || data == NULL)
+    // The length of a send of the transport has 16 bits. Thus the int holds it.
+    if (slot >= MAX_CONNS || data == NULL || len > UINT16_MAX)
     {
         return -1;
     }
-    TlsConnectionV.conn = &TLS_CTX(work)->conn[slot];
-    TlsConnectionV.io.data = (const uint8_t *)data;
-    TlsConnectionV.io.len = len;
-    TlsConnectionV.out_args.out = TLS_CTX(work)->out;
-    TlsConnectionV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
-    TlsConnection.seal_app(protocore_tls_span());
-    if (TlsConnectionV.n == 0)
-    {
-        return -1; // the fragment did not fit one record
-    }
-    if (!emit(work, slot, TlsConnectionV.n))
+    struct TlsStorage *const storage = TLS_CTX(work);
+    TlsConn *const connection = &storage->conn[slot];
+    // Each record takes the next number of its key (RFC 8446 sec 5.3). A sealed record that does not go out puts the
+    // two ends out of step. Thus the test of the room comes before the first seal.
+    if (!connection->ap_keys_ready || storage->pcb[slot] == NULL ||
+        len > tls_room(protocore_net_sndbuf(storage->pcb[slot])))
     {
         return -1;
     }
-    return (int)len;
+    const uint8_t *const text = (const uint8_t *)data;
+    size_t done = 0u;
+    while (done < len)
+    {
+        const size_t left = len - done;
+        const size_t part = left < TLS_RECORD_TEXT ? left : TLS_RECORD_TEXT;
+        TlsConnectionV.conn = connection;
+        TlsConnectionV.io.data = text + done;
+        TlsConnectionV.io.len = part;
+        TlsConnectionV.out_args.out = storage->out;
+        TlsConnectionV.out_args.out_cap = sizeof(storage->out);
+        TlsConnection.seal_app(work);
+        if (!emit(work, slot, TlsConnectionV.n))
+        {
+            connection->state = TLS_CONN_FAILED; // the record has a number, and the peer never gets it
+            return -1;
+        }
+        done += part;
+    }
+    return (int)len; // explicit cast: 16 bits bound the length
 }
 
 // The last record of a connection. RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its

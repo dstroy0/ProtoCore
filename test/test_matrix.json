@@ -2674,14 +2674,35 @@
     },
     "native_h2conn": {
       "desc": "HTTP/2 connection engine (network_drivers/presentation/http/http2/h2_conn, RFC 9113). The suite covers initial SETTINGS on init, preface + client SETTINGS -> SETTINGS ACK, decoding a real\nHPACK-encoded request into the header callbacks, PING -> PING ACK, split-across-reads frame\nreassembly, and h2_conn_respond serializing a HEADERS + DATA response decoded back.",
-      "flags": ["-DPROTOCORE_ENABLE_HTTP2=1"],
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP2=1",
+        "-DPROTOCORE_H2_MAX_STREAMS=8"
+      ],
       "src": [
         "+<network_drivers/presentation/http/http2/h2_frame/h2_frame.c>",
         "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
         "+<shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/http/http2/h2_conn/test_h2_conn"
+      ]
+    },
+    
+    "native_http_head": {
+      "desc": "The fields of an HTTP/1.1 response head, as HTTP/2 and HTTP/3 send them (RFC 9113 sec 8.2, RFC 9114 sec 4.2).",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP2=1"
+      ],
+      "src": [
+        "-<*>",
+        "+<network_drivers/presentation/http/http_head/http_head.c>",
         "+<ports/portable/portable_platform.c>"
       ],
-      "tests": ["unit/src/network_drivers/presentation/http/http2/h2_conn/test_h2_conn"]
+      "tests": [
+        "unit/src/network_drivers/presentation/http/http_head/test_http_head"
+      ]
     },
     "native_h2_frame_rfc": {
       "desc": "HTTP/2 binary framing (network_drivers/presentation/http/http2/h2_frame, RFC 9113). The suite covers the 24-octet client connection preface printed in hex by sec 3.4, the sec 4.1 nine-octet frame header field layout and its reserved bit, the 24-bit Length bound, the sec 6.5.2 SETTINGS initial values and the three ranges that section states in words (ENABLE_PUSH, INITIAL_WINDOW_SIZE, MAX_FRAME_SIZE), the SETTINGS payload round trip, and the exact octets of the SETTINGS-ACK / WINDOW_UPDATE / RST_STREAM / GOAWAY / PING-ACK / HEADERS / DATA builders against the sec 6 figures, plus the sec 6 type codes and sec 7 error codes.",
@@ -2701,7 +2722,9 @@
         "-DPROTOCORE_ENABLE_TLS=1",
         "-DPROTOCORE_ENABLE_JWT=1",
         "-DPROTOCORE_ENABLE_WEBDAV=1",
-        "-DPROTOCORE_ENABLE_FILE_SERVING=1"
+        "-DPROTOCORE_ENABLE_FILE_SERVING=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -2714,7 +2737,22 @@
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>",
+        "+<src/network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<src/network_drivers/transport/tcp/server/server.c>",
+        "+<src/network_drivers/transport/tcp/lower/lower.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<src/server/clock/clock.c>",
+        "+<src/ports/idemip/idemip_net.c>",
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<src/crypto/rng/rng.c>",
+        "+<src/crypto/hash/sha256/sha256.c>",
+        "+<src/crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/crypto/cipher/chacha20/chacha20.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server"
@@ -2752,7 +2790,8 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn"
@@ -2792,7 +2831,8 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
       "tests": [
         "env/http/test_h3_e2e"
@@ -2840,7 +2880,7 @@
       ]
     },
     "native_h3_server": {
-      "desc": "HTTP/3 dispatch bridge end-to-end through PC (the full Layer-7 app built with\nPROTOCORE_ENABLE_HTTP3=1). The suite covers a QUIC client completes the handshake and sends an HTTP/3 GET, quic_server\nroutes it to the reserved dispatch slot, match_and_execute runs the registered route, and the\nhandler's send() is routed back onto the request stream via protocore_quic_server_respond. Verifies the whole\nwire: a real route handler answers an HTTP/3 request. Reuses the native_stack_http full-app base.",
+      "desc": "The HTTP/3 server with the route table. A QUIC client completes its handshake and sends requests. The handler of each route answers through the response sink of the request stream.",
       "base": "env:native_stack_http",
       "flags": [
         "-DPROTOCORE_ENABLE_HTTP3=1",
@@ -2889,11 +2929,60 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"
       ]
+    },
+    
+    "native_response_sink": {
+      "desc": "The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. The suite covers a body past the room, a stream that ends, a part that fails, chunked and template bodies, and a body with no memory.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP3=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "${env:native_stack_http.build_src_filter}",
+        "+<network_drivers/transport/udp/udp.c>",
+        "+<network_drivers/transport/udp/server/server.c>",
+        "+<network_drivers/transport/udp/client/client.c>",
+        "+<network_drivers/presentation/http/http3/quic_server/quic_server.c>",
+        "+<network_drivers/presentation/http/http3/h3_server/h3_server.c>",
+        "+<network_drivers/presentation/http/http3/quic_conn/quic_conn.c>",
+        "+<network_drivers/presentation/http/http3/quic_tls/quic_tls.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
+        "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
+        "+<crypto/kdf/hkdf/hkdf.c>",
+        "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
+        "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
+        "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
+        "+<network_drivers/presentation/http/http3/h3_conn/h3_conn.c>",
+        "+<network_drivers/presentation/http/http3/h3_frame/h3_frame.c>",
+        "+<network_drivers/presentation/http/http3/qpack/qpack.c>",
+        "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
+        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
+        "+<crypto/hash/sha512/sha512.c>",
+        "+<crypto/asymmetric/curve25519/curve25519.c>",
+        "+<crypto/asymmetric/ed25519/ed25519.c>",
+        "+<crypto/mac/ghash/ghash.c>",
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<crypto/hash/sha384/sha384.c>",
+        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
+        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
+      ],
+      "tests": [
+        "unit/src/server/io/response/test_response"
+      ],
+      "base": "env:native_stack_http"
     },
     "native_h3_frame_rfc": {
       "desc": "HTTP/3 framing (network_drivers/presentation/http/http3/h3_frame, RFC 9114 sec 7). The suite covers the type+length varint header driven through all four sample varint sequences RFC 9000 Appendix A.1 publishes, the long-form spelling that decodes but is never emitted, the sec 11.2.1 frame type registry and its reserved HTTP/2 codes, the sec 7.2.4.1 and RFC 9204 sec 5 settings defaults, the sec 11.2.2 reserved settings identifiers, a SETTINGS round trip with a greased identifier, the DATA / HEADERS / GOAWAY builders, and the truncation and short-destination refusals.",
@@ -4485,6 +4574,23 @@
         "unit/src/services/opcua/test_opcua_server"
       ]
     },
+    
+    "native_opcua_server_no_clock": {
+      "desc": "The OPC UA server in a build with no time source and no NTP. Each answer has the value for no time (OPC UA Part 6 sec 5.2.2.5).",
+      "base": "env:native_stack_http",
+      "flags": [
+        "-DPROTOCORE_ENABLE_OPCUA=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_OPCUA_CLIENT=1"
+      ],
+      "src": [
+        "+<services/opcua/opcua.c>",
+        "+<services/opcua/opcua_client/opcua_client.c>"
+      ],
+      "tests": [
+        "unit/src/services/opcua/test_opcua_server"
+      ]
+    },
     "native_opcua_client": {
       "flags": [
         "-DPROTOCORE_ENABLE_OPCUA=1",
@@ -5338,7 +5444,8 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server"

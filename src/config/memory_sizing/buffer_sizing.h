@@ -2602,9 +2602,15 @@
 #define PROTOCORE_H2_MAX_FRAME 16384
 #endif
 
-/** @brief Max concurrent HTTP/2 streams per connection (advertised as MAX_CONCURRENT_STREAMS). */
+/**
+ * @brief Streams that a client can have open on one HTTP/2 connection (advertised as MAX_CONCURRENT_STREAMS).
+ *
+ * The server has one request for each connection. Thus the server module requires 1. A client then sends its next
+ * request after the answer. A stream that comes too early gets REFUSED_STREAM, and the client can try it again (RFC
+ * 9113 sec 8.7). A program that uses the engine alone can set more.
+ */
 #ifndef PROTOCORE_H2_MAX_STREAMS
-#define PROTOCORE_H2_MAX_STREAMS 8
+#define PROTOCORE_H2_MAX_STREAMS 1
 #endif
 
 /**
@@ -2702,8 +2708,7 @@
  * @brief Maximum concurrent request streams per HTTP/3 connection.
  *
  * Bounds the per-connection QUIC stream table (client-initiated bidirectional request streams plus the handful of
- * unidirectional control / QPACK streams). Each entry is small, and 8 matches the HTTP/2 default
- * (PROTOCORE_H2_MAX_STREAMS).
+ * unidirectional control / QPACK streams). Each entry is small.
  */
 #ifndef PROTOCORE_H3_MAX_STREAMS
 #define PROTOCORE_H3_MAX_STREAMS 8
@@ -2738,9 +2743,9 @@
 #ifndef PROTOCORE_H3_QPACK_SCRATCH
 #define PROTOCORE_H3_QPACK_SCRATCH ((size_t)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u)
 #endif
-/** @brief Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. */
+/** @brief Bytes of the QPACK field section of a response. It holds the fields of the largest response head. */
 #ifndef PROTOCORE_H3_QPACK_BLOCK
-#define PROTOCORE_H3_QPACK_BLOCK 256
+#define PROTOCORE_H3_QPACK_BLOCK RESP_HDR_BUF_SIZE
 #endif
 // What the QUIC transport under HTTP/3 holds per connection: the bytes owed to each stream, and the
 // in-order CRYPTO window per packet-number space. Both are powers of two. Thus a stream and a space

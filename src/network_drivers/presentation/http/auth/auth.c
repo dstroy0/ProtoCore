@@ -323,12 +323,8 @@ void protocore_auth_challenge(uint8_t *work)
         HttpConn.reset(protocore_http_conn_span());
         return;
     }
-    ConnPoolV.slot = slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
+    if (!protocore_resp_open(slot_id))
     {
-        HttpConnV.slot = slot_id;
-        HttpConn.reset(protocore_http_conn_span());
         return;
     }
 
@@ -410,29 +406,17 @@ void protocore_auth_challenge(uint8_t *work)
         return;
     }
 
-    // The flush rides the final write. Thus the challenge leaves in one marshal, with or without a body after the
-    // header.
+    // The last send also flushes. Thus the challenge leaves with or without a body after the header.
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
-    if (!HttpV.ok)
+    const embed_bool head_only = HttpV.ok;
+    embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, head_only);
+    if (sent && !head_only)
     {
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = header;
-        ConnPoolV.io.len = (embed_u16)hlen;
-        ConnPool.send(protocore_conn_pool_span());
-        ConnPoolV.io.data = body;
-        ConnPoolV.io.len = (embed_u16)(sizeof(body) - 1);
-        ConnPool.send_flush(protocore_conn_pool_span());
-    }
-    else
-    {
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = header;
-        ConnPoolV.io.len = (embed_u16)hlen;
-        ConnPool.send_flush(protocore_conn_pool_span());
+        sent = protocore_resp_body(slot_id, body, sizeof(body) - 1u, EMBED_TRUE);
     }
 
-    protocore_resp_end(slot_id, 401, (int)(sizeof(body) - 1), keep, /*pre_flushed=*/EMBED_TRUE);
+    protocore_resp_end(slot_id, 401, (int)(sizeof(body) - 1), (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
 }
 
 static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)

@@ -264,19 +264,20 @@ static_assert(PROTOCORE_QUIC_MAX_STREAMS <= 32u, "QuicPnContent.streams has one 
 // that the code cannot derive is here.
 typedef struct
 {
-    uint64_t id;              ///< stream id (UINT64_MAX = free entry)
-    uint64_t rx_off;          ///< next in-order byte offset expected; the final size after rx_fin
-    uint64_t tx_limit;        ///< the bytes that the peer lets us send on this stream (MAX_STREAM_DATA)
-    uint64_t reset_error;     ///< the error code of our RESET_STREAM
-    uint64_t stop_error;      ///< the error code of our STOP_SENDING
-    uint8_t *tx;              ///< PROTOCORE_QUIC_STREAM_TX bytes of the connection's plaintext span
-    size_t tx_have;           ///< bytes buffered to send
-    size_t tx_sent;           ///< bytes of tx on the wire in this pass; a loss starts the pass again
-    size_t tx_high;           ///< the most bytes of tx that went out; the peer counts these against its limits
-    embed_bool rx_fin;        ///< the peer ended its side, with a FIN or a RESET_STREAM
-    embed_bool tx_fin;        ///< a FIN goes out after the buffered tx bytes
-    embed_bool tx_fin_sent;   ///< the FIN went out in this pass
-    embed_bool tx_reset;      ///< our side ends with a RESET_STREAM, and no data goes out after it
+    uint64_t id;            ///< stream id (UINT64_MAX = free entry)
+    uint64_t rx_off;        ///< next in-order byte offset expected; the final size after rx_fin
+    uint64_t tx_limit;      ///< the bytes that the peer lets us send on this stream (MAX_STREAM_DATA)
+    uint64_t reset_error;   ///< the error code of our RESET_STREAM
+    uint64_t stop_error;    ///< the error code of our STOP_SENDING
+    uint8_t *tx;            ///< PROTOCORE_QUIC_STREAM_TX bytes of the connection's plaintext span
+    uint64_t tx_base;       ///< the stream offset of the first byte in tx; the peer has each byte before it
+    uint64_t tx_high;       ///< the offset after the last byte that went out; the peer counts these against its limits
+    size_t tx_have;         ///< bytes buffered to send
+    size_t tx_sent;         ///< bytes of tx on the wire in this pass; a loss starts the pass again
+    embed_bool rx_fin;      ///< the peer ended its side, with a FIN or a RESET_STREAM
+    embed_bool tx_fin;      ///< a FIN goes out after the buffered tx bytes
+    embed_bool tx_fin_sent; ///< the FIN went out in this pass
+    embed_bool tx_reset;    ///< our side ends with a RESET_STREAM, and no data goes out after it
     embed_bool tx_reset_sent; ///< the RESET_STREAM went out
     embed_bool stop;          ///< we ask the peer to end its side
     embed_bool stop_sent;     ///< the STOP_SENDING went out
@@ -609,8 +610,8 @@ static QuicStream *named_stream(QuicConnCtx *qc, uint64_t id, uint64_t frame_typ
     return window_ended(w, number) ? NULL : stream_get(qc, id, EMBED_TRUE);
 }
 
-// Send the content of a lost packet again (sec 13.3). A stream goes out from its first byte. The peer drops what it
-// has, and the packets that are still in flight then have no use.
+// Send the content of a lost packet again (sec 13.3). A stream goes out from the first byte in its buffer. The peer
+// drops what it has, and the packets that are still in flight then have no use.
 static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
 {
     if ((lost.control & CTL_CRYPTO) != 0u)
@@ -858,7 +859,7 @@ static void handle_reset(QuicConnCtx *qc, const QuicStreamCtlFrame *f)
     }
     st->rx_off = f->size;
     st->rx_fin = EMBED_TRUE;
-    if ((st->id & 3u) == STREAM_CLIENT_BIDI && st->tx_have == 0u && !st->tx_fin)
+    if ((st->id & 3u) == STREAM_CLIENT_BIDI && st->tx_base + st->tx_have == 0u && !st->tx_fin)
     {
         reset_stream(qc, st, f->value);
     }
@@ -1280,9 +1281,10 @@ static size_t build_control_frame(const uint8_t *work, const QuicConnCtx *qc, ui
 // that went out before does not count against the limit of the connection again.
 static size_t sendable(const QuicConnCtx *qc, const QuicStream *st, size_t room)
 {
+    const uint64_t next = st->tx_base + st->tx_sent;
     const uint64_t remain = st->tx_have - st->tx_sent;
-    const uint64_t on_stream = st->tx_limit > st->tx_sent ? st->tx_limit - st->tx_sent : 0u;
-    const uint64_t on_conn = (st->tx_high - st->tx_sent) + (qc->tx_limit - qc->tx_total);
+    const uint64_t on_stream = st->tx_limit > next ? st->tx_limit - next : 0u;
+    const uint64_t on_conn = (st->tx_high - next) + (qc->tx_limit - qc->tx_total);
     uint64_t take = remain < room ? remain : room;
     take = on_stream < take ? on_stream : take;
     take = on_conn < take ? on_conn : take;
@@ -1313,18 +1315,20 @@ static size_t build_stream_frames(const uint8_t *work, QuicConnCtx *qc, size_t i
         // The frame header has 24 bytes at most: the type, and three varints of the id, the offset and the length.
         const size_t take = sendable(qc, st, cap - p > 24u ? cap - p - 24u : 0u);
         const embed_bool fin = (embed_bool)(st->tx_fin && !st->tx_fin_sent && st->tx_sent + take == st->tx_have);
-        const size_t n = take > 0u || fin ? QuicFrame.build_stream(work, buf + p, cap - p, st->id, st->tx_sent,
-                                                                   st->tx + st->tx_sent, take, fin)
-                                          : 0u;
+        const size_t n = take > 0u || fin
+                             ? QuicFrame.build_stream(work, buf + p, cap - p, st->id, st->tx_base + st->tx_sent,
+                                                      st->tx + st->tx_sent, take, fin)
+                             : 0u;
         if (n > 0u)
         {
             p += n;
             st->tx_sent += take;
             st->tx_fin_sent = fin; // nothing goes out behind a FIN
-            if (st->tx_sent > st->tx_high)
+            const uint64_t out = st->tx_base + st->tx_sent;
+            if (out > st->tx_high)
             {
-                qc->tx_total += st->tx_sent - st->tx_high;
-                st->tx_high = st->tx_sent;
+                qc->tx_total += out - st->tx_high;
+                st->tx_high = out;
             }
         }
     }
@@ -1663,6 +1667,24 @@ static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
     qc->pto_deadline_ms = now_ms + pto_period(qc->pto_count);
 }
 
+// The bytes that the buffer of the stream takes now. With no packet of the stream in flight, the peer has each byte
+// that went out: a loss sets tx_sent back to zero. Thus those bytes leave the buffer.
+static size_t stream_room(const QuicConnCtx *qc, QuicStream *st)
+{
+    const uint32_t bit = 1u << (st - qc->streams);
+    if (st->tx_sent > 0u && (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & bit) == 0u)
+    {
+        st->tx_base += st->tx_sent;
+        st->tx_have -= st->tx_sent;
+        if (st->tx_have > 0u)
+        {
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = st->tx, .src = st->tx + st->tx_sent, .bytes = st->tx_have);
+        }
+        st->tx_sent = 0u;
+    }
+    return PROTOCORE_QUIC_STREAM_TX - st->tx_have;
+}
+
 static size_t quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin)
 {
     if ((stream_id & 3u) == STREAM_CLIENT_BIDI && window_ended(&qc->bidi, stream_id >> 2))
@@ -1674,9 +1696,12 @@ static size_t quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const ui
     {
         return 0;
     }
-    size_t room = PROTOCORE_QUIC_STREAM_TX - st->tx_have;
+    size_t room = stream_room(qc, st);
     size_t take = len < room ? len : room;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = st->tx + st->tx_have, .src = data, .bytes = take);
+    if (take > 0u) // a FIN alone has no data
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = st->tx + st->tx_have, .src = data, .bytes = take);
+    }
     st->tx_have += take;
     if (fin && take == len)
     {
@@ -1799,6 +1824,33 @@ void protocore_quic_conn_stream_send(uint8_t *work)
     }
     QuicConnV.n = quic_conn_stream_put(qc, QuicConnV.stream_send_args.stream_id, QuicConnV.stream_send_args.data,
                                        QuicConnV.stream_send_args.len, QuicConnV.stream_send_args.fin);
+    QuicConnV.ok = EMBED_TRUE;
+}
+
+void protocore_quic_conn_stream_room(uint8_t *work)
+{
+    QuicConnCtx *qc = qc_bound(work);
+    QuicConnV.ok = EMBED_FALSE;
+    QuicConnV.n = 0;
+    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_send_args.stream_id, EMBED_FALSE) : NULL;
+    if (!st || st->tx_fin || st->tx_reset || quic_conn_gone(qc))
+    {
+        return;
+    }
+    QuicConnV.n = stream_room(qc, st);
+    QuicConnV.ok = EMBED_TRUE;
+}
+
+void protocore_quic_conn_stream_reset(uint8_t *work)
+{
+    QuicConnCtx *qc = qc_bound(work);
+    QuicConnV.ok = EMBED_FALSE;
+    QuicStream *const st = qc ? stream_get(qc, QuicConnV.stream_stop_args.stream_id, EMBED_FALSE) : NULL;
+    if (!st || st->tx_fin)
+    {
+        return;
+    }
+    reset_stream(qc, st, QuicConnV.stream_stop_args.error_code);
     QuicConnV.ok = EMBED_TRUE;
 }
 

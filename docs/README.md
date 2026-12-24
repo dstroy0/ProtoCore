@@ -620,6 +620,10 @@ src/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── http_fields.c
 │   │   │   │   └── http_fields.h
+│   │   │   ├── http_head/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── http_head.c
+│   │   │   │   └── http_head.h
 │   │   │   ├── http_parser/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── http_parser.c
@@ -878,6 +882,7 @@ src/
 │   │   │   │   ├── ip4_forward_options.c
 │   │   │   │   ├── ip4_frag.c
 │   │   │   │   ├── ip4_ident.c
+│   │   │   │   ├── ip4_path.c
 │   │   │   │   ├── ip4_reass.c
 │   │   │   │   ├── ip4_route.c
 │   │   │   │   ├── ip4_source_route.c
@@ -886,6 +891,7 @@ src/
 │   │   │   │   ├── ip6_frag.c
 │   │   │   │   ├── ip6_ident.c
 │   │   │   │   ├── ip6_options.c
+│   │   │   │   ├── ip6_path.c
 │   │   │   │   ├── ip6_reass.c
 │   │   │   │   ├── ip6_select.c
 │   │   │   │   ├── ipv4.c
@@ -2159,6 +2165,7 @@ src/
 │   │   ├── ip4_forward_options.h
 │   │   ├── ip4_frag.h
 │   │   ├── ip4_ident.h
+│   │   ├── ip4_path.h
 │   │   ├── ip4_reass.h
 │   │   ├── ip4_route.h
 │   │   ├── ip4_source_route.h
@@ -2167,8 +2174,10 @@ src/
 │   │   ├── ip6_frag.h
 │   │   ├── ip6_ident.h
 │   │   ├── ip6_options.h
+│   │   ├── ip6_path.h
 │   │   ├── ip6_reass.h
 │   │   ├── ip6_select.h
+│   │   ├── ip_path_defines.h
 │   │   ├── ipv4.h
 │   │   ├── ipv4_defines.h
 │   │   ├── ipv6.h
@@ -2979,11 +2988,10 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_H2_HDR_BLOCK` | `4096` | Header-block reassembly buffer for HTTP/2 requests that span HEADERS + CONTINUATION frames (a single END_HEADERS frame decodes in place and needs no copy). |
 | `PROTOCORE_H2_MAX_CONTINUATION` | `8` | CONTINUATION frames one header block may span (RFC 9113 sec 6.10). |
 | `PROTOCORE_H2_MAX_FRAME` | `16384` | Largest HTTP/2 frame that the server accepts, in bytes (advertised as SETTINGS_MAX_FRAME_SIZE). |
-| `PROTOCORE_H2_MAX_STREAMS` | `8` | Max concurrent HTTP/2 streams per connection (advertised as MAX_CONCURRENT_STREAMS). |
+| `PROTOCORE_H2_MAX_STREAMS` | `1` | Streams that a client can have open on one HTTP/2 connection (advertised as MAX_CONCURRENT_STREAMS). |
 | `PROTOCORE_H2_POOL_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the HTTP/2 connection-engine pool in external PSRAM (ESP32). |
 | `PROTOCORE_H3_CRYPTO_BUF` | `2048` | Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001). |
 | `PROTOCORE_H3_MAX_STREAMS` | `8` | Maximum concurrent request streams per HTTP/3 connection. |
-| `PROTOCORE_H3_QPACK_BLOCK` | `256` | Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. |
 | `PROTOCORE_HMMD_BAUD` | `115200` | HMMD UART baud rate (the module's factory default is 115200). |
 | `PROTOCORE_HMMD_UART` | `2` | UART unit of the HMMD wires. |
 | `PROTOCORE_HOTSWAP_FAIL_THRESHOLD` | `3` | Consecutive I/O failures that declare a removable volume gone. |

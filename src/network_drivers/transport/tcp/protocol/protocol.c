@@ -357,11 +357,11 @@ void protocore_conn_pool_sndbuf(const uint8_t *work)
     }
     embed_u16 avail = protocore_net_sndbuf(pcb);
 #if PROTOCORE_ENABLE_TLS
-    // A TLS record adds header and tag overhead. Report a conservative plaintext budget. Thus a caller that fills it
-    // does not overrun the frame of the cipher.
+    // Each record adds octets to its text. Thus the security layer gives the count that one send can have.
     if (conn_pool[ConnPoolV.slot].tls)
     {
-        avail = (avail > 64) ? (embed_u16)(avail - 64) : 0;
+        // Explicit cast: the count is never above avail
+        avail = protocore_tcp_secure_layer != NULL ? (embed_u16)protocore_tcp_secure_layer->room(avail) : 0u;
     }
 #endif
     ConnPoolV.u16 = avail;

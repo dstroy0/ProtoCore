@@ -286,6 +286,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
         QuicServer.begin_args.cfg = &h3cfg;
         QuicServer.begin_args.on_field = protocore_h3_server_field;
         QuicServer.begin_args.on_request = protocore_h3_server_request;
+        QuicServer.begin_args.ready = protocore_h3_server_ready;
         QuicServer.begin_args.app = NULL;
         QuicServer.begin(protocore_quic_server_span());
     }
@@ -643,6 +644,7 @@ void service_once(int worker_id)
     if (worker_id == 0)
     {
         QuicServer.now_ms = Clock.ms;
+        H3Server.poll(NULL);
         QuicServer.poll(protocore_quic_server_span());
     }
 #endif

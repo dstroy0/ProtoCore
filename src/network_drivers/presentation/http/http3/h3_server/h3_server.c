@@ -12,7 +12,8 @@
 
 #if PROTOCORE_ENABLE_HTTP3
 
-#include "network_drivers/presentation/http/http.h" // Http.match_and_execute, Http.answer_refusal
+#include "network_drivers/presentation/http/http.h"                    // Http.match_and_execute, Http.answer_refusal
+#include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h" // the error codes of RFC 9114 sec 8.1
 #include "network_drivers/presentation/http/http3/h3_server/h3_server.h"
 #include "network_drivers/presentation/http/http_fields/http_fields.h" // the fields of a request, shared with HTTP/2
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
@@ -45,13 +46,61 @@ static void rng(const uint8_t *work)
     }
 }
 
-// The response sink of the HTTP/3 dispatch entry. It puts a response onto the QUIC stream of the request. The entry has
-// the ids of the connection and the stream. Thus send_text() and send_empty() need no code of their own for HTTP/3.
-static embed_bool protocore_h3_resp_sink(uint8_t slot, int code, const char *content_type, const char *body, size_t len)
+// --- the response sink of the dispatch entry ------------------------------------------------
+//
+// It puts a response onto the QUIC stream of the request. The entry has the ids of the connection and the stream. Thus
+// no writer of a response needs code of its own for HTTP/3.
+
+static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_bool last)
 {
-    return protocore_quic_server_respond(http_h3_conn_id[slot], http_h3_stream[slot], code, content_type,
-                                         (const uint8_t *)body, len);
+    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    H3ConnV.respond_args.stream_id = http_h3_stream[slot];
+    H3ConnV.respond_args.head = text;
+    H3ConnV.respond_args.head_len = len;
+    H3ConnV.respond_args.end = last;
+    H3Conn.respond_head(h3);
+    return H3ConnV.ok;
 }
+
+static embed_bool answer_room(uint8_t slot, size_t *octets)
+{
+    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    H3ConnV.respond_args.stream_id = http_h3_stream[slot];
+    H3Conn.respond_room(h3);
+    *octets = H3ConnV.n;
+    return H3ConnV.ok;
+}
+
+static embed_bool answer_body(uint8_t slot, const void *octets, size_t len, embed_bool last)
+{
+    uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+    H3ConnV.respond_args.stream_id = http_h3_stream[slot];
+    H3ConnV.respond_args.data = (const uint8_t *)octets;
+    H3ConnV.respond_args.data_len = len;
+    H3ConnV.respond_args.end = last;
+    H3Conn.respond_data(h3);
+    return H3ConnV.ok;
+}
+
+// RFC 9114 sec 8.1: the code H3_VERSION_FALLBACK tells the client to send the request again over HTTP/1.1.
+static embed_bool answer_end(uint8_t slot, HttpRespEnd how)
+{
+    if (how == HTTP_RESP_WHOLE)
+    {
+        (void)answer_body(slot, NULL, 0u, EMBED_TRUE); // no effect on a stream that has its end
+    }
+    else
+    {
+        uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
+        H3ConnV.respond_args.stream_id = http_h3_stream[slot];
+        H3ConnV.respond_args.error = how == HTTP_RESP_CUT ? H3_INTERNAL_ERROR : H3_VERSION_FALLBACK;
+        H3Conn.respond_reset(h3);
+    }
+    return EMBED_TRUE; // the entry has one request, from its first field to the end of its response
+}
+
+static const HttpRespSink H3_RESP_SINK = {
+    .head = answer_head, .room = answer_room, .body = answer_body, .end = answer_end};
 
 // The request that the fields fill now. One request is in the dispatch entry at a time, because the engine gives the
 // fields and the end of a request in one call.
@@ -84,6 +133,33 @@ static void field(const uint8_t *work)
                     H3Server.field_args.value, H3Server.field_args.value_len);
 }
 
+// Free the dispatch entry for the next request. A handler with no response leaves the stream open.
+static void entry_release(uint8_t slot)
+{
+    http_h3[slot] = 0;
+    http_resp_sink[slot] = NULL;
+    ConnPoolV.slot = slot;
+    ConnPoolV.st = CONN_FREE;
+    ConnPool.set_state(protocore_conn_pool_span()); // a reserved entry has no bit in the bitmask
+    HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
+}
+
+// A response that is larger than the buffer of its stream goes out over many loops. It has the entry until its end.
+static void poll(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t slot = PROTOCORE_H3_DISPATCH_SLOT;
+    if (http_h3[slot] == 0u)
+    {
+        return;
+    }
+    protocore_http_answer_pump(slot);
+    if (!protocore_http_answer_held(slot))
+    {
+        entry_release(slot);
+    }
+}
+
 static void request(const uint8_t *work)
 {
     const uint8_t slot = PROTOCORE_H3_DISPATCH_SLOT;
@@ -99,7 +175,7 @@ static void request(const uint8_t *work)
     http_h3[slot] = 1;
     http_h3_conn_id[slot] = H3Server.stream.conn_id;
     http_h3_stream[slot] = H3Server.stream.stream_id;
-    http_resp_sink[slot] = protocore_h3_resp_sink;
+    http_resp_sink[slot] = &H3_RESP_SINK;
     ConnPoolV.slot = slot;
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span()); // a reserved entry has no bit in the bitmask
@@ -114,13 +190,15 @@ static void request(const uint8_t *work)
         Http.answer_refusal(protocore_http_span());
     }
 
-    // Release the dispatch entry for the next request. A handler with no response leaves the stream open.
-    http_h3[slot] = 0;
-    http_resp_sink[slot] = NULL;
-    ConnPoolV.slot = slot;
-    ConnPoolV.st = CONN_FREE;
-    ConnPool.set_state(protocore_conn_pool_span()); // a reserved entry has no bit in the bitmask
-    HttpParser.reset(protocore_http_parser_span(), &http_pool[slot]);
+    if (!protocore_http_answer_held(slot))
+    {
+        entry_release(slot);
+    }
+}
+
+embed_bool protocore_h3_server_ready(void)
+{
+    return (embed_bool)(http_h3[PROTOCORE_H3_DISPATCH_SLOT] == 0u);
 }
 
 // The QUIC server gives these shapes. Each function puts its arguments onto the handle.
@@ -155,7 +233,7 @@ void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
-H3ServerNs H3Server = {.field = field, .request = request, .rng = rng};
+H3ServerNs H3Server = {.field = field, .request = request, .poll = poll, .rng = rng};
 
 EMBED_END_DECLS
 

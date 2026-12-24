@@ -313,9 +313,13 @@ void test_rfc9110_s14_2_a_head_ignores_a_range()
 
 void test_file_send_backpressure_resumes_across_polls()
 {
-    // The peer holds its ACKs back, and the send storage takes only the head of the response.
+    // The peer holds its ACKs back, and the send storage takes only the head of the response. The poll starts no
+    // request with so little room. Thus the case calls the handler of the route.
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, head_len()));
-    request(NULL);
+    push_str(0, "GET /data HTTP/1.1\r\n\r\n");
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    serve_data(0, &http_pool[0]);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,

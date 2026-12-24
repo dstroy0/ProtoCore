@@ -1761,7 +1761,9 @@ embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room)
     }
     peer_warm(pcb);
     // The filler goes out, and the peer holds its ACK of it back. Thus the octets stay in the storage of the stack, and
-    // each later write still reaches the wire. The capture does not take the filler.
+    // each later write still reaches the wire. The capture does not take the filler. With the Nagle algorithm on, the
+    // last short segment stays until the next write, and the capture takes it.
+    protocore_net_nagle_disable(pcb);
     const embed_bool capture = s_peer.capture_on;
     host_peer_hold(conn, EMBED_TRUE);
     s_peer.capture_on = EMBED_FALSE;

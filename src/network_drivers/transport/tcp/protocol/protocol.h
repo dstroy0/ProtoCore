@@ -54,6 +54,7 @@ typedef struct
 {
     int (*const write)(uint8_t slot, const void *data,
                        size_t len);        ///< At a send: seal the bytes. Below zero is a fail.
+    size_t (*const room)(size_t wire);     ///< At a read of the room: the bytes that go into the wire octets.
     void (*const conn_end)(uint8_t slot);  ///< At a graceful close: send close_notify, and release the context.
     void (*const conn_free)(uint8_t slot); ///< At an abort: release the context, with no close_notify.
 } TcpSecureLayer;

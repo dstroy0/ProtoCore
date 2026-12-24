@@ -81,7 +81,7 @@ static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 
 static void minimal_qc(QuicConnCtx *qc)
 {
-    // The span is the connection's, not the call's; the stream pointers are re-wired from it.
+    // The span belongs to the connection. Each stream gets its pointers into it again.
     uint8_t *b = qc->b;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (qc), .val = (uint8_t)(0), .bytes = (sizeof(*qc)));
     qc->b = b;
@@ -112,6 +112,17 @@ static QuicStream *find_stream(QuicConnCtx *qc, uint64_t id)
         }
     }
     return NULL;
+}
+
+// Give bytes of a stream to the engine. The transport has the stream of a request before that. Thus an answer can go
+// out on it.
+static void stream_bytes(uint64_t id, const uint8_t *data, size_t len, embed_bool fin)
+{
+    if ((id & 3u) == 0u)
+    {
+        (void)stream_get(&g_qc, id, EMBED_TRUE);
+    }
+    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, id, data, len, fin);
 }
 
 static uint8_t g_h3_b[PROTOCORE_H3_CONN_BORROW];
@@ -149,6 +160,25 @@ static embed_bool protocore_resp_emit(void *, const char *name, size_t nlen, con
     return EMBED_TRUE;
 }
 
+// Send a whole response in two steps: the head, then the body.
+static embed_bool answer(uint8_t *h3, uint64_t stream_id, const char *head, const void *body, size_t len)
+{
+    H3ConnV.respond_args.stream_id = stream_id;
+    H3ConnV.respond_args.head = head;
+    H3ConnV.respond_args.head_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = 512u);
+    H3ConnV.respond_args.end = (embed_bool)(len == 0u);
+    H3Conn.respond_head(h3);
+    if (!H3ConnV.ok || len == 0u)
+    {
+        return H3ConnV.ok;
+    }
+    H3ConnV.respond_args.data = (const uint8_t *)body;
+    H3ConnV.respond_args.data_len = len;
+    H3ConnV.respond_args.end = EMBED_TRUE;
+    H3Conn.respond_data(h3);
+    return H3ConnV.ok;
+}
+
 void test_request_dispatch_and_response()
 {
     g_requests = 0;
@@ -174,19 +204,14 @@ void test_request_dispatch_and_response()
     size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
     size_t rp = h3_frame_n;
 
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("GET", g_method);
     TEST_ASSERT_EQUAL_STRING("/index.html", g_path);
     TEST_ASSERT_EQUAL_STRING("example.org", g_auth);
     TEST_ASSERT_EQUAL_UINT(0, g_body_len);
 
-    H3ConnV.respond_args.stream_id = 0;
-    H3ConnV.respond_args.status = 200;
-    H3ConnV.respond_args.content_type = "text/plain";
-    H3ConnV.respond_args.body = (const uint8_t *)"hello";
-    H3ConnV.respond_args.body_len = 5;
-    H3Conn.respond(g_h3_b);
+    (void)answer(g_h3_b, 0, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n", (const uint8_t *)"hello", 5);
     TEST_ASSERT_TRUE(H3ConnV.ok);
     QuicStream *st = find_stream(&g_qc, 0);
     TEST_ASSERT_NOT_NULL(st);
@@ -244,7 +269,7 @@ void test_post_with_body()
     h3_frame_n = H3Frame.build_data(h3_frame_work, req + rp, sizeof(req) - rp, (const uint8_t *)"name=x", 6);
     rp += h3_frame_n;
 
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 4, req, rp, EMBED_TRUE);
+    stream_bytes(4, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("POST", g_method);
     TEST_ASSERT_EQUAL_STRING("/submit", g_path);
@@ -297,7 +322,7 @@ void test_client_control_stream_settings()
     const uint64_t vals[] = {12345};
     size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s + sp, sizeof(s) - sp, ids, vals, 1);
     sp += h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s, sp, EMBED_FALSE);
+    stream_bytes(2, s, sp, EMBED_FALSE);
 
     H3Stream *st = find_h3(&g_h3, 2);
     TEST_ASSERT_NOT_NULL(st);
@@ -318,13 +343,13 @@ void test_client_uni_stream_types()
     uint8_t t;
     size_t quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x02);
     size_t n = quic_varint_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 6, &t, n, EMBED_FALSE);
+    stream_bytes(6, &t, n, EMBED_FALSE);
     quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x03);
     n = quic_varint_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 10, &t, n, EMBED_FALSE);
+    stream_bytes(10, &t, n, EMBED_FALSE);
     quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x1f);
     n = quic_varint_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 14, &t, n, EMBED_FALSE);
+    stream_bytes(14, &t, n, EMBED_FALSE);
 
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_QPACK_ENC, find_h3(&g_h3, 6)->role);
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_QPACK_DEC, find_h3(&g_h3, 10)->role);
@@ -363,11 +388,11 @@ void test_malformed_request_frame()
     uint8_t hdr[8];
     size_t h3_frame_n = H3Frame.write_header(h3_frame_work, hdr, sizeof(hdr), H3_HEADERS, 9999);
     size_t hp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, hdr, hp, EMBED_TRUE);
+    stream_bytes(0, hdr, hp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
 
     uint8_t junk[1] = {0xC0};
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 4, junk, sizeof(junk), EMBED_TRUE);
+    stream_bytes(4, junk, sizeof(junk), EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
 }
 
@@ -382,12 +407,7 @@ void test_respond_body_too_large()
     H3Conn.init(g_h3_b);
     static uint8_t big[PROTOCORE_H3_STREAM_BUF + 200];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)('x'), .bytes = (sizeof(big)));
-    H3ConnV.respond_args.stream_id = 0;
-    H3ConnV.respond_args.status = 200;
-    H3ConnV.respond_args.content_type = "text/plain";
-    H3ConnV.respond_args.body = big;
-    H3ConnV.respond_args.body_len = sizeof(big);
-    H3Conn.respond(g_h3_b);
+    (void)answer(g_h3_b, 0, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n", big, sizeof(big));
     TEST_ASSERT_FALSE(H3ConnV.ok);
 }
 
@@ -405,7 +425,7 @@ void test_stream_pool_full()
     uint8_t b = 0x00;
     for (uint64_t i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
-        g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, i * 4, &b, 1, EMBED_FALSE);
+        stream_bytes(i * 4, &b, 1, EMBED_FALSE);
     }
 
     uint8_t block[64];
@@ -418,7 +438,7 @@ void test_stream_pool_full()
     uint8_t req[128];
     size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
     size_t rp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, (uint64_t)PROTOCORE_H3_MAX_STREAMS * 4, req, rp, EMBED_TRUE);
+    stream_bytes((uint64_t)PROTOCORE_H3_MAX_STREAMS * 4, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
 }
 
@@ -433,10 +453,10 @@ void test_uni_stream_partial_type()
     H3Conn.init(g_h3_b);
 
     uint8_t b0 = 0x40;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, &b0, 1, EMBED_FALSE);
+    stream_bytes(2, &b0, 1, EMBED_FALSE);
     TEST_ASSERT_FALSE(find_h3(&g_h3, 2)->type_read);
     uint8_t b1 = 0x00;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, &b1, 1, EMBED_FALSE);
+    stream_bytes(2, &b1, 1, EMBED_FALSE);
     TEST_ASSERT_TRUE(find_h3(&g_h3, 2)->type_read);
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_CONTROL, find_h3(&g_h3, 2)->role);
 }
@@ -463,7 +483,7 @@ void test_a_field_is_whole()
     uint8_t req[256];
     size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
     size_t rp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOPQRSTUVWXYZ", g_method);
@@ -500,7 +520,7 @@ void test_h3_pseudo_header_name_variants()
     size_t rp = h3_frame_n;
 
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_auth), .src = ("unset"), .cap = MMGR_CARCER_MAX);
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("GET", g_method);
     TEST_ASSERT_EQUAL_STRING("/ok", g_path);
@@ -534,7 +554,7 @@ void test_h3_request_unknown_frame_and_empty_data()
     h3_frame_n = H3Frame.build_data(h3_frame_work, req + rp, sizeof(req) - rp, (const uint8_t *)"body", 4);
     rp += h3_frame_n;
 
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
     TEST_ASSERT_EQUAL_STRING("POST", g_method);
     TEST_ASSERT_EQUAL_UINT(4, g_body_len);
@@ -569,7 +589,7 @@ void test_h3_control_only_frames_on_a_request_stream()
         h3_frame_n = H3Frame.write_header(h3_frame_work, req + rp, sizeof(req) - rp, only_control[i], 0);
         rp += h3_frame_n;
 
-        g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+        stream_bytes(0, req, rp, EMBED_TRUE);
         TEST_ASSERT_EQUAL_INT(0, g_requests);
         TEST_ASSERT_TRUE(g_qc.close_queued);
         TEST_ASSERT_TRUE(g_qc.close_is_app);
@@ -590,7 +610,7 @@ void test_h3_error_before_app_keys_falls_back_to_transport()
     uint8_t req[128];
     size_t h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
     size_t rp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_FALSE(g_qc.close_is_app);
@@ -611,7 +631,7 @@ void test_h3_data_before_headers()
     uint8_t req[128];
     size_t h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
     size_t rp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(0, g_requests);
     TEST_ASSERT_TRUE(g_qc.close_queued);
@@ -634,13 +654,13 @@ void test_h3_second_control_stream()
     size_t p1 = quic_varint_n;
     size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s1 + p1, sizeof(s1) - p1, NULL, NULL, 0);
     p1 += h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s1, p1, EMBED_FALSE);
+    stream_bytes(2, s1, p1, EMBED_FALSE);
     TEST_ASSERT_FALSE(g_qc.close_queued);
 
     uint8_t s2[64];
     quic_varint_n = QuicVarint.encode(quic_varint_work, s2, sizeof(s2), 0x00);
     size_t p2 = quic_varint_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 6, s2, p2, EMBED_FALSE);
+    stream_bytes(6, s2, p2, EMBED_FALSE);
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_TRUE(g_qc.close_is_app);
     TEST_ASSERT_EQUAL_UINT64(H3_STREAM_CREATION_ERROR, g_qc.close_error);
@@ -661,13 +681,13 @@ void test_h3_second_settings_frame()
     size_t p = quic_varint_n;
     size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s + p, sizeof(s) - p, NULL, NULL, 0);
     p += h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s, p, EMBED_FALSE);
+    stream_bytes(2, s, p, EMBED_FALSE);
     TEST_ASSERT_FALSE(g_qc.close_queued);
 
     uint8_t s2[128];
     h3_frame_n = H3Frame.build_settings(h3_frame_work, s2, sizeof(s2), NULL, NULL, 0);
     size_t p2 = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s2, p2, EMBED_FALSE);
+    stream_bytes(2, s2, p2, EMBED_FALSE);
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_TRUE(g_qc.close_is_app);
     TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);
@@ -694,7 +714,7 @@ void test_h3_no_request_callback()
     size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
     size_t rp = h3_frame_n;
 
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 0, req, rp, EMBED_TRUE);
+    stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
     TEST_ASSERT_FALSE(g_qc.close_queued);
 }
@@ -747,7 +767,7 @@ static const char *status_on(uint64_t stream_id)
 
 static void deliver(uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin)
 {
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, stream_id, data, len, fin);
+    stream_bytes(stream_id, data, len, fin);
 }
 
 // RFC 9110 sec 15.5.14 and RFC 6585 sec 5: a request past the stream buffer gets one answer, a 413 for its body or a
@@ -957,7 +977,7 @@ void test_h3_control_stream_frame_guards()
     size_t quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
     size_t sp = quic_varint_n;
     s[sp++] = 0xC0;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s, sp, EMBED_FALSE);
+    stream_bytes(2, s, sp, EMBED_FALSE);
     H3Stream *st = find_h3(&g_h3, 2);
     TEST_ASSERT_NOT_NULL(st);
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_CONTROL, st->role);
@@ -1029,7 +1049,7 @@ void test_h3_uni_stream_empty_and_repeat_delivery()
     H3Conn.init(g_h3_b);
 
     uint8_t none = 0;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, &none, 0, EMBED_FALSE);
+    stream_bytes(2, &none, 0, EMBED_FALSE);
     H3Stream *st = find_h3(&g_h3, 2);
     TEST_ASSERT_NOT_NULL(st);
     TEST_ASSERT_FALSE(st->type_read);
@@ -1038,7 +1058,7 @@ void test_h3_uni_stream_empty_and_repeat_delivery()
     uint8_t t[16];
     size_t quic_varint_n = QuicVarint.encode(quic_varint_work, t, sizeof(t), 0x00);
     size_t tn = quic_varint_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, t, tn, EMBED_FALSE);
+    stream_bytes(2, t, tn, EMBED_FALSE);
     TEST_ASSERT_TRUE(st->type_read);
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_CONTROL, st->role);
 
@@ -1047,7 +1067,7 @@ void test_h3_uni_stream_empty_and_repeat_delivery()
     const uint64_t vals[] = {4321};
     size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s, sizeof(s), ids, vals, 1);
     size_t sp = h3_frame_n;
-    g_qc.cb.on_stream_data(g_qc.cb.app, g_qc_ctx, 2, s, sp, EMBED_FALSE);
+    stream_bytes(2, s, sp, EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT64(4321, g_h3.peer_settings.max_field_section_size);
 }
 
@@ -1061,12 +1081,8 @@ void test_h3_respond_no_content_type_empty_body()
     H3ConnV.app_args.app = NULL;
     H3Conn.init(g_h3_b);
 
-    H3ConnV.respond_args.stream_id = 0;
-    H3ConnV.respond_args.status = 204;
-    H3ConnV.respond_args.content_type = NULL;
-    H3ConnV.respond_args.body = NULL;
-    H3ConnV.respond_args.body_len = 0;
-    H3Conn.respond(g_h3_b);
+    (void)stream_get(&g_qc, 0, EMBED_TRUE); // the stream of a request
+    (void)answer(g_h3_b, 0, "HTTP/1.1 204 No Content\r\n\r\n", NULL, 0);
     TEST_ASSERT_TRUE(H3ConnV.ok);
     QuicStream *st = find_stream(&g_qc, 0);
     TEST_ASSERT_NOT_NULL(st);
@@ -1089,4 +1105,186 @@ void test_h3_respond_no_content_type_empty_body()
     TEST_ASSERT_EQUAL_INT(1, frames);
     TEST_ASSERT_EQUAL_STRING("204", e_status);
     TEST_ASSERT_EQUAL_STRING("", e_ctype);
+}
+
+static embed_bool g_ready;
+static embed_bool app_ready(void *app)
+{
+    (void)app;
+    return g_ready;
+}
+
+// A connection whose application takes requests only while g_ready is TRUE.
+static void ready_conn(void)
+{
+    g_requests = 0;
+    g_fields = 0;
+    g_qc.b = g_qc_b;
+    minimal_qc(&g_qc);
+    H3ConnV.bind.qc = g_qc_ctx;
+    H3ConnV.app_args.on_field = on_field;
+    H3ConnV.app_args.on_request = on_request;
+    H3ConnV.app_args.ready = app_ready;
+    H3ConnV.app_args.app = NULL;
+    H3Conn.init(g_h3_b);
+    H3ConnV.app_args.ready = NULL;
+}
+
+// Give the engine a whole GET request for @p path on @p stream_id.
+static void request_add(uint64_t stream_id, const char *path)
+{
+    const char *const names[4] = {":method", ":scheme", ":authority", ":path"};
+    const char *const values[4] = {"GET", "https", "h3.test", path};
+    uint8_t block[256];
+    uint8_t frame[300];
+    size_t used = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        used += Qpack.encode_header(qpack_work, block + used, sizeof(block) - used, names[i],
+                                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names[i], .cap = 32u), values[i],
+                                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = values[i], .cap = 64u));
+    }
+    const size_t len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), block, used);
+    stream_bytes(stream_id, frame, len, EMBED_TRUE);
+}
+
+// Requests that come while an answer goes out stay in their streams, and each one has its turn.
+void test_h3_a_request_stays_until_the_application_is_ready(void)
+{
+    ready_conn();
+    g_ready = EMBED_FALSE;
+    request_add(0, "/first");
+    request_add(4, "/second");
+    TEST_ASSERT_EQUAL_INT(0, g_requests);
+    H3Conn.resume(g_h3_b);
+    TEST_ASSERT_TRUE(H3ConnV.ok);
+    TEST_ASSERT_EQUAL_INT(0, g_requests);
+    g_ready = EMBED_TRUE;
+    H3Conn.resume(g_h3_b);
+    TEST_ASSERT_EQUAL_INT(2, g_requests);
+    TEST_ASSERT_EQUAL_STRING("/second", g_path);
+    H3Conn.resume(g_h3_b);
+    TEST_ASSERT_EQUAL_INT(2, g_requests);
+}
+
+static size_t h3_room(uint64_t stream_id)
+{
+    H3ConnV.respond_args.stream_id = stream_id;
+    H3Conn.respond_room(g_h3_b);
+    TEST_ASSERT_TRUE(H3ConnV.ok);
+    return H3ConnV.n;
+}
+
+static embed_bool h3_data(uint64_t stream_id, const uint8_t *data, size_t len, embed_bool end)
+{
+    H3ConnV.respond_args.stream_id = stream_id;
+    H3ConnV.respond_args.data = data;
+    H3ConnV.respond_args.data_len = len;
+    H3ConnV.respond_args.end = end;
+    H3Conn.respond_data(g_h3_b);
+    return H3ConnV.ok;
+}
+
+// The room of a body has the longest frame headers in it. Thus a part of that length goes out whole, and one more byte
+// does not. A short header leaves some bytes of the buffer free.
+void test_h3_the_room_bounds_a_part_of_the_body(void)
+{
+    static uint8_t body[PROTOCORE_QUIC_STREAM_TX + 1u];
+    ready_conn();
+    g_ready = EMBED_TRUE;
+    request_add(0, "/a");
+    const size_t room = h3_room(0);
+    TEST_ASSERT_TRUE(room > 0u && room < PROTOCORE_QUIC_STREAM_TX);
+    QuicStream *const st = find_stream(&g_qc, 0);
+    TEST_ASSERT_NOT_NULL(st);
+    TEST_ASSERT_FALSE(h3_data(0, body, room + 1u, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(0, st->tx_have);
+    TEST_ASSERT_TRUE(h3_data(0, NULL, 0u, EMBED_FALSE)); // no byte and no end: no frame
+    TEST_ASSERT_EQUAL_UINT(0, st->tx_have);
+    TEST_ASSERT_TRUE(h3_data(0, body, room, EMBED_FALSE));
+    TEST_ASSERT_TRUE(st->tx_have > room);
+    TEST_ASSERT_FALSE(st->tx_fin);
+    TEST_ASSERT_LESS_THAN_size_t(2u * H3_FRAME_ADDS, h3_room(0));
+    // The end alone needs no room.
+    TEST_ASSERT_TRUE(h3_data(0, NULL, 0u, EMBED_TRUE));
+    TEST_ASSERT_TRUE(st->tx_fin);
+    H3Conn.respond_room(g_h3_b);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    TEST_ASSERT_FALSE(h3_data(0, NULL, 0u, EMBED_TRUE));
+}
+
+// Each field of the head goes out in lower case, with no field of an HTTP/1.1 connection (RFC 9114 sec 4.2).
+void test_rfc9114_s4_2_the_fields_of_the_head_go_out(void)
+{
+    static const char HEAD[] = "HTTP/1.1 302 Found\r\nLocation: /b\r\nConnection: close\r\nSet-Cookie: a=1\r\n\r\n";
+    ready_conn();
+    g_ready = EMBED_TRUE;
+    request_add(0, "/a");
+    TEST_ASSERT_TRUE(answer(g_h3_b, 0, HEAD, NULL, 0u));
+    const QuicStream *const st = find_stream(&g_qc, 0);
+    TEST_ASSERT_NOT_NULL(st);
+    TEST_ASSERT_TRUE(st->tx_fin);
+    uint8_t want[128];
+    size_t used = Qpack.encode_prefix(qpack_work, want, sizeof(want));
+    used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, ":status", 7u, "302", 3u);
+    used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, "location", 8u, "/b", 2u);
+    used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, "set-cookie", 10u, "a=1", 3u);
+    uint8_t frame[160];
+    const size_t len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), want, used);
+    TEST_ASSERT_EQUAL_UINT(len, st->tx_have);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(frame, st->tx, len);
+}
+
+// A head that is not whole, one that is too large, and one for a stream with no entry send nothing.
+void test_h3_a_head_that_cannot_go_out(void)
+{
+    static const char LINE[] = "HTTP/1.1 200 OK\r\nx-large: ";
+    static char large[PROTOCORE_H3_QPACK_BLOCK * 2u];
+    ready_conn();
+    g_ready = EMBED_TRUE;
+    request_add(0, "/a");
+    TEST_ASSERT_FALSE(answer(g_h3_b, 0, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n", NULL, 0u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = large, .val = (uint8_t)'&', .bytes = sizeof(large) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = large, .src = LINE, .bytes = sizeof(LINE) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = large + sizeof(large) - 5u, .src = "\r\n\r\n", .bytes = 4u);
+    H3ConnV.respond_args.stream_id = 0;
+    H3ConnV.respond_args.head = large;
+    H3ConnV.respond_args.head_len = sizeof(large) - 1u;
+    H3ConnV.respond_args.end = EMBED_TRUE;
+    H3Conn.respond_head(g_h3_b);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0, find_stream(&g_qc, 0)->tx_have);
+    TEST_ASSERT_FALSE(answer(g_h3_b, 400, "HTTP/1.1 200 OK\r\n\r\n", NULL, 0u));
+}
+
+// RFC 9114 sec 8.1: an answer that cannot go on ends its stream with a code.
+void test_h3_an_answer_can_reset_its_stream(void)
+{
+    ready_conn();
+    g_ready = EMBED_TRUE;
+    request_add(0, "/a");
+    H3ConnV.respond_args.stream_id = 0;
+    H3ConnV.respond_args.error = H3_VERSION_FALLBACK;
+    H3Conn.respond_reset(g_h3_b);
+    TEST_ASSERT_TRUE(H3ConnV.ok);
+    TEST_ASSERT_TRUE(find_stream(&g_qc, 0)->tx_reset);
+    H3ConnV.respond_args.stream_id = 400;
+    H3Conn.respond_reset(g_h3_b);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+}
+
+// Each step gives FALSE for a connection with no span.
+void test_h3_a_connection_that_is_gone_takes_no_step(void)
+{
+    H3Conn.resume(NULL);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    H3Conn.respond_head(NULL);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    H3Conn.respond_room(NULL);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    TEST_ASSERT_EQUAL_size_t(0u, H3ConnV.n);
+    H3Conn.respond_data(NULL);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
+    H3Conn.respond_reset(NULL);
+    TEST_ASSERT_FALSE(H3ConnV.ok);
 }

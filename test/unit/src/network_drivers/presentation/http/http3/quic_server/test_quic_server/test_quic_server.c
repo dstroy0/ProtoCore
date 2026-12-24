@@ -135,15 +135,29 @@ static void app_field(void *, uint32_t, uint64_t, const char *name, size_t nlen,
     keep_field(g_method, sizeof(g_method), ":method", name, nlen, value, vlen);
     keep_field(g_path, sizeof(g_path), ":path", name, nlen, value, vlen);
 }
+// Send a whole response in two steps: the head, then the body.
+static embed_bool answer(uint8_t *h3, uint64_t stream_id, const char *head, const void *body, size_t len)
+{
+    H3ConnV.respond_args.stream_id = stream_id;
+    H3ConnV.respond_args.head = head;
+    H3ConnV.respond_args.head_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = 512u);
+    H3ConnV.respond_args.end = (embed_bool)(len == 0u);
+    H3Conn.respond_head(h3);
+    if (!H3ConnV.ok || len == 0u)
+    {
+        return H3ConnV.ok;
+    }
+    H3ConnV.respond_args.data = (const uint8_t *)body;
+    H3ConnV.respond_args.data_len = len;
+    H3ConnV.respond_args.end = EMBED_TRUE;
+    H3Conn.respond_data(h3);
+    return H3ConnV.ok;
+}
+
 static void app_request(void *, uint32_t conn_id, uint64_t sid, const uint8_t *, size_t)
 {
-    QuicServer.stream.conn_id = conn_id;
-    QuicServer.stream.stream_id = sid;
-    QuicServer.resp.status = 200;
-    QuicServer.resp.content_type = "text/plain";
-    QuicServer.resp.body = (const uint8_t *)"hello h3";
-    QuicServer.resp.body_len = 8;
-    QuicServer.respond(protocore_quic_server_span());
+    (void)answer(protocore_quic_server_h3(conn_id), sid, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n",
+                 "hello h3", 8u);
 }
 
 static void fill()
@@ -688,14 +702,8 @@ void test_quic_server_input_guards()
     TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
     TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
 
-    QuicServer.stream.conn_id = 999999;
-    QuicServer.stream.stream_id = 0;
-    QuicServer.resp.status = 200;
-    QuicServer.resp.content_type = "text/plain";
-    QuicServer.resp.body = NULL;
-    QuicServer.resp.body_len = 0;
-    QuicServer.respond(protocore_quic_server_span());
-    TEST_ASSERT_FALSE(QuicServer.ok);
+    TEST_ASSERT_NULL(protocore_quic_server_h3(999999));
+    TEST_ASSERT_FALSE(answer(NULL, 0, "HTTP/1.1 200 OK\r\n\r\n", NULL, 0u));
 
     uint8_t bad_long[1] = {0xC0};
     feed(bad_long, sizeof(bad_long), "192.0.2.1", 1, 0);
@@ -852,7 +860,7 @@ void test_quic_server_answers_an_ipv6_peer()
     QuicServer.stop(protocore_quic_server_span());
 }
 
-void test_quic_server_respond_unknown_id_with_active_conn()
+void test_quic_server_unknown_id_with_active_conn()
 {
     fill();
     QuicServerConfig scfg;
@@ -871,14 +879,7 @@ void test_quic_server_respond_unknown_id_with_active_conn()
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
 
-    QuicServer.stream.conn_id = 2;
-    QuicServer.stream.stream_id = 0;
-    QuicServer.resp.status = 200;
-    QuicServer.resp.content_type = "text/plain";
-    QuicServer.resp.body = NULL;
-    QuicServer.resp.body_len = 0;
-    QuicServer.respond(protocore_quic_server_span());
-    TEST_ASSERT_FALSE(QuicServer.ok);
+    TEST_ASSERT_NULL(protocore_quic_server_h3(2));
 
     QuicServer.stop(protocore_quic_server_span());
 }

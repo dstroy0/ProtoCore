@@ -3613,3 +3613,149 @@ void test_pn_lose_and_forget()
     TEST_ASSERT_EQUAL_HEX32(1u, left.control);
     TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams | pn_waiting(&g_tx).control);
 }
+
+// The bytes that the buffer of stream @p id takes now.
+static size_t room_of(uint64_t id)
+{
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.stream_send_args.stream_id = id;
+    QuicConn.stream_room(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.ok);
+    return QuicConnV.n;
+}
+
+// An answer can be larger than the buffer of its stream. The bytes that the client has leave the buffer, and the offset
+// of the next byte goes on (RFC 9000 sec 2.2).
+void test_quic_conn_an_answer_larger_than_its_buffer(void)
+{
+    static char part[PROTOCORE_QUIC_STREAM_TX];
+    uint64_t pn = 1;
+    uint64_t want = 0;
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    QuicStream *const st = entry_of(0);
+    TEST_ASSERT_NOT_NULL(st);
+    st->tx_limit = UINT32_MAX;
+    g_qc.tx_limit = UINT32_MAX;
+    for (unsigned round = 0u; round < 4u; round++)
+    {
+        TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_STREAM_TX, room_of(0));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = part, .val = (uint8_t)('a' + round), .bytes = sizeof(part));
+        TEST_ASSERT_EQUAL_UINT(sizeof(part), queue_stream(0, part, sizeof(part), (embed_bool)(round == 3u)));
+        TEST_ASSERT_EQUAL_UINT(0, queue_stream(0, part, 1, EMBED_FALSE));
+        size_t got = 0u;
+        while (got < sizeof(part))
+        {
+            QuicFrameHeader f;
+            TEST_ASSERT_TRUE(send_app() > 0);
+            TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+            TEST_ASSERT_EQUAL_UINT64(want, f.stream.offset);
+            TEST_ASSERT_EQUAL_HEX8('a' + round, f.stream.data[0]);
+            got += (size_t)f.stream.length; // explicit cast: one datagram bounds the length
+            want += f.stream.length;
+        }
+        if (round < 3u)
+        {
+            TEST_ASSERT_EQUAL_UINT(0, room_of(0)); // the client did not acknowledge the bytes
+        }
+        recv_ack(pn++, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 2);
+    }
+    TEST_ASSERT_EQUAL_UINT64(4u * sizeof(part), g_qc.tx_total);
+    TEST_ASSERT_EQUAL_UINT(1, g_closed_count);
+}
+
+// A loss after the buffer moved sends the bytes again from the first one that the buffer has.
+void test_quic_conn_a_loss_after_the_buffer_moved(void)
+{
+    QuicFrameHeader f;
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(3, queue_stream(0, "abc", 3, EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    recv_ack(1, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    // One part is out, and one is behind it in the buffer, when the first ACK comes.
+    TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "de", 2, EMBED_FALSE));
+    QuicStream *const st = entry_of(0);
+    TEST_ASSERT_NOT_NULL(st);
+    TEST_ASSERT_EQUAL_UINT64(3, st->tx_base);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.timeout_args.now_ms = 1000;
+    QuicConn.on_timeout(g_qc_ctx);
+    QuicConnV.timeout_args.now_ms = 1000 + PROTOCORE_QUIC_PTO_MS + 1;
+    QuicConn.on_timeout(g_qc_ctx);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+    TEST_ASSERT_EQUAL_UINT64(3, f.stream.offset);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY("de", f.stream.data, 2);
+    TEST_ASSERT_EQUAL_UINT64(5, g_qc.tx_total); // a byte counts one time against the limit
+    recv_ack(2, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+
+    // The limit of the stream stops a part of the next bytes. The buffer then moves the rest to its start.
+    st->tx_limit = 7;
+    TEST_ASSERT_EQUAL_UINT(4, queue_stream(0, "fghi", 4, EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STREAM, &f));
+    TEST_ASSERT_EQUAL_UINT64(5, f.stream.offset);
+    TEST_ASSERT_EQUAL_UINT64(2, f.stream.length);
+    recv_ack(3, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_QUIC_STREAM_TX - 2u, room_of(0));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY("hi", st->tx, 2);
+    TEST_ASSERT_EQUAL_UINT(0, send_app());
+}
+
+// RFC 9000 sec 3.1 and 4.5: the server ends its side with a RESET_STREAM. The final size has each byte that went out.
+void test_quic_conn_the_server_resets_its_answer(void)
+{
+    QuicFrameHeader f;
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(3, queue_stream(0, "abc", 3, EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    recv_ack(1, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "de", 2, EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.stream_stop_args.stream_id = 0;
+    QuicConnV.stream_stop_args.error_code = 0x102;
+    QuicConn.stream_reset(g_qc_ctx);
+    TEST_ASSERT_TRUE(QuicConnV.ok);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_RESET_STREAM, &f));
+    TEST_ASSERT_EQUAL_UINT64(0x102, f.stream_ctl.value);
+    TEST_ASSERT_EQUAL_UINT64(5, f.stream_ctl.size);
+
+    QuicConnV.stream_send_args.stream_id = 0;
+    QuicConn.stream_room(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
+}
+
+// A stream that is not there, or that has its end, has no room and takes no reset.
+void test_quic_conn_an_ended_stream_has_no_room(void)
+{
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "OK", 2, EMBED_TRUE));
+    const uint64_t ids[2] = {0, 400};
+    for (size_t i = 0u; i < 2u; i++)
+    {
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.stream_send_args.stream_id = ids[i];
+        QuicConn.stream_room(g_qc_ctx);
+        TEST_ASSERT_FALSE(QuicConnV.ok);
+        QuicConnV.stream_stop_args.stream_id = ids[i];
+        QuicConn.stream_reset(g_qc_ctx);
+        TEST_ASSERT_FALSE(QuicConnV.ok);
+    }
+    recv_stream(1, 4, 0, "GET", 3, EMBED_TRUE);
+    g_qc.closed = EMBED_TRUE;
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.stream_send_args.stream_id = 4;
+    QuicConn.stream_room(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConn.stream_room(NULL);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConn.stream_reset(NULL);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+}

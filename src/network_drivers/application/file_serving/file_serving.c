@@ -376,19 +376,7 @@ static embed_bool file_head_send(char *text, uint8_t slot_id, const FileHead *he
         protocore_resp_head_refuse(slot_id);
         return EMBED_FALSE;
     }
-    ConnPoolV.slot = slot_id;
-    ConnPoolV.io.data = text;
-    // Explicit cast keeps the length, which RESP_HDR_BUF_SIZE bounds
-    ConnPoolV.io.len = (embed_u16)length;
-    if (last)
-    {
-        ConnPool.send_flush(protocore_conn_pool_span());
-    }
-    else
-    {
-        ConnPool.send(protocore_conn_pool_span());
-    }
-    if (!ConnPoolV.ok)
+    if (!protocore_resp_head(slot_id, text, (size_t)length, last)) // explicit cast: the length is positive
     {
         protocore_resp_end(slot_id, head->status, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_TRUE);
         return EMBED_FALSE;
@@ -409,11 +397,8 @@ static void file_answer(uint8_t *work, FileTexts *texts)
                      .date = "",
                      .negotiated = FileServingV.serve_file_internal_args.negotiated};
 
-    ConnPoolV.slot = slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
+    if (!protocore_resp_open(slot_id))
     {
-        HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
         return;
     }
 
@@ -565,32 +550,20 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         return;
     }
 
-    ConnPoolV.slot = slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
-    {
-        // Connection went away mid-transfer: drop the source and the continuation.
-        Fs.io.handle = s->fh;
-        Fs.close(protocore_filesystem_span());
-        s->active = EMBED_FALSE;
-        return;
-    }
-
-    // A file body that still pages out is active, and not idle. Keep the CONN_TIMEOUT_MS idle sweep off it. Thus a
-    // transient send stall on a large file cannot reap the connection during the transfer.
-    ConnPoolV.slot = slot_id;
-    ConnPool.touch_active(protocore_conn_pool_span());
-
     uint8_t chunk[FILE_CHUNK_SIZE];
     while (s->remaining > 0)
     {
-        ConnPoolV.slot = slot_id;
-        ConnPool.sndbuf(protocore_conn_pool_span());
-        embed_u16 avail = ConnPoolV.u16;
+        size_t avail = 0u;
+        if (!protocore_resp_room(slot_id, &avail))
+        {
+            // The connection or the stream went away during the transfer.
+            s->keep = EMBED_FALSE;
+            s->remaining = 0;
+            break;
+        }
         if (avail == 0)
         {
-            ConnPoolV.slot = slot_id;
-            ConnPool.flush(protocore_conn_pool_span()); // push the queued bytes; continue on a later loop
+            protocore_resp_push(slot_id); // send out the queued bytes; continue on a later loop
             return;
         }
         size_t want = s->remaining < sizeof(chunk) ? s->remaining : sizeof(chunk);
@@ -613,11 +586,8 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             s->remaining = 0;
             break;
         }
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = chunk;
-        ConnPoolV.io.len = (embed_u16)n;
-        ConnPool.send(protocore_conn_pool_span());
-        if (!ConnPoolV.ok)
+        const size_t part = (size_t)n; // explicit cast: the count is positive
+        if (!protocore_resp_body(slot_id, chunk, part, (embed_bool)(part == s->remaining)))
         {
             // The next loop reads these octets again. A store that cannot seek gives other octets. Thus the answer
             // ends here, and the close of the connection tells the client.
@@ -630,20 +600,17 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
                 s->remaining = 0;
                 break;
             }
-            ConnPoolV.slot = slot_id;
-            ConnPool.flush(protocore_conn_pool_span());
+            protocore_resp_push(slot_id);
             return;
         }
-        s->off += (size_t)(n);
-        s->remaining -= (size_t)(n);
+        s->off += part;
+        s->remaining -= part;
     }
 
     // Whole body queued: finish the response (flush, keep-alive/close, log, reset).
     Fs.io.handle = s->fh;
     Fs.close(protocore_filesystem_span());
     s->active = EMBED_FALSE;
-    ConnPoolV.slot = slot_id;
-    ConnPool.flush(protocore_conn_pool_span());
     protocore_resp_end(slot_id, s->status, s->total, s->keep, /*pre_flushed=*/EMBED_FALSE);
 }
 

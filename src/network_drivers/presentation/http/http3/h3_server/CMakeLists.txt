@@ -9,6 +9,7 @@ protocore_add_module(network_drivers/presentation/http/http3/h3_server
   PRIVATE_DEPS
     mmgr
     network_drivers/presentation/http
+    network_drivers/presentation/http/http3/h3_frame
     network_drivers/presentation/http/http_fields
     network_drivers/presentation/http/http_parser
     network_drivers/session

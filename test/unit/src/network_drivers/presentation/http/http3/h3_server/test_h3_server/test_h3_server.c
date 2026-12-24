@@ -530,8 +530,17 @@ static void h_empty(uint8_t slot, HttpReq *)
     send_empty(slot, 204);
 }
 
-// A connection that the server does not have. The answer goes nowhere, and QuicServer keeps its status.
+// A connection that the server does not have. The answer goes nowhere, and the access log has its status.
 #define CID 0xDEADBEEFu
+
+static int g_status;
+static void log_status(const char *method, const char *path, int status, int body_len)
+{
+    (void)method;
+    (void)path;
+    (void)body_len;
+    g_status = status;
+}
 
 typedef struct
 {
@@ -548,7 +557,8 @@ static void give(uint64_t sid, const char *name, const char *value)
 // Run one request with the ordinary fields of @p more, which a NULL name ends. The result is the status.
 static int ask(const char *method, const char *path, const Field *more, const uint8_t *body, size_t body_len)
 {
-    QuicServer.resp.status = 0;
+    g_status = 0;
+    on_request_log(log_status);
     g_handler_ran = EMBED_FALSE;
     give(0, ":method", method);
     give(0, ":scheme", "https");
@@ -559,7 +569,7 @@ static int ask(const char *method, const char *path, const Field *more, const ui
         give(0, more->name, more->value);
     }
     protocore_h3_server_request(NULL, CID, 0, body, body_len);
-    return QuicServer.resp.status;
+    return g_status;
 }
 
 // The HTTP/1.1 server refuses a text past its field. HTTP/3 gives the same status, and the handler does not run.
@@ -605,10 +615,10 @@ void test_h3_a_malformed_request_is_refused()
     give(0, ":scheme", "https");
     give(0, ":path", "/hello");
     protocore_h3_server_request(NULL, CID, 0, NULL, 0);
-    TEST_ASSERT_EQUAL_INT(400, QuicServer.resp.status);
-    QuicServer.resp.status = 0;
+    TEST_ASSERT_EQUAL_INT(400, g_status);
+    g_status = 0;
     protocore_h3_server_request(NULL, CID, 0, NULL, 0);
-    TEST_ASSERT_EQUAL_INT(400, QuicServer.resp.status);
+    TEST_ASSERT_EQUAL_INT(400, g_status);
     TEST_ASSERT_FALSE(g_handler_ran);
 }
 

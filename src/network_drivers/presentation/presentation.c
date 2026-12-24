@@ -257,7 +257,7 @@ static void tls_data(uint8_t slot)
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alpn, .other = "h2", .cap = sizeof("h2"), .ci = EMBED_FALSE))
         {
             http_h2[slot] = 1;
-            http_resp_sink[slot] = protocore_h2_server_respond; // route responses through the h2 framer
+            http_resp_sink[slot] = &protocore_h2_resp_sink; // the h2 engine frames each response
             H2Server.slot = slot;
             H2Server.open(protocore_h2_server_span());
         }

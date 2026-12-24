@@ -5,20 +5,18 @@
  * @file quic_server.h
  * @brief HTTP/3 server glue - binds UDP to a pool of QUIC + HTTP/3 connections (RFC 9000/9114).
  *
- * The last piece of the HTTP/3 stack: it owns a fixed pool of QuicConn + H3Conn engines, binds the
- * HTTP/3 UDP port through the transport layer (protocore_udp), routes each inbound datagram to the right
- * connection by its Destination Connection ID (a new client Initial opens a pool slot), drives the
- * handshake + streams, and pulls the outbound datagrams back onto the wire. A completed HTTP/3
- * request is surfaced through a single callback; the application answers with protocore_quic_server_respond().
+ * The server has a fixed pool of QuicConn and H3Conn engines, and it binds the UDP port of HTTP/3. The Destination
+ * Connection ID of a datagram selects its connection, and the first Initial of a client opens one. The server runs the
+ * handshake and the streams, and sends the datagrams of the engines. A whole request goes to one callback. The
+ * application answers on the span of protocore_quic_server_h3().
  *
- * Threading (ESP32): protocore_udp delivers datagrams on the stack task, but requests must be dispatched
- * on the server's worker/main loop. Thus the UDP handler only copies each datagram into a lock-free
- * ingest ring; protocore_quic_server_poll() (called from the loop) drains the ring, runs the engines, and
- * sends replies. The engines therefore only ever run in one context.
+ * On an ESP32 the datagrams come on the task of the network stack, and the requests run on the loop of the server. Thus
+ * the UDP handler only copies each datagram into a lock-free ring. ::QuicServerNs::poll empties the ring, runs the
+ * engines and sends the answers. Thus the engines run in one task only.
  *
- * The pool (QuicConn + H3Conn per slot + the ingest ring) is large. Thus like HTTP/2 it is a
- * PSRAM-class feature. No heap; fixed storage. This module has no PC dependency - the
- * request/response seam is a plain callback - so the route-dispatch bridge lives in the server.
+ * The pool and the ring are large. Thus the feature is for a board with PSRAM, as HTTP/2 is. The server uses no heap.
+ * The request leaves through a plain callback. Thus the bridge to the route table is in another module,
+ * http3/h3_server.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -57,11 +55,14 @@ typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_i
 /**
  * @brief A completed HTTP/3 request handed to the application on the poll thread.
  *
- * Reply synchronously with protocore_quic_server_respond(@p conn_id, @p stream_id, ...) (typically from inside
- * this call). @p body / @p body_len are valid only during the call.
+ * The response goes out through ::H3Conn on the span of protocore_quic_server_h3(). It can go out in this call, or
+ * later on the same thread. @p body and @p body_len are valid only during the call.
  */
 typedef void (*QuicServerRequestFn)(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
                                     size_t body_len);
+
+/** @brief Whether the application takes a request now. On a FALSE the server keeps it, and asks again at each poll. */
+typedef embed_bool (*QuicServerReadyFn)(void);
 
 /** @brief Server configuration: the Ed25519 leaf certificate + its key, and a randomness source. */
 typedef struct
@@ -78,25 +79,10 @@ typedef struct
     uint16_t port;                  ///< the UDP port a begin binds
     const QuicServerConfig *cfg;    ///< the certificate, its key, and the randomness source
     QuicServerFieldFn on_field;     ///< what each field of a request goes to, on the poll thread
-    QuicServerRequestFn on_request; ///< what a completed request is delivered to, on the poll thread
-    void *app;                      ///< the opaque pointer that callback is given back
+    QuicServerRequestFn on_request; ///< the function that takes a whole request, on the poll thread
+    QuicServerReadyFn ready;        ///< asked before each request; NULL is an application that is always ready
+    void *app;                      ///< the opaque pointer that each callback gets
 } QuicBeginArgs;
-
-/** @brief RFC 9000 sec 2.1: the connection and stream a response is written on. */
-typedef struct
-{
-    uint32_t conn_id;   ///< the connection a response routes back on
-    uint64_t stream_id; ///< the stream it finishes
-} QuicStreamRef;
-
-/** @brief What one response carries. */
-typedef struct
-{
-    int status;               ///< the status that response carries
-    const char *content_type; ///< its media type
-    const uint8_t *body;      ///< its body bytes
-    size_t body_len;          ///< how many
-} QuicRespArgs;
 
 /**
  * @brief The HTTP/3 server: a QUIC connection pool over one bound UDP port.
@@ -108,22 +94,15 @@ typedef struct
  *                                  what binding the server takes
  * @var QuicServerNs::now_ms
  *                                  the caller's monotonic clock. Thus this module stays platform-agnostic
- * @var QuicServerNs::stream
- *                                  the connection and stream a response names
- * @var QuicServerNs::resp
- *                                  what that response carries
  * @var QuicServerNs::ok
  *                                  a call's true/false outcome
  * @var QuicServerNs::u8
- *                                  the pool slots currently in use
+ *                                  the pool entries in use now
  * @var QuicServerNs::begin
  *                                  install begin_args.cfg, bind its port over UDP, route datagrams into the pool
  * @var QuicServerNs::poll
- *                                  drive the server once: drain, run the engines, flush; closed or
- *                                  idle (PROTOCORE_QUIC_IDLE_MS) connections are reaped here
- * @var QuicServerNs::respond
- *                                  send HEADERS + DATA, finishing the stream; call from within the
- *                                  request callback
+ *                                  run the server one time: empty the ring, run the engines, send. A closed
+ *                                  connection, or one idle for PROTOCORE_QUIC_IDLE_MS, gives its entry back
  * @var QuicServerNs::active_conns
  *                                  open connections, for diagnostics and tests
  * @var QuicServerNs::stop
@@ -134,15 +113,12 @@ typedef struct
     uint32_t now_ms; ///< the caller's monotonic clock. Thus this module stays platform-agnostic
 
     QuicBeginArgs begin_args; ///< what binding the server takes
-    QuicStreamRef stream;     ///< the connection and stream a response names
-    QuicRespArgs resp;        ///< what that response carries
 
     embed_bool ok;
     uint8_t u8;
 
     void (*const begin)(uint8_t *work);
     void (*const poll)(uint8_t *work);
-    void (*const respond)(uint8_t *work);
     void (*const active_conns)(uint8_t *work);
     void (*const stop)(uint8_t *work);
 
@@ -162,10 +138,11 @@ extern QuicServerNs QuicServer;
  */
 uint8_t *protocore_quic_server_span(void);
 /**
- * @brief The response sink the HTTP/3 bridge installs; its shape is the seam's, not this module's.
+ * @brief The HTTP/3 connection @p conn_id, for the steps of a response through ::H3Conn.
+ *
+ * @return its span, with its QUIC connection in ::H3ConnVars::bind, or NULL for a connection that ended.
  */
-embed_bool protocore_quic_server_respond(uint32_t conn_id, uint64_t stream_id, int status, const char *content_type,
-                                         const uint8_t *body, size_t body_len);
+uint8_t *protocore_quic_server_h3(uint32_t conn_id);
 
 EMBED_END_DECLS
 

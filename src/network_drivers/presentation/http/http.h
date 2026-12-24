@@ -34,7 +34,7 @@ typedef enum
 /** @brief A route's request handler. */
 typedef void (*Handler)(uint8_t slot_id, HttpReq *request);
 
-/** @brief RFC 9110 sec 9: a method, held either as the enum or as its token. */
+/** @brief RFC 9110 sec 9: a method, as the enum or as its token. */
 typedef struct
 {
     HttpMethod method; ///< the method a name lookup names
@@ -45,7 +45,7 @@ typedef struct
 typedef struct
 {
     const char *route;      ///< the route path a match tests
-    embed_bool is_wildcard; ///< that route ends in a trailing star
+    embed_bool is_wildcard; ///< that route ends in a star
     const char *path;       ///< the request path a match tests against
     HttpReq *req;           ///< the request a param capture writes into
 } HttpRouteArgs;
@@ -53,7 +53,7 @@ typedef struct
 /** @brief RFC 9110 sec 10.2.1 Allow: the comma-separated list an append builds. */
 typedef struct
 {
-    char *buf;  ///< where the list is built
+    char *buf;  ///< the text of the list
     size_t cap; ///< how much room it has
 } HttpAllowArgs;
 
@@ -70,7 +70,7 @@ typedef struct
  * @var HttpVars::method_args
  *                            a method, as an enum or as a token
  * @var HttpVars::route_args
- *                            the target a route is matched against
+ *                            the target that a route must match
  * @var HttpVars::allow
  *                            the Allow list an append builds
  * @var HttpVars::cb
@@ -88,13 +88,13 @@ typedef struct
  * @var HttpNs::method_name
  *                                 the canonical token for @c method_args.method, empty for HTTP_METHOD_UNKNOWN
  * @var HttpNs::path_matches
- *                                 whether @c route_args.route matches @c route_args.path, exact or trailing star
+ *                                 whether @c route_args.route matches @c route_args.path, exact or by its last star
  * @var HttpNs::match_path_params
- *                                 whether a `:name` route matches, capturing each segment into @c route_args.req
+ *                                 whether a `:name` route matches; each segment goes into @c route_args.req
  * @var HttpNs::req_is_head
  *                                 whether the request on @c slot used HEAD
  * @var HttpNs::allow_append
- *                                 add @c method_args.token to a comma-separated Allow list, skipping a repeat
+ *                                 add @c method_args.token to a comma-separated Allow list, one time only
  * @var HttpNs::match_and_execute
  *                                 run a completed request on @c slot through the route table
  * @var HttpNs::answer_refusal
@@ -115,7 +115,7 @@ typedef struct
     int code;                   ///< the status code a lookup names
     Handler cb;                 ///< the handler a request runs when no route matched
     HttpMethodArgs method_args; ///< a method, as an enum or as a token
-    HttpRouteArgs route_args;   ///< the target a route is matched against
+    HttpRouteArgs route_args;   ///< the target that a route must match
     HttpAllowArgs allow;        ///< the Allow list an append builds
 #if PROTOCORE_ENABLE_EDGE_CACHE
     embed_bool (*edge_poll)(uint8_t slot); ///< the edge-cache origin fetch that owns a slot while it is in flight
@@ -159,6 +159,12 @@ void protocore_http_req_is_head(const uint8_t *work);
 void protocore_http_allow_append(const uint8_t *work);
 void protocore_http_match_and_execute(uint8_t *work);
 void protocore_http_answer_refusal(const uint8_t *work);
+
+/** @brief True while a response goes out over many loops on connection @p slot: a file, a chunked or a kept body. */
+embed_bool protocore_http_answer_held(uint8_t slot);
+/** @brief Send the next part of the response that protocore_http_answer_held() found. */
+void protocore_http_answer_pump(uint8_t slot);
+
 void protocore_http_set_not_found(uint8_t *work);
 void protocore_http_poll_slot(uint8_t *work);
 void protocore_http_reset(uint8_t *work);

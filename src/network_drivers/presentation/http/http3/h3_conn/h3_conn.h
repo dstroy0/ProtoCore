@@ -5,17 +5,16 @@
  * @file h3_conn.h
  * @brief HTTP/3 application engine over QUIC streams (RFC 9114).
  *
- * Sits on top of the QUIC transport engine (::QuicConn) and speaks HTTP/3: on the handshake
- * completing it opens the server's unidirectional control stream (sending SETTINGS) and the two
- * QPACK encoder / decoder streams, reads the client's control stream, and on each client-initiated
- * bidirectional request stream reassembles the HTTP/3 frames. At the end of the request it gives each
- * field of the HEADERS section to the application, and then the DATA body.
- * @ref H3ConnNs::respond serializes a response (HEADERS + DATA) back onto the request stream and
- * finishes it.
+ * The engine is above the QUIC transport engine (::QuicConn). At the end of the handshake it opens the control stream
+ * of the server with its SETTINGS, and the two QPACK streams. It reads the control stream of the client, and it puts
+ * the frames of each request stream together. At the end of the request it gives each field of the HEADERS section to
+ * the application, and then the DATA body.
  *
- * QPACK is static-table only (we advertise QPACK_MAX_TABLE_CAPACITY = 0). Thus no dynamic-table state
- * is needed and the encoder / decoder streams carry only their stream-type byte. Fixed storage, no
- * heap; host-testable by feeding it decoded stream bytes through the ::QuicConn callback seam.
+ * A response goes out in steps. The entry respond_head sends its HEADERS frame, and respond_data sends each part of its
+ * body. The entry respond_room gives the size of the next part.
+ *
+ * QPACK uses the static table only: the engine advertises QPACK_MAX_TABLE_CAPACITY = 0. Thus it has no state of a
+ * dynamic table, and each QPACK stream has only its type byte. The engine uses no heap.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -30,10 +29,9 @@
 
 EMBED_BEGIN_DECLS
 
-// PROTOCORE_H3_CONN_BORROW - the bytes one connection runs out of - is stated in
-// protocore_config.h, which sums it into the plaintext arena. The connection carries no key
-// material. Thus its context leads that one span and not taking a secure one of its own. A caller
-// takes the span once and binds it; how it is carved is this module's and is never named here.
+// PROTOCORE_H3_CONN_BORROW is the number of bytes that one connection needs. The file protocore_config.h gives it, and
+// adds it to the plaintext arena. The connection has no key material. Thus its context is in the same span and needs no
+// secure one. A caller takes the span one time and binds it. Only this module knows its layout.
 
 /**
  * @brief One field of a request, whole and in its order. The texts have no NUL, and are valid only during the call.
@@ -47,37 +45,45 @@ typedef void (*H3FieldFn)(void *app, uint8_t *h3, uint64_t stream_id, const char
  */
 typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const uint8_t *body, size_t body_len);
 
+/**
+ * @brief Whether the application takes a request now. On a FALSE the request stays in its stream, and
+ *        ::H3ConnNs::resume gives it later.
+ */
+typedef embed_bool (*H3ReadyFn)(void *app);
+
 /** @brief The QUIC transport under this connection. The connection's own storage is the borrow. */
 typedef struct
 {
     uint8_t *qc; ///< the QUIC connection's context span (::QuicConnNs::bind, member ctx)
 } H3ConnBind;
 
-/** @brief What the application is told about, and the opaque it is told with. */
+/** @brief The callbacks of the application, and the opaque pointer that each one gets. */
 typedef struct
 {
     H3FieldFn on_field;     ///< invoked for each field of a completed request
     H3RequestFn on_request; ///< invoked after the last field
+    H3ReadyFn ready;        ///< asked before the first field; NULL is an application that is always ready
     void *app;              ///< opaque, passed back to the callbacks
 } H3ConnAppArgs;
 
-/** @brief One response, serialized onto a request stream. */
+/** @brief RFC 9114 sec 4.1: what the steps of one response take. */
 typedef struct
 {
-    uint64_t stream_id;       ///< the request stream it answers
-    int status;               ///< HTTP status code
-    const char *content_type; ///< optional; NULL omits the field
-    const uint8_t *body;      ///< the body (may be empty)
-    size_t body_len;          ///< its length
+    uint64_t stream_id;  ///< the request stream it answers
+    const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
+    size_t head_len;     ///< the length of the head
+    const uint8_t *data; ///< the next bytes of its body
+    size_t data_len;     ///< how many
+    embed_bool end;      ///< the response ends with this step
+    uint64_t error;      ///< the code of a reset (RFC 9114 sec 8.1)
 } H3ConnRespondArgs;
 
 /**
  * @brief HTTP/3 server connection (RFC 9114).
  *
- * The connection's storage is the CALLER's. It arrives as the entry's borrow, and this file lays
- * its context and per-stream buffers out at compile-time offsets inside it. A caller binds the QUIC
- * connection under it, sets the members a call takes, invokes it through ::H3Conn with those bytes,
- * and reads the outcome off the same handle.
+ * The storage of the connection is the borrow that the caller gives to each entry. The context and the buffer of each
+ * stream are at compile-time offsets in it. A caller binds the QUIC connection, and sets the members that a call takes.
+ * It then calls the entry through ::H3Conn with those bytes, and reads the result from ::H3ConnV.
  *
  * @code{.c}
  *   // Bind the QUIC connection, then start.
@@ -88,22 +94,34 @@ typedef struct
  *   H3Conn.init(byte_span);
  *   // Send a response.
  *   H3Conn.respond_args.stream_id = id;
- *   H3Conn.respond_args.status = 200;
- *   H3Conn.respond(byte_span);
+ *   H3Conn.respond_args.head = "HTTP/1.1 200 OK\r\n\r\n";
+ *   H3Conn.respond_args.head_len = 19;
+ *   H3Conn.respond_args.end = EMBED_TRUE;
+ *   H3Conn.respond_head(byte_span);
  * @endcode
  *
  * @var H3ConnVars::bind
  *                                the QUIC connection under this one; the storage is the borrow
  * @var H3ConnVars::app_args
- *                                what the application is told about
+ *                                the callbacks of the application
  * @var H3ConnVars::respond_args
- *                                one response, serialized onto a request stream
+ *                                what a step of a response carries
  * @var H3ConnVars::ok
  *                                a call's true/false outcome
+ * @var H3ConnVars::n
+ *                                the bytes of a body that respond_room found
  * @var H3ConnNs::init
  *                              open the connection and install its hooks on the bound QUIC connection
- * @var H3ConnNs::respond
- *                              serialize HEADERS + DATA onto a request stream and finish it
+ * @var H3ConnNs::resume
+ *                              give the application the requests that came while it was not ready
+ * @var H3ConnNs::respond_head
+ *                              send the fields of the head in a HEADERS frame. A FALSE sent nothing
+ * @var H3ConnNs::respond_room
+ *                              the bytes of the body that the stream takes now. FALSE: our side of it ended
+ * @var H3ConnNs::respond_data
+ *                              send the bytes in DATA frames. More bytes than the room send nothing, and give FALSE
+ * @var H3ConnNs::respond_reset
+ *                              end the stream with the code in error, because it has no response
  *
  * @ref H3ConnNs::init overwrites the bound QUIC connection's callbacks with this engine's hooks. Thus
  * the application callback goes in @ref H3ConnVars::app_args and not on the transport.
@@ -121,6 +139,7 @@ typedef struct
     H3ConnAppArgs app_args;
     H3ConnRespondArgs respond_args;
     embed_bool ok;
+    size_t n;
 } H3ConnVars;
 
 /** @brief The operands and the outcome. */
@@ -130,13 +149,21 @@ extern H3ConnVars H3ConnV;
 typedef struct
 {
     void (*const init)(uint8_t *work);
-    void (*const respond)(uint8_t *work);
+    void (*const resume)(uint8_t *work);
+    void (*const respond_head)(uint8_t *work);
+    void (*const respond_room)(uint8_t *work);
+    void (*const respond_data)(uint8_t *work);
+    void (*const respond_reset)(uint8_t *work);
 } H3ConnNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in H3ConnV, or a region of the borrow at a fixed offset.
 void protocore_h3_conn_init(uint8_t *work);
-void protocore_h3_conn_respond(uint8_t *work);
+void protocore_h3_conn_resume(uint8_t *work);
+void protocore_h3_conn_respond_head(uint8_t *work);
+void protocore_h3_conn_respond_room(uint8_t *work);
+void protocore_h3_conn_respond_data(uint8_t *work);
+void protocore_h3_conn_respond_reset(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `H3Conn.init(work)` resolves to a named function
@@ -144,7 +171,11 @@ void protocore_h3_conn_respond(uint8_t *work);
 // included.
 static const H3ConnNs H3Conn __attribute__((unused)) = {
     .init = protocore_h3_conn_init,
-    .respond = protocore_h3_conn_respond,
+    .resume = protocore_h3_conn_resume,
+    .respond_head = protocore_h3_conn_respond_head,
+    .respond_room = protocore_h3_conn_respond_room,
+    .respond_data = protocore_h3_conn_respond_data,
+    .respond_reset = protocore_h3_conn_respond_reset,
 };
 
 EMBED_END_DECLS
