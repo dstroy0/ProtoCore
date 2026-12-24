@@ -845,6 +845,7 @@ src/
 │   │   │   │   └── autoip.c
 │   │   │   ├── core/
 │   │   │   │   ├── dispatch.c
+│   │   │   │   ├── output.c
 │   │   │   │   ├── stats.c
 │   │   │   │   ├── tick.c
 │   │   │   │   └── timeouts.c
@@ -2118,6 +2119,7 @@ src/
 │   │   └── autoip.h
 │   ├── core/
 │   │   ├── dispatch.h
+│   │   ├── output.h
 │   │   ├── stats.h
 │   │   ├── tick.h
 │   │   └── timeouts.h
