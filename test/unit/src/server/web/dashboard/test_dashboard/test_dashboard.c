@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the dashboard widget table and its JSON serializers (server/web/dashboard/dashboard.h).
@@ -742,10 +742,11 @@ void test_a_base_path_too_long_registers_nothing(void)
 void test_a_layout_past_its_buffer_answers_500(void)
 {
     static const char LABEL[] = "a label of forty octets for each widget.";
+    static const char KEY[] = "a key of thirty octets each...a key of thirty octets each...";
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS];
     for (size_t i = 0; i < PROTOCORE_DASHBOARD_MAX_WIDGETS; i++)
     {
-        many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, "k", 0.0f, 0.0f, ""};
+        many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, KEY, 0.0f, 0.0f, ""};
     }
     server_reset();
     DashboardV.begin_args.path = NULL;
@@ -754,6 +755,12 @@ void test_a_layout_past_its_buffer_answers_500(void)
     Dashboard.begin(protocore_dashboard_span());
     request("GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(sent("500"));
+
+    // The values document of the same table is also larger than its buffer. A publish then sends nothing.
+    tcp_capture_reset();
+    Dashboard.publish(protocore_dashboard_span());
+    TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
+    TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
     tcp_capture_disable();
 }
 
@@ -828,5 +835,75 @@ void test_a_full_pool_fails_closed(void)
     protocore_plain_guard()->buf_release(nearly, protocore_plain_owner());
     TEST_ASSERT_TRUE(streamed);
     TEST_ASSERT_FALSE(seeded);
+    tcp_capture_disable();
+}
+
+static embed_bool control(const char *msg, char *key, size_t key_cap, float *value)
+{
+    DashboardV.parse_control_args.msg = msg;
+    DashboardV.parse_control_args.key_out = key;
+    DashboardV.parse_control_args.key_cap = key_cap;
+    DashboardV.parse_control_args.value_out = value;
+    Dashboard.parse_control(protocore_dashboard_span());
+    return DashboardV.ok;
+}
+
+// A widget can have the key v or k. RFC 8259 sec 7: an escape in a key gives its character. A member of a nested object
+// is no member of the message.
+void test_a_control_message_is_a_json_object(void)
+{
+    static const struct
+    {
+        const char *msg;
+        const char *key;
+        float value;
+    } GOOD[] = {
+        {"{\"k\":\"v\",\"v\":5}", "v", 5.0f},
+        {"{\"k\":\"k\",\"v\":1e2}", "k", 100.0f},
+        {"{\"k\":\"a\\\"b\",\"v\":2}", "a\"b", 2.0f},
+        {"{\"x\":{\"k\":\"no\",\"v\":9},\"k\":\"yes\",\"v\":3}", "yes", 3.0f},
+        {"{\n\"k\":\"nl\",\r\n\"v\":4\n}", "nl", 4.0f},
+    };
+    char key[16];
+    float value = 0.0f;
+    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(control(GOOD[i].msg, key, sizeof(key), &value), GOOD[i].msg);
+        TEST_ASSERT_EQUAL_STRING(GOOD[i].key, key);
+        TEST_ASSERT_EQUAL_FLOAT(GOOD[i].value, value);
+    }
+    // A text behind the number, a number that no float has, and a value that is no number give no value.
+    static const char *const BAD[] = {
+        "{\"k\":\"led\",\"v\":5abc}",  "{\"k\":\"led\",\"v\":1e39}", "{\"k\":\"led\",\"v\":-1e39}",
+        "{\"k\":\"led\",\"v\":\"5\"}", "{\"k\":\"led\",\"v\":nan}",  "{\"x\":{\"k\":\"led\",\"v\":1}}",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        value = 7.0f;
+        TEST_ASSERT_FALSE_MESSAGE(control(BAD[i], key, sizeof(key), &value), BAD[i]);
+        TEST_ASSERT_EQUAL_STRING("", key);
+        TEST_ASSERT_EQUAL_FLOAT(7.0f, value);
+    }
+}
+
+// A widget with no key gets no reading, and it does not stop the search. An empty base path is the default path.
+void test_a_widget_with_no_key_and_an_empty_path(void)
+{
+    static const protocore_widget NO_KEY[] = {
+        {PROTOCORE_WIDGET_VALUE, "none", NULL, 0.0f, 0.0f, ""},
+        {PROTOCORE_WIDGET_VALUE, "some", "some", 0.0f, 0.0f, ""},
+    };
+    DashboardV.configure_args.widgets = NO_KEY;
+    DashboardV.configure_args.count = 2u;
+    Dashboard.configure(protocore_dashboard_span());
+    DashboardV.set_args.key = "some";
+    DashboardV.set_args.value = 1.0f;
+    Dashboard.set(protocore_dashboard_span());
+    TEST_ASSERT_TRUE(DashboardV.ok);
+
+    server_reset();
+    begin_at("");
+    request("GET /dashboard/layout HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(sent("200 OK"));
     tcp_capture_disable();
 }

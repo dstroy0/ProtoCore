@@ -2494,6 +2494,12 @@
 #error "ProtoCore: PROTOCORE_ENABLE_HTTP3 needs PROTOCORE_ENABLE_UDP"
 #endif
 
+// The dashboard reads the control messages with the JSON reader.
+#define PROTOCORE_ENABLE_DASHBOARD_NEEDS_JSON PROTOCORE_ENABLE_JSON
+#if PROTOCORE_ENABLE_DASHBOARD && !PROTOCORE_ENABLE_DASHBOARD_NEEDS_JSON
+#error "ProtoCore: PROTOCORE_ENABLE_DASHBOARD needs PROTOCORE_ENABLE_JSON"
+#endif
+
 // ---------------------------------------------------------------------------
 // Full Authorization-header capture (internal)
 // ---------------------------------------------------------------------------
