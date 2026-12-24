@@ -1,13 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file redis_resp.c
  * @brief The RESP command encoder and the RESP cursor parser.
  *
- * encode_command writes the array of bulk strings of "Sending commands to a Redis server" into the
- * caller's buffer. parse_reply decodes the one value at the head of the buffered octets, leaves it
- * in ns->reply, and reports the octets it occupied in ns->n.
+ * The call encode_command writes a command into the caller's buffer. The text "Sending commands to a Redis
+ * server" gives its form, bulk strings in one array. The call parse_reply decodes the one value at the head of the
+ * octets. The value goes into the reply of the handle, and its count of octets goes into n.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -16,13 +16,13 @@
 
 #include "services/iot/redis_resp/redis_resp.h"
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded length of a NUL-terminated argument
+#include "cellularum_laboro/cellularum_laboro.h" // The length of an argument, the end of a line, and the doubles.
 #include "memoria_operor/memoria_operor.h"       // memor.cpy: the argument octets an encode moves
 
 EMBED_BEGIN_DECLS
 
-// Write "<first_byte><decimal n>\r\n" into buf at *pos and advance it. The digits fall out low first
-// into tmp and are emitted reversed. False when the prefix would reach cap with the NUL reserved.
+// Write "<first_byte><decimal n>\r\n" into buf at *pos and advance it. The digits come lowest first
+// into tmp, and go out in the other order. False when the prefix would reach cap with the NUL reserved.
 static embed_bool put_len_prefix(char *buf, size_t cap, size_t *pos, char first_byte, size_t n)
 {
     char tmp[20];
@@ -50,93 +50,64 @@ static embed_bool put_len_prefix(char *buf, size_t cap, size_t *pos, char first_
     return EMBED_TRUE;
 }
 
-// Index of the '\r' of the CRLF terminator that ends the line starting at buf[from], or len when no
-// CRLF is buffered.
-static size_t find_crlf(const uint8_t *buf, size_t len, size_t from)
-{
-    for (size_t i = from; i + 1 < len; i++)
-    {
-        if (buf[i] == '\r' && buf[i + 1] == '\n')
-        {
-            return i;
-        }
-    }
-    return len;
-}
+// The largest positive value of an Integer. The largest negative one is one more.
+#define RESP_INT_MAX_MAGNITUDE ((uint64_t)INT64_MAX)
 
-// Read a base-10 integer, an optional leading '-' included, from [buf+from, buf+end).
+// Read a base-10 integer, an optional leading sign included, from [buf+from, buf+end). A number past 64 bits is an
+// error, because a length that wraps puts the reader out of step with the server.
 static embed_bool parse_int(const uint8_t *buf, size_t from, size_t end, int64_t *out)
 {
-    if (from >= end)
-    {
-        return EMBED_FALSE;
-    }
-    embed_bool neg = EMBED_FALSE;
     size_t i = from;
-    if (buf[i] == '-')
+    const embed_bool neg = buf[i] == '-';
+    if (neg || buf[i] == '+')
     {
-        neg = EMBED_TRUE;
         i++;
     }
     if (i >= end)
     {
         return EMBED_FALSE;
     }
-    uint64_t v = 0; // accumulated unsigned. Thus a digit run past the signed maximum still wraps defined
+    const uint64_t most = RESP_INT_MAX_MAGNITUDE + (neg ? 1u : 0u);
+    uint64_t v = 0;
     for (; i < end; i++)
     {
         if (buf[i] < '0' || buf[i] > '9')
         {
             return EMBED_FALSE;
         }
-        v = v * 10u + (uint64_t)(buf[i] - '0');
+        const uint64_t digit = (uint64_t)(buf[i] - '0'); // 0 to 9
+        if (v > (most - digit) / 10u)
+        {
+            return EMBED_FALSE;
+        }
+        v = v * 10u + digit;
     }
     *out = neg ? (int64_t)(0ULL - v) : (int64_t)v; // negated in two's complement, then reinterpreted
     return EMBED_TRUE;
 }
 
-// Compare the slice [buf+from, buf+end) to the NUL-terminated s, folding ASCII letters to lower case.
-static embed_bool slice_ieq(const uint8_t *buf, size_t from, size_t end, const char *s)
+// Whether the slice [buf+from, buf+end) is the text s of n letters, in either case.
+static embed_bool slice_ieq(const uint8_t *buf, size_t from, size_t end, const char *s, size_t n)
 {
-    for (size_t i = from; i < end; i++, s++)
-    {
-        if (*s == '\0')
-        {
-            return EMBED_FALSE;
-        }
-        uint8_t a = buf[i];
-        if (a >= 'A' && a <= 'Z')
-        {
-            a = (uint8_t)(a + 32);
-        }
-        char b = *s;
-        if (b >= 'A' && b <= 'Z')
-        {
-            b = (char)(b + 32);
-        }
-        if (a != (uint8_t)b)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return *s == '\0';
+    return end - from == n && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = (const char *)buf + from, .other = s,
+                                         .cap = n, .ci = EMBED_TRUE);
 }
 
 // The Doubles special forms `,inf\r\n`, `,-inf\r\n` and `,nan\r\n`, the leading '+' accepted. True with
 // *out set when [from,end) is one of them, false with *out untouched otherwise.
 static embed_bool parse_double_special(const uint8_t *buf, size_t from, size_t end, double *out)
 {
-    if (slice_ieq(buf, from, end, "inf") || slice_ieq(buf, from, end, "+inf"))
+    if (slice_ieq(buf, from, end, "inf", 3u) || slice_ieq(buf, from, end, "+inf", 4u))
     {
         *out = 1e308 * 10.0; // overflows to +infinity
         return EMBED_TRUE;
     }
-    if (slice_ieq(buf, from, end, "-inf"))
+    if (slice_ieq(buf, from, end, "-inf", 4u))
     {
         *out = -1e308 * 10.0;
         return EMBED_TRUE;
     }
-    if (slice_ieq(buf, from, end, "nan"))
+    if (slice_ieq(buf, from, end, "nan", 3u))
     {
         double inf = 1e308 * 10.0;
         *out = inf * 0.0; // infinity times zero is NaN
@@ -145,103 +116,31 @@ static embed_bool parse_double_special(const uint8_t *buf, size_t from, size_t e
     return EMBED_FALSE;
 }
 
-// Read the optional [(E|e) [sign] digits] exponent at *i, advancing it. No exponent leaves *exp at 0
-// and returns true; an 'E' with no digits after it returns false.
-static embed_bool parse_exponent(const uint8_t *buf, size_t *i, size_t end, int *exp)
-{
-    *exp = 0;
-    if (!(*i < end && (buf[*i] == 'e' || buf[*i] == 'E')))
-    {
-        return EMBED_TRUE;
-    }
-    (*i)++;
-    embed_bool eneg = EMBED_FALSE;
-    if (*i < end && (buf[*i] == '+' || buf[*i] == '-'))
-    {
-        eneg = (buf[*i] == '-');
-        (*i)++;
-    }
-    embed_bool edig = EMBED_FALSE;
-    while (*i < end && buf[*i] >= '0' && buf[*i] <= '9')
-    {
-        if (*exp < 1000000) // clamped: anything larger saturates the double to infinity or zero
-        {
-            *exp = *exp * 10 + (buf[*i] - '0');
-        }
-        edig = EMBED_TRUE;
-        (*i)++;
-    }
-    if (!edig)
-    {
-        return EMBED_FALSE;
-    }
-    if (eneg)
-    {
-        *exp = -*exp;
-    }
-    return EMBED_TRUE;
-}
-
 // Decode a Doubles line, `,[<+|->]<integral>[.<fractional>][<E|e>[sign]<exponent>]\r\n` or one of the
-// special forms, into a double. The raw text stays authoritative in str.
+// special forms, into a double. The number must fill the line.
 static embed_bool parse_double(const uint8_t *buf, size_t from, size_t end, double *out)
 {
     if (parse_double_special(buf, from, end, out))
     {
         return EMBED_TRUE;
     }
-
-    size_t i = from;
-    embed_bool neg = EMBED_FALSE;
-    if (i < end && (buf[i] == '+' || buf[i] == '-'))
-    {
-        neg = (buf[i] == '-');
-        i++;
-    }
-    double mant = 0.0;
-    embed_bool any = EMBED_FALSE;
-    for (; i < end && buf[i] >= '0' && buf[i] <= '9'; i++)
-    {
-        mant = mant * 10.0 + (buf[i] - '0');
-        any = EMBED_TRUE;
-    }
-    if (i < end && buf[i] == '.')
-    {
-        i++;
-        double scale = 0.1;
-        for (; i < end && buf[i] >= '0' && buf[i] <= '9'; i++)
-        {
-            mant += (buf[i] - '0') * scale;
-            scale *= 0.1;
-            any = EMBED_TRUE;
-        }
-    }
-    if (!any)
+    // cellul.to_double skips white space in front of the number. RESP has none there, and the CR of an empty line is
+    // white space too. Thus the CR at the end always stops the read.
+    const char *const line = (const char *)buf + from;
+    if (EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = line, .cap = 1u))
     {
         return EMBED_FALSE;
     }
-    int exp = 0;
-    if (!parse_exponent(buf, &i, end, &exp))
-    {
-        return EMBED_FALSE;
-    }
-    if (i != end)
-    {
-        return EMBED_FALSE; // octets left over after the number
-    }
-    double scale = 1.0;
-    int e = exp < 0 ? -exp : exp;
-    for (int k = 0; k < e; k++)
-    {
-        scale *= 10.0;
-    }
-    mant = (exp < 0) ? (mant / scale) : (mant * scale);
-    *out = neg ? -mant : mant;
-    return EMBED_TRUE;
+    const char *stop = line;
+    *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = line, .end = &stop);
+    return stop == (const char *)buf + end;
 }
 
+// Octets in front of the data of a Verbatim string: three of the encoding, then the colon.
+#define RESP_VERBATIM_PREFIX 4u
+
 // The length-prefixed bodies: Bulk strings ($), Bulk errors (!), Verbatim strings (=). Checks the
-// declared length and its trailing CRLF against the buffered octets; `$-1` is the Null bulk string.
+// declared length and the CRLF at its end against the buffered octets; `$-1` is the Null bulk string.
 static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_t header_from, size_t header_to,
                                   size_t after_header)
 {
@@ -254,7 +153,7 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
         return EMBED_FALSE;
     }
     // The Null bulk string is the length -1 exactly ("Null bulk strings"). No other negative length
-    // has an encoding. Thus it is a malformed reply and not another spelling of null.
+    // has an encoding. Thus it is a malformed reply.
     if (first_byte == '$' && blen == -1)
     {
         RespV.reply.type = RESP_NULL;
@@ -265,8 +164,8 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
     {
         return EMBED_FALSE;
     }
-    // Compares the declared length against what remains, never forming after_header + blen + 2,
-    // which wraps a 32-bit size_t.
+    // The test compares the declared length with the octets that remain. The sum after_header + blen + 2 can wrap a
+    // 32-bit size_t.
     if (after_header + 2 > len || (uint64_t)blen > (uint64_t)(len - after_header - 2))
     {
         return EMBED_FALSE; // the body and its CRLF are not fully buffered
@@ -285,16 +184,20 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
     }
     else
     {
+        if (blen < (int64_t)RESP_VERBATIM_PREFIX || buf[after_header + RESP_VERBATIM_PREFIX - 1u] != ':')
+        {
+            return EMBED_FALSE;
+        }
         RespV.reply.type = RESP_VERBATIM_STRING;
     }
     RespV.reply.str = (const char *)(buf + after_header);
     RespV.reply.str_len = (size_t)blen;
-    RespV.n = after_header + (size_t)blen + 2; // the body and its trailing CRLF
+    RespV.n = after_header + (size_t)blen + 2; // the body and the CRLF at its end
     return EMBED_TRUE;
 }
 
-// The aggregate headers whose children follow: Arrays (*), Sets (~), Pushes (>). Only the count is
-// read here, and the caller parses each element next; `*-1` is the Null array.
+// The aggregate headers whose children follow: Arrays (*), Sets (~), Pushes (>). This call reads
+// the count only, and the caller parses each element next. The text `*-1` is the Null array.
 static embed_bool parse_aggregate(const uint8_t *work, uint8_t first_byte, size_t header_from, size_t header_to,
                                   size_t after_header)
 {
@@ -368,7 +271,9 @@ void protocore_resp_encode_command(const uint8_t *work)
         {
             return;
         }
-        if (pos + alen + 2 >= cap) // the octets and their CRLF, the NUL still reserved
+        // The octets, their CRLF and the NUL. The caller gives the length, and the prefix left pos below cap. A sum
+        // with the length can wrap, and the difference cannot.
+        if (alen >= cap - pos || cap - pos - alen < 3u)
         {
             return;
         }
@@ -396,14 +301,16 @@ void protocore_resp_parse_reply(const uint8_t *work)
         return;
     }
 
-    const size_t crlf = find_crlf(buf, len, 1);
-    if (crlf == len)
+    const size_t header_from = 1;
+    const char *const crlf =
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (const char *)buf + header_from, .cap = len - header_from,
+                   .other = "\r\n", .other_cap = sizeof("\r\n"), .other_len = sizeof("\r\n") - 1u);
+    if (crlf == NULL)
     {
         return; // the header line is not fully buffered
     }
-    const size_t header_from = 1;
-    const size_t header_to = crlf;
-    const size_t after_header = crlf + 2; // past the CRLF terminator
+    const size_t header_to = (size_t)(crlf - (const char *)buf); // crlf points past header_from
+    const size_t after_header = header_to + 2;                   // past the CRLF terminator
 
     RespV.reply.str = NULL;
     RespV.reply.str_len = 0;
@@ -452,11 +359,11 @@ void protocore_resp_parse_reply(const uint8_t *work)
 
     case '%': { // Maps: N entries. Thus 2N children follow, one per key and one per value
         int64_t entries;
-        if (!parse_int(buf, header_from, header_to, &entries) || entries < 0)
+        if (!parse_int(buf, header_from, header_to, &entries) || entries < 0 || entries > INT64_MAX / 2)
         {
             return;
         }
-        const int64_t children = (int64_t)((uint64_t)entries * 2u); // doubled unsigned, then reinterpreted
+        const int64_t children = entries * 2;
         RespV.reply.type = RESP_MAP;
         RespV.reply.ival = children;
         RespV.reply.count = children;
@@ -483,11 +390,14 @@ void protocore_resp_parse_reply(const uint8_t *work)
         return;
     }
 
-    case ',': // Doubles: the text is authoritative, dval is decoded from it
+    case ',': // Doubles: the text has the value, and dval comes from it
+        if (!parse_double(buf, header_from, header_to, &RespV.reply.dval))
+        {
+            return;
+        }
         RespV.reply.type = RESP_DOUBLE;
         RespV.reply.str = (const char *)(buf + header_from);
         RespV.reply.str_len = header_to - header_from;
-        parse_double(buf, header_from, header_to, &RespV.reply.dval);
         RespV.n = after_header;
         RespV.ok = EMBED_TRUE;
         return;
