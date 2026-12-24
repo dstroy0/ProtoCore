@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,14 +17,21 @@
 
 EMBED_BEGIN_DECLS
 
-// Write the AMS/TCP header (with the final total length) + the 32-octet AMS header. The payload
-// is appended by the caller; `payload_len` is cbData. Returns ADS_HDR_LEN, or 0 if too small.
-static size_t write_header(uint8_t *buf, size_t cap, const AdsRequest *r, AdsCommand cmd, uint32_t payload_len)
+// Write the AMS/TCP header (with the final total length) + the 32-octet AMS header. The caller appends the
+// payload: `fixed_len` octets of fields, then `data_len` octets of data. Returns ADS_HDR_LEN, or 0 if too small.
+static size_t write_header(uint8_t *buf, size_t cap, const AdsRequest *r, AdsCommand cmd, uint32_t fixed_len,
+                           uint32_t data_len)
 {
-    if (!buf || !r || cap < (size_t)ADS_HDR_LEN + payload_len)
+    if (!buf || !r || cap < (size_t)ADS_HDR_LEN + fixed_len)
     {
         return 0;
     }
+    // The caller gives the data length. A sum with it can wrap in 32 bits, and the difference cannot.
+    if (data_len > cap - (size_t)ADS_HDR_LEN - fixed_len)
+    {
+        return 0;
+    }
+    const uint32_t payload_len = fixed_len + data_len; // cbData
     size_t p = 0;
     // AMS/TCP header: reserved(2) + length(4). length covers the AMS header + payload.
     buf[p++] = 0x00;
@@ -61,7 +68,7 @@ void protocore_ads_build_read_device_info(const uint8_t *work)
     size_t cap = AdsV.build_read_device_info_args.cap;
     const AdsRequest *r = AdsV.build_read_device_info_args.r;
 
-    AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_DEVICE_INFO, 0);
+    AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_DEVICE_INFO, 0, 0);
 }
 
 void protocore_ads_build_read_state(const uint8_t *work)
@@ -71,7 +78,7 @@ void protocore_ads_build_read_state(const uint8_t *work)
     size_t cap = AdsV.build_read_state_args.cap;
     const AdsRequest *r = AdsV.build_read_state_args.r;
 
-    AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_STATE, 0);
+    AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_STATE, 0, 0);
 }
 
 void protocore_ads_build_read(const uint8_t *work)
@@ -84,7 +91,7 @@ void protocore_ads_build_read(const uint8_t *work)
     uint32_t index_offset = AdsV.build_read_args.index_offset;
     uint32_t read_len = AdsV.build_read_args.read_len;
 
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ, 12);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ, 12, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -112,7 +119,7 @@ void protocore_ads_build_write(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE, 12 + len);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE, 12, len);
     if (!p)
     {
         AdsV.n = 0;
@@ -146,7 +153,7 @@ void protocore_ads_build_read_write(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ_WRITE, 16 + write_len);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ_WRITE, 16, write_len);
     if (!p)
     {
         AdsV.n = 0;
@@ -180,7 +187,7 @@ void protocore_ads_build_write_control(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE_CONTROL, 8 + len);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE_CONTROL, 8, len);
     if (!p)
     {
         AdsV.n = 0;
@@ -212,7 +219,7 @@ void protocore_ads_build_add_notification(const uint8_t *work)
     uint32_t cycle_time = AdsV.build_add_notification_args.cycle_time;
 
     // IndexGroup + IndexOffset + Length + TransMode + MaxDelay + CycleTime + Reserved(16) = 40.
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_ADD_NOTIFICATION, 40);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_ADD_NOTIFICATION, 40, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -238,7 +245,7 @@ void protocore_ads_build_del_notification(const uint8_t *work)
     const AdsRequest *r = AdsV.build_del_notification_args.r;
     uint32_t notification_handle = AdsV.build_del_notification_args.notification_handle;
 
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_DEL_NOTIFICATION, 4);
+    size_t p = write_header(buf, cap, r, ADS_COMMAND_DEL_NOTIFICATION, 4, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -375,7 +382,7 @@ void protocore_ads_parse_read_device_info(const uint8_t *work)
     out->version_minor = data[5];
     out->version_build = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = data + 6, .width = MMGR_ENDIAN_16);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->device_name, .src = data + 8, .bytes = ADS_DEVICE_NAME_LEN);
-    out->device_name[ADS_DEVICE_NAME_LEN] = '\0'; // the field is not guaranteed NUL-terminated
+    out->device_name[ADS_DEVICE_NAME_LEN] = '\0'; // the field can have no NUL
     AdsV.ok = EMBED_TRUE;
 }
 
