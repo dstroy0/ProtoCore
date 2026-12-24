@@ -1,16 +1,14 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 1951 INFLATE core (network_drivers/presentation/codec/inflate/inflate.h).
 //
-// test_rfc1951_hand_built_blocks is the load-bearing case: each stream in it is assembled bit by bit
-// from RFC 1951 itself - sec 3.2.3's block header, sec 3.2.4's stored block, sec 3.2.6's fixed code
-// table, sec 3.2.5's length and distance codes and sec 3.1.1's bit order - with the derivation
-// written out beside the octets. Thus nothing here was produced by a compressor and copied.
+// Each stream of test_rfc1951_hand_built_blocks comes from RFC 1951, bit by bit. Sec 3.2.3 has the block header, sec
+// 3.2.4 the stored block, and sec 3.2.6 the fixed code table. Sec 3.2.5 has the length and distance codes, and sec
+// 3.1.1 the bit order. The comment beside the octets shows each step. Thus no compressor made them.
 //
-// One case cannot be built that way. A dynamic-Huffman block (sec 3.2.7) carries its own code
-// lengths. Thus its octets come from a reference ENCODER. The expected value is still the plaintext
-// that was handed to it, never an implementation's output.
+// The octets of the dynamic Huffman block (sec 3.2.7) come from a reference encoder. The expected value is the text
+// that the encoder got.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
@@ -64,27 +62,26 @@ static void expect_malformed(const uint8_t *src, size_t src_len)
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_MALFORMED, InflateV.value);
 }
 
-// Four streams, each written out from the RFC's own tables.
+// The streams come from the tables of the RFC.
 //
 // STORED, sec 3.2.4: BFINAL=1 and BTYPE=00 give the first octet 0x01, then the align, then LEN
 // little-endian and NLEN its ones complement, then the octets themselves. For "Hi": LEN = 0x0002,
 // NLEN = 0xfffd. Thus 01 02 00 fd ff 48 69.
 //
 // FIXED LITERAL, sec 3.2.6: BFINAL=1, BTYPE=01 puts bits 0..2 at 1,1,0. 'A' is 65, and literals
-// 0-143 take the 8-bit codes from 00110000 up. Thus 'A' is 00110000 + 65 = 01110001 written most
-// significant bit first into bits 3..10. End-of-block is symbol 256, the 7-bit 0000000, in bits
+// 0-143 take the 8-bit codes from 00110000 up. Thus the code of A is 00110000 + 65 = 01110001, with its most
+// significant bit first, in bits 3..10. End-of-block is symbol 256, the 7-bit 0000000, in bits
 // 11..17.
 //   bits  0..7  = 1,1,0,0,1,1,1,0 -> 0x73
 //   bits  8..15 = 0,0,1,0,0,0,0,0 -> 0x04
 //   bits 16..17 plus the pad      -> 0x00
 //
-// FIXED BACK-REFERENCE, sec 3.2.5: after the same literal 'A', length 3 is code 257 with no extra
-// bits (the 7-bit 0000001, bits 11..17) and distance 1 is code 0 with no extra bits (the 5-bit
-// 00000, bits 18..22), then end-of-block in bits 23..29. That copies three octets from one back. Thus
-// the output is "AAAA".
+// FIXED BACK-REFERENCE, sec 3.2.5: the same literal 'A' comes first. Length 3 is code 257 with no extra bits, the
+// 7-bit 0000001 in bits 11..17. Distance 1 is code 0 with no extra bits, the 5-bit 00000 in bits 18..22. End-of-block
+// is in bits 23..29. The reference copies three octets from one back. Thus the output is "AAAA".
 //   bits 16..23 = 0,1,0,0,0,0,0,0 -> 0x02
 //
-// EMPTY, sec 3.2.3 plus 3.2.6: a final fixed block holding nothing but end-of-block.
+// EMPTY, sec 3.2.3 and sec 3.2.6: a final fixed block with end-of-block alone.
 //   bits 0..2 header, bits 3..9 the 7-bit 0000000 -> 0x03 0x00
 void test_rfc1951_hand_built_blocks(void)
 {
@@ -107,11 +104,11 @@ void test_rfc1951_hand_built_blocks(void)
     expect_inflates_to(EMPTY, sizeof(EMPTY), NULL, 0);
 }
 
-// RFC 7692 sec 7.2.2: a permessage-deflate payload carries no final block, and the receiver appends
-// 00 00 ff ff before decompressing. The payload here is the same "Hi" as a NON-final fixed block
-// (bit 0 = 0. Thus the first octet is 0xf2 and not 0xf3), followed by the empty stored block that
-// the marker completes.
-//   'H' is 72 -> 01111000, 'i' is 105 -> 10011001
+// RFC 7692 sec 7.2.2: a permessage-deflate payload has no final block, and the receiver adds 00 00 ff ff to it. The
+// payload here is "Hi" in a fixed block with BFINAL 0. Thus its first octet is 0xf2. The empty stored block that the
+// marker completes is behind it.
+//
+//   H = 72 -> 01111000 and i = 105 -> 10011001
 //   bits  0..7  = 0,1,0,0,1,1,1,1 -> 0xf2
 //   bits  8..15 = 0,0,0,1,0,0,1,1 -> 0xc8
 //   bits 16..23 = 0,0,1,0,0,0,0,0 -> 0x04
@@ -130,15 +127,13 @@ void test_permessage_deflate_payload_with_the_marker(void)
     expect_inflates_to(buf, sizeof(PAYLOAD) + 4, "Hi", 2);
 }
 
-// The plaintext handed to a reference encoder to obtain the dynamic-Huffman block below.
+// The text that the reference encoder got for the dynamic Huffman block below.
 static const char DYN_TEXT[] = "the quick brown fox jumps over the lazy dog. "
                                "pack my box with five dozen liquor jugs. "
                                "how vexingly quick daft zebras jump!";
 
-// One dynamic-Huffman block (sec 3.2.7): BFINAL=1, BTYPE=10, then the HLIT/HDIST/HCLEN counts, the
-// code-length code lengths, the run-length coded literal/length and distance code lengths, and the
-// data. That structure cannot be hand-packed at any reasonable cost. Thus these octets came out of a
-// reference encoder; the value asserted is DYN_TEXT, which is what went in.
+// One dynamic Huffman block (sec 3.2.7) with BFINAL 1 and BTYPE 10. The HLIT, HDIST and HCLEN counts and the code
+// lengths come first, and then the data. A reference encoder made these octets from DYN_TEXT.
 static const uint8_t DYN_BLOCK[] = {
     0x2d, 0x8d, 0xdb, 0x11, 0xc3, 0x20, 0x0c, 0x04, 0x5b, 0xb9, 0x34, 0xe0, 0x9e, 0x20, 0x16, 0xa0, 0x04, 0x23, 0x9b,
     0xa7, 0xa1, 0xfa, 0x68, 0x3c, 0xf9, 0xde, 0xbd, 0xbd, 0x1a, 0x08, 0x57, 0xe3, 0xf7, 0x17, 0x36, 0xcb, 0x48, 0x70,
@@ -153,15 +148,14 @@ void test_dynamic_huffman_block(void)
     expect_inflates_to(DYN_BLOCK, sizeof(DYN_BLOCK), DYN_TEXT, sizeof(DYN_TEXT) - 1);
 }
 
-// sec 3.2.3: BTYPE = 11 is reserved. Thus a block that claims it is not a stream.
+// sec 3.2.3 reserves BTYPE 11. Thus a block with that type is an error.
 void test_reserved_block_type_is_refused(void)
 {
     static const uint8_t RESERVED[] = {0x06}; // BFINAL=0, BTYPE=11
     expect_malformed(RESERVED, sizeof(RESERVED));
 }
 
-// sec 3.2.4: NLEN is the ones complement of LEN. Thus a stored block whose pair disagrees is corrupt
-// and must not be copied out.
+// sec 3.2.4: NLEN is the ones complement of LEN. The decoder copies no octet of a stored block where they disagree.
 void test_stored_block_nlen_must_be_the_complement(void)
 {
     static const uint8_t BAD_NLEN[] = {0x01, 0x02, 0x00, 0xfd, 0xfe, 0x48, 0x69};
@@ -176,9 +170,8 @@ void test_stored_block_nlen_must_be_the_complement(void)
     expect_malformed(NO_LEN, sizeof(NO_LEN));
 }
 
-// sec 3.2.6: "Literal/length values 286-287 will never actually occur in the compressed data" and
-// "distance codes 30-31 will never actually occur". A stream that emits one is malformed, not a
-// stream carrying an unknown extension.
+// sec 3.2.6: "Literal/length values 286-287 will never actually occur in the compressed data". The same is true for
+// distance codes 30 and 31. A stream with one of them is malformed.
 void test_symbols_that_never_occur_are_refused(void)
 {
     // Symbol 286 is 280 + 6. Thus its 8-bit code is 11000000 + 6 = 11000110 in bits 3..10.
@@ -194,8 +187,7 @@ void test_symbols_that_never_occur_are_refused(void)
     expect_malformed(DIST_30, sizeof(DIST_30));
 }
 
-// sec 3.2.5 bounds a distance by what has already been produced: the window is the output itself. Thus
-// a back-reference reaching before the start of it has nothing to copy.
+// sec 3.2.5: the output is the window of a distance. Thus a reference to a place before its start is an error.
 void test_distance_before_the_start_of_output_is_refused(void)
 {
     // Length code 257 then distance code 1 (distance 2), with nothing produced yet.
@@ -205,7 +197,7 @@ void test_distance_before_the_start_of_output_is_refused(void)
     expect_malformed(TOO_FAR, sizeof(TOO_FAR));
 }
 
-// A final block that ends before its end-of-block symbol is an incomplete stream, not an empty one.
+// A final block with no end-of-block symbol is an incomplete stream.
 void test_truncated_stream_is_refused(void)
 {
     static const uint8_t FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};
@@ -217,7 +209,7 @@ void test_truncated_stream_is_refused(void)
     expect_malformed(DYN_HDR, sizeof(DYN_HDR));
 }
 
-// The output buffer is the window. Thus a message larger than it is refused and not wrapped.
+// The output buffer is the window. The decoder gives an error for a message that is larger than the buffer.
 void test_output_overflow_fails_closed(void)
 {
     static const uint8_t FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};
@@ -247,7 +239,7 @@ void test_output_overflow_fails_closed(void)
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_OVERFLOW, InflateV.value);
 }
 
-// Working memory one octet short of the Huffman tables is refused before anything is decoded.
+// With one octet less than the Huffman tables need, the decoder gives INFLATE_ERR_SCRATCH and reads no input.
 void test_scratch_too_small_fails_closed(void)
 {
     static const uint8_t FIXED_A[] = {0x73, 0x04, 0x00};
@@ -271,4 +263,272 @@ void test_two_blocks_concatenate(void)
     // Non-final stored "Hi" (BFINAL=0 so the first octet is 0x00), then the final fixed "A".
     static const uint8_t TWO[] = {0x00, 0x02, 0x00, 0xfd, 0xff, 0x48, 0x69, 0x73, 0x04, 0x00};
     expect_inflates_to(TWO, sizeof(TWO), "HiA", 3);
+}
+
+/** @brief The longest stream that a case builds, in octets. */
+#define STREAM_CAP 32u
+
+/** @brief The code length codes that dyn_begin sends (RFC 1951 sec 3.2.7): the order puts symbol 1 at place 17. */
+#define DYN_CODE_LENGTHS 18u
+
+/** @brief The longest run of zero lengths that one symbol 18 gives (RFC 1951 sec 3.2.7). */
+#define DYN_ZERO_RUN_MAX 138u
+
+/** @brief The shortest run of zero lengths that one symbol 18 gives (RFC 1951 sec 3.2.7). */
+#define DYN_ZERO_RUN_MIN 11u
+
+static uint8_t s_stream[STREAM_CAP];
+static size_t s_stream_bits;
+
+// One bit behind the others. RFC 1951 sec 3.1.1: the first bit of an octet is its least significant one.
+static void put_bit(unsigned bit)
+{
+    TEST_ASSERT_TRUE(s_stream_bits < STREAM_CAP * 8u);
+    // Explicit cast keeps the one bit in its octet
+    s_stream[s_stream_bits / 8u] |= (uint8_t)((bit & 1u) << (s_stream_bits % 8u));
+    s_stream_bits++;
+}
+
+// The @p count bits of @p value, the least significant first, as each field but a Huffman code goes.
+static void put_field(unsigned value, unsigned count)
+{
+    for (unsigned i = 0u; i < count; i++)
+    {
+        put_bit(value >> i);
+    }
+}
+
+// The Huffman code @p code of @p count bits, the most significant first.
+static void put_code(unsigned code, unsigned count)
+{
+    for (unsigned i = count; i > 0u; i--)
+    {
+        put_bit(code >> (i - 1u));
+    }
+}
+
+// Starts a stream with the header of its one block. RFC 1951 sec 3.2.3: BFINAL is 1.
+static void stream_begin(unsigned type)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stream, .bytes = sizeof(s_stream), .val = 0u);
+    s_stream_bits = 0u;
+    put_field(1u, 1u);
+    put_field(type, 2u);
+}
+
+// The stream is malformed.
+static void expect_stream_malformed(void)
+{
+    expect_malformed(s_stream, (s_stream_bits + 7u) / 8u);
+}
+
+// Starts a dynamic block of @p literals literal and length codes and @p distances distance codes. Its code length code
+// has 5 symbols. Symbols 0, 1 and 2 have the codes 00, 01 and 10. Symbols 16 and 18 have the codes 110 and 111.
+static void dyn_begin(unsigned literals, unsigned distances)
+{
+    static const uint8_t lengths[DYN_CODE_LENGTHS] = {3u, 0u, 3u, 2u, 0u, 0u, 0u, 0u, 0u,
+                                                      0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 2u};
+    stream_begin(2u);
+    put_field(literals - 257u, 5u);
+    put_field(distances - 1u, 5u);
+    put_field(DYN_CODE_LENGTHS - 4u, 4u);
+    for (unsigned i = 0u; i < DYN_CODE_LENGTHS; i++)
+    {
+        put_field(lengths[i], 3u);
+    }
+}
+
+// One code length of 0, 1 or 2 in a block of dyn_begin.
+static void dyn_length(unsigned length)
+{
+    put_code(length, 2u);
+}
+
+// @p count code lengths of zero in a block of dyn_begin. The count is DYN_ZERO_RUN_MIN or more.
+static void dyn_zeros(unsigned count)
+{
+    while (count != 0u)
+    {
+        unsigned run = count < DYN_ZERO_RUN_MAX ? count : DYN_ZERO_RUN_MAX;
+        if (count > run && count - run < DYN_ZERO_RUN_MIN)
+        {
+            run -= DYN_ZERO_RUN_MIN;
+        }
+        put_code(7u, 3u);
+        put_field(run - DYN_ZERO_RUN_MIN, 7u);
+        count -= run;
+    }
+}
+
+// RFC 1951 sec 3.2.7: a block has 286 literal and length codes at most. Sec 3.2.6 has 30 distance codes.
+void test_too_many_codes_are_refused(void)
+{
+    stream_begin(2u);
+    put_field(31u, 5u);
+    put_field(0u, 9u);
+    expect_stream_malformed();
+
+    stream_begin(2u);
+    put_field(0u, 5u);
+    put_field(31u, 5u);
+    put_field(0u, 4u);
+    expect_stream_malformed();
+}
+
+// The input ends inside the code lengths of the code length code, inside the code lengths, and inside a repeat count.
+void test_a_cut_dynamic_header_is_refused(void)
+{
+    stream_begin(2u);
+    put_field(0u, 10u);
+    put_field(15u, 4u);
+    expect_stream_malformed();
+
+    dyn_begin(257u, 1u);
+    expect_stream_malformed();
+
+    // The header takes 71 bits, and the code of symbol 18 ends at bit 74. The 10 octets then have 6 of its 7 count
+    // bits.
+    dyn_begin(257u, 1u);
+    put_code(7u, 3u);
+    expect_stream_malformed();
+}
+
+// RFC 1951 sec 3.2.7: symbol 16 repeats the length before it, and no run goes past the end of the lengths. The code
+// length code itself is a complete code.
+void test_a_wrong_code_length_is_refused(void)
+{
+    // One code of 1 bit alone leaves a part of the code space with no symbol.
+    stream_begin(2u);
+    put_field(0u, 14u);
+    put_field(1u, 3u);
+    put_field(0u, 9u);
+    expect_stream_malformed();
+
+    dyn_begin(257u, 1u);
+    put_code(6u, 3u);
+    put_field(0u, 2u);
+    expect_stream_malformed();
+
+    dyn_begin(257u, 1u);
+    dyn_zeros(DYN_ZERO_RUN_MAX * 2u);
+    expect_stream_malformed();
+}
+
+// RFC 1951 sec 3.2.7: each block has a code for symbol 256, its end.
+void test_a_block_with_no_end_code_is_refused(void)
+{
+    dyn_begin(257u, 1u);
+    dyn_zeros(258u);
+    expect_stream_malformed();
+}
+
+// RFC 1951 sec 3.2.2: the lengths of a code fill the code space. More codes than the space has are an error. Fewer are
+// an error too, but for one code of one bit.
+void test_a_code_that_does_not_fill_its_space_is_refused(void)
+{
+    // Three literal codes of one bit
+    dyn_begin(257u, 1u);
+    dyn_length(1u);
+    dyn_length(1u);
+    dyn_zeros(254u);
+    dyn_length(1u);
+    dyn_length(0u);
+    expect_stream_malformed();
+
+    // One literal code of two bits, and the end code of one bit
+    dyn_begin(257u, 1u);
+    dyn_length(2u);
+    dyn_zeros(255u);
+    dyn_length(1u);
+    dyn_length(0u);
+    expect_stream_malformed();
+
+    // Three distance codes of one bit
+    dyn_begin(257u, 3u);
+    dyn_zeros(256u);
+    dyn_length(1u);
+    dyn_length(1u);
+    dyn_length(1u);
+    dyn_length(1u);
+    expect_stream_malformed();
+
+    // One distance code of two bits
+    dyn_begin(257u, 1u);
+    dyn_zeros(256u);
+    dyn_length(1u);
+    dyn_length(2u);
+    expect_stream_malformed();
+}
+
+// RFC 1951 sec 3.2.7: a block with one distance code has a code length of one for it, and one unused code. The unused
+// code is an error in the data.
+void test_one_code_of_one_bit(void)
+{
+    // The end code alone, as the bit 0
+    dyn_begin(257u, 1u);
+    dyn_zeros(256u);
+    dyn_length(1u);
+    dyn_length(1u);
+    put_code(0u, 1u);
+    expect_inflates_to(s_stream, (s_stream_bits + 7u) / 8u, NULL, 0u);
+
+    // Symbol 257, a length of 3, as the bit 1. The unused distance code is the bit 1 behind it.
+    dyn_begin(258u, 1u);
+    dyn_zeros(256u);
+    dyn_length(1u);
+    dyn_length(1u);
+    dyn_length(1u);
+    put_code(1u, 1u);
+    put_code(1u, 1u);
+    put_field(0u, 16u);
+    expect_stream_malformed();
+}
+
+// The input ends inside the extra bits of a length and of a distance (RFC 1951 sec 3.2.5).
+void test_cut_extra_bits_are_refused(void)
+{
+    // Literal 144 has 9 bits and length symbol 281 has 8. The third octet then has 4 bits for 5 extra bits.
+    stream_begin(1u);
+    put_code(0x190u, 9u);
+    put_code(0xC1u, 8u);
+    expect_stream_malformed();
+
+    // Length symbol 257 has 7 bits and distance symbol 29 has 5. The second octet then has 1 bit for 13 extra bits.
+    stream_begin(1u);
+    put_code(1u, 7u);
+    put_code(29u, 5u);
+    expect_stream_malformed();
+}
+
+// The third block with BFINAL 0 ends at bit 30. The last two bits of the input are no block header.
+void test_a_cut_block_header_is_refused(void)
+{
+    stream_begin(1u);
+    s_stream[0] = 0u;
+    s_stream_bits = 0u;
+    for (unsigned block = 0u; block < 3u; block++)
+    {
+        put_field(0u, 1u);
+        put_field(1u, 2u);
+        put_code(0u, 7u);
+    }
+    expect_stream_malformed();
+}
+
+// A literal that finds the output full ends the call with INFLATE_ERR_OVERFLOW.
+void test_a_literal_past_the_output_is_refused(void)
+{
+    static const uint8_t fixed_ab[] = {0x73, 0x74, 0x02, 0x00};
+    size_t out_len = 0u;
+    InflateV.raw_args.src = fixed_ab;
+    InflateV.raw_args.src_len = sizeof(fixed_ab);
+    InflateV.raw_args.dst = g_out;
+    InflateV.raw_args.dst_cap = 1u;
+    InflateV.raw_args.out_len = &out_len;
+    InflateV.raw_args.scratch = g_scratch;
+    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    Inflate.raw(inflate_work);
+    TEST_ASSERT_EQUAL_INT(INFLATE_ERR_OVERFLOW, InflateV.value);
+    TEST_ASSERT_EQUAL_HEX8('A', g_out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0u, g_out[1]);
 }
