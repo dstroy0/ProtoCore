@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Haas Machine Data Collection Q-command codec
@@ -21,17 +21,13 @@
 // Example Response cell, copied from the command table of [NGC]. Thus the document, and not the
 // own output of this codec, catches a splitter that lost a field or kept the separator space.
 //
-// Three cases FAIL by design, and all three cite [NGC]:
+// Three rules come from [NGC]:
 //
-// - test_numbered_query_is_terminated_with_a_new_line and
-//   test_macro_query_is_terminated_with_a_new_line. The [NGC] Query Format is ?Q###, where ### is
-//   the query number, with a new line at the end. A new line is LF (0x0A). The same section names
-//   a CR when it wants one: it writes the response terminator as "/r/n". But haas_mdc.c:88 and
-//   :101 send a bare CR (0x0D), which ends no line by that sentence.
-// - test_ngc_ethernet_response_is_parsed. By the [NGC] Response Format, responses from the control
-//   start with > and end with /r/n, with no STX and no ETB. The header haas_mdc.h advertises "a raw TCP socket
-//   (Setting 143, default port 5051)", exactly the transport of that sentence. But the parser
-//   demands the [S143] RS-232 frame, and rejects the NGC form.
+// - The Query Format is ?Q###, where ### is the query number, with a new line at the end. A new line is LF (0x0A). The
+//   same section names a CR when it wants one: it writes the response terminator as "/r/n".
+// - The ?Q600 line is a query of the same family, and it has the same end.
+// - By the Response Format, responses from the control start with > and end with /r/n, with no STX and no ETB. That is
+//   the raw TCP transport, and the parser takes that form also.
 //
 // Properties, and not published values. The first is the removal of DPRNT DC2 (0x12) / DC4 (0x14).
 // The document [DPR] says only that the Haas machine does not need POPEN and PCLOS, and names no
@@ -417,4 +413,73 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, sizeof(buf), 100));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(NULL, sizeof(buf), HAAS_Q_SERIAL));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(buf, 0, HAAS_Q_SERIAL));
+}
+
+// A frame that is not complete is no reply, also behind the tail of the reply before it. A frame with no payload
+// answers no query.
+void test_a_frame_with_no_complete_payload_is_refused(void)
+{
+    static const char *const FRAME[] = {
+        "\x02", ">\r\n\x02MODE, ZERO", ">", ">MODE, ZERO", ">\r\n", "\x02\x17", "\x02   \x17", "MODE, ZERO\r\n", "",
+    };
+    HaasMdcResp r;
+    for (size_t i = 0u; i < sizeof(FRAME) / sizeof(FRAME[0]); i++)
+    {
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = FRAME[i], .cap = MMGR_CARCER_MAX);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_haas_mdc_parse(FRAME[i], len, &r), FRAME[i]);
+        TEST_ASSERT_EQUAL_UINT8(0u, r.n_fields);
+    }
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(">A\r\n", 4u, NULL));
+
+    // A line feed alone ends an Ethernet reply also, and an empty field stays a field.
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(">MODE,,\n", 8u, &r));
+    TEST_ASSERT_EQUAL_UINT8(3u, r.n_fields);
+    assert_field(&r, 0, "MODE");
+    TEST_ASSERT_EQUAL_size_t(0u, r.field_len[1]);
+    TEST_ASSERT_EQUAL_size_t(0u, r.field_len[2]);
+}
+
+// Each number has at most 32 bits. The parser refuses a larger one, and it does not become a small one.
+void test_a_number_past_32_bits_is_refused(void)
+{
+    HaasMdcStatus st;
+    uint32_t var = 0;
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI, IDLE, PARTS, 4294967295"), &st));
+    TEST_ASSERT_TRUE(st.parts_valid);
+    TEST_ASSERT_EQUAL_UINT32(4294967295u, st.parts);
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI, IDLE, PARTS, 4294967296"), &st));
+    TEST_ASSERT_FALSE(st.parts_valid);
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 42949672950, 1"), &var, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, , 1"), &var, NULL, NULL));
+}
+
+// A reply with fewer fields than its form has gives what is there. An absent operand gives false.
+void test_short_replies_and_absent_operands(void)
+{
+    HaasMdcStatus st;
+    HaasMdcResp none = {0};
+    char buf[8];
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("STATUS"), &st));
+    TEST_ASSERT_TRUE(st.busy);
+    TEST_ASSERT_NULL(st.status);
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI, IDLE"), &st));
+    TEST_ASSERT_FALSE(st.parts_valid);
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(framed("PROGRAM, MDI"), &st));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(framed("PROGRAMS, MDI, IDLE"), &st));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(&none, &st));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(&none, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_status(NULL, &st));
+
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse_macro(framed("MACRO, 100, 1.0"), NULL, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MACRO, 0.0"), NULL, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(framed("MODEL, 100, 1.0"), NULL, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse_macro(NULL, NULL, NULL, NULL));
+
+    TEST_ASSERT_TRUE(protocore_haas_mdc_field(framed("MODE, ZERO"), 0u, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_field(NULL, 0u, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(NULL));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line("A\r", 2u, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(NULL, 2u, NULL, NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(NULL, sizeof(buf), 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, 0u, 1u));
 }

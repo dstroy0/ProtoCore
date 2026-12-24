@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -12,71 +12,57 @@
 
 #include "services/machine_tool/haas_mdc/haas_mdc.h"
 
-#include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
+#include "cellularum_laboro/cellularum_laboro.h" // cellul: the runs of spaces, commas and digits
+#include "memoria_operor/memoria_operor.h"       // memor.chr: the delimiters of a frame
+#include "verba_scribo/verba_scribo.h"           // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
 
-// Trim leading and trailing spaces from [s, s+len); updates s and len in place.
+// The octets that can come before a DPRNT line, and those that can come after it. DC2 (0x12) is the POPEN of the
+// program, and DC4 (0x14) is its PCLOS.
+#define HAAS_DPRNT_LEAD ">\r\n\x12"
+#define HAAS_DPRNT_TAIL "\r\n\x14"
+
+// Take the spaces at both ends off [s, s+len). The call updates s and len in place.
 static void trim(const char **s, size_t *len)
 {
-    const char *p = *s;
-    size_t n = *len;
-    while (n && p[n - 1] == ' ')
-    {
-        n--;
-    }
-    while (n && *p == ' ')
-    {
-        p++;
-        n--;
-    }
-    *s = p;
-    *len = n;
+    const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = *s, .cap = *len, .other = " ");
+    *s += lead;
+    *len -= lead;
+    *len -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = *s, .cap = *len, .other = " ");
 }
 
-// Compare a parsed field to a NUL-terminated literal without <string.h> / strlen.
+// Whether a parsed field is the text lit, and has no octet more or less.
 static embed_bool field_is(const HaasMdcResp *r, size_t idx, const char *lit)
 {
     if (idx >= r->n_fields)
     {
         return EMBED_FALSE;
     }
-    const char *f = r->field[idx];
-    size_t fl = r->field_len[idx];
-    size_t i = 0;
-    for (; i < fl; i++)
-    {
-        if (lit[i] == '\0' || f[i] != lit[i])
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return lit[i] == '\0'; // both ended together
+    const size_t fl = r->field_len[idx];
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lit, .cap = fl + 1u) == fl &&
+           EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = r->field[idx], .other = lit, .cap = fl);
 }
 
-// Hand-rolled unsigned decimal parse of a (space-trimmed) field; false unless all digits.
+// The unsigned decimal number in a field with no spaces at its ends. A field with another octet, an empty field and a
+// number past 32 bits give false.
 static embed_bool parse_u32(const char *s, size_t len, uint32_t *out)
 {
-    trim(&s, &len);
-    if (len == 0)
+    if (len == 0 || EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = len, .other = "0123456789") != len)
     {
         return EMBED_FALSE;
     }
     uint32_t v = 0;
     for (size_t i = 0; i < len; i++)
     {
-        if (s[i] < '0' || s[i] > '9')
+        const uint32_t digit = (uint32_t)(s[i] - '0'); // 0 to 9: the span above has digits alone
+        if (v > (UINT32_MAX - digit) / 10u)
         {
             return EMBED_FALSE;
         }
-        v = v * 10 + (uint32_t)(s[i] - '0');
+        v = v * 10u + digit;
     }
-    // The false half is unreachable: parse_u32() is static and both call sites (protocore_haas_mdc_parse_status,
-    // protocore_haas_mdc_parse_macro) always pass the address of a local, never NULL.
-    if (out)
-    {
-        *out = v;
-    }
+    *out = v;
     return EMBED_TRUE;
 }
 
@@ -118,38 +104,27 @@ embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *ou
     }
     out->n_fields = 0;
 
-    // Two published frames carry the same CSV payload, and this codec serves both transports.
-    // [S143] RS-232: "<STX><CSV response><ETB><CR/LF><0x3E>" - the payload is strictly between STX
-    // and the first following ETB. [NGC] Ethernet: "Responses from the control begin with > and end
-    // with /r/n" - no STX, no ETB. The RS-232 window is looked for first. Thus a prompt and a CR/LF
-    // left over from a previous reply sit outside it and belong to no field.
+    // Haas publishes two frames for the same CSV payload, one for each transport. The RS-232 frame of Setting 143 is
+    // "<STX><CSV response><ETB><CR/LF><0x3E>". Its payload is between STX and the first ETB after it. The Ethernet
+    // frame of the NGC has no STX and no ETB: "Responses from the control begin with > and end with /r/n". The parser
+    // looks for the RS-232 frame first. Thus a prompt and a CR/LF of the last reply are in no field.
     const char *p = NULL;
     size_t plen = 0;
 
-    size_t stx = 0;
-    embed_bool have_stx = EMBED_FALSE;
-    for (size_t i = 0; i < len; i++)
+    const char *const stx = EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX);
+    if (stx != NULL)
     {
-        if (buf[i] == PROTOCORE_HAAS_MDC_STX)
+        p = stx + 1;
+        const size_t rest = len - (size_t)(p - buf); // p is in the buffer or at its end. Thus the difference fits
+        const char *const etb =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = rest, .val = PROTOCORE_HAAS_MDC_ETB);
+        if (etb == NULL)
         {
-            stx = i;
-            have_stx = EMBED_TRUE;
-            break;
+            return EMBED_FALSE; // the rest of the frame is still to come
         }
+        plen = (size_t)(etb - p); // etb is at p or behind it
     }
-    if (have_stx)
-    {
-        for (size_t i = stx + 1; i < len; i++)
-        {
-            if (buf[i] == PROTOCORE_HAAS_MDC_ETB)
-            {
-                p = buf + stx + 1;
-                plen = i - stx - 1;
-                break;
-            }
-        }
-    }
-    if (p == NULL)
+    else
     {
         // The NGC frame BEGINS with the prompt and ENDS with CR/LF. Thus both bound the payload the
         // same way STX and ETB do. A prompt anywhere else is the tail of the previous reply, and a
@@ -158,44 +133,32 @@ embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *ou
         {
             return EMBED_FALSE;
         }
-        size_t end = 0;
-        embed_bool have_end = EMBED_FALSE;
-        for (size_t i = 1; i < len; i++)
-        {
-            if (buf[i] == '\r' || buf[i] == '\n')
-            {
-                end = i;
-                have_end = EMBED_TRUE;
-                break;
-            }
-        }
-        if (!have_end)
+        p = buf + 1;
+        plen = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = len - 1u, .other = "\r\n");
+        if (plen == len - 1u)
         {
             return EMBED_FALSE;
         }
-        p = buf + 1;
-        plen = end - 1u;
+    }
+    trim(&p, &plen);
+    if (plen == 0)
+    {
+        return EMBED_FALSE; // a frame with no payload answers no query
     }
 
-    // Split the CSV payload; each field trimmed of surrounding spaces. Extra fields past the cap drop.
+    // Split the CSV payload, and take the spaces at both ends off each field. The parse drops a field past the cap.
     size_t start = 0;
-    for (size_t i = 0; i <= plen; i++)
+    while (start <= plen && out->n_fields < PROTOCORE_HAAS_MDC_MAX_FIELDS)
     {
-        if (i == plen || p[i] == ',')
-        {
-            const char *f = p + start;
-            size_t fl = i - start;
-            trim(&f, &fl);
-            if (out->n_fields < PROTOCORE_HAAS_MDC_MAX_FIELDS)
-            {
-                out->field[out->n_fields] = f;
-                out->field_len[out->n_fields] = fl;
-                out->n_fields++;
-            }
-            start = i + 1;
-        }
+        const char *f = p + start;
+        size_t fl = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = f, .cap = plen - start, .other = ",");
+        start += fl + 1u;
+        trim(&f, &fl);
+        out->field[out->n_fields] = f;
+        out->field_len[out->n_fields] = fl;
+        out->n_fields++;
     }
-    return out->n_fields > 0;
+    return EMBED_TRUE;
 }
 
 embed_bool protocore_haas_mdc_field(const HaasMdcResp *r, size_t idx, const char **p, size_t *l)
@@ -304,27 +267,17 @@ embed_bool protocore_haas_mdc_dprnt_line(const char *buf, size_t len, const char
         return EMBED_FALSE;
     }
     // A framed Q response carries an STX - not a DPRNT push.
-    for (size_t i = 0; i < len; i++)
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = buf, .bytes = len, .val = PROTOCORE_HAAS_MDC_STX) != NULL)
     {
-        if (buf[i] == PROTOCORE_HAAS_MDC_STX)
-        {
-            return EMBED_FALSE;
-        }
+        return EMBED_FALSE;
     }
 
-    const char *p = buf;
-    size_t n = len;
     // Strip a leading prompt / newline / POPEN (DC2).
-    while (n && (*p == (char)PROTOCORE_HAAS_MDC_PROMPT || *p == '\r' || *p == '\n' || *p == 0x12))
-    {
-        p++;
-        n--;
-    }
-    // Strip trailing CR / LF / PCLOS (DC4). Interior spaces are preserved (a DPRNT `*` is a space).
-    while (n && (p[n - 1] == '\r' || p[n - 1] == '\n' || p[n - 1] == 0x14))
-    {
-        n--;
-    }
+    const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf, .cap = len, .other = HAAS_DPRNT_LEAD);
+    const char *const p = buf + lead;
+    size_t n = len - lead;
+    // Take CR, LF and PCLOS (DC4) off the end. A space inside the line stays, because a DPRNT `*` is a space.
+    n -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = p, .cap = n, .other = HAAS_DPRNT_TAIL);
     if (n == 0)
     {
         return EMBED_FALSE;

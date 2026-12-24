@@ -1,29 +1,30 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file haas_mdc.h
- * @brief Haas Machine Data Collection (MDC) Q-command codec (PROTOCORE_ENABLE_HAAS_MDC) - a zero-heap codec
- *        for the documented Haas Automation MDC protocol, the `?Q` query set a Haas CNC mill / lathe
- *        control answers over RS-232 (7-E-1, XON/XOFF) or a raw TCP socket (Setting 143, default port
- *        5051). A small, fully-documented CNC read source that fans machine status into HTTP / MQTT.
+ * @brief Haas Machine Data Collection (MDC) Q-command codec (PROTOCORE_ENABLE_HAAS_MDC), with no heap.
  *
- * The device is the collector: it sends `?Q###` queries and the control replies with a framed,
- * comma-delimited payload. This codec builds the queries (@ref protocore_haas_mdc_build_q for the numbered
- * commands and @ref protocore_haas_mdc_build_var for the `?Q600 <var>` macro/system-variable read) and
- * parses the responses (@ref protocore_haas_mdc_parse extracts the CSV payload framed between STX and ETB,
- * then @ref protocore_haas_mdc_value / @ref protocore_haas_mdc_parse_status / @ref protocore_haas_mdc_parse_macro read
- * the typed forms). It also de-multiplexes the unprompted `DPRNT(...)` lines a running G-code program
- * pushes on the same link (@ref protocore_haas_mdc_dprnt_line - raw text, no STX/ETB).
+ * The control of a Haas CNC mill or lathe answers the `?Q` queries of this protocol. The link is RS-232 (7-E-1,
+ * XON/XOFF) or a TCP socket (Setting 143, default port 5051).
  *
- * Wire framing (byte-exact): a request is `?Q###` + CR (`\r`), UPPERCASE. A response payload lives
- * strictly between STX (0x02) and ETB (0x17), followed by CR LF and a `>` (0x3E) prompt byte, e.g.
- * `?Q100\r` -> `\x02SERIAL NUMBER, 1234567\x17\r\n>`. Parse defensively by scanning for the STX/ETB
- * delimiters, not fixed offsets. Q500 has two branches (`PROGRAM, Oxxxxx, <status>, PARTS, n` when
- * idle/running vs `STATUS, BUSY` mid-operation); an unsupported command returns `UNKNOWN`.
+ * The device sends `?Q###` queries, and the control answers with one frame of fields that have commas between
+ * them. The calls @ref protocore_haas_mdc_build_q and @ref protocore_haas_mdc_build_var build the queries. The
+ * second one reads a macro or system variable. The call @ref protocore_haas_mdc_parse splits a response into its
+ * fields. Three calls read the typed forms: @ref protocore_haas_mdc_value, @ref protocore_haas_mdc_parse_status
+ * and @ref protocore_haas_mdc_parse_macro. A G-code program can also push `DPRNT(...)` lines on the same link,
+ * and @ref protocore_haas_mdc_dprnt_line reads them.
  *
- * Reference: Haas Automation service manual "Machine Data Collection" (Setting 143) + the Q-command
- * table and DPRNT how-to; framing cross-checked byte-for-byte against a production Haas serial adapter.
+ * A request is `?Q###` in upper case and an LF. The payload of an RS-232 response is between STX (0x02) and ETB
+ * (0x17). A CR LF and the prompt `>` (0x3E) come after it. For example, `?Q100` gives this answer:
+ * @code
+ *   \x02SERIAL NUMBER, 1234567\x17\r\n>
+ * @endcode
+ * Q500 has two forms: `PROGRAM, Oxxxxx, <status>, PARTS, n` and `STATUS, BUSY`. The control answers `UNKNOWN` to
+ * a command that it does not have.
+ *
+ * The source is the Haas Automation service manual "Machine Data Collection" (Setting 143), the table of the Q
+ * commands and the DPRNT guide.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -44,16 +45,15 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_HAAS_MDC_STX 0x02
 /** @brief End-of-payload byte in an MDC response frame. */
 #define PROTOCORE_HAAS_MDC_ETB 0x17
-/** @brief Trailing ready/prompt byte the control emits after a response. */
+/** @brief The prompt byte that the control gives after a response. */
 #define PROTOCORE_HAAS_MDC_PROMPT 0x3E
 /** @brief Maximum comma-separated fields kept from a response payload (Q500 has 5). */
 #define PROTOCORE_HAAS_MDC_MAX_FIELDS 8
 
-/** @brief The documented numbered Q queries (pass to @ref protocore_haas_mdc_build_q). Unscoped so a value
- *  converts to the `uint16_t` command number without a cast; `?Q600` takes an argument. Thus it has its
- *  own builder (@ref protocore_haas_mdc_build_var) and not a member here. */
-enum HaasQ : uint16_t // NOSONAR(cpp:S3642): unscoped is the documented contract - the builder accepts any Haas
-                      // command number, and this header has no second enum whose values could be confused
+/** @brief The Q queries that have a number, for @ref protocore_haas_mdc_build_q. The enum has no scope. Thus a value
+ *  converts to the `uint16_t` command number without a cast. `?Q600` takes an argument, and thus it has its own call,
+ *  @ref protocore_haas_mdc_build_var. */
+enum HaasQ : uint16_t // NOSONAR(cpp:S3642): the call accepts each Haas command number, and no other enum is here
 {
     HAAS_Q_SERIAL = 100,         ///< machine serial number
     HAAS_Q_SOFTWARE = 101,       ///< control software version
@@ -62,7 +62,7 @@ enum HaasQ : uint16_t // NOSONAR(cpp:S3642): unscoped is the documented contract
     HAAS_Q_TOOL_CHANGES = 200,   ///< total tool changes
     HAAS_Q_TOOL_IN_USE = 201,    ///< tool number in use
     HAAS_Q_POWERON_TIME = 300,   ///< total power-on time
-    HAAS_Q_CUTTING_TIME = 301,   ///< total part-cutting (motion) time
+    HAAS_Q_CUTTING_TIME = 301,   ///< total time of motion in a cut
     HAAS_Q_LAST_CYCLE = 303,     ///< last completed cycle time
     HAAS_Q_PREV_CYCLE = 304,     ///< previous cycle time
     HAAS_Q_M30_COUNTER_1 = 402,  ///< M30 parts counter #1
@@ -70,8 +70,8 @@ enum HaasQ : uint16_t // NOSONAR(cpp:S3642): unscoped is the documented contract
     HAAS_Q_PROGRAM_STATUS = 500, ///< active program + run status + parts counter (three-in-one)
 };
 
-/** @brief A parsed response: the comma-separated payload fields, each trimmed of surrounding spaces
- *  and pointing INTO the caller's buffer (zero-copy; the buffer must outlive the struct). */
+/** @brief A parsed response: the fields of the payload, with no space at their ends. Each field points INTO the
+ *  caller's buffer. Thus the buffer must outlive the struct. */
 typedef struct
 {
     const char *field[PROTOCORE_HAAS_MDC_MAX_FIELDS];
@@ -92,25 +92,24 @@ typedef struct
 } HaasMdcStatus;
 
 /**
- * @brief Build a numbered query line: `?Q<qnum>` + CR (e.g. `protocore_haas_mdc_build_q(..., HAAS_Q_SERIAL)`
- *        -> `"?Q100\r"`). Pass a @ref HaasQ value or a raw command number.
- * @return characters written (excluding the NUL), or 0 on overflow / bad input.
+ * @brief Build a numbered query line: `?Q<qnum>` + LF (e.g. `protocore_haas_mdc_build_q(..., HAAS_Q_SERIAL)`
+ *        -> `"?Q100\n"`). Pass a @ref HaasQ value or a raw command number.
+ * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
 size_t protocore_haas_mdc_build_q(char *buf, size_t cap, uint16_t qnum);
 
 /**
- * @brief Build a macro/system-variable read: `?Q600 <var>` + CR (e.g. `protocore_haas_mdc_build_var(..., 100)`
- *        -> `"?Q600 100\r"`). Reads any readable macro (e.g. #1-999) or system variable.
- * @return characters written (excluding the NUL), or 0 on overflow / bad input.
+ * @brief Build a macro/system-variable read: `?Q600 <var>` + LF (e.g. `protocore_haas_mdc_build_var(..., 100)`
+ *        -> `"?Q600 100\n"`). Reads any readable macro (e.g. #1-999) or system variable.
+ * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
 size_t protocore_haas_mdc_build_var(char *buf, size_t cap, uint32_t var);
 
 /**
- * @brief Parse a response frame: locate the payload between STX (0x02) and ETB (0x17) - scanning, not
- *        by offset - and split it into comma-separated fields, each trimmed of surrounding spaces and
- *        pointing into @p buf. CR/LF and the `>` prompt outside the STX/ETB window are ignored.
- * @return true if a complete `STX ... ETB` frame with at least one field was found; false otherwise
- *         (no frame yet - the caller should accumulate more bytes).
+ * @brief Parse a response frame. The call finds the payload between STX (0x02) and ETB (0x17), and splits it at
+ *        each comma. Each field points into @p buf and has no space at its ends. The call ignores the CR/LF and
+ *        the `>` prompt outside the frame.
+ * @return true for a complete frame with at least one field. False tells the caller to collect more bytes.
  */
 embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *out);
 
@@ -141,20 +140,20 @@ embed_bool protocore_haas_mdc_is_error(const HaasMdcResp *r);
 embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *out);
 
 /**
- * @brief Decode a Q600 response `MACRO, <var>, <value>`. @p var receives the variable number; @p value
- *        / @p value_len point at the value string (trimmed - it is a fixed-width, space-padded decimal
- *        on the wire; exposed as text so the caller keeps full precision without a float parse).
+ * @brief Decode a Q600 response `MACRO, <var>, <value>`. The number of the variable goes into @p var. The
+ *        text of the value, with no space at its ends, goes into @p value and @p value_len. The value stays a text.
+ * Thus the caller has its full precision.
  * @return true on a well-formed `MACRO, ...` response with a numeric variable field.
  */
 embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, const char **value, size_t *value_len);
 
 /**
- * @brief Extract an unprompted `DPRNT(...)` line pushed by a running program: a raw ASCII text line
- *        with NO STX/ETB frame, terminated by CR/LF and optionally bracketed by DC2 (POPEN, 0x12) /
- *        DC4 (PCLOS, 0x14). Strips leading prompt/newline/DC2 and trailing CR/LF/DC4, preserving any
- *        interior spaces (a DPRNT `*` arrives as a space and may be significant).
- * @return true for a non-empty pushed line. False if @p buf contains an STX (it is a framed Q
- *         response, not DPRNT) or is empty after stripping.
+ * @brief Read a `DPRNT(...)` line that a program pushes with no query. The line is ASCII text with NO STX and no
+ *        ETB, and it ends in CR/LF. DC2 (POPEN, 0x12) can come in front of it, and DC4 (PCLOS, 0x14) after it.
+ *        The call takes these control characters and the prompt off both ends. Each space inside the line stays,
+ *        because a DPRNT `*` arrives as a space.
+ * @return true for a line with text. False when @p buf has an STX, the start of a Q response, and when no text
+ *         stays.
  */
 embed_bool protocore_haas_mdc_dprnt_line(const char *buf, size_t len, const char **text, size_t *text_len);
 
