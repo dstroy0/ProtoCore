@@ -2064,6 +2064,9 @@ static uint8_t g_made_ca[X509_BUILD_MAX];
 static uint8_t g_made_leaf[X509_BUILD_MAX];
 static uint8_t g_sign_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(16)));
 
+// The SubjectPublicKeyInfo that the next certificate has, or none for the Ed25519 key of the leaf.
+static X509Bytes g_made_spki;
+
 // Write the certificate with the @p len octets of extensions at @p extensions. The count of its octets.
 static size_t made_cert(uint8_t *out, const uint8_t *extensions, size_t len)
 {
@@ -2075,6 +2078,10 @@ static size_t made_cert(uint8_t *out, const uint8_t *extensions, size_t len)
     Ed25519.pubkey(g_sign_work, X509_ED25519_LEAF_SEED, spki + 12u);
     X509Parts parts = x509_parts();
     parts.part[X509_PART_SPKI] = X509_BYTES(spki);
+    if (g_made_spki.p != NULL)
+    {
+        parts.part[X509_PART_SPKI] = g_made_spki;
+    }
     parts.part[X509_PART_TAIL].p = tail;
     parts.part[X509_PART_TAIL].len = x509_extensions(tail, extensions, len);
     Ed25519.sign(g_sign_work, X509_ED25519_LEAF_SEED, body, x509_tbs(body, &parts), sig + 3u);
@@ -2289,4 +2296,162 @@ void test_the_client_knows_the_protocol_that_the_server_selected(void)
     srv.alpn_count = 0;
     TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
     TEST_ASSERT_NULL(g_cli_conn.alpn);
+}
+
+// ---------------------------------------------------------------------------
+// The parameters of a hello that build_client_hello does not write
+// ---------------------------------------------------------------------------
+
+#define ALERT_PROTOCOL_VERSION 70
+#define ALERT_NO_APPLICATION_PROTOCOL 120
+
+// The header of 4 octets, and the 41 octets of the body ahead of the length of the extensions.
+#define HELLO_LENGTH_AT 45u
+
+// Put @p ext at the end of the hello at @p ch, and correct its two lengths. The result is the new length.
+static size_t hello_append(uint8_t *ch, size_t ch_len, const uint8_t *ext, size_t ext_len)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ch + ch_len, .src = ext, .bytes = ext_len);
+    const size_t whole = ch_len + ext_len;
+    const size_t extensions = whole - HELLO_LENGTH_AT - 2u;
+    // Explicit casts keep each octet of a length below 65536
+    ch[HELLO_LENGTH_AT] = (uint8_t)(extensions >> 8);
+    ch[HELLO_LENGTH_AT + 1u] = (uint8_t)extensions;
+    ch[2] = (uint8_t)((whole - 4u) >> 8);
+    ch[3] = (uint8_t)(whole - 4u);
+    return whole;
+}
+
+// RFC 8446 sec 4.2.1 and appendix D.2: a client that does not offer TLS 1.3 gets a protocol_version alert.
+void test_rfc8446_d2_a_client_with_no_tls_13_gets_protocol_version(void)
+{
+    uint8_t ch[512];
+    uint8_t rec[1024];
+    init_server();
+    const size_t ch_len =
+        build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+    // The first extension is supported_versions, and the one version of its list becomes TLS 1.2
+    TEST_ASSERT_EQUAL_HEX8(0x04, ch[HELLO_LENGTH_AT + 2u + 6u]);
+    ch[HELLO_LENGTH_AT + 2u + 6u] = 0x03;
+    TEST_ASSERT_EQUAL_INT(-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec)));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_PROTOCOL_VERSION, server_alert());
+}
+
+// RFC 7301 sec 3.1 and sec 3.2: the server compares whole names, and it reads no name past the end of the list. A
+// client with no ALPN gets no protocol, and its handshake goes on.
+void test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer(void)
+{
+    static const char *const SERVER_ALPN[2] = {"h2", "http/1.1"};
+    static const uint8_t OTHER[] = {0x00, 0x10, 0x00, 0x08, 0x00, 0x06, 0x02, 'h', '3', 0x02, 'z', 'z'};
+    static const uint8_t SECOND[] = {0x00, 0x10, 0x00, 0x08, 0x00, 0x06, 0x02, 'h', '3', 0x02, 'h', '2'};
+    static const uint8_t CUT[] = {0x00, 0x10, 0x00, 0x08, 0x00, 0x06, 0x02, 'h', '3', 0x09, 'h', '2'};
+    static const struct
+    {
+        const uint8_t *extension;
+        size_t length;
+        embed_bool taken;
+        const char *protocol;
+    } ROWS[4] = {
+        {NULL, 0u, EMBED_TRUE, NULL},
+        {OTHER, sizeof(OTHER), EMBED_FALSE, NULL},
+        {SECOND, sizeof(SECOND), EMBED_TRUE, "h2"},
+        {CUT, sizeof(CUT), EMBED_FALSE, NULL},
+    };
+    uint8_t ch[512];
+    uint8_t rec[1024];
+    for (size_t row = 0u; row < 4u; row++)
+    {
+        setUp();
+        g_cfg.alpn = SERVER_ALPN;
+        g_cfg.alpn_count = 2u;
+        init_server();
+        size_t ch_len =
+            build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
+        if (ROWS[row].extension != NULL)
+        {
+            ch_len = hello_append(ch, ch_len, ROWS[row].extension, ROWS[row].length);
+        }
+        const int wrote = feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec));
+        if (ROWS[row].taken)
+        {
+            TEST_ASSERT_GREATER_THAN_INT(0, wrote);
+        }
+        else
+        {
+            TEST_ASSERT_EQUAL_INT(-1, wrote);
+            TEST_ASSERT_EQUAL_UINT8(ALERT_NO_APPLICATION_PROTOCOL, server_alert());
+        }
+        if (ROWS[row].protocol != NULL)
+        {
+            TEST_ASSERT_EQUAL_STRING(ROWS[row].protocol, g_conn.alpn);
+        }
+        else
+        {
+            TEST_ASSERT_NULL(g_conn.alpn);
+        }
+    }
+    g_cfg.alpn = NULL;
+    g_cfg.alpn_count = 0u;
+}
+
+// RFC 6066 sec 3 and RFC 7301 sec 3.1: the hello holds the name of the server and of the protocol whole. A name of 255
+// octets fits. A longer name and an empty name end the client before it sends, because a cut name is another name.
+void test_a_name_that_the_hello_cannot_hold_is_an_internal_error(void)
+{
+    static char name[257];
+    static const char *const PROTOCOLS[1] = {name};
+    g_edit_type = TLS_HS_FINISHED;
+    TEST_ASSERT_TRUE(run_edited_flight(edit_none) > 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'a', .bytes = sizeof(name) - 1u);
+    for (size_t field = 0u; field < 2u; field++)
+    {
+        g_cli_cfg.hostname = (field == 0u) ? name : "example.com";
+        g_cli_cfg.alpn = (field == 0u) ? NULL : PROTOCOLS;
+        g_cli_cfg.alpn_count = (uint8_t)field; // 0 or 1
+        name[255] = 'a';
+        TEST_ASSERT_EQUAL_size_t(0u, client_starts(sizeof(g_cli_out)));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+        name[255] = '\0';
+        TEST_ASSERT_GREATER_THAN_size_t(255u, client_starts(sizeof(g_cli_out)));
+        name[0] = '\0';
+        TEST_ASSERT_EQUAL_size_t(0u, client_starts(sizeof(g_cli_out)));
+        TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+        name[0] = 'a';
+    }
+}
+
+// The connection keeps the key of the peer up to PROTOCORE_TLS_CONN_PEERKEY_CAP. A certificate with an RSA key of 3072
+// bits, which the anchor signed, ends the handshake. A cut key would check no signature.
+void test_a_key_past_its_room_is_an_internal_error(void)
+{
+    static const uint8_t RSA_ALGORITHM[15] = {0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86,
+                                              0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00};
+    static const uint8_t EXPONENT[5] = {0x02, 0x03, 0x01, 0x00, 0x01};
+    static const uint8_t CA[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+    static uint8_t modulus[385];
+    static uint8_t key[420];
+    static uint8_t spki[460];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = modulus, .val = 0xC5, .bytes = sizeof(modulus));
+    modulus[0] = 0x00;
+    // RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo
+    size_t used = x509_put(key, 0x02u, modulus, sizeof(modulus));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key + used, .src = EXPONENT, .bytes = sizeof(EXPONENT));
+    used = x509_put(key, 0x30u, key, used + sizeof(EXPONENT));
+    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = key + 1u, .src = key, .bytes = used);
+    key[0] = 0x00;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = RSA_ALGORITHM, .bytes = sizeof(RSA_ALGORITHM));
+    used = sizeof(RSA_ALGORITHM) + x509_put(spki + sizeof(RSA_ALGORITHM), 0x03u, key, used + 1u);
+    used = x509_put(spki, 0x30u, spki, used);
+
+    uint8_t ca_ext[64];
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, NULL);
+    cli.ca_len = made_cert(g_made_ca, ca_ext, x509_extension(ca_ext, 19u, EMBED_TRUE, CA, sizeof(CA)));
+    cli.ca_der = g_made_ca;
+    g_made_spki = (X509Bytes){.p = spki, .len = used};
+    srv.cert_len = made_cert(g_made_leaf, NULL, 0u);
+    srv.cert_der = g_made_leaf;
+    g_made_spki = (X509Bytes){0};
+    TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
 }

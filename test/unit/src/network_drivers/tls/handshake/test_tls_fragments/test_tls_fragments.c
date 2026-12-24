@@ -282,6 +282,13 @@ void test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused(void
     TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
 
+    // The client waits for the rest of the ServerHello
+    ends_begin();
+    static const uint8_t PART[6] = {TLS_HS_SERVER_HELLO, 0x00, 0x00, 0x40, 0x03, 0x03};
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, PART, sizeof(PART)));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
+
     flight_open();
     TEST_ASSERT_EQUAL_INT(0, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, 3u));
     TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
@@ -343,4 +350,125 @@ void test_a_message_past_the_room_of_this_end_is_refused_at_its_header(void)
     flight_open();
     TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, sizeof(LARGE_CERTIFICATE)));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));
+}
+
+// The place of the header of extension @p type in the ClientHello at g_hello.
+static size_t hello_extension(uint16_t type)
+{
+    // The header, legacy_version and the Random, then the session id, the suites and the compression methods
+    size_t at = 4u + 2u + 32u;
+    at += 1u + g_hello[at];
+    at += 2u + (((size_t)g_hello[at] << 8) | g_hello[at + 1u]);
+    at += 1u + g_hello[at];
+    at += 2u;
+    while (at + 4u <= g_hello_length && (((unsigned)g_hello[at] << 8) | g_hello[at + 1u]) != type)
+    {
+        at += 4u + (((size_t)g_hello[at + 2u] << 8) | g_hello[at + 3u]);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(at + 4u <= g_hello_length, "the hello has no such extension");
+    return at;
+}
+
+// Sec 5: "after the first ClientHello message has been sent or received". A client in the compatibility mode of sec D.4
+// sends its change_cipher_spec behind a HelloRetryRequest, ahead of its second hello.
+void test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry(void)
+{
+    static const uint8_t CHANGE[1] = {0x01u};
+    ends_begin();
+    // The key_share gets a type that no document assigns. Then the hello offers the group with no share for it.
+    const size_t share = hello_extension(0x0033u);
+    g_hello[share] = 0x7Au;
+    g_hello[share + 1u] = 0x7Au;
+    TEST_ASSERT_GREATER_THAN_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length));
+    TEST_ASSERT_TRUE(g_server.hrr_sent);
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
+    TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_server));
+}
+
+// Sec 6.2: a fatal alert ends the connection, in the clear and under the handshake keys, and this end answers with no
+// alert. Sec 6.1: a user_canceled asks for nothing, and a close_notify ahead of the end of the handshake closes it.
+void test_rfc8446_s6_an_alert_in_the_handshake(void)
+{
+    static const uint8_t FATAL[2] = {2u, TLS_ALERT_HANDSHAKE_FAILURE};
+    static const uint8_t CANCELED[2] = {1u, TLS_ALERT_USER_CANCELED};
+    static const uint8_t CLOSE[2] = {1u, TLS_ALERT_CLOSE_NOTIFY};
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_ALERT, FATAL, sizeof(FATAL)));
+    TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));
+    TEST_ASSERT_FALSE(established(&g_client));
+
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(0, sealed_give(PROTOCORE_TLS_CT_ALERT, CANCELED, sizeof(CANCELED)));
+    both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
+
+    ends_begin();
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_ALERT, CLOSE, sizeof(CLOSE)));
+    TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));
+}
+
+// A client with no key for the server in its configuration completes, by its own choice. It does not ignore an anchor
+// that this build cannot read. The handshake then ends at the certificate.
+void test_the_credential_that_the_configuration_names(void)
+{
+    static const uint8_t ANCHOR[4] = {0x30, 0x02, 0x05, 0x00};
+    g_client_config.peer_pub = NULL;
+    flight_open();
+    both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
+
+    g_client_config.ca_der = ANCHOR;
+    g_client_config.ca_len = sizeof(ANCHOR);
+    g_server_config.cert_der = ANCHOR;
+    g_server_config.cert_len = sizeof(ANCHOR);
+    flight_open();
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));
+}
+
+// A caller that wants no count of the octets gets the same result for application data and for an alert.
+void test_a_record_opens_with_no_place_for_its_length(void)
+{
+    static const uint8_t DATA[5] = {'h', 'e', 'l', 'l', 'o'};
+    static const uint8_t CANCELED[2] = {1u, TLS_ALERT_USER_CANCELED};
+    static uint8_t record[64];
+    static uint8_t plain[64];
+    flight_open();
+    both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        TlsRecordV.key.keys = &g_server.ap_tx;
+        TlsRecordV.content_type = (k == 0u) ? PROTOCORE_TLS_CT_ALERT : PROTOCORE_TLS_CT_APPLICATION_DATA;
+        TlsRecordV.sealed.pt = (k == 0u) ? CANCELED : DATA;
+        TlsRecordV.sealed.pt_len = (k == 0u) ? sizeof(CANCELED) : sizeof(DATA);
+        TlsRecordV.out_args.out = record;
+        TlsRecordV.out_args.out_cap = sizeof(record);
+        TlsRecord.protect(NULL);
+        TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
+        TlsConnectionV.conn = &g_client;
+        TlsConnectionV.io.rec = record;
+        TlsConnectionV.io.rec_len = TlsRecordV.n;
+        TlsConnectionV.out_args.out = plain;
+        TlsConnectionV.out_args.out_cap = sizeof(plain);
+        TlsConnectionV.out_args.out_len = NULL;
+        TlsConnection.open_app(NULL);
+        TEST_ASSERT_TRUE(TlsConnectionV.ok);
+    }
+    TEST_ASSERT_EQUAL_MEMORY(DATA, plain, sizeof(DATA));
+}
+
+// Each connection takes its bytes from the persistent end of the secure pool one time. With no bytes left, the init
+// fails and the connection has no buffer. This case is the last one, because the bytes do not come back.
+void test_z_a_full_pool_starts_no_connection(void)
+{
+    static TlsConn more[64];
+    size_t started = 0u;
+    do
+    {
+        TlsConnectionV.conn = &more[started];
+        TlsConnectionV.init_args.role = TLS_ROLE_SERVER;
+        TlsConnectionV.init_args.cfg = &g_server_config;
+        TlsConnection.init(NULL);
+        started++;
+    } while (TlsConnectionV.ok && started < sizeof(more) / sizeof(more[0]));
+    TEST_ASSERT_FALSE_MESSAGE(TlsConnectionV.ok, "the pool did not end");
+    TEST_ASSERT_NULL(more[started - 1u].tx);
 }
