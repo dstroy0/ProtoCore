@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SPNEGO DER wrapping of the NTLMSSP tokens
@@ -9,9 +9,8 @@
 // CHOICE, negTokenInit [0] and negTokenResp [1], and sec 4.2 names the SPNEGO OID 1.3.6.1.5.5.2.
 // X.690 gives the DER encoding those ASN.1 types reduce to.
 //
-// test_first_token_is_an_rfc2743_initial_context_token is the load-bearing case: it checks the
-// whole first SESSION_SETUP security buffer octet for octet, including both OIDs encoded by X.690
-// clause 8.19's rules, which are derived by hand in the comment and not copied from anywhere.
+// test_first_token_is_an_rfc2743_initial_context_token is the most important case. It compares each octet of the first
+// SESSION_SETUP security buffer. The comment of that case derives both OIDs from the rules of X.690 clause 8.19.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/spnego/spnego.h"
@@ -280,4 +279,53 @@ void test_both_oids_appear_in_the_first_token(void)
 
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SPNEGO_OID_TLV, out + 2, sizeof(SPNEGO_OID_TLV));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(NTLM_OID_TLV, out + 18, sizeof(NTLM_OID_TLV));
+}
+
+// X.690 sec 8.1.3.5: a length can have four octets. The server gives it, and one near two to the 32 is refused. A sum
+// with it wraps where size_t has 32 bits.
+void test_a_length_near_two_to_the_32_is_refused(void)
+{
+    static const uint8_t OUTER[8] = {0xa1, 0x84, 0xff, 0xff, 0xff, 0xfc, 0x30, 0x00};
+    static const uint8_t TOKEN[16] = {0xa1, 0x0e, 0x30, 0x0c, 0xa2, 0x0a, 0x04, 0x84,
+                                      0xff, 0xff, 0xff, 0xfc, 0x01, 0x02, 0x03, 0x04};
+    const uint8_t *token = NULL;
+    size_t len = 0u;
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, OUTER, sizeof(OUTER), &token, &len));
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, TOKEN, sizeof(TOKEN), &token, &len));
+    TEST_ASSERT_NULL(token);
+}
+
+// The buffer of SMB2 for the token has a length of 16 bits. The longest token gets the length form of three octets for
+// its outer elements (X.690 sec 8.1.3.5), and a longer one is refused.
+void test_the_longest_token(void)
+{
+    static uint8_t token[0xFFFFu];
+    static uint8_t out[0xFFFFu + 64u];
+    const uint8_t *inner = NULL;
+    size_t len = 0u;
+    size_t n = Spnego.wrap_authenticate(spnego_work, token, sizeof(token), out, sizeof(out));
+    static const uint8_t HEAD[5] = {0xa1, 0x83, 0x01, 0x00, 0x0d};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(HEAD, out, sizeof(HEAD));
+    TEST_ASSERT_TRUE(Spnego.parse_response(spnego_work, out, n, &inner, &len));
+    TEST_ASSERT_EQUAL_size_t(sizeof(token), len);
+    TEST_ASSERT_TRUE(Spnego.wrap_negotiate(spnego_work, token, sizeof(token), out, sizeof(out)) > sizeof(token));
+    TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_authenticate(spnego_work, token, sizeof(token) + 1u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_negotiate(spnego_work, token, SIZE_MAX, out, SIZE_MAX));
+}
+
+// RFC 4178 sec 4.2.2: a NegTokenResp is a SEQUENCE. Another type in it is refused, and a field that ends early is also.
+void test_a_response_with_a_wrong_inside_is_refused(void)
+{
+    static const uint8_t NO_SEQUENCE[4] = {0xa1, 0x02, 0x31, 0x00};
+    static const uint8_t CUT_FIELD[5] = {0xa1, 0x03, 0x30, 0x01, 0xa0};
+    static const uint8_t NO_OUTER[4] = {0xa1, 0x02, 0x30, 0x05};
+    static const uint8_t FIVE_OCTETS[7] = {0xa1, 0x85, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const uint8_t CUT_LENGTH[3] = {0xa1, 0x82, 0x01};
+    const uint8_t *inner = NULL;
+    size_t len = 0u;
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, NO_SEQUENCE, sizeof(NO_SEQUENCE), &inner, &len));
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, CUT_FIELD, sizeof(CUT_FIELD), &inner, &len));
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, NO_OUTER, sizeof(NO_OUTER), &inner, &len));
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, FIVE_OCTETS, sizeof(FIVE_OCTETS), &inner, &len));
+    TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, CUT_LENGTH, sizeof(CUT_LENGTH), &inner, &len));
 }
