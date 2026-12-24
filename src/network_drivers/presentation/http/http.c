@@ -1175,6 +1175,7 @@ void protocore_http_poll_slot(uint8_t *work)
         (Clock.ms - http_req_start_ms[i]) >= PROTOCORE_REQUEST_TIMEOUT_MS)
     {
         http_req_start_ms[i] = 0;
+        clear_response_headers(i); // no dispatch emptied the queue for this request
         send_text(i, 408, PROTOCORE_MIME_TEXT_PLAIN, "Request Timeout"); // terminal error response -> connection closes
         return;
     }
@@ -1209,20 +1210,29 @@ void protocore_http_answer_refusal(const uint8_t *work)
 {
     (void)work;
     const uint8_t slot = HttpV.slot;
+    int code = 0;
+    const char *reason = NULL;
     switch (http_pool[slot].parse_state)
     {
     case PARSE_ERROR:
-        send_text(slot, 400, PROTOCORE_MIME_TEXT_PLAIN, "Bad Request");
+        code = 400;
+        reason = "Bad Request";
         break;
     case PARSE_ENTITY_TOO_LARGE:
-        send_text(slot, 413, PROTOCORE_MIME_TEXT_PLAIN, "Payload Too Large");
+        code = 413;
+        reason = "Payload Too Large";
         break;
     case PARSE_URI_TOO_LONG:
-        send_text(slot, 414, PROTOCORE_MIME_TEXT_PLAIN, "URI Too Long");
+        code = 414;
+        reason = "URI Too Long";
         break;
     default:
-        break; // the request is not complete, or it has no refusal
+        return; // the request is not complete, or it has no refusal
     }
+    // The dispatch empties the queue of the headers, and this request has no dispatch. The queue can have the cookie of
+    // the client that had this connection before.
+    clear_response_headers(slot);
+    send_text(slot, code, PROTOCORE_MIME_TEXT_PLAIN, reason);
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
