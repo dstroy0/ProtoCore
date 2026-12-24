@@ -15,6 +15,7 @@
 #include "network_drivers/transport/tcp/tcp.h"
 #include "protocore.h"
 #include "protocore_net_host.h"
+#include "server/clock/time_source/time_source.h"
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
 
@@ -63,6 +64,7 @@ void tearDown(void)
     protocore_opcua_set_read_handler(NULL);
     protocore_opcua_set_write_handler(NULL);
     protocore_opcua_set_browse_handler(NULL);
+    protocore_time_source_reset();
     stop();
 }
 
@@ -336,6 +338,7 @@ void test_a_close_message_ends_the_connection(void)
 // The places of the fields in a MSG message of this server and of the client (Part 6 sec 6.7.2). A type id of the core
 // namespace has the form of four octets.
 #define AT_TYPE_ID 26u
+#define AT_TIMESTAMP 28u      // of a response: the first field of the ResponseHeader
 #define AT_SERVICE_RESULT 40u // of a response: after the timestamp and the RequestHandle
 #define AT_BODY 52u           // of a response: after the ResponseHeader
 
@@ -444,6 +447,29 @@ void test_a_client_opens_and_closes_a_session(void)
     const size_t close_len = protocore_opcua_client_close_channel(g_request, sizeof(g_request));
     TEST_ASSERT_EQUAL_size_t(close_len, client_sends(g_request, close_len));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+}
+
+static uint32_t clock_of_rfc_9110(void)
+{
+    return 784111777u; // Sun, 06 Nov 1994 08:49:37 GMT
+}
+
+// Part 6 sec 5.2.2.5: a DateTime counts intervals of 100 ns from 1601-01-01. That day is 11644473600 seconds before the
+// Unix epoch. Thus the instant is (784111777 + 11644473600) * 10^7 = 0x01B98D5354912680. Part 4 sec 7.33: the
+// ResponseHeader starts with the time of the answer. With no source of the time, that is the value for no time, 0.
+void test_an_answer_has_the_time_of_the_time_source(void)
+{
+    size_t len = 0u;
+    session_opens();
+    const uint8_t *answer = exchange(
+        protocore_opcua_client_get_endpoints(&g_client, "opc.tcp://h:4840", g_request, sizeof(g_request)), &len);
+    TEST_ASSERT_EQUAL_HEX32(0u, get_u32(answer + AT_TIMESTAMP));
+    TEST_ASSERT_EQUAL_HEX32(0u, get_u32(answer + AT_TIMESTAMP + 4u));
+    TEST_ASSERT_TRUE(protocore_time_source_add("test", 0u, clock_of_rfc_9110));
+    answer = exchange(protocore_opcua_client_get_endpoints(&g_client, "opc.tcp://h:4840", g_request, sizeof(g_request)),
+                      &len);
+    TEST_ASSERT_EQUAL_HEX32(0x54912680u, get_u32(answer + AT_TIMESTAMP));
+    TEST_ASSERT_EQUAL_HEX32(0x01B98D53u, get_u32(answer + AT_TIMESTAMP + 4u));
 }
 
 // Part 4 sec 5.5.2: a renewal keeps the channel and gives a new token. A RequestedLifetime of 0 takes the time of the

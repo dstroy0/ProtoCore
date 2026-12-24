@@ -530,7 +530,7 @@ void protocore_conn_pool_end(const uint8_t *work)
     // The protocol heard of the end, and no event of the connection waits. Thus the entry goes free. The FIN of the
     // peer leaves the block in place. The entry then goes free after the close, which also releases the security
     // context. Each other end took the block, and this call releases the context.
-    TcpConn *c = &conn_pool[ConnPoolV.slot];
+    const TcpConn *const c = &conn_pool[ConnPoolV.slot];
     conn_end_set(c->id, 0u);
     if (c->pcb != NULL)
     {

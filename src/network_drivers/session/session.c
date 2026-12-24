@@ -247,15 +247,15 @@ static uint8_t end_of(uint8_t slot)
 // The connections of this worker that ended, as a mask of their entries.
 static uint32_t ended_conns(void)
 {
-    uint32_t mask = 0u;
+    uint32_t ended = 0u;
     for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
     {
         if (end_of(slot) != 0u)
         {
-            mask |= 1u << slot;
+            ended |= 1u << slot;
         }
     }
-    return mask;
+    return ended;
 }
 
 // Drain each queue of this worker.

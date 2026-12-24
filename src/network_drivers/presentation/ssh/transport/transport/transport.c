@@ -4117,7 +4117,7 @@ void ssh_transport_key_re_exchange(uint8_t i)
     {
         return;
     }
-    SshSession *const s = &ssh_sess[i];
+    const SshSession *const s = &ssh_sess[i];
     PhaseMachineV.admits_rekey_args.i = i;
     PhaseMachine.admits_rekey(protocore_ssh_transport_span());
     if (!PhaseMachineV.ok)
