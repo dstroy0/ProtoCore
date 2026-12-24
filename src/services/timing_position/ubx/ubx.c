@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -196,10 +196,7 @@ static embed_bool ubx_nav_sat_ok(const protocore_ubx *m, uint8_t *num_svs_out)
     {
         return EMBED_FALSE;
     }
-    if (num_svs_out)
-    {
-        *num_svs_out = num;
-    }
+    *num_svs_out = num;
     return EMBED_TRUE;
 }
 
@@ -306,8 +303,8 @@ static void ck_add(protocore_ubx_stream *st, uint8_t b)
     st->ck_b = (uint8_t)(st->ck_b + st->ck_a);
 }
 
-// The sync-hunt phase (S_SYNC1 / S_SYNC2): find the 0xB5 0x62 frame start, passing non-frame bytes
-// through untouched. Returns the stream-feed result and advances st->state on a match.
+// The search for a frame (S_SYNC1 / S_SYNC2). It finds the frame start 0xB5 0x62, and gives each other byte
+// to the caller with no change. Returns the result of the feed, and advances st->state on a match.
 static int ubx_feed_sync(protocore_ubx_stream *st, uint8_t b, uint8_t *passthrough)
 {
     if (st->state == S_SYNC1)
@@ -407,7 +404,7 @@ int protocore_ubx_stream_feed(protocore_ubx_stream *st, uint8_t b, protocore_ubx
             }
             return PROTOCORE_UBX_FRAME;
         }
-        return PROTOCORE_UBX_NONE; // bad checksum: discard, resume hunting for sync
+        return PROTOCORE_UBX_NONE; // bad checksum: drop the frame, and look for the next sync
     case S_SKIP:
         st->skip--;
         if (st->skip == 0)
