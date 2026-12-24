@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -105,10 +105,6 @@ typedef struct protocore_udp_peer
  */
 static embed_bool addr_is_group(const protocore_ip *a)
 {
-    if (a->family != PROTOCORE_IP_V4 && a->family != PROTOCORE_IP_V6)
-    {
-        return EMBED_FALSE;
-    }
     IpV.args.ip = a;
     Ip.classify(protocore_udp_listener_span());
     return IpV.scope == PROTOCORE_IP_SCOPE_MULTICAST;
@@ -284,20 +280,13 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
                            embed_u16 port)
 {
     (void)pcb;
-    UdpBind *b = (UdpBind *)arg;
-    if (p == NULL)
-    {
-        return;
-    }
-    if (b == NULL)
+    UdpBind *b = (UdpBind *)arg; // the entry that the bind of the port gave to the stack
+    const embed_u16 n = p->tot_len;
+    // A handler gets a whole datagram or none, because a cut one reads as a message with an error. UDP allows the drop.
+    if (n > PROTOCORE_UDP_RX_BUF_SIZE)
     {
         protocore_net_pbuf_free(p);
         return;
-    }
-    embed_u16 n = p->tot_len;
-    if (n > PROTOCORE_UDP_RX_BUF_SIZE)
-    {
-        n = (embed_u16)PROTOCORE_UDP_RX_BUF_SIZE; // the code truncates a longer datagram to the staged length
     }
     protocore_udp_dgram d = {{PROTOCORE_IP_NONE, {0}}, 0, 0};
     protocore_net_addr_to_ip(addr, &d.addr);
@@ -314,23 +303,12 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
     uint8_t *whdr = UDP_LISTENER_CTX(work)->rx_whdr;
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = whdr, .cap = PROTOCORE_UDP_DGRAM_HDR);
     protocore_udp_dgram_encode(&w, &d);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
-    {
-        protocore_net_pbuf_free(p);
-        return;
-    }
     (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &b->ring, .src = whdr, .bytes = PROTOCORE_UDP_DGRAM_HDR);
-    size_t left = n;
-    for (protocore_pbuf *q = p; q != NULL && left > 0; q = q->next)
+    // The segments of the chain have tot_len octets together.
+    for (const protocore_pbuf *q = p; q != NULL; q = q->next)
     {
-        size_t take = q->len;
-        if (take > left)
-        {
-            take = left;
-        }
         (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &b->ring, .src = (const uint8_t *)q->payload,
-                         .bytes = take);
-        left -= take;
+                         .bytes = q->len);
     }
     protocore_net_pbuf_free(p);
 }
@@ -362,10 +340,7 @@ static protocore_net_err udp_do(protocore_net_call *c)
     case UDP_OP_BIND_MCAST: {
 #if PROTOCORE_NET_HAS_IGMP
         protocore_net_ip grp;
-        if (!protocore_net_addr_from_ip(&k->group, &grp))
-        {
-            break;
-        }
+        (void)protocore_net_addr_from_ip(&k->group, &grp); // a family that the stack does not have fails the join
         protocore_udp_pcb *pcb = protocore_net_udp_new();
         if (pcb == NULL)
         {
@@ -404,31 +379,23 @@ static protocore_net_err udp_do(protocore_net_call *c)
     case UDP_OP_LEAVE_MCAST: {
 #if PROTOCORE_NET_HAS_IGMP
         protocore_net_ip grp;
-        if (protocore_net_addr_from_ip(&k->b->group, &grp))
+        (void)protocore_net_addr_from_ip(&k->b->group, &grp); // the join took this group
+        if (protocore_net_ip_is_v6(&grp))
         {
-            if (protocore_net_ip_is_v6(&grp))
-            {
-                (void)protocore_net_mld6_leave(PROTOCORE_NET_ADDR_ANY, &grp);
-            }
-            else
-            {
-                protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp));
-            }
+            (void)protocore_net_mld6_leave(PROTOCORE_NET_ADDR_ANY, &grp);
         }
-        if (k->b->pcb != NULL)
+        else
         {
-            protocore_net_udp_remove(k->b->pcb);
+            protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, protocore_net_ip_as_v4(&grp));
         }
+        protocore_net_udp_remove(k->b->pcb);
         k->b->pcb = NULL;
         k->result = EMBED_TRUE;
 #endif
         break;
     }
-    case UDP_OP_UNBIND:
-        if (k->b->pcb != NULL)
-        {
-            protocore_net_udp_remove(k->b->pcb);
-        }
+    default: // UDP_OP_UNBIND
+        protocore_net_udp_remove(k->b->pcb);
         k->b->pcb = NULL;
         k->result = EMBED_TRUE;
         break;
@@ -494,8 +461,8 @@ static protocore_net_err send_do(protocore_net_call *c)
 // the caller.
 static embed_bool send_now(uint8_t *work, const protocore_ip *a, uint16_t port)
 {
-    if (UDP_LISTENER_CTX(work)->slot == NULL || a == NULL || UdpListenerV.send_args.data == NULL ||
-        UdpListenerV.send_args.len == 0 || UdpListenerV.send_args.len > PROTOCORE_UDP_RX_BUF_SIZE)
+    if (UdpListenerV.send_args.data == NULL || UdpListenerV.send_args.len == 0 ||
+        UdpListenerV.send_args.len > PROTOCORE_UDP_RX_BUF_SIZE)
     {
         return EMBED_FALSE;
     }
@@ -699,11 +666,7 @@ void protocore_udp_listener_joined_group(uint8_t *work)
     IpV.args.ip = &UDP_LISTENER_CTX(work)->slot->group;
     IpV.args.buf = UDP_LISTENER_CTX(work)->group_text;
     IpV.args.cap = sizeof(UDP_LISTENER_CTX(work)->group_text);
-    Ip.format(work);
-    if (IpV.n == 0)
-    {
-        return;
-    }
+    Ip.format(work); // group_text holds the longest text of an address
     UdpListenerV.text = UDP_LISTENER_CTX(work)->group_text;
 }
 
