@@ -399,6 +399,7 @@ void setup()
 
 void loop()
 {
+    handle(); // the service step of the library: it gives each datagram to its handler
 #if PTP_MASTER
     static uint32_t last = 0;
     if (millis() - last >= 1000)

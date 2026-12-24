@@ -78,6 +78,7 @@ void setup()
 
 void loop()
 {
+    handle(); // the service step of the library: it gives each datagram to its handler
     // Self-initialize: once we have accurate internet time and the RTC is unset/wrong, write it.
     static bool protocore_rtc_set = false;
     NtpService.synced(protocore_ntp_service_span());
