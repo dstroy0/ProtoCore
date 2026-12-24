@@ -992,13 +992,27 @@ void protocore_http_match_and_execute(uint8_t *work)
     }
 }
 
-#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_TLS
+#if PROTOCORE_ENABLE_WEBSOCKET
 // True when the frame parser of ws closed or failed.
 static embed_bool ws_ended(const WsConn *ws)
 {
     return ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR;
 }
 
+// Gives a whole message to the handler of its route, then readies the parser for the next frame. The handler can end
+// the connection. That state stays, and the caller then closes the connection.
+static void ws_deliver(WsConn *ws)
+{
+    ws_dispatch_message(ws);
+    if (!ws_ended(ws))
+    {
+        WsV.conn = ws;
+        Ws.reset_frame(protocore_ws_span());
+    }
+}
+#endif
+
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_TLS
 // Feeds n bytes to the frame parser of ws, and dispatches each frame when it completes. One TLS record can carry
 // several frames. The feed stops when the connection closes or fails. An n of 0 or less feeds nothing.
 static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
@@ -1011,9 +1025,7 @@ static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
         Ws.feed_byte(protocore_ws_span());
         if (ws->parse_state == WS_FRAME_READY)
         {
-            ws_dispatch_message(ws);
-            WsV.conn = ws;
-            Ws.reset_frame(protocore_ws_span());
+            ws_deliver(ws);
         }
         k++;
     }
@@ -1091,16 +1103,18 @@ void protocore_http_poll_slot(uint8_t *work)
         }
 #endif // PROTOCORE_ENABLE_TLS
 
+        // The parser stops at each whole message, and the ring keeps the octets behind it. Thus a second pass reads
+        // the next message.
         WsV.conn = ws;
         Ws.parse(protocore_ws_span());
-
-        if (ws->parse_state == WS_FRAME_READY)
+        while (ws->parse_state == WS_FRAME_READY)
         {
-            ws_dispatch_message(ws);
+            ws_deliver(ws);
             WsV.conn = ws;
-            Ws.reset_frame(protocore_ws_span());
+            Ws.parse(protocore_ws_span());
         }
-        else if (ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR)
+
+        if (ws_ended(ws))
         {
             ws_dispatch_close(ws);
             WsV.slot = i;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -2646,6 +2646,61 @@ void test_ws_dispatch_without_message_or_close_handler(void)
     Ws.init(protocore_ws_span());
 }
 
+static unsigned g_ws_first;  // the messages of the route "/wsa"
+static unsigned g_ws_second; // the messages of the route "/wsb"
+static unsigned g_ws_closed; // the closes of the route "/wsb"
+
+static void ws_first_message(uint8_t ws_id)
+{
+    (void)ws_id;
+    g_ws_first++;
+}
+
+static void ws_second_message(uint8_t ws_id)
+{
+    g_ws_second++;
+    if (ws_pool[ws_id].buf[0] == 'q')
+    {
+        ws_disconnect(ws_id);
+    }
+}
+
+static void ws_second_close(uint8_t ws_id)
+{
+    (void)ws_id;
+    g_ws_closed++;
+}
+
+// Each message goes to the handler of the route that the connection came in on. Several messages can come in one
+// segment, and each of them gets to the handler. A handler that ends the connection gets no later message.
+void test_ws_each_message_goes_to_its_own_route(void)
+{
+    Ws.init(protocore_ws_span());
+    g_ws_first = 0u;
+    g_ws_second = 0u;
+    g_ws_closed = 0u;
+    on_ws("/wsa", NULL, ws_first_message, NULL);
+    on_ws("/wsb", NULL, ws_second_message, ws_second_close);
+    ws_upgrade_slot0("/wsb");
+    push_ws_text_frame(0, "one");
+    push_ws_text_frame(0, "two");
+    push_ws_text_frame(0, "three");
+    handle();
+    TEST_ASSERT_EQUAL_UINT(0u, g_ws_first);
+    TEST_ASSERT_EQUAL_UINT(3u, g_ws_second);
+    TEST_ASSERT_EQUAL_UINT(0u, g_ws_closed);
+
+    push_ws_text_frame(0, "quit");
+    push_ws_text_frame(0, "late");
+    handle();
+    TEST_ASSERT_EQUAL_UINT(4u, g_ws_second);
+    TEST_ASSERT_EQUAL_UINT(1u, g_ws_closed);
+    WsV.slot = 0;
+    Ws.find(protocore_ws_span());
+    TEST_ASSERT_NULL(WsV.found);
+    Ws.init(protocore_ws_span());
+}
+
 void test_ws_upgrade_handshake_gate(void)
 {
     on_ws("/wsg", NULL, NULL, NULL);
@@ -2911,6 +2966,7 @@ int main(void)
 #if PROTOCORE_ENABLE_WEBSOCKET
     RUN_TEST(test_ws_upgrade_without_connect_handler);
     RUN_TEST(test_ws_dispatch_without_message_or_close_handler);
+    RUN_TEST(test_ws_each_message_goes_to_its_own_route);
     RUN_TEST(test_ws_upgrade_handshake_gate);
     RUN_TEST(test_ws_send_api_inactive_error_state_and_dead_slot);
 #endif

@@ -43,11 +43,39 @@ static unsigned g_calls;
 static size_t g_body_length;
 static uint8_t g_alert[2]; // the last alert that the client opened
 
+// What the handlers of the two WebSocket routes saw: index 0 for "/first" and index 1 for "/second".
+static unsigned g_messages[2];
+static unsigned g_closes[2];
+
 static void hello_handler(uint8_t slot, HttpReq *request)
 {
     g_calls++;
     g_body_length = request->body_len;
     send_text(slot, 200, "text/plain", "hello from https");
+}
+
+static void first_message(uint8_t ws_id)
+{
+    g_messages[0]++;
+    ws_send_text(ws_id, (const char *)ws_pool[ws_id].buf);
+}
+
+static void second_message(uint8_t ws_id)
+{
+    g_messages[1]++;
+    ws_disconnect(ws_id);
+}
+
+static void first_close(uint8_t ws_id)
+{
+    (void)ws_id;
+    g_closes[0]++;
+}
+
+static void second_close(uint8_t ws_id)
+{
+    (void)ws_id;
+    g_closes[1]++;
 }
 
 void setUp(void)
@@ -60,6 +88,10 @@ void setUp(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_alert, .val = 0xFF, .bytes = sizeof(g_alert));
     on_http("/hello", HTTP_GET, hello_handler);
     on_http("/hello", HTTP_POST, hello_handler);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_messages, .val = 0u, .bytes = sizeof(g_messages));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_closes, .val = 0u, .bytes = sizeof(g_closes));
+    on_ws("/first", NULL, first_message, first_close);
+    on_ws("/second", NULL, second_message, second_close);
 }
 
 void tearDown(void)
@@ -336,5 +368,135 @@ void test_a_failed_handshake_ends_with_the_alert_and_a_fin(void)
     const uint8_t *const sent = protocore_net_host_sent(&length);
     TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+}
+
+// The handshake of RFC 6455 sec 1.3 on the route @p request_line, in one record.
+static void wss_connects(const char *request_line)
+{
+    static const char REST[] = "Host: example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                               "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, request_line, text_length(request_line));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, REST, sizeof(REST) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_TRUE(reply_has("101 Switching Protocols"));
+    TEST_ASSERT_TRUE(reply_has("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
+    g_reply_length = 0u;
+}
+
+// Writes one frame of a client at @p out: the first octet @p head, a mask of zeros, and @p length octets of @p value.
+// RFC 6455 sec 5.3: a client masks each frame. The length of the frame.
+static size_t client_frame(uint8_t *out, uint8_t head, char value, size_t length)
+{
+    size_t at = 0u;
+    out[at++] = head;
+    if (length > 125u)
+    {
+        out[at++] = 0x80u | 126u;
+        out[at++] = (uint8_t)(length >> 8);
+        out[at++] = (uint8_t)length;
+    }
+    else
+    {
+        out[at++] = (uint8_t)(0x80u | length);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out + at, .val = 0u, .bytes = 4u);
+    at += 4u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out + at, .val = value, .bytes = length);
+    return at + length;
+}
+
+#define WS_TEXT 0x81u  // FIN and the opcode of a text frame
+#define WS_CLOSE 0x88u // FIN and the opcode of a Close frame
+
+// One record can carry several frames, and one frame can go over the read buffer of the server. Each message gets its
+// answer.
+void test_a_wss_record_with_two_messages_gets_two_answers(void)
+{
+    static uint8_t frames[400];
+    wss_connects("GET /first HTTP/1.1\r\n");
+    size_t length = client_frame(frames, WS_TEXT, 'a', 300u);
+    length += client_frame(frames + length, WS_TEXT, 'b', 2u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, length);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(2u, g_messages[0]);
+    static const uint8_t LONG_HEAD[4] = {0x81u, 126u, 0x01u, 0x2Cu};
+    static const uint8_t SHORT_REPLY[4] = {0x81u, 2u, 'b', 'b'};
+    TEST_ASSERT_EQUAL_size_t(sizeof(LONG_HEAD) + 300u + sizeof(SHORT_REPLY), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, sizeof(LONG_HEAD));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + sizeof(LONG_HEAD) + 300u, sizeof(SHORT_REPLY));
+    TEST_ASSERT_FALSE(host_peer_fin_seen(g_connection));
+}
+
+// Each route has its own handlers. A handler that ends the connection gets no later message, and its own close handler
+// runs one time. RFC 6455 sec 5.5.1: the Close frame goes out before the connection ends.
+void test_a_wss_message_goes_to_the_handler_of_its_route(void)
+{
+    static uint8_t frames[32];
+    static const uint8_t CLOSED[4] = {0x88u, 2u, 0x03u, 0xE8u}; // 1000, a normal closure
+    wss_connects("GET /second HTTP/1.1\r\n");
+    size_t length = client_frame(frames, WS_TEXT, 'a', 2u);
+    length += client_frame(frames + length, WS_TEXT, 'b', 2u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, length);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(0u, g_messages[0]);
+    TEST_ASSERT_EQUAL_UINT(1u, g_messages[1]);
+    TEST_ASSERT_EQUAL_UINT(0u, g_closes[0]);
+    TEST_ASSERT_EQUAL_UINT(1u, g_closes[1]);
+    TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+}
+
+// RFC 6455 sec 7.1.1 and RFC 8446 sec 6.1: the server answers a Close frame, and then it sends its close_notify and
+// FIN.
+void test_a_wss_close_frame_ends_with_a_close_notify_and_a_fin(void)
+{
+    static uint8_t frame[16];
+    static const uint8_t CLOSED[4] = {0x88u, 2u, 0x03u, 0xE8u};
+    wss_connects("GET /first HTTP/1.1\r\n");
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frame, client_frame(frame, WS_CLOSE, 0, 0u));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));
+    TEST_ASSERT_EQUAL_UINT8(1u, g_alert[0]);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_alert[1]);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+    TEST_ASSERT_EQUAL_UINT(1u, g_closes[0]);
+    TEST_ASSERT_EQUAL_UINT(0u, g_closes[1]);
+}
+
+// RFC 6455 sec 5.1: a server ends the connection on a frame with no mask, with the code 1002. No frame behind it
+// counts.
+void test_a_wss_frame_with_no_mask_ends_the_connection(void)
+{
+    static uint8_t frames[32] = {0x81u, 2u, 'h', 'i'};
+    static const uint8_t REFUSED[4] = {0x88u, 2u, 0x03u, 0xEAu};
+    wss_connects("GET /first HTTP/1.1\r\n");
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, 4u + client_frame(frames + 4u, WS_TEXT, 'b', 2u));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_size_t(sizeof(REFUSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(REFUSED, g_reply, sizeof(REFUSED));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+    TEST_ASSERT_EQUAL_UINT(0u, g_messages[0]);
+    TEST_ASSERT_EQUAL_UINT(1u, g_closes[0]);
+}
+
+// A forged record ends the TLS connection. The application still gets the close of its WebSocket.
+void test_a_forged_record_runs_the_close_handler_of_the_websocket(void)
+{
+    static const uint8_t FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
+    wss_connects("GET /first HTTP/1.1\r\n");
+    TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT8(20u, g_alert[1]);
+    TEST_ASSERT_EQUAL_UINT(1u, g_closes[0]);
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
 }

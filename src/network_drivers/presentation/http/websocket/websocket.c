@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,14 +44,13 @@ typedef struct
     WsCloseHandler on_close;
 } WsRoute;
 
-// The handler sets of each route, the read scratch, and the outbound fragmentation size (RFC 6455 sec 5.4) in payload
-// bytes, 0 = one frame per message. Only what is not derivable: the regions live at fixed offsets in the borrow of the
+// The handler sets of each route, and the outbound fragmentation size (RFC 6455 sec 5.4) in payload bytes, 0 = one
+// frame per message. Only what is not derivable: the regions live at fixed offsets in the borrow of the
 // caller. Thus the macro below computes them from the pointer, and not from the context that stores them.
 typedef struct
 {
     WsRoute route[MAX_ROUTES]; ///< one handler set per route
     uint8_t route_count;       ///< how many routes recorded one
-    uint8_t rx[RX_BUF_SIZE];   ///< where the bytes of a connection wait for the frame walk
     uint16_t frag_size;        ///< outbound fragmentation size; 0 = one frame per message
 } WsCtx;
 
@@ -583,8 +582,15 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
 // Called by parse above its definition.
 void protocore_ws_feed_byte(uint8_t *work);
 
-// The worker fills the scratch of this connection once, then the frame state machine walks it. Stop on a terminal
-// state, and leave the rest where it is.
+// True while the parser takes octets. It stops at a whole message, and at the end of the connection.
+static embed_bool ws_takes_octets(const WsConn *ws)
+{
+    return (embed_bool)(ws->parse_state != WS_FRAME_READY && ws->parse_state != WS_CLOSED &&
+                        ws->parse_state != WS_ERROR);
+}
+
+// Takes the octets of the connection one at a time, because each of them is a step of the frame state machine. An octet
+// behind a whole message stays in the ring for the next call.
 void protocore_ws_parse(uint8_t *work)
 {
     WsConn *ws = WsV.conn;
@@ -595,18 +601,18 @@ void protocore_ws_parse(uint8_t *work)
         return;
     }
 
-    ConnPoolV.io.buf = WS_CTX(work)->rx;
-    ConnPoolV.io.cap = sizeof(WS_CTX(work)->rx);
-    ConnPool.read(protocore_conn_pool_span());
-
-    for (size_t i = 0; i < ConnPoolV.n; i++)
+    embed_bool more = EMBED_TRUE;
+    while (more && ws_takes_octets(ws))
     {
-        if (ws->parse_state == WS_FRAME_READY || ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR)
+        ConnPoolV.slot = ws->slot_id; // an answer to a control frame uses the same operands
+        ConnPool.read_byte(protocore_conn_pool_span());
+        more = ConnPoolV.ok;
+        if (more)
         {
-            return;
+            WsV.conn = ws;
+            WsV.byte = ConnPoolV.u8;
+            protocore_ws_feed_byte(work);
         }
-        WsV.byte = WS_CTX(work)->rx[i];
-        protocore_ws_feed_byte(work);
     }
 }
 
