@@ -1886,41 +1886,10 @@ void test_ws_sse_upgrade_failure_paths(void)
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("400"), .other_cap = MMGR_CARCER_MAX)));
 
-    WsV.slot = 1;
-    Ws.alloc(protocore_ws_span());
-    WsV.slot = 2;
-    Ws.alloc(protocore_ws_span());
-    arm_slot(0, "GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
-    conn_pool[0].pcb = protocore_net_host_pcb();
-    tcp_capture_reset();
-    handle();
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("101"), .other_cap = MMGR_CARCER_MAX)));
     Ws.init(protocore_ws_span());
     tcp_capture_disable();
 #endif
 }
-
-#if PROTOCORE_ENABLE_SSE
-
-void test_sse_upgrade_pool_exhausted(void)
-{
-    on_sse("/events", NULL);
-    sse_alloc(1, "/a");
-    sse_alloc(2, "/b");
-    arm_slot(0, "GET /events HTTP/1.1\r\nHost: x\r\n\r\n");
-    conn_pool[0].pcb = protocore_net_host_pcb();
-    tcp_capture_reset();
-    handle();
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("text/event-stream"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
-    Sse.init(protocore_sse_span());
-    tcp_capture_disable();
-}
-#endif
 
 void test_response_headers_that_do_not_fit_are_refused(void)
 {
@@ -2701,6 +2670,34 @@ void test_ws_each_message_goes_to_its_own_route(void)
     Ws.init(protocore_ws_span());
 }
 
+// RFC 6455 sec 4.2.2: a server that cannot take the connection refuses the handshake with an HTTP status. No 101 goes
+// out before that.
+void test_ws_upgrade_with_a_full_table_gets_503(void)
+{
+    Ws.init(protocore_ws_span());
+    for (uint8_t i = 0u; i < MAX_WS_CONNS; i++)
+    {
+        WsV.slot = (uint8_t)(i + 1u);
+        Ws.alloc(protocore_ws_span());
+        TEST_ASSERT_NOT_NULL(WsV.found);
+    }
+    on_ws("/wsfull", NULL, NULL, NULL);
+    tcp_capture_reset();
+    ws_upgrade_slot0("/wsfull");
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = "HTTP/1.1 503 ",
+                                    .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "101 Switching", .other_cap = MMGR_CARCER_MAX));
+    tcp_capture_disable();
+
+    // A connection with no channel has no connect to run.
+    WsV.slot = 0;
+    Ws.channel_open(protocore_ws_span());
+    TEST_ASSERT_FALSE(WsV.ok);
+    Ws.init(protocore_ws_span());
+}
+
 void test_ws_upgrade_handshake_gate(void)
 {
     on_ws("/wsg", NULL, NULL, NULL);
@@ -2749,7 +2746,7 @@ void test_upgrade_entry_points_on_dead_slot(void)
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
     conn_pool[0].pcb = NULL;
     tcp_capture_reset();
-    TEST_ASSERT_FALSE(ws_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0));
+    TEST_ASSERT_EQUAL_INT(400, ws_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0));
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 #endif
 #if PROTOCORE_ENABLE_SSE
@@ -2763,6 +2760,33 @@ void test_upgrade_entry_points_on_dead_slot(void)
 }
 
 #if PROTOCORE_ENABLE_SSE
+// A full table of streams refuses the request with a 503, and no 200 goes out before that.
+void test_sse_request_with_a_full_table_gets_503(void)
+{
+    Sse.init(protocore_sse_span());
+    for (uint8_t i = 0u; i < MAX_SSE_CONNS; i++)
+    {
+        TEST_ASSERT_NOT_NULL(sse_alloc((uint8_t)(i + 1u), "/full"));
+    }
+    on_sse("/full", NULL);
+    arm_slot(0, "GET /full HTTP/1.1\r\nHost: x\r\n\r\n");
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    tcp_capture_reset();
+    handle();
+    TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = "HTTP/1.1 503 ",
+                                    .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "200 OK", .other_cap = MMGR_CARCER_MAX));
+    tcp_capture_disable();
+
+    // A connection with no stream has no connect to run.
+    SseV.slot = 0;
+    Sse.stream_open(protocore_sse_span());
+    TEST_ASSERT_FALSE(SseV.ok);
+    Sse.init(protocore_sse_span());
+}
+
 static uint8_t g_sse_connected_id;
 static int g_sse_connect_calls;
 static void sse_on_connect(uint8_t id)
@@ -2855,7 +2879,6 @@ int main(void)
     RUN_TEST(test_request_error_paths_te_method_ws);
     RUN_TEST(test_ws_sse_upgrade_failure_paths);
 #if PROTOCORE_ENABLE_SSE
-    RUN_TEST(test_sse_upgrade_pool_exhausted);
 #endif
 
     RUN_TEST(test_handler_reads_body);
@@ -2966,9 +2989,13 @@ int main(void)
 #if PROTOCORE_ENABLE_WEBSOCKET
     RUN_TEST(test_ws_upgrade_without_connect_handler);
     RUN_TEST(test_ws_dispatch_without_message_or_close_handler);
+    RUN_TEST(test_ws_upgrade_with_a_full_table_gets_503);
     RUN_TEST(test_ws_each_message_goes_to_its_own_route);
     RUN_TEST(test_ws_upgrade_handshake_gate);
     RUN_TEST(test_ws_send_api_inactive_error_state_and_dead_slot);
+#endif
+#if PROTOCORE_ENABLE_SSE
+    RUN_TEST(test_sse_request_with_a_full_table_gets_503);
 #endif
     RUN_TEST(test_upgrade_entry_points_on_dead_slot);
 #if PROTOCORE_ENABLE_SSE

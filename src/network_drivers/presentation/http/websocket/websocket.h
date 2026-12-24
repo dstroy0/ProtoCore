@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -290,8 +290,8 @@ typedef struct
  * @var WsNs::free
  *                             release the socket bound to a TCP connection
  * @var WsNs::channel_open
- *                             take a socket for a TCP connection, and run the connect of its route; ok tells if it
- *                             opened
+ *                             run the connect of the route for the socket of a TCP connection; ok tells if the
+ *                             connection has one
  * @var WsNs::channel_close
  *                             run the close of the route of a socket, then release the socket; ok tells if it had one
  * @var WsNs::parse

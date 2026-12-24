@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -138,15 +138,15 @@ void protocore_sse_free(uint8_t *work)
     }
 }
 
-// Take a stream for the connection that the caller named, then run the connect of the route. RFC 4254 sec 5.1: the side
-// that opens a channel takes a local number for it. A table with no free number answers the open with a failure.
+// Run the connect of the route for the stream that Sse.alloc took. The caller sends the header fields between the two.
+// Thus a full table refuses the request, and the first event of a connect handler comes behind the header fields.
 void protocore_sse_stream_open(uint8_t *work)
 {
-    Sse.alloc(work);
+    Sse.find(work);
     SseV.ok = SseV.conn != NULL;
     if (!SseV.ok)
     {
-        return;
+        return; // no stream on this connection
     }
     Sse.route_connect(work);
     if (SseV.handler != NULL)

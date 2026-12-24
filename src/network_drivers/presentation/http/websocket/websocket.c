@@ -149,16 +149,17 @@ void protocore_ws_free(uint8_t *work)
     }
 }
 
-// Take a channel for the connection that the caller named, then run the connect of the route. RFC 4254 sec 5.1: the
-// side that opens a channel takes a local number for it. A table with no free number answers the open with a failure.
+// Run the connect of the route for the channel that Ws.alloc took. The caller sends the answer of the handshake between
+// the two. Thus a full table refuses the handshake, and the first frame of a connect handler comes behind the answer.
 void protocore_ws_channel_open(uint8_t *work)
 {
-    Ws.alloc(work);
+    Ws.find(work);
     WsV.ok = WsV.found != NULL;
     if (!WsV.ok)
     {
-        return;
+        return; // no channel on this connection
     }
+    WsV.id = WsV.found->route_id;
     Ws.route_connect(work);
     if (WsV.connect_handler != NULL)
     {

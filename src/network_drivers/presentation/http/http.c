@@ -724,11 +724,11 @@ static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq 
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "No such WebSocket service");
         return;
     }
-    // A failed upgrade here means a malformed/oversized Sec-WebSocket-Key (a
-    // client error, RFC 6455 4.2.1). Thus answer 400 and not 503.
-    if (!ws_do_upgrade(work, slot_id, req, r->ws_id))
+    const int refusal = ws_do_upgrade(work, slot_id, req, r->ws_id);
+    if (refusal != 0)
     {
-        send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "Bad WebSocket handshake");
+        send_text(slot_id, refusal, PROTOCORE_MIME_TEXT_PLAIN,
+                  refusal == 503 ? "Service Unavailable" : "Bad WebSocket handshake");
     }
 }
 #endif // PROTOCORE_ENABLE_WEBSOCKET
