@@ -5,6 +5,7 @@
 // the "publickey" method, and the "keyboard-interactive" exchange. The dispatch cases route each message number
 // through the phases of the connection, and count the failures to the bound of RFC 4252 sec 4.
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h" // the phases a dispatch reads
@@ -1267,6 +1268,28 @@ static void test_sec7_a_full_pool_fails_the_signature_closed(void)
 
 static embed_bool auth_is_complete(void);
 
+// RFC 4252 sec 8: the cooldown is the time between two changes. The first change after a boot has none before it. Thus
+// the server starts it at once. This case runs first, before a case that starts a change.
+static void test_sec8_the_first_change_after_a_boot_has_no_cooldown(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    s_clock = 5u;
+    set_millis(s_clock);
+    Clock.millis(Clock.internal);
+    auth_set_password_change_cb(change_cb);
+    s_change_seen = EMBED_FALSE;
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    TEST_ASSERT_TRUE_MESSAGE(s_change_seen, "the server refused the first change after a boot");
+    auth_reset(0);
+    s_change_seen = EMBED_FALSE;
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    TEST_ASSERT_FALSE_MESSAGE(s_change_seen, "the second change started inside the cooldown");
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
 // Start a password change on connection 0 (RFC 4252 sec 8), and report @p outcome for it. Then send the reply that the
 // change deferred.
 static void change_then_reply(embed_bool outcome)
@@ -1390,6 +1413,82 @@ static size_t none_request(uint8_t *p)
     return put_str(p, n, "none", 4);
 }
 
+static int s_verifies;
+
+// The verifier of the application. It accepts one pair.
+static embed_bool one_pair_cb(const char *user, const char *password)
+{
+    s_verifies++;
+    return (embed_bool)(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = user, .other = "alice", .cap = SSH_AUTH_USER_MAX,
+                                   .ci = EMBED_FALSE) &&
+                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = password, .other = "correct",
+                                   .cap = SSH_AUTH_PASS_MAX, .ci = EMBED_FALSE));
+}
+
+// One attempt of the password method on connection 0 (RFC 4252 sec 8). The result is the message number of the answer.
+static uint8_t password_attempt(const char *user, const char *password)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    size_t n = build_req_head(p, user, "ssh-connection", "password");
+    p[n] = 0u; // boolean FALSE: not a change
+    n++;
+    n = put_cstr(p, n, password);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, p, n, out, &out_len, sizeof(out)));
+    TEST_ASSERT_GREATER_THAN_size_t(0u, out_len);
+    return out[0];
+}
+
+// RFC 4252 sec 8: the server accepts the password that the verifier accepts, and no other. Without a verifier, each
+// password fails.
+static void test_sec8_only_the_right_password_opens_the_session(void)
+{
+    run_to_auth();
+    auth_set_password_cb(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("alice", "correct"));
+    s_verifies = 0;
+    auth_set_password_cb(one_pair_cb);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("alice", "wrong"));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("alice", ""));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("mallory", "correct"));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("alice", "correct1"));
+    TEST_ASSERT_FALSE_MESSAGE(auth_is_complete(), "a wrong password opened the session");
+    TEST_ASSERT_EQUAL_INT(4, s_verifies);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_SUCCESS, password_attempt("alice", "correct"));
+    TEST_ASSERT_TRUE(auth_is_complete());
+    auth_set_password_cb(NULL);
+}
+
+// RFC 4252 sec 5: a request with another user name flushes the state of the first one. The outcome of a password change
+// for the first user then opens no session for the second one.
+static void test_sec5_another_user_name_flushes_the_state(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    run_to_auth();
+    auth_set_password_cb(one_pair_cb);
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, password_attempt("mallory", "any"));
+    auth_pw_change_report(0, EMBED_TRUE);
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_FALSE_MESSAGE(auth_is_complete(), "the change of one user opened the session of another");
+    auth_set_password_change_cb(NULL);
+}
+
+// RFC 4252 sec 5: the server disconnects when it does not offer the service of the request.
+static void test_sec5_a_service_that_the_server_does_not_offer_fails(void)
+{
+    uint8_t p[128];
+    SshAuthReq req;
+    TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, build_req_head(p, "alice", "ssh-userauth", "none"), &req));
+    TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, build_req_head(p, "alice", "SSH-connection", "none"), &req));
+}
+
 // RFC 4252 sec 4: the server bounds the failed attempts of a connection. The "none" method fails (sec 5.2), and the
 // attempt at SSH_MAX_AUTH_ATTEMPTS ends the connection.
 static void test_dispatch_sec4_too_many_failures_end_the_connection(void)
@@ -1489,6 +1588,7 @@ static void test_dispatch_rfc4256_s3_4_failed_or_out_of_place_responses_end_it(v
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_sec8_the_first_change_after_a_boot_has_no_cooldown);
     RUN_TEST(test_sec5_common_fields_are_parsed);
     RUN_TEST(test_sec5_wrong_message_number_is_refused);
     RUN_TEST(test_sec5_truncation_at_each_field_is_refused);
@@ -1543,6 +1643,9 @@ int main(void)
     RUN_TEST(test_sec8_the_deferred_reply_carries_the_outcome);
     RUN_TEST(test_sec8_the_outcome_waits_for_the_memory_of_its_reply);
     RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
+    RUN_TEST(test_sec8_only_the_right_password_opens_the_session);
+    RUN_TEST(test_sec5_another_user_name_flushes_the_state);
+    RUN_TEST(test_sec5_a_service_that_the_server_does_not_offer_fails);
     RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);
     RUN_TEST(test_dispatch_sec5_1_a_request_after_success_is_ignored);
     RUN_TEST(test_dispatch_sec5_a_request_out_of_place_or_cut_fails);

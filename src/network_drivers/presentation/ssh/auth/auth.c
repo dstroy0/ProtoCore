@@ -49,6 +49,7 @@ struct SshAuthStorage
     // When the last change started, server-wide: a reconnect does not clear it. Thus the cooldown
     // bounds changes per box and not per connection.
     uint32_t pw_change_last_ms;
+    embed_bool pw_change_ran; ///< false until the first change after a boot: the time above then means nothing
     SshPwChange pw_change[MAX_SSH_CONNS]; ///< Per-connection flight state. A poll drains OK/FAIL.
     // sec 4: the implementation SHOULD limit the count of failed authentication attempts that a client can make. Per
     // connection, counted only on a real USERAUTH_FAILURE.
@@ -690,10 +691,12 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
         uint32_t now = Clock.ms;
         uint32_t elapsed = now - SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_last_ms;
         if (SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] == PROTOCORE_SSH_PW_CHANGE_NONE &&
-            elapsed >= PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS &&
+            (!SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_ran ||
+             elapsed >= PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS) &&
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb != NULL)
         {
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_last_ms = now;
+            SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_ran = EMBED_TRUE;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_BUSY;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb(i, req.user, req.password, req.new_password);
             mmgr_buf_zero(req.password, sizeof(req.password));
