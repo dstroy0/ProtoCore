@@ -2003,6 +2003,12 @@ void test_quic_conn_requests_end_out_of_order()
     TEST_ASSERT_EQUAL_UINT64(4, g_closed_id);
     TEST_ASSERT_EQUAL_UINT64(0, g_qc.bidi.base);
     TEST_ASSERT_EQUAL_HEX64(2, g_qc.bidi.ended);
+    g_stream_len = 0;
+    recv_stream(5, 4, 0, "b", 1, EMBED_TRUE); // a late copy of the request that ended
+    TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
+    TEST_ASSERT_EQUAL_UINT(0, queue_stream(4, "C", 1, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_UINT(1, queue_stream(4u * 70u, "C", 1, EMBED_FALSE)); // a number past the window
+    entry_of(4u * 70u)->id = UINT64_MAX;
     (void)queue_stream(0, "A", 1, EMBED_TRUE);
     TEST_ASSERT_TRUE(send_app() > 0);
     recv_ack(3, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
@@ -3114,6 +3120,327 @@ void test_quic_conn_pto_requeues_handshake_done_once()
     QuicConnV.timeout_args.now_ms = g_qc.pto_deadline_ms + 1;
     QuicConn.on_timeout(g_qc_ctx);
     TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);
+}
+
+// A send with @p cap octets of room. Returns the length of the datagram.
+static size_t send_small(size_t cap)
+{
+    static uint8_t out[PROTOCORE_QUIC_MAX_DATAGRAM];
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.send_args.out = out;
+    QuicConnV.send_args.cap = cap;
+    QuicConn.send(g_qc_ctx);
+    return QuicConnV.n;
+}
+
+// Each entry needs a connection, and some need an operand. Without it, the entry changes nothing and reports it.
+void test_quic_conn_entries_refuse_a_missing_operand()
+{
+    QuicTlsConfig cfg;
+    fill();
+    make_cfg(&cfg);
+    void (*const entries[])(uint8_t *) = {QuicConn.init,        QuicConn.callbacks,      QuicConn.recv,
+                                          QuicConn.send,        QuicConn.on_timeout,     QuicConn.stream_send,
+                                          QuicConn.stream_stop, QuicConn.owns,           QuicConn.close,
+                                          QuicConn.close_app,   QuicConn.is_established, QuicConn.is_closed};
+    for (size_t k = 0; k < sizeof(entries) / sizeof(entries[0]); k++)
+    {
+        QuicConnV.ok = EMBED_TRUE;
+        entries[k](NULL);
+        TEST_ASSERT_FALSE(QuicConnV.ok);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(QuicConnV.closed, "a connection that does not exist counts as open");
+
+    QuicConnV.bind.b = NULL;
+    QuicConnV.init_args.cfg = &cfg;
+    QuicConnV.ok = EMBED_TRUE;
+    QuicConn.init(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.init_args.cfg = NULL;
+    QuicConn.init(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+
+    open_app();
+    QuicConnV.recv_args.datagram = NULL;
+    QuicConnV.recv_args.len = 4;
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    QuicConnV.send_args.out = NULL;
+    QuicConnV.send_args.cap = 100;
+    QuicConn.send(g_qc_ctx);
+    TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
+    QuicConnV.owns_args.dcid = NULL;
+    QuicConn.owns(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+
+    // A context that no init opened has no octets, and thus no stream.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_qc2_ctx, .val = 0, .bytes = sizeof(g_qc2_ctx));
+    QuicConnV.stream_send_args.stream_id = 0;
+    QuicConnV.stream_send_args.data = (const uint8_t *)"x";
+    QuicConnV.stream_send_args.len = 1;
+    QuicConn.stream_send(g_qc2_ctx);
+    TEST_ASSERT_EQUAL_UINT(0, QuicConnV.n);
+}
+
+// A connection with no callbacks takes a request, answers it and frees the entry of the stream.
+void test_quic_conn_streams_with_no_callbacks()
+{
+    open_app();
+    g_qc.cb.on_stream_data = NULL;
+    g_qc.cb.on_stream_closed = NULL;
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
+    TEST_ASSERT_EQUAL_UINT(2, queue_stream(0, "OK", 2, EMBED_TRUE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    recv_ack(1, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    TEST_ASSERT_NULL(entry_of(0));
+    TEST_ASSERT_EQUAL_UINT(0, g_closed_count);
+}
+
+// The streams of the server can take each entry of the table. The client then gets no new request until entries are
+// free. An entry with no data, or with data that did not go out, stays.
+void test_quic_conn_server_streams_fill_the_table()
+{
+    open_app();
+    for (uint64_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    {
+        TEST_ASSERT_EQUAL_UINT(i == 1u ? 0u : 1u, queue_stream(3u + 4u * i, "x", i == 1u ? 0u : 1u, EMBED_FALSE));
+    }
+    TEST_ASSERT_EQUAL_UINT(0, queue_stream(400, "x", 1, EMBED_FALSE)); // no entry is free
+    const uint64_t limit = g_qc.bidi.limit;
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_EQUAL_UINT(1, queue_stream(11, "y", 1, EMBED_FALSE));
+    recv_ack(0, g_qc.space[QUIC_ENC_APP].next_pn - 1u, 0);
+    TEST_ASSERT_NULL(entry_of(3));
+    TEST_ASSERT_NOT_NULL_MESSAGE(entry_of(7), "a stream with no data ended");
+    TEST_ASSERT_NOT_NULL_MESSAGE(entry_of(11), "a stream with data that waits ended");
+    TEST_ASSERT_TRUE(g_qc.bidi.limit >= limit);
+}
+
+// Sec 4.5: a copy of the data with no FIN, or with the same final size, changes nothing. A FIN before the final size is
+// an error.
+void test_quic_conn_final_size_copies()
+{
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    recv_stream(1, 0, 0, "GE", 2, EMBED_FALSE);
+    recv_stream(2, 0, 0, "GET", 3, EMBED_FALSE);
+    recv_stream(3, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    TEST_ASSERT_EQUAL_UINT(3, g_stream_len);
+    recv_stream(4, 0, 0, "GE", 2, EMBED_TRUE);
+    assert_refused(PROTOCORE_QUIC_ERR_FINAL_SIZE);
+}
+
+// Sec 3.5: a RESET_STREAM of the client ends only its own side. An answer that exists goes out, also an empty one.
+void test_quic_conn_reset_keeps_an_answer()
+{
+    open_app();
+    uint8_t fr[32];
+    recv_stream(0, 0, 0, "GE", 2, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT(3, queue_stream(0, "404", 3, EMBED_TRUE));
+    recv_app(1, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 0x10c, 2));
+    TEST_ASSERT_FALSE(entry_of(0)->tx_reset);
+
+    recv_stream(2, 4, 0, "GE", 2, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT(0, queue_stream(4, "", 0, EMBED_TRUE));
+    recv_app(3, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 4, 0x10c, 2));
+    TEST_ASSERT_FALSE(entry_of(4)->tx_reset);
+
+    recv_stream(4, 2, 0, "x", 1, EMBED_FALSE);
+    recv_app(5, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 2, 0x10c, 1));
+    TEST_ASSERT_NULL(entry_of(2));
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// Sec 12.4: an Initial packet can have an ACK with ECN counts. This one names a packet that did not go out (sec 13.1).
+void test_quic_conn_ack_ecn_in_initial()
+{
+    fill();
+    init_conn(&g_qc, NULL);
+    QuicInitialSecrets init;
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    const uint8_t fr[20] = {QUIC_FT_ACK_ECN};
+    uint8_t dg[256];
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.len = build_long(dg, sizeof dg, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
+                                         sizeof(CLIENT_SCID), 0, &init.client, fr, sizeof fr);
+    QuicConnV.recv_args.datagram = dg;
+    QuicConn.recv(g_qc_ctx);
+    assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+    TEST_ASSERT_EQUAL_UINT64(QUIC_FT_ACK_ECN, g_qc.close_frame_type);
+}
+
+// Sec 10.2.1: after our own close, only a close of the peer has effect.
+void test_quic_conn_frames_after_our_close()
+{
+    const embed_bool of_the_application[2] = {EMBED_FALSE, EMBED_TRUE};
+    for (size_t k = 0; k < 2; k++)
+    {
+        open_app();
+        QuicConnV.bind.b = g_qc_b;
+        QuicConnV.close_args.error_code = QUIC_ERR_NO_ERROR;
+        QuicConn.close(g_qc_ctx);
+        recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+        TEST_ASSERT_EQUAL_UINT(0, g_stream_len);
+        uint8_t fr[32];
+        recv_app(
+            1, fr,
+            QuicFrame.build_connection_close(quic_frame_work, fr, sizeof fr, of_the_application[k], 0, 0, NULL, 0));
+        QuicConn.is_closed(g_qc_ctx);
+        TEST_ASSERT_TRUE(QuicConnV.closed);
+    }
+}
+
+// A Handshake packet before the ClientHello has no keys, and it has no effect.
+void test_quic_conn_handshake_packet_before_its_keys()
+{
+    fill();
+    init_conn(&g_qc, NULL);
+    QuicInitialSecrets init;
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    const uint8_t fr[20] = {QUIC_FT_PING};
+    uint8_t dg[256];
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.len = build_long(dg, sizeof dg, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
+                                         sizeof(CLIENT_SCID), 0, &init.client, fr, sizeof fr);
+    QuicConnV.recv_args.datagram = dg;
+    QuicConn.recv(g_qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.ok);
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// Sec 17.3.1: a packet with a Reserved Bit that is not zero closes the connection.
+void test_quic_conn_reserved_bits()
+{
+    open_app();
+    uint8_t dg[64] = {0};
+    dg[0] = 0x40 | 0x08;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dg + 1, .src = SERVER_SCID, .bytes = sizeof(SERVER_SCID));
+    const size_t pn_off = 1u + sizeof(SERVER_SCID);
+    dg[pn_off + 1u] = QUIC_FT_PING;
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.recv_args.len =
+        QuicCrypto.packet_protect(quic_crypto_work, dg, sizeof dg, pn_off, 1, 0, 20, &g_apc, EMBED_FALSE);
+    QuicConnV.recv_args.datagram = dg;
+    QuicConn.recv(g_qc_ctx);
+    assert_refused(QUIC_ERR_PROTOCOL_VIOLATION);
+}
+
+// With little room, a frame that does not fit waits for a later packet.
+void test_quic_conn_frames_wait_for_room()
+{
+    open_app();
+    uint8_t fr[32];
+    QuicFrameHeader f;
+    recv_stream(0, 0, 0, "GE", 2, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    recv_app(1, fr, QuicFrame.build_reset_stream(quic_frame_work, fr, sizeof fr, 0, 0x10c, 2));
+    g_qc.control_due |= CTL_MAX_DATA;
+    // The header, the packet number, the tag and the PADDING take 1 + 4 + 1 + 16 + 4 octets.
+    for (size_t cap = 1; cap <= 28u; cap++)
+    {
+        (void)send_small(cap);
+    }
+    TEST_ASSERT_FALSE(entry_of(0)->tx_reset_sent);
+    TEST_ASSERT_TRUE((g_qc.control_due & CTL_MAX_DATA) != 0u);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_RESET_STREAM, &f));
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_MAX_DATA, &f));
+    recv_app(2, fr, QuicFrame.build_ping(quic_frame_work, fr, sizeof fr));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_FALSE_MESSAGE(sent_frame(QUIC_FT_RESET_STREAM, &f), "a RESET_STREAM went out two times");
+}
+
+// The first flight waits until a datagram has room for a part of it.
+void test_quic_conn_crypto_waits_for_room()
+{
+    fill();
+    QuicInitialSecrets init;
+    uint8_t ch[512];
+    size_t ch_len = 0;
+    feed_client_initial(&g_qc, NULL, &init, ch, &ch_len);
+    g_qc.space[QUIC_ENC_INITIAL].ack_eliciting_rx = EMBED_FALSE;
+    for (size_t cap = 41; cap <= 60; cap++)
+    {
+        (void)send_small(cap);
+        TEST_ASSERT_EQUAL_UINT64(0, g_qc.space[QUIC_ENC_INITIAL].crypto_tx_off);
+    }
+    TEST_ASSERT_TRUE(send_small(PROTOCORE_QUIC_MAX_DATAGRAM) > 0);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_INITIAL].crypto_tx_off > 0);
+}
+
+// Sec 3.5: STOP_SENDING goes out one time, and not after the client ended its data.
+void test_quic_conn_stop_sending_goes_out_one_time()
+{
+    open_app();
+    QuicFrameHeader f;
+    recv_stream(0, 0, 0, "PUT", 3, EMBED_FALSE);
+    recv_stream(1, 4, 0, "PUT", 3, EMBED_FALSE);
+    QuicConnV.bind.b = g_qc_b;
+    QuicConnV.stream_stop_args.error_code = 0x100;
+    QuicConnV.stream_stop_args.stream_id = 0;
+    QuicConn.stream_stop(g_qc_ctx);
+    QuicConnV.stream_stop_args.stream_id = 4;
+    QuicConn.stream_stop(g_qc_ctx);
+    recv_stream(2, 4, 3, "", 0, EMBED_TRUE);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_STOP_SENDING, &f));
+    TEST_ASSERT_EQUAL_UINT64(0, f.stream_ctl.id);
+    TEST_ASSERT_EQUAL_UINT(1, queue_stream(0, "4", 1, EMBED_FALSE));
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_FALSE(sent_frame(QUIC_FT_STOP_SENDING, &f));
+}
+
+// Sec 4.1: a stream at its limit sends no more data. The FIN of an answer that is complete goes out one time.
+void test_quic_conn_stream_at_its_limit()
+{
+    open_app();
+    recv_stream(0, 0, 0, "GET", 3, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_UINT(4, queue_stream(0, "DATA", 4, EMBED_FALSE));
+    entry_of(0)->tx_limit = 2;
+    TEST_ASSERT_TRUE(send_app() > 0);
+    TEST_ASSERT_EQUAL_UINT(2, entry_of(0)->tx_sent);
+    TEST_ASSERT_EQUAL_UINT(0, send_app());
+}
+
+// A close at a level whose space ended goes out at the highest level with keys.
+void test_quic_conn_close_at_a_level_that_ended()
+{
+    open_app();
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_INITIAL].discarded);
+    queue_close(&g_qc, QUIC_ERR_PROTOCOL_VIOLATION, 0, QUIC_ENC_INITIAL, EMBED_FALSE);
+    TEST_ASSERT_TRUE(send_app() > 0);
+    QuicFrameHeader f;
+    TEST_ASSERT_TRUE(sent_frame(QUIC_FT_CONNECTION_CLOSE, &f));
+}
+
+// RFC 9001 sec 4.9.2: the Handshake space stays until the ACK of the Finished message went out.
+void test_quic_conn_handshake_space_waits_for_its_ack()
+{
+    open_app();
+    g_qc.space[QUIC_ENC_HANDSHAKE].discarded = EMBED_FALSE;
+    g_qc.space[QUIC_ENC_HANDSHAKE].ack_eliciting_rx = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT(0, send_small(10));
+    TEST_ASSERT_FALSE(g_qc.space[QUIC_ENC_HANDSHAKE].discarded);
+    TEST_ASSERT_TRUE(send_small(PROTOCORE_QUIC_MAX_DATAGRAM) > 0);
+    TEST_ASSERT_TRUE(g_qc.space[QUIC_ENC_HANDSHAKE].discarded);
+}
+
+// Sec 19.6: a part of a TLS message in a 1-RTT packet changes nothing. The client sends no such message after the
+// handshake. Thus the whole message closes the connection with the TLS alert unexpected_message.
+void test_quic_conn_crypto_in_a_1rtt_packet()
+{
+    open_app();
+    uint8_t fr[32];
+    const uint8_t message[4] = {4, 0, 0, 0};
+    g_hs_done = EMBED_FALSE;
+    recv_app(0, fr, QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 0, message, 2));
+    TEST_ASSERT_FALSE_MESSAGE(g_hs_done, "the handshake ended two times");
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+    recv_app(1, fr, QuicFrame.build_crypto(quic_frame_work, fr, sizeof fr, 2, message + 2, 2));
+    assert_refused(QUIC_ERR_CRYPTO_BASE + 10u);
 }
 
 // ---------------------------------------------------------------------------
