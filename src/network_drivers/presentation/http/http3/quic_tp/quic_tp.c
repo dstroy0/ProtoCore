@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,9 +15,6 @@
 
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 
-// The entries that this file calls before their definitions. --- the entries
-// -----------------------------------------------------------
-
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
@@ -32,86 +29,75 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp)
     tp->active_connection_id_limit = 2;
 }
 
-// Append one parameter: ID (varint) || Length (varint) || raw value bytes.
-static embed_bool put_param(const uint8_t *work, uint8_t *out, size_t cap, size_t *p, uint64_t id, const uint8_t *val,
-                            size_t val_len)
+// An encode in progress: the output, its capacity, and the octets that it has. An append that does not fit clears ok,
+// and each append after it does nothing.
+typedef struct
 {
-    size_t quic_varint_n = QuicVarint.encode(work, out + *p, cap - *p, id);
-    size_t n = quic_varint_n;
-    if (!n)
-    {
-        return EMBED_FALSE;
-    }
-    *p += n;
-    quic_varint_n = QuicVarint.encode(work, out + *p, cap - *p, val_len);
-    n = quic_varint_n;
-    if (!n)
-    {
-        return EMBED_FALSE;
-    }
-    *p += n;
-    if (val_len)
-    {
-        // Overflow-safe check (*p <= cap holds after the varint encodes): avoids the *p + val_len
-        // size_t wraparound an analyzer flags as a possible destination overflow (cpp:S3519).
-        if (val_len > cap - *p)
-        {
-            return EMBED_FALSE;
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + *p, .src = val, .bytes = val_len);
-        *p += val_len;
-    }
-    return EMBED_TRUE;
+    uint8_t *out;
+    size_t cap;
+    size_t n;
+    embed_bool ok;
+} TpWriter;
+
+// Append the varint @p value.
+static void put_varint(const uint8_t *work, TpWriter *w, uint64_t value)
+{
+    const size_t n = w->ok ? QuicVarint.encode(work, w->out + w->n, w->cap - w->n, value) : 0u;
+    w->ok = n != 0u;
+    w->n += n;
 }
 
-// Append a varint-valued parameter (Value is itself a varint).
-static embed_bool put_varint_param(const uint8_t *work, uint8_t *out, size_t cap, size_t *p, uint64_t id,
-                                   uint64_t value)
+// Append one parameter: ID (varint) || Length (varint) || the octets of the value.
+static void put_param(const uint8_t *work, TpWriter *w, uint64_t id, const uint8_t *val, size_t val_len)
 {
-    uint8_t v[8];
-    size_t quic_varint_n = QuicVarint.encode(work, v, sizeof(v), value);
-    size_t vlen = quic_varint_n;
-    if (!vlen)
+    put_varint(work, w, id);
+    put_varint(work, w, val_len);
+    if (!w->ok || val_len > w->cap - w->n)
     {
-        return EMBED_FALSE;
+        w->ok = EMBED_FALSE;
+        return;
     }
-    return put_param(work, out, cap, p, id, v, vlen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = w->out + w->n, .src = val, .bytes = val_len);
+    w->n += val_len;
+}
+
+// Append a parameter whose value is a varint. A value past 62 bits has no varint, and it clears ok.
+static void put_varint_param(const uint8_t *work, TpWriter *w, uint64_t id, uint64_t value)
+{
+    put_varint(work, w, id);
+    put_varint(work, w, QuicVarint.len(work, value));
+    put_varint(work, w, value);
 }
 
 size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap)
 {
-    size_t p = 0;
-    embed_bool ok = EMBED_TRUE;
+    TpWriter w = {out, cap, 0u, EMBED_TRUE};
     if (tp->has_original_dcid)
     {
-        // This is the first assignment in the ok-chain (ok is still its line-64 default). Thus the
-        // "ok already false" arm of this && can never fire.
-        ok = ok && put_param(work, out, cap, &p, QUIC_TP_ORIGINAL_DCID, tp->original_dcid, tp->original_dcid_len);
+        put_param(work, &w, QUIC_TP_ORIGINAL_DCID, tp->original_dcid, tp->original_dcid_len);
     }
     if (tp->has_initial_scid)
     {
-        ok = ok && put_param(work, out, cap, &p, QUIC_TP_INITIAL_SCID, tp->initial_scid, tp->initial_scid_len);
+        put_param(work, &w, QUIC_TP_INITIAL_SCID, tp->initial_scid, tp->initial_scid_len);
     }
     if (tp->has_retry_scid)
     {
-        ok = ok && put_param(work, out, cap, &p, QUIC_TP_RETRY_SCID, tp->retry_scid, tp->retry_scid_len);
+        put_param(work, &w, QUIC_TP_RETRY_SCID, tp->retry_scid, tp->retry_scid_len);
     }
-
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_DATA, tp->initial_max_data);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_SD_BIDI_LOCAL, tp->initial_max_sd_bidi_local);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_SD_BIDI_REMOTE, tp->initial_max_sd_bidi_remote);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_SD_UNI, tp->initial_max_sd_uni);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_STREAMS_BIDI, tp->initial_max_streams_bidi);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_INITIAL_MAX_STREAMS_UNI, tp->initial_max_streams_uni);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_MAX_IDLE_TIMEOUT, tp->max_idle_timeout);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_MAX_UDP_PAYLOAD_SIZE, tp->max_udp_payload_size);
-    ok = ok && put_varint_param(work, out, cap, &p, QUIC_TP_ACTIVE_CID_LIMIT, tp->active_connection_id_limit);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_DATA, tp->initial_max_data);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_SD_BIDI_LOCAL, tp->initial_max_sd_bidi_local);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_SD_BIDI_REMOTE, tp->initial_max_sd_bidi_remote);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_SD_UNI, tp->initial_max_sd_uni);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_STREAMS_BIDI, tp->initial_max_streams_bidi);
+    put_varint_param(work, &w, QUIC_TP_INITIAL_MAX_STREAMS_UNI, tp->initial_max_streams_uni);
+    put_varint_param(work, &w, QUIC_TP_MAX_IDLE_TIMEOUT, tp->max_idle_timeout);
+    put_varint_param(work, &w, QUIC_TP_MAX_UDP_PAYLOAD_SIZE, tp->max_udp_payload_size);
+    put_varint_param(work, &w, QUIC_TP_ACTIVE_CID_LIMIT, tp->active_connection_id_limit);
     if (tp->disable_active_migration)
     {
-        ok = ok && put_param(work, out, cap, &p, QUIC_TP_DISABLE_ACTIVE_MIGRATION, NULL, 0);
+        put_param(work, &w, QUIC_TP_DISABLE_ACTIVE_MIGRATION, NULL, 0u);
     }
-
-    return ok ? p : 0;
+    return w.ok ? w.n : 0u;
 }
 
 // Decode the varint that IS the whole value of a varint-valued parameter (must consume exactly len).
@@ -270,6 +256,12 @@ embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, size
                 return ok;
             }
             seen |= bit;
+        }
+
+        if (id == QUIC_TP_ORIGINAL_DCID || id == QUIC_TP_STATELESS_RESET_TOKEN ||
+            id == PROTOCORE_QUIC_TP_PREF_ADDRESS || id == QUIC_TP_RETRY_SCID)
+        {
+            tp->server_only = EMBED_TRUE;
         }
 
         if (!quic_tp_apply(work, id, val, vlen, tp))

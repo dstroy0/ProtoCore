@@ -688,6 +688,8 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
     c.params.has_initial_scid = EMBED_TRUE;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c.params.initial_scid, .src = our_scid, .bytes = our_scid_len);
     c.params.initial_scid_len = our_scid_len;
+    c.peer_scid = qc->dcid;
+    c.peer_scid_len = qc->dcid_len;
     // The stream limits come from the table of this file, and not from the caller.
     c.params.initial_max_streams_bidi = PROTOCORE_QUIC_MAX_STREAMS - 2u * UNI_STREAMS;
     c.params.initial_max_streams_uni = UNI_STREAMS;
@@ -757,10 +759,13 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
         s->crypto_rx_have -= used;
     }
     // A fatal TLS error (bad Finished, unsupported handshake) becomes a QUIC CRYPTO_ERROR. Report it to the client with
-    // the TLS alert in the low byte (RFC 9001 sec 4.8), and do not stall.
+    // the TLS alert in the low byte (RFC 9001 sec 4.8), and do not stall. Transport parameters that are not valid have
+    // their own error (RFC 9000 sec 7.4).
     if (qc->tls.state == QTLS_FAILED)
     {
-        queue_close(qc, QUIC_ERR_CRYPTO_BASE + qc->tls.alert, QUIC_FT_CRYPTO, level, EMBED_FALSE);
+        const uint64_t error =
+            qc->tls.params_refused ? PROTOCORE_QUIC_ERR_PARAMETER : (uint64_t)QUIC_ERR_CRYPTO_BASE + qc->tls.alert;
+        queue_close(qc, error, QUIC_FT_CRYPTO, level, EMBED_FALSE);
         return EMBED_TRUE;
     }
     // The end of the handshake opens 1-RTT, and lets us send HANDSHAKE_DONE. We keep the Handshake space live. Thus the

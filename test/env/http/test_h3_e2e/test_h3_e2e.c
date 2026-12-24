@@ -229,6 +229,14 @@ static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
     }
     return got;
 }
+// Put the Source Connection ID of the client into its parameters, as RFC 9000 sec 7.3 tells.
+static void own_scid(QuicTransportParams *tp, uint8_t len)
+{
+    tp->has_initial_scid = EMBED_TRUE;
+    tp->initial_scid_len = len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tp->initial_scid, .src = CLIENT_SCID, .bytes = len);
+}
+
 static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32], const uint8_t *tp, size_t tp_len)
 {
     size_t p = 0;
@@ -322,6 +330,7 @@ void test_http3_get_end_to_end()
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
+    own_scid(&ctp, sizeof(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;

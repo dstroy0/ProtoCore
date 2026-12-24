@@ -72,6 +72,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_QUIC_ERR_STREAM_STATE 0x05 ///< a frame for a stream that cannot take it
 #define PROTOCORE_QUIC_ERR_FINAL_SIZE 0x06   ///< the end of a stream changed
 #define QUIC_ERR_FRAME_ENCODING 0x07         ///< a frame does not decode
+#define PROTOCORE_QUIC_ERR_PARAMETER 0x08    ///< the peer's transport parameters are not valid
 #define QUIC_ERR_PROTOCOL_VIOLATION 0x0a     ///< a frame/packet violated the protocol
 #define QUIC_ERR_APPLICATION 0x0c            ///< the application abandoned the connection (sec 20.1)
 #define PROTOCORE_QUIC_ERR_CRYPTO_FULL 0x0d  ///< more CRYPTO data than the window has room for
