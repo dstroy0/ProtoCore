@@ -1,14 +1,14 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file nats.c
  * @brief The NATS client protocol: the operation builders and the inbound operation parser.
  *
- * A builder lays one control line, and a payload where the operation carries one, into the caller's
- * buffer through a bounded cursor that stops at the first overflow. The parser splits the control
- * line at the head of the caller's buffer on space or tab and reports the octets the whole operation
- * occupies. See nats.h for the grammar and the reference it comes from.
+ * A build writes one control line into the caller's buffer, and the payload of an operation that has one. Its
+ * cursor has a bound and stops at the first overflow. The parser splits the control line at the head of the
+ * buffer at each space or tab. It reports the octets of the whole operation. The file nats.h has the grammar
+ * and its source.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -17,8 +17,8 @@
 
 #include "services/iot/nats/nats.h"
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the bounded length of a caller's NUL-terminated field
-#include "memoria_operor/memoria_operor.h" // memor.cpy / memor.cmp: the spans an operation is laid from and matched against
+#include "cellularum_laboro/cellularum_laboro.h" // The length of a field, the name of an operation and its delimiters.
+#include "memoria_operor/memoria_operor.h"       // memor.cpy: the octets that an operation carries
 
 EMBED_BEGIN_DECLS
 
@@ -26,8 +26,9 @@ EMBED_BEGIN_DECLS
 #define NATS_CRLF "\r\n"
 #define NATS_CRLF_LEN 2u
 
-// Decimal digits a 64-bit count needs.
-#define NATS_UINT_DIGITS 20u
+// The octets between two fields (Protocol conventions: Field Delimiter), and with them the octets that no field has.
+#define NATS_DELIMITERS " \t"
+#define NATS_NOT_IN_A_FIELD " \t\r\n"
 
 // Fields a MSG control line carries: subject, sid, [reply-to], #bytes.
 #define NATS_MSG_FIELDS 4u
@@ -43,42 +44,17 @@ EMBED_BEGIN_DECLS
 /** @brief A bounded append cursor over the caller's buffer; ok clears at the first overflow. */
 typedef struct
 {
-    char *p;       ///< the buffer being written
+    char *p;       ///< the output buffer
     size_t cap;    ///< octets it holds
     size_t pos;    ///< octets written so far
     embed_bool ok; ///< every append so far fit
 } Buf;
 
-// Append a NUL-terminated string. A null string or a run past cap stops the cursor.
-static void put_str(Buf *b, const char *s)
-{
-    if (!s)
-    {
-        b->ok = EMBED_FALSE;
-        return;
-    }
-    if (!b->ok)
-    {
-        return;
-    }
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
-    if (b->pos + n > b->cap)
-    {
-        b->ok = EMBED_FALSE;
-        return;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->p + b->pos, .src = s, .bytes = n);
-    b->pos += n;
-}
-
 // Append n octets.
 static void put_bytes(Buf *b, const uint8_t *d, size_t n)
 {
-    if (!b->ok)
-    {
-        return;
-    }
-    if (b->pos + n > b->cap)
+    // pos never passes cap. A sum with the length can wrap, and the difference cannot.
+    if (!b->ok || n > b->cap - b->pos)
     {
         b->ok = EMBED_FALSE;
         return;
@@ -90,45 +66,51 @@ static void put_bytes(Buf *b, const uint8_t *d, size_t n)
     b->pos += n;
 }
 
-// Append one octet.
-static void put_ch(Buf *b, char c)
+// Append a NUL-terminated string.
+static void put_str(Buf *b, const char *s)
 {
-    if (!b->ok)
-    {
-        return;
-    }
-    if (b->pos + 1 > b->cap)
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
+    put_bytes(b, (const uint8_t *)s, n);
+}
+
+// Append a text of the caller that must have none of the octets in `banned`. An octet that ends the line puts a second
+// operation on the wire, and a delimiter moves each field behind it. An empty text is no field.
+static void put_field(Buf *b, const char *s, const char *banned)
+{
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
+    if (n == 0 || EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s, .cap = n, .other = banned) != n)
     {
         b->ok = EMBED_FALSE;
         return;
     }
-    b->p[b->pos++] = c;
+    put_bytes(b, (const uint8_t *)s, n);
 }
 
-// Append a count as decimal digits, most significant first.
+// Append a count as decimal digits, most significant first. The digits come lowest first. Thus the call counts them,
+// and then fills their place in the output from its end.
 static void put_uint(Buf *b, uint64_t v)
 {
-    char tmp[NATS_UINT_DIGITS];
-    size_t n = 0;
-    char rev[NATS_UINT_DIGITS];
-    size_t r = 0;
-    if (v == 0)
+    size_t digits = 1u;
+    for (uint64_t rest = v / 10u; rest != 0u; rest /= 10u)
     {
-        rev[r++] = '0';
+        digits++;
     }
-    while (v)
+    if (!b->ok || digits > b->cap - b->pos)
     {
-        rev[r++] = (char)('0' + (int)(v % 10));
-        v /= 10;
+        b->ok = EMBED_FALSE;
+        return;
     }
-    while (r)
+    uint64_t rest = v;
+    for (size_t at = b->pos + digits; at > b->pos; at--)
     {
-        tmp[n++] = rev[--r];
+        // Explicit cast narrows one decimal digit, which is 9 at most
+        b->p[at - 1u] = (uint8_t)('0' + (rest % 10u));
+        rest /= 10u;
     }
-    put_bytes(b, (const uint8_t *)tmp, n);
+    b->pos += digits;
 }
 
-// Report the octets the cursor wrote, NUL-terminating when one byte is left over. A stopped cursor
+// Report the octets that the cursor wrote, and put a NUL behind them when there is room. A stopped cursor
 // reports 0 octets and a false outcome.
 static void finish(const uint8_t *work, Buf *b)
 {
@@ -158,7 +140,7 @@ void protocore_nats_connect(const uint8_t *work)
     }
     Buf b = {NatsV.out.buf, NatsV.out.cap, 0, EMBED_TRUE};
     put_str(&b, "CONNECT ");
-    put_str(&b, NatsV.client.options);
+    put_field(&b, NatsV.client.options, "\r\n");
     put_str(&b, NATS_CRLF);
     finish(work, &b);
 }
@@ -174,13 +156,13 @@ void protocore_nats_pub(const uint8_t *work)
     }
     Buf b = {NatsV.out.buf, NatsV.out.cap, 0, EMBED_TRUE};
     put_str(&b, "PUB ");
-    put_str(&b, NatsV.publish.subject);
+    put_field(&b, NatsV.publish.subject, NATS_NOT_IN_A_FIELD);
     if (NatsV.publish.reply_to)
     {
-        put_ch(&b, ' ');
-        put_str(&b, NatsV.publish.reply_to);
+        put_str(&b, " ");
+        put_field(&b, NatsV.publish.reply_to, NATS_NOT_IN_A_FIELD);
     }
-    put_ch(&b, ' ');
+    put_str(&b, " ");
     put_uint(&b, NatsV.publish.payload_len);
     put_str(&b, NATS_CRLF);
     put_bytes(&b, NatsV.publish.payload, NatsV.publish.payload_len);
@@ -188,8 +170,8 @@ void protocore_nats_pub(const uint8_t *work)
     finish(work, &b);
 }
 
-// HPUB <subject> [reply-to] <#header bytes> <#total bytes>CRLF[headers][payload]CRLF, where the
-// header section carries its own terminating CR LF CR LF and #total bytes counts it plus the payload.
+// HPUB <subject> [reply-to] <#header bytes> <#total bytes>CRLF[headers][payload]CRLF. The header section
+// ends in its own CR LF CR LF. The count of #total bytes has the header section and the payload.
 void protocore_nats_hpub(const uint8_t *work)
 {
     NatsV.n = 0;
@@ -201,15 +183,15 @@ void protocore_nats_hpub(const uint8_t *work)
     }
     Buf b = {NatsV.out.buf, NatsV.out.cap, 0, EMBED_TRUE};
     put_str(&b, "HPUB ");
-    put_str(&b, NatsV.publish.subject);
+    put_field(&b, NatsV.publish.subject, NATS_NOT_IN_A_FIELD);
     if (NatsV.publish.reply_to)
     {
-        put_ch(&b, ' ');
-        put_str(&b, NatsV.publish.reply_to);
+        put_str(&b, " ");
+        put_field(&b, NatsV.publish.reply_to, NATS_NOT_IN_A_FIELD);
     }
-    put_ch(&b, ' ');
+    put_str(&b, " ");
     put_uint(&b, NatsV.headers.bytes);
-    put_ch(&b, ' ');
+    put_str(&b, " ");
     put_uint(&b, NatsV.headers.bytes + NatsV.publish.payload_len);
     put_str(&b, NATS_CRLF);
     put_bytes(&b, (const uint8_t *)NatsV.headers.block, NatsV.headers.bytes);
@@ -229,14 +211,14 @@ void protocore_nats_sub(const uint8_t *work)
     }
     Buf b = {NatsV.out.buf, NatsV.out.cap, 0, EMBED_TRUE};
     put_str(&b, "SUB ");
-    put_str(&b, NatsV.subscription.subject);
+    put_field(&b, NatsV.subscription.subject, NATS_NOT_IN_A_FIELD);
     if (NatsV.subscription.queue_group)
     {
-        put_ch(&b, ' ');
-        put_str(&b, NatsV.subscription.queue_group);
+        put_str(&b, " ");
+        put_field(&b, NatsV.subscription.queue_group, NATS_NOT_IN_A_FIELD);
     }
-    put_ch(&b, ' ');
-    put_str(&b, NatsV.subscription.sid);
+    put_str(&b, " ");
+    put_field(&b, NatsV.subscription.sid, NATS_NOT_IN_A_FIELD);
     put_str(&b, NATS_CRLF);
     finish(work, &b);
 }
@@ -252,10 +234,10 @@ void protocore_nats_unsub(const uint8_t *work)
     }
     Buf b = {NatsV.out.buf, NatsV.out.cap, 0, EMBED_TRUE};
     put_str(&b, "UNSUB ");
-    put_str(&b, NatsV.subscription.sid);
+    put_field(&b, NatsV.subscription.sid, NATS_NOT_IN_A_FIELD);
     if (NatsV.subscription.with_max)
     {
-        put_ch(&b, ' ');
+        put_str(&b, " ");
         put_uint(&b, NatsV.subscription.max_msgs);
     }
     put_str(&b, NATS_CRLF);
@@ -290,26 +272,10 @@ void protocore_nats_pong(const uint8_t *work)
     finish(work, &b);
 }
 
-// Index of the CR LF that ends the control line, or len when it is not buffered yet.
-static size_t find_crlf(const char *buf, size_t len)
-{
-    for (size_t i = 0; i + 1 < len; i++)
-    {
-        if (buf[i] == '\r' && buf[i + 1] == '\n')
-        {
-            return i;
-        }
-    }
-    return len;
-}
-
-// Decimal parse of [s, s+n); false on an empty run or a non-digit.
+// Decimal parse of the field [s, s+n), which is never empty. False on a non-digit, and on a count past a size_t. A
+// count that wraps puts the reader out of step with the server.
 static embed_bool parse_uint(const char *s, size_t n, size_t *out)
 {
-    if (n == 0)
-    {
-        return EMBED_FALSE;
-    }
     size_t v = 0;
     for (size_t i = 0; i < n; i++)
     {
@@ -317,54 +283,60 @@ static embed_bool parse_uint(const char *s, size_t n, size_t *out)
         {
             return EMBED_FALSE;
         }
-        v = v * 10 + (size_t)(s[i] - '0');
+        const size_t digit = (size_t)(s[i] - '0'); // 0 to 9
+        if (v > (SIZE_MAX - digit) / 10u)
+        {
+            return EMBED_FALSE;
+        }
+        v = v * 10u + digit;
     }
     *out = v;
     return EMBED_TRUE;
 }
 
-// True when the control line opens with the operation name op and ends there or at a delimiter.
-static embed_bool verb_is(const char *buf, size_t line_len, const char *op)
+// True when the control line opens with the operation name op of n letters, and ends there or at a delimiter. The name
+// has no case (NATS Protocol, Protocol conventions).
+static embed_bool verb_is(const char *buf, size_t line_len, const char *op, size_t n)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = op, .cap = line_len + 1);
-    if (line_len < n)
-    {
-        return EMBED_FALSE;
-    }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = op, .bytes = n) != 0)
+    if (line_len < n ||
+        !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = buf, .other = op, .cap = n, .ci = EMBED_TRUE))
     {
         return EMBED_FALSE;
     }
     return line_len == n || buf[n] == ' ' || buf[n] == '\t';
 }
 
-// Split the control line from index `from` into at most `max` fields and report how many were found.
-// A space or a tab delimits, and repeated whitespace counts as one delimiter (NATS Protocol,
-// Protocol conventions: Field Delimiter).
+// Split the control line from index `from` into at most `max` fields, and give the count of fields. A space or a tab
+// delimits, and repeated whitespace counts as one delimiter (NATS Protocol, Protocol conventions: Field Delimiter).
+// A line with more after the last field gives 0 fields.
 static size_t split_fields(const char *buf, size_t line_len, size_t from, const char **tok, size_t *tlen, size_t max)
 {
     size_t ntok = 0;
     size_t i = from;
-    while (i < line_len && ntok < max)
+    size_t n = 0;
+    do
     {
-        while (i < line_len && (buf[i] == ' ' || buf[i] == '\t'))
+        i += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf + i, .cap = line_len - i, .other = NATS_DELIMITERS);
+        n = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = buf + i, .cap = line_len - i, .other = NATS_DELIMITERS);
+        if (n != 0 && ntok < max)
         {
-            i++;
+            tok[ntok] = buf + i;
+            tlen[ntok] = n;
+            ntok++;
+            i += n;
         }
-        if (i >= line_len)
+        else
         {
-            break;
+            n = 0; // the end of the line, one field too many, or a NUL
         }
-        size_t start = i;
-        while (i < line_len && buf[i] != ' ' && buf[i] != '\t')
-        {
-            i++;
-        }
-        tok[ntok] = buf + start;
-        tlen[ntok] = i - start;
-        ntok++;
-    }
-    return ntok;
+    } while (n != 0);
+    return i == line_len ? ntok : 0u;
+}
+
+// Whether the CR LF that ends the octets of a MSG is at index `at`.
+static embed_bool ends_at(const char *buf, size_t at)
+{
+    return buf[at] == '\r' && buf[at + 1] == '\n';
 }
 
 // Decode the operation at the head of in.buf into msg, and report the octets it occupies.
@@ -381,13 +353,14 @@ void protocore_nats_parse(const uint8_t *work)
     {
         return;
     }
-    size_t crlf = find_crlf(buf, len);
-    if (crlf == len)
+    const char *const crlf = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = buf, .cap = len, .other = NATS_CRLF,
+                                        .other_cap = sizeof(NATS_CRLF), .other_len = NATS_CRLF_LEN);
+    if (crlf == NULL)
     {
         return; // control line not fully buffered
     }
-    size_t line_len = crlf;
-    size_t after_line = crlf + NATS_CRLF_LEN;
+    const size_t line_len = (size_t)(crlf - buf); // crlf is at buf or past it
+    const size_t after_line = line_len + NATS_CRLF_LEN;
 
     out->subject = NULL;
     out->sid = NULL;
@@ -402,42 +375,39 @@ void protocore_nats_parse(const uint8_t *work)
     out->headers = NULL;
     out->header_bytes = 0;
 
-    if (verb_is(buf, line_len, "PING"))
+    if (verb_is(buf, line_len, "PING", 4u))
     {
         out->op = NATS_OP_PING;
         NatsV.consumed = after_line;
         NatsV.ok = EMBED_TRUE;
         return;
     }
-    if (verb_is(buf, line_len, "PONG"))
+    if (verb_is(buf, line_len, "PONG", 4u))
     {
         out->op = NATS_OP_PONG;
         NatsV.consumed = after_line;
         NatsV.ok = EMBED_TRUE;
         return;
     }
-    if (verb_is(buf, line_len, "+OK"))
+    if (verb_is(buf, line_len, "+OK", 3u))
     {
         out->op = NATS_OP_OK;
         NatsV.consumed = after_line;
         NatsV.ok = EMBED_TRUE;
         return;
     }
-    if (verb_is(buf, line_len, "-ERR") || verb_is(buf, line_len, "INFO"))
+    if (verb_is(buf, line_len, "-ERR", 4u) || verb_is(buf, line_len, "INFO", 4u))
     {
         out->op = (buf[0] == '-') ? NATS_OP_ERR : NATS_OP_INFO;
         size_t a = NATS_OP_LEN_ARG; // "-ERR" and "INFO" are both four octets
-        while (a < line_len && (buf[a] == ' ' || buf[a] == '\t'))
-        {
-            a++;
-        }
+        a += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf + a, .cap = line_len - a, .other = NATS_DELIMITERS);
         out->arg = buf + a;
         out->arg_len = line_len - a;
         NatsV.consumed = after_line;
         NatsV.ok = EMBED_TRUE;
         return;
     }
-    if (verb_is(buf, line_len, "MSG"))
+    if (verb_is(buf, line_len, "MSG", 3u))
     {
         // MSG <subject> <sid> [reply-to] <#bytes>
         const char *tok[NATS_MSG_FIELDS];
@@ -452,11 +422,15 @@ void protocore_nats_parse(const uint8_t *work)
         {
             return;
         }
-        // Bound #bytes against the remaining capacity without adding it (a 32-bit size_t would wrap
-        // if we computed after_line + size + NATS_CRLF_LEN first).
+        // The test compares #bytes with the octets that are behind the line. The sum after_line + size + NATS_CRLF_LEN
+        // can wrap a 32-bit size_t.
         if (after_line + NATS_CRLF_LEN > len || size > len - after_line - NATS_CRLF_LEN)
         {
             return; // payload plus its terminator not fully buffered
+        }
+        if (!ends_at(buf, after_line + size))
+        {
+            return; // #bytes does not agree with the octets
         }
         out->op = NATS_OP_MSG;
         out->subject = tok[0];
@@ -474,7 +448,7 @@ void protocore_nats_parse(const uint8_t *work)
         NatsV.ok = EMBED_TRUE;
         return;
     }
-    if (verb_is(buf, line_len, "HMSG"))
+    if (verb_is(buf, line_len, "HMSG", 4u))
     {
         // HMSG <subject> <sid> [reply-to] <#header bytes> <#total bytes>
         const char *tok[NATS_HMSG_FIELDS];
@@ -495,10 +469,14 @@ void protocore_nats_parse(const uint8_t *work)
         {
             return;
         }
-        // Bound #total bytes against the remaining capacity without overflowing size_t.
+        // The same test for #total bytes.
         if (after_line + NATS_CRLF_LEN > len || total_size > len - after_line - NATS_CRLF_LEN)
         {
             return; // header section plus payload plus terminator not fully buffered
+        }
+        if (!ends_at(buf, after_line + total_size))
+        {
+            return; // #total bytes does not agree with the octets
         }
         out->op = NATS_OP_MSG;
         out->subject = tok[0];
