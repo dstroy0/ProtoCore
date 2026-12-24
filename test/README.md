@@ -12404,8 +12404,9 @@ A full directory of all **6780 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_completed_slow_request_not_reaped</b></summary>
+    <summary><b>test_completed_slow_request_not_reaped</b> &mdash; <i>The setup gives each connection an activity time of 0.</i></summary>
 
+    * **Objective**: The setup gives each connection an activity time of 0.
     * **Assertions**:
       * `Assert true (handler_called)`
       * `Assert equal (0, (int)http_req_start_ms[0])`
