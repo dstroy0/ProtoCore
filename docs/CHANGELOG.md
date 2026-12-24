@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0485a2e`](https://github.com/dstroy0/ProtoCore/commit/0485a2e6f61239d94583641d51390084a3550074))
 - update CHANGELOG.md [skip ci] ([`102522c`](https://github.com/dstroy0/ProtoCore/commit/102522c52d530fc52dea5d1e329be63a7375facc))
 - update CHANGELOG.md [skip ci] ([`dc7cb7b`](https://github.com/dstroy0/ProtoCore/commit/dc7cb7bc80a3e6cd39e182c03e3c91506b533505))
 - update test report + coverage [skip ci] ([`c815570`](https://github.com/dstroy0/ProtoCore/commit/c81557061e4ca441f6e17a1210068abd598fe4a4))
@@ -19,6 +20,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- WebDAV and static files read the escapes in a URL, and a WebDAV list writes them. ([`b9978a4`](https://github.com/dstroy0/ProtoCore/commit/b9978a47604e15f9ebe353ef930d23a08c75bac1))
 - The server reads a long Destination, If or Authorization header whole, over HTTP/2 too. ([`6eaa21f`](https://github.com/dstroy0/ProtoCore/commit/6eaa21f61a1ac1b84e1402143cf2c1de6372e670))
 - A WebDAV lock guards the members of a collection, and a refresh or an UNLOCK needs its token. ([`8644c27`](https://github.com/dstroy0/ProtoCore/commit/8644c27ee90c343c2a6e5595848f667ed4245d84))
 - A WebDAV COPY or MOVE onto its own source, or from a source that does not exist, removes no file. ([`5a2069b`](https://github.com/dstroy0/ProtoCore/commit/5a2069b4a9a48982412436bd33aa06db2988f87c))
@@ -56,6 +58,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`146e831`](https://github.com/dstroy0/ProtoCore/commit/146e831996aa59ba8fdc0ee9472bc47d2ab4bfbf))
 - update the ESP32 build footprint table [skip ci] ([`43530ca`](https://github.com/dstroy0/ProtoCore/commit/43530ca7b90cc23ecc9abe3e48a2f4338e89e928))
 - update the ESP32 build footprint table [skip ci] ([`07f192a`](https://github.com/dstroy0/ProtoCore/commit/07f192a1b2615b9b026d649fe2c9593cc3077308))
 - update the ESP32 build footprint table [skip ci] ([`88339f6`](https://github.com/dstroy0/ProtoCore/commit/88339f683ce83a61876da786a510768306ec58a5))
