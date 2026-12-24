@@ -15480,7 +15480,6 @@ protocore_env(native_webdav_handler
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs.c"
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/src/lfs_util.c"
   DEFINES
-    "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
     "PROTOCORE_ENABLE_WEBDAV=1"
     "PROTOCORE_ENABLE_FILE_SERVING=1"
@@ -15494,6 +15493,10 @@ protocore_env(native_webdav_handler
     "PROTOCORE_ENABLE_JSON=1"
     "PROTOCORE_ENABLE_DNS=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "BODY_BUF_SIZE=2048"
+    "MAX_VAL_LEN=64"
+    "RX_BUF_SIZE=8192"
+    "PROTOCORE_WEBDAV_MAX_ENTRIES=4"
   LIBS
     pc_idemip
   INCLUDES

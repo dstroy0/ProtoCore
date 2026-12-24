@@ -24,6 +24,7 @@ The parser enforces these rules, byte by byte, while it reads the request:
 | Path / Query       | `VCHAR` (%x21–7E)                                                    | RFC 3986 §3.3 | 400                                 |
 | Header field-name  | `tchar`                                                              | §3.2          | 400                                 |
 | Header field-value | `VCHAR`, SP, HTAB, obs-text (%x80–FF)                                | §3.2          | 400                                 |
+| Request target     | `/path`, `*` or `http(s)://host/path`; the host replaces `Host`      | RFC 9112 §3.2 | 400                                 |
 | Path length        | ≤ `MAX_PATH_LEN − 1` bytes                                           | §3.1.1        | 414                                 |
 | Body size          | ≤ [`BODY_BUF_SIZE`](@ref BODY_BUF_SIZE) bytes (via `Content-Length`) | §3.3.2        | 413                                 |
 | Content-Length     | Must be `1*DIGIT`; conflicting duplicates rejected                   | §3.3.2        | 400                                 |
@@ -72,7 +73,7 @@ server reads the pipelined requests that are already in the buffer, in order.
 
 </details>
 
-The two directions are different on purpose. The server **rejects** an inbound **request** that has
+The two directions are different. The server **rejects** an inbound **request** that has
 `Transfer-Encoding` (501, §3.3.1), because it does not decode a chunked request body. But an outbound
 **response** can use a chunked transfer, through `send_chunked()`.
 
@@ -227,7 +228,7 @@ and thus a client can manage files:
 - **GET / HEAD** stream a file, through the file server path.
 - **PUT** streams the request body directly to the file, as it arrives (`201 Created` /
   `204 No Content`). Thus `BODY_BUF_SIZE` does not put a bound on an upload.
-- **DELETE** removes a file, or a collection with all that it contains (`204`). **MKCOL** makes a
+- **DELETE** removes a file, or a collection with all that it contains (`204`). **MKCOL** adds a
   collection.
 - **COPY** (files and collections, with all that they contain, and with `Depth: 0`/`infinity`) and
   **MOVE** obey `Destination` and `Overwrite`. `F` gives `412 Precondition Failed`.

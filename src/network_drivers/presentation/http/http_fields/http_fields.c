@@ -192,11 +192,11 @@ static void take_content_length(HttpReq *req, uint8_t *seen, const char *value, 
     }
 }
 
-// The ":path" of the request. RFC 9113 sec 8.3.1 and RFC 9114 sec 4.3.1 forbid an empty one. A path or a query too
-// long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name another resource.
+// The ":path" of the request. RFC 9113 sec 8.3.1 and RFC 9114 sec 4.3.1: it starts with a '/', or it is a "*". A path
+// or a query too long for its field gives 414, as in the HTTP/1.1 parser. A cut path can name another resource.
 static void take_path(HttpReq *req, uint8_t *seen, const char *value, size_t len)
 {
-    if (len == 0u)
+    if (len == 0u || (value[0] != '/' && value[0] != '*'))
     {
         *seen |= FIELD_MALFORMED;
         return;

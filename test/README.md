@@ -539,7 +539,7 @@ The native test matrix has **458 environments**, one for each feature. [`harness
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
-| `native_webdav_handler` | `BODY_BUF_SIZE=512`, `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
+| `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
 | `native_webdav_wire` | `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/application/webdav/test_webdav` | WebDAV wire core (network_drivers/application/webdav, RFC 4918). |
 | `native_webhook_json` | `PROTOCORE_ENABLE_WEBHOOK=1` | `unit/src/services/net/webhook/test_webhook` | Outbound webhook builders (services/net/webhook/webhook.c). |
 | `native_websocket` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | test_websocket against the native_stack_l46 stack. |
@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6738 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6748 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -22868,7 +22868,7 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h2_server (26 tests)</b></summary>
+<summary><b>test_h2_server (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_h2s_minimal_request_is_accepted</b> &mdash; <i>RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream.</i></summary>
@@ -22908,6 +22908,13 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
   <details style="margin-left: 20px;">
     <summary><b>test_h2s_empty_path_is_malformed</b></summary>
 
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2s_a_path_with_no_slash_is_malformed</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("*", http_pool[0].path)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -26687,7 +26694,7 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_parser (25 tests)</b></summary>
+<summary><b>test_http_parser (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_2_1_message_grammar</b> &mdash; <i>The message requires the empty line.</i></summary>
@@ -26793,6 +26800,26 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
       * `Assert equal int (PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost : a\r\n\r\n")->parse_state)`
       * `Assert equal int (PARSE_ERROR, feed("GET / HTTP/1.1\r\nHost\t: a\r\n\r\n")->parse_state)`
       * `Assert equal int (PARSE_ERROR, feed("GET / HTTP/1.1\r\nHo(st: a\r\n\r\n")->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_3_2_2_absolute_form</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (PARSE_COMPLETE, r->parse_state, ROWS[row].target)`
+      * `Assert equal string (ROWS[row].path, r->path)`
+      * `Assert equal string (ROWS[row].query, r->query)`
+      * `Assert equal uint (3u, (unsigned)r->header_count)`
+      * `Assert equal string (ROWS[row].host, HttpParser.get_header(protocore_http_parser_span(), r, "Host"))`
+      * `Assert equal string ("a", HttpParser.get_header(protocore_http_parser_span(), r, "Accept"))`
+      * `Assert equal string ("z", HttpParser.get_header(protocore_http_parser_span(), r, "X-Last"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_3_2_a_target_with_no_path_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (PARSE_ERROR, feed_target(TARGETS[row])->parse_state, TARGETS[row])`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74357,7 +74384,7 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (59 tests)</b></summary>
+<summary><b>test_webdav_handler (66 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -74434,8 +74461,9 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_name_that_differs_in_case_loses_no_file</b></summary>
+    <summary><b>test_a_name_that_differs_in_case_loses_no_file</b> &mdash; <i>With both names there, the MOVE replaces the destination.</i></summary>
 
+    * **Objective**: With both names there, the MOVE replaces the destination.
     * **Assertions**:
       * `Assert true (protocore_resp_status(201))`
       * `Assert true (tree_content_eq("/dav/src/A.TXT", "alpha"))`
@@ -74445,6 +74473,9 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
       * `Assert true (protocore_resp_status(403))`
       * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
       * `Assert true (tree_content_eq("/dav/src/A.TXT", "alpha"))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+      * `Assert false (tree_has("/dav/src/A.TXT"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74770,6 +74801,68 @@ A full directory of all **6738 test cases**, in **395** test suite directories. 
       * `Assert true (protocore_resp_status(207))`
       * `Assert true (protocore_resp_status(207))`
       * `Assert true (protocore_resp_status(404))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_list_ends_at_its_limits</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(207))`
+      * `Assert equal uint (PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"))`
+      * `Assert true (protocore_resp_status(207))`
+      * `Assert greater than uint (1u, answer_count("<D:href>"))`
+      * `Assert less than uint (PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"))`
+      * `Assert equal uint (answer_count("<D:href>"), answer_count("</D:response>"))`
+      * `Assert true (answer_has("</D:multistatus>"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_collection_that_does_not_open_gets_a_503</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(503))`
+      * `Assert true (protocore_resp_status(207))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_proppatch_with_too_many_properties_gets_a_507</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(507))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_mount_of_one_interface_answers_there_only</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(404))`
+      * `Assert true (protocore_resp_status(404))`
+      * `Assert false (tree_has("/dav/new.txt"))`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/new.txt", "abc"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_prefix_past_the_longest_path_takes_no_route</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));`
+      * `Assert true (protocore_resp_status(200))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_target_with_no_path_gets_a_400</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(400))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_can_end_with_a_dot</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has("dot"))`
   </details>
 
   <details style="margin-left: 20px;">

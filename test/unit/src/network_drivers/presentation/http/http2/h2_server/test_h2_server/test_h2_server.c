@@ -265,6 +265,23 @@ void test_h2s_empty_path_is_malformed(void)
     assert_malformed();
 }
 
+// Sec 8.3.1: the ":path" starts with a '/', and only an OPTIONS request has a "*" there.
+void test_h2s_a_path_with_no_slash_is_malformed(void)
+{
+    static const char *const PATHS[] = {"?x", "x", "http://h/x"};
+    for (size_t row = 0u; row < sizeof(PATHS) / sizeof(PATHS[0]); row++)
+    {
+        const Hdr f[] = {{":method", "GET"}, {":scheme", "https"}, {":path", PATHS[row]}};
+        feed_request(f, 3);
+        assert_malformed();
+        tearDown();
+        setUp();
+    }
+    const Hdr f[] = {{":method", "OPTIONS"}, {":scheme", "https"}, {":path", "*"}};
+    feed_request(f, 3);
+    TEST_ASSERT_EQUAL_STRING("*", http_pool[0].path);
+}
+
 void test_h2s_duplicate_pseudo_is_malformed(void)
 {
     const Hdr f[] = {BASE3, {":path", "/other"}};

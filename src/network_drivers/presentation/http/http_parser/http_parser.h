@@ -17,9 +17,9 @@ EMBED_BEGIN_DECLS
  * not name the division.
  */
 
-EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_PATH, PARSE_QUERY, PARSE_VERSION, PARSE_HEADER_KEY, PARSE_HEADER_VAL,
-                PARSE_EXPECT_LF, PARSE_EXPECT_BODY_LF, PARSE_BODY, PARSE_COMPLETE, PARSE_ERROR, PARSE_ENTITY_TOO_LARGE,
-                PARSE_URI_TOO_LONG);
+EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_PATH, PARSE_AUTHORITY, PARSE_QUERY, PARSE_VERSION, PARSE_HEADER_KEY,
+                PARSE_HEADER_VAL, PARSE_EXPECT_LF, PARSE_EXPECT_BODY_LF, PARSE_BODY, PARSE_COMPLETE, PARSE_ERROR,
+                PARSE_ENTITY_TOO_LARGE, PARSE_URI_TOO_LONG);
 
 EMBED_ENUM_BYTE(HttpVersion, HTTP_UNKNOWN = 0, HTTP_10, HTTP_11);
 
@@ -77,6 +77,7 @@ typedef struct HttpReq
     size_t content_length;
     uint8_t content_length_count;
     uint8_t host_count;
+    embed_bool target_host; ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
     size_t body_bytes_read;
 
     uint8_t body[BODY_BUF_SIZE + 1];
@@ -94,10 +95,9 @@ typedef void (*HttpStreamDataCb)(HttpReq *req, const uint8_t *data, size_t len);
 typedef void (*HttpStreamAbortCb)(HttpReq *req);
 
 /**
- * @brief The per-slot request table every HTTP layer parses into and reads back out of.
+ * @brief The requests, one for each connection. Each HTTP layer parses into this table, and reads from it.
  *
- * Not an entry: it is the shared cross-TU substrate a caller indexes by slot, not something the
- * namespace hands out. Thus it is reached by name.
+ * It is not an entry of the namespace. A caller takes it by its name, with the number of the connection as the index.
  */
 extern HttpReq http_pool[CONN_POOL_SLOTS];
 
