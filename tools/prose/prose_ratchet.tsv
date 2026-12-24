@@ -445,8 +445,6 @@ src/services/iot/amqp/amqp.c	7
 src/services/iot/amqp/amqp.h	11
 src/services/iot/cloudevents/cloudevents.c	7
 src/services/iot/cloudevents/cloudevents.h	14
-src/services/iot/coap/coap/coap.c	3
-src/services/iot/coap/coap/coap.h	28
 src/services/iot/coap/coaps/coaps.c	5
 src/services/iot/coap/coaps/coaps.h	10
 src/services/iot/coap/coaps_server/coaps_server.h	28
@@ -471,8 +469,6 @@ src/services/iot/sparkplug/sparkplug.c	14
 src/services/iot/sparkplug/sparkplug.h	19
 src/services/iot/statsd/statsd.c	10
 src/services/iot/statsd/statsd.h	17
-src/services/iot/stomp/stomp.c	10
-src/services/iot/stomp/stomp.h	9
 src/services/iot/telemetry/telemetry.c	7
 src/services/iot/telemetry/telemetry.h	13
 src/services/iot/udp_telemetry/udp_telemetry.c	12
@@ -1213,7 +1209,6 @@ test/unit/src/server/signaling/test_signaling/test_signaling.c	3
 test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	23
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
-test/unit/src/server/web/edge_cache/test_edge_cache_proxy/test_edge_cache_proxy.c	7
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	22
 test/unit/src/services/energy/goose/test_goose/test_goose.c	14
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
@@ -1242,13 +1237,10 @@ test/unit/src/services/fieldbus/snp/test_snp/test_snp.c	13
 test/unit/src/services/instrumentation/gpib/test_gpib/test_gpib.c	24
 test/unit/src/services/instrumentation/vxi11/test_vxi11/test_vxi11.c	14
 test/unit/src/services/iot/amqp/test_amqp/test_amqp.c	19
-test/unit/src/services/iot/coap/coap/test_coap/test_coap.c	2
-test/unit/src/services/iot/coap/coaps_server/test_coaps_server/test_coaps_server.c	20
 test/unit/src/services/iot/grpcweb/test_grpcweb/test_grpcweb.c	24
 test/unit/src/services/iot/nats/test_nats/test_nats.c	23
 test/unit/src/services/iot/senml/test_senml/test_senml.c	18
 test/unit/src/services/iot/sparkplug/test_sparkplug/test_sparkplug.c	16
-test/unit/src/services/iot/stomp/test_stomp/test_stomp.c	19
 test/unit/src/services/iot/telemetry/test_telemetry/test_telemetry.c	23
 test/unit/src/services/iot/udp_telemetry/test_udp_telemetry/test_udp_telemetry.c	14
 test/unit/src/services/iot/wamp/test_wamp/test_wamp.c	15
