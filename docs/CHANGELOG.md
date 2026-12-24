@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ac87e44`](https://github.com/dstroy0/ProtoCore/commit/ac87e44edaeeab57690dae345c8be261cc237bf4))
 - update CHANGELOG.md [skip ci] ([`0485a2e`](https://github.com/dstroy0/ProtoCore/commit/0485a2e6f61239d94583641d51390084a3550074))
 - update CHANGELOG.md [skip ci] ([`102522c`](https://github.com/dstroy0/ProtoCore/commit/102522c52d530fc52dea5d1e329be63a7375facc))
 - update CHANGELOG.md [skip ci] ([`dc7cb7b`](https://github.com/dstroy0/ProtoCore/commit/dc7cb7bc80a3e6cd39e182c03e3c91506b533505))
@@ -20,6 +21,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- HTTP/3 gives a handler each header, and refuses a request that it cannot read whole. ([`88f4fd8`](https://github.com/dstroy0/ProtoCore/commit/88f4fd8ddd8acebd59f287b976415a48a81c74ed))
 - WebDAV and static files read the escapes in a URL, and a WebDAV list writes them. ([`b9978a4`](https://github.com/dstroy0/ProtoCore/commit/b9978a47604e15f9ebe353ef930d23a08c75bac1))
 - The server reads a long Destination, If or Authorization header whole, over HTTP/2 too. ([`6eaa21f`](https://github.com/dstroy0/ProtoCore/commit/6eaa21f61a1ac1b84e1402143cf2c1de6372e670))
 - A WebDAV lock guards the members of a collection, and a refresh or an UNLOCK needs its token. ([`8644c27`](https://github.com/dstroy0/ProtoCore/commit/8644c27ee90c343c2a6e5595848f667ed4245d84))
@@ -58,6 +60,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`8574b1f`](https://github.com/dstroy0/ProtoCore/commit/8574b1f43d35889bb08296aefe70af1c14af9615))
 - update the ESP32 build footprint table [skip ci] ([`146e831`](https://github.com/dstroy0/ProtoCore/commit/146e831996aa59ba8fdc0ee9472bc47d2ab4bfbf))
 - update the ESP32 build footprint table [skip ci] ([`43530ca`](https://github.com/dstroy0/ProtoCore/commit/43530ca7b90cc23ecc9abe3e48a2f4338e89e928))
 - update the ESP32 build footprint table [skip ci] ([`07f192a`](https://github.com/dstroy0/ProtoCore/commit/07f192a1b2615b9b026d649fe2c9593cc3077308))
