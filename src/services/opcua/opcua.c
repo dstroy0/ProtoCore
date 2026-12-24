@@ -1580,8 +1580,8 @@ static void opcua_points_free(void)
 }
 
 // Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
-// that does not parse sets *malformed and gives 0. An unknown service answers with a ServiceFault, so that the
-// client never hangs.
+// that does not parse sets *malformed and gives 0. An unknown service gets a ServiceFault, and so does a request whose
+// answer does not fit. Thus each client gets an answer.
 static size_t opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, size_t msg_size, uint32_t seq,
                                    int64_t now, embed_bool *malformed)
 {
@@ -1665,9 +1665,14 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, s
         opcua_points_free();
         n = protocore_opcua_build_close_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
     }
-    else // unknown/unsupported service -> ServiceFault (so the client never hangs)
+    else
     {
         n = protocore_opcua_build_service_fault(msg, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now, s_opcua.resp,
+                                                sizeof(s_opcua.resp));
+    }
+    if (n == 0)
+    {
+        n = protocore_opcua_build_service_fault(msg, PROTOCORE_UA_BAD_RESP_TOO_LARGE, seq, now, s_opcua.resp,
                                                 sizeof(s_opcua.resp));
     }
     return n;

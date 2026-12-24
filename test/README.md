@@ -337,7 +337,7 @@ The native test matrix has **458 environments**, one for each feature. [`harness
 | `native_oidc_rfc7515` | `PROTOCORE_ENABLE_OIDC=1` | `unit/src/services/security/oidc/test_oidc` | OpenID Connect RS256 ID Token verifier (services/security/oidc). |
 | `native_opcua` | `PROTOCORE_ENABLE_OPCUA=1` | `unit/src/services/opcua/test_opcua` | OPC UA Binary server core (services/fieldbus/opcua). |
 | `native_opcua_client` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1` | `unit/src/services/opcua/opcua_client/test_opcua_client` |  |
-| `native_opcua_server` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_HAS_NET_STACK=1` | `unit/src/services/opcua/test_opcua_server` | The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1). |
+| `native_opcua_server` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_OPCUA_CLIENT=1` | `unit/src/services/opcua/test_opcua_server` | The OPC UA server on a TCP connection. |
 | `native_openadr` | `PROTOCORE_ENABLE_OPENADR=1` | `unit/src/services/energy/openadr/test_openadr` | OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter. |
 | `native_ota` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_OTA=1` | `env/http/test_http_ota` | Parser streaming-body hook (OTA) - exercises http_parser with PROTOCORE_ENABLE_OTA=1 with a mock sink (no ESP32 Update dependency). |
 | `native_ota_rollback` | `PROTOCORE_ENABLE_OTA_ROLLBACK=1`, `PROTOCORE_HAS_VENDOR_OTA=1` | `unit/src/server/update/test_ota_rollback` | OTA rollback decision (server/update/ota_rollback): pure decision matrix host-tested; the esp_ota commit/rollback are ESP32-only. |
@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6757 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6765 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -44263,7 +44263,7 @@ A full directory of all **6757 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_opcua_server (13 tests)</b></summary>
+<summary><b>test_opcua_server (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_hello_gets_an_acknowledge</b></summary>
@@ -44324,8 +44324,9 @@ A full directory of all **6757 test cases**, in **395** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_restart_gives_each_entry_back</b></summary>
+    <summary><b>test_a_restart_gives_each_entry_back</b> &mdash; <i>Neither the connection of an HTTP client nor a free one has a message for the server.</i></summary>
 
+    * **Objective**: Neither the connection of an HTTP client nor a free one has a message for the server.
     * **Assertions**:
       * `Assert greater or equal int (0, host_peer_connect(80u))`
       * `TEST_ASSERT_EQUAL_size_t(60u, client_sends(g_message, 60u));`
@@ -44365,10 +44366,95 @@ A full directory of all **6757 test cases**, in **395** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_close_message_ends_the_connection</b></summary>
+    <summary><b>test_a_close_message_ends_the_connection</b> &mdash; <i>An event that comes after the close finds no client.</i></summary>
 
+    * **Objective**: An event that comes after the close finds no client.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(24u, client_sends(g_message, 24u));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_opens_and_closes_a_session</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_NOT_EQUAL_UINT32(0u, g_client.channel_id);`
+      * `TEST_ASSERT_NOT_EQUAL_UINT32(0u, g_client.session_auth_id);`
+      * `TEST_ASSERT_EQUAL_INT32(1, protocore_opcua_client_on_get_endpoints(answer, len));`
+      * `TEST_ASSERT_EQUAL_HEX8(OPCUA_ID_CLOSE_SESSION_RESP & 0xFFu, answer[AT_TYPE_ID]);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, get_u32(answer + AT_SERVICE_RESULT));`
+      * `TEST_ASSERT_EQUAL_size_t(close_len, client_sends(g_request, close_len));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_renewal_keeps_the_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_opcua_client_on_open(&g_client, answer, len))`
+      * `TEST_ASSERT_EQUAL_UINT32(channel, g_client.channel_id);`
+      * `TEST_ASSERT_NOT_EQUAL_UINT32(token, g_client.token_id);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_read_asks_the_resolver_for_each_node</b> &mdash; <i>With no resolver, the server knows no node.</i></summary>
+
+    * **Objective**: With no resolver, the server knows no node.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_read(answer, len, values, statuses, 2u));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NODE_ID_UNKNOWN, statuses[0]);`
+      * `TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_read(answer, len, values, statuses, 2u));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, statuses[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(41u, values[0].u32);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NODE_ID_UNKNOWN, statuses[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_asks_the_resolver_for_each_node</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_write(answer, len, results, 2u));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NODE_ID_UNKNOWN, results[1]);`
+      * `TEST_ASSERT_EQUAL_INT32(2, protocore_opcua_client_on_write(answer, len, results, 2u));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_BAD_NOT_WRITABLE, results[0]);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, results[1]);`
+      * `TEST_ASSERT_EQUAL_UINT32(77u, g_written.u32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_browse_goes_on_with_browse_next</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OPCUA_REF_MAX,`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, get_u32(answer + AT_BODY));      // one BrowseResult`
+      * `TEST_ASSERT_EQUAL_UINT32(4u, get_u32(answer + AT_BODY + 8u)); // the length of its ContinuationPoint`
+      * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_UA_ID_BRWS_NEXT_RESP & 0xFFu, answer[AT_TYPE_ID]);`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, get_u32(answer + AT_BODY + 4u));`
+      * `TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, get_u32(answer + AT_BODY + 8u)); // no other point`
+      * `TEST_ASSERT_EQUAL_UINT32(MANY_REFERENCES - PROTOCORE_OPCUA_REF_MAX, get_u32(answer + AT_BODY + 12u));`
+      * `TEST_ASSERT_EQUAL_HEX32(PROTOCORE_UA_BAD_CNTN_PNT_INVLD, get_u32(answer + AT_BODY + 4u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_service_that_the_server_does_not_have_gets_a_fault</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_past_the_buffer_gets_a_fault</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(1, protocore_opcua_client_on_read(answer, len, &value, &status, 1u));`
+      * `TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, status);`
+      * `TEST_ASSERT_EQUAL_INT32(sizeof(g_long), value.str_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_service_request_with_no_body_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(request_len, client_sends(g_request, request_len));`
       * `Assert true (host_peer_fin_seen(g_connection))`
   </details>
 

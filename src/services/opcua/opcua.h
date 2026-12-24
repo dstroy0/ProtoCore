@@ -597,6 +597,8 @@ size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_
 
 /** @brief StatusCode for an unsupported service (returned in a ServiceFault). */
 #define OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED 0x800B0000u
+/** @brief StatusCode for an answer that does not fit in the response buffer (OPC UA Part 6 StatusCodes). */
+#define PROTOCORE_UA_BAD_RESP_TOO_LARGE 0x80B90000u
 
 /** @brief Encode one EndpointDescription (SecurityMode/Policy None, one Anonymous user-token policy). */
 void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *info);
