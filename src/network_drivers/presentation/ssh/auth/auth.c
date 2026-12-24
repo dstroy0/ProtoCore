@@ -892,6 +892,10 @@ static int32_t userauth_answer(const uint8_t *work, uint8_t i, mmgr_span reply)
     {
         return -1;
     }
+    if (n == 0u)
+    {
+        return 0; // a password change started, and its reply goes out when the application reports the outcome
+    }
     SshNetworkV.ssh_slot = i;
     SshNetworkV.msg.payload = reply.buf;
     SshNetworkV.msg.len = n;
@@ -899,14 +903,14 @@ static int32_t userauth_answer(const uint8_t *work, uint8_t i, mmgr_span reply)
 #if PROTOCORE_ENABLE_SSH_ZLIB
     // zlib@openssh.com: the compression stream starts on the first packet after USERAUTH_SUCCESS, which itself has no
     // compression. A second call changes nothing.
-    if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
+    if (reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
     {
         Comp.on_auth_success(protocore_ssh_comp_span(), i); // returns 0 after it wrote a reply
     }
 #endif
     // RFC 4252 sec 4: a session has a limit of failed attempts. Only a USERAUTH_FAILURE counts. A SUCCESS and the PK_OK
     // of a public key do not. Past the limit, the connection closes.
-    return n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply) ? -1 : 0;
+    return reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply) ? -1 : 0;
 }
 
 void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthNs table fixes it

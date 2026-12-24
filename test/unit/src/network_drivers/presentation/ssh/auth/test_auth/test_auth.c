@@ -1224,6 +1224,38 @@ static void test_sec7_a_probe_for_a_refused_key_draws_failure(void)
     pubkey_disarm();
 }
 
+// RFC 4252 sec 7: the server rejects an algorithm that it does not support, and a key that is not valid. It does not
+// ask the application about either.
+static void test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails(void)
+{
+    static uint8_t probe[sizeof(AUTH_PROBE)];
+    static const char NAME[] = "ssh-ed25519";
+    uint8_t out[128];
+    size_t olen = 0;
+    size_t name_at[2] = {0u, 0u};
+    size_t found = 0u;
+    for (size_t k = 0u; k + sizeof(NAME) - 1u <= sizeof(AUTH_PROBE) && found < 2u; k++)
+    {
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = AUTH_PROBE + k, .other = NAME, .bytes = sizeof(NAME) - 1u) == 0)
+        {
+            name_at[found] = k;
+            found++;
+        }
+    }
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(2u, found, "the request names the algorithm, and the key names its type");
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = probe, .src = AUTH_PROBE, .bytes = sizeof(AUTH_PROBE));
+    probe[name_at[0]] = 'x';
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, probe, sizeof(probe), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = probe, .src = AUTH_PROBE, .bytes = sizeof(AUTH_PROBE));
+    probe[name_at[1] + sizeof(NAME) - 1u + 3u]--; // the length of the key octets is one less than their count
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, probe, sizeof(probe), out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(0u, s_key_calls);
+    pubkey_disarm();
+}
+
 // RFC 4252 sec 7: the signature covers string(session identifier) and the request. A good signature under an accepted
 // key is a SUCCESS (sec 5.1).
 static void test_sec7_a_good_signature_draws_success(void)
@@ -1561,6 +1593,8 @@ static void test_an_index_or_a_length_past_its_bound_fails(void)
     SshAuth.timed_out(protocore_ssh_auth_span());
     TEST_ASSERT_FALSE(SshAuthV.ok);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(MAX_SSH_CONNS));
+    SshAuthV.slot = MAX_SSH_CONNS;
+    SshAuth.pw_change_clear(protocore_ssh_auth_span());
 }
 
 // With no memory for a reply, the dispatch fails, and the caller ends the connection. A request that starts a change
@@ -1582,6 +1616,8 @@ static void test_dispatch_needs_memory_and_a_change_has_no_reply_yet(void)
     TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, p, build_pw_change(p, "oldpass", "newpass")));
     TEST_ASSERT_TRUE(s_change_seen);
     TEST_ASSERT_FALSE(auth_is_complete());
+    TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0),
+                                  "a change that still runs has an outcome");
     auth_set_password_change_cb(NULL);
 }
 
@@ -1751,6 +1787,7 @@ int main(void)
     RUN_TEST(test_sec8_only_the_right_password_opens_the_session);
     RUN_TEST(test_sec5_another_user_name_flushes_the_state);
     RUN_TEST(test_sec7_a_cut_publickey_request_fails);
+    RUN_TEST(test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails);
     RUN_TEST(test_sec8_a_password_past_its_bound_fails);
     RUN_TEST(test_an_index_or_a_length_past_its_bound_fails);
     RUN_TEST(test_dispatch_needs_memory_and_a_change_has_no_reply_yet);
