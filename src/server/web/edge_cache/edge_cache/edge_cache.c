@@ -22,93 +22,6 @@
 
 EMBED_BEGIN_DECLS
 
-// The text of an HTTP-date that the parse reads: the next byte, and the terminator of the text. The terminator is
-// readable. Thus each read of at[0] is in bounds.
-typedef struct
-{
-    const char *at;
-    const char *end;
-} DateCursor;
-
-// The longest run of digits in one field of a date. Nine digits stay below 10^9, which an int holds.
-#define EDGE_DATE_FIELD_DIGITS 9u
-
-// Step the cursor past the bytes at its start that @p set holds.
-static void date_skip(DateCursor *c, const char *set)
-{
-    c->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = set);
-}
-
-// Step the cursor past one byte when that byte is @p byte. False, with no step, when it is not.
-static embed_bool date_take(DateCursor *c, char byte)
-{
-    if (c->at[0] != byte)
-    {
-        return EMBED_FALSE;
-    }
-    c->at++;
-    return EMBED_TRUE;
-}
-
-// Read a run of decimal digits into @p out, and step past it. False when no digit opens the text, or when the run is
-// longer than an int holds.
-static embed_bool rd_uint(DateCursor *c, int *out)
-{
-    const size_t digits =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = "0123456789");
-    if (digits == 0u || digits > EDGE_DATE_FIELD_DIGITS)
-    {
-        return EMBED_FALSE;
-    }
-    // Explicit cast puts the word, which holds at most nine digits, into the int of the field
-    *out = (int)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = c->at, .end = NULL);
-    c->at += digits;
-    return EMBED_TRUE;
-}
-
-// Read a month abbreviation of three letters as 1..12, and step past it. False when no month opens the text.
-static embed_bool rd_month(DateCursor *c, int *out)
-{
-    static const char MONTHS[12][4] = {"jan", "feb", "mar", "apr", "may", "jun",
-                                       "jul", "aug", "sep", "oct", "nov", "dec"};
-    const size_t room = (size_t)(c->end - c->at) + 1u; // the terminator ends a text shorter than a month
-    for (int m = 0; m < 12; m++)
-    {
-        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = c->at, .cap = room, .other = MONTHS[m],
-                       .other_cap = sizeof(MONTHS[m]), .ci = EMBED_TRUE))
-        {
-            c->at += 3;
-            *out = m + 1;
-            return EMBED_TRUE;
-        }
-    }
-    return EMBED_FALSE;
-}
-
-// Read "hh:mm:ss", and step past it. Each call steps the cursor. Thus the second ':' is a second step.
-static embed_bool rd_time(DateCursor *c, int *hh, int *mm, int *ss)
-{
-    if (!rd_uint(c, hh) || !date_take(c, ':') || !rd_uint(c, mm))
-    {
-        return EMBED_FALSE;
-    }
-    return date_take(c, ':') && rd_uint(c, ss);
-}
-
-// Days since 1970-01-01 for a proleptic-Gregorian y-m-d (Howard Hinnant's civil algorithm).
-static int64_t days_from_civil(int y, int m, int d)
-{
-    if (m <= 2)
-    {
-        y -= 1;
-    }
-    int64_t era = (y >= 0 ? y : y - 399) / 400;
-    int64_t yoe = y - era * 400;                                  // [0, 399]
-    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; // [0, 365]
-    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;          // [0, 146096]
-    return era * 146097 + doe - 719468;
-}
-
 // Fold the @p n bytes at @p text to lower case.
 static void fold_lower(char *text, size_t n)
 {
@@ -215,7 +128,6 @@ void protocore_edge_cache_heuristic_lifetime(const uint8_t *work);
 void protocore_edge_cache_initial_age(const uint8_t *work);
 void protocore_edge_cache_is_fresh_at(const uint8_t *work);
 void protocore_edge_cache_key_digest(const uint8_t *work);
-void protocore_edge_cache_parse_http_date(const uint8_t *work);
 void protocore_edge_cache_vary_serialize(const uint8_t *work);
 
 void protocore_edge_cache_header_value(const uint8_t *work)
@@ -365,123 +277,6 @@ void protocore_edge_cache_response_control(const uint8_t *work)
     }
 }
 
-// IMF-fixdate "Sun, 06 Nov 1994 08:49:37 GMT" or RFC 850 "Sunday, 06-Nov-94 08:49:37 GMT" (from past ',').
-static embed_bool parse_date_after_comma(DateCursor *c, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
-{
-    date_skip(c, " ");
-    if (!rd_uint(c, mday))
-    {
-        return EMBED_FALSE;
-    }
-    const embed_bool rfc850 = date_take(c, '-');
-    if (!rfc850 && !date_take(c, ' '))
-    {
-        return EMBED_FALSE;
-    }
-    if (!rd_month(c, mon))
-    {
-        return EMBED_FALSE;
-    }
-    if (!date_take(c, '-'))
-    {
-        date_skip(c, " ");
-    }
-    if (!rd_uint(c, year))
-    {
-        return EMBED_FALSE;
-    }
-    if (rfc850 && *year < 100) // 2-digit year window (RFC 6265-style)
-    {
-        *year += 1900;
-        if (*year < 1970)
-        {
-            *year += 100;
-        }
-    }
-    date_skip(c, " ");
-    return rd_time(c, hh, mm, ss);
-}
-
-// asctime "Sun Nov  6 08:49:37 1994".
-static embed_bool parse_date_asctime(DateCursor *c, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
-{
-    c->at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = " ");
-    date_skip(c, " ");
-    if (!rd_month(c, mon))
-    {
-        return EMBED_FALSE;
-    }
-    date_skip(c, " ");
-    if (!rd_uint(c, mday))
-    {
-        return EMBED_FALSE;
-    }
-    date_skip(c, " ");
-    if (!rd_time(c, hh, mm, ss))
-    {
-        return EMBED_FALSE;
-    }
-    date_skip(c, " ");
-    return rd_uint(c, year);
-}
-
-void protocore_edge_cache_parse_http_date(const uint8_t *work)
-{
-    (void)work;
-    const char *s = EdgeCacheV.parse_http_date_args.s;
-    size_t len = EdgeCacheV.parse_http_date_args.len;
-
-    if (!s)
-    {
-        EdgeCacheV.epoch = -1;
-        return;
-    }
-    char buf[64];
-    const size_t ows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = len, .other = " \t");
-    s += ows;
-    len -= ows;
-    if (len == 0 || len >= sizeof(buf))
-    {
-        EdgeCacheV.epoch = -1;
-        return;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = s, .bytes = len);
-    buf[len] = '\0';
-
-    int mday = 0;
-    int mon = 0;
-    int year = 0;
-    int hh = 0;
-    int mm = 0;
-    int ss = 0;
-    const char *comma = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = buf, .cap = len + 1u, .other = ",",
-                                   .other_cap = sizeof(","), .ci = EMBED_FALSE);
-    DateCursor c = {buf, buf + len};
-    embed_bool ok = EMBED_FALSE;
-    if (comma)
-    {
-        c.at = comma + 1;
-        ok = parse_date_after_comma(&c, &mday, &mon, &year, &hh, &mm, &ss);
-    }
-    else
-    {
-        ok = parse_date_asctime(&c, &mday, &mon, &year, &hh, &mm, &ss);
-    }
-    if (!ok)
-    {
-        EdgeCacheV.epoch = -1;
-        return;
-    }
-
-    if (mday < 1 || mday > 31 || hh > 23 || mm > 59 || ss > 60)
-    {
-        EdgeCacheV.epoch = -1;
-        return;
-    }
-    int64_t days = days_from_civil(year, mon, mday);
-    EdgeCacheV.epoch = days * 86400 + (int64_t)hh * 3600 + (int64_t)mm * 60 + ss;
-}
-
 // Read the Expires of an answer. The member epoch is -1 where the answer does not have the field. RFC 9111 sec 5.3: a
 // value that is no date, "0" above all, is a time in the past, and gives the epoch 0.
 void protocore_edge_cache_response_expires(const uint8_t *work)
@@ -496,13 +291,10 @@ void protocore_edge_cache_response_expires(const uint8_t *work)
         EdgeCacheV.epoch = -1;
         return;
     }
-    EdgeCacheV.parse_http_date_args.s = value;
-    EdgeCacheV.parse_http_date_args.len = value_len;
-    protocore_edge_cache_parse_http_date(work);
-    if (EdgeCacheV.epoch < 0)
-    {
-        EdgeCacheV.epoch = 0;
-    }
+    HttpDateV.parse_args.text = value;
+    HttpDateV.parse_args.text_len = value_len;
+    HttpDate.parse(work);
+    EdgeCacheV.epoch = HttpDateV.epoch < 0 ? 0 : HttpDateV.epoch;
 }
 
 void protocore_edge_cache_freshness_lifetime(const uint8_t *work)
@@ -1265,10 +1057,10 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        EdgeCacheV.parse_http_date_args.s = v;
-        EdgeCacheV.parse_http_date_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        protocore_edge_cache_parse_http_date(work);
-        date = EdgeCacheV.epoch;
+        HttpDateV.parse_args.text = v;
+        HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        HttpDate.parse(work);
+        date = HttpDateV.epoch;
     }
     EdgeCacheV.response_expires_args.hdrs = new_hdrs;
     EdgeCacheV.response_expires_args.len = hdr_len;
@@ -1319,10 +1111,10 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     if (EdgeCacheV.ok)
     {
         size_t vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        EdgeCacheV.parse_http_date_args.s = v;
-        EdgeCacheV.parse_http_date_args.len = vlen;
-        protocore_edge_cache_parse_http_date(work);
-        last_mod = EdgeCacheV.epoch;
+        HttpDateV.parse_args.text = v;
+        HttpDateV.parse_args.text_len = vlen;
+        HttpDate.parse(work);
+        last_mod = HttpDateV.epoch;
         if (vlen < sizeof(e->last_modified))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->last_modified, .src = v, .bytes = vlen + 1);
@@ -1330,11 +1122,11 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     }
     else if (e->last_modified[0])
     {
-        EdgeCacheV.parse_http_date_args.s = e->last_modified;
-        EdgeCacheV.parse_http_date_args.len =
+        HttpDateV.parse_args.text = e->last_modified;
+        HttpDateV.parse_args.text_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->last_modified, .cap = sizeof(e->last_modified));
-        protocore_edge_cache_parse_http_date(work);
-        last_mod = EdgeCacheV.epoch;
+        HttpDate.parse(work);
+        last_mod = HttpDateV.epoch;
     }
 
     EdgeCacheV.entry_set_freshness_args.e = e;

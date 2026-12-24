@@ -506,13 +506,19 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = extra_headers);
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "Content-Length: 0\r\n");
+                           // RFC 9110 sec 8.6: an answer 204 has no Content-Length
+                           .text = code == 204 ? "" : "Content-Length: 0\r\n");
     sb_header =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header, .text = cl);
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\n");
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
+    if (hlen == 0)
+    {
+        protocore_resp_head_refuse(slot_id);
+        return;
+    }
     ConnPoolV.slot = slot_id;
     ConnPoolV.io.data = header;
     ConnPoolV.io.len = (embed_u16)hlen;
@@ -834,6 +840,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         FileServingV.serve_file_internal_args.fs_path = fs_path;
         FileServingV.serve_file_internal_args.content_type = mime_type(fs_path);
         FileServingV.serve_file_internal_args.content_encoding = NULL;
+        FileServingV.serve_file_internal_args.negotiated = EMBED_FALSE;
         FileServing.serve_file_internal(protocore_file_serving_span());
         return;
     }

@@ -1032,6 +1032,9 @@ A conditional GET through ETag for the files that the server serves. When set, `
 matching `If-None-Match` with `304 Not Modified`. That saves bandwidth when a client gets the same static
 asset again.
 
+An `If-Modified-Since` with a date in one of the three forms of RFC 9110 sec 5.6.7 does the same, when the
+request has no `If-None-Match`. The gzip form of a file has an `ETag` of its own.
+
 ## Ethernet
 
 `PROTOCORE_ENABLE_ETHERNET`
@@ -1230,6 +1233,12 @@ writes it, and reads the channel over I2C. It is a pure codec, and a host test c
 `PROTOCORE_ENABLE_FILE_SERVING`
 
 The server serves static files through Arduino FS (LittleFS, SPIFFS, SD).
+
+- `serve_static()` gives `<path>.gz` to a client whose `Accept-Encoding` takes gzip, when that file exists.
+  A weight of 0 refuses it. Each answer has `Vary: Accept-Encoding`.
+- Each answer has the headers that the handler added, the CORS block and the `Date`.
+- A file that ends before its `Content-Length` closes the connection. Thus the client sees that the body is
+  not complete.
 
 ## FINS
 
@@ -3706,6 +3715,9 @@ range.
   and move the file position to the start offset first.
 - They send `Accept-Ranges: bytes` on each full response.
 - They answer a range that they cannot satisfy with `416 Range Not Satisfiable`.
+- They compare `If-Range` with the `ETag` and with the date of the file. When neither one matches, the
+  whole file goes out with a 200. This needs `PROTOCORE_ENABLE_ETAG`.
+- They ignore `Range` on a HEAD request.
 
 This lets a download continue after a stop, and lets a media player move in a file. The server does not
 support a request with more than one range (`multipart/byteranges`). For that request it sends a full 200

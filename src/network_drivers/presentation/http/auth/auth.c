@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -404,6 +404,11 @@ void protocore_auth_challenge(uint8_t *work)
                            .text = "\r\n");
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
+    if (hlen == 0)
+    {
+        protocore_resp_head_refuse(slot_id);
+        return;
+    }
 
     // The flush rides the final write. Thus the challenge leaves in one marshal, with or without a body after the
     // header.

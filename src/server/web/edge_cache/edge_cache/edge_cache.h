@@ -130,13 +130,6 @@ typedef struct
     size_t len;
 } EdgeCacheResponseExpiresArgs;
 
-/** @brief What parse_http_date takes: s, len. */
-typedef struct
-{
-    const char *s;
-    size_t len;
-} EdgeCacheParseHttpDateArgs;
-
 /** @brief What freshness_lifetime takes: cc, shared, date_epoch, ... */
 typedef struct
 {
@@ -348,8 +341,6 @@ typedef struct
  *
  * @var EdgeCacheVars::header_value_args
  *                                        what header_value takes: hdrs, len, name, out, out_cap
- * @var EdgeCacheVars::parse_http_date_args
- *                                           what parse_http_date takes: s, len
  * @var EdgeCacheVars::freshness_lifetime_args
  *                                              what freshness_lifetime takes: cc, shared, date_epoch,
  * @var EdgeCacheVars::heuristic_lifetime_args
@@ -418,8 +409,6 @@ typedef struct
  *                            the number evicted. Revalidatable stale entries are kept (they can ...
  * @var EdgeCacheNs::header_value
  *                                 copy the value of header name from a raw HTTP response head (status ...
- * @var EdgeCacheNs::parse_http_date
- *                                    parse an HTTP-date to epoch seconds (UTC), or return -1 if it does ...
  * @var EdgeCacheNs::freshness_lifetime
  *                                       freshness lifetime in seconds, or -1 when none is explicit (caller ...
  * @var EdgeCacheNs::heuristic_lifetime
@@ -482,7 +471,6 @@ typedef struct
 typedef struct
 {
     EdgeCacheHeaderValueArgs header_value_args;
-    EdgeCacheParseHttpDateArgs parse_http_date_args;
     EdgeCacheFreshnessLifetimeArgs freshness_lifetime_args;
     EdgeCacheHeuristicLifetimeArgs heuristic_lifetime_args;
     EdgeCacheInitialAgeArgs initial_age_args;
@@ -525,7 +513,6 @@ extern EdgeCacheVars EdgeCacheV;
 typedef struct
 {
     void (*const header_value)(const uint8_t *work);
-    void (*const parse_http_date)(const uint8_t *work);
     void (*const freshness_lifetime)(const uint8_t *work);
     void (*const heuristic_lifetime)(const uint8_t *work);
     void (*const initial_age)(const uint8_t *work);
@@ -557,7 +544,6 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in EdgeCacheV, or a region of the borrow at a fixed offset.
 void protocore_edge_cache_header_value(const uint8_t *work);
-void protocore_edge_cache_parse_http_date(const uint8_t *work);
 void protocore_edge_cache_freshness_lifetime(const uint8_t *work);
 void protocore_edge_cache_heuristic_lifetime(const uint8_t *work);
 void protocore_edge_cache_initial_age(const uint8_t *work);
@@ -591,7 +577,6 @@ void protocore_edge_cache_response_expires(const uint8_t *work);
 // -flto included.
 static const EdgeCacheNs EdgeCache __attribute__((unused)) = {
     .header_value = protocore_edge_cache_header_value,
-    .parse_http_date = protocore_edge_cache_parse_http_date,
     .freshness_lifetime = protocore_edge_cache_freshness_lifetime,
     .heuristic_lifetime = protocore_edge_cache_heuristic_lifetime,
     .initial_age = protocore_edge_cache_initial_age,

@@ -620,10 +620,10 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
-        EdgeCacheV.parse_http_date_args.s = v;
-        EdgeCacheV.parse_http_date_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        EdgeCache.parse_http_date(work);
-        date = EdgeCacheV.epoch;
+        HttpDateV.parse_args.text = v;
+        HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        HttpDate.parse(work);
+        date = HttpDateV.epoch;
     }
     EdgeCacheV.response_expires_args.hdrs = head;
     EdgeCacheV.response_expires_args.len = head_len;
@@ -631,11 +631,11 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     const int64_t expires = EdgeCacheV.epoch;
     if (e->last_modified[0])
     {
-        EdgeCacheV.parse_http_date_args.s = e->last_modified;
-        EdgeCacheV.parse_http_date_args.len =
+        HttpDateV.parse_args.text = e->last_modified;
+        HttpDateV.parse_args.text_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->last_modified, .cap = sizeof(e->last_modified));
-        EdgeCache.parse_http_date(work);
-        last_mod = EdgeCacheV.epoch;
+        HttpDate.parse(work);
+        last_mod = HttpDateV.epoch;
     }
     EdgeCacheV.header_value_args.hdrs = head;
     EdgeCacheV.header_value_args.len = head_len;

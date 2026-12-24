@@ -191,7 +191,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
-| `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
+| `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_RANGE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
 | `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
 | `native_fips180_vectors_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_fips180_vectors` | The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL. |
@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6913 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6931 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -15714,32 +15714,7 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache (49 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc9110_three_spellings_of_one_instant</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun, 06 Nov 1994 08:49:37 GMT"));`
-      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-94 08:49:37 GMT"));`
-      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun Nov  6 08:49:37 1994"));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_http_date_anchor_instants</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));`
-      * `TEST_ASSERT_EQUAL_INT64((int64_t)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));`
-      * `TEST_ASSERT_EQUAL_INT64((int64_t)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_http_date_refuses_text_that_names_no_instant</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);`
-  </details>
+<summary><b>test_edge_cache (45 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9110_published_range_examples</b></summary>
@@ -16191,20 +16166,6 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert not null message (store(canon, ""), "the store takes no new entry")`
       * `Assert null message (EdgeCacheV.entry, "no new entry can replace the old one")`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_date_with_one_bad_field_names_no_instant</b> &mdash; <i>The RFC 850 form with a year of four digits, and one of two digits before the epoch</i></summary>
-
-    * **Objective**: The RFC 850 form with a year of four digits, and one of two digits before the epoch
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);`
-      * `TEST_ASSERT_EQUAL_INT64((int64_t)-1, EdgeCacheV.epoch);`
-      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));`
-      * `TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));`
-      * `Assert true (date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000)`
-      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));`
-      * `Assert true (date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -19539,7 +19500,7 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_file_serving (27 tests)</b></summary>
+<summary><b>test_file_serving (36 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_missing_file_returns_404</b></summary>
@@ -19773,6 +19734,105 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range</b> &mdash; <i>The tag of a file with no time does not change with the file.</i></summary>
+
+    * **Objective**: The tag of a file with no time does not change with the file.
+    * **Assertions**:
+      * `Assert true message (answer_has(ROWS[row].status), ROWS[row].value)`
+      * `Assert true (answer_has("Content-Range: bytes 4-6/10\r\n"))`
+      * `Assert true (answer_has("\r\n\r\n456"))`
+      * `Assert true (answer_has("200 OK"))`
+      * `Assert true (answer_has("304 Not Modified"))`
+      * `Assert false (answer_has("Content-Range"))`
+      * `Assert true (answer_has("416 Range Not Satisfiable"))`
+      * `Assert true (answer_has("Content-Range: bytes */10\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_s13_1_3_a_date_of_each_form_is_a_condition</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (answer_has(ROWS[row].status), ROWS[row].value)`
+      * `Assert true (answer_has("Last-Modified: " CHANGE_DATE "\r\n"))`
+      * `Assert true (answer_has("200 OK"))`
+      * `Assert false (answer_has("Last-Modified"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it</b> &mdash; <i>A handler that names its file makes no choice</i></summary>
+
+    * **Objective**: A handler that names its file makes no choice
+    * **Assertions**:
+      * `Assert equal message (ROWS[row].gzip, answer_has("Content-Encoding: gzip\r\n"), ROWS[row].value)`
+      * `Assert true (answer_has(ROWS[row].gzip ? "the gzip form!" : "the plain text"))`
+      * `Assert true (answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-gz\"\r\n" : "ETag: \"e-2ebc98a1\"\r\n"))`
+      * `Assert true (answer_has("Vary: Accept-Encoding\r\n"))`
+      * `Assert false (answer_has("Vary"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_head_that_does_not_fit_is_a_500</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("HTTP/1.1 500 Internal Server Error\r\n"))`
+      * `Assert false (answer_has("the body"))`
+      * `Assert false (connection_is_active())`
+      * `Assert false (transfer_goes_on())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_head_of_a_file_and_of_a_204</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("X-Frame-Options: DENY\r\n"))`
+      * `Assert true (answer_has("the body"))`
+      * `Assert true (answer_has("204 No Content\r\n"))`
+      * `Assert false (answer_has("Content-Length"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_file_that_ends_early_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("Content-Length: 10\r\n"))`
+      * `Assert false (answer_has("0123"))`
+      * `Assert false (transfer_goes_on())`
+      * `Assert false (connection_is_active())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_store_with_no_stat_or_no_seek</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("404 Not Found"))`
+      * `Assert true (answer_has("200 OK"))`
+      * `Assert true (answer_has("0123456789"))`
+      * `Assert true (host_peer_segments(conn_pool[0].pcb, 1u))`
+      * `Assert true (answer_has("Content-Length: 3000\r\n"))`
+      * `Assert false (transfer_goes_on())`
+      * `Assert false (connection_is_active())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_head_that_the_stack_refuses_ends_the_connection</b> &mdash; <i>A pump with no transfer sends nothing</i></summary>
+
+    * **Objective**: A pump with no transfer sends nothing
+    * **Assertions**:
+      * `Assert true (host_peer_room(conn_pool[0].pcb, 0u))`
+      * `Assert false (answer_has("0123456789"))`
+      * `Assert false (transfer_goes_on())`
+      * `Assert false (connection_is_active())`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_serves_no_file</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (refused, REQUESTS[row])`
   </details>
 
 </details>
@@ -27188,7 +27248,7 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_date (10 tests)</b></summary>
+<summary><b>test_http_date (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9110_published_example</b></summary>
@@ -27244,6 +27304,26 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_year_past_four_digits_has_no_date</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("Fri, 31 Dec 9999 23:59:59 GMT", fmt((int64_t)253402300799))`
+      * `Assert equal string ("", fmt((int64_t)253402300800))`
+      * `Assert equal string ("Sat, 01 Jan 0000 00:00:00 GMT", fmt((int64_t)-62167219200))`
+      * `Assert equal string ("", fmt((int64_t)-62167219201))`
+      * `Assert equal string ("", fmt(INT64_MAX))`
+      * `Assert equal uint (0u, HttpDateV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_parse_stops_at_the_length_of_the_text</b></summary>
+
+    * **Assertions**:
+      * `Assert true (HttpDateV.epoch > (int64_t)253402300800)`
+      * `TEST_ASSERT_EQUAL_INT64(ROWS[row].epoch, HttpDateV.epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_short_buffer_yields_empty_not_partial</b></summary>
 
     * **Assertions**:
@@ -27264,6 +27344,45 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (0u, HttpDateV.n)`
       * `Assert equal char ('x', one[0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_three_spellings_of_one_instant</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun, 06 Nov 1994 08:49:37 GMT"));`
+      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-94 08:49:37 GMT"));`
+      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun Nov  6 08:49:37 1994"));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_http_date_anchor_instants</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));`
+      * `TEST_ASSERT_EQUAL_INT64((int64_t)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));`
+      * `TEST_ASSERT_EQUAL_INT64((int64_t)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_http_date_refuses_text_that_names_no_instant</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_date_with_one_bad_field_names_no_instant</b> &mdash; <i>The RFC 850 form with a year of four digits, and one of two digits before the epoch</i></summary>
+
+    * **Objective**: The RFC 850 form with a year of four digits, and one of two digits before the epoch
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);`
+      * `TEST_ASSERT_EQUAL_INT64((int64_t)-1, HttpDateV.epoch);`
+      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));`
+      * `TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));`
+      * `Assert true (date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000)`
+      * `TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));`
+      * `Assert true (date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0)`
   </details>
 
 </details>
@@ -33204,7 +33323,7 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_json (19 tests)</b></summary>
+<summary><b>test_json (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8259_section_13_example_document</b></summary>
@@ -33261,9 +33380,9 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc8259_unpaired_surrogate</b> &mdash; <i>a high surrogate whose partner is not a low surrogate is unpaired too</i></summary>
+    <summary><b>test_rfc8259_unpaired_surrogate</b> &mdash; <i>A high surrogate in front of another character has no partner too</i></summary>
 
-    * **Objective**: a high surrogate whose partner is not a low surrogate is unpaired too
+    * **Objective**: A high surrogate in front of another character has no partner too
     * **Assertions**:
       * `Assert true (get_str("{\"k\":\"\\uDEAD\"}", "k", out, sizeof(out)))`
       * `Assert equal uint (3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX))`
@@ -33349,14 +33468,225 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_reader_truncates_to_capacity</b> &mdash; <i>a multi-byte escape is emitted whole or not at all: two bytes do not fit in the one left here</i></summary>
+    <summary><b>test_a_string_that_does_not_fit_is_refused</b></summary>
 
-    * **Objective**: a multi-byte escape is emitted whole or not at all: two bytes do not fit in the one left here
     * **Assertions**:
-      * `Assert true (get_str("{\"k\":\"abcdefgh\"}", "k", out, sizeof(out)))`
+      * `Assert true (get_str("{\"k\":\"abc\"}", "k", out, sizeof(out)))`
       * `Assert equal string ("abc", out)`
-      * `Assert true (get_str("{\"k\":\"a\\u00e9\"}", "k", tight, sizeof(tight)))`
-      * `Assert equal string ("a", tight)`
+      * `Assert false (get_str("{\"k\":\"abcd\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("", out)`
+      * `Assert true (get_str("{\"k\":\"a\\u00e9\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("a\xC3\xA9", out)`
+      * `Assert false (get_str("{\"k\":\"ab\\u00e9\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("", out)`
+      * `Assert true (get_str("{\"k\":\"\"}", "k", out, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8259_s7_a_malformed_string_is_refused</b> &mdash; <i>Each surrogate with no partner gives U+FFFD, and the text behind it stays</i></summary>
+
+    * **Objective**: Each surrogate with no partner gives U+FFFD, and the text behind it stays
+    * **Assertions**:
+      * `Assert false message (get_str(ROWS[row], "k", out, sizeof(out)), ROWS[row])`
+      * `Assert true (get_str("{\"k\":\"\\uD834x\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("\xEF\xBF\xBDx", out)`
+      * `Assert true (get_str("{\"k\":\"\\uD834\\n\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("\xEF\xBF\xBD\n", out)`
+      * `Assert true (get_str("{\"k\":\"\\uD834\\uE000\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("\xEF\xBF\xBD\xEE\x80\x80", out)`
+      * `Assert false (get_str("{\"k\":\"\\uD834\\uXX\"}", "k", out, sizeof(out)))`
+      * `Assert true (get_str("{\"k\":\"\\uFFFF\"}", "k", out, sizeof(out)))`
+      * `Assert equal string ("\xEF\xBF\xBF", out)`
+      * `Assert true (get_str("{\"\\u006bey\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert true (get_str("{\"k\\\"y\":\"v\"}", "k\"y", out, sizeof(out)))`
+      * `Assert false (get_str("{\"keys\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert false (get_str("{\"ke\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert false (get_str("{\"kay\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert true (get_str("{\"\":\"v\"}", "", out, sizeof(out)))`
+      * `Assert true message (get_str(FOUND[row], "k", out, sizeof(out)), FOUND[row])`
+      * `Assert equal string ("v", out)`
+      * `Assert false message (get_str(LOST[row], "k", out, sizeof(out)), LOST[row])`
+      * `Assert false message (get_int(REFUSED[row], &n), REFUSED[row])`
+      * `TEST_ASSERT_EQUAL_INT64(7, n);`
+      * `Assert true (get_int("{\"n\":0}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":-0,\"m\":1}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":2147483647\n}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(2147483647, n);`
+      * `Assert true (get_bool("{\"b\":false,\"c\":1}", &b))`
+      * `Assert false (b)`
+      * `Assert true (get_bool("{\"b\":true}", &b))`
+      * `Assert true (b)`
+      * `Assert false (get_bool("{\"b\":trues}", &b))`
+      * `Assert false (get_bool("{\"b\":fals}", &b))`
+      * `Assert false (get_bool("{\"b\":fail5}", &b))`
+      * `Assert false (get_bool("{\"b\":true", &b))`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `Assert equal (cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits)`
+      * `Assert equal string ("[", protocore_json_c_str(&w))`
+      * `Assert equal string (sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer)`
+      * `Assert false (protocore_json_ok(raw))`
+      * `Assert equal string ("\"\"", protocore_json_c_str(empty))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (sizeof(small)`
+      * `Assert true (protocore_json_length(&w) < sizeof(small))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8259_s8_3_a_name_compares_with_its_escapes_decoded</b></summary>
+
+    * **Assertions**:
+      * `Assert true (get_str("{\"\\u006bey\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert true (get_str("{\"k\\\"y\":\"v\"}", "k\"y", out, sizeof(out)))`
+      * `Assert false (get_str("{\"keys\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert false (get_str("{\"ke\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert false (get_str("{\"kay\":\"v\"}", "key", out, sizeof(out)))`
+      * `Assert true (get_str("{\"\":\"v\"}", "", out, sizeof(out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_reader_steps_past_each_value</b> &mdash; <i>RFC 8259 sec 6: a number has no plus, and no zero in front of its digits.</i></summary>
+
+    * **Objective**: RFC 8259 sec 6: a number has no plus, and no zero in front of its digits.
+    * **Assertions**:
+      * `Assert true message (get_str(FOUND[row], "k", out, sizeof(out)), FOUND[row])`
+      * `Assert equal string ("v", out)`
+      * `Assert false message (get_str(LOST[row], "k", out, sizeof(out)), LOST[row])`
+      * `Assert false message (get_int(REFUSED[row], &n), REFUSED[row])`
+      * `TEST_ASSERT_EQUAL_INT64(7, n);`
+      * `Assert true (get_int("{\"n\":0}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":-0,\"m\":1}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":2147483647\n}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(2147483647, n);`
+      * `Assert true (get_bool("{\"b\":false,\"c\":1}", &b))`
+      * `Assert false (b)`
+      * `Assert true (get_bool("{\"b\":true}", &b))`
+      * `Assert true (b)`
+      * `Assert false (get_bool("{\"b\":trues}", &b))`
+      * `Assert false (get_bool("{\"b\":fals}", &b))`
+      * `Assert false (get_bool("{\"b\":fail5}", &b))`
+      * `Assert false (get_bool("{\"b\":true", &b))`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `Assert equal (cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits)`
+      * `Assert equal string ("[", protocore_json_c_str(&w))`
+      * `Assert equal string (sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer)`
+      * `Assert false (protocore_json_ok(raw))`
+      * `Assert equal string ("\"\"", protocore_json_c_str(empty))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (sizeof(small)`
+      * `Assert true (protocore_json_length(&w) < sizeof(small))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8259_s6_get_int_takes_a_whole_integer_only</b> &mdash; <i>A value takes its whole width.</i></summary>
+
+    * **Objective**: A value takes its whole width.
+    * **Assertions**:
+      * `Assert false message (get_int(REFUSED[row], &n), REFUSED[row])`
+      * `TEST_ASSERT_EQUAL_INT64(7, n);`
+      * `Assert true (get_int("{\"n\":0}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":-0,\"m\":1}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(0, n);`
+      * `Assert true (get_int("{\"n\":2147483647\n}", &n))`
+      * `TEST_ASSERT_EQUAL_INT64(2147483647, n);`
+      * `Assert true (get_bool("{\"b\":false,\"c\":1}", &b))`
+      * `Assert false (b)`
+      * `Assert true (get_bool("{\"b\":true}", &b))`
+      * `Assert true (b)`
+      * `Assert false (get_bool("{\"b\":trues}", &b))`
+      * `Assert false (get_bool("{\"b\":fals}", &b))`
+      * `Assert false (get_bool("{\"b\":fail5}", &b))`
+      * `Assert false (get_bool("{\"b\":true", &b))`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `Assert equal (cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits)`
+      * `Assert equal string ("[", protocore_json_c_str(&w))`
+      * `Assert equal string (sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer)`
+      * `Assert false (protocore_json_ok(raw))`
+      * `Assert equal string ("\"\"", protocore_json_c_str(empty))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (sizeof(small)`
+      * `Assert true (protocore_json_length(&w) < sizeof(small))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_get_bool_takes_a_whole_name_only</b> &mdash; <i>A value takes its whole width.</i></summary>
+
+    * **Objective**: A value takes its whole width.
+    * **Assertions**:
+      * `Assert true (get_bool("{\"b\":false,\"c\":1}", &b))`
+      * `Assert false (b)`
+      * `Assert true (get_bool("{\"b\":true}", &b))`
+      * `Assert true (b)`
+      * `Assert false (get_bool("{\"b\":trues}", &b))`
+      * `Assert false (get_bool("{\"b\":fals}", &b))`
+      * `Assert false (get_bool("{\"b\":fail5}", &b))`
+      * `Assert false (get_bool("{\"b\":true", &b))`
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `Assert equal (cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits)`
+      * `Assert equal string ("[", protocore_json_c_str(&w))`
+      * `Assert equal string (sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer)`
+      * `Assert false (protocore_json_ok(raw))`
+      * `Assert equal string ("\"\"", protocore_json_c_str(empty))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (sizeof(small)`
+      * `Assert true (protocore_json_length(&w) < sizeof(small))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert false (protocore_json_ok(&w))`
+      * `Assert equal uint (0u, protocore_json_length(&w))`
+      * `Assert true (protocore_json_ok(w))`
+      * `Assert equal string ("{\"f\":1.25e-3,\"arr\":[1,2],\"z\":null}", protocore_json_c_str(w))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_writer_keeps_whole_pieces</b> &mdash; <i>Nothing goes out after the first piece that did not fit</i></summary>
+
+    * **Objective**: Nothing goes out after the first piece that did not fit
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT(`
+      * `Assert equal (cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits)`
+      * `Assert equal string ("[", protocore_json_c_str(&w))`
+      * `Assert equal string (sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer)`
+      * `Assert false (protocore_json_ok(raw))`
+      * `Assert equal string ("\"\"", protocore_json_c_str(empty))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36972,7 +37302,7 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_middleware (11 tests)</b></summary>
+<summary><b>test_middleware (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_middleware_runs_then_handler</b></summary>
@@ -37061,6 +37391,15 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refusal_has_no_header_of_the_client_before</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("Set-Cookie: session=of-the-first-client\r\n"))`
+      * `Assert true message (answer_has(REFUSED[row]), REFUSED[row])`
+      * `Assert false message (answer_has("Set-Cookie"), REFUSED[row])`
   </details>
 
 </details>
@@ -52796,12 +53135,12 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_head_with_range_no_body</b></summary>
+    <summary><b>test_rfc9110_s14_2_a_head_ignores_a_range</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,`
+      * `TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,`
+      * `TEST_ASSERT_FALSE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,`
       * `Assert equal uint (0, body_len())`
   </details>
 
@@ -52834,13 +53173,15 @@ A full directory of all **6913 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_file_send_short_read_stops</b></summary>
+    <summary><b>test_file_send_short_read_stops</b> &mdash; <i>The Content-Length told of 20 octets.</i></summary>
 
+    * **Objective**: The Content-Length told of 20 octets.
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert equal uint (8, body_len())`
       * `Assert equal memory (FILE_DATA, body_ptr(), 8)`
+      * `Assert not equal (CONN_ACTIVE, (ConnState)`
   </details>
 
   <details style="margin-left: 20px;">

@@ -1,18 +1,14 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// Host tests for the IMF-fixdate formatter (shared/http_date/http_date.h).
+// Host tests for the HTTP-date of RFC 9110 sec 5.6.7 (shared/http_date/http_date.h): the format and the parse.
 //
-// The load-bearing test is test_rfc9110_published_example: RFC 9110 sec 5.6.7 prints exactly one
-// example of the preferred format, and reproducing it octet for octet is what makes this formatter
-// trustworthy. Every other expected string here is derived by arithmetic from the epoch's own
-// definition - shown in the comment that carries it - and not taken from another date library,
-// so a wrong day-name table or an off-by-one month index cannot be reproduced by accident.
-//
-// The day and month names matter beyond spelling. The grammar writes them with ABNF's
-// case-sensitive %s prefix and sec 5.6.7 states "HTTP-date is case sensitive". Thus these are fixed
-// US-ASCII octets, not whatever a locale would render.
+// RFC 9110 sec 5.6.7 prints one example of the preferred format, and one instant in all three forms. Each other text
+// here comes from the definition of the epoch, and a comment shows the arithmetic. Thus a wrong table of the days or of
+// the months cannot give the same result by accident. The section states "HTTP-date is case sensitive".
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h"
 #include "shared/http_date/http_date.h"
 
 #include <unity.h>
@@ -115,8 +111,44 @@ void test_epoch_zero_renders_empty(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
 }
 
-// A buffer one octet short of the fixed width truncates to empty, never to a partial date: half an
-// IMF-fixdate is a different instant, and a peer would parse it as one.
+// The year has four digits (sec 5.6.7). An instant before the year 0 or after the year 9999 has no date.
+//   10000-01-01 00:00:00 = 253402300800, and one second before it is the last date.
+//   0000-01-01 00:00:00 = -62167219200, and one second before it is in the year -1.
+void test_a_year_past_four_digits_has_no_date(void)
+{
+    TEST_ASSERT_EQUAL_STRING("Fri, 31 Dec 9999 23:59:59 GMT", fmt((int64_t)253402300799));
+    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)253402300800));
+    TEST_ASSERT_EQUAL_STRING("Sat, 01 Jan 0000 00:00:00 GMT", fmt((int64_t)-62167219200));
+    TEST_ASSERT_EQUAL_STRING("", fmt((int64_t)-62167219201));
+    TEST_ASSERT_EQUAL_STRING("", fmt(INT64_MAX));
+    TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
+}
+
+// A text has no terminator inside its length. Thus the parse reads no octet behind it.
+void test_the_parse_stops_at_the_length_of_the_text(void)
+{
+    static const char ASCTIME[] = "Sun Nov  6 08:49:37 19945";
+    static const struct
+    {
+        size_t length;
+        int64_t epoch;
+    } ROWS[] = {{24u, (int64_t)784111777}, {25u, 0}, {19u, -1}, {13u, -1}, {6u, -1}, {4u, -1}, {0u, -1}};
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        HttpDateV.parse_args.text = ASCTIME;
+        HttpDateV.parse_args.text_len = ROWS[row].length;
+        HttpDate.parse(http_date_work);
+        if (ROWS[row].epoch == 0)
+        {
+            TEST_ASSERT_TRUE(HttpDateV.epoch > (int64_t)253402300800); // the year 19945
+            continue;
+        }
+        TEST_ASSERT_EQUAL_INT64(ROWS[row].epoch, HttpDateV.epoch);
+    }
+}
+
+// A buffer that is one octet short gets an empty text, and not a part of a date. Half an IMF-fixdate is another
+// instant, and a peer reads it as one.
 void test_short_buffer_yields_empty_not_partial(void)
 {
     char small[PROTOCORE_HTTP_DATE_MAX - 1];
@@ -128,7 +160,7 @@ void test_short_buffer_yields_empty_not_partial(void)
     TEST_ASSERT_EQUAL_CHAR('\0', small[0]);
 }
 
-// A null destination is reported, not written through.
+// A NULL destination gets no octet, and the length is 0.
 void test_null_destination_is_refused(void)
 {
     HttpDateV.args.epoch = (int64_t)784111777;
@@ -149,4 +181,111 @@ void test_zero_capacity_is_refused(void)
     HttpDate.format(http_date_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
     TEST_ASSERT_EQUAL_CHAR('x', one[0]); // untouched, not terminated into
+}
+
+// The instant of the example of RFC 9110 sec 5.6.7. The case at the top of this file has its arithmetic.
+#define NOV6_1994 ((int64_t)784111777)
+
+// The epoch that the parse reads from @p s, or -1.
+static int64_t date_of(const char *s)
+{
+    HttpDateV.parse_args.text = s;
+    HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = MMGR_CARCER_MAX);
+    HttpDate.parse(http_date_work);
+    return HttpDateV.epoch;
+}
+
+// sec 5.6.7 prints all three formats as forms of one instant:
+//
+// ```
+//   Sun, 06 Nov 1994 08:49:37 GMT    ; IMF-fixdate
+//   Sunday, 06-Nov-94 08:49:37 GMT   ; obsolete RFC 850 format
+//   Sun Nov  6 08:49:37 1994         ; ANSI C's asctime() format
+// ```
+//
+// A recipient that parses an HTTP timestamp must accept all three HTTP-date formats. Three forms,
+// one epoch.
+void test_rfc9110_three_spellings_of_one_instant(void)
+{
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun, 06 Nov 1994 08:49:37 GMT"));
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-94 08:49:37 GMT"));
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun Nov  6 08:49:37 1994"));
+}
+
+// Three instants fixed by arithmetic on the epoch, not by a second date library.
+//   epoch 0 is 1970-01-01 00:00:00 UTC by definition, a Thursday.
+//   2^31-1 = 2147483647 is the last instant a signed 32-bit time_t names.
+//   1970-01-01 .. 2000-01-01 = 30 years, leap 1972..1996 every 4th = 7 leap days
+//                            = 30*365 + 7                                  = 10957 days
+//   +31 (January) +28 (to Feb 29)                                          = 11016 days
+//   11016 * 86400                                                          = 951782400
+// 2000 is leap under the Gregorian century rule. Thus Feb 29 2000 exists.
+void test_http_date_anchor_instants(void)
+{
+    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));
+    TEST_ASSERT_EQUAL_INT64((int64_t)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));
+    TEST_ASSERT_EQUAL_INT64((int64_t)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));
+}
+
+// sec 5.6.7 closes each field. The month is one of twelve 3-letter tokens. The time-of-day is
+// hour ":" minute ":" second over 00:00:00 - 23:59:60, and the day names a calendar date. A string
+// outside those is not an HTTP-date, and must not resolve to an instant. A cache that makes one up
+// expires an entry at a time that the origin never named.
+void test_http_date_refuses_text_that_names_no_instant(void)
+{
+    static const char *const BAD[] = {
+        "",                              // No date at all.
+        "not a date",                    // No month token.
+        "Sun, 06 Xxx 1994 08:49:37 GMT", // A month outside the twelve-token choice.
+        "Sun, 06 Nov 1994 08:49 GMT",    // A time-of-day without its second.
+        "Sun, 32 Nov 1994 08:49:37 GMT", // November has 30 days.
+        "Sun, 06 Nov 1994 24:49:37 GMT", // An hour past the stated 23 maximum.
+
+        "Sun, 0000000006 Nov 1994 08:49:37 GMT", // A field of ten digits, past what an int holds.
+        "Sun Nov  6 08:49:37 19940000001",       // An asctime year of eleven digits.
+        "Sun, 06 No",                            // A month cut at the end of the text.
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
+    }
+}
+
+// A date in each form has a field that is not there, or that is out of its range.
+void test_a_date_with_one_bad_field_names_no_instant(void)
+{
+    static const char *const BAD[] = {
+        "Sun, xx Nov 1994 08:49:37 GMT",
+        "Sun, 06/Nov 1994 08:49:37 GMT",
+        "Sun, 06 Nov xxxx 08:49:37 GMT",
+        "Sun, 06 Nov 1994 xx:49:37 GMT",
+        "Sun, 06 Nov 1994 08-49:37 GMT",
+        "Sun, 06 Nov 1994 08:xx:37 GMT",
+        "Sun, 06 Nov 1994 08:49:xx GMT",
+        "Sun, 00 Nov 1994 08:49:37 GMT",
+        "Sun, 06 Nov 1994 08:60:37 GMT",
+        "Sun, 06 Nov 1994 08:49:61 GMT",
+        "Sun",
+        "Sun Nov xx 08:49:37 1994",
+        "Sun Nov  6 08",
+        "Sun Nov  6 08:49:37",
+        " \t ",
+        "Sun, 06 Nov 1994 08:49:37 GMT and a text that goes past the bound",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
+    }
+    HttpDateV.parse_args.text = NULL;
+    HttpDateV.parse_args.text_len = 4u;
+    HttpDate.parse(http_date_work);
+    TEST_ASSERT_EQUAL_INT64((int64_t)-1, HttpDateV.epoch);
+
+    // The RFC 850 form with a year of four digits, and one of two digits before the epoch
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));
+    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));
+    TEST_ASSERT_TRUE(date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000);
+    // A leap second is a second of its minute (sec 5.6.7), and a year before the epoch is a time below zero
+    TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));
+    TEST_ASSERT_TRUE(date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0);
 }

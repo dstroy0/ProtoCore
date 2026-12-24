@@ -6,7 +6,6 @@
 //
 // The main cases are the ones that a document prints directly:
 //
-// - RFC 9110 sec 5.6.7 prints one instant in all three HTTP-date forms.
 // - RFC 9110 sec 14.1.2 prints four byte-range examples against a 10000-octet representation, and
 //   the two satisfiability bullets.
 // - RFC 9111 sec 4.2 prints the freshness predicate, and sec 4.2.3 prints the age arithmetic.
@@ -70,70 +69,6 @@ void tearDown(void)
 //                                                                              784111777
 // ```
 #define NOV6_1994 ((int64_t)784111777)
-
-static int64_t date_of(const char *s)
-{
-    EdgeCacheV.parse_http_date_args.s = s;
-    EdgeCacheV.parse_http_date_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
-    EdgeCache.parse_http_date(edge_cache_work);
-    return EdgeCacheV.epoch;
-}
-
-// sec 5.6.7 prints all three formats as forms of one instant:
-//
-// ```
-//   Sun, 06 Nov 1994 08:49:37 GMT    ; IMF-fixdate
-//   Sunday, 06-Nov-94 08:49:37 GMT   ; obsolete RFC 850 format
-//   Sun Nov  6 08:49:37 1994         ; ANSI C's asctime() format
-// ```
-//
-// A recipient that parses an HTTP timestamp must accept all three HTTP-date formats. Three forms,
-// one epoch.
-void test_rfc9110_three_spellings_of_one_instant(void)
-{
-    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun, 06 Nov 1994 08:49:37 GMT"));
-    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-94 08:49:37 GMT"));
-    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sun Nov  6 08:49:37 1994"));
-}
-
-// Three instants fixed by arithmetic on the epoch, not by a second date library.
-//   epoch 0 is 1970-01-01 00:00:00 UTC by definition, a Thursday.
-//   2^31-1 = 2147483647 is the last instant a signed 32-bit time_t names.
-//   1970-01-01 .. 2000-01-01 = 30 years, leap 1972..1996 every 4th = 7 leap days
-//                            = 30*365 + 7                                  = 10957 days
-//   +31 (January) +28 (to Feb 29)                                          = 11016 days
-//   11016 * 86400                                                          = 951782400
-// 2000 is leap under the Gregorian century rule. Thus Feb 29 2000 exists.
-void test_http_date_anchor_instants(void)
-{
-    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thu, 01 Jan 1970 00:00:00 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)2147483647, date_of("Tue, 19 Jan 2038 03:14:07 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)951782400, date_of("Tue, 29 Feb 2000 00:00:00 GMT"));
-}
-
-// sec 5.6.7 closes each field. The month is one of twelve 3-letter tokens. The time-of-day is
-// hour ":" minute ":" second over 00:00:00 - 23:59:60, and the day names a calendar date. A string
-// outside those is not an HTTP-date, and must not resolve to an instant. A cache that makes one up
-// expires an entry at a time that the origin never named.
-void test_http_date_refuses_text_that_names_no_instant(void)
-{
-    static const char *const BAD[] = {
-        "",                              // No date at all.
-        "not a date",                    // No month token.
-        "Sun, 06 Xxx 1994 08:49:37 GMT", // A month outside the twelve-token choice.
-        "Sun, 06 Nov 1994 08:49 GMT",    // A time-of-day without its second.
-        "Sun, 32 Nov 1994 08:49:37 GMT", // November has 30 days.
-        "Sun, 06 Nov 1994 24:49:37 GMT", // An hour past the stated 23 maximum.
-
-        "Sun, 0000000006 Nov 1994 08:49:37 GMT", // A field of ten digits, past what an int holds.
-        "Sun Nov  6 08:49:37 19940000001",       // An asctime year of eleven digits.
-        "Sun, 06 No",                            // A month cut at the end of the text.
-    };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
-    {
-        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
-    }
-}
 
 // RFC 9110 sec 14.1.2 prints these four against a representation of length 10000:
 //
@@ -1771,45 +1706,6 @@ void test_a_second_free_keeps_the_store_whole(void)
     EdgeCacheV.store_lookup_args.now_ms = 0u;
     EdgeCache.store_lookup(edge_cache_work);
     TEST_ASSERT_NULL_MESSAGE(EdgeCacheV.entry, "no new entry can replace the old one");
-}
-
-// A date in each form has a field that is not there, or that is out of its range.
-void test_a_date_with_one_bad_field_names_no_instant(void)
-{
-    static const char *const BAD[] = {
-        "Sun, xx Nov 1994 08:49:37 GMT",
-        "Sun, 06/Nov 1994 08:49:37 GMT",
-        "Sun, 06 Nov xxxx 08:49:37 GMT",
-        "Sun, 06 Nov 1994 xx:49:37 GMT",
-        "Sun, 06 Nov 1994 08-49:37 GMT",
-        "Sun, 06 Nov 1994 08:xx:37 GMT",
-        "Sun, 06 Nov 1994 08:49:xx GMT",
-        "Sun, 00 Nov 1994 08:49:37 GMT",
-        "Sun, 06 Nov 1994 08:60:37 GMT",
-        "Sun, 06 Nov 1994 08:49:61 GMT",
-        "Sun",
-        "Sun Nov xx 08:49:37 1994",
-        "Sun Nov  6 08",
-        "Sun Nov  6 08:49:37",
-        " \t ",
-        "Sun, 06 Nov 1994 08:49:37 GMT and a text that goes past the bound",
-    };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
-    {
-        TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
-    }
-    EdgeCacheV.parse_http_date_args.s = NULL;
-    EdgeCacheV.parse_http_date_args.len = 4u;
-    EdgeCache.parse_http_date(edge_cache_work);
-    TEST_ASSERT_EQUAL_INT64((int64_t)-1, EdgeCacheV.epoch);
-
-    // The RFC 850 form with a year of four digits, and one of two digits before the epoch
-    TEST_ASSERT_EQUAL_INT64(NOV6_1994, date_of("Sunday, 06-Nov-1994 08:49:37 GMT"));
-    TEST_ASSERT_EQUAL_INT64((int64_t)0, date_of("Thursday, 01-Jan-70 00:00:00 GMT"));
-    TEST_ASSERT_TRUE(date_of("Tuesday, 01-Jan-69 00:00:00 GMT") > (int64_t)3000000000);
-    // A leap second is a second of its minute (sec 5.6.7), and a year before the epoch is a time below zero
-    TEST_ASSERT_EQUAL_INT64(NOV6_1994 + 23, date_of("Sun, 06 Nov 1994 08:49:60 GMT"));
-    TEST_ASSERT_TRUE(date_of("Sat, 01 Jan 0000 00:00:00 GMT") < 0);
 }
 
 // Give @p e the 304 whose header block is @p hdrs.
