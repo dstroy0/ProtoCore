@@ -1,15 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OTA confirm-or-roll-back policy (server/update/ota_rollback.h).
 //
-// No standard publishes this decision. Thus every expectation here is category 3: a property the
-// policy must hold whatever the implementation. The load-bearing one is
-// test_the_confirm_window_closes_at_its_own_length - the whole safeguard is that a new image which
-// never confirms itself self-heals, and the instant it stops waiting is the only thing that decides
-// whether a soft-bricked device recovers or sits at the boundary forever. The second is
-// test_only_a_pending_image_is_ever_acted_on: rolling back an image that was already committed
-// would undo a good update.
+// No standard has this decision. Thus each case tests a property of the policy. An image that never confirms itself
+// goes back at the end of the window, and test_the_confirm_window_closes_at_its_own_length has the two sides of that
+// moment. Only an image with no confirmation can change: test_only_a_pending_image_is_ever_acted_on.
 
 #include "server/update/ota_rollback/ota_rollback.h"
 
@@ -20,10 +16,20 @@
 
 static uint8_t ota_rollback_work[16]; // the borrow an entry takes; OtaRollback never reads it
 
+static uint32_t g_ms_since_boot;
+
+static uint32_t boot_clock(void)
+{
+    return g_ms_since_boot;
+}
+
 void setUp(void)
 {
     protocore_host_platform_reset();
-    Clock.ms = 0u;
+    g_ms_since_boot = 0u;
+    Clock.src.fn = boot_clock;
+    Clock.src.ticks_per_second = 1000u;
+    Clock.set_ms(Clock.internal);
 }
 void tearDown(void)
 {
@@ -137,7 +143,7 @@ void test_the_seam_reports_the_state_the_part_holds(void)
 void test_a_tick_commits_a_confirmed_image_through_the_seam(void)
 {
     protocore_host_set_img_state(PROTOCORE_OTA_IMG_PENDING_VERIFY);
-    Clock.ms = 0u;
+    g_ms_since_boot = 0u;
     OtaRollbackV.self_test_ok = EMBED_TRUE;
     OtaRollbackV.action = PROTOCORE_OTA_ROLLBACK; // a value the tick has to overwrite
 
@@ -152,7 +158,7 @@ void test_a_tick_commits_a_confirmed_image_through_the_seam(void)
 void test_a_tick_rolls_back_an_unconfirmed_image_through_the_seam(void)
 {
     protocore_host_set_img_state(PROTOCORE_OTA_IMG_PENDING_VERIFY);
-    Clock.ms = PROTOCORE_OTA_CONFIRM_WINDOW_MS;
+    g_ms_since_boot = PROTOCORE_OTA_CONFIRM_WINDOW_MS;
     OtaRollbackV.self_test_ok = EMBED_FALSE;
 
     OtaRollback.tick(ota_rollback_work);
@@ -166,7 +172,7 @@ void test_a_tick_rolls_back_an_unconfirmed_image_through_the_seam(void)
 void test_a_tick_leaves_a_settled_image_alone_at_the_seam(void)
 {
     protocore_host_set_img_state(PROTOCORE_OTA_IMG_VALID);
-    Clock.ms = 999999u;
+    g_ms_since_boot = 999999u;
     OtaRollbackV.self_test_ok = EMBED_FALSE;
     OtaRollbackV.action = PROTOCORE_OTA_ROLLBACK;
 

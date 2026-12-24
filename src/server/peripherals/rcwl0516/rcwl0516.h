@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_RCWL0516_H
@@ -134,16 +134,16 @@ embed_bool protocore_rcwl0516_presence_take_event(const uint8_t *work, PresenceC
  */
 void protocore_rcwl0516_core_init(const uint8_t *work, PresenceCore *c, uint32_t now);
 /**
- * @brief Configure out_pin as an input and start the core. true where the .
+ * @brief Make @p out_pin an input, and start the presence core.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param out_pin Out pin
- * @return EMBED_TRUE on success.
+ * @param out_pin the pin of the OUT line of the module
+ * @return EMBED_TRUE on success. A negative pin gives false and changes nothing.
  */
 embed_bool protocore_rcwl0516_begin(uint8_t *work, int out_pin);
 /**
- * @brief Sample the pin at the current time. true if presence changed on .
+ * @brief Read the pin and the clock, and update the presence.
  * @param work PROTOCORE_RCWL0516_BORROW bytes the caller took. The call does not keep it after it returns.
- * @return EMBED_TRUE on success.
+ * @return EMBED_TRUE when this sample starts or ends a presence. Before begin() it is false.
  */
 embed_bool protocore_rcwl0516_poll(uint8_t *work);
 /**

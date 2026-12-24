@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SEN0192_H
@@ -118,9 +118,9 @@ uint32_t protocore_sen0192_motion_active_age_ms(const uint8_t *work, const Sen01
  */
 embed_bool protocore_sen0192_begin(uint8_t *work);
 /**
- * @brief Sample the pin now (via protocore_millis()). true iff a new .
+ * @brief Read the pin and the clock, and update the presence.
  * @param work PROTOCORE_SEN0192_BORROW bytes the caller took. The call does not keep it after it returns.
- * @return EMBED_TRUE on success.
+ * @return EMBED_TRUE when this sample starts a presence. Before begin() it is false.
  */
 embed_bool protocore_sen0192_poll(uint8_t *work);
 /**

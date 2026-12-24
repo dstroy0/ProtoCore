@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -290,6 +290,7 @@ void protocore_mdns_adaptive_begin(uint8_t *work)
     }
 
     MDNS_ADAPTIVE_CTX(work)->cfg = *cfg;
+    Clock.millis(Clock.internal);
     uint32_t now = Clock.ms;
     MdnsAdaptiveV.refresh_interval_args.ttl_s = cfg->ttl_s;
     protocore_mdns_adaptive_refresh_interval(work);
@@ -339,6 +340,7 @@ void protocore_mdns_adaptive_tick(uint8_t *work)
     {
         return;
     }
+    Clock.millis(Clock.internal);
     uint32_t now = Clock.ms;
 
     // Follow the station if it roamed to another channel. Thus capture stays on the live link.

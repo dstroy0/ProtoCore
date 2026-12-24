@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,9 +16,10 @@
 
 EMBED_BEGIN_DECLS
 
-// The library's monotonic millisecond count.
+// The milliseconds since boot, from a reading of this moment.
 static uint32_t now_ms(void)
 {
+    Clock.millis(Clock.internal);
     return Clock.ms;
 }
 

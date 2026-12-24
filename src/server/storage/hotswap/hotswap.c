@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -222,6 +222,7 @@ void protocore_hotswap_begin(uint8_t *work)
     HotswapV.core_init_args.c = &HOTSWAP_CTX(work)->core;
     HotswapV.core_init_args.fail_threshold = PROTOCORE_HOTSWAP_FAIL_THRESHOLD;
     HotswapV.core_init_args.probe_interval_ms = PROTOCORE_HOTSWAP_PROBE_MS;
+    Clock.millis(Clock.internal);
     HotswapV.core_init_args.now = Clock.ms;
     protocore_hotswap_core_init(work);
 }
@@ -279,7 +280,7 @@ void protocore_hotswap_poll_at(uint8_t *work)
 
 void protocore_hotswap_poll(uint8_t *work)
 {
-
+    Clock.millis(Clock.internal);
     HotswapV.poll_at_args.now = Clock.ms;
     protocore_hotswap_poll_at(work);
 }

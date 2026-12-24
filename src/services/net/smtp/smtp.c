@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -651,6 +651,7 @@ static int plain_send(void *ctx, const uint8_t *data, size_t len)
 static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
+    Clock.millis(Clock.internal);
     chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
     while ((int32_t)(chan->deadline - Clock.ms) > 0)
     {
@@ -709,6 +710,7 @@ void protocore_smtp_send(uint8_t *work)
     }
 
     SmtpChannel *chan = &SMTP_CTX(work)->chan;
+    Clock.millis(Clock.internal);
     chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
 
     // The name of the server resolves first, a step at a time, inside the same budget. Then the dial opens the

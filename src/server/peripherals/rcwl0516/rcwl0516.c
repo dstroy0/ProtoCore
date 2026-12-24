@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -179,11 +179,7 @@ static_assert(RCWL0516_OFF_CTX % _Alignof(Rcwl0516Ctx) == 0,
         const uint8_t *: (const Rcwl0516Ctx *)(const void *)((w) + RCWL0516_OFF_CTX),                                  \
         default: (Rcwl0516Ctx *)(void *)((w) + RCWL0516_OFF_CTX))
 
-// The pin, or -1 for "there is none" - which is what a failed or absent begin() reports, the way a
-// main() reports failure. Stated here and not as an initializer on the declaration so the
-// context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
-// sentinel value because pin 0 is a real pin. Thus zero cannot mean "unset". A caller that hands
-// begin() a negative pin still lands on -1 here, and the poll below still refuses.
+// The pin, or -1 before begin(). Pin 0 is a real pin. Thus a zeroed borrow needs the flag to say that it has no pin.
 static int dev_pin(uint8_t *work)
 {
     return RCWL0516_CTX(work)->begun ? RCWL0516_CTX(work)->pin : -1;
@@ -191,11 +187,15 @@ static int dev_pin(uint8_t *work)
 
 embed_bool protocore_rcwl0516_begin(uint8_t *work, int out_pin)
 {
-
+    if (out_pin < 0)
+    {
+        return EMBED_FALSE;
+    }
     RCWL0516_CTX(work)->pin = out_pin;
     RCWL0516_CTX(work)->begun = EMBED_TRUE;
-    protocore_platform_gpio_mode((uint8_t)(out_pin),
-                                 PROTOCORE_GPIO_IN); // the module drives OUT actively; no pull needed
+    // The module drives its OUT line. Thus the pin needs no pull. The cast narrows a pin number that is not negative.
+    protocore_platform_gpio_mode((uint8_t)out_pin, PROTOCORE_GPIO_IN);
+    Clock.millis(Clock.internal); // a sketch with no server loop takes no reading of its own
     Rcwl0516.core_init(work, &RCWL0516_CTX(work)->core, Clock.ms);
     return EMBED_TRUE;
 }
@@ -207,10 +207,10 @@ embed_bool protocore_rcwl0516_poll(uint8_t *work)
     {
         return EMBED_FALSE;
     }
-    Rcwl0516.presence_update(work, &RCWL0516_CTX(work)->core,
-                             protocore_platform_gpio_read((uint8_t)(pin)) == PROTOCORE_GPIO_HIGH, Clock.ms);
-    Rcwl0516.presence_take_event(work, &RCWL0516_CTX(work)->core);
-    return EMBED_FALSE;
+    const embed_bool high = protocore_platform_gpio_read((uint8_t)pin) == PROTOCORE_GPIO_HIGH; // not negative
+    Clock.millis(Clock.internal);
+    Rcwl0516.presence_update(work, &RCWL0516_CTX(work)->core, high, Clock.ms);
+    return Rcwl0516.presence_take_event(work, &RCWL0516_CTX(work)->core);
 }
 
 embed_bool protocore_rcwl0516_present(uint8_t *work)

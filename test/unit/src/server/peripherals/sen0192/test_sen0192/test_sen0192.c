@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SEN0192 motion-presence tracker (server/peripherals/sen0192/sen0192.h).
@@ -9,10 +9,10 @@
 // sample, is held for hold_ms past the last active sample, clears once that window is exceeded,
 // counts one event per clear-to-present edge, and honors the configured OUT polarity.
 //
-// test_presence_is_held_then_clears_at_the_window is the load-bearing case. It pins both sides of
-// the hold boundary, which is what turns a stream of Doppler returns into one occupancy span
-// instead of a flapping boolean, and what stops an empty room reading as occupied forever.
+// The module gives a stream of Doppler returns, and the hold makes one presence of them. The case
+// test_presence_is_held_then_clears_at_the_window has the two sides of the end of the hold.
 
+#include "protocore_net_host.h" // the pins and the clock of the host
 #include "server/peripherals/sen0192/sen0192.h"
 
 #include <unity.h>
@@ -236,4 +236,34 @@ void test_repeated_timestamps_are_harmless(void)
     TEST_ASSERT_TRUE(sen0192_ok);
     uint32_t sen0192_n = Sen0192.motion_events(protocore_sen0192_span(), &g_m);
     TEST_ASSERT_EQUAL_UINT32(1, sen0192_n);
+}
+
+// The binding reads the pin and the clock itself. No server loop takes a reading here, and the presence ends all the
+// same. A poll reports the start of a presence one time.
+void test_the_pin_and_the_clock_drive_the_binding(void)
+{
+    uint8_t *const work = protocore_sen0192_span();
+    protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_HIGH);
+    TEST_ASSERT_FALSE(Sen0192.poll(work)); // there is no pin before begin()
+    protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_LOW);
+    TEST_ASSERT_TRUE(Sen0192.begin(work));
+    set_millis(1000u);
+    TEST_ASSERT_FALSE(Sen0192.poll(work));
+    TEST_ASSERT_FALSE(Sen0192.present(work));
+
+    protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_HIGH);
+    TEST_ASSERT_TRUE(Sen0192.poll(work));
+    TEST_ASSERT_FALSE(Sen0192.poll(work));
+    TEST_ASSERT_TRUE(Sen0192.present(work));
+
+    protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_LOW);
+    set_millis(1000u + PROTOCORE_SEN0192_HOLD_MS);
+    TEST_ASSERT_FALSE(Sen0192.poll(work));
+    TEST_ASSERT_TRUE(Sen0192.present(work));
+    set_millis(1000u + PROTOCORE_SEN0192_HOLD_MS + 1u);
+    TEST_ASSERT_FALSE(Sen0192.present(work));
+
+    protocore_gpio_host_set(PROTOCORE_SEN0192_PIN, PROTOCORE_GPIO_HIGH);
+    TEST_ASSERT_TRUE(Sen0192.poll(work));
+    TEST_ASSERT_EQUAL_UINT32(2u, Sen0192.motion_count(work));
 }
