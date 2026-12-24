@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,97 +16,135 @@
 
 EMBED_BEGIN_DECLS
 
-// BER definite-length octet count for a length value < 64 KiB.
-static size_t len_octets(size_t len)
+// The BER tags inside a Read request, from the outside in, and the tag of the values of a Read response.
+#define MMS_TAG_VARIABLE_ACCESS 0xA1 // variableAccessSpecification [1]
+#define MMS_TAG_LIST_OF_VARIABLE 0xA0
+#define MMS_TAG_SEQUENCE 0x30
+#define MMS_TAG_OBJECT_NAME 0xA0
+#define MMS_TAG_VISIBLE_STRING 0x1A
+#define MMS_TAG_LIST_OF_ACCESS_RESULT 0xA1
+
+// The longest item name that a request takes.
+#define MMS_NAME_MAX 128u
+
+// The longest Data of a response. A length field has two octets at most. Thus the contents of the PDU stay at 65535
+// octets. They are the Data, the heads of two elements around it (four octets each), and an invokeID of seven octets.
+#define MMS_DATA_MAX (0xFFFFu - 2u * 4u - 7u)
+
+// The octets of a whole BER element: its tag, its length field and its contents (X.690 sec 8.1.3).
+static size_t element_size(size_t contents)
 {
-    if (len < 0x80)
+    if (contents < 0x80u)
     {
-        return 1;
+        return 2u + contents;
     }
-    if (len < 0x100)
-    {
-        return 2;
-    }
-    // Reachable: tlv() calls this on the raw, still-unvalidated val_len (a caller-supplied data_len can be
-    // >=256) and only rejects the total afterwards. Thus the 3-octet form is computed before the cap check.
-    return 3;
+    return (contents < 0x100u ? 3u : 4u) + contents;
 }
 
-// Write a BER length; returns octets written.
-static size_t write_len(uint8_t *p, size_t len)
+// Write the tag and the length field of an element. Returns the octets that it wrote.
+static size_t put_head(uint8_t *p, uint8_t tag, size_t contents)
 {
-    if (len < 0x80)
+    p[0] = tag;
+    if (contents < 0x80u)
     {
-        p[0] = (uint8_t)len;
-        return 1;
+        p[1] = (uint8_t)contents;
+        return 2u;
     }
-    if (len < 0x100)
+    if (contents < 0x100u)
     {
-        p[0] = 0x81;
-        p[1] = (uint8_t)len;
-        return 2;
+        p[1] = 0x81;
+        p[2] = (uint8_t)contents;
+        return 3u;
     }
-    // Reachable: the OUTERMOST wrap's value is the assembled body, which is exactly sizeof(body) == 256
-    // octets when the caller's payload fills it, and its cap is the caller's buffer and not a fixed
-    // 256B scratch - so a 256-octet value with a large enough cap reaches the 3-octet (0x82) form.
-    p[0] = 0x82;
-    p[1] = (uint8_t)(len >> 8);
-    p[2] = (uint8_t)len;
-    return 3;
+    p[1] = 0x82;
+    p[2] = (uint8_t)(contents >> 8); // the high octet of two
+    p[3] = (uint8_t)contents;        // the low octet of two
+    return 4u;
 }
 
-// Write a full TLV (tag + length + value) at out; returns total length, or 0 on overflow.
-static size_t tlv(uint8_t tag, const uint8_t *val, size_t val_len, uint8_t *out, size_t cap)
+// The octets of an INTEGER with the value v: the fewest that keep the sign bit clear (X.690 sec 8.3.2).
+static size_t integer_size(uint32_t v)
 {
-    // One source of truth for the length-octet count: the value offset (k) and the total (n) both derive
-    // from it. Thus k + val_len == n is provable (write_len writes exactly this many octets).
-    size_t k = 1 + len_octets(val_len); // value offset: tag + length octets
-    size_t n = k + val_len;             // total = offset + value
-    if (n > cap)
+    size_t n = 1;
+    while (n < 5u && (v >> (8u * n - 1u)) != 0u)
     {
-        return 0;
-    }
-    out[0] = tag;
-    write_len(out + 1, val_len); // writes exactly len_octets(val_len) octets
-    // Copy length expressed as n - k (== val_len) so the destination bound flows straight from the
-    // n <= cap check above: out + k + (n - k) = out + n <= out + cap, and it reads n - k == val_len bytes
-    // from the val_len-sized val. Provably in bounds; all three callers pass val buffers >= val_len
-    // (data[data_len], scratch[256] with n<=256, idc[5] with idlen<=5). S3519 here explores an infeasible
-    // path (it assumes val_len >= cap - k, e.g. 5 >= 254) that the n <= cap guard rules out.
-    if (n > k)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + k, .src = val,
-                   .bytes = n - k); // NOSONAR - see above: bound proven, analyzer follows an infeasible path
+        n++;
     }
     return n;
 }
 
-// Minimal big-endian unsigned INTEGER content (with a leading 0 if the MSB is set), into buf; returns len.
-static size_t int_content(uint32_t v, uint8_t *buf)
+// Write the outer head of a confirmed PDU and its invokeID, for a service element of `service` octets. Returns the
+// octets that it wrote, or 0 when the whole PDU does not fit.
+static size_t put_pdu(uint8_t *out, size_t cap, uint8_t tag, uint32_t invoke_id, size_t service)
 {
-    uint8_t tmp[4];
-    size_t t = 0;
-    if (v == 0)
+    const size_t id_len = integer_size(invoke_id);
+    const size_t contents = element_size(id_len) + service;
+    if (element_size(contents) > cap)
     {
-        tmp[t++] = 0;
+        return 0;
     }
-    else
+    size_t at = put_head(out, tag, contents);
+    at += put_head(out + at, MMS_TAG_INVOKE_ID, id_len);
+    for (size_t i = id_len; i > 0u; i--)
     {
-        for (uint32_t x = v; x; x >>= 8)
-        {
-            tmp[t++] = (uint8_t)x;
-        }
+        // The fifth octet is the sign, and it is 0.
+        out[at++] = (i == 5u) ? 0u : (uint8_t)(invoke_id >> (8u * (i - 1u)));
     }
-    size_t k = 0;
-    if (tmp[t - 1] & 0x80)
+    return at;
+}
+
+size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, size_t cap)
+{
+    if (!out || !item_name)
     {
-        buf[k++] = 0x00;
+        return 0;
     }
-    for (size_t i = 0; i < t; i++)
+    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = item_name, .cap = MMS_NAME_MAX + 1);
+    if (name_len > MMS_NAME_MAX)
     {
-        buf[k++] = tmp[t - 1 - i];
+        return 0;
     }
-    return k;
+    // The contents of each element, from the inside out.
+    const size_t object_name = element_size(name_len);
+    const size_t specification = element_size(object_name);
+    const size_t list = element_size(specification);
+    const size_t access = element_size(list);
+    const size_t read = element_size(access);
+
+    size_t at = put_pdu(out, cap, MMS_PDU_CONFIRMED_REQUEST, invoke_id, element_size(read));
+    if (at == 0)
+    {
+        return 0;
+    }
+    at += put_head(out + at, MMS_SERVICE_READ, read);
+    at += put_head(out + at, MMS_TAG_VARIABLE_ACCESS, access);
+    at += put_head(out + at, MMS_TAG_LIST_OF_VARIABLE, list);
+    at += put_head(out + at, MMS_TAG_SEQUENCE, specification);
+    at += put_head(out + at, MMS_TAG_OBJECT_NAME, object_name);
+    at += put_head(out + at, MMS_TAG_VISIBLE_STRING, name_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = item_name, .bytes = name_len);
+    return at + name_len;
+}
+
+size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size_t data_len, uint8_t *out, size_t cap)
+{
+    if (!out || (data_len && !data) || data_len > MMS_DATA_MAX)
+    {
+        return 0;
+    }
+    const size_t read = element_size(data_len);
+    size_t at = put_pdu(out, cap, MMS_PDU_CONFIRMED_RESPONSE, invoke_id, element_size(read));
+    if (at == 0)
+    {
+        return 0;
+    }
+    at += put_head(out + at, MMS_SERVICE_READ, read);
+    at += put_head(out + at, MMS_TAG_LIST_OF_ACCESS_RESULT, data_len);
+    if (data_len)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = data, .bytes = data_len);
+    }
+    return at + data_len;
 }
 
 // Decode a BER definite length at pdu[at]. Sets *value and *hdr (octets the length field spans: 1 for
@@ -141,110 +179,6 @@ static embed_bool protocore_ber_len(const uint8_t *pdu, size_t len, size_t at, s
     return EMBED_TRUE;
 }
 
-size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, size_t cap)
-{
-    if (!out || !item_name)
-    {
-        return 0;
-    }
-    size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = item_name, .cap = 128 + 1);
-    if (name_len > 128)
-    {
-        return 0;
-    }
-
-    // Each wrap checks its tlv() result. name_len is capped at 128 above and every buffer here is 256
-    // bytes. Thus the running length maxes ~146.
-    uint8_t scratch[256];
-    // innermost: objectName VisibleString (0x1A) with the item name.
-    size_t n = tlv(0x1A, (const uint8_t *)item_name, name_len, scratch, sizeof(scratch));
-    if (!n)
-    {
-        return 0;
-    }
-    // A0 name [0]
-    uint8_t a0[256];
-    n = tlv(0xA0, scratch, n, a0, sizeof(a0));
-    if (!n)
-    {
-        return 0;
-    }
-    // 30 SEQUENCE (one VariableSpecification)
-    n = tlv(0x30, a0, n, scratch, sizeof(scratch));
-    if (!n)
-    {
-        return 0;
-    }
-    // A0 listOfVariable [0]
-    n = tlv(0xA0, scratch, n, a0, sizeof(a0));
-    if (!n)
-    {
-        return 0;
-    }
-    // A1 variableAccessSpecification [1]
-    n = tlv(0xA1, a0, n, scratch, sizeof(scratch));
-    if (!n)
-    {
-        return 0;
-    }
-    // A4 read [4]
-    n = tlv(MMS_SERVICE_READ, scratch, n, a0, sizeof(a0));
-    if (!n)
-    {
-        return 0;
-    }
-
-    // Prepend the invokeID INTEGER, then wrap in the confirmed-request PDU.
-    uint8_t idc[5];
-    size_t idlen = int_content(invoke_id, idc);
-    uint8_t body[256];
-    size_t bn = tlv(MMS_TAG_INVOKE_ID, idc, idlen, body, sizeof(body));
-    if (!bn || bn + n > sizeof(body))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + bn, .src = a0, .bytes = n); // append the A4 read
-    bn += n;
-    return tlv(MMS_PDU_CONFIRMED_REQUEST, body, bn, out, cap);
-}
-
-size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size_t data_len, uint8_t *out, size_t cap)
-{
-    if (!out || (data_len && !data))
-    {
-        return 0;
-    }
-    uint8_t scratch[256];
-    // listOfAccessResult SEQUENCE (0xA1 in Read response) wrapping the caller's Data value(s).
-    size_t n = tlv(0xA1, data, data_len, scratch, sizeof(scratch));
-    if (!n)
-    {
-        return 0;
-    }
-    // A4 read response [4]
-    uint8_t svc[256];
-    n = tlv(MMS_SERVICE_READ, scratch, n, svc, sizeof(svc));
-    if (!n)
-    {
-        return 0;
-    }
-
-    uint8_t idc[5];
-    size_t idlen = int_content(invoke_id, idc);
-    uint8_t body[256];
-    size_t bn = tlv(MMS_TAG_INVOKE_ID, idc, idlen, body, sizeof(body));
-    // The bn+n overflow half IS reachable (a large caller data_len trips it) and is covered by a test, but
-    // !bn is not: int_content always yields idlen 1..5. Thus this tlv always writes 2+idlen (2..7) octets into
-    // a 256-byte buffer and can never return 0. gcovr cannot exclude one operand. Thus the line is excluded.
-    if (!bn || bn + n > sizeof(body))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + bn, .src = svc, .bytes = n);
-    bn += n;
-    return tlv(MMS_PDU_CONFIRMED_RESPONSE, body, bn, out, cap);
-}
-
 embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
 {
     if (!pdu || !out || len < 2)
@@ -270,17 +204,19 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
     {
         return EMBED_FALSE;
     }
+    // The end of the PDU. Each element inside it ends there or before, whatever the buffer has behind it.
+    const size_t end = off + body_len;
 
     // First inner element must be the invokeID INTEGER.
-    if (off + 2 > len || pdu[off] != MMS_TAG_INVOKE_ID)
+    if (off + 2 > end || pdu[off] != MMS_TAG_INVOKE_ID)
     {
         return EMBED_FALSE;
     }
-    // An invokeID is an Unsigned32, and BER INTEGER contents are signed. Thus a value at or above
+    // An invokeID is an Unsigned32, and the contents of a BER INTEGER have a sign. Thus a value at or above
     // 0x80000000 carries a leading 0x00 sign octet and spans 5. X.690 sec 8.3.1 forbids an empty
     // contents field, and a 5th octet that is not that sign pad does not fit an Unsigned32.
     size_t idlen = pdu[off + 1];
-    if (idlen == 0 || idlen > 5 || off + 2 + idlen > len)
+    if (idlen == 0 || idlen > 5 || off + 2 + idlen > end)
     {
         return EMBED_FALSE;
     }
@@ -296,21 +232,18 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
     out->invoke_id = id;
     size_t p = off + 2 + idlen;
 
-    // The next element is the confirmedService (A4 read, A5 write, ...). The p < off + body_len half is
-    // reachable both ways (a PDU carrying only the invokeID takes the else); p < len can never be false
-    // because off + body_len <= len was already checked above. Thus p < off + body_len implies p < len.
-    // gcovr cannot exclude one operand. Thus the whole line is excluded.
-    if (p < off + body_len && p < len)
+    // The next element is the confirmedService (A4 read, A5 write, ...). A PDU with only an invokeID has none.
+    if (p < end)
     {
         out->service_tag = pdu[p];
         size_t sp = p + 1;
         size_t slen = 0;
         size_t hdr = 0;
-        if (!protocore_ber_len(pdu, len, sp, &slen, &hdr))
+        if (!protocore_ber_len(pdu, end, sp, &slen, &hdr))
         {
             return EMBED_FALSE;
         }
-        if (sp + hdr + slen > len)
+        if (sp + hdr + slen > end)
         {
             return EMBED_FALSE;
         }
