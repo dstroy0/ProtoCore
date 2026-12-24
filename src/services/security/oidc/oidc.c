@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,9 +48,14 @@ static_assert(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "
 // The longest member name that this module looks for, with its terminator.
 #define OIDC_NAME_MAX 8u
 
-// The octets between a member name and its value (RFC 8259 sec 2): the four white space octets and the name separator.
-// The NUL ends the set.
-static const char kJsonGap[] = " \t\n\r:";
+// The white space octets of RFC 8259 sec 2. The NUL ends the set.
+static const char kJsonSpace[] = " \t\n\r";
+
+// The octets that end a number or a literal name (RFC 8259 sec 2). The NUL ends the set.
+static const char kJsonScalarEnd[] = " \t\n\r,]}";
+
+// The octets at which the walk of an object or an array stops: a quotation mark and each bracket. The NUL ends the set.
+static const char kJsonNestStop[] = "\"{}[]";
 
 // The octets at which a run of string text stops (RFC 8259 sec 7): the quotation mark and the reverse solidus. The NUL
 // ends the set.
@@ -79,29 +84,23 @@ static const uint8_t kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
 // The digits of a JSON number (RFC 8259 sec 6). The NUL ends the set.
 static const char kDigits[] = "0123456789";
 
-// Find the member name @p name in [s, e), between its quotation marks (RFC 8259 sec 4). Give the octet after the
-// closing quotation mark, or NULL when the range does not hold the name. Each step of the loop goes to the next match
-// of the name, and not to the next octet. A match ends at or before @p e. Thus the next search starts at or before
-// @p e, and a search of no octets gives NULL.
-static const char *find_member(const char *s, const char *e, const char *name)
+// True when the @p vl octets at @p v are the @p wl octets of @p want.
+static embed_bool text_is(const char *v, size_t vl, const char *want, size_t wl)
 {
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
-    const char *p = s;
-    for (;;)
-    {
-        const char *const hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p),
-                                           .other = name, .other_cap = name_len + 1u, .ci = EMBED_FALSE);
-        if (!hit)
-        {
-            return NULL;
-        }
-        const char *const after = hit + name_len;
-        if (hit > s && hit[-1] == '"' && after < e && *after == '"')
-        {
-            return after + 1;
-        }
-        p = hit + 1;
-    }
+    return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
+}
+
+// True when [p, e) has an octet, and its first one is @p octet.
+static embed_bool octet_is(const char *p, const char *e, char octet)
+{
+    return p < e && *p == octet;
+}
+
+// The first octet of [p, e) that is no white space, or @p e.
+static const char *space_skip(const char *p, const char *e)
+{
+    return p + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonSpace,
+                          .other_cap = sizeof(kJsonSpace));
 }
 
 // Find the end of the JSON string whose text starts at @p p, inside [p, e). Give the closing quotation mark, or NULL
@@ -114,20 +113,100 @@ static const char *string_end(const char *p, const char *e)
     {
         q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonStringStop,
                         .other_cap = sizeof(kJsonStringStop));
-        if (q >= e || *q == '\0')
-        {
-            return NULL;
-        }
-        if (*q == '"')
+        if (octet_is(q, e, '"'))
         {
             return q;
         }
-        if (e - q < 2)
+        if (!octet_is(q, e, '\\') || e - q < 2)
         {
             return NULL;
         }
         q += 2;
     }
+}
+
+// Give the octet after the JSON value at @p p, or NULL when the value does not end in [p, e). A bracket inside a string
+// is no bracket of the value.
+static const char *value_end(const char *p, const char *e)
+{
+    size_t depth = 0u;
+    do
+    {
+        if (depth != 0u)
+        {
+            p += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonNestStop,
+                            .other_cap = sizeof(kJsonNestStop));
+        }
+        if (octet_is(p, e, '"'))
+        {
+            const char *const close = string_end(p + 1, e);
+            if (!close)
+            {
+                return NULL;
+            }
+            p = close + 1;
+        }
+        else if (octet_is(p, e, '{') || octet_is(p, e, '['))
+        {
+            depth++;
+            p++;
+        }
+        else if (depth != 0u)
+        {
+            if (!octet_is(p, e, '}') && !octet_is(p, e, ']'))
+            {
+                return NULL; // the range ends inside the value
+            }
+            depth--;
+            p++;
+        }
+        else
+        {
+            const size_t scalar = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p),
+                                             .other = kJsonScalarEnd, .other_cap = sizeof(kJsonScalarEnd));
+            return scalar != 0u ? p + scalar : NULL;
+        }
+    } while (depth != 0u);
+    return p;
+}
+
+// Find the member @p name of the JSON object that starts [s, e) (RFC 8259 sec 4). Give the first octet of its value.
+// Give NULL when the object does not have the member, and when the text up to it is no JSON. The walk steps over each
+// other value whole. Thus a member of a nested object and a string with the text of a name are never the member. A user
+// can write both of them, for example in the profile that an issuer puts into a token.
+static const char *find_member(const char *s, const char *e, const char *name)
+{
+    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
+    const char *p = space_skip(s, e);
+    char before = '{'; // each member has the opening brace or a comma in front of it
+    while (octet_is(p, e, before))
+    {
+        p = space_skip(p + 1, e);
+        const char *const close = octet_is(p, e, '"') ? string_end(p + 1, e) : NULL;
+        if (!close)
+        {
+            return NULL;
+        }
+        const embed_bool same = text_is(p + 1, (size_t)(close - (p + 1)), name, name_len);
+        p = space_skip(close + 1, e);
+        if (!octet_is(p, e, ':'))
+        {
+            return NULL;
+        }
+        p = space_skip(p + 1, e);
+        if (same)
+        {
+            return p;
+        }
+        p = value_end(p, e);
+        if (!p)
+        {
+            return NULL;
+        }
+        p = space_skip(p, e);
+        before = ',';
+    }
+    return NULL;
 }
 
 // Finds the JSON member @p name in [s, e). Where it finds the member, it sets *vstart and *vlen to the
@@ -141,13 +220,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
     *vlen = 0;
     *type = '\0';
     const char *p = find_member(s, e, name);
-    if (!p)
-    {
-        return EMBED_FALSE;
-    }
-    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonGap,
-                    .other_cap = sizeof(kJsonGap));
-    if (p >= e)
+    if (!p || p >= e)
     {
         return EMBED_FALSE;
     }
@@ -199,8 +272,13 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
         {
             q++;
         }
-        q += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kDigits,
-                        .other_cap = sizeof(kDigits));
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q),
+                                         .other = kDigits, .other_cap = sizeof(kDigits));
+        if (digits == 0u)
+        {
+            return EMBED_FALSE; // a '-' alone is no number
+        }
+        q += digits;
         *vstart = p;
         *vlen = (size_t)(q - p);
         *type = 'n';
@@ -367,7 +445,7 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
     const char *v = NULL;
     size_t vl = 0;
     char t = '\0';
-    if (!find_field(s, e, name, &v, &vl, &t) || t != 'n' || vl == 0)
+    if (!find_field(s, e, name, &v, &vl, &t) || t != 'n')
     {
         return EMBED_FALSE;
     }
@@ -398,12 +476,6 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
         *out = -(int64_t)val;
     }
     return EMBED_TRUE;
-}
-
-// True when the @p vl octets at @p v are the @p wl octets of @p want.
-static embed_bool text_is(const char *v, size_t vl, const char *want, size_t wl)
-{
-    return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
 }
 
 // True when the JSON string text [v, v + vl) decodes to the @p wl octets of @p want (RFC 8259 sec 7). A decode never
@@ -604,7 +676,7 @@ void protocore_oidc_token_kid(const uint8_t *work)
 }
 
 // Walk the "keys" array of the JWK Set (RFC 7517 sec 5.1) for the JWK that @p want_kid names, and load its key. Each
-// member of the array is the text between its braces. An empty @p want_kid takes the first JWK whose `n` and `e`
+// element of the array ends where its value ends. An empty @p want_kid takes the first JWK whose `n` and `e`
 // parse. The regions of @p cell hold the text of one JWK on the way.
 static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t *cell)
 {
@@ -616,12 +688,6 @@ static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t
     {
         return EMBED_FALSE;
     }
-    p = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '[');
-    if (!p)
-    {
-        return EMBED_FALSE;
-    }
-    p++;
     const embed_bool named = want_kid && *want_kid;
     size_t want_len = 0u;
     if (named)
@@ -629,22 +695,15 @@ static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t
         want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_kid, .cap = PROTOCORE_OIDC_KID_LEN);
     }
     char *const this_kid = (char *)(cell + OIDC_JWK_B64_LEN + OIDC_JWK_N_LEN + OIDC_JWK_E_LEN);
-    while (p < all_end)
+    char before = '['; // each JWK has the opening bracket or a comma in front of it
+    while (octet_is(p, all_end, before))
     {
-        // The walk stops when no further object opens, or when the open one does not close.
-        const char *const obj =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(all_end - p), .val = '{');
-        if (!obj)
-        {
-            return EMBED_FALSE;
-        }
-        const char *end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = obj, .bytes = (size_t)(all_end - obj), .val = '}');
+        const char *const obj = space_skip(p + 1, all_end);
+        const char *const end = value_end(obj, all_end);
         if (!end)
         {
             return EMBED_FALSE;
         }
-        end++; // include '}'
 
         embed_bool want = EMBED_TRUE; // no `kid` requested: the first usable RSA JWK
         if (named)
@@ -663,7 +722,8 @@ static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t
         {
             return EMBED_FALSE; // the `kid` matched but the JWK is unusable
         }
-        p = end;
+        p = space_skip(end, all_end);
+        before = ',';
     }
     return EMBED_FALSE;
 }
@@ -737,6 +797,11 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
     {
         return PROTOCORE_OIDC_ERR_ALG;
     }
+    // RFC 7515 sec 4.1.11: `crit` names extensions that the recipient must know. This module knows none.
+    if (find_member((const char *)hdr, (const char *)hdr + hn, "crit"))
+    {
+        return PROTOCORE_OIDC_ERR_FORMAT;
+    }
 
     // JWS Signature: RSA-2048 -> exactly 256 bytes (RFC 7518 sec 3.3).
     if (url_decode(work, parts->signature, parts->signature_len, sig, PROTOCORE_OIDC_RSA_BYTES) !=
@@ -780,7 +845,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
     }
 
     // Step 9: now must be before `exp` (RFC 7519 sec 4.1.4), and at or after `nbf` when the token
-    // carries one (RFC 7519 sec 4.1.5).
+    // carries one (RFC 7519 sec 4.1.5). An `nbf` that is there and is no number refuses the token also.
     const int64_t now = (int64_t)OidcV.expect.now_unix;
     int64_t exp = 0;
     if (!get_int64(ps, pe, "exp", &exp) || now >= exp)
@@ -788,7 +853,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
         return PROTOCORE_OIDC_ERR_EXPIRED;
     }
     int64_t nbf = 0;
-    if (get_int64(ps, pe, "nbf", &nbf) && now < nbf)
+    if (find_member(ps, pe, "nbf") && (!get_int64(ps, pe, "nbf", &nbf) || now < nbf))
     {
         return PROTOCORE_OIDC_ERR_NOT_YET;
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // RS256 ID Tokens for the OIDC suite. Each token has the JOSE Header {"alg":"RS256"} and the JWS Payload of the
@@ -212,6 +212,52 @@
     "PKnS5FDw1AOCQtxa4ph930N2uHeHAF7HC4R7cFNJY-D3vMZS-Gal0skxxggbcec5xNqKOcs8w33mwt1w47UFHn05lu3O_qiD"                 \
     "qE8D4CXwT8CXwUxTRif_9sr1maJGM-dpNw"
 
+#define PAYLOAD_NESTED_FIRST                                                                                           \
+    "{\"profile\":{\"sub\":\"admin\",\"aud\":\"client-1\",\"exp\":9999999999,\"email\":\"admin@examp"                  \
+    "le.com\"},\"tags\":[\"sub\",{\"nbf\":1999999999},\"}\"],\"sub\":\"user-7\",\"aud\":\"client-2\",\""               \
+    "exp\":2000000000}"
+#define TOKEN_NESTED_FIRST                                                                                             \
+    "eyJhbGciOiJSUzI1NiJ9.eyJwcm9maWxlIjp7InN1YiI6ImFkbWluIiwiYXVkIjoiY2xpZW50LTEiLCJleHAiOjk5OTk5OTk"                 \
+    "5OTksImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20ifSwidGFncyI6WyJzdWIiLHsibmJmIjoxOTk5OTk5OTk5fSwifSJdLCJ"                 \
+    "zdWIiOiJ1c2VyLTciLCJhdWQiOiJjbGllbnQtMiIsImV4cCI6MjAwMDAwMDAwMH0.XpX_B-b2jqRRhdZx1f4eaSvbSsZeYrN"                 \
+    "PEAujRNyLS47RQ_Os4Tl946dmdqWUvQGdurOUO1WBT5LGQqJx_Uqzd1HjeFQgd5aSx76l_xK99mavB2jngtUTANa-3X996Wl"                 \
+    "PikqTDaM8-Qsf9f3FqvUY7dFV0zrrLr6Q7Q2VW56zLjM6OO9WgiARiaRXxalBKD160aMSDvs33ICGtj-_Czdfopue8E3rifJ"                 \
+    "3-TFqWzCd5T46-sSLAwYhY_7bVxlnj6cwN8PQfVrW2LjTQ3eib_203UcNb5p18XQLy34RwhZT0ptfQoEXwBpkF8OT9PPjoRG"                 \
+    "K66nfXHmgAaR2gQOE-rO0Ng"
+
+#define PAYLOAD_NESTED_ONLY "{\"profile\":{\"exp\":2000000000},\"sub\":\"user-7\"}"
+#define TOKEN_NESTED_ONLY                                                                                              \
+    "eyJhbGciOiJSUzI1NiJ9.eyJwcm9maWxlIjp7ImV4cCI6MjAwMDAwMDAwMH0sInN1YiI6InVzZXItNyJ9.R4OpiXUm8ULAum"                 \
+    "76qGmNc8GQztirci_FlAsl9yz1rlHOCCOQwClTCR4kgaBVSG_LQ8ji1Hn3Yxlyy-S6fpMDvAoGhiSrNlBlUKqesb19CvYFIr"                 \
+    "ZV4Yd-51rYS3azCHgnHOuubg6cawPfW5izVKas3d5dKhToAeQzFtUpYoUcImR3ZBOUF5J8OuFOrLov_o0OrXbnTLHZOBCYSf"                 \
+    "gow33yPHc-G8SZkPSyZpIH0ClN45ZcJxbtKM8qKjRkk6zMQzXlsG2KlQAAPtMad_8hKn6M9zH0PNW_Nn1xA31vklBI2ckriO"                 \
+    "tD8selC9Ankax-zK1SbatQUzrBqLOPM21Jtyfv7Q"
+
+#define PAYLOAD_VALUE_IS_A_NAME "{\"sub\":\"exp\",\"email\":\"nbf\",\"exp\":2000000000}"
+#define TOKEN_VALUE_IS_A_NAME                                                                                          \
+    "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJleHAiLCJlbWFpbCI6Im5iZiIsImV4cCI6MjAwMDAwMDAwMH0.ZUTz_2V0s2hZfwN"                 \
+    "3mGmrP1NAj3PjxCo_DR2Imi34Vr3IC_rnJ8y6uxx-VBQJ7rjBxgrYI2woaZRNIprldVg2Rz7iZM-hJJMdiChzerK11to76uj"                 \
+    "O02pThPlDAhiBpiz3aaBOZG0MZFPgYYFNdZXDcxCC9c6r_3FQx_zK71L6I0zfWbPwItw3VXvTFteM8UWN6VsYne-eYs1TMHm"                 \
+    "dvxJKRFfu0RRfFXs0Y8WWAV2-_LZHuTJO0pKyS66kGSCUnhqgzaIloChh3kYlcdhujOKgCI4pKvKLAm-h15_mdUpjBLfolZm"                 \
+    "vZ8t_gVP1RZwIzN3-pK5fJ80y5PAzB4T9EvUIBA"
+
+#define PAYLOAD_NBF_STRING "{\"exp\":2000000000,\"nbf\":\"1950000000\"}"
+#define TOKEN_NBF_STRING                                                                                               \
+    "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjIwMDAwMDAwMDAsIm5iZiI6IjE5NTAwMDAwMDAifQ.AqvbNBMvnG7yYknLpQB4HdON"                 \
+    "23g8_BCk_HPxXd6y-hb3v_k25GpgXk4ZEz5FU5b9z8g5UxOOiQsL-2ALlgKX1-dAHvtbpNIyad85nBw2iAZKsEdNHe9b1qLx"                 \
+    "kTbqliy4f9C9O3aD2TZR7Be07Lyh5-Y2YV64QRTT_1IB8_lKJDCSjLcJ9thd4taxW2FgW0np9iULxmit59PsFqFu2gXRxSoC"                 \
+    "9DWm5byJgj0xD67jieV1-xqYE7JK6e897qQ7xB1YSI7BESmjGsfN_5OvR0mjmAuKfyPF0bOwmeFBiN1hF-lUCyIl4iPKF-0G"                 \
+    "_JmO3nFQHkeOI7zOKob50x7ECa5j_A"
+
+#define HEADER_CRIT "{\"alg\":\"RS256\",\"crit\":[\"exp\"],\"exp\":1}"
+#define PAYLOAD_CRIT "{\"iss\":\"joe\",\"exp\":2000000000}"
+#define TOKEN_CRIT                                                                                                     \
+    "eyJhbGciOiJSUzI1NiIsImNyaXQiOlsiZXhwIl0sImV4cCI6MX0.eyJpc3MiOiJqb2UiLCJleHAiOjIwMDAwMDAwMDB9.fXn"                 \
+    "LER3OAZB7ak46VKg0yA5AHiO8KvcQHs5rcsRp3qJd0vf0hgSRFEbjUtYKVfvSKRy6oZsy7uM96ShbaYe4XL4EpqpOP60YNM-"                 \
+    "E8VJJ9Yoqv_OCHUpFK4ftKhEoSdbB421YYdmmb2pMV6Al0XkcaIMY5E-UpEKfKdbqVVCeRngmLYISWIfe--jRpr7GpdXMjdX"                 \
+    "w87_nUQWEKTDeso21cpsbDewNBpxkw_Kb_bhOdIr97pLyYQDocYla2TcRmCkJkBsS6Pi49bDG3gtABUmhlAxGTafCS0YM3Ov"                 \
+    "Zn8h9yg_YfUqytw1njwkHCNWsglGGMqayIHk3YAXUXsFC3eLMKQ"
+
 #define HEADER_KID "{\"alg\":\"RS256\",\"kid\":\"rfc7515-a2\"}"
 #define PAYLOAD_KID "{\"iss\":\"joe\",\"exp\":2000000000}"
 #define TOKEN_KID                                                                                                      \
@@ -235,4 +281,5 @@
     "BInPm0ZOpqcca1IY9ENotqHN4517J0j88x9_yydjs9f3O3ClmY9780FlrbraswYWhaKSGkei7tIBx8n8BQKeAQp6vfXHJjfD"                 \
     "skse8n0gEa5gtTReg5nFB0RqBsdXVeoQWDLSWDymrsOwuklsQrMR4EAVHD5tOMouKJ8WYcyG9g1xc9e47R_tT6wTvEpqAI-e"                 \
     "RnYON8vUojvfV-8CdNDJZLmOsbDJU-ko41-dBE78Sm7k0Xowem4Dq9Gb-5BJhfd7MJA8UMHAY9w1g"
+
 #endif // PROTOCORE_TEST_OIDC_TOKENS_H

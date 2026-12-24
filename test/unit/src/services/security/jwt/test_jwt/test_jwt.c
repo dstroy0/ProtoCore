@@ -1,18 +1,20 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HS256 JWT verifier (services/security/jwt/jwt.h).
 //
-// RFC 7515 Appendix A.1 prints a complete HS256 JWS: the JOSE Header, the JWS Payload, the symmetric
-// key as a JWK, the MAC octets, and the finished Compact Serialization. test_rfc7515_a1_example is
-// therefore the load-bearing case: it feeds the RFC's own token and the RFC's own key to the
-// verifier. Thus nothing here depends on this HMAC being right about itself. The `alg` cases come from
-// RFC 7515 sec 4.1.1 and RFC 8725 sec 3.1, the Bearer cases from RFC 6750 sec 2.1, the time claims
-// from RFC 7519 sec 4.1.4 and 4.1.5, and the scope syntax from RFC 6749 sec 3.3.
+// RFC 7515 Appendix A.1 prints a complete HS256 JWS: the JOSE Header, the JWS Payload, the key as a JWK, the MAC and
+// the Compact Serialization. The case test_rfc7515_a1_example gives that token and that key to the verifier. Thus the
+// proof of the MAC comes from the RFC.
+//
+// The `alg` cases come from RFC 7515 sec 4.1.1 and RFC 8725 sec 3.1, and the Bearer cases from RFC 6750 sec 2.1. The
+// time claims come from RFC 7519 sec 4.1.4 and 4.1.5. The syntax of a scope comes from RFC 6749 sec 3.3.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/codec/base64/base64.h"
+#include "server/core/worker/worker.h"
 #include "services/security/jwt/jwt.h"
 
 #include <unity.h>
@@ -70,8 +72,8 @@ void test_wrong_key_is_refused(void)
     TEST_ASSERT_FALSE(verify(RFC7515_A1, NULL, sizeof(RFC7515_A1_KEY)));
 }
 
-// RFC 7515 sec 5.2: the signature is validated over the JWS Signing Input. Thus a change to any
-// character of any of the three segments must fail.
+// RFC 7515 sec 5.2: the signature is over the JWS Signing Input. Thus the verifier must refuse a token with one other
+// character in any of its three parts.
 void test_any_altered_character_is_refused(void)
 {
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
@@ -89,8 +91,8 @@ void test_any_altered_character_is_refused(void)
 }
 
 // RFC 7515 sec 4.1.1 makes `alg` name the algorithm that secures the JWS, and RFC 8725 sec 3.1
-// requires the verifier to perform exactly that one. Anything but HS256 is refused before the MAC
-// runs, which is what settles the `none` substitution.
+// requires the verifier to use that one. The verifier refuses each name other than HS256 before the MAC
+// runs. Thus a token with `none` does not pass.
 void test_alg_must_name_hs256(void)
 {
     static const char *const HEADERS[] = {
@@ -153,7 +155,7 @@ void test_malformed_serializations_are_refused(void)
 }
 
 // RFC 6750 sec 2.1: credentials = "Bearer" 1*SP b64token. RFC 7235 sec 2.1 makes the scheme name a
-// case-insensitive token. Thus every spelling of it is the same scheme.
+// case-insensitive token. Thus upper case and lower case give the same scheme.
 void test_bearer_credentials(void)
 {
     static const char *const SCHEMES[] = {"Bearer ", "bearer ", "BEARER ", "BeArEr ", "Bearer    "};
@@ -171,7 +173,7 @@ void test_bearer_credentials(void)
         JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
         Jwt.verify_bearer(jwt_work);
         TEST_ASSERT_TRUE_MESSAGE(JwtV.ok, SCHEMES[i]);
-        // The token that was found is left on the handle.
+        // The handle has the address of the token.
         TEST_ASSERT_EQUAL_STRING(RFC7515_A1, JwtV.token.jws);
     }
 
@@ -229,7 +231,7 @@ void test_rfc7515_a1_claims(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 }
 
-// A payload carrying every time claim. Thus the window can be walked without a MAC:
+// A payload with each time claim. The check of the time needs no MAC:
 //
 // ```
 //   {"sub":"1234567890","exp":2000000000,"nbf":1000000000,"iat":1000000001,
@@ -261,7 +263,9 @@ void test_time_claims_window(void)
     TEST_ASSERT_TRUE(time_valid(999999999L, 1));   // the same instant, one second of skew allowed
     TEST_ASSERT_TRUE(time_valid(1999999999L, 0));  // one second before exp
     TEST_ASSERT_FALSE(time_valid(2000000001L, 0)); // one second after exp
-    TEST_ASSERT_TRUE(time_valid(2000000001L, 1));  // the same instant, one second of skew allowed
+    TEST_ASSERT_FALSE(time_valid(2000000000L, 0)); // exactly exp, which is not before it
+    TEST_ASSERT_TRUE(time_valid(2000000000L, 1));  // the same instant, one second of skew allowed
+    TEST_ASSERT_FALSE(time_valid(2000000001L, 1)); // the skew is over
 
     // now <= 0 states there is no wall clock. Thus neither claim can be judged.
     TEST_ASSERT_TRUE(time_valid(0, 0));
@@ -312,8 +316,8 @@ void test_verify_mac_at_needs_both(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 }
 
-// A backslash escape inside a string claim is dropped and the character after it taken literally,
-// so the `role` claim "a\"b" reads back as the three characters a " b.
+// RFC 8259 sec 7: the escape of a quotation mark inside a string claim gives the mark. Thus the `role` claim "a\"b"
+// reads back as the three characters a " b.
 void test_claim_str_escapes_and_bounds(void)
 {
     char out[64];
@@ -352,8 +356,8 @@ void test_claim_str_escapes_and_bounds(void)
     TEST_ASSERT_EQUAL_INT32(1000000001L, JwtV.num);
 }
 
-// RFC 6749 sec 3.3: scope is space-delimited, case-sensitive strings. A prefix of a token is not
-// that token, which is what stops "read" from being satisfied by "readonly".
+// RFC 6749 sec 3.3: a scope has strings with a space between them, and case counts. A prefix of a string is not that
+// string. Thus "readonly" does not give "read".
 void test_scope_matches_whole_tokens(void)
 {
     struct
@@ -413,5 +417,235 @@ void test_scope_claim_then_check(void)
 
     JwtV.scope.required = "delete";
     Jwt.scope_allows(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// ---- tokens that the suite writes ----------------------------------------------------------------------------------
+
+static char g_token[900];
+static size_t g_token_n;
+
+// Append the base64url text of @p json, and then the octet @p after.
+static void token_part(const char *json, char after)
+{
+    Base64V.url_encode_args.src = (const uint8_t *)json;
+    Base64V.url_encode_args.src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = MMGR_CARCER_MAX);
+    Base64V.url_encode_args.dst = g_token + g_token_n;
+    Base64.url_encode(jwt_work);
+    g_token_n += Base64V.n;
+    g_token[g_token_n++] = after;
+}
+
+// Put a token with the header and the payload into the operands. Its signature is not right.
+static void token_of(const char *header, const char *payload)
+{
+    g_token_n = 0u;
+    token_part(header, '.');
+    token_part(payload, '.');
+    for (size_t i = 0u; i < 43u; i++)
+    {
+        g_token[g_token_n++] = 'A';
+    }
+    g_token[g_token_n] = '\0';
+    JwtV.token.jws = g_token;
+    JwtV.token.jws_len = g_token_n;
+}
+
+static embed_bool window(const char *payload, long now)
+{
+    token_of("{}", payload);
+    JwtV.time.now = now;
+    JwtV.time.leeway_s = 0;
+    Jwt.time_claims_valid(jwt_work);
+    return JwtV.ok;
+}
+
+// RFC 7519 sec 4: a claim is a member of the outer object. A string value with the text of a claim name hides no claim,
+// and a member of a nested object is no claim. A user can have the name "exp".
+void test_a_claim_is_a_member_of_the_outer_object(void)
+{
+    static const char USER_IS_EXP[] = "{\"sub\":\"exp\",\"exp\":1000}";
+    TEST_ASSERT_TRUE(window(USER_IS_EXP, 999L));
+    TEST_ASSERT_FALSE(window(USER_IS_EXP, 1000L));
+    static const char NESTED[] =
+        "{\"profile\":{\"role\":\"admin\",\"exp\":5000,\"level\":9},\"exp\":1000,\"role\":\"user\"}";
+    TEST_ASSERT_FALSE(window(NESTED, 1000L));
+
+    char role[16];
+    JwtV.claim.name = "role";
+    JwtV.claim.out = role;
+    JwtV.claim.out_cap = sizeof(role);
+    Jwt.claim_str(jwt_work);
+    TEST_ASSERT_TRUE(JwtV.ok);
+    TEST_ASSERT_EQUAL_STRING("user", role);
+    JwtV.claim.name = "level";
+    Jwt.claim_int(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// RFC 7519 sec 2: a NumericDate can have a fraction. A date that is there and is no number refuses the token, and so
+// does a payload that is no JSON object.
+void test_a_date_that_does_not_read_fails_closed(void)
+{
+    TEST_ASSERT_TRUE(window("{\"exp\":1000.5}", 1000L));
+    TEST_ASSERT_FALSE(window("{\"exp\":1000.5}", 1001L));
+    TEST_ASSERT_TRUE(window("{\"nbf\":1e3}", 1000L));
+    TEST_ASSERT_FALSE(window("{\"nbf\":1e3}", 999L));
+    TEST_ASSERT_TRUE(window("{}", 1000L));
+    static const char *const REFUSED[] = {
+        "{\"exp\":\"2000\"}", "{\"exp\":null}", "{\"exp\":-1}", "{\"exp\":0}", "{\"nbf\":\"1\"}", "[1]", "{\"sub\":\"a",
+    };
+    for (size_t i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(window(REFUSED[i], 1000L), REFUSED[i]);
+    }
+    JwtV.token.jws = "a.*.c";
+    JwtV.token.jws_len = 5u;
+    Jwt.time_claims_valid(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+    JwtV.token.jws = NULL;
+    Jwt.time_claims_valid(jwt_work);
+    TEST_ASSERT_TRUE(JwtV.ok);
+}
+
+// A claim read of a token that is no token gives nothing.
+void test_a_claim_of_a_bad_token_is_absent(void)
+{
+    static const char *const BAD[] = {NULL, "abc", "a.b", "a.b.c.d", "a.*.c", "a..c"};
+    char out[8];
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        JwtV.token.jws = BAD[i];
+        JwtV.token.jws_len =
+            BAD[i] != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = MMGR_CARCER_MAX) : 0u;
+        JwtV.claim.name = "sub";
+        JwtV.claim.out = out;
+        JwtV.claim.out_cap = sizeof(out);
+        out[0] = 'x';
+        Jwt.claim_str(jwt_work);
+        TEST_ASSERT_FALSE(JwtV.ok);
+        TEST_ASSERT_EQUAL_STRING("", out);
+        Jwt.claim_int(jwt_work);
+        TEST_ASSERT_FALSE(JwtV.ok);
+    }
+    token_of("{}", "{\"sub\":\"a\"}");
+    JwtV.claim.name = NULL;
+    Jwt.claim_str(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+    JwtV.claim.out_cap = 0u;
+    Jwt.claim_str(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// RFC 7515 sec 4.1.1 and 4.1.11: the `alg` of the outer header object counts, and an unknown `crit` refuses the token.
+void test_each_header_that_is_not_hs256_is_refused(void)
+{
+    static const char *const REFUSED[] = {
+        "{\"x\":{\"alg\":\"HS256\"},\"alg\":\"none\"}",
+        "{\"alg\":\"HS2567\"}",
+        "{\"alg\":\"HS25\"}",
+        "{\"alg\":256}",
+        "{\"alg\":\"HS256\",\"crit\":[\"exp\"]}",
+        "{\"alg\":\"HS256\"",
+        "[]",
+    };
+    JwtV.key.secret = RFC7515_A1_KEY;
+    JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
+    for (size_t i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    {
+        token_of(REFUSED[i], "{}");
+        Jwt.verify_mac(jwt_work);
+        TEST_ASSERT_FALSE_MESSAGE(JwtV.ok, REFUSED[i]);
+    }
+    // The length of the token has a limit, and a header part that is not base64url gives nothing.
+    JwtV.token.jws = g_token;
+    JwtV.token.jws_len = PROTOCORE_JWT_MAX_LEN + 1u;
+    Jwt.verify_mac(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+    JwtV.token.jws = "*.e30.AA";
+    JwtV.token.jws_len = 8u;
+    Jwt.verify_mac(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+    JwtV.token.credentials = "Bearer x";
+    Jwt.verify_bearer_at(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// The largest single cell that @p take can still give, found by a bisection. Each cell of the bisection goes back at
+// once.
+static size_t pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
+                        size_t (*available)(void), const CellOwner *owner)
+{
+    size_t lo = 0;
+    size_t hi = available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = take(mid, owner);
+        give(p, owner);
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// A full secure cellblock leaves no room for the MAC, and a full plain one leaves no room for the header and the
+// claims. The verify refuses the token, and accepts it when the room is back.
+void test_a_full_pool_refuses_the_token(void)
+{
+    const MaxSecurityGuard *const secure = protocore_secure_guard();
+    void *hog = secure->temporary_buf_alloc(
+        pool_room(secure->temporary_buf_alloc, secure->buf_release, secure->buf_available, protocore_secure_owner()),
+        protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const embed_bool no_mac = verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY));
+    secure->buf_release(hog, protocore_secure_owner());
+    TEST_ASSERT_FALSE(no_mac);
+
+    const MinimumSecurityGuard *const plain = protocore_plain_guard();
+    hog = plain->temporary_buf_alloc(
+        pool_room(plain->temporary_buf_alloc, plain->buf_release, plain->buf_available, protocore_plain_owner()),
+        protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const embed_bool no_header = verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY));
+    const embed_bool no_claims = time_valid(1000L, 0);
+    plain->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_FALSE(no_header);
+    TEST_ASSERT_FALSE(no_claims);
+    TEST_ASSERT_TRUE(verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
+}
+
+// A required scope has no space in it, and a list can end in a space.
+void test_a_scope_with_a_space_at_the_end(void)
+{
+    JwtV.scope.claim = "read write ";
+    JwtV.scope.required = "write";
+    Jwt.scope_allows(jwt_work);
+    TEST_ASSERT_TRUE(JwtV.ok);
+    JwtV.scope.required = "admin";
+    Jwt.scope_allows(jwt_work);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// RFC 7518 sec 3.2: the key has the size of the hash or more. The MAC of this token is right under a key with no
+// octets, and each person can compute it. Thus a server with no key takes no token.
+void test_a_key_with_no_octets_refuses_each_token(void)
+{
+    static const char NO_KEY[] = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9."
+                                 "Nv0oVbylDyN4aq-s-Lbf9kSiIOGADuU_K6xsjfQaQ90";
+    TEST_ASSERT_FALSE(verify(NO_KEY, RFC7515_A1_KEY, 0u));
+    TEST_ASSERT_FALSE(verify(NO_KEY, NULL, 0u));
+    TEST_ASSERT_FALSE(verify(NO_KEY, NULL, 32u));
+
+    // The check of the time does not run for a token with a wrong MAC.
+    JwtV.time.now = 1L;
+    JwtV.time.leeway_s = 0;
+    Jwt.verify_mac_at(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 }

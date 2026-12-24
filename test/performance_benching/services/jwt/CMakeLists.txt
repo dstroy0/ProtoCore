@@ -8,6 +8,7 @@ cmake_minimum_required(VERSION 3.16)
 # The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
 # translation unit. Must precede project().
 add_compile_definitions(
+    PROTOCORE_ENABLE_JSON=1
     PROTOCORE_ENABLE_JWT=1
 )
 
