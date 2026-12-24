@@ -811,13 +811,13 @@ static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p
         {
             // Undecodable frame: a transport FRAME_ENCODING_ERROR (RFC 9000 sec 20.1). Report it.
             queue_close(qc, QUIC_ERR_FRAME_ENCODING, 0, level, EMBED_FALSE);
-            break;
+            return verdict;
         }
         off += n;
         if (!frame_allowed(level, f.type))
         {
             queue_close(qc, QUIC_ERR_PROTOCOL_VIOLATION, f.type, level, EMBED_FALSE);
-            break;
+            return verdict;
         }
         if (f.type != QUIC_FT_ACK && f.type != QUIC_FT_ACK_ECN && f.type != QUIC_FT_CONNECTION_CLOSE &&
             f.type != QUIC_FT_CONNECTION_CLOSE_APP)

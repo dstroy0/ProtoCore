@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -33,6 +33,14 @@ static void push(uint8_t slot, const char *data)
     {
         rx_put(s, (uint8_t)((uint8_t)data[i]));
     }
+}
+
+// The received bytes that wait in the ring of connection @p slot.
+static size_t ring_bytes(uint8_t slot)
+{
+    ConnPoolV.slot = slot;
+    ConnPool.available(protocore_conn_pool_span());
+    return ConnPoolV.n;
 }
 
 void setUp()
@@ -484,6 +492,34 @@ void test_incremental_two_pushes_completes()
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
 }
 
+// The parser copies the ring in pieces. A request longer than one piece parses whole in one call, and the next request
+// of the same segment stays in the ring (RFC 9112 sec 9.3).
+void test_request_longer_than_one_piece_leaves_the_next_request()
+{
+    static const char NEXT[] = "GET /next HTTP/1.1\r\n\r\n";
+    push(0, "GET /long HTTP/1.1\r\n");
+    for (size_t sent = 0; sent <= PROTOCORE_HTTP_RX_CHUNK; sent += sizeof("Cookie: 0123456789abcdef\r\n") - 1u)
+    {
+        push(0, "Cookie: 0123456789abcdef\r\n");
+    }
+    push(0, "\r\n");
+    push(0, NEXT);
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("/long", http_pool[0].path);
+    TEST_ASSERT_EQUAL(sizeof(NEXT) - 1u, ring_bytes(0));
+
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL(sizeof(NEXT) - 1u, ring_bytes(0));
+
+    HttpConn.reset(protocore_http_conn_span());
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("/next", http_pool[0].path);
+    TEST_ASSERT_EQUAL(0, ring_bytes(0));
+}
+
 void test_body_starting_with_newline_stored()
 {
     push(0, "POST /nl HTTP/1.1\r\nContent-Length: 5\r\n\r\n\nabcd");
@@ -905,11 +941,11 @@ void test_fn_parse_is_nop_on_ws_upgraded_slot()
     Ws.alloc(protocore_ws_span());
     TEST_ASSERT_NOT_NULL(WsV.found);
     push(0, "GET / HTTP/1.1\r\n\r\n");
-    size_t before = protocore_conn_available(0);
+    size_t before = ring_bytes(0);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_EQUAL(PARSE_METHOD, http_pool[0].parse_state);
-    TEST_ASSERT_EQUAL(before, protocore_conn_available(0));
+    TEST_ASSERT_EQUAL(before, ring_bytes(0));
     WsV.slot = 0;
     Ws.free(protocore_ws_span());
 }
@@ -996,6 +1032,7 @@ int main()
     RUN_TEST(test_headers_beyond_max_are_dropped);
     RUN_TEST(test_query_params_beyond_max_are_dropped);
     RUN_TEST(test_incremental_two_pushes_completes);
+    RUN_TEST(test_request_longer_than_one_piece_leaves_the_next_request);
     RUN_TEST(test_body_starting_with_newline_stored);
     RUN_TEST(test_put_body_stored);
     RUN_TEST(test_content_length_header_stored_in_headers_array);

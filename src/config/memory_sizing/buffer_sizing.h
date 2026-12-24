@@ -3412,11 +3412,15 @@
 #define PROTOCORE_TELNET_BORROW ((size_t)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (size_t)RX_BUF_SIZE + 32u)
 #endif
 
-// The read scratch of the HTTP connection glue, which holds the available bytes of a connection for the parser. Also
-// the per-connection pump that the application installs. Measured at 1032 bytes for the default RX_BUF_SIZE of 1024,
-// and scales with it. Request bytes, and no key material. Thus the plaintext end.
+/** @brief Bytes that the HTTP step copies out of a receive ring at a time, for the parser. */
+#ifndef PROTOCORE_HTTP_RX_CHUNK
+#define PROTOCORE_HTTP_RX_CHUNK 256
+#endif
+
+// The read scratch of the HTTP connection glue, which holds one piece of a receive ring for the parser. Also the
+// per-connection pump that the application installs. Request bytes, and no key material. Thus the plaintext end.
 #ifndef PROTOCORE_HTTP_CONN_BORROW
-#define PROTOCORE_HTTP_CONN_BORROW ((size_t)RX_BUF_SIZE + 32u)
+#define PROTOCORE_HTTP_CONN_BORROW ((size_t)PROTOCORE_HTTP_RX_CHUNK + 32u)
 #endif
 
 // The registered handlers of the HTTP surface: the not-found handler, and the edge-cache fetch pump when the build has

@@ -285,7 +285,7 @@ static void refuse_request(H3ConnCtx *h3, const H3Stream *st, int status)
 }
 
 // The client ended the request stream. Read its frames, give the fields and the body to the application, or refuse it.
-static void dispatch_request(H3ConnCtx *h3, H3Stream *st)
+static void dispatch_request(H3ConnCtx *h3, const H3Stream *st)
 {
     H3Message msg = {.sink = {.h3 = h3, .stream_id = st->id}};
     embed_bool trailers = EMBED_FALSE;

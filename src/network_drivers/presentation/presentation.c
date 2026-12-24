@@ -47,8 +47,8 @@ uint16_t http_req_count[MAX_CONNS];
  */
 struct HttpConnStorage
 {
-    uint8_t rx[RX_BUF_SIZE];    ///< where the available bytes of a connection wait for the parser
-    void (*poll)(uint8_t slot); ///< the per-connection pump that the application installed
+    uint8_t rx[PROTOCORE_HTTP_RX_CHUNK]; ///< one piece of the receive ring of a connection, for the parser
+    void (*poll)(uint8_t slot);          ///< the per-connection pump that the application installed
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -139,9 +139,16 @@ void protocore_http_conn_conn_open(const uint8_t *work)
     protocore_http_conn_reset(work);
 }
 
-// The worker fills the scratch of this connection one time, then the parser walks it. Check the terminal state before
-// the parser takes bytes. Thus a pipelined next request stays where it is. The ack_consumed of the worker opens the
-// window again.
+// True when the parser takes no more bytes for this request.
+static embed_bool parse_ended(const HttpReq *req)
+{
+    return req->parse_state == PARSE_COMPLETE || req->parse_state == PARSE_ERROR ||
+           req->parse_state == PARSE_ENTITY_TOO_LARGE || req->parse_state == PARSE_URI_TOO_LONG;
+}
+
+// The parser walks the bytes that the ring has at the start, one piece at a time. Check the terminal state before the
+// parser takes a byte. Thus a pipelined next request stays where it is. The ack_consumed of the worker opens the window
+// again.
 void protocore_http_conn_parse(uint8_t *work)
 {
     if (HttpConnV.slot >= MAX_CONNS)
@@ -162,7 +169,8 @@ void protocore_http_conn_parse(uint8_t *work)
     }
 #endif
 
-    HttpReq *req = &http_pool[HttpConnV.slot];
+    const uint8_t slot = HttpConnV.slot;
+    HttpReq *const req = &http_pool[slot];
 
     // Peeked, and not read. A pipelined client sends the next request in the same segment as this one (RFC 9112 sec
     // 9.3). The parser stops at the end of the first. A read drains the ring. Then the bytes after the request leave
@@ -170,43 +178,30 @@ void protocore_http_conn_parse(uint8_t *work)
     //
     // Thus the call drops from the tail only the bytes that it used. The rest stay for the next request. `rx` is one
     // shared staging buffer. Thus the rest cannot stay in it.
-    ConnPoolV.slot = HttpConnV.slot;
+    ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
-    size_t have = ConnPoolV.n;
-    if (have > sizeof(HTTP_CONN_CTX(work)->rx))
+    size_t left = ConnPoolV.n;
+    while (left > 0u && !parse_ended(req))
     {
-        have = sizeof(HTTP_CONN_CTX(work)->rx);
-    }
-    if (have == 0)
-    {
-        return;
-    }
-    ConnPoolV.io.buf = HTTP_CONN_CTX(work)->rx;
-    ConnPoolV.io.off = 0;
-    ConnPoolV.io.count = have;
-    ConnPool.peek(protocore_conn_pool_span());
+        const size_t have = left < sizeof(HTTP_CONN_CTX(work)->rx) ? left : sizeof(HTTP_CONN_CTX(work)->rx);
+        ConnPoolV.slot = slot;
+        ConnPoolV.io.buf = HTTP_CONN_CTX(work)->rx;
+        ConnPoolV.io.off = 0;
+        ConnPoolV.io.count = have;
+        ConnPool.peek(protocore_conn_pool_span());
 
-    size_t fed = 0;
-    while (fed < have)
-    {
-        switch (req->parse_state)
+        size_t fed = 0;
+        while (fed < have && !parse_ended(req))
         {
-        case PARSE_COMPLETE:
-        case PARSE_ERROR:
-        case PARSE_ENTITY_TOO_LARGE:
-        case PARSE_URI_TOO_LONG:
-            break; // terminal state - feed nothing further, and leave the rest in the ring
-        default:
             HttpParser.feed(protocore_http_parser_span(), req, HTTP_CONN_CTX(work)->rx[fed]);
             fed++;
-            continue;
         }
-        break;
-    }
 
-    ConnPoolV.slot = HttpConnV.slot;
-    ConnPoolV.io.count = fed;
-    ConnPool.consume(protocore_conn_pool_span());
+        ConnPoolV.slot = slot;
+        ConnPoolV.io.count = fed;
+        ConnPool.consume(protocore_conn_pool_span());
+        left -= fed;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -297,8 +292,7 @@ static void tls_data(uint8_t slot)
         HttpReq *req = &http_pool[slot];
         for (int i = 0; i < n; i++)
         {
-            if (req->parse_state == PARSE_COMPLETE || req->parse_state == PARSE_ERROR ||
-                req->parse_state == PARSE_ENTITY_TOO_LARGE || req->parse_state == PARSE_URI_TOO_LONG)
+            if (parse_ended(req))
             {
                 break; // terminal state - let handle() dispatch before reading more
             }
