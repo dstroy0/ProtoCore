@@ -1204,7 +1204,6 @@ test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14
 test/unit/src/network_drivers/presentation/ssh/transport/test_comp/test_comp.c	16
 test/unit/src/network_drivers/presentation/ssh/transport/test_extension/test_extension.c	7
 test/unit/src/network_drivers/presentation/ssh/transport/transport/test_transport/test_transport.c	3
-test/unit/src/network_drivers/presentation/telnet/test_telnet/test_telnet.c	5
 test/unit/src/network_drivers/presentation/test_presentation/test_presentation.c	3
 test/unit/src/network_drivers/session/test_session/test_session.c	17
 test/unit/src/network_drivers/tls/key_schedule/test_tls13_kdf/test_tls13_kdf.c	23

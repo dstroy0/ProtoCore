@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,9 +55,9 @@ typedef struct
 struct TelnetStorage
 {
     Nvt tn[MAX_TELNET_CONNS];
-    uint8_t rx[RX_BUF_SIZE]; ///< the bytes of a connection, kept for the IAC walk
-    TelnetCommandCb cmd_cb;  ///< the callback that gets a completed line
-    Nvt *conn;               ///< the row of the connection that a call names, or NULL
+    uint8_t rx[PROTOCORE_TELNET_RX_CHUNK]; ///< one piece of the receive ring, for the IAC walk
+    TelnetCommandCb cmd_cb;                ///< the callback that gets a completed line
+    Nvt *conn;                             ///< the row of the connection that a call names, or NULL
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -270,7 +270,84 @@ static void nvt_data(uint8_t slot, Nvt *t, uint8_t b)
     }
 }
 
-// The worker fills the scratch of this connection one time, then the IAC state machine walks it.
+// One octet through the IAC state machine.
+static void iac_octet(uint8_t slot, Nvt *t, uint8_t b)
+{
+    switch (t->st)
+    // Each state (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below. No host input can
+    // get to the "no case matched" branch of the compiler.
+    {
+    case TN_NORMAL:
+        if (b == T_IAC)
+        {
+            t->st = TN_IAC;
+        }
+        else
+        {
+            nvt_data(slot, t, b);
+        }
+        break;
+    case TN_IAC:
+        if (b == T_SB)
+        {
+            t->st = TN_SB;
+        }
+        else if (b == T_WILL || b == T_WONT || b == T_DO || b == T_DONT)
+        {
+            t->cmd = b;
+            t->st = TN_OPT;
+        }
+        else if (b == T_IAC)
+        {
+            nvt_data(slot, t, 0xFF); // escaped literal 0xFF
+            t->st = TN_NORMAL;
+        }
+        else
+        {
+            t->st = TN_NORMAL; // other 2-byte command (GA, NOP, ...) - consume
+        }
+        break;
+    case TN_OPT: {
+        // Refuse what we don't actively support; stay quiet on options we
+        // already offered (ECHO/SGA) to avoid negotiation loops.
+        uint8_t reply = 0;
+        if (t->cmd == T_DO && b != OPT_ECHO && b != OPT_SGA)
+        {
+            reply = T_WONT;
+        }
+        else if (t->cmd == T_WILL)
+        {
+            reply = T_DONT;
+        }
+        if (reply)
+        {
+            uint8_t resp[3] = {T_IAC, reply, b};
+            command_send(slot, resp, 3);
+        }
+        t->st = TN_NORMAL;
+        break;
+    }
+    case TN_SB:
+        if (b == T_IAC)
+        {
+            t->st = TN_SB_IAC; // only IAC SE ends a subnegotiation (RFC 855); a bare 240 is data
+        }
+        break;
+    case TN_SB_IAC:
+        if (b == T_SE)
+        {
+            t->st = TN_NORMAL; // IAC SE closes the subnegotiation. This end ignores its contents.
+        }
+        else
+        {
+            t->st = TN_SB; // IAC IAC (doubled) or a stray IAC - stay in the subnegotiation
+        }
+        break;
+    }
+}
+
+// The IAC state machine walks the bytes of the ring, one piece at a time. A command handler can call the pool, and it
+// can close this connection. Thus the walk keeps its own count, and stops when the row is free.
 void protocore_telnet_rx(uint8_t *work)
 {
     find_conn(work);
@@ -281,84 +358,17 @@ void protocore_telnet_rx(uint8_t *work)
     const uint8_t slot = TelnetV.slot;
     Nvt *t = TELNET_CTX(work)->conn;
 
-    ConnPoolV.slot = slot;
-    ConnPoolV.io.buf = TELNET_CTX(work)->rx;
-    ConnPoolV.io.cap = sizeof(TELNET_CTX(work)->rx);
-    ConnPool.read(protocore_conn_pool_span());
-
-    for (size_t i = 0; i < ConnPoolV.n; i++)
+    size_t count = sizeof(TELNET_CTX(work)->rx);
+    while (count == sizeof(TELNET_CTX(work)->rx) && t->used)
     {
-        const uint8_t b = TELNET_CTX(work)->rx[i];
-        switch (t->st)
-        // Each state (TN_NORMAL/TN_IAC/TN_OPT/TN_SB/TN_SB_IAC) has a case below. No host input can
-        // get to the "no case matched" branch of the compiler.
+        ConnPoolV.slot = slot;
+        ConnPoolV.io.buf = TELNET_CTX(work)->rx;
+        ConnPoolV.io.cap = sizeof(TELNET_CTX(work)->rx);
+        ConnPool.read(protocore_conn_pool_span());
+        count = ConnPoolV.n;
+        for (size_t i = 0; i < count && t->used; i++)
         {
-        case TN_NORMAL:
-            if (b == T_IAC)
-            {
-                t->st = TN_IAC;
-            }
-            else
-            {
-                nvt_data(slot, t, b);
-            }
-            break;
-        case TN_IAC:
-            if (b == T_SB)
-            {
-                t->st = TN_SB;
-            }
-            else if (b == T_WILL || b == T_WONT || b == T_DO || b == T_DONT)
-            {
-                t->cmd = b;
-                t->st = TN_OPT;
-            }
-            else if (b == T_IAC)
-            {
-                nvt_data(slot, t, 0xFF); // escaped literal 0xFF
-                t->st = TN_NORMAL;
-            }
-            else
-            {
-                t->st = TN_NORMAL; // other 2-byte command (GA, NOP, ...) - consume
-            }
-            break;
-        case TN_OPT: {
-            // Refuse what we don't actively support; stay quiet on options we
-            // already offered (ECHO/SGA) to avoid negotiation loops.
-            uint8_t reply = 0;
-            if (t->cmd == T_DO && b != OPT_ECHO && b != OPT_SGA)
-            {
-                reply = T_WONT;
-            }
-            else if (t->cmd == T_WILL)
-            {
-                reply = T_DONT;
-            }
-            if (reply)
-            {
-                uint8_t resp[3] = {T_IAC, reply, b};
-                command_send(slot, resp, 3);
-            }
-            t->st = TN_NORMAL;
-            break;
-        }
-        case TN_SB:
-            if (b == T_IAC)
-            {
-                t->st = TN_SB_IAC; // only IAC SE ends a subnegotiation (RFC 855); a bare 240 is data
-            }
-            break;
-        case TN_SB_IAC:
-            if (b == T_SE)
-            {
-                t->st = TN_NORMAL; // IAC SE closes the subnegotiation. This end ignores its contents.
-            }
-            else
-            {
-                t->st = TN_SB; // IAC IAC (doubled) or a stray IAC - stay in the subnegotiation
-            }
-            break;
+            iac_octet(slot, t, TELNET_CTX(work)->rx[i]);
         }
     }
 }

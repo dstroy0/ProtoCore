@@ -3149,6 +3149,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_TCP_CLIENT_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the span of the outbound TCP client pool in external PSRAM (ESP32). |
 | `PROTOCORE_TCP_NODELAY` | `1` | Disable Nagle's algorithm (set TCP_NODELAY) on every accepted connection. |
 | `PROTOCORE_TC_MAX_WINDOW_SAMPLES` | `4096` | Max samples a window may hold (pretrigger_samples + posttrigger_samples), static-allocated. |
+| `PROTOCORE_TELNET_RX_CHUNK` | `128` | Bytes that the Telnet console copies out of a receive ring at a time, for the IAC walk. |
 | `PROTOCORE_THEMES_INCLUDE_TRADEMARKED` | `1` | Include the trademark-named themes in the embedded set (default on / open-source). |
 | `PROTOCORE_THREAD_MAX_DATA` | `256` | Max spinel payload bytes carried in one HDLC-lite frame. |
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |

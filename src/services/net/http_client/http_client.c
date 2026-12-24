@@ -527,8 +527,38 @@ static embed_bool content_length_read(const char *value, const char *end, size_t
     return EMBED_TRUE;
 }
 
-// Read the status-line and frame the message body (RFC 9112 sec 6.3 items 4, 6 and 8). Chunked frames it when it is
-// the final coding. Else Content-Length frames it. Else it is the octets that came before the close.
+// What status_line_code answers for octets that are not a status-line.
+#define HTTP_CLIENT_NO_STATUS (-1)
+// The status codes that change how a message ends (RFC 9110 sec 15).
+#define HTTP_CLIENT_SWITCHING_PROTOCOLS 101
+#define HTTP_CLIENT_FIRST_FINAL_STATUS 200
+#define HTTP_CLIENT_NO_CONTENT 204
+#define HTTP_CLIENT_NOT_MODIFIED 304
+
+// The status code of the response that starts at @p head, or HTTP_CLIENT_NO_STATUS.
+// status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT (RFC 9112 sec 4).
+static int32_t status_line_code(const uint8_t *head, size_t len)
+{
+    if (len < 12u || EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "HTTP/1.", .bytes = 7) != 0)
+    {
+        return HTTP_CLIENT_NO_STATUS;
+    }
+    // The version has 8 octets, and the test above holds 4 octets after it.
+    const uint8_t *const sp = head + sizeof("HTTP/1.1") - 1u;
+    if (*sp != ' ' || !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 1) ||
+        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 2) ||
+        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 3))
+    {
+        return HTTP_CLIENT_NO_STATUS;
+    }
+    const int32_t status = (sp[1] - '0') * 100 + (sp[2] - '0') * 10 + (sp[3] - '0');
+    // RFC 9110 sec 15: every valid status code is in 100..599
+    return status < 100 || status > 599 ? HTTP_CLIENT_NO_STATUS : status;
+}
+
+// Read the status-line and frame the message body (RFC 9112 sec 6.3). Item 1: a 1xx, a 204 and a 304 end at the empty
+// line. Items 4, 6 and 8: chunked frames the body when it is the final coding. Else Content-Length frames it. Else it
+// is the octets that came before the close.
 void protocore_http_client_parse_response(const uint8_t *work)
 {
     (void)work;
@@ -537,36 +567,25 @@ void protocore_http_client_parse_response(const uint8_t *work)
     ns->body_len = 0;
     uint8_t *buf = ns->message.buf;
     const size_t len = ns->message.len;
-    if (!buf || len < 12 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = "HTTP/1.", .bytes = 7) != 0)
-    {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
-        return;
-    }
-
-    // status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT.
-    // The version has 8 octets, and the test above holds 4 octets after it.
-    const uint8_t *const sp = buf + sizeof("HTTP/1.1") - 1u;
-    if (*sp != ' ')
-    {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
-        return;
-    }
-    if (!EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 1) ||
-        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 2) ||
-        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 3))
-    {
-        ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
-        return;
-    }
-    int32_t status = (sp[1] - '0') * 100 + (sp[2] - '0') * 10 + (sp[3] - '0');
-    if (status < 100 || status > 599) // RFC 9110 sec 15: every valid status code is in 100..599
+    if (!buf)
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
         return;
     }
 
     // The empty line that ends the field section (RFC 9112 sec 2.1).
-    const size_t section_end = field_section_end(buf, len);
+    const uint8_t *head = buf;
+    int32_t status = status_line_code(head, len);
+    size_t section_end = status == HTTP_CLIENT_NO_STATUS ? len : field_section_end(buf, len);
+    // RFC 9110 sec 15.2: a server can send interim responses before the final one, and the client steps over them. A
+    // 101 is the last response of HTTP on the connection (sec 15.2.2).
+    while (section_end < len && status < HTTP_CLIENT_FIRST_FINAL_STATUS && status != HTTP_CLIENT_SWITCHING_PROTOCOLS)
+    {
+        const size_t next = section_end + 4u;
+        head = buf + next;
+        status = status_line_code(head, len - next);
+        section_end = status == HTTP_CLIENT_NO_STATUS ? len : next + field_section_end(head, len - next);
+    }
     if (section_end == len)
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
@@ -578,10 +597,15 @@ void protocore_http_client_parse_response(const uint8_t *work)
     const size_t avail = len - off;
     ns->body_off = off;
     ns->status = status;
+    if (status == HTTP_CLIENT_SWITCHING_PROTOCOLS || status == HTTP_CLIENT_NO_CONTENT ||
+        status == HTTP_CLIENT_NOT_MODIFIED)
+    {
+        return;
+    }
 
     // RFC 9112 sec 6.3 items 4 and 5: a body framing that does not parse is an unrecoverable error. The user agent
     // discards the response.
-    const char *te = field_value(buf, hdr_end, "Transfer-Encoding");
+    const char *te = field_value(head, hdr_end, "Transfer-Encoding");
     if (te && chunked_is_final(te, (const char *)hdr_end))
     {
         size_t decoded = 0u;
@@ -596,7 +620,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
 
     // Transfer-Encoding overrides Content-Length (RFC 9112 sec 6.3 item 3). Thus this reads only when
     // the chunked branch did not take it.
-    const char *cl = field_value(buf, hdr_end, "Content-Length");
+    const char *cl = field_value(head, hdr_end, "Content-Length");
     if (cl)
     {
         size_t want = 0u;

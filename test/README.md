@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6716 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6721 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -25926,7 +25926,7 @@ A full directory of all **6716 test cases**, in **394** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_client (24 tests)</b></summary>
+<summary><b>test_http_client (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_target_uri_split</b> &mdash; <i>an explicit port overrides the scheme default</i></summary>
@@ -26037,10 +26037,34 @@ A full directory of all **6716 test cases**, in **394** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
       * `TEST_ASSERT_EQUAL_INT32(404, HttpClientV.status);`
-      * `TEST_ASSERT_EQUAL_INT32(100, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(101, HttpClientV.status);`
       * `TEST_ASSERT_EQUAL_INT32(599, HttpClientV.status);`
       * `TEST_ASSERT_EQUAL_INT32(204, HttpClientV.status);`
       * `TEST_ASSERT_EQUAL_INT32(301, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_interim_responses_come_before_the_final_one</b> &mdash; <i>RFC 9110 sec 15.2: a client MUST parse one or more 1xx responses before the final one.</i></summary>
+
+    * **Objective**: RFC 9110 sec 15.2: a client MUST parse one or more 1xx responses before the final one.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_size_t(2, HttpClientV.body_len);`
+      * `Assert equal memory ("ok", g_msg + HttpClientV.body_off, 2)`
+      * `TEST_ASSERT_EQUAL_INT32(404, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_size_t(4, HttpClientV.body_len);`
+      * `TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_101_a_204_and_a_304_have_no_body</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(STATUSES[row], HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_size_t(0, HttpClientV.body_len);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65948,7 +65972,7 @@ A full directory of all **6716 test cases**, in **394** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_telnet (24 tests)</b></summary>
+<summary><b>test_telnet (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_accept_negotiates_echo_and_sga</b></summary>
@@ -66112,6 +66136,28 @@ A full directory of all **6716 test cases**, in **394** test suite directories. 
 
     * **Assertions**:
       * `Assert equal string ("", g_last_cmd)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_line_of_a_segment_goes_to_the_handler</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (3, g_cmd_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_handler_that_ends_the_connection_gets_no_more_lines</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, g_cmd_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_segment_longer_than_one_piece_is_read_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("last", g_last_cmd)`
+      * `TEST_ASSERT_EQUAL_size_t(0, ConnPoolV.n);`
   </details>
 
   <details style="margin-left: 20px;">
