@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **458 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **459 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -476,6 +476,7 @@ The native test matrix has **458 environments**, one for each feature. [`harness
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
 | `native_ssh_kex_hybrid_only` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_SSH_KEX_HYBRID_ONLY=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). |
 | `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
+| `native_ssh_network` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/network/test_network` | The byte stream of an SSH connection and the socket of a channel (RFC 4253 sec 4), in a build with the TCP client. |
 | `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
 | `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
 | `native_ssh_random_fault` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_random_fault` | The SSH transport with a random source that fails. |
@@ -495,10 +496,10 @@ The native test matrix has **458 environments**, one for each feature. [`harness
 | `native_system_esp` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_esp` | ESP packet transform with AES-256-GCM (services/system/esp). |
 | `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
 | `native_tcp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_tcp_callbacks` | The TCP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
-| `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
 | `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 | `native_tcp_evt` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp_evt` | tcp_evt.h. |
 | `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
@@ -790,7 +791,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6790 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6796 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -40157,7 +40158,7 @@ A full directory of all **6790 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_network (20 tests)</b></summary>
+<summary><b>test_network (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_free_slots_are_handed_out_lowest_first</b></summary>
@@ -40296,13 +40297,6 @@ A full directory of all **6790 test cases**, in **395** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_payload_region_requires_somewhere_to_report_the_capacity</b></summary>
-
-    * **Assertions**:
-      * `Assert null (net_payload_region(0, NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
     <summary><b>test_each_slot_has_its_own_storage</b></summary>
 
     * **Assertions**:
@@ -40319,12 +40313,72 @@ A full directory of all **6790 test cases**, in **395** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_no_connection_has_storage_without_the_span</b></summary>
+
+    * **Assertions**:
+      * `Assert null (Ssh.conn_slot(NULL, 0))`
+      * `Assert null (Ssh.conn_slot(NULL, MAX_SSH_CONNS))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_channel_with_no_socket_reads_and_writes_nothing</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_channel_takes_only_a_valid_socket</b> &mdash; <i>PROTOCORE_CLIENT_CONNS is past each socket of the client.</i></summary>
+
+    * **Objective**: PROTOCORE_CLIENT_CONNS is past each socket of the client.
+    * **Assertions**:
+      * `Assert equal int (-1, SshNetworkV.i32)`
+      * `Assert equal int (0, SshNetworkV.i32)`
+      * `Assert true (SshNetworkV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(last, SshNetworkV.ssh_slot);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_MAX_CHANNELS - 1u, SshNetworkV.stream.channel);`
+      * `Assert false message (SshNetworkV.ok, "a closed channel still has its socket")`
+      * `Assert false (SshNetworkV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_waits_for_the_send_window</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_room(stream_pcb(), 4u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_waits_for_a_segment_of_the_stack</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_segments(stream_pcb(), 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_drain_sends_a_packet_in_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_room(stream_pcb(), 4u))`
+      * `Assert equal int (0, net_write_msg(0, PARTS, sizeof(PARTS)))`
+      * `Assert true (ssh_pkt[0].tx_ready)`
+      * `TEST_ASSERT_EQUAL_size_t(4u, ssh_pkt[0].tx_off);`
+      * `Assert false (ssh_pkt[0].tx_ready)`
+      * `Assert true (find_octets(sent, len, "parts") >= 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_past_the_wire_is_not_sent</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, net_write_msg(0, large, sizeof(large)))`
+      * `Assert equal int (-1, net_write_msg_at(0, SSH_WIRE_CAP))`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+      * `Assert false message (wire_is_busy(MAX_SSH_CONNS), "an entry with no stream is busy")`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first</b></summary>
 
     * **Assertions**:
-      * `Assert not equal int (-1, host_peer_connect(2222u))`
-      * `Assert true (ConnPoolV.ok)`
-      * `Assert equal int (0, net_claim(0, 0, SSH_STREAM_ACCEPTED))`
       * `Assert equal int (0, net_write_msg(0, direct, sizeof(direct)))`
       * `Assert true message (first >= 0, "the packet that waited in the wire never went out")`
       * `Assert true message (second > first, "the direct write went out before the packet that waited")`

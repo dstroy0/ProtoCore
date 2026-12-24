@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -158,7 +158,8 @@ uint8_t *protocore_ssh_span(void)
 
 uint8_t *protocore_ssh_conn_slot(uint8_t *work, uint8_t i)
 {
-    if (i >= MAX_SSH_CONNS)
+    // protocore_ssh_span() gives no span when a connection has no storage.
+    if (work == NULL || i >= MAX_SSH_CONNS)
     {
         return NULL;
     }

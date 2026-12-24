@@ -291,13 +291,7 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
         SshNetworkV.i32 = -1;
         return;
     }
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), ssh_slot);
-    uint8_t *slot = ssh_ptr;
-    if (slot == NULL)
-    {
-        SshNetworkV.i32 = -1;
-        return;
-    }
+    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
 
     // The packet that waits in the wire goes out before this one overwrites it.
     if (!wire_clear(ssh_slot))
@@ -317,24 +311,18 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
 }
 
 // The span where the caller can build a message, so that the framer wraps it and does not move it. Null when the
-// connection has no stream or no storage. @p cap takes the rest of the wire after the framing header.
+// connection has no stream. The capacity is the rest of the wire after the framing header.
 void protocore_ssh_network_payload_region(const uint8_t *work)
 {
     (void)work;
     const uint8_t ssh_slot = SshNetworkV.ssh_slot;
     size_t *cap = &SshNetworkV.read_args.cap;
-    if (!stream_live(ssh_slot) || cap == NULL)
+    if (!stream_live(ssh_slot))
     {
         SshNetworkV.region = NULL;
         return;
     }
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), ssh_slot);
-    uint8_t *slot = ssh_ptr;
-    if (slot == NULL)
-    {
-        SshNetworkV.region = NULL;
-        return;
-    }
+    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
     // The callers build messages of the connection protocol. RFC 4253 sec 7.1 permits none of them between the KEXINIT
     // of this end and its NEWKEYS. The packet that waits in the wire goes out before the build. In each of the two
     // cases, the caller gets no region, and tries on a later pass.
@@ -385,13 +373,7 @@ void protocore_ssh_network_write_msg_at(const uint8_t *work)
         SshNetworkV.i32 = -1;
         return;
     }
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), ssh_slot);
-    uint8_t *slot = ssh_ptr;
-    if (slot == NULL)
-    {
-        SshNetworkV.i32 = -1;
-        return;
-    }
+    uint8_t *const slot = Ssh.conn_slot(protocore_ssh_span(), ssh_slot); // the claim proved that it has storage
     uint8_t *wire = slot + SSH_OFF_WIRE;
     size_t wlen = 0;
     if (ssh_pkt_send_at(ssh_slot, wire, plen, &wlen, SSH_WIRE_CAP, &ssh_sess[ssh_slot].out) != 0)
@@ -411,8 +393,9 @@ void protocore_ssh_network_claim(const uint8_t *work)
     const int handle = SshNetworkV.handle;
     const SshStreamKind kind = SshNetworkV.stream.kind;
     ensure_init();
-    // 0xFF is the free marker. Thus a handle that would collide with it cannot be bound.
-    if (ssh_slot >= MAX_SSH_CONNS || handle < 0 || handle >= 0xFF ||
+    // An index past the pool has no storage. Each later step of the connection uses the storage with no check.
+    // 0xFF is the free marker. Thus no claim takes a handle that would collide with it.
+    if (Ssh.conn_slot(protocore_ssh_span(), ssh_slot) == NULL || handle < 0 || handle >= 0xFF ||
         SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[ssh_slot] != 0xFF)
     {
         SshNetworkV.i32 = -1;
@@ -471,17 +454,11 @@ void protocore_ssh_network_owns(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Put the server identification string on the wire, raw, before each binary packet. RFC 4253 sec 4.2 runs this exchange
-// before the binary packet protocol. Thus the wire span of the connection is idle, and holds it.
+// before the binary packet protocol. Thus the wire span of the connection is idle, and holds it. The caller claimed
+// the entry @p i first.
 void ssh_net_version_exchange_send(uint8_t i, uint8_t conn_slot)
 {
-    uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), i);
-    uint8_t *slot = ssh_ptr;
-    if (slot == NULL)
-    {
-        return;
-    }
-
-    uint8_t *ident = slot + SSH_OFF_WIRE;
+    uint8_t *ident = Ssh.conn_slot(protocore_ssh_span(), i) + SSH_OFF_WIRE;
     size_t ilen = 0;
     ConnPoolV.slot = conn_slot;
     ConnPool.active(protocore_conn_pool_span());
