@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`4155967`](https://github.com/dstroy0/ProtoCore/commit/4155967ec251e9aa18a708aad54d98f27dec7e3b))
 - update CHANGELOG.md [skip ci] ([`f1f3540`](https://github.com/dstroy0/ProtoCore/commit/f1f3540a0cb0f190aff156a0c7f898bdc86451e9))
 - update CHANGELOG.md [skip ci] ([`cbdabba`](https://github.com/dstroy0/ProtoCore/commit/cbdabba00f472d4d3669b7c61483fb2526110cef))
 - update CHANGELOG.md [skip ci] ([`94cd43a`](https://github.com/dstroy0/ProtoCore/commit/94cd43a09b2164779983a480fcec2c54c435eb30))
@@ -44,6 +45,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The UTF-8 module includes the header of the read bound that it uses, and thus the ESP32 builds compile again. ([`dc68530`](https://github.com/dstroy0/ProtoCore/commit/dc68530d6657bfaedf3e36a6acd03de4edf4a1e8))
 - The dependency idemIP is at 7c28d00. ([`c60115d`](https://github.com/dstroy0/ProtoCore/commit/c60115d95195ad3c574ad12e441a94a107f29e35))
 - The tests of the file server and the OPC UA server cover their last branches, and the code has no open analyzer finding. ([`9aadeaf`](https://github.com/dstroy0/ProtoCore/commit/9aadeaf409350d3d5c4378d67a7163f59a7783b7))
 - The parser of an IPv4 address refuses an octet with a zero in front, and a text that is not an address changes nothing. ([`1ba703b`](https://github.com/dstroy0/ProtoCore/commit/1ba703b85f023b1204db72e0ec29d50568cf77d1))
@@ -140,6 +142,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`2e444ed`](https://github.com/dstroy0/ProtoCore/commit/2e444ed9317d2598f042a90a696882993b071b0c))
 - update the ESP32 build footprint table [skip ci] ([`a07dc8d`](https://github.com/dstroy0/ProtoCore/commit/a07dc8dd49868466c3e702c7ca80c7fe0a44a01d))
 - update the ESP32 build footprint table [skip ci] ([`c1c016b`](https://github.com/dstroy0/ProtoCore/commit/c1c016b0286f71b217325e8fa79fbd5be0c1c239))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ba6c065`](https://github.com/dstroy0/ProtoCore/commit/ba6c0654e85f8ff281a61c8003dc1a169bf144d5))
