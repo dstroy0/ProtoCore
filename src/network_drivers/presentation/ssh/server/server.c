@@ -436,7 +436,8 @@ void protocore_ssh_server_rfwd_listener_close(const uint8_t *work)
 {
     (void)work;
     const int handle = SshServerV.handle;
-    if (handle >= 0 && handle < MAX_LISTENERS)
+    // After a restart of the server, the entry can belong to a listener of the application. That one stays open.
+    if (handle >= 0 && handle < MAX_LISTENERS && listener_pool[handle].proto == PROTO_SSH_RFWD)
     {
         TcpListenerV.idx = (uint8_t)handle;
         TcpListener.stop_dynamic(protocore_tcp_listener_span());

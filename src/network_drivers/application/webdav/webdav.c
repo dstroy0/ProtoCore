@@ -353,6 +353,7 @@ static size_t prop_value_skip(const char *body, size_t body_len, size_t end, emb
 size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap, const char *href, const char *body,
                                      size_t body_len)
 {
+    (void)work;
     if (cap == 0u)
     {
         return 0u;
@@ -375,7 +376,8 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
         if (open == NULL)
         {
-            break;
+            i = body_len; // the rest has no tag
+            continue;
         }
         size_t start = (size_t)(open - body) + 1u;
         const embed_bool closing = (start < body_len && body[start] == '/');
