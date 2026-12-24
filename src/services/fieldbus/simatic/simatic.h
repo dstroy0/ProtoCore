@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -6,25 +6,28 @@
  * @brief Siemens SIMATIC serial point-to-point link (PROTOCORE_ENABLE_SIMATIC) - the 3964R link protocol +
  *        the RK512 computer-link telegrams, zero-heap.
  *
- * The pre-Ethernet Siemens point-to-point link, two layers:
+ * This is the Siemens point-to-point link for a serial line. It has two layers.
  *
- *  - **3964R** - a byte-oriented, half-duplex link protocol (S5/S7 PtP CP modules CP 341 / CP 441 /
- *    CP 524 / CP 525). A block is framed @code STX <data, DLE bytes doubled> DLE ETX [BCC] @endcode
- *    with an interactive per-block handshake: the sender emits STX and waits for the receiver's DLE
- *    (ready) before sending the block, then waits for a final DLE (ok) or NAK (retry). On a simultaneous
- *    STX collision the low-priority station yields. The "R" variant appends a BCC - the longitudinal XOR
- *    (even parity) of every character of the block after STX, i.e. the stuffed data and the terminating
- *    DLE ETX. A payload byte equal to DLE (0x10) is doubled (transparency); a doubled DLE contributes
- *    0x10 ^ 0x10 = 0 to the XOR. So it does not change the BCC.
+ * The 3964R layer is a half-duplex link protocol of the CP 341, CP 441, CP 524 and CP 525 modules.
+ * A block has this form on the wire:
+ * @code
+ *   STX <data, each DLE two times> DLE ETX [BCC]
+ * @endcode
+ * The sender gives STX, and the receiver answers DLE when it is ready. The sender then gives the block. The
+ * receiver answers DLE for a good block and NAK for a bad one. When both stations give STX at one time, the
+ * station of low priority yields.
  *
- *  - **RK512** - fixed-header request/reaction telegrams carried as the 3964R block payload: SEND (write
- *    words to the partner) and FETCH (read words from the partner), addressing a data block / flag / I-O
- *    area by number + word offset + count. Siemens words are big-endian.
+ * The "R" variant adds a BCC at the end. The BCC is the XOR (even parity) of each character after STX, up to
+ * the DLE ETX with it. A DLE (0x10) in the payload goes out two times. The pair gives 0 to the XOR. Thus it does
+ * not change the BCC.
  *
- * Pure, host-tested (native_simatic) against an independent python 3964R+RK512 reference peer; the
- * RS-232 / RS-485 UART is the application's (like the other serial-bus codecs). Control-char handshake,
- * QVZ/ZVZ timeouts, priority arbitration, BCC, and the RK512 header layout follow the Siemens "3964(R)
- * transmission protocol" and "RK 512 computer link" CP-module manuals.
+ * The RK512 layer puts telegrams with a fixed header into the 3964R blocks. SEND writes words to the partner,
+ * and FETCH reads words from it. A telegram names a data block, a flag area or an I/O area with a number, a
+ * word offset and a count. The words are big-endian.
+ *
+ * The suite native_simatic compares this module with an independent Python peer. The application owns the
+ * RS-232 or RS-485 UART. The source is two Siemens manuals of the CP modules: "3964(R) transmission protocol"
+ * and "RK 512 computer link".
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -56,9 +59,9 @@ EMBED_BEGIN_DECLS
 /** @brief Link state (one job in flight; half-duplex). */
 EMBED_ENUM_BYTE(Simatic3964State,
                 SIMATIC3964_STATE_IDLE,          ///< nothing in flight
-                SIMATIC3964_STATE_TX_AWAIT_CONN, ///< sent STX, awaiting the partner's connect DLE (QVZ)
-                SIMATIC3964_STATE_TX_AWAIT_END,  ///< sent the block, awaiting the partner's end DLE / NAK (QVZ)
-                SIMATIC3964_STATE_RX_COLLECT     ///< replied DLE to a partner STX, collecting the block (ZVZ per-char)
+                SIMATIC3964_STATE_TX_AWAIT_CONN, ///< STX is out, and the connect DLE comes next (QVZ)
+                SIMATIC3964_STATE_TX_AWAIT_END,  ///< the block is out, and a DLE or NAK comes next (QVZ)
+                SIMATIC3964_STATE_RX_COLLECT     ///< the block of the partner comes in (ZVZ for each octet)
 );
 
 /** @brief Sink for one outbound byte (the state machine writes to the UART through this). */
@@ -68,21 +71,22 @@ typedef void (*Simatic3964TxFn)(void *user, uint8_t byte);
 typedef void (*Simatic3964RxFn)(void *user, const uint8_t *data, size_t len);
 
 /**
- * @brief 3964R link owner - all link state in one named context (no file-scope mutable). The tx/rx buffers
- *        are fixed BSS; @p user is threaded to the callbacks.
+ * @brief The owner of a 3964R link. All the state of the link is in this one context, with the buffers of both
+ *        directions. Each callback gets @p user.
  */
 typedef struct
 {
     Simatic3964State state;
     embed_bool high_priority; ///< the priority bit; on an STX collision the low-priority side yields to receive
+    embed_bool withdrawn;     ///< txbuf has a block that a collision took back, and it goes after the receive
     embed_bool with_bcc;      ///< the "R" (BCC) variant
     Simatic3964TxFn tx;       ///< outbound-byte sink
     Simatic3964RxFn rx;       ///< received-block delivery
     void *user;               ///< passed to tx / rx
 
-    uint8_t txbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the block body being sent (built once, re-sent on retry)
+    uint8_t txbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the block body that goes out, also for each retry
     size_t txlen;
-    uint8_t rxbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< raw inbound block body (pre un-stuffing)
+    uint8_t rxbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the inbound block body, with each DLE pair
     size_t rxpos;
 
     uint8_t block_retries; ///< block resends this connection (max 6)
@@ -243,8 +247,8 @@ typedef struct
  * @brief Siemens SIMATIC serial point-to-point link (PROTOCORE_ENABLE_SIMATIC) - the 3964R link protocol + the RK512
  * computer-link telegrams, zero-heap.
  *
- * A caller sets the members a call takes, invokes it through ::Simatic with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes, and starts it through ::Simatic with the bytes of its borrow. The
+ * outcome is in the same handle.
  *
  * @code{.c}
  *   Simatic.bcc_3964r_args.data = ...;
@@ -294,26 +298,26 @@ typedef struct
  * @var SimaticNs::init_3964r
  *                             initialize the link. high_priority: one end true, the other false ...
  * @var SimaticNs::send_3964r
- *                             start sending data (one job in flight). Emits STX and arms the ...
+ *                             start to send data (one job in flight). Gives STX and arms the ...
  * @var SimaticNs::rx_byte_3964r
  *                                feed one inbound byte at now_ms; drives the handshake / block ...
  * @var SimaticNs::tick_3964r
  *                             drive timeouts (QVZ/ZVZ) + retries; call periodically with the ...
  * @var SimaticNs::idle_3964r
- *                             true when no job is in flight and no block is being received
+ *                             true when no job is in flight and no block comes in
  * @var SimaticNs::build_send_rk512
  *                                   build a SEND telegram header + the wcount big-endian data words at ...
  * @var SimaticNs::build_fetch_rk512
  *                                    build a FETCH telegram header (no data words - the partner returns ...
  * @var SimaticNs::build_reaction_rk512
- *                                       build a reaction (acknowledge) telegram carrying status (0 = ok)
+ *                                       build a reaction (acknowledge) telegram with its status (0 = ok)
  * @var SimaticNs::parse_header_rk512
  *                                     parse an RK512 header off a telegram. true on a complete, valid ...
  * @var SimaticNs::parse_reaction_rk512
  *                                       parse a reaction telegram: the status word, and (for a FETCH ...
  *
- * @c work is PROTOCORE_SIMATIC_BORROW bytes the CALLER took, at an address it knows. It is not held past the call. Thus
- * nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SIMATIC_BORROW bytes the CALLER took, at an address it knows. No pointer to it stays after the
+ * call. Thus nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
  */
 typedef struct
 {

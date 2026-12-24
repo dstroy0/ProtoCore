@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Siemens SIMATIC serial link (services/fieldbus/simatic/simatic.h).
@@ -1096,4 +1096,240 @@ void test_rk512_telegram_survives_3964r_framing(void)
     TEST_ASSERT_TRUE(SimaticV.ok);
     TEST_ASSERT_EQUAL_HEX16(0x0010, h.addr);
     TEST_ASSERT_EQUAL_HEX16(2, h.count);
+}
+
+// ---------------------------------------------------------------------------
+// The link through short calls
+// ---------------------------------------------------------------------------
+
+static Simatic3964Ctx s_link;
+
+// Starts the link of the case.
+static void link_begin(embed_bool high_priority, embed_bool with_bcc)
+{
+    SimaticV.init_3964r_args = (SimaticInit3964rArgs){
+        .ctx = &s_link, .high_priority = high_priority, .with_bcc = with_bcc, .tx = cap_tx, .rx = cap_rx};
+    Simatic.init_3964r(protocore_simatic_span());
+}
+
+static embed_bool link_send(const uint8_t *data, size_t len)
+{
+    SimaticV.send_3964r_args = (SimaticSend3964rArgs){.ctx = &s_link, .data = data, .len = len};
+    Simatic.send_3964r(protocore_simatic_span());
+    return SimaticV.ok;
+}
+
+// Gives the link @p len octets from the partner.
+static void link_take(const uint8_t *octets, size_t len)
+{
+    for (size_t i = 0u; i < len; i++)
+    {
+        SimaticV.rx_byte_3964r_args = (SimaticRxByte3964rArgs){.ctx = &s_link, .b = octets[i]};
+        Simatic.rx_byte_3964r(protocore_simatic_span());
+    }
+}
+
+static void link_tick(uint32_t now_ms)
+{
+    SimaticV.tick_3964r_args = (SimaticTick3964rArgs){.ctx = &s_link, .now_ms = now_ms};
+    Simatic.tick_3964r(protocore_simatic_span());
+}
+
+static embed_bool link_idle(void)
+{
+    SimaticV.idle_3964r_args.ctx = &s_link;
+    Simatic.idle_3964r(protocore_simatic_span());
+    return SimaticV.ok;
+}
+
+// CP 341 "Initialization Conflict": the device with the lower priority withdraws its send request. It can execute the
+// request once the connection ends. Thus the block goes after the receive, and also after a receive that fails.
+void test_the_station_that_yields_sends_its_block_after_the_receive(void)
+{
+    static const uint8_t OWN[] = {0x41u};
+    static const uint8_t PARTNER[] = {SIMATIC_STX, 0x42u, SIMATIC_DLE, SIMATIC_ETX};
+    static const uint8_t WANT[] = {SIMATIC_STX, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_STX, 0x41u, SIMATIC_DLE, SIMATIC_ETX};
+    static const uint8_t ACK[] = {SIMATIC_DLE};
+    link_begin(EMBED_FALSE, EMBED_FALSE);
+    TEST_ASSERT_TRUE(link_send(OWN, sizeof(OWN)));
+    link_take(PARTNER, sizeof(PARTNER));
+    TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
+    TEST_ASSERT_EQUAL_HEX8(0x42u, g_rx[0]);
+    TEST_ASSERT_FALSE(link_idle());
+    link_take(ACK, sizeof(ACK));
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_tx, sizeof(WANT));
+    link_take(ACK, sizeof(ACK));
+    TEST_ASSERT_TRUE(link_idle());
+
+    // The partner stops in the middle of its block. The own block then starts with its STX.
+    setUp();
+    TEST_ASSERT_TRUE(link_send(OWN, sizeof(OWN)));
+    link_take(PARTNER, 2u);
+    link_tick(PROTOCORE_SIMATIC_ZVZ_MS);
+    TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_NAK, g_tx[2]);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_STX, g_tx[3]);
+    TEST_ASSERT_FALSE(link_idle());
+}
+
+// Each buffer below the size of the block gives no block. The payload has a DLE, and the block has it two times.
+void test_each_short_buffer_gives_no_block(void)
+{
+    static const uint8_t DATA[] = {0x41u, SIMATIC_DLE, 0x42u};
+    uint8_t buf[8];
+    for (int with_bcc = 0; with_bcc < 2; with_bcc++)
+    {
+        const size_t need = with_bcc != 0 ? 7u : 6u;
+        for (size_t cap = 0u; cap <= sizeof(buf); cap++)
+        {
+            SimaticV.build_block_3964r_args = (SimaticBuildBlock3964rArgs){
+                .buf = buf, .cap = cap, .data = DATA, .len = sizeof(DATA), .with_bcc = with_bcc != 0};
+            Simatic.build_block_3964r(protocore_simatic_span());
+            TEST_ASSERT_EQUAL_UINT(cap < need ? 0u : need, SimaticV.n);
+        }
+    }
+    // A block with no payload is DLE ETX alone.
+    SimaticV.build_block_3964r_args = (SimaticBuildBlock3964rArgs){.buf = buf, .cap = sizeof(buf)};
+    Simatic.build_block_3964r(protocore_simatic_span());
+    TEST_ASSERT_EQUAL_UINT(2u, SimaticV.n);
+}
+
+// A doubled DLE that finds the output full is a refusal.
+void test_a_doubled_dle_past_the_output_is_refused(void)
+{
+    static const uint8_t BLOCK[] = {SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_ETX};
+    uint8_t out[1];
+    size_t olen = 0u;
+    for (size_t cap = 0u; cap <= sizeof(out); cap++)
+    {
+        SimaticV.parse_block_3964r_args = (SimaticParseBlock3964rArgs){
+            .buf = BLOCK, .len = sizeof(BLOCK), .out = out, .out_cap = cap, .out_len = &olen};
+        Simatic.parse_block_3964r(protocore_simatic_span());
+        TEST_ASSERT_EQUAL(cap == 1u, SimaticV.ok);
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, olen);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_DLE, out[0]);
+}
+
+// The link has no BCC, and DLE ETX ends the block. A link with no receive function takes the block and drops it.
+void test_a_block_with_no_bcc_ends_at_etx(void)
+{
+    static const uint8_t PARTNER[] = {SIMATIC_STX, 0x42u, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_ETX};
+    link_begin(EMBED_TRUE, EMBED_FALSE);
+    link_take(PARTNER, sizeof(PARTNER));
+    TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
+    TEST_ASSERT_EQUAL_UINT(2u, g_rx_n);
+    TEST_ASSERT_TRUE(link_idle());
+
+    s_link.rx = NULL;
+    link_take(PARTNER, sizeof(PARTNER));
+    TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
+    TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_DLE, g_tx[3]);
+}
+
+// A control octet behind a DLE that is no DLE and no ETX is an error, and so is a block longer than the buffer.
+void test_a_receive_with_an_error_gets_a_nak(void)
+{
+    static const uint8_t WRONG[] = {SIMATIC_STX, 0x42u, SIMATIC_DLE, SIMATIC_NAK};
+    static const uint8_t START[] = {SIMATIC_STX};
+    static const uint8_t TEXT[] = {0x55u};
+    link_begin(EMBED_TRUE, EMBED_TRUE);
+    link_take(WRONG, sizeof(WRONG));
+    TEST_ASSERT_EQUAL_UINT(2u, g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_NAK, g_tx[1]);
+    TEST_ASSERT_TRUE(link_idle());
+
+    link_take(START, sizeof(START));
+    for (size_t i = 0u; i < PROTOCORE_SIMATIC_BLOCK_MAX; i++)
+    {
+        link_take(TEXT, sizeof(TEXT));
+    }
+    TEST_ASSERT_EQUAL_UINT(3u, g_tx_n);
+    link_take(TEXT, sizeof(TEXT));
+    TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8(SIMATIC_NAK, g_tx[3]);
+    TEST_ASSERT_TRUE(link_idle());
+    TEST_ASSERT_EQUAL_INT(0, g_rx_calls);
+}
+
+// An octet that the state does not name has no effect. The case gives a text octet to an idle link, before the
+// connection and before the end of a block.
+void test_an_octet_out_of_place_has_no_effect(void)
+{
+    static const uint8_t TEXT[] = {0x55u};
+    static const uint8_t ACK[] = {SIMATIC_DLE};
+    link_begin(EMBED_TRUE, EMBED_FALSE);
+    link_take(TEXT, sizeof(TEXT));
+    TEST_ASSERT_TRUE(link_idle());
+    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
+    link_take(TEXT, sizeof(TEXT));
+    TEST_ASSERT_EQUAL_UINT(1u, g_tx_n);
+    link_take(ACK, sizeof(ACK));
+    TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
+    link_take(TEXT, sizeof(TEXT));
+    TEST_ASSERT_FALSE(link_idle());
+    link_take(ACK, sizeof(ACK));
+    TEST_ASSERT_TRUE(link_idle());
+}
+
+// A partner that answers each STX with NAK, or that never ends a block, gets a bounded count of attempts.
+void test_a_partner_that_never_agrees_ends_the_job(void)
+{
+    static const uint8_t TEXT[] = {0x55u};
+    static const uint8_t ACK[] = {SIMATIC_DLE};
+    static const uint8_t NAK[] = {SIMATIC_NAK};
+    link_begin(EMBED_TRUE, EMBED_FALSE);
+    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
+    for (int i = 0; i < SIMATIC_MAX_CONN_RETRY; i++)
+    {
+        TEST_ASSERT_FALSE(link_idle());
+        link_take(NAK, sizeof(NAK));
+    }
+    TEST_ASSERT_TRUE(link_idle());
+    TEST_ASSERT_EQUAL_UINT((size_t)SIMATIC_MAX_CONN_RETRY, g_tx_n);
+
+    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
+    uint32_t now_ms = 0u;
+    for (int i = 0; i < SIMATIC_MAX_BLOCK_RETRY; i++)
+    {
+        TEST_ASSERT_FALSE(link_idle());
+        link_take(ACK, sizeof(ACK));
+        now_ms += PROTOCORE_SIMATIC_QVZ_MS;
+        link_tick(now_ms);
+    }
+    TEST_ASSERT_TRUE(link_idle());
+}
+
+// The RK512 entries refuse each absent operand. A SEND of no words is its header, and a reaction has two optional
+// places for its data.
+void test_rk512_absent_operands(void)
+{
+    static const uint8_t REACTION[] = {(uint8_t)RK512_CMD_REACTION, 0x01u, 0x02u};
+    uint8_t buf[8];
+    uint16_t status = 0u;
+    SimaticV.build_send_rk512_args =
+        (SimaticBuildSendRk512Args){.buf = buf, .cap = sizeof(buf), .area = RK512_AREA_DB, .dbnr = 1u};
+    Simatic.build_send_rk512(protocore_simatic_span());
+    TEST_ASSERT_EQUAL_UINT(8u, SimaticV.n);
+    SimaticV.build_send_rk512_args.wcount = 1u;
+    Simatic.build_send_rk512(protocore_simatic_span());
+    TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
+    SimaticV.build_send_rk512_args.buf = NULL;
+    Simatic.build_send_rk512(protocore_simatic_span());
+    TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
+
+    SimaticV.parse_reaction_rk512_args =
+        (SimaticParseReactionRk512Args){.buf = REACTION, .len = sizeof(REACTION), .status = &status};
+    Simatic.parse_reaction_rk512(protocore_simatic_span());
+    TEST_ASSERT_TRUE(SimaticV.ok);
+    TEST_ASSERT_EQUAL_HEX16(0x0102u, status);
+    SimaticV.parse_reaction_rk512_args.status = NULL;
+    Simatic.parse_reaction_rk512(protocore_simatic_span());
+    TEST_ASSERT_FALSE(SimaticV.ok);
+    SimaticV.parse_reaction_rk512_args =
+        (SimaticParseReactionRk512Args){.buf = NULL, .len = sizeof(REACTION), .status = &status};
+    Simatic.parse_reaction_rk512(protocore_simatic_span());
+    TEST_ASSERT_FALSE(SimaticV.ok);
 }
