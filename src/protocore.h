@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1369,15 +1369,24 @@ char *protocore_resp_extra_hdr(uint8_t slot);
 // protocore_file_holds_slot: file_serving.h
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-/** @brief Do the RFC 6455 101 handshake, and give the connection to the WS frame parser. */
-embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
+/**
+ * @brief Do the RFC 6455 101 handshake, and give the connection to the WS frame parser.
+ *
+ * @return 0 when the WebSocket is open. Otherwise the status code of the refusal, which the caller sends. A bad
+ *         Sec-WebSocket-Key gives 400 (RFC 6455 sec 4.2.1). A ws_pool[] with no free entry gives 503.
+ */
+int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
 
 /** @brief Reject an unsupported Sec-WebSocket-Version with a 426 (RFC 6455 4.2.1) and close. */
 void ws_send_version_required(uint8_t slot_id);
 #endif
 
 #if PROTOCORE_ENABLE_SSE
-/** @brief Send the SSE 200 headers, and put the connection in server-sent-events mode. */
+/**
+ * @brief Send the SSE 200 headers, and put the connection in server-sent-events mode.
+ *
+ * @return EMBED_FALSE when no stream is free, or when the connection ended. The function then sends nothing.
+ */
 embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id);
 #endif
 

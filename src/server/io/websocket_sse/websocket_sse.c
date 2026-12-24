@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -133,30 +133,28 @@ void ws_send_version_required(uint8_t slot_id)
  * Does NOT close the TCP connection: the slot moves from HTTP parse ownership to WS frame parse
  * ownership.
  */
-embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
+int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint8_t route_id)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Key");
     const char *client_key = http_parser_text;
     if (!client_key)
     {
-        return EMBED_FALSE;
+        return 400;
     }
 
     char accept[32];
     if (!ws_accept_key(work, client_key, accept))
     {
-        return EMBED_FALSE;
+        return 400;
     }
 
     ConnPoolV.slot = slot_id;
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok)
     {
-        return EMBED_FALSE;
+        return 400;
     }
 
-    char hdr[WS_HDR_BUF_SIZE];
-    int hlen;
 #if PROTOCORE_ENABLE_WS_DEFLATE
     // Negotiate permessage-deflate (RFC 7692) if the client offered it. We force
     // no_context_takeover in both directions so each message decompresses
@@ -167,6 +165,21 @@ embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *re
     embed_bool pmd = ws_ext && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = ws_ext, .cap = MAX_VAL_LEN,
                                           .other = "permessage-deflate", .other_cap = sizeof("permessage-deflate"),
                                           .ci = EMBED_FALSE);
+    WsV.pmd = pmd;
+#endif
+    // The channel is the session layer's. It takes the number, and binds it to this connection. It comes before the
+    // answer, because RFC 6455 sec 4.2.2 lets a server refuse the handshake, and nothing takes a 101 back.
+    WsV.slot = slot_id;
+    WsV.id = route_id;
+    Ws.alloc(protocore_ws_span());
+    if (WsV.found == NULL)
+    {
+        return 503;
+    }
+
+    char hdr[WS_HDR_BUF_SIZE];
+    int hlen;
+#if PROTOCORE_ENABLE_WS_DEFLATE
     size_t sb_hdr = 0;
     sb_hdr = EMBED_CALL(
         verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr,
@@ -203,23 +216,9 @@ embed_bool ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *re
     // Reset HTTP parser but keep the TCP slot -- WS owns it now
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
 
-    // The channel is the session layer's: it takes the number, binds it to this slot and runs the
-    // route's connect. This layer sent the handshake bytes.
     WsV.slot = slot_id;
-    WsV.id = route_id;
-#if PROTOCORE_ENABLE_WS_DEFLATE
-    WsV.pmd = pmd;
-#endif
     Ws.channel_open(protocore_ws_span());
-    if (!WsV.ok)
-    {
-        // No channel available -- abort the connection (transport owns the teardown)
-        ConnPoolV.slot = slot_id;
-        ConnPool.abort_slot(protocore_conn_pool_span());
-        return EMBED_FALSE;
-    }
-
-    return EMBED_TRUE;
+    return 0;
 }
 #endif // PROTOCORE_ENABLE_WEBSOCKET
 
@@ -241,6 +240,16 @@ embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const 
         return EMBED_FALSE;
     }
 
+    // The stream is the session layer's. It takes the number, binds it to this connection, and copies the path that
+    // protocore_sse_broadcast() compares. It comes before the answer, because nothing takes a 200 back.
+    SseV.slot = slot_id;
+    SseV.route.path = req->path;
+    Sse.alloc(protocore_sse_span());
+    if (SseV.conn == NULL)
+    {
+        return EMBED_FALSE;
+    }
+
     static const char SSE_HDR[] = "HTTP/1.1 200 OK\r\n"
                                   "Content-Type: text/event-stream\r\n"
                                   "Cache-Control: no-cache\r\n"
@@ -253,26 +262,11 @@ embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const 
     ConnPoolV.slot = slot_id;
     ConnPool.flush(protocore_conn_pool_span());
 
-    // Copy the path BEFORE resetting the parser: http_reset() zeroes the whole
-    // HttpReq (including req->path). Thus a pointer into it would dangle. The saved
-    // path is what protocore_sse_broadcast() matches against.
-    char path[MAX_PATH_LEN];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = req->path, .cap = sizeof(path));
     HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
 
-    // The stream is the session layer's: it takes the number, binds it to this connection and runs
-    // the route's connect. This layer sent the handshake bytes.
     SseV.slot = slot_id;
-    SseV.route.path = path;
     SseV.id = route_id;
     Sse.stream_open(protocore_sse_span());
-    if (!SseV.ok)
-    {
-        ConnPoolV.slot = slot_id;
-        ConnPool.abort_slot(protocore_conn_pool_span()); // transport owns detach + reset + RST
-        return EMBED_FALSE;
-    }
-
     return EMBED_TRUE;
 }
 #endif // PROTOCORE_ENABLE_SSE

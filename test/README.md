@@ -785,7 +785,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6688 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6689 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1918,7 +1918,7 @@ A full directory of all **6688 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_application (101 tests)</b></summary>
+<summary><b>test_application (102 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
@@ -1991,14 +1991,6 @@ A full directory of all **6688 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sse_upgrade_pool_exhausted</b></summary>
-
-    * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2775,6 +2767,17 @@ A full directory of all **6688 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_ws_upgrade_with_a_full_table_gets_503</b> &mdash; <i>A connection with no channel has no connect to run.</i></summary>
+
+    * **Objective**: A connection with no channel has no connect to run.
+    * **Assertions**:
+      * `Assert not null (WsV.found)`
+      * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert false (WsV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_ws_each_message_goes_to_its_own_route</b></summary>
 
     * **Assertions**:
@@ -2805,12 +2808,23 @@ A full directory of all **6688 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_sse_request_with_a_full_table_gets_503</b> &mdash; <i>A connection with no stream has no connect to run.</i></summary>
+
+    * **Objective**: A connection with no stream has no connect to run.
+    * **Assertions**:
+      * `Assert not null (sse_alloc((uint8_t)(i + 1u), "/full"))`
+      * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert false (SseV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_upgrade_entry_points_on_dead_slot</b></summary>
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `Assert equal (PARSE_METHOD, http_pool[0].parse_state)`
-      * `Assert false (ws_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0))`
+      * `Assert equal int (400, ws_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0))`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `Assert false (protocore_sse_do_upgrade(protocore_http_span(), 0, &http_pool[0], 0))`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
