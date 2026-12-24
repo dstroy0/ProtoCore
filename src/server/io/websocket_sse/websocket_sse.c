@@ -47,7 +47,7 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /**
  * @brief Compute the Sec-WebSocket-Accept value for the HTTP 101 response.
  *
- * RFC 6455 sec 4.2.2: the value is the base64 text of the SHA-1 digest over the client key and a fixed GUID. @p out
+ * RFC 6455 sec 4.2.2: the value is a SHA-1 digest in base64. The digest is over the client key and a fixed GUID. @p out
  * needs 29 bytes, for 28 characters and the NUL.
  */
 static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, char *out)

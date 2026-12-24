@@ -149,8 +149,9 @@ typedef struct
  * file never names it. A caller gets one from ::protocore_sse_span.
  *
  * format writes the event name and the id when the caller gives them. Then it writes one data field for each line of
- * the data. It refuses a name or an id with a line end in it, because the rest of the text is a new field to the
- * client. It uses no connection. write sends the record that format wrote, and the caller flushes the connection.
+ * the data. It refuses a name or an id with a line end in it, because the client
+ * reads the rest as a new field. It uses no connection. write sends the record that format wrote, and the caller
+ * flushes the connection.
  */
 typedef struct
 {

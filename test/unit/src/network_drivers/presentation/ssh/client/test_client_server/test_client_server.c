@@ -286,6 +286,55 @@ static void test_the_tunnel_opens_with_group14(void)
 }
 #endif
 
+#if !PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761
+// Change each "curve25519" in the @p len octets at @p text to a name that no end knows. The length stays.
+static void hide_curve25519(uint8_t *text, size_t len)
+{
+    static const char NAME[] = "curve25519";
+    for (size_t at = 0u; at + sizeof(NAME) - 1u <= len; at++)
+    {
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = NAME, .bytes = sizeof(NAME) - 1u) == 0)
+        {
+            text[at] = (uint8_t)'x';
+        }
+    }
+}
+
+// Copy the capture to connection @p conn of the peer, with no curve25519 name in it.
+static void forward_without_curve25519(int conn)
+{
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(sizeof(s_copy), len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
+    tcp_capture_reset();
+    hide_curve25519(s_copy, len);
+    TEST_ASSERT_EQUAL_size_t(len, host_peer_send(conn, s_copy, len));
+    host_peer_pump();
+}
+
+// RFC 5656 sec 4: with no curve25519 at the other end, both ends select ecdh-sha2-nistp256. The two public values are
+// points of 65 octets in the exchange hash. The case changes the two KEXINIT messages in the clear. It also changes the
+// copy that the sender keeps for the exchange hash, and thus both ends hash the same octets.
+static void test_the_tunnel_opens_with_ecdh_nistp256(void)
+{
+    start(s_pin);
+    server_pass();
+    forward_without_curve25519(host_peer_conn_to(RELAY_PORT)); // the identification string
+    protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
+    SshClient.poll(protocore_ssh_client_span());
+    host_peer_pump();
+    hide_curve25519(ssh_sess[CLIENT_SLOT].i_c, ssh_sess[CLIENT_SLOT].i_c_len);
+    forward_without_curve25519(s_to_server);
+    server_pass();
+    hide_curve25519(ssh_sess[SERVER_SLOT].i_s, ssh_sess[SERVER_SLOT].i_s_len);
+    forward_without_curve25519(host_peer_conn_to(RELAY_PORT));
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
+    TEST_ASSERT_EQUAL_UINT8(SSH_KEX_ECDH_NISTP256, ssh_sess[CLIENT_SLOT].kex_alg);
+    TEST_ASSERT_EQUAL_UINT8(SSH_KEX_ECDH_NISTP256, ssh_sess[SERVER_SLOT].kex_alg);
+}
+#endif
+
 // The client stops before it logs in when the host key is not the pinned key.
 static void test_another_host_key_stops_the_client(void)
 {
@@ -961,6 +1010,52 @@ static void test_the_last_octets_go_before_the_end(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
 
+// At power-up each octet of the client state is zero, and 0 is a valid number of a connection and of an SSH entry. Here
+// another module holds both. The start of the client does not close that connection. It does not take the entry, and it
+// does not wipe the keys in it.
+static void test_the_first_start_takes_nothing_from_another_module(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = protocore_ssh_client_span(), .val = 0,
+               .bytes = PROTOCORE_SSH_CLIENT_BORROW);
+    TcpClientV.dial.ipv4 = HOST_PEER_IP;
+    TcpClientV.dial.port = 9u;
+    TcpClientV.dial.timeout_ms = 1000u;
+    TcpClient.open(protocore_tcp_client_span());
+    TEST_ASSERT_EQUAL_INT(0, TcpClientV.i32);
+    host_peer_pump();
+    SshNetworkV.ssh_slot = CLIENT_SLOT;
+    SshNetworkV.handle = 5;
+    SshNetworkV.stream.kind = SSH_STREAM_ACCEPTED;
+    SshNetwork.claim(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT(0, SshNetworkV.i32);
+
+    const protocore_ssh_client_cfg cfg = {
+        .ipv4 = HOST_PEER_IP, .port = RELAY_PORT, .user = "device", .auth_seed = LOGIN_SEED, .host_pin = s_pin};
+    SshClient.cfg = &cfg;
+    SshClient.begin(protocore_ssh_client_span());
+    const embed_bool started = SshClient.ok;
+    const protocore_ssh_client_state state = client_state();
+    SshClient.end(protocore_ssh_client_span());
+
+    TcpClientV.cid = 0;
+    TcpClientV.io.data = (const uint8_t *)"x";
+    TcpClientV.io.len = 1u;
+    TcpClient.send(protocore_tcp_client_span());
+    const embed_bool still_open = TcpClientV.ok;
+    SshNetworkV.ssh_slot = CLIENT_SLOT;
+    SshNetworkV.handle = 6;
+    SshNetwork.claim(protocore_ssh_network_span());
+    const embed_bool entry_was_free = (embed_bool)(SshNetworkV.i32 == 0);
+
+    SshNetwork.release(protocore_ssh_network_span());
+    TcpClientV.cid = 0;
+    TcpClient.close(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(still_open);
+    TEST_ASSERT_FALSE(entry_was_free);
+    TEST_ASSERT_FALSE(started);
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, state);
+}
+
 // The client does not start with a part of its configuration, and opens no connection.
 static void test_a_configuration_with_a_part_missing_does_not_start(void)
 {
@@ -1337,6 +1432,7 @@ int main(void)
     RUN_TEST(test_the_client_opens_a_tunnel_to_the_server);
 #if !PROTOCORE_ENABLE_PQC_KEX && !PROTOCORE_ENABLE_SSH_SNTRUP761
     RUN_TEST(test_the_tunnel_opens_with_group14);
+    RUN_TEST(test_the_tunnel_opens_with_ecdh_nistp256);
 #endif
     RUN_TEST(test_another_host_key_stops_the_client);
     RUN_TEST(test_a_refused_login_stops_the_client);
@@ -1369,6 +1465,7 @@ int main(void)
     RUN_TEST(test_a_message_that_does_not_go_ends_the_client);
     RUN_TEST(test_a_failed_re_exchange_ends_the_client);
     RUN_TEST(test_the_last_octets_go_before_the_end);
+    RUN_TEST(test_the_first_start_takes_nothing_from_another_module);
     RUN_TEST(test_a_configuration_with_a_part_missing_does_not_start);
     RUN_TEST(test_a_forwarded_open_with_no_free_connection_is_refused);
     RUN_TEST(test_an_empty_exchange_value_ends_the_client);
