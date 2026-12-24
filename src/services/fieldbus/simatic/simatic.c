@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -101,7 +101,7 @@ void protocore_simatic_build_block_3964r(const uint8_t *work)
             return;
         }
         buf[o++] = data[i];
-        if (data[i] == SIMATIC_DLE) // transparency: a payload DLE is doubled
+        if (data[i] == SIMATIC_DLE) // transparency: a DLE of the payload goes out two times
         {
             if (o >= cap)
             {
@@ -148,9 +148,9 @@ static embed_bool put_byte(uint8_t *out, size_t out_cap, size_t *oo, uint8_t b)
 // The operands the private helpers below read, all of them: the widest set any one caller supplies.
 typedef struct
 {
-    const uint8_t *buf;   ///< the block being walked
+    const uint8_t *buf;   ///< the block that the parse walks
     Simatic3964Ctx *link; ///< the caller's link, for the receive-side chain
-    size_t i;             ///< the walk position the DLE ETX was consumed at
+    size_t i;             ///< the position of the walk after the DLE ETX
     size_t len;           ///< the block length
     uint32_t now_ms;      ///< the instant a received byte arrived
     embed_bool with_bcc;  ///< the "R" (BCC) variant
@@ -178,8 +178,8 @@ static_assert(SIMATIC_OFF_CTX % _Alignof(SimaticCtx) == 0,
         const uint8_t *: (const SimaticCtx *)(const void *)((w) + SIMATIC_OFF_CTX),                                    \
         default: (SimaticCtx *)(void *)((w) + SIMATIC_OFF_CTX))
 
-// DLE ETX consumed at the walk position: the trailing BCC must be present and match the XOR over
-// the stuffed data + DLE ETX.
+// The walk is past the DLE ETX. The BCC must be the next octet, and it must match the XOR over the stuffed data and the
+// DLE ETX.
 static embed_bool bcc_ok(uint8_t *work)
 {
     if (!SIMATIC_CTX(work)->with_bcc)
@@ -188,7 +188,7 @@ static embed_bool bcc_ok(uint8_t *work)
     }
     if (SIMATIC_CTX(work)->i >= SIMATIC_CTX(work)->len)
     {
-        return EMBED_FALSE; // missing BCC
+        return EMBED_FALSE; // no BCC
     }
     SimaticV.bcc_3964r_args.data = SIMATIC_CTX(work)->buf;
     SimaticV.bcc_3964r_args.len = SIMATIC_CTX(work)->i;
@@ -227,7 +227,7 @@ void protocore_simatic_parse_block_3964r(uint8_t *work)
         }
         if (i + 1 >= len)
         {
-            SimaticV.ok = EMBED_FALSE; // dangling DLE (truncated)
+            SimaticV.ok = EMBED_FALSE; // the block ends after a DLE
             return;
         }
         uint8_t n = buf[i + 1];
@@ -302,6 +302,19 @@ static void begin_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
     ctx->deadline_ms = now_ms + PROTOCORE_SIMATIC_ZVZ_MS;
 }
 
+// The receive ends. CP 341 "Initialization Conflict": the device with the lower priority withdraws its send request,
+// and it can execute the request once the connection ends. Thus a withdrawn block starts again here, with no call of
+// the user.
+static void end_receive(Simatic3964Ctx *ctx, uint32_t now_ms)
+{
+    ctx->state = SIMATIC3964_STATE_IDLE;
+    if (ctx->withdrawn)
+    {
+        ctx->withdrawn = EMBED_FALSE;
+        send_stx_await_conn(ctx, now_ms);
+    }
+}
+
 void protocore_simatic_init_3964r(const uint8_t *work)
 {
     (void)work;
@@ -369,9 +382,9 @@ static void deliver_or_nak(uint8_t *work)
     if (SimaticV.ok)
     {
         emit(ctx, SIMATIC_DLE); // ack the received block
-        // Return to IDLE BEFORE the delivery callback: a request/response peer replies from inside rx (e.g.
-        // an RK512 FETCH -> a reaction telegram), and Simatic.send_3964r requires an idle link.
-        ctx->state = SIMATIC3964_STATE_IDLE;
+        // The receive ends before the callback. A user answers a request from inside rx, as an RK512 FETCH with its
+        // reaction, and Simatic.send_3964r needs an idle link. It refuses the answer while a withdrawn block goes.
+        end_receive(ctx, SIMATIC_CTX(work)->now_ms);
         if (ctx->rx)
         {
             ctx->rx(ctx->user, out, olen);
@@ -380,7 +393,7 @@ static void deliver_or_nak(uint8_t *work)
     else
     {
         emit(ctx, SIMATIC_NAK); // bad framing / BCC
-        ctx->state = SIMATIC3964_STATE_IDLE;
+        end_receive(ctx, SIMATIC_CTX(work)->now_ms);
     }
 }
 
@@ -392,7 +405,7 @@ static void rx_collect_byte(uint8_t *work)
     if (ctx->rxpos >= sizeof(ctx->rxbuf))
     {
         emit(ctx, SIMATIC_NAK); // overflow -> reject
-        ctx->state = SIMATIC3964_STATE_IDLE;
+        end_receive(ctx, now_ms);
         return;
     }
     ctx->rxbuf[ctx->rxpos++] = b;
@@ -426,7 +439,7 @@ static void rx_collect_byte(uint8_t *work)
         }
         // DLE + illegal control byte -> framing error
         emit(ctx, SIMATIC_NAK);
-        ctx->state = SIMATIC3964_STATE_IDLE;
+        end_receive(ctx, now_ms);
         return;
     }
     if (b == SIMATIC_DLE)
@@ -458,9 +471,10 @@ void protocore_simatic_rx_byte_3964r(uint8_t *work)
         {
             if (!ctx->high_priority)
             {
+                ctx->withdrawn = EMBED_TRUE;
                 begin_receive(ctx, now_ms);
             }
-            // high-priority: ignore, keep awaiting our connect DLE (the partner yields)
+            // A station of high priority ignores it, and continues to expect its connect DLE. The partner yields.
         }
         else if (b == SIMATIC_NAK)
         {
@@ -492,6 +506,7 @@ void protocore_simatic_rx_byte_3964r(uint8_t *work)
         }
         break;
     case SIMATIC3964_STATE_RX_COLLECT:
+    default:
         SIMATIC_CTX(work)->link = ctx;
         SIMATIC_CTX(work)->b = b;
         SIMATIC_CTX(work)->now_ms = now_ms;
@@ -537,10 +552,9 @@ void protocore_simatic_tick_3964r(const uint8_t *work)
         }
         break;
     case SIMATIC3964_STATE_RX_COLLECT:
-        emit(ctx, SIMATIC_NAK); // ZVZ inter-char timeout -> abort receive
-        ctx->state = SIMATIC3964_STATE_IDLE;
-        break;
     default:
+        emit(ctx, SIMATIC_NAK); // ZVZ inter-char timeout -> abort receive
+        end_receive(ctx, now_ms);
         break;
     }
 }
