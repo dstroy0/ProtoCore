@@ -177,6 +177,12 @@ static inline void dispatch_event(const TcpEvt *evt)
     const ProtoHandler *h = ProtocolsV.handler;
     if (!h)
     {
+        // The end of a connection with no handler still gives its entry back.
+        if (evt->type == EVT_DISCONNECT || evt->type == EVT_ERROR)
+        {
+            conn_release(evt->slot_id);
+            conn_end(evt->slot_id);
+        }
         return;
     }
 
@@ -227,39 +233,35 @@ static inline void dispatch_event(const TcpEvt *evt)
     }
 }
 
-// The stop of the server drops the event queues. Thus no EVT_DISCONNECT or EVT_ERROR releases these connections.
-void protocore_session_stop(const uint8_t *work)
+static_assert(MAX_CONNS <= 32, "a mask of 32 bits has one bit for each connection");
+
+// How connection @p slot of this worker ended: EVT_DISCONNECT, EVT_ERROR, or 0.
+static uint8_t end_of(uint8_t slot)
 {
-    (void)work;
-    for (uint8_t slot = 0; slot < MAX_CONNS; slot++)
-    {
-        conn_release(slot);
-    }
+    ConnPoolV.slot = slot;
+    ConnPoolV.life.worker_id = SessionV.worker_id;
+    ConnPool.ended(protocore_conn_pool_span());
+    return ConnPoolV.u8;
 }
 
-void protocore_session_tick(const uint8_t *work)
+// The connections of this worker that ended, as a mask of their entries.
+static uint32_t ended_conns(void)
 {
-    (void)work;
-    /*
-     * Check timeouts BEFORE the drain of events. Thus a connection that a timeout freed is already
-     * in the CONN_FREE state when the same tick dequeues an EVT_DISCONNECT or EVT_ERROR for it. The
-     * http_reset() call for that event then does nothing. Each worker sweeps only the connections
-     * that it owns.
-     */
-    ConnPoolV.life.worker_id = SessionV.worker_id;
-    ConnPoolV.life.conn_timeout_ms = SessionV.conn_timeout_ms;
-    ConnPool.check_timeouts(protocore_conn_pool_span());
-
-#if PROTOCORE_ENABLE_UDP
-    // One set of datagram rings serves the whole server and not one per worker. Thus worker 0
-    // drains them: the receive side runs each bound port's handler, the send side moves queued
-    // frames to the wire.
-    if (SessionV.worker_id == 0)
+    uint32_t mask = 0u;
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
     {
-        UdpListener.poll(protocore_udp_listener_span());
+        if (end_of(slot) != 0u)
+        {
+            mask |= 1u << slot;
+        }
     }
-#endif
+    return mask;
+}
 
+// Drain each queue of this worker.
+static void queues_drain(void)
+{
+    TcpEvt evt;
 #if PROTOCORE_WORKER_COUNT > 1
     // Drain only the queue of this worker, because it is the sole consumer of its connections.
     TcpListenerV.q.worker_id = SessionV.worker_id;
@@ -268,7 +270,6 @@ void protocore_session_tick(const uint8_t *work)
     {
         return;
     }
-    TcpEvt evt;
     while (protocore_platform_queue_recv(TcpListenerV.queue, &evt, 0) == PROTOCORE_PLATFORM_OK)
     {
         dispatch_event(&evt);
@@ -284,13 +285,59 @@ void protocore_session_tick(const uint8_t *work)
             continue;
         }
 
-        TcpEvt evt;
         while (protocore_platform_queue_recv(TcpListenerV.queue, &evt, 0) == PROTOCORE_PLATFORM_OK)
         {
             dispatch_event(&evt);
         }
     }
 #endif
+}
+
+// The stop of the server drops the event queues. Thus no EVT_DISCONNECT or EVT_ERROR releases these connections.
+void protocore_session_stop(const uint8_t *work)
+{
+    (void)work;
+    for (uint8_t slot = 0; slot < MAX_CONNS; slot++)
+    {
+        conn_release(slot);
+    }
+}
+
+void protocore_session_tick(const uint8_t *work)
+{
+    (void)work;
+    /*
+     * Check timeouts BEFORE the drain of events. Thus the protocol of a connection that timed out hears of the end in
+     * this tick. Each worker sweeps only the connections that it owns.
+     */
+    ConnPoolV.life.worker_id = SessionV.worker_id;
+    ConnPoolV.life.conn_timeout_ms = SessionV.conn_timeout_ms;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+
+#if PROTOCORE_ENABLE_UDP
+    // One set of datagram rings serves the whole server and not one per worker. Thus worker 0
+    // drains them: the receive side runs each bound port's handler, the send side moves queued
+    // frames to the wire.
+    if (SessionV.worker_id == 0)
+    {
+        UdpListener.poll(protocore_udp_listener_span());
+    }
+#endif
+
+    // The step reads the ends before the drain. A task posts each event of a connection before its end. Thus no event
+    // of an ended connection waits after the drain. A stop of the server from a handler takes the ends away. Thus the
+    // loop reads each one again.
+    const uint32_t ended = ended_conns();
+    queues_drain();
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        const uint8_t end = (ended & (1u << slot)) != 0u ? end_of(slot) : 0u;
+        if (end != 0u)
+        {
+            const TcpEvt evt = {end, slot, 0u};
+            dispatch_event(&evt);
+        }
+    }
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

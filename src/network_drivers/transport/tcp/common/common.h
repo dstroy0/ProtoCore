@@ -76,12 +76,14 @@ typedef struct TcpConn
     protocore_if_kind iface; ///< Interface this connection arrived on; set at accept time.
     uint8_t tls;             ///< Non-zero when this connection is TLS (set at accept time).
     /**
-     * The last event of the connection, EVT_DISCONNECT or EVT_ERROR, is in the queue of the worker. The worker frees
-     * the entry when it consumes that event. Thus a close does not free it, and no new connection takes the entry
-     * while an event of the old one waits. The task that posts the event sets it, before the detach of the block.
-     * The worker clears it when it consumes the event.
+     * How the connection ended: EVT_DISCONNECT or EVT_ERROR, and 0 while it did not end. Only the pool writes it. An
+     * ended connection keeps its entry until the worker told its protocol (ConnPool.end). Thus no new connection takes
+     * the entry while an event of the old one waits.
+     *
+     * No queue holds the end. Thus a full queue or a stopped listener cannot lose it. The release store of the task
+     * that ends the connection makes each of its earlier events visible to the worker.
      */
-    embed_bool end_queued;
+    embed_atomic_u32 end;
     // The response sink and the HTTP/2 and HTTP/3 per-connection fields are HTTP semantics, and are with HTTP. They use
     // the same connection index as key, as http_req_count already does.
 } TcpConn;

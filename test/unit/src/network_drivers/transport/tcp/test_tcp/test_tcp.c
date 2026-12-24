@@ -426,8 +426,9 @@ void test_a_port_idle_limit_outlasts_the_pool_limit(void)
 
     advance_to(4u * CONN_TIMEOUT_MS + 1u);
     Tcp.conn->check_timeouts(g_conn);
-    // The sweep posted EVT_ERROR, the last event of the connection. The entry goes free when the worker consumes it.
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    // The sweep ended the connection. The entry goes free when the worker takes the end.
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     ConnPoolV.slot = 0;
     Tcp.conn->end(g_conn);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
@@ -454,7 +455,8 @@ void test_check_timeouts_reaps_a_stale_slot(void)
 
     ConnPoolV.life.worker_id = 0;
     Tcp.conn->check_timeouts(g_conn);
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     ConnPoolV.slot = 0;
     Tcp.conn->end(g_conn);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,

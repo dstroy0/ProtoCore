@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The file transport/phase_machine.c: the order of the RFC 4253 messages. It is the only location that decides what a
@@ -26,16 +26,9 @@ void tearDown(void)
 {
 }
 
-// An exchange runs from the open of the connection (ssh_transport_init), and stops when NEWKEYS crosses. That flag
-// lives in the session, and not in this machine. ssh_phase_admits_rekey reads both. Thus these two do what the
-// transport does on each side of the phase advance.
-static void begin_exchange(void)
-{
-    ssh_sess[0].kex_active = EMBED_TRUE;
-}
+// An exchange runs from the open of the connection, and stops when NEWKEYS crosses.
 static void newkeys_crossed(void)
 {
-    ssh_sess[0].kex_active = EMBED_FALSE;
     PhaseMachineV.newkeys_done_args.i = 0;
     PhaseMachine.newkeys_done(phase_machine_work);
 }
@@ -289,7 +282,6 @@ void test_sec9_re_exchange_runs_the_same_sequence(void)
 void test_sec9_re_exchange_from_open_returns_to_open(void)
 {
     run_to_open();
-    begin_exchange();
     PhaseMachineV.rekey_begin_args.i = 0;
     PhaseMachine.rekey_begin(phase_machine_work);
     PhaseMachineV.kexinit_done_args.i = 0;
@@ -324,7 +316,6 @@ void test_sec9_re_exchange_mid_authentication_returns_to_authentication(void)
     PhaseMachine.is(phase_machine_work);
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 
-    begin_exchange();
     PhaseMachineV.rekey_begin_args.i = 0;
     PhaseMachine.rekey_begin(phase_machine_work);
     PhaseMachineV.kexinit_done_args.i = 0;
@@ -356,7 +347,6 @@ void test_sec9_re_exchange_from_service_returns_to_service(void)
     PhaseMachine.is(phase_machine_work);
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 
-    begin_exchange();
     PhaseMachineV.rekey_begin_args.i = 0;
     PhaseMachine.rekey_begin(phase_machine_work);
     PhaseMachineV.kexinit_done_args.i = 0;
@@ -409,10 +399,73 @@ void test_sec7_1_a_kexinit_that_was_a_reply_is_not_answered(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
     PhaseMachine.ident_done(phase_machine_work);
-    ssh_sess[0].kexinit_sent = EMBED_TRUE; // ours is already out. Thus the peer's is the reply
+    PhaseMachineV.kexinit_out_args.i = 0; // ours is already out. Thus the peer's is the reply
+    PhaseMachine.kexinit_out(phase_machine_work);
     PhaseMachineV.kexinit_needs_reply_args.i = 0;
     PhaseMachine.kexinit_needs_reply(phase_machine_work);
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
+}
+
+static embed_bool window_is_open(uint8_t i)
+{
+    PhaseMachineV.window_open_args.i = i;
+    PhaseMachine.window_open(phase_machine_work);
+    return PhaseMachineV.ok;
+}
+
+static embed_bool rekey_is_waiting(uint8_t i)
+{
+    PhaseMachineV.rekey_waits_args.i = i;
+    PhaseMachine.rekey_waits(phase_machine_work);
+    return PhaseMachineV.ok;
+}
+
+// RFC 4253 sec 7.1: the limits on what a party sends run from its KEXINIT to its NEWKEYS. The KEXINIT of the peer does
+// not open that window, and a reset closes it.
+void test_sec7_1_the_window_runs_from_our_kexinit_to_our_newkeys(void)
+{
+    run_to_open();
+    PhaseMachineV.kexinit_done_args.i = 0;
+    PhaseMachine.kexinit_done(phase_machine_work);
+    TEST_ASSERT_FALSE(window_is_open(0));
+    PhaseMachineV.kexinit_out_args.i = 0;
+    PhaseMachine.kexinit_out(phase_machine_work);
+    TEST_ASSERT_TRUE(window_is_open(0));
+    PhaseMachineV.newkeys_out_args.i = 0;
+    PhaseMachine.newkeys_out(phase_machine_work);
+    TEST_ASSERT_FALSE(window_is_open(0));
+    PhaseMachine.kexinit_out(phase_machine_work);
+    PhaseMachineV.reset_args.i = 0;
+    PhaseMachine.reset(phase_machine_work);
+    TEST_ASSERT_FALSE(window_is_open(0));
+}
+
+// RFC 4253 sec 9: a re-exchange that is due waits until it runs. The NEWKEYS of that exchange ends the wait.
+void test_sec9_a_due_re_exchange_waits_until_its_newkeys(void)
+{
+    run_to_open();
+    TEST_ASSERT_FALSE(rekey_is_waiting(0));
+    PhaseMachineV.rekey_wait_args.i = 0;
+    PhaseMachine.rekey_wait(phase_machine_work);
+    TEST_ASSERT_TRUE(rekey_is_waiting(0));
+    PhaseMachineV.rekey_begin_args.i = 0;
+    PhaseMachine.rekey_begin(phase_machine_work);
+    TEST_ASSERT_TRUE(rekey_is_waiting(0));
+    newkeys_crossed();
+    TEST_ASSERT_FALSE(rekey_is_waiting(0));
+}
+
+// An entry that is not in the pool has no window and no re-exchange, and a write to it changes nothing.
+void test_the_window_of_an_entry_outside_the_pool_stays_closed(void)
+{
+    PhaseMachineV.kexinit_out_args.i = MAX_SSH_CONNS;
+    PhaseMachine.kexinit_out(phase_machine_work);
+    PhaseMachineV.rekey_wait_args.i = MAX_SSH_CONNS;
+    PhaseMachine.rekey_wait(phase_machine_work);
+    TEST_ASSERT_FALSE(window_is_open(MAX_SSH_CONNS));
+    TEST_ASSERT_FALSE(rekey_is_waiting(MAX_SSH_CONNS));
+    TEST_ASSERT_FALSE(window_is_open(0));
+    TEST_ASSERT_FALSE(rekey_is_waiting(0));
 }
 
 // ---------------------------------------------------------------------------

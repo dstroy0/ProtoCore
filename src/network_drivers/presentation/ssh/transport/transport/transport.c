@@ -571,7 +571,6 @@ void ssh_transport_init(uint8_t i)
     s->ecdh_pk = base + SSH_OFF_ECDH_PK;
     PhaseMachineV.reset_args.i = i;
     PhaseMachine.reset(protocore_ssh_transport_span());
-    s->kex_active = EMBED_TRUE; // the first exchange runs from the time that the connection opens
     s->last_data_ms = Clock.ms - PROTOCORE_SSH_REKEY_QUIET_MS; // no data came yet
 
     // Both key epochs, one stride apart; epoch_in / epoch_out select which one a site reads.
@@ -940,7 +939,6 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    ssh_sess[i].kex_active = EMBED_TRUE; // an exchange is running from here to NEWKEYS
     const embed_bool as_client = ssh_pkt[i].is_client;
 
     // Retain a copy as I_C for the exchange hash.
@@ -2137,7 +2135,8 @@ void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
     // (RFC 4253 sec 7.3). The send also closes the sec 7.1 window that this end opened with its KEXINIT.
     ssh_sess[i].out.epoch = 1u - ssh_sess[i].out.epoch;
     ssh_sess[i].out.enc = EMBED_TRUE;
-    ssh_sess[i].kexinit_sent = EMBED_FALSE;
+    PhaseMachineV.newkeys_out_args.i = i;
+    PhaseMachine.newkeys_out(work);
     if (ssh_sess[i].strict_kex)
     {
         ssh_pkt[i].seq_no_send = 0u; // the strict key exchange counts from zero after each NEWKEYS
@@ -2171,7 +2170,6 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     // NEWKEYS first. Thus the KEX is complete.
     ssh_sess[i].in.epoch = 1u - ssh_sess[i].in.epoch;
     ssh_sess[i].in.enc = EMBED_TRUE;
-    ssh_sess[i].kex_active = EMBED_FALSE;
     if (ssh_sess[i].strict_kex)
     {
         ssh_pkt[i].seq_no_recv = 0u;
@@ -2206,7 +2204,6 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     PhaseMachine.newkeys_done(work);
     // The volume budget and the time budget start from this completed KEX. Without the strict key exchange, a sequence
     // number never goes back (RFC 4253 sec 6.4). Thus the volume is the distance from the numbers of this time.
-    ssh_sess[i].rekey_waits = EMBED_FALSE;
     ssh_sess[i].last_kex_ms = Clock.ms;
     ssh_sess[i].last_kex_seq_send = ssh_pkt[i].seq_no_send;
     ssh_sess[i].last_kex_seq_recv = ssh_pkt[i].seq_no_recv;
@@ -2267,7 +2264,6 @@ void protocore_ssh_transport_begin_rekey(const uint8_t *work)
         SshTransportV.i32 = -1;
         return;
     }
-    ssh_sess[i].kex_active = EMBED_TRUE; // an exchange is running from here to NEWKEYS
     PhaseMachineV.rekey_begin_args.i = i;
     PhaseMachine.rekey_begin(work);
     SshTransportV.i32 = 0;
@@ -2413,7 +2409,9 @@ static embed_bool kex_window_admits(uint8_t msg)
 // its own KEXINIT yet.
 static embed_bool ssh_may_send(uint8_t i, uint8_t msg)
 {
-    return !ssh_sess[i].kexinit_sent || kex_window_admits(msg);
+    PhaseMachineV.window_open_args.i = i;
+    PhaseMachine.window_open(protocore_ssh_transport_span());
+    return !PhaseMachineV.ok || kex_window_admits(msg);
 }
 
 int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *dir)
@@ -2559,10 +2557,10 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
     {
         return -1;
     }
-    // Framing our KEXINIT is what opens the sec 7.1 window; ssh_newkeys_sent() closes it.
     if (msg_no == SSH_MSG_KEXINIT)
     {
-        ssh_sess[i].kexinit_sent = EMBED_TRUE;
+        PhaseMachineV.kexinit_out_args.i = i;
+        PhaseMachine.kexinit_out(protocore_ssh_transport_span());
     }
     SshPacketState *s = &ssh_pkt[i];
     SshKeyMat *km = &ssh_keys[i][dir->epoch];
@@ -4139,7 +4137,8 @@ void ssh_transport_key_re_exchange(uint8_t i)
     }
     // The peer can send channel messages until it reads the KEXINIT of this end (RFC 4253 sec 7.1). Thus a due re-key
     // starts after a pause in the data, when few of them are on the way.
-    s->rekey_waits = EMBED_TRUE;
+    PhaseMachineV.rekey_wait_args.i = i;
+    PhaseMachine.rekey_wait(protocore_ssh_transport_span());
     if (Clock.ms - s->last_data_ms < PROTOCORE_SSH_REKEY_QUIET_MS || s->held_len != 0u)
     {
         return;

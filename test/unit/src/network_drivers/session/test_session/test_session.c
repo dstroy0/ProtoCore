@@ -12,9 +12,9 @@
 #include "server/core/proto_handler/proto_handler.h"
 #include <unity.h>
 
-// Move the virtual clock and take the pass stamp. service_once() reads the source once per pass,
-// before anything reads the time, and every module measures against that stamp; a case that drives
-// a module directly is standing in for the pass. Thus it takes the stamp the pass would have.
+// Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
+// pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
+// it takes the stamp too.
 static void set_now_ms(uint32_t ms)
 {
     set_millis(ms);
@@ -315,17 +315,9 @@ void test_protocore_get_out_of_range_returns_null()
     TEST_ASSERT_NULL(ProtocolsV.handler);
 }
 
-// The very first lookup also bootstraps the built-in handlers, and that bootstrap runs back through
-// THIS namespace - protocore_builtins.c sets Protocols.proto once per entry. A lookup that read
-// Protocols.proto after it would answer for whichever protocol registered last. Thus the first
-// request a server ever dispatched went to the wrong handler and produced nothing. Only the first
-// lookup was affected: every one after it skips the bootstrap.
-// The first lookup of a server's life also bootstraps the built-in handlers, and that bootstrap
-// runs back through THIS namespace: protocore_builtins.c registers each built-in by setting
-// Protocols.proto and calling add. A lookup that read Protocols.proto afterwards answered for
-// whichever protocol registered last instead of the one asked for - so the first request a server
-// ever dispatched went to the wrong handler and produced nothing, and every request after it was
-// fine. Asking for a protocol no built-in owns makes that visible whatever the build compiles in.
+// The first lookup of a server also registers the built-in handlers, and that step uses the same namespace. The file
+// protocore_builtins.c writes the protocol of each one there. Thus the lookup must take its operand before that step.
+// If not, it answers for the protocol that registered last. The case uses a protocol that no built-in handler has.
 void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
 {
     static const ProtoHandler mine = {NULL, NULL, NULL, NULL};
@@ -335,8 +327,8 @@ void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
     ProtocolsV.h = &mine;
     Protocols.add(protocore_session_span());
 
-    // PROTO_HTTP's entry is the sentinel the bootstrap keys on. Thus clearing it puts the registry
-    // back where it is before that first lookup.
+    // The first lookup tests the entry of PROTO_HTTP. Thus an empty entry there puts the registry in the state before
+    // that lookup.
     ProtocolsV.proto = PROTO_HTTP;
     ProtocolsV.h = NULL;
     Protocols.add(protocore_session_span());
@@ -346,7 +338,7 @@ void test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for()
     TEST_ASSERT_EQUAL_PTR(&mine, ProtocolsV.handler);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)asked, (uint32_t)ProtocolsV.proto);
 
-    // and the bootstrap still happened: PROTO_HTTP is registered again.
+    // The step ran, and PROTO_HTTP has its handler again.
     ProtocolsV.proto = PROTO_HTTP;
     Protocols.get(protocore_session_span());
     TEST_ASSERT_NOT_NULL(ProtocolsV.handler);
@@ -366,6 +358,101 @@ void test_dispatch_drops_unregistered_protocol_event()
     Session.tick(protocore_session_span());
 
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+}
+
+// What the handler of the cases below got: its data events, its closes, and its data events before the last close.
+static unsigned s_data;
+static unsigned s_closes;
+static unsigned s_data_before_close;
+
+static void count_data(uint8_t slot)
+{
+    TEST_ASSERT_EQUAL_UINT8(0u, slot);
+    s_data++;
+}
+
+static void count_close(uint8_t slot)
+{
+    TEST_ASSERT_EQUAL_UINT8(0u, slot);
+    s_closes++;
+    s_data_before_close = s_data;
+}
+
+static const ProtoHandler COUNTED = {.on_data = count_data, .on_close = count_close};
+
+// Entry 0 goes to the counted handler.
+static void count_entry_0(void)
+{
+    ProtocolsV.proto = PROTO_TELNET;
+    ProtocolsV.h = &COUNTED;
+    Protocols.add(protocore_session_span());
+    conn_pool[0].proto = PROTO_TELNET;
+    s_data = 0u;
+    s_closes = 0u;
+    s_data_before_close = 0u;
+}
+
+static void tick(void)
+{
+    SessionV.worker_id = 0;
+    Session.tick(protocore_session_span());
+}
+
+static ConnState state_of_entry_0(void)
+{
+    // Explicit cast narrows the word, which holds one ConnState value
+    return (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state);
+}
+
+// The queue is full when the stack reports the error. The protocol gets each event of the queue, then one close, and
+// the entry goes free.
+void test_an_end_behind_a_full_queue_comes_after_each_event()
+{
+    const TcpEvt data = {EVT_DATA, 0u, 0u};
+    unsigned posted = 0u;
+    count_entry_0();
+    while (protocore_tcp_listener_post(0u, &data))
+    {
+        posted++;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT(EVT_QUEUE_DEPTH, posted);
+    }
+    lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    TEST_ASSERT_EQUAL(CONN_ACTIVE, state_of_entry_0());
+    tick();
+    TEST_ASSERT_EQUAL_UINT(posted, s_data);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, s_closes, "the protocol never heard of the end");
+    TEST_ASSERT_EQUAL_UINT(posted, s_data_before_close);
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
+    tick();
+    TEST_ASSERT_EQUAL_UINT(1u, s_closes);
+}
+
+// A listener can stop while its connection stays open, as the listener of an SSH forward does. The connection then ends
+// before the stop or after it, and its protocol gets one close.
+void test_an_end_after_the_stop_of_the_listener_gets_to_the_protocol()
+{
+    count_entry_0();
+    lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    TcpListenerV.idx = 0;
+    TcpListener.stop(protocore_tcp_listener_span());
+    tick();
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, s_closes, "the stop lost the end");
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
+
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
+    lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    tick();
+    TEST_ASSERT_EQUAL_UINT(2u, s_closes);
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
+}
+
+// No handler takes the events of the connection. Its entry still goes free at the end.
+void test_an_end_with_no_handler_frees_the_entry()
+{
+    conn_pool[0].proto = PROTO_NONE;
+    lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
+    tick();
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of_entry_0());
 }
 
 void test_dispatch_skips_null_callback_fields()
@@ -537,9 +624,8 @@ void test_a_request_already_under_way_keeps_its_arm()
     SessionV.worker_id = 0;
     Session.tick(protocore_session_span());
 
-    // A live connection, the way one carrying a second segment is. server_tick sweeps BEFORE it
-    // drains, and a slot it reaps takes an EVT_ERROR whose conn_release clears the arm - so a slot
-    // left idle past CONN_TIMEOUT_MS would have this case measuring the sweep instead.
+    // The connection is live, and a second segment comes. The tick sweeps before it drains. An idle connection ends
+    // there, and its release takes the arm away. Thus the entry has a new activity time.
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].last_activity_ms = 9999;
     set_now_ms(9999);

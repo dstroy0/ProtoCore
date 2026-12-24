@@ -305,6 +305,9 @@ void test_completed_slow_request_not_reaped()
 {
 
     on_http("/res", HTTP_GET, handle_ok);
+    // The setup gives each connection an activity time of 0. At a later time, the idle sweep ends the connection before
+    // its request gets to the handler.
+    set_millis(1);
     http_req_start_ms[0] = 1;
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(handler_called);

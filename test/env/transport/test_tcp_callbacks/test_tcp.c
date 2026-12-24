@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The transport over the stack of idemIP. The peer at the far end of the host link opens each connection with a real
@@ -69,8 +69,9 @@ void test_peer_fin_through_the_wired_callback_closes_the_slot()
 
     (void)protocore_net_host_close_peer(peer);
 
-    // The FIN posted EVT_DISCONNECT, the last event of the connection. The entry closes when the worker consumes it.
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    // The FIN ended the connection. The entry closes when the worker takes the end.
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     ConnPoolV.slot = 0;
     ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_NOT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,

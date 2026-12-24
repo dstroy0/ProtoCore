@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "locus_carcerum/locus_carcerum.h" // protocore_worker_count / _self / _set_self
@@ -25,6 +25,24 @@ void test_worker_count_is_two(void)
     TEST_ASSERT_EQUAL_INT(2, protocore_worker_count());
 }
 
+// How connection @p slot of worker @p worker_id ended, or 0.
+static uint8_t end_of(uint8_t slot, uint8_t worker_id)
+{
+    ConnPoolV.slot = slot;
+    ConnPoolV.life.worker_id = worker_id;
+    ConnPool.ended(protocore_conn_pool_span());
+    return ConnPoolV.u8;
+}
+
+// The sweep of a worker ends its own stale connections. The entry goes free when the session of that worker takes the
+// end, and the other worker does not see it.
+static void take_the_end(uint8_t slot)
+{
+    TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(slot, slot));
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(slot, (uint8_t)(1u - slot)));
+    ConnPool.end(protocore_conn_pool_span());
+}
+
 void test_check_timeouts_reaps_only_owned_slots(void)
 {
     set_millis(100000);
@@ -40,16 +58,19 @@ void test_check_timeouts_reaps_only_owned_slots(void)
     conn_pool[1].last_activity_ms = 0;
 
     ConnPoolV.life.worker_id = 0;
-    Clock.ms = CONN_TIMEOUT_MS + 1u; // the slots were stamped at 0. Thus this makes them stale
+    Clock.ms = CONN_TIMEOUT_MS + 1u; // the last activity of each entry is at 0. Thus this makes them stale
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(1u, 1u));
+    take_the_end(0u);
     TEST_ASSERT_EQUAL_INT(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[0].state));
     TEST_ASSERT_EQUAL_INT(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                              .word = &conn_pool[1].state));
 
     ConnPoolV.life.worker_id = 1;
-    Clock.ms = CONN_TIMEOUT_MS + 1u; // the slots were stamped at 0. Thus this makes them stale
+    Clock.ms = CONN_TIMEOUT_MS + 1u; // the last activity of each entry is at 0. Thus this makes them stale
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    take_the_end(1u);
     TEST_ASSERT_EQUAL_INT(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[1].state));
 }

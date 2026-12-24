@@ -165,7 +165,9 @@ static void close_conn(uint8_t conn_slot)
 // 4253 sec 7.1). Thus the server reads its packets, or the exchange does not end.
 static embed_bool takes_packet(uint8_t j)
 {
-    if (ssh_sess[j].kexinit_sent)
+    PhaseMachineV.window_open_args.i = j;
+    PhaseMachine.window_open(protocore_ssh_server_span());
+    if (PhaseMachineV.ok)
     {
         return EMBED_TRUE;
     }

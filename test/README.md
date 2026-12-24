@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **454 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **455 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -477,6 +477,7 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_ssh_random_fault` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_random_fault` | The SSH transport with a random source that fails. |
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
+| `native_ssh_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/server/test_server` | The SSH server that listens, with the port forward: the handlers, and the listeners of a binding (RFC 4254 sec 7.1). |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
 | `native_ssh_transport_refusals` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_transport_refusals` | The input that the SSH transport refuses. |
 | `native_ssh_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_zlib`, `unit/src/network_drivers/presentation/ssh/transport/test_inflate` | SSH server-to-client streaming compressor (zlib@openssh.com / zlib): a context-takeover DEFLATE stream (persistent sliding window across packets, sync-flush per packet, zlib wrapper). |
@@ -495,10 +496,10 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 | `native_tcp_evt` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp_evt` | tcp_evt.h. |
 | `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
-| `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 | `native_tcp_secure` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_secure` | The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
@@ -786,7 +787,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6772 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6780 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -42349,11 +42350,11 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_timeout_sweep_counts_timeout</b> &mdash; <i>The sweep posted EVT_ERROR, the last event of the connection.</i></summary>
+    <summary><b>test_timeout_sweep_counts_timeout</b> &mdash; <i>The sweep ended the connection.</i></summary>
 
-    * **Objective**: The sweep posted EVT_ERROR, the last event of the connection.
+    * **Objective**: The sweep ended the connection.
     * **Assertions**:
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.closes_timeout);`
       * `Assert equal (PROTOCORE_CONN_R_TIMEOUT, g_reason)`
@@ -45484,7 +45485,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_phase_machine (22 tests)</b></summary>
+<summary><b>test_phase_machine (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec4_2_a_reset_slot_awaits_the_identification_string</b></summary>
@@ -45632,6 +45633,36 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
 
     * **Assertions**:
       * `Assert false (PhaseMachineV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_the_window_runs_from_our_kexinit_to_our_newkeys</b></summary>
+
+    * **Assertions**:
+      * `Assert false (window_is_open(0))`
+      * `Assert true (window_is_open(0))`
+      * `Assert false (window_is_open(0))`
+      * `Assert false (window_is_open(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec9_a_due_re_exchange_waits_until_its_newkeys</b></summary>
+
+    * **Assertions**:
+      * `Assert false (rekey_is_waiting(0))`
+      * `Assert true (rekey_is_waiting(0))`
+      * `Assert true (rekey_is_waiting(0))`
+      * `Assert false (rekey_is_waiting(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_window_of_an_entry_outside_the_pool_stays_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert false (window_is_open(MAX_SSH_CONNS))`
+      * `Assert false (rekey_is_waiting(MAX_SSH_CONNS))`
+      * `Assert false (window_is_open(0))`
+      * `Assert false (rekey_is_waiting(0))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56050,7 +56081,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_session (29 tests)</b></summary>
+<summary><b>test_session (32 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_empty_queue_does_not_crash</b></summary>
@@ -56182,9 +56213,9 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for</b> &mdash; <i>PROTO_HTTP's entry is the sentinel the bootstrap keys on.</i></summary>
+    <summary><b>test_the_bootstrapping_lookup_still_answers_for_the_protocol_asked_for</b> &mdash; <i>The first lookup tests the entry of PROTO_HTTP.</i></summary>
 
-    * **Objective**: PROTO_HTTP's entry is the sentinel the bootstrap keys on.
+    * **Objective**: The first lookup tests the entry of PROTO_HTTP.
     * **Assertions**:
       * `Assert equal ptr (&mine, ProtocolsV.handler)`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)asked, (uint32_t)ProtocolsV.proto);`
@@ -56196,6 +56227,36 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_end_behind_a_full_queue_comes_after_each_event</b></summary>
+
+    * **Assertions**:
+      * `Assert less or equal uint (EVT_QUEUE_DEPTH, posted)`
+      * `Assert equal (CONN_ACTIVE, state_of_entry_0())`
+      * `Assert equal uint (posted, s_data)`
+      * `Assert equal uint message (1u, s_closes, "the protocol never heard of the end")`
+      * `Assert equal uint (posted, s_data_before_close)`
+      * `Assert equal (CONN_FREE, state_of_entry_0())`
+      * `Assert equal uint (1u, s_closes)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_end_after_the_stop_of_the_listener_gets_to_the_protocol</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint message (1u, s_closes, "the stop lost the end")`
+      * `Assert equal (CONN_FREE, state_of_entry_0())`
+      * `Assert equal uint (2u, s_closes)`
+      * `Assert equal (CONN_FREE, state_of_entry_0())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_end_with_no_handler_frees_the_entry</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (CONN_FREE, state_of_entry_0())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56258,9 +56319,9 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_request_already_under_way_keeps_its_arm</b> &mdash; <i>A live connection, the way one carrying a second segment is.</i></summary>
+    <summary><b>test_a_request_already_under_way_keeps_its_arm</b> &mdash; <i>The connection is live, and a second segment comes.</i></summary>
 
-    * **Objective**: A live connection, the way one carrying a second segment is.
+    * **Objective**: The connection is live, and a second segment comes.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(4242, http_req_start_ms[0]);`
   </details>
@@ -64394,14 +64455,14 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_port_idle_limit_outlasts_the_pool_limit</b> &mdash; <i>The sweep posted EVT_ERROR, the last event of the connection.</i></summary>
+    <summary><b>test_a_port_idle_limit_outlasts_the_pool_limit</b> &mdash; <i>The sweep ended the connection.</i></summary>
 
-    * **Objective**: The sweep posted EVT_ERROR, the last event of the connection.
+    * **Objective**: The sweep ended the connection.
     * **Assertions**:
       * `Assert true (TcpListenerV.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(4u * CONN_TIMEOUT_MS, conn_pool[0].idle_ms);`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
@@ -64416,7 +64477,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
     <summary><b>test_check_timeouts_reaps_a_stale_slot</b></summary>
 
     * **Assertions**:
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
@@ -64567,12 +64628,12 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_peer_fin_through_the_wired_callback_closes_the_slot</b> &mdash; <i>The FIN posted EVT_DISCONNECT, the last event of the connection.</i></summary>
+    <summary><b>test_peer_fin_through_the_wired_callback_closes_the_slot</b> &mdash; <i>The FIN ended the connection.</i></summary>
 
-    * **Objective**: The FIN posted EVT_DISCONNECT, the last event of the connection.
+    * **Objective**: The FIN ended the connection.
     * **Assertions**:
       * `Assert equal (CONN_ACTIVE, (ConnState)`
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert not equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -64847,7 +64908,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_conn (65 tests)</b></summary>
+<summary><b>test_tcp_conn (67 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_recv_does_not_reopen_the_window_on_copy</b></summary>
@@ -65033,24 +65094,19 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
     <summary><b>test_remote_fin_reports_a_normal_close</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (1, drain_events(evts, 4))`
-      * `Assert equal (EVT_DISCONNECT, evts[0].type)`
-      * `TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_connect_while_the_last_event_waits_takes_another_entry</b></summary>
+    <summary><b>test_a_connect_while_an_end_waits_takes_another_entry</b></summary>
 
     * **Assertions**:
       * `Assert not equal int (-1, second)`
-      * `Assert true (conn_pool[0].end_queued)`
       * `Assert not null (conn_pool[1].pcb)`
-      * `Assert equal int (2, drain_events(evts, 4))`
-      * `Assert equal (EVT_DISCONNECT, evts[0].type)`
-      * `TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);`
-      * `Assert equal (EVT_CONNECT, evts[1].type)`
-      * `TEST_ASSERT_EQUAL_UINT8(1, evts[1].slot_id);`
+      * `Assert equal int (1, drain_events(evts, 4))`
+      * `Assert equal (EVT_CONNECT, evts[0].type)`
+      * `TEST_ASSERT_EQUAL_UINT8(1, evts[0].slot_id);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, end_of(1));`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -65058,8 +65114,6 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
     <summary><b>test_stack_error_reports_an_abort</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (1, drain_events(evts, 4))`
-      * `Assert equal (EVT_ERROR, evts[0].type)`
       * `Assert null (conn_pool[0].pcb)`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
@@ -65108,8 +65162,6 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `Assert null (conn_pool[0].pcb)`
       * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
-      * `Assert equal int (1, drain_events(evts, 4))`
-      * `Assert equal (EVT_ERROR, evts[0].type)`
       * `Assert equal (CONN_FREE, (ConnState)`
   </details>
 
@@ -65284,21 +65336,41 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_end_that_the_queue_refuses_frees_the_entry</b></summary>
+    <summary><b>test_a_full_queue_does_not_lose_an_end</b></summary>
 
     * **Assertions**:
-      * `Assert not null (conn_pool[0].pcb)`
-      * `Assert not equal int (-1, host_peer_connect(80u))`
-      * `Assert not null (conn_pool[0].pcb)`
+      * `Assert null (conn_pool[0].pcb)`
+      * `Assert null (conn_pool[0].pcb)`
+      * `Assert null (conn_pool[0].pcb)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_callback_that_resets_its_block_reports_the_abort</b> &mdash; <i>The FIN of the peer, with a queue that refuses the event</i></summary>
+    <summary><b>test_an_end_is_for_the_worker_of_the_connection</b></summary>
 
-    * **Objective**: The FIN of the peer, with a queue that refuses the event
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(EVT_DISCONNECT, end_of(0));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, ConnPoolV.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, end_of(MAX_CONNS));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_hang_up_ends_the_connection_one_time</b></summary>
+
+    * **Assertions**:
+      * `Assert null (conn_pool[0].pcb)`
+      * `Assert null (conn_pool[0].pcb)`
+      * `Assert equal int (0, drain_events(evt, 4))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_callback_that_resets_its_block_reports_the_abort</b> &mdash; <i>The FIN of the peer.</i></summary>
+
+    * **Objective**: The FIN of the peer.
     * **Assertions**:
       * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
-      * `TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT,`
+      * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK))`
+      * `Assert equal int (0, mock_abort_call_count())`
+      * `Assert equal int (1, mock_abort_call_count())`
       * `Assert not equal int (-1, host_peer_connect(80u))`
       * `Assert true (host_peer_segments(detached, 0u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(NULL, detached, NULL, PROTOCORE_NET_OK))`
@@ -65325,14 +65397,14 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_entry_that_waits_for_its_last_event_has_no_block</b></summary>
+    <summary><b>test_an_ended_entry_can_have_no_block</b></summary>
 
     * **Assertions**:
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(0));`
       * `Assert null (conn_pool[0].pcb)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, ConnPoolV.u32);`
       * `Assert false (ConnPoolV.ok)`
-      * `Assert equal int (1, drain_events((TcpEvt[4]){0}, 4))`
+      * `TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(0));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66071,7 +66143,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_end_that_the_queue_refuses_releases_the_session</b></summary>
+    <summary><b>test_the_worker_releases_the_session_of_an_ended_connection</b></summary>
 
   </details>
 
@@ -70777,13 +70849,13 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure</b> &mdash; <i>The FIN posted EVT_DISCONNECT.</i></summary>
+    <summary><b>test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure</b> &mdash; <i>The FIN ended the connection.</i></summary>
 
-    * **Objective**: The FIN posted EVT_DISCONNECT.
+    * **Objective**: The FIN ended the connection.
     * **Assertions**:
       * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK))`
       * `Assert equal int (before, mock_abort_call_count())`
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert equal ptr (pcb, conn_pool[0].pcb)`
       * `Assert equal int (before + 1, mock_abort_call_count())`
       * `Assert equal (CONN_FREE, (ConnState)`
@@ -70847,12 +70919,12 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_err_cb_null_active_and_closing</b> &mdash; <i>The stack freed the block, and EVT_ERROR waits for the worker.</i></summary>
+    <summary><b>test_err_cb_null_active_and_closing</b> &mdash; <i>The stack freed the block.</i></summary>
 
-    * **Objective**: The stack freed the block, and EVT_ERROR waits for the worker.
+    * **Objective**: The stack freed the block.
     * **Assertions**:
       * `Assert null (conn_pool[0].pcb)`
-      * `Assert true (conn_pool[0].end_queued)`
+      * `TEST_ASSERT_NOT_EQUAL(0u,`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[1].pcb)`
@@ -76728,6 +76800,7 @@ A full directory of all **6772 test cases**, in **392** test suite directories. 
     <summary><b>test_check_timeouts_reaps_only_owned_slots</b></summary>
 
     * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, end_of(1u, 1u));`
       * `Assert equal int (CONN_FREE, (ConnState)`
       * `Assert equal int (CONN_ACTIVE, (ConnState)`
       * `Assert equal int (CONN_FREE, (ConnState)`

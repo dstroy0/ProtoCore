@@ -3,15 +3,15 @@
 
 /**
  * @file http_fields.h
- * @brief The header section of an HTTP/2 or HTTP/3 request, as an ::HttpReq.
+ * @brief An HTTP/2 or HTTP/3 request, as an ::HttpReq: its header section and its body.
  *
  * The two protocols have the same rules for a request: RFC 9113 sec 8.2 and 8.3, and RFC 9114 sec 4.2 and 4.3. The
  * engine of each one decodes the fields and gives them to this module in their order. This module examines each field,
  * and it puts the request into the ::HttpReq that the route dispatcher reads.
  *
- * A malformed request and a request past a bound are two results. For a malformed one, @ref HttpFieldsNs::end gives
- * EMBED_FALSE. For one past a bound, HttpReq::parse_state has the refusal of the HTTP/1.1 parser: PARSE_ERROR,
- * PARSE_ENTITY_TOO_LARGE or PARSE_URI_TOO_LONG.
+ * This module alone moves HttpReq::parse_state of such a request. The state goes from PARSE_METHOD to PARSE_BODY, and
+ * then to PARSE_COMPLETE. A refusal ends it before that: PARSE_ERROR, PARSE_ENTITY_TOO_LARGE or PARSE_URI_TOO_LONG, as
+ * in the HTTP/1.1 parser. For a malformed header section, @ref HttpFieldsNs::end also gives EMBED_FALSE.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -43,8 +43,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     void (*take)(const uint8_t *, HttpReq *, uint8_t *, const char *, size_t, const char *, size_t);
-    embed_bool (*end)(const uint8_t *, uint8_t *);
-    void (*body)(const uint8_t *, HttpReq *, const uint8_t *, size_t);
+    embed_bool (*end)(const uint8_t *, HttpReq *, uint8_t *, embed_bool);
+    void (*body)(const uint8_t *, HttpReq *, const uint8_t *, size_t, embed_bool);
 } HttpFieldsNs;
 
 /**
@@ -65,20 +65,26 @@ void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen
  * @brief Give the verdict on the header section, and set @p seen to zero for the next one.
  *
  * @param work A borrow. The call does not read it.
+ * @param req The request. A refusal that a field gave stays.
  * @param seen What the section has.
- * @return EMBED_FALSE for a malformed section, and the caller must not dispatch the request.
+ * @param last The request has no body, and it is complete. If not, it waits for its body in PARSE_BODY.
+ * @return EMBED_FALSE for a malformed section. The state is then PARSE_ERROR.
  */
-embed_bool protocore_http_fields_end(const uint8_t *work, uint8_t *seen);
+embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t *seen, embed_bool last);
 
 /**
- * @brief Append bytes to the body of the request. A body past BODY_BUF_SIZE sets PARSE_ENTITY_TOO_LARGE.
+ * @brief Append bytes to the body of a request in PARSE_BODY. The call drops the bytes of a request in another state.
+ *
+ * A body past BODY_BUF_SIZE sets PARSE_ENTITY_TOO_LARGE. A body with another length than the Content-Length sets
+ * PARSE_ERROR at its end.
  *
  * @param work A borrow. The call does not read it.
  * @param req The request.
  * @param data The bytes. It can be NULL when @p len is zero.
  * @param len How many bytes.
+ * @param last The body ends with these bytes.
  */
-void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, size_t len);
+void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, size_t len, embed_bool last);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HttpFieldsNs HttpFields PROTOCORE_UNUSED = {

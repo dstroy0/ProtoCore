@@ -277,6 +277,14 @@ static uint32_t tunnel_room(uint8_t i, const SshChannel *c)
 }
 #endif
 
+// True while a due re-key waits for a pause in the inbound data (RFC 4253 sec 9). No channel gets new window then.
+static embed_bool rekey_waits(uint8_t i)
+{
+    PhaseMachineV.rekey_waits_args.i = i;
+    PhaseMachine.rekey_waits(protocore_ssh_connection_span());
+    return PhaseMachineV.ok;
+}
+
 // The bytes to add to the receive window of the channel @p c now, or 0. The refill of a tunnel waits until its target
 // read enough for half a window.
 static uint32_t window_refill(const uint8_t *work, uint8_t i, SshChannel *c)
@@ -1548,8 +1556,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
     *out_len = 0;
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     const uint32_t add = window_refill(work, i, c);
-    if (add != 0u && !ssh_sess[i].rekey_waits &&
-        protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (add != 0u && !rekey_waits(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -1613,8 +1620,7 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
 
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     const uint32_t add = window_refill(work, i, c);
-    if (add != 0u && !ssh_sess[i].rekey_waits &&
-        protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (add != 0u && !rekey_waits(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -2808,13 +2814,21 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work)
 // The header of a message that waits: its length, in two bytes.
 #define SSH_HELD_HEAD 2u
 
+// True from the KEXINIT of this end to its NEWKEYS, when no answer of a channel can go out (RFC 4253 sec 7.1).
+static embed_bool kex_window_open(uint8_t i)
+{
+    PhaseMachineV.window_open_args.i = i;
+    PhaseMachine.window_open(protocore_ssh_connection_span());
+    return PhaseMachineV.ok;
+}
+
 // True when a message of connection @p i must wait. This end cannot answer between its KEXINIT and its NEWKEYS (RFC
 // 4253 sec 7.1). A message behind one that waits also waits, and the order of the messages does not change.
 // WINDOW_ADJUST draws no answer, and it only adds. Thus it never waits.
 static embed_bool must_hold(uint8_t i, uint8_t msg_type)
 {
     return (embed_bool)(ssh_sess[i].authed && msg_type != SSH_MSG_CHANNEL_WINDOW_ADJUST &&
-                        (ssh_sess[i].kexinit_sent || ssh_sess[i].held_len != 0u));
+                        (kex_window_open(i) || ssh_sess[i].held_len != 0u));
 }
 
 // Keep a message of connection @p i for the end of the exchange. False when the room is full.
@@ -2936,7 +2950,7 @@ void protocore_ssh_connection_resume(const uint8_t *work)
         // Explicit cast narrows the rest, which is below held_len
         s->held_len = (uint16_t)left;
     }
-    if (!s->rekey_waits)
+    if (!rekey_waits(i))
     {
         windows_refill(work, i);
     }

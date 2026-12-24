@@ -799,6 +799,86 @@ static void test_a_login_timeout_gives_the_ssh_entry_back(void)
     }
 }
 
+// Each SSH entry has a client. The server closes the next connection at once, and the clients that it has stay.
+static void test_a_client_with_no_free_entry_is_closed(void)
+{
+    int taken[MAX_SSH_CONNS];
+    for (unsigned client = 0u; client < MAX_SSH_CONNS; client++)
+    {
+        taken[client] = host_peer_connect(SERVER_PORT);
+        TEST_ASSERT_NOT_EQUAL_INT(-1, taken[client]);
+        server_pass();
+    }
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, free_ssh_entry());
+    s_to_server = host_peer_connect(SERVER_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
+    server_pass();
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(s_to_server), "the server kept a client that it cannot serve");
+    for (unsigned client = 0u; client < MAX_SSH_CONNS; client++)
+    {
+        TEST_ASSERT_FALSE(host_peer_fin_seen(taken[client]));
+        host_peer_close(taken[client]);
+    }
+    server_pass();
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8(0u, free_ssh_entry());
+}
+
+// RFC 4253 sec 4.2: the protocol version of the identification string must be 2.0. The server closes a connection with
+// another one.
+static void test_an_old_protocol_version_of_the_client_ends_the_connection(void)
+{
+    static const char OLD[] = "SSH-1.5-old\r\n";
+    s_to_server = host_peer_connect(SERVER_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8(1u, free_ssh_entry());
+    TEST_ASSERT_EQUAL_size_t(sizeof(OLD) - 1u, host_peer_send(s_to_server, OLD, sizeof(OLD) - 1u));
+    host_peer_pump();
+    server_pass();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(s_to_server));
+    TEST_ASSERT_EQUAL_UINT8(0u, free_ssh_entry());
+}
+
+// The client closes in the same moment as the login timeout. The server closes first, and the event of the client comes
+// after that. The connection then has no SSH entry, and the event must not touch the entry of another client.
+static void test_a_close_after_the_login_timeout_touches_no_other_entry(void)
+{
+    s_to_server = host_peer_connect(SERVER_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
+    server_pass();
+    set_millis(1000u + SSH_AUTH_TIMEOUT_MS + 1u);
+    Clock.millis(Clock.internal);
+    host_peer_close(s_to_server); // EVT_DISCONNECT waits from here
+    ProtocolsV.proto = PROTO_SSH;
+    Protocols.get(protocore_session_span());
+    const ProtoHandler *const ssh = ProtocolsV.handler;
+    ssh->on_poll(0u);
+    TEST_ASSERT_EQUAL_UINT8(0u, free_ssh_entry());
+
+    const int next = host_peer_connect(SERVER_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, next);
+    ssh->on_poll(0u); // the first connection waits for its last event, and has no entry
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1u, free_ssh_entry(), "the next client has no entry");
+    TEST_ASSERT_FALSE(host_peer_fin_seen(next));
+    s_to_server = next;
+}
+
+// The application can end a connection with no SSH call (Signal.kill). The SSH server hears of the end, and its entry
+// is free for the next client.
+static void test_a_hang_up_gives_the_ssh_entry_back(void)
+{
+    s_to_server = host_peer_connect(SERVER_PORT);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8(1u, free_ssh_entry());
+    ConnPoolV.slot = 0u;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0u, free_ssh_entry(), "the entry of the client is not free");
+}
+
 // A message that waited for the end of a key exchange can be invalid. The server then closes the connection, and its
 // SSH entry and its keys go.
 static void test_an_invalid_held_message_gives_the_ssh_entry_back(void)
@@ -1533,6 +1613,10 @@ int main(void)
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
     RUN_TEST(test_a_message_in_a_key_exchange_waits_for_its_end);
     RUN_TEST(test_a_login_timeout_gives_the_ssh_entry_back);
+    RUN_TEST(test_a_client_with_no_free_entry_is_closed);
+    RUN_TEST(test_an_old_protocol_version_of_the_client_ends_the_connection);
+    RUN_TEST(test_a_close_after_the_login_timeout_touches_no_other_entry);
+    RUN_TEST(test_a_hang_up_gives_the_ssh_entry_back);
     RUN_TEST(test_an_invalid_held_message_gives_the_ssh_entry_back);
     RUN_TEST(test_the_client_serves_no_request_of_a_server_role);
     RUN_TEST(test_a_control_message_draws_no_answer);

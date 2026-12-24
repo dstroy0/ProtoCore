@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -99,6 +99,36 @@ typedef struct
     uint8_t i;
 } PhaseMachineRekeyBeginArgs;
 
+/** @brief What kexinit_out takes: i. */
+typedef struct
+{
+    uint8_t i;
+} PhaseMachineKexinitOutArgs;
+
+/** @brief What newkeys_out takes: i. */
+typedef struct
+{
+    uint8_t i;
+} PhaseMachineNewkeysOutArgs;
+
+/** @brief What window_open takes: i. */
+typedef struct
+{
+    uint8_t i;
+} PhaseMachineWindowOpenArgs;
+
+/** @brief What rekey_wait takes: i. */
+typedef struct
+{
+    uint8_t i;
+} PhaseMachineRekeyWaitArgs;
+
+/** @brief What rekey_waits takes: i. */
+typedef struct
+{
+    uint8_t i;
+} PhaseMachineRekeyWaitsArgs;
+
 /** @brief What admits_ident takes: i. */
 typedef struct
 {
@@ -191,6 +221,16 @@ typedef struct
  *                                        what auth_done takes: i
  * @var PhaseMachineVars::rekey_begin_args
  *                                          what rekey_begin takes: i
+ * @var PhaseMachineVars::kexinit_out_args
+ *                                      what kexinit_out takes: i
+ * @var PhaseMachineVars::newkeys_out_args
+ *                                      what newkeys_out takes: i
+ * @var PhaseMachineVars::window_open_args
+ *                                      what window_open takes: i
+ * @var PhaseMachineVars::rekey_wait_args
+ *                                     what rekey_wait takes: i
+ * @var PhaseMachineVars::rekey_waits_args
+ *                                      what rekey_waits takes: i
  * @var PhaseMachineVars::admits_ident_args
  *                                           what admits_ident takes: i
  * @var PhaseMachineVars::admits_kexinit_args
@@ -235,6 +275,17 @@ typedef struct
  *                                 authentication completed (RFC 4252 sec 5.1 SUCCESS): the channel ...
  * @var PhaseMachineNs::rekey_begin
  *                                   A key re-exchange begins on an established connection (sec 9)
+ * @var PhaseMachineNs::kexinit_out
+ *                                   this end framed its KEXINIT (sec 7.1): the window opens
+ * @var PhaseMachineNs::newkeys_out
+ *                                   this end framed its NEWKEYS (sec 7.3): the window closes
+ * @var PhaseMachineNs::window_open
+ *                                   true from the KEXINIT of this end to its NEWKEYS. Only the messages of sec 7.1 go
+ *                                   out in that time, and each answer of a higher layer waits.
+ * @var PhaseMachineNs::rekey_wait
+ *                                  a re-exchange is due (sec 9), and waits for a pause in the inbound data
+ * @var PhaseMachineNs::rekey_waits
+ *                                   true from rekey_wait to the end of that exchange
  * @var PhaseMachineNs::admits_ident
  *                                    RFC 4253 sec 4.2: identification bytes are only read before the ...
  * @var PhaseMachineNs::admits_kexinit
@@ -272,6 +323,11 @@ typedef struct
     PhaseMachineServiceDoneArgs service_done_args;
     PhaseMachineAuthDoneArgs auth_done_args;
     PhaseMachineRekeyBeginArgs rekey_begin_args;
+    PhaseMachineKexinitOutArgs kexinit_out_args;
+    PhaseMachineNewkeysOutArgs newkeys_out_args;
+    PhaseMachineWindowOpenArgs window_open_args;
+    PhaseMachineRekeyWaitArgs rekey_wait_args;
+    PhaseMachineRekeyWaitsArgs rekey_waits_args;
     PhaseMachineAdmitsIdentArgs admits_ident_args;
     PhaseMachineAdmitsKexinitArgs admits_kexinit_args;
     PhaseMachineKexinitNeedsReplyArgs kexinit_needs_reply_args;
@@ -302,6 +358,11 @@ typedef struct
     void (*const service_done)(const uint8_t *work);
     void (*const auth_done)(const uint8_t *work);
     void (*const rekey_begin)(const uint8_t *work);
+    void (*const kexinit_out)(const uint8_t *work);
+    void (*const newkeys_out)(const uint8_t *work);
+    void (*const window_open)(const uint8_t *work);
+    void (*const rekey_wait)(const uint8_t *work);
+    void (*const rekey_waits)(const uint8_t *work);
     void (*const admits_ident)(const uint8_t *work);
     void (*const admits_kexinit)(const uint8_t *work);
     void (*const kexinit_needs_reply)(const uint8_t *work);
@@ -326,6 +387,11 @@ void protocore_phase_machine_newkeys_done(const uint8_t *work);
 void protocore_phase_machine_service_done(const uint8_t *work);
 void protocore_phase_machine_auth_done(const uint8_t *work);
 void protocore_phase_machine_rekey_begin(const uint8_t *work);
+void protocore_phase_machine_kexinit_out(const uint8_t *work);
+void protocore_phase_machine_newkeys_out(const uint8_t *work);
+void protocore_phase_machine_window_open(const uint8_t *work);
+void protocore_phase_machine_rekey_wait(const uint8_t *work);
+void protocore_phase_machine_rekey_waits(const uint8_t *work);
 void protocore_phase_machine_admits_ident(const uint8_t *work);
 void protocore_phase_machine_admits_kexinit(const uint8_t *work);
 void protocore_phase_machine_kexinit_needs_reply(const uint8_t *work);
@@ -352,6 +418,11 @@ static const PhaseMachineNs PhaseMachine __attribute__((unused)) = {
     .service_done = protocore_phase_machine_service_done,
     .auth_done = protocore_phase_machine_auth_done,
     .rekey_begin = protocore_phase_machine_rekey_begin,
+    .kexinit_out = protocore_phase_machine_kexinit_out,
+    .newkeys_out = protocore_phase_machine_newkeys_out,
+    .window_open = protocore_phase_machine_window_open,
+    .rekey_wait = protocore_phase_machine_rekey_wait,
+    .rekey_waits = protocore_phase_machine_rekey_waits,
     .admits_ident = protocore_phase_machine_admits_ident,
     .admits_kexinit = protocore_phase_machine_admits_kexinit,
     .kexinit_needs_reply = protocore_phase_machine_kexinit_needs_reply,

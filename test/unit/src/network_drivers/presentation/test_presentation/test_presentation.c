@@ -17,9 +17,9 @@
 #include "server/clock/clock.h"
 #include <unity.h>
 
-// Move the virtual clock and take the pass stamp. service_once() reads the source once per pass,
-// before anything reads the time, and every module measures against that stamp; a case that drives
-// a module directly is standing in for the pass. Thus it takes the stamp the pass would have.
+// Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
+// pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
+// it takes the stamp too.
 static void set_now_ms(uint32_t ms)
 {
     set_millis(ms);
@@ -805,6 +805,8 @@ void race_aba_slot_reuse_fresh_timestamp()
     set_now_ms(T_DEAD);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
+    ConnPoolV.slot = 0; // the session ends the connection after the sweep
+    ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 

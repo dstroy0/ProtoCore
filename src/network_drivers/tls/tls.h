@@ -227,14 +227,18 @@ typedef struct
  * @var TlsConnectionVars::i32
  *                              bytes written, or a negative failure that carries the alert
  * @var TlsConnectionVars::u8
- *                              the alert a lookup reports
+ *                              the alert that a lookup reports, or that a fail takes
  * @var TlsConnNs::init
  *                              bind a connection to its role and configuration. It takes the borrow
  *                              when the connection holds none, and keeps it until the release. Thus a
  *                              second init of a connection uses the bytes that it already holds
  * @var TlsConnNs::release
  *                              give the borrow of the connection back to the secure pool, wiped, and
- *                              clear each pointer into it. The next init takes a borrow again
+ *                              clear each pointer into it. The handshake is at its start again, and the
+ *                              next init takes a borrow again
+ * @var TlsConnNs::fail
+ *                              end the connection with the alert in @c u8. The caller found a record that
+ *                              it cannot give to process
  * @var TlsConnNs::start
  *                              client only: write the ClientHello; bytes written, or 0
  * @var TlsConnNs::process
@@ -273,6 +277,7 @@ typedef struct
 {
     void (*const init)(const uint8_t *work);
     void (*const release)(const uint8_t *work);
+    void (*const fail)(const uint8_t *work);
     void (*const start)(uint8_t *work);
     void (*const process)(const uint8_t *work);
     void (*const established)(const uint8_t *work);
@@ -285,6 +290,7 @@ typedef struct
 // in TlsConnectionV, or a region of the borrow at a fixed offset.
 void protocore_tls_connection_init(const uint8_t *work);
 void protocore_tls_connection_release(const uint8_t *work);
+void protocore_tls_connection_fail(const uint8_t *work);
 void protocore_tls_connection_start(uint8_t *work);
 void protocore_tls_connection_process(const uint8_t *work);
 void protocore_tls_connection_established(const uint8_t *work);
@@ -299,6 +305,7 @@ void protocore_tls_connection_open_app(const uint8_t *work);
 static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .init = protocore_tls_connection_init,
     .release = protocore_tls_connection_release,
+    .fail = protocore_tls_connection_fail,
     .start = protocore_tls_connection_start,
     .process = protocore_tls_connection_process,
     .established = protocore_tls_connection_established,
