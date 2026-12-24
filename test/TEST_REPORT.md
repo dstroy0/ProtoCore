@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-23 21:05:58
-**Command:** `harness.py run` over 441 native envs
-**Result:** ✅ 8164 passed, 0 failed - 3706s
+**Generated:** 2026-12-24 00:28:05
+**Command:** `harness.py run` over 443 native envs
+**Result:** ✅ 8201 passed, 0 failed - 4309s
 
 ---
 
@@ -159,6 +159,7 @@
 | test_h2_server             | native_h2server                 |    25 |   ✅   |        - |
 | test_h3_conn               | native_h3_conn                  |    23 |   ✅   |        - |
 | test_h3_e2e                | native_h3_e2e                   |     1 |   ✅   |        - |
+| test_https_e2e             | native_https_e2e                |     7 |   ✅   |        - |
 | test_h3_server             | native_h3_server                |     3 |   ✅   |        - |
 | test_h3_frame              | native_h3_frame_rfc             |    12 |   ✅   |        - |
 | test_haas_mdc              | native_haas_mdc                 |    21 |   ✅   |        - |
@@ -364,21 +365,21 @@
 | test_server                | native_ssh                      |    16 |   ✅   |        - |
 | test_network               | native_ssh                      |    20 |   ✅   |        - |
 | test_auth                  | native_ssh                      |    57 |   ✅   |        - |
-| test_connection            | native_ssh                      |   101 |   ✅   |        - |
+| test_connection            | native_ssh                      |   104 |   ✅   |        - |
 | test_keys                  | native_ssh_keys                 |    26 |   ✅   |        - |
 | test_recv                  | native_ssh_recv                 |    17 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat               |    11 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat_hw            |    11 |   ✅   |        - |
 | test_ssh_chachapoly        | native_chachapoly_kat           |     8 |   ✅   |        - |
 | test_client                | native_ssh_client               |     9 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server        |    40 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_mlkem  |    39 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_sntrup |    39 |   ✅   |        - |
-| test_client_server         | native_ssh_client_server_zlib   |    41 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server        |    41 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_mlkem  |    40 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_sntrup |    40 |   ✅   |        - |
+| test_client_server         | native_ssh_client_server_zlib   |    42 |   ✅   |        - |
 | test_transport_refusals    | native_ssh_transport_refusals   |    34 |   ✅   |        - |
 | test_random_fault          | native_ssh_random_fault         |     4 |   ✅   |        - |
 | test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
-| test_connection            | native_ssh_conn                 |   101 |   ✅   |        - |
+| test_connection            | native_ssh_conn                 |   104 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa                |    14 |   ✅   |        - |
 | test_ssh_rsa               | native_ssh_rsa                  |    12 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa_hw             |    14 |   ✅   |        - |
@@ -389,9 +390,9 @@
 | test_rsa_kat               | native_rsa_kat_hw               |    12 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14           |    10 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14_hw        |    10 |   ✅   |        - |
-| test_connection            | native_ssh_flow                 |   101 |   ✅   |        - |
-| test_connection            | native_ssh_flow_sw              |   101 |   ✅   |        - |
-| test_connection            | native_ssh_forward              |   101 |   ✅   |        - |
+| test_connection            | native_ssh_flow                 |   104 |   ✅   |        - |
+| test_connection            | native_ssh_flow_sw              |   104 |   ✅   |        - |
+| test_connection            | native_ssh_forward              |   104 |   ✅   |        - |
 | test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
 | test_auth                  | native_ssh_kbdint               |    70 |   ✅   |        - |
 | test_kex_hybrid            | native_ssh_pqc                  |    20 |   ✅   |        - |
@@ -429,7 +430,7 @@
 | test_tls13_msg_extensions  | native_tls13_msg_extensions     |    13 |   ✅   |        - |
 | test_tls_policy            | native_tls_policy               |    14 |   ✅   |        - |
 | test_tls_record            | native_tls_record               |    17 |   ✅   |        - |
-| test_tls_seam              | native_tls_seam                 |    21 |   ✅   |        - |
+| test_tls_seam              | native_tls_seam                 |    26 |   ✅   |        - |
 | test_totp                  | native_security_totp            |    18 |   ✅   |        - |
 | test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
 | test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
@@ -439,13 +440,14 @@
 | test_udp                   | native_udp                      |    25 |   ✅   |        - |
 | test_idemip_net_dhcp4      | native_idemip_net_dhcp4         |     7 |   ✅   |        - |
 | test_idemip_net_dhcp6      | native_idemip_net_dhcp6         |     8 |   ✅   |        - |
-| test_idemip_net_nd6        | native_idemip_net_nd6           |    11 |   ✅   |        - |
+| test_idemip_net_nd6        | native_idemip_net_nd6           |    13 |   ✅   |        - |
 | test_idemip_net_iid        | native_idemip_net_iid           |    12 |   ✅   |        - |
 | test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64     |     2 |   ✅   |        - |
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_idemip_net_ip4        | native_idemip_net_ip4           |     8 |   ✅   |        - |
 | test_idemip_net_pmtu4      | native_idemip_net_pmtu4         |    10 |   ✅   |        - |
 | test_idemip_net_pmtu6      | native_idemip_net_pmtu6         |     5 |   ✅   |        - |
+| test_idemip_net_refusals   | native_idemip_net_refusals      |    16 |   ✅   |        - |
 | test_idemip_net_tcp_icmp   | native_idemip_net_tcp_icmp      |     4 |   ✅   |        - |
 | test_idemip_net_time_wait  | native_idemip_net_time_wait     |     3 |   ✅   |        - |
 | test_idemip_net_congestion | native_idemip_net_congestion    |     7 |   ✅   |        - |
@@ -4564,6 +4566,25 @@
 |   # | Test                        | Status | Description                                          |
 | --: | :-------------------------- | :----: | :--------------------------------------------------- |
 |   1 | `test_http3_get_end_to_end` |   ✅   | Drain: send is called until it reports nothing left. |
+
+</details>
+
+---
+
+## test_https_e2e - native_https_e2e - ✅ 7 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                            | Status | Description                                                          |
+| --: | :-------------------------------------------------------------- | :----: | :------------------------------------------------------------------- |
+|   1 | `test_a_request_in_one_large_record_gets_its_answer`            |   ✅   | The connection stays, and a second request on it gets its answer too |
+|   2 | `test_a_connection_at_a_clock_of_zero_gets_its_answer`          |   ✅   |                                                                      |
+|   3 | `test_a_post_with_its_body_in_another_record_gets_its_answer`   |   ✅   |                                                                      |
+|   4 | `test_a_restart_leaves_nothing_of_the_old_connection`           |   ✅   |                                                                      |
+|   5 | `test_a_close_notify_behind_the_request_still_draws_the_answer` |   ✅   |                                                                      |
+|   6 | `test_a_forged_record_ends_with_the_alert_and_a_fin`            |   ✅   |                                                                      |
+|   7 | `test_a_failed_handshake_ends_with_the_alert_and_a_fin`         |   ✅   |                                                                      |
 
 </details>
 
@@ -9063,7 +9084,7 @@
 |  26 | `test_race_millis_wraparound_no_spurious_timeout`                        |   ✅   |                                                              |
 |  27 | `test_first_data_event_arms_the_request_deadline`                        |   ✅   |                                                              |
 |  28 | `test_a_request_already_under_way_keeps_its_arm`                         |   ✅   | A live connection, the way one carrying a second segment is. |
-|  29 | `test_a_zero_stamp_still_reads_as_armed`                                 |   ✅   |                                                              |
+|  29 | `test_a_zero_stamp_still_reads_as_armed`                                 |   ✅   | The stamp is never later than the clock.                     |
 
 </details>
 
@@ -10450,7 +10471,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 101 passed
+## test_connection - native_ssh - ✅ 104 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10483,7 +10504,7 @@
 |  24 | `test_s5_3_both_closes_free_the_channel_number`                           |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
 |  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`             |   ✅   |                                                                                                                                                                          |
 |  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`    |   ✅   |                                                                                                                                                                          |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   | This build has no stream.                                                                                                                                                |
 |  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                     |   ✅   |                                                                                                                                                                          |
 |  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                 |   ✅   |                                                                                                                                                                          |
 |  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                 |   ✅   |                                                                                                                                                                          |
@@ -10556,8 +10577,11 @@
 |  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
 |  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
 |  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_send_in_a_key_exchange_fails_and_changes_nothing`                 |   ⚠️   |                                                                                                                                                                          |
+| 101 | `test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange`          |   ⚠️   | The peer ends its direction in the next exchange.                                                                                                                        |
+| 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
+| 103 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 104 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -10717,7 +10741,7 @@
 
 ---
 
-## test_client_server - native_ssh_client_server - ✅ 40 passed
+## test_client_server - native_ssh_client_server - ✅ 41 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10762,6 +10786,59 @@
 |  36 | `test_a_full_pool_ends_the_key_exchange`                   |   ✅   |             |
 |  37 | `test_the_server_changes_the_keys`                         |   ✅   |             |
 |  38 | `test_the_client_changes_the_keys`                         |   ✅   |             |
+|  39 | `test_a_volume_of_packets_changes_the_keys_one_time`       |   ✅   |             |
+|  40 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
+|  41 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
+
+</details>
+
+---
+
+## test_client_server - native_ssh_client_server_mlkem - ✅ 40 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                       | Status | Description |
+| --: | :--------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_client_opens_a_tunnel_to_the_server`             |   ✅   |             |
+|   2 | `test_another_host_key_stops_the_client`                   |   ✅   |             |
+|   3 | `test_a_refused_login_stops_the_client`                    |   ✅   |             |
+|   4 | `test_a_message_behind_a_disconnect_is_not_handled`        |   ✅   |             |
+|   5 | `test_one_read_gives_no_login_past_the_limit`              |   ✅   |             |
+|   6 | `test_a_changed_kexinit_stops_the_client`                  |   ✅   |             |
+|   7 | `test_a_changed_encrypted_packet_closes_the_connection`    |   ✅   |             |
+|   8 | `test_a_silent_server_ends_the_handshake`                  |   ✅   |             |
+|   9 | `test_a_closed_connection_ends_the_handshake`              |   ✅   |             |
+|  10 | `test_a_disconnect_message_ends_the_client`                |   ✅   |             |
+|  11 | `test_a_banner_changes_nothing`                            |   ✅   |             |
+|  12 | `test_a_changed_packet_of_the_server_ends_the_client`      |   ✅   |             |
+|  13 | `test_an_old_protocol_version_ends_the_client`             |   ✅   |             |
+|  14 | `test_a_malformed_kexinit_ends_the_client`                 |   ✅   |             |
+|  15 | `test_a_malformed_kexdh_reply_ends_the_client`             |   ✅   |             |
+|  16 | `test_a_user_name_past_the_request_ends_the_client`        |   ✅   |             |
+|  17 | `test_a_bind_address_past_the_request_ends_the_client`     |   ✅   |             |
+|  18 | `test_no_bind_address_binds_each_address`                  |   ✅   |             |
+|  19 | `test_a_port_of_zero_dials_port_22`                        |   ✅   |             |
+|  20 | `test_no_free_connection_stops_the_start`                  |   ✅   |             |
+|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`      |   ✅   |             |
+|  22 | `test_the_client_serves_no_request_of_a_server_role`       |   ✅   |             |
+|  23 | `test_a_control_message_draws_no_answer`                   |   ✅   |             |
+|  24 | `test_an_unknown_message_gets_one_answer_in_each_phase`    |   ✅   |             |
+|  25 | `test_an_unknown_message_before_the_keys_gets_one_answer`  |   ✅   |             |
+|  26 | `test_a_global_request_before_the_forward_answer`          |   ✅   |             |
+|  27 | `test_a_refused_forward_ends_the_client`                   |   ✅   |             |
+|  28 | `test_an_answer_with_no_request_changes_nothing`           |   ✅   |             |
+|  29 | `test_a_message_that_does_not_go_ends_the_client`          |   ✅   |             |
+|  30 | `test_a_failed_re_exchange_ends_the_client`                |   ✅   |             |
+|  31 | `test_the_last_octets_go_before_the_end`                   |   ✅   |             |
+|  32 | `test_a_configuration_with_a_part_missing_does_not_start`  |   ✅   |             |
+|  33 | `test_a_forwarded_open_with_no_free_connection_is_refused` |   ✅   |             |
+|  34 | `test_an_empty_exchange_value_ends_the_client`             |   ✅   |             |
+|  35 | `test_a_full_pool_ends_the_key_exchange`                   |   ✅   |             |
+|  36 | `test_the_server_changes_the_keys`                         |   ✅   |             |
+|  37 | `test_the_client_changes_the_keys`                         |   ✅   |             |
+|  38 | `test_a_volume_of_packets_changes_the_keys_one_time`       |   ✅   |             |
 |  39 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
 |  40 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
 
@@ -10769,7 +10846,7 @@
 
 ---
 
-## test_client_server - native_ssh_client_server_mlkem - ✅ 39 passed
+## test_client_server - native_ssh_client_server_sntrup - ✅ 40 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10813,65 +10890,15 @@
 |  35 | `test_a_full_pool_ends_the_key_exchange`                   |   ✅   |             |
 |  36 | `test_the_server_changes_the_keys`                         |   ✅   |             |
 |  37 | `test_the_client_changes_the_keys`                         |   ✅   |             |
-|  38 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
-|  39 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
+|  38 | `test_a_volume_of_packets_changes_the_keys_one_time`       |   ✅   |             |
+|  39 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
+|  40 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
 
 </details>
 
 ---
 
-## test_client_server - native_ssh_client_server_sntrup - ✅ 39 passed
-
-<details>
-<summary><b>Expand Suite Details</b></summary>
-
-|   # | Test                                                       | Status | Description |
-| --: | :--------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_the_client_opens_a_tunnel_to_the_server`             |   ✅   |             |
-|   2 | `test_another_host_key_stops_the_client`                   |   ✅   |             |
-|   3 | `test_a_refused_login_stops_the_client`                    |   ✅   |             |
-|   4 | `test_a_message_behind_a_disconnect_is_not_handled`        |   ✅   |             |
-|   5 | `test_one_read_gives_no_login_past_the_limit`              |   ✅   |             |
-|   6 | `test_a_changed_kexinit_stops_the_client`                  |   ✅   |             |
-|   7 | `test_a_changed_encrypted_packet_closes_the_connection`    |   ✅   |             |
-|   8 | `test_a_silent_server_ends_the_handshake`                  |   ✅   |             |
-|   9 | `test_a_closed_connection_ends_the_handshake`              |   ✅   |             |
-|  10 | `test_a_disconnect_message_ends_the_client`                |   ✅   |             |
-|  11 | `test_a_banner_changes_nothing`                            |   ✅   |             |
-|  12 | `test_a_changed_packet_of_the_server_ends_the_client`      |   ✅   |             |
-|  13 | `test_an_old_protocol_version_ends_the_client`             |   ✅   |             |
-|  14 | `test_a_malformed_kexinit_ends_the_client`                 |   ✅   |             |
-|  15 | `test_a_malformed_kexdh_reply_ends_the_client`             |   ✅   |             |
-|  16 | `test_a_user_name_past_the_request_ends_the_client`        |   ✅   |             |
-|  17 | `test_a_bind_address_past_the_request_ends_the_client`     |   ✅   |             |
-|  18 | `test_no_bind_address_binds_each_address`                  |   ✅   |             |
-|  19 | `test_a_port_of_zero_dials_port_22`                        |   ✅   |             |
-|  20 | `test_no_free_connection_stops_the_start`                  |   ✅   |             |
-|  21 | `test_a_forwarded_open_needs_the_port_of_the_request`      |   ✅   |             |
-|  22 | `test_the_client_serves_no_request_of_a_server_role`       |   ✅   |             |
-|  23 | `test_a_control_message_draws_no_answer`                   |   ✅   |             |
-|  24 | `test_an_unknown_message_gets_one_answer_in_each_phase`    |   ✅   |             |
-|  25 | `test_an_unknown_message_before_the_keys_gets_one_answer`  |   ✅   |             |
-|  26 | `test_a_global_request_before_the_forward_answer`          |   ✅   |             |
-|  27 | `test_a_refused_forward_ends_the_client`                   |   ✅   |             |
-|  28 | `test_an_answer_with_no_request_changes_nothing`           |   ✅   |             |
-|  29 | `test_a_message_that_does_not_go_ends_the_client`          |   ✅   |             |
-|  30 | `test_a_failed_re_exchange_ends_the_client`                |   ✅   |             |
-|  31 | `test_the_last_octets_go_before_the_end`                   |   ✅   |             |
-|  32 | `test_a_configuration_with_a_part_missing_does_not_start`  |   ✅   |             |
-|  33 | `test_a_forwarded_open_with_no_free_connection_is_refused` |   ✅   |             |
-|  34 | `test_an_empty_exchange_value_ends_the_client`             |   ✅   |             |
-|  35 | `test_a_full_pool_ends_the_key_exchange`                   |   ✅   |             |
-|  36 | `test_the_server_changes_the_keys`                         |   ✅   |             |
-|  37 | `test_the_client_changes_the_keys`                         |   ✅   |             |
-|  38 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
-|  39 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
-
-</details>
-
----
-
-## test_client_server - native_ssh_client_server_zlib - ✅ 41 passed
+## test_client_server - native_ssh_client_server_zlib - ✅ 42 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -10916,9 +10943,10 @@
 |  36 | `test_a_full_pool_ends_the_key_exchange`                   |   ✅   |             |
 |  37 | `test_the_server_changes_the_keys`                         |   ✅   |             |
 |  38 | `test_the_client_changes_the_keys`                         |   ✅   |             |
-|  39 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
-|  40 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
-|  41 | `test_the_tunnel_opens_with_plain_zlib`                    |   ✅   |             |
+|  39 | `test_a_volume_of_packets_changes_the_keys_one_time`       |   ✅   |             |
+|  40 | `test_the_server_refuses_a_malformed_kexinit`              |   ✅   |             |
+|  41 | `test_the_server_refuses_a_malformed_kexdh_init`           |   ✅   |             |
+|  42 | `test_the_tunnel_opens_with_plain_zlib`                    |   ✅   |             |
 
 </details>
 
@@ -11015,7 +11043,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 101 passed
+## test_connection - native_ssh_conn - ✅ 104 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11048,7 +11076,7 @@
 |  24 | `test_s5_3_both_closes_free_the_channel_number`                           |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
 |  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`             |   ✅   |                                                                                                                                                                          |
 |  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`    |   ✅   |                                                                                                                                                                          |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   | This build has no stream.                                                                                                                                                |
 |  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                     |   ✅   |                                                                                                                                                                          |
 |  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                 |   ✅   |                                                                                                                                                                          |
 |  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                 |   ✅   |                                                                                                                                                                          |
@@ -11121,8 +11149,11 @@
 |  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
 |  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
 |  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_send_in_a_key_exchange_fails_and_changes_nothing`                 |   ⚠️   |                                                                                                                                                                          |
+| 101 | `test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange`          |   ⚠️   | The peer ends its direction in the next exchange.                                                                                                                        |
+| 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
+| 103 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 104 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -11369,7 +11400,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 101 passed
+## test_connection - native_ssh_flow - ✅ 104 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11402,7 +11433,7 @@
 |  24 | `test_s5_3_both_closes_free_the_channel_number`                           |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
 |  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`             |   ✅   |                                                                                                                                                                          |
 |  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`    |   ✅   |                                                                                                                                                                          |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   | This build has no stream.                                                                                                                                                |
 |  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                     |   ✅   |                                                                                                                                                                          |
 |  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                 |   ✅   |                                                                                                                                                                          |
 |  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                 |   ✅   |                                                                                                                                                                          |
@@ -11475,14 +11506,17 @@
 |  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
 |  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
 |  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_send_in_a_key_exchange_fails_and_changes_nothing`                 |   ⚠️   |                                                                                                                                                                          |
+| 101 | `test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange`          |   ⚠️   | The peer ends its direction in the next exchange.                                                                                                                        |
+| 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
+| 103 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 104 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 101 passed
+## test_connection - native_ssh_flow_sw - ✅ 104 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11515,7 +11549,7 @@
 |  24 | `test_s5_3_both_closes_free_the_channel_number`                           |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
 |  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`             |   ✅   |                                                                                                                                                                          |
 |  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`    |   ✅   |                                                                                                                                                                          |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   | This build has no stream.                                                                                                                                                |
 |  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                     |   ✅   |                                                                                                                                                                          |
 |  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                 |   ✅   |                                                                                                                                                                          |
 |  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                 |   ✅   |                                                                                                                                                                          |
@@ -11588,14 +11622,17 @@
 |  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ⚠️   |                                                                                                                                                                          |
 |  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ⚠️   |                                                                                                                                                                          |
 |  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ⚠️   |                                                                                                                                                                          |
-| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 100 | `test_a_send_in_a_key_exchange_fails_and_changes_nothing`                 |   ⚠️   |                                                                                                                                                                          |
+| 101 | `test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange`          |   ⚠️   | The peer ends its direction in the next exchange.                                                                                                                        |
+| 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
+| 103 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 104 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 101 passed
+## test_connection - native_ssh_forward - ✅ 104 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11628,7 +11665,7 @@
 |  24 | `test_s5_3_both_closes_free_the_channel_number`                           |   ✅   | "a party MUST send back an SSH_MSG_CHANNEL_CLOSE unless it has already sent this message for the channel" - it already sent one.                                         |
 |  25 | `test_s5_3_inbound_close_is_answered_and_completes_the_close`             |   ✅   |                                                                                                                                                                          |
 |  26 | `test_s5_3_inbound_eof_marks_the_peer_done_and_keeps_the_channel_open`    |   ✅   |                                                                                                                                                                          |
-|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   |                                                                                                                                                                          |
+|  27 | `test_s6_5_peer_eof_ends_an_sftp_subsystem_channel`                       |   ✅   | This build has no stream.                                                                                                                                                |
 |  28 | `test_s5_3_inbound_eof_does_not_consume_window_space`                     |   ✅   |                                                                                                                                                                          |
 |  29 | `test_s5_3_inbound_eof_rejects_a_bad_slot_type_or_length`                 |   ✅   |                                                                                                                                                                          |
 |  30 | `test_s5_3_inbound_eof_on_an_unknown_channel_is_rejected`                 |   ✅   |                                                                                                                                                                          |
@@ -11701,8 +11738,11 @@
 |  97 | `test_dispatch_answers_a_global_request_and_an_open_after_authentication` |   ✅   |                                                                                                                                                                          |
 |  98 | `test_s7_2_an_answer_or_a_socket_with_no_bridge_changes_nothing`          |   ✅   |                                                                                                                                                                          |
 |  99 | `test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket`   |   ✅   |                                                                                                                                                                          |
-| 100 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
-| 101 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
+| 100 | `test_a_send_in_a_key_exchange_fails_and_changes_nothing`                 |   ✅   |                                                                                                                                                                          |
+| 101 | `test_the_octets_of_a_target_wait_for_the_end_of_a_key_exchange`          |   ✅   | The peer ends its direction in the next exchange.                                                                                                                        |
+| 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ✅   |                                                                                                                                                                          |
+| 103 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
+| 104 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
 
 </details>
 
@@ -12869,7 +12909,7 @@
 
 ---
 
-## test_tls_seam - native_tls_seam - ✅ 21 passed
+## test_tls_seam - native_tls_seam - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12884,19 +12924,24 @@
 |   6 | `test_a_connection_needs_a_credential_first`                           |   ✅   | The other cases of the suite install one.                                                                                               |
 |   7 | `test_begin_binds_the_slot_and_leaves_it_unestablished`                |   ✅   |                                                                                                                                         |
 |   8 | `test_the_first_pump_begins_the_connection`                            |   ✅   |                                                                                                                                         |
-|   9 | `test_the_finished_and_the_first_request_arrive_together`              |   ✅   |                                                                                                                                         |
-|  10 | `test_the_end_seals_a_close_notify_under_the_write_keys`               |   ✅   |                                                                                                                                         |
-|  11 | `test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify` |   ✅   |                                                                                                                                         |
-|  12 | `test_a_slot_outside_the_pool_is_refused`                              |   ✅   |                                                                                                                                         |
-|  13 | `test_a_partial_record_is_left_in_the_ring`                            |   ✅   | A header that claims 64 octets, with only 8 of them delivered.                                                                          |
-|  14 | `test_less_than_a_header_consumes_nothing`                             |   ✅   |                                                                                                                                         |
-|  15 | `test_a_record_past_the_receive_region_is_a_record_overflow`           |   ✅   |                                                                                                                                         |
-|  16 | `test_a_malformed_record_fails_the_connection`                         |   ✅   | A complete handshake record whose body is not a ClientHello.                                                                            |
-|  17 | `test_a_write_before_the_handshake_is_refused`                         |   ✅   |                                                                                                                                         |
-|  18 | `test_a_read_with_nothing_buffered_reports_nothing`                    |   ✅   |                                                                                                                                         |
-|  19 | `test_free_wipes_the_key_generations`                                  |   ✅   | What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the sequence number starts again. |
-|  20 | `test_a_free_gives_the_connection_borrow_back`                         |   ✅   |                                                                                                                                         |
-|  21 | `test_a_slot_stands_up_again_after_a_free`                             |   ✅   |                                                                                                                                         |
+|   9 | `test_a_record_larger_than_the_buffer_comes_in_parts`                  |   ✅   |                                                                                                                                         |
+|  10 | `test_the_finished_and_the_first_request_arrive_together`              |   ✅   |                                                                                                                                         |
+|  11 | `test_the_end_seals_a_close_notify_under_the_write_keys`               |   ✅   |                                                                                                                                         |
+|  12 | `test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify` |   ✅   |                                                                                                                                         |
+|  13 | `test_a_slot_outside_the_pool_is_refused`                              |   ✅   |                                                                                                                                         |
+|  14 | `test_a_partial_record_is_left_in_the_ring`                            |   ✅   | A header that claims 64 octets, with only 8 of them delivered.                                                                          |
+|  15 | `test_less_than_a_header_consumes_nothing`                             |   ✅   |                                                                                                                                         |
+|  16 | `test_a_record_past_the_receive_region_is_a_record_overflow`           |   ✅   |                                                                                                                                         |
+|  17 | `test_a_malformed_record_fails_the_connection`                         |   ✅   | A complete handshake record whose body is not a ClientHello.                                                                            |
+|  18 | `test_a_write_before_the_handshake_is_refused`                         |   ✅   |                                                                                                                                         |
+|  19 | `test_a_read_with_nothing_buffered_reports_nothing`                    |   ✅   |                                                                                                                                         |
+|  20 | `test_free_wipes_the_key_generations`                                  |   ✅   | What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the sequence number starts again. |
+|  21 | `test_a_free_gives_the_connection_borrow_back`                         |   ✅   |                                                                                                                                         |
+|  22 | `test_a_slot_stands_up_again_after_a_free`                             |   ✅   |                                                                                                                                         |
+|  23 | `test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert`         |   ✅   |                                                                                                                                         |
+|  24 | `test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert`         |   ✅   |                                                                                                                                         |
+|  25 | `test_rfc8446_s5_2_a_bad_application_record_ends_with_its_alert`       |   ✅   |                                                                                                                                         |
+|  26 | `test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open`          |   ✅   |                                                                                                                                         |
 
 </details>
 
@@ -13205,24 +13250,26 @@
 
 ---
 
-## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 11 passed
+## test_idemip_net_nd6 - native_idemip_net_nd6 - ✅ 13 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                    | Status | Description                                                                         |
-| --: | :------------------------------------------------------ | :----: | :---------------------------------------------------------------------------------- |
-|   1 | `test_router_solicitations_back_off`                    |   ✅   |                                                                                     |
-|   2 | `test_a_router_advertisement_stops_the_solicitations`   |   ✅   |                                                                                     |
-|   3 | `test_a_new_global_address_is_announced_to_the_routers` |   ✅   |                                                                                     |
-|   4 | `test_an_unanswered_neighbor_goes_unreachable`          |   ✅   | ReachableTime runs out, and the entry goes STALE.                                   |
-|   5 | `test_each_dad_solicitation_carries_a_nonce`            |   ✅   |                                                                                     |
-|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`    |   ✅   |                                                                                     |
-|   7 | `test_another_nodes_solicitation_makes_a_duplicate`     |   ✅   |                                                                                     |
-|   8 | `test_each_source_goes_to_the_router_of_its_prefix`     |   ✅   |                                                                                     |
-|   9 | `test_a_prefix_stays_while_one_router_advertises_it`    |   ✅   | RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again. |
-|  10 | `test_equal_routers_divide_the_destinations`            |   ✅   |                                                                                     |
-|  11 | `test_the_source_is_in_a_prefix_of_the_next_hop`        |   ✅   |                                                                                     |
+|   # | Test                                                                  | Status | Description                                                                         |
+| --: | :-------------------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------- |
+|   1 | `test_router_solicitations_back_off`                                  |   ✅   |                                                                                     |
+|   2 | `test_a_router_advertisement_stops_the_solicitations`                 |   ✅   |                                                                                     |
+|   3 | `test_a_new_global_address_is_announced_to_the_routers`               |   ✅   |                                                                                     |
+|   4 | `test_an_unanswered_neighbor_goes_unreachable`                        |   ✅   | ReachableTime runs out, and the entry goes STALE.                                   |
+|   5 | `test_each_dad_solicitation_carries_a_nonce`                          |   ✅   |                                                                                     |
+|   6 | `test_an_own_solicitation_come_back_is_no_duplicate`                  |   ✅   |                                                                                     |
+|   7 | `test_another_nodes_solicitation_makes_a_duplicate`                   |   ✅   |                                                                                     |
+|   8 | `test_each_source_goes_to_the_router_of_its_prefix`                   |   ✅   |                                                                                     |
+|   9 | `test_a_prefix_stays_while_one_router_advertises_it`                  |   ✅   | RFC 4862 sec 5.5.3 (e): a new preferred lifetime makes the address preferred again. |
+|  10 | `test_equal_routers_divide_the_destinations`                          |   ✅   |                                                                                     |
+|  11 | `test_the_label_picks_the_source_with_the_unique_local_address_first` |   ✅   |                                                                                     |
+|  12 | `test_the_label_picks_the_source_with_the_global_address_first`       |   ✅   |                                                                                     |
+|  13 | `test_the_source_is_in_a_prefix_of_the_next_hop`                      |   ✅   |                                                                                     |
 
 </details>
 
@@ -13336,6 +13383,34 @@
 |   3 | `test_the_estimate_returns_to_the_link_after_the_timeout` |   ✅   |                                                        |
 |   4 | `test_the_mtu_of_an_advertisement_bounds_a_segment`       |   ✅   |                                                        |
 |   5 | `test_the_mtu_of_an_advertisement_bounds_a_datagram`      |   ✅   | Explicit cast narrows the length, which is below 65536 |
+
+</details>
+
+---
+
+## test_idemip_net_refusals - native_idemip_net_refusals - ✅ 16 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                                      | Status | Description                                           |
+| --: | :------------------------------------------------------------------------ | :----: | :---------------------------------------------------- |
+|   1 | `test_each_call_refuses_before_the_stack_starts`                          |   ✅   |                                                       |
+|   2 | `test_each_tcp_call_refuses_a_missing_block_and_a_block_of_another_kind`  |   ✅   | A new block has no connection: nothing goes out on it |
+|   3 | `test_a_bind_refuses_only_an_address_that_overlaps`                       |   ✅   | The option counts only where both blocks have it      |
+|   4 | `test_a_listener_of_one_version_and_a_second_listener`                    |   ✅   |                                                       |
+|   5 | `test_a_full_table_refuses_and_a_close_gives_the_entry_back`              |   ✅   |                                                       |
+|   6 | `test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool`      |   ✅   |                                                       |
+|   7 | `test_each_udp_call_refuses_a_missing_argument`                           |   ✅   |                                                       |
+|   8 | `test_a_shared_udp_port_stays_until_its_last_binding`                     |   ✅   |                                                       |
+|   9 | `test_a_refused_udp_bind_holds_no_port`                                   |   ✅   |                                                       |
+|  10 | `test_each_group_call_refuses_an_address_that_is_no_group`                |   ✅   |                                                       |
+|  11 | `test_the_group_of_each_host_has_no_join_and_no_leave`                    |   ✅   |                                                       |
+|  12 | `test_the_server_calls_refuse_an_address_of_no_version`                   |   ✅   |                                                       |
+|  13 | `test_the_address_calls_take_no_place_and_refuse_an_index_past_the_table` |   ✅   |                                                       |
+|  14 | `test_a_connect_with_no_source_address_is_refused`                        |   ✅   |                                                       |
+|  15 | `test_the_address_text_refuses_a_missing_argument`                        |   ✅   |                                                       |
+|  16 | `test_a_marshaled_call_needs_a_function_and_a_record`                     |   ✅   |                                                       |
 
 </details>
 
