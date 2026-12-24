@@ -1935,9 +1935,9 @@
 
 /** @brief Worst-case serialized L2 entry (edge_sd_serialize). */
 #define PROTOCORE_EDGE_SD_VALUE_MAX                                                                                    \
-    (1 /*version*/ + 2 /*status*/ + 2 /*body_len*/ + 7u * 2u /*str lengths*/ + PROTOCORE_EDGE_KEY_MAX +                \
+    (1 /*version*/ + 2 /*status*/ + 2 /*body_len*/ + 8u * 2u /*str lengths*/ + PROTOCORE_EDGE_KEY_MAX +                \
      PROTOCORE_EDGE_CTYPE_MAX + PROTOCORE_EDGE_ETAG_MAX + PROTOCORE_EDGE_LASTMOD_MAX + PROTOCORE_EDGE_CENC_MAX +       \
-     PROTOCORE_EDGE_VARY_MAX + PROTOCORE_EDGE_VARY_MAX + PROTOCORE_EDGE_BODY_MAX)
+     PROTOCORE_EDGE_VARY_MAX + PROTOCORE_EDGE_VARY_MAX + PROTOCORE_EDGE_CCTL_MAX + PROTOCORE_EDGE_BODY_MAX)
 
 /** @brief Fixed timing trailer prepended to a mesh entry frame (age propagation). */
 #define PROTOCORE_EDGE_MESH_TRAILER (8 /*date*/ + 8 /*expires*/ + 4 /*lifetime_s*/ + 4 /*age_hdr*/ + 4 /*age*/)
@@ -1988,6 +1988,11 @@
 #ifndef PROTOCORE_EDGE_CENC_MAX
 #define PROTOCORE_EDGE_CENC_MAX 32
 #endif
+
+/** @brief Stored Cache-Control to replay. The cache does not store an answer with a longer one. */
+#ifndef PROTOCORE_EDGE_CCTL_MAX
+#define PROTOCORE_EDGE_CCTL_MAX 96
+#endif
 #ifndef PROTOCORE_EDGE_MAP_MAX
 #define PROTOCORE_EDGE_MAP_MAX 4 // path-prefix -> origin route mappings
 #endif
@@ -2005,9 +2010,9 @@
 #define PROTOCORE_EDGE_DEFAULT_TTL_S 60 // fallback freshness when no directive and no wall clock
 #endif
 // L2 (SD) tier: with PROTOCORE_ENABLE_DBM also on, the edge cache spills evicted entries to a dbm store
-// (edge_cache_sd). Thus the cached set survives a reboot. Each entry serializes to ~ its body plus ~470 B of response
+// (edge_cache_sd). Thus the cached set survives a reboot. Each entry serializes to ~ its body plus ~570 B of response
 // metadata; for a full-body spill, PROTOCORE_DBM_VAL_MAX must be >= that size (>= PROTOCORE_EDGE_BODY_MAX
-// + ~470). Entries that do not fit simply stay L1-only. Thus a small PROTOCORE_DBM_VAL_MAX is safe but persists
+// + ~570). Entries that do not fit simply stay L1-only. Thus a small PROTOCORE_DBM_VAL_MAX is safe but persists
 // less. The L2 key is the 32-byte cache-key digest. Thus PROTOCORE_DBM_KEY_MAX must be >= 32 (its default).
 
 /**
@@ -3492,8 +3497,10 @@
 #ifndef PROTOCORE_COAP_BORROW
 #define PROTOCORE_COAP_BORROW                                                                                          \
     (2816u + (size_t)PROTOCORE_COAP_MAX_PAYLOAD + (size_t)PROTOCORE_COAP_MSG_BUF_SIZE +                                \
-     (size_t)PROTOCORE_ENABLE_COAP_BLOCK * ((size_t)PROTOCORE_COAP_BLOCK1_MAX + 16u) +                                 \
-     (size_t)PROTOCORE_ENABLE_COAP_OBSERVE * ((size_t)PROTOCORE_COAP_MAX_OBSERVERS * 80u + 32u))
+     (size_t)PROTOCORE_ENABLE_COAP_BLOCK * ((size_t)PROTOCORE_COAP_BLOCK1_MAX + (size_t)PROTOCORE_COAP_MAX_PATH +      \
+                                            (size_t)PROTOCORE_COAP_MAX_QUERY + 80u) +                                  \
+     (size_t)PROTOCORE_ENABLE_COAP_OBSERVE *                                                                           \
+         ((size_t)PROTOCORE_COAP_MAX_OBSERVERS * ((size_t)PROTOCORE_COAP_MAX_QUERY + 96u) + 32u))
 #endif
 
 // The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. Measured at

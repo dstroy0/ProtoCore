@@ -2939,6 +2939,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_DNS_SERVER_TTL` | `60` | TTL (seconds) the DNS server puts on its answers. |
 | `PROTOCORE_DNS_TIMEOUT_MS` | `5000` | Milliseconds the resolver waits for an answer. |
 | `PROTOCORE_DTLS_PMTU_DEFAULT` | `1232` | Largest datagram a DTLS handshake flight will put on the wire, before a connection overrides it (RFC 9147 sec 4.3). |
+| `PROTOCORE_EDGE_CCTL_MAX` | `96` | Stored Cache-Control to replay. |
 | `PROTOCORE_EDGE_CENC_MAX` | `32` | Stored Content-Encoding to replay (e.g. |
 | `PROTOCORE_EDGE_CTYPE_MAX` | `64` | Stored Content-Type to replay. |
 | `PROTOCORE_EDGE_ETAG_MAX` | `64` | Stored validator (ETag, quotes included). |

@@ -1161,6 +1161,8 @@ protocore_env(native_coap
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_COAP=1"
     "PROTOCORE_ENABLE_COAP_BLOCK=1"
@@ -1196,6 +1198,8 @@ protocore_env(native_coap_observe
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_COAP=1"
     "PROTOCORE_ENABLE_COAP_BLOCK=1"
@@ -1250,6 +1254,8 @@ protocore_env(native_coaps
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -1303,6 +1309,8 @@ protocore_env(native_coaps_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -1356,6 +1364,8 @@ protocore_env(native_coaps_server_nostack
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_DTLS=1"
     "PROTOCORE_ENABLE_COAP=1"
@@ -3182,6 +3192,8 @@ protocore_env(native_edge_cache_proxy
     "PROTOCORE_ENABLE_UDP=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
     "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_RANGE=1"
+    "PROTOCORE_EDGE_CACHE_SLOTS=2"
   LIBS
     pc_idemip
   INCLUDES
@@ -7882,6 +7894,8 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_MODBUS=1"
     "PROTOCORE_ENABLE_MODBUS_MASTER=1"

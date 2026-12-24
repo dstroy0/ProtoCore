@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -672,7 +672,7 @@ void test_unknown_critical_option_bad_option()
     m[k++] = 'e';
     m[k++] = 'm';
     m[k++] = 'p';
-    m[k++] = (uint8_t)((6 << 4) | 1);
+    m[k++] = (uint8_t)((10 << 4) | 1); // option 21, which is odd and has no definition
     m[k++] = 0x00;
     CoapV.msg.req = m;
     CoapV.msg.req_len = k;
@@ -866,9 +866,7 @@ void test_block2_reserved_szx()
     size_t n = CoapV.n;
     CoapDec d;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
-    // RFC 7959 sec 2.2: "The value 7 for SZX (which would indicate a block size of 2048) is
-    // reserved, i.e., MUST NOT be sent and MUST lead to a 4.00 Bad Request response code upon
-    // reception in a request." Bad Request, not Bad Option.
+    // RFC 7959 sec 2.2: the value 7 for SZX has no size, and it leads to a 4.00 Bad Request.
     TEST_ASSERT_EQUAL_UINT((uint8_t)COAP_RSP_BAD_REQUEST, d.code);
 }
 
@@ -1186,6 +1184,7 @@ void test_oversized_path_and_query()
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (uint8_t)('p'), .bytes = (sizeof(seg)));
     enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, tok, 0, 1);
     enc_option(&e, 11, seg, sizeof(seg));
+    enc_option(&e, 11, seg, 1u); // the walk stops before this one
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
@@ -1375,6 +1374,204 @@ void test_response_option_capacity_stop()
     TEST_ASSERT_TRUE(n >= 4 && n <= 5);
 }
 
+// Send a request of @p code for /temp with one option, and give the Code of the answer.
+static uint8_t code_with_option(uint8_t code, uint32_t number, const uint8_t *value, size_t len)
+{
+    static uint8_t req[400];
+    static uint8_t resp[256];
+    CoapEnc e;
+    enc_init(&e, req, (uint8_t)COAP_TYPE_CON, code, NULL, 0, 0x0A01);
+    if (number < 11u)
+    {
+        enc_option(&e, number, value, len);
+    }
+    enc_option(&e, 11, (const uint8_t *)"temp", 4);
+    if (number > 11u)
+    {
+        enc_option(&e, number, value, len);
+    }
+    CoapV.msg.req = req;
+    CoapV.msg.req_len = e.len;
+    CoapV.msg.resp = resp;
+    CoapV.msg.resp_cap = sizeof(resp);
+    Coap.process(protocore_coap_span());
+    CoapDec d;
+    TEST_ASSERT_TRUE(dec(resp, CoapV.n, &d));
+    return d.code;
+}
+
+// RFC 7252 sec 5.10.1: a client sends Uri-Host and Uri-Port when its URI has a name. They are critical, thus a server
+// that does not know them refuses each such request. A length outside of the definition is a 4.02 (sec 5.4.3).
+void test_rfc7252_the_host_and_the_port_of_a_request(void)
+{
+    static uint8_t host[256];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .val = 'h', .bytes = sizeof(host));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 3, host, 9u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 3, host, 255u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 3, host, 256u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 3, host, 0u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 7, host, 2u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 7, host, 3u));
+}
+
+// RFC 7252 sec 5.10.2: a server that is no forward proxy answers Proxy-Uri and Proxy-Scheme with 5.05.
+void test_rfc7252_a_request_for_a_proxy(void)
+{
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_PROXYING_NOT_SUPPORTED,
+                            code_with_option((uint8_t)COAP_GET, 35, (const uint8_t *)"coap://h/", 9u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_PROXYING_NOT_SUPPORTED,
+                            code_with_option((uint8_t)COAP_GET, 39, (const uint8_t *)"coap", 4u));
+}
+
+// RFC 7252 sec 5.10.4: the client gets the format of its Accept, or a 4.06. The effect of a POST stands, and its answer
+// has no body. A Content-Format of 3 octets is elective, and it has no effect.
+void test_rfc7252_the_format_that_the_client_takes(void)
+{
+    static const uint8_t JSON[3] = {(uint8_t)COAP_CF_JSON};
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 17, NULL, 0u)); // text is 0
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_NOT_ACCEPTABLE, code_with_option((uint8_t)COAP_GET, 17, JSON, 1u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 17, JSON, 3u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, code_with_option((uint8_t)COAP_POST, 17, JSON, 1u));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, code_with_option((uint8_t)COAP_POST, 12, JSON, 3u));
+    TEST_ASSERT_EQUAL_INT(COAP_CF_NONE, g_cf);
+}
+
+// RFC 7252 sec 5.2.3: a Non-confirmable answer is a message of the server, with a Message ID of the server. Sec 4.5: a
+// repeated Non-confirmable request runs no handler, and it gets no second answer.
+void test_a_non_confirmable_answer_has_its_own_message_id(void)
+{
+    const char *paths[] = {"temp"};
+    uint8_t req[64];
+    uint16_t mids[2];
+    reset_udp();
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
+    for (uint16_t k = 0u; k < 2u; k++)
+    {
+        const size_t len = build(req, (uint8_t)COAP_TYPE_NON, (uint8_t)COAP_GET, NULL, 0, (uint16_t)(0x0B01u + k),
+                                 paths, 1, NULL, 0, -1, NULL, 0);
+        protocore_net_host_udp_reset();
+        inject(5683, "10.0.0.9", 5555, req, len);
+        TEST_ASSERT_TRUE(sent_len() > 4u);
+        mids[k] = (uint16_t)((sent_bytes()[2] << 8) | sent_bytes()[3]); // Explicit cast: two octets
+        g_called = EMBED_FALSE;
+        protocore_net_host_udp_reset();
+        inject(5683, "10.0.0.9", 5555, req, len);
+        TEST_ASSERT_FALSE(g_called);
+        TEST_ASSERT_EQUAL_size_t(0u, sent_len());
+    }
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(mids[0] + 1u), mids[1]);
+}
+
+// RFC 7252 sec 5.10.4: a 4.06 is for a body in another format. An error keeps its own code, and a body in the format of
+// the Accept goes out.
+void test_accept_leaves_errors_and_the_same_format_alone(void)
+{
+    static const uint8_t LINK[1] = {(uint8_t)COAP_CF_LINK};
+    static const char *const PATHS[2][2] = {{"none", NULL}, {".well-known", "core"}};
+    static const uint8_t CODES[2] = {(uint8_t)COAP_RSP_NOT_FOUND, (uint8_t)COAP_RSP_CONTENT};
+    uint8_t req[64];
+    uint8_t resp[256];
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        CoapEnc e;
+        enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, NULL, 0, 0x0A02);
+        for (size_t part = 0u; part < 2u && PATHS[k][part] != NULL; part++)
+        {
+            enc_option(&e, 11, (const uint8_t *)PATHS[k][part],
+                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k][part], .cap = sizeof(req)));
+        }
+        enc_option(&e, 17, LINK, sizeof(LINK));
+        CoapV.msg.req = req;
+        CoapV.msg.req_len = e.len;
+        CoapV.msg.resp = resp;
+        CoapV.msg.resp_cap = sizeof(resp);
+        Coap.process(protocore_coap_span());
+        TEST_ASSERT_TRUE(CoapV.n >= 4u);
+        TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);
+    }
+}
+
+// A call with no request or no place for the answer gives no answer.
+void test_process_with_an_absent_operand(void)
+{
+    static const uint8_t PING[4] = {0x40, 0x00, 0x12, 0x34};
+    uint8_t resp[8];
+    CoapV.msg.req = NULL;
+    CoapV.msg.req_len = sizeof(PING);
+    CoapV.msg.resp = resp;
+    CoapV.msg.resp_cap = sizeof(resp);
+    Coap.process(protocore_coap_span());
+    TEST_ASSERT_EQUAL_size_t(0u, CoapV.n);
+    CoapV.msg.req = PING;
+    CoapV.msg.resp = NULL;
+    Coap.process(protocore_coap_span());
+    TEST_ASSERT_EQUAL_size_t(0u, CoapV.n);
+}
+
+// RFC 7252 sec 4.2: an Acknowledgement is no request, and the server sends nothing for it.
+void test_an_acknowledgement_gets_no_datagram(void)
+{
+    static const uint8_t ACK[4] = {0x60, 0x00, 0x12, 0x34};
+    reset_udp();
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
+    protocore_net_host_udp_reset();
+    inject(5683, "10.0.0.9", 5555, ACK, sizeof(ACK));
+    TEST_ASSERT_EQUAL_size_t(0u, sent_len());
+}
+
+// One block of an upload from client @p ip to @p path, over the plain port. Returns the Code of the answer.
+static uint8_t upload(const char *ip, uint16_t port, uint8_t code, const char *path, const char *query, uint32_t num,
+                      uint8_t more, uint8_t fill)
+{
+    static uint16_t mid = 0x0C00u;
+    uint8_t req[160];
+    uint8_t chunk[64];
+    CoapEnc e;
+    mid++;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = chunk, .val = fill, .bytes = sizeof(chunk));
+    enc_init(&e, req, (uint8_t)COAP_TYPE_CON, code, NULL, 0, mid);
+    enc_option(&e, 11, (const uint8_t *)path,
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MMGR_CARCER_MAX));
+    enc_option(&e, 15, (const uint8_t *)query,
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = MMGR_CARCER_MAX));
+    enc_block(&e, 27, num, more, 2);
+    enc_payload(&e, chunk, sizeof(chunk));
+    protocore_net_host_udp_reset();
+    inject(5683, ip, port, req, e.len);
+    CoapDec d;
+    TEST_ASSERT_TRUE(dec(sent_bytes(), sent_len(), &d));
+    return d.code;
+}
+
+// RFC 7959 sec 2.5: the blocks of one body come from one client, with one method, for one resource. A block of another
+// transfer gets a 4.08, and it does not go into the body of the first one.
+void test_rfc7959_each_client_uploads_its_own_body(void)
+{
+    const uint8_t post = (uint8_t)COAP_POST;
+    const uint8_t next = (uint8_t)COAP_RSP_CONTINUE;
+    const uint8_t missing = (uint8_t)COAP_RSP_REQUEST_ENTITY_INCOMPLETE;
+    reset_udp();
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
+    TEST_ASSERT_EQUAL_UINT8(next, upload("10.0.0.9", 5000, post, "temp", "a", 0, 1, 'A'));
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.10", 5000, post, "temp", "a", 1, 0, 'B'));
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5001, post, "temp", "a", 1, 0, 'B'));
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, (uint8_t)COAP_PUT, "temp", "a", 1, 0, 'B'));
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "big", "a", 1, 0, 'B'));
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "temp", "b", 1, 0, 'B'));
+    CoapV.exchange.secure = EMBED_TRUE; // the same address over DTLS
+    TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "temp", "a", 1, 0, 'B'));
+    CoapV.exchange.secure = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, upload("10.0.0.9", 5000, post, "temp", "a", 1, 0, 'A'));
+    TEST_ASSERT_EQUAL_size_t(128u, g_payload_len);
+    for (size_t k = 0u; k < g_payload_len; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT8('A', g_payload[k]);
+    }
+}
+
 void test_coap_udp_handler_basic()
 {
     reset_udp();
@@ -1558,6 +1755,46 @@ static void h_error(const CoapRequest *req, CoapResponse *resp)
     resp->payload_len = 0;
 }
 
+// A body with no Content-Format.
+static void h_bare(const CoapRequest *req, CoapResponse *resp)
+{
+    record(req);
+    resp->code = (uint8_t)COAP_RSP_CONTENT;
+    resp->payload[0] = 'b';
+    resp->payload_len = 1;
+}
+
+// RFC 7252 sec 5.10.4: an error of the resource keeps its code, and a body with no format has none to compare.
+void test_accept_on_an_error_and_on_a_body_with_no_format(void)
+{
+    static const uint8_t JSON[1] = {(uint8_t)COAP_CF_JSON};
+    static const char *const PATHS[2] = {"/err", "/bare"};
+    static const CoapHandler HANDLERS[2] = {h_error, h_bare};
+    static const uint8_t CODES[2] = {(uint8_t)COAP_RSP_BAD_REQUEST, (uint8_t)COAP_RSP_CONTENT};
+    uint8_t req[64];
+    uint8_t resp[128];
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        CoapV.resource.path = PATHS[k];
+        CoapV.resource.methods = COAP_ALLOW_GET;
+        CoapV.resource.handler = HANDLERS[k];
+        Coap.add_resource(protocore_coap_span());
+        TEST_ASSERT_TRUE(CoapV.ok);
+        CoapEnc e;
+        enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, NULL, 0, 0x0D04);
+        enc_option(&e, 11, (const uint8_t *)PATHS[k] + 1,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k] + 1, .cap = sizeof(req)));
+        enc_option(&e, 17, JSON, sizeof(JSON));
+        CoapV.msg.req = req;
+        CoapV.msg.req_len = e.len;
+        CoapV.msg.resp = resp;
+        CoapV.msg.resp_cap = sizeof(resp);
+        Coap.process(protocore_coap_span());
+        TEST_ASSERT_TRUE(CoapV.n >= 4u);
+        TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);
+    }
+}
+
 void test_error_response_carries_no_observe_or_block2()
 {
     CoapV.resource.path = "/err";
@@ -1671,6 +1908,183 @@ static size_t build_observe_get(uint8_t *buf, const char *path, int observe, con
     return e.len;
 }
 
+static int observe_seq_of_last_reply()
+{
+    CoapDec d;
+    if (!sent_len() || !dec(sent_bytes(), sent_len(), &d))
+    {
+        return -2;
+    }
+    return d.observe;
+}
+
+// The Message ID of the last datagram of the server.
+static uint16_t last_mid(void)
+{
+    const uint8_t *const sent = sent_bytes();
+    return (uint16_t)((sent[2] << 8) | sent[3]); // Explicit cast: two octets
+}
+
+static void server_open(void)
+{
+    reset_udp();
+    CoapV.bind.port = 5683;
+    Coap.begin(protocore_coap_span());
+}
+
+static void notify(const char *path)
+{
+    protocore_net_host_udp_reset();
+    CoapV.observe.path = path;
+    Coap.notify(protocore_coap_span());
+}
+
+static embed_bool g_gone; // the resource answers with 4.04
+
+static void h_query(const CoapRequest *req, CoapResponse *resp)
+{
+    record(req);
+    if (g_gone)
+    {
+        resp->code = (uint8_t)COAP_RSP_NOT_FOUND;
+        return;
+    }
+    resp->content_format = req->accept == COAP_CF_JSON ? COAP_CF_JSON : COAP_CF_TEXT;
+    resp->payload_len = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)resp->payload, .src = req->query,
+                                   .cap = resp->payload_cap);
+}
+
+static void query_resource(void)
+{
+    g_gone = EMBED_FALSE;
+    CoapV.resource.path = "/q";
+    CoapV.resource.methods = COAP_ALLOW_GET;
+    CoapV.resource.handler = h_query;
+    Coap.add_resource(protocore_coap_span());
+    TEST_ASSERT_TRUE(CoapV.ok);
+}
+
+// A GET of /q with Observe @p observe, the query @p query, and an Accept of JSON where @p json.
+static size_t observe_query(uint8_t *buf, uint8_t observe, const char *query, embed_bool json, uint16_t mid)
+{
+    static const uint8_t TOKEN[1] = {0x31};
+    static const uint8_t JSON[1] = {(uint8_t)COAP_CF_JSON};
+    CoapEnc e;
+    enc_init(&e, buf, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, TOKEN, 1, mid);
+    enc_option(&e, 6, &observe, 1);
+    enc_option(&e, 11, (const uint8_t *)"q", 1);
+    enc_option(&e, 15, (const uint8_t *)query,
+               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = MMGR_CARCER_MAX));
+    if (json)
+    {
+        enc_option(&e, 17, JSON, 1);
+    }
+    return e.len;
+}
+
+// RFC 7641 sec 1.2 and sec 4.2.3: a notification is an answer to the registered GET. Thus it has the representation of
+// its query and its Accept. A second registration with the same token gives the newer ones.
+void test_rfc7641_a_notification_has_the_query_of_its_client(void)
+{
+    uint8_t req[64];
+    CoapDec d;
+    query_resource();
+    server_open();
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "unit=c", EMBED_TRUE, 0x0801));
+    TEST_ASSERT_EQUAL_INT(1, observe_seq_of_last_reply());
+    notify("/q");
+    TEST_ASSERT_TRUE(dec(sent_bytes(), sent_len(), &d));
+    TEST_ASSERT_EQUAL_STRING("unit=c", g_query);
+    TEST_ASSERT_EQUAL_INT(COAP_CF_JSON, d.content_format);
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "unit=f", EMBED_FALSE, 0x0802));
+    notify("/q");
+    TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());
+    TEST_ASSERT_TRUE(dec(sent_bytes(), sent_len(), &d));
+    TEST_ASSERT_EQUAL_STRING("unit=f", g_query);
+    TEST_ASSERT_EQUAL_INT(COAP_CF_TEXT, d.content_format);
+    TEST_ASSERT_EQUAL_INT(3, d.observe);
+}
+
+// RFC 7641 sec 4.2: a notification that is no 2.xx has no Observe option, and it is the last one. A GET that gets an
+// error does not register, and it ends an earlier registration.
+void test_rfc7641_an_error_ends_the_observation(void)
+{
+    uint8_t req[64];
+    CoapDec d;
+    query_resource();
+    server_open();
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "a", EMBED_FALSE, 0x0811));
+    g_gone = EMBED_TRUE;
+    notify("/q");
+    TEST_ASSERT_TRUE(dec(sent_bytes(), sent_len(), &d));
+    TEST_ASSERT_EQUAL_UINT((uint8_t)COAP_RSP_NOT_FOUND, d.code);
+    TEST_ASSERT_EQUAL_INT(-1, d.observe);
+    g_gone = EMBED_FALSE;
+    notify("/q");
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
+
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "a", EMBED_FALSE, 0x0812));
+    g_gone = EMBED_TRUE;
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "a", EMBED_FALSE, 0x0813));
+    TEST_ASSERT_TRUE(dec(sent_bytes(), sent_len(), &d));
+    TEST_ASSERT_EQUAL_INT(-1, d.observe);
+    g_gone = EMBED_FALSE;
+    notify("/q");
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
+}
+
+// RFC 7641 sec 2: an Observe value of another number than 0 and 1 has no effect, and one longer than 3 octets is no
+// Observe option.
+void test_rfc7641_an_observe_value_with_no_meaning(void)
+{
+    static const uint8_t LONG[4] = {0};
+    uint8_t req[64];
+    query_resource();
+    server_open();
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 0u, "a", EMBED_FALSE, 0x0821));
+    inject(5683, "10.0.0.9", 40000, req, observe_query(req, 2u, "a", EMBED_FALSE, 0x0822));
+    TEST_ASSERT_EQUAL_INT(-1, observe_seq_of_last_reply());
+    notify("/q");
+    TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());
+
+    CoapEnc e;
+    enc_init(&e, req, (uint8_t)COAP_TYPE_CON, (uint8_t)COAP_GET, NULL, 0, 0x0823);
+    enc_option(&e, 6, LONG, sizeof(LONG));
+    enc_option(&e, 11, (const uint8_t *)"q", 1);
+    inject(5683, "10.0.0.10", 40000, req, e.len);
+    TEST_ASSERT_EQUAL_INT(-1, observe_seq_of_last_reply());
+}
+
+// RFC 7252 sec 4.4: two messages to one client never have the same Message ID in one exchange lifetime, also in one
+// millisecond. A Reset ends the observation of the notification that it names, and no other one (RFC 7641 sec 3.6).
+void test_each_notification_has_its_own_message_id(void)
+{
+    static const uint8_t TOKENS[2] = {0x41, 0x42};
+    uint8_t req[64];
+    uint8_t rst[8];
+    CoapEnc e;
+    server_open();
+    for (uint32_t k = 0u; k < 2u; k++)
+    {
+        const size_t len = build_observe_get(req, "temp", 0, &TOKENS[k], 1, (uint16_t)(0x0831u + k));
+        inject(5683, "10.0.0.9", 40000, req, len);
+    }
+    // A Reset before the first notification names none of them
+    enc_init(&e, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, 0x0000);
+    inject(5683, "10.0.0.9", 40000, rst, e.len);
+    notify("/temp");
+    TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());
+    const uint8_t *const one = protocore_net_host_udp_at(0u)->data;
+    const uint8_t *const two = protocore_net_host_udp_at(1u)->data;
+    TEST_ASSERT_TRUE(one[2] != two[2] || one[3] != two[3]);
+
+    enc_init(&e, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, last_mid());
+    inject(5683, "10.0.0.9", 40000, rst, e.len);
+    notify("/temp");
+    TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());
+    TEST_ASSERT_EQUAL_UINT8(TOKENS[0], sent_bytes()[4]);
+}
+
 void test_coap_observe_over_udp()
 {
     reset_udp();
@@ -1715,7 +2129,10 @@ void test_coap_observe_over_udp()
     inject(5683, "10.0.0.9", 40000, req, rl);
     uint8_t rst[8];
     CoapEnc re;
-    enc_init(&re, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, 0x0004);
+    protocore_net_host_udp_reset();
+    CoapV.observe.path = "/temp";
+    Coap.notify(protocore_coap_span());
+    enc_init(&re, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, last_mid());
     inject(5683, "10.0.0.9", 40000, rst, re.len);
     protocore_net_host_udp_reset();
     CoapV.observe.path = "/temp";
@@ -1724,6 +2141,10 @@ void test_coap_observe_over_udp()
 
     CoapV.observe.path = "/no-such-resource";
     Coap.notify(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
+    CoapV.observe.path = NULL;
+    Coap.notify(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
 }
 
 void test_coap_observe_registry_full()
@@ -1743,16 +2164,6 @@ void test_coap_observe_registry_full()
     }
     CoapV.observe.path = "/temp";
     Coap.notify(protocore_coap_span());
-}
-
-static int observe_seq_of_last_reply()
-{
-    CoapDec d;
-    if (!sent_len() || !dec(sent_bytes(), sent_len(), &d))
-    {
-        return -2;
-    }
-    return d.observe;
 }
 
 void test_coap_observe_registry_key_fields()
@@ -1857,7 +2268,17 @@ void test_coap_observe_targeted_removal()
     inject(5683, "10.0.0.9", 40000, req, rl);
     TEST_ASSERT_EQUAL_INT(2, observe_seq_of_last_reply());
 
-    enc_init(&re, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, 0x0407);
+    protocore_net_host_udp_reset();
+    CoapV.observe.path = "/temp";
+    Coap.notify(protocore_coap_span());
+    TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());
+    const uint8_t *const first = protocore_net_host_udp_at(0u)->data; // the client 10.0.0.9 registered first
+    enc_init(&re, rst, (uint8_t)COAP_TYPE_RST, 0, NULL, 0, (uint16_t)((first[2] << 8) | first[3]));
+    inject(5683, "10.0.0.21", 40000, rst, re.len); // another client cannot end the observation
+    protocore_net_host_udp_reset();
+    rl = build_observe_get(req, "temp", 0, tok_a, 2, 0x0407);
+    inject(5683, "10.0.0.9", 40000, req, rl);
+    TEST_ASSERT_EQUAL_INT(3, observe_seq_of_last_reply());
     inject(5683, "10.0.0.9", 40000, rst, re.len);
     protocore_net_host_udp_reset();
     rl = build_observe_get(req, "temp", 0, tok_a, 2, 0x0408);
@@ -1867,7 +2288,7 @@ void test_coap_observe_targeted_removal()
     protocore_net_host_udp_reset();
     rl = build_observe_get(req, "temp", 0, tok_a, 2, 0x0409);
     inject(5683, "10.0.0.20", 40000, req, rl);
-    TEST_ASSERT_EQUAL_INT(2, observe_seq_of_last_reply());
+    TEST_ASSERT_EQUAL_INT(3, observe_seq_of_last_reply());
 }
 
 void test_coap_notify_clamps_oversized_body()
@@ -1953,8 +2374,8 @@ static uint32_t mock_clock()
     return g_now_ms;
 }
 
-// Move the source and take the reading off it. Clock.ms is a stamp Clock.millis leaves behind, and
-// the dedup lifetime is compared against that stamp. Thus a source moved without one never expires.
+// Move the source, and take its new reading. The lifetime of an entry counts from Clock.ms, and only Clock.millis sets
+// that member.
 static void at_ms(uint32_t now)
 {
     g_now_ms = now;
@@ -2075,6 +2496,69 @@ void test_dedup_expiry()
     Clock.src.fn = NULL;
     Clock.src.ticks_per_second = 1000;
     Clock.set_ms(Clock.internal);
+}
+
+// Clients can use one Message ID, from two addresses or from two ports. Each gets its own entry, and an entry past its
+// lifetime takes a new exchange.
+void test_dedup_two_clients_with_one_message_id(void)
+{
+    static const char *const CLIENTS[3] = {"10.0.0.1", "10.0.0.2", "10.0.0.2"};
+    static const uint16_t PORTS[3] = {5683u, 5683u, 5684u};
+    static const uint8_t ANSWERS[3][2] = {{1, 1}, {2, 2}, {3, 3}};
+    static_assert(PROTOCORE_COAP_DEDUP_ENTRIES >= 3, "each client needs an entry");
+    Clock.src.fn = mock_clock;
+    Clock.src.ticks_per_second = 1000;
+    Clock.set_ms(Clock.internal);
+    at_ms(1000);
+    Coap.reset(protocore_coap_span());
+    for (uint32_t round = 0u; round < 2u; round++)
+    {
+        for (size_t k = 0u; k < 3u; k++)
+        {
+            CoapV.exchange.src_ip = CLIENTS[k];
+            CoapV.exchange.src_port = PORTS[k];
+            CoapV.exchange.mid = 0x0042;
+            CoapV.exchange.resp = ANSWERS[k];
+            CoapV.exchange.resp_len = sizeof(ANSWERS[k]);
+            Coap.dedup_store(protocore_coap_span());
+            TEST_ASSERT_TRUE(CoapV.ok);
+        }
+        for (size_t k = 0u; k < 3u; k++)
+        {
+            CoapV.exchange.src_ip = CLIENTS[k];
+            CoapV.exchange.src_port = PORTS[k];
+            Coap.dedup_lookup(protocore_coap_span());
+            TEST_ASSERT_TRUE(CoapV.ok);
+            TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWERS[k], CoapV.bytes, sizeof(ANSWERS[k]));
+        }
+        at_ms(1000 + PROTOCORE_COAP_DEDUP_LIFETIME_MS);
+    }
+    Clock.src.fn = NULL;
+    Clock.src.ticks_per_second = 1000;
+    Clock.set_ms(Clock.internal);
+}
+
+// With no client or no answer, the cache keeps nothing and gives nothing.
+void test_dedup_with_an_absent_operand(void)
+{
+    static const uint8_t ANSWER[2] = {1, 2};
+    CoapV.exchange.src_ip = NULL;
+    CoapV.exchange.src_port = 5683;
+    CoapV.exchange.mid = 0x0043;
+    CoapV.exchange.resp = ANSWER;
+    CoapV.exchange.resp_len = sizeof(ANSWER);
+    Coap.dedup_store(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
+    Coap.dedup_lookup(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
+    CoapV.exchange.src_ip = "10.0.0.1";
+    CoapV.exchange.resp = NULL;
+    Coap.dedup_store(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
+    CoapV.exchange.resp = ANSWER;
+    CoapV.exchange.resp_len = 0u;
+    Coap.dedup_store(protocore_coap_span());
+    TEST_ASSERT_FALSE(CoapV.ok);
 }
 
 void test_dedup_too_large_not_cached()
@@ -2222,6 +2706,10 @@ int main()
     RUN_TEST(test_coap_udp_handler_basic);
 #if PROTOCORE_ENABLE_COAP_OBSERVE
     RUN_TEST(test_coap_observe_over_udp);
+    RUN_TEST(test_rfc7641_a_notification_has_the_query_of_its_client);
+    RUN_TEST(test_rfc7641_an_error_ends_the_observation);
+    RUN_TEST(test_rfc7641_an_observe_value_with_no_meaning);
+    RUN_TEST(test_each_notification_has_its_own_message_id);
     RUN_TEST(test_coap_observe_registry_full);
     RUN_TEST(test_coap_observe_registry_key_fields);
     RUN_TEST(test_coap_observe_zero_length_token);
@@ -2230,11 +2718,20 @@ int main()
     RUN_TEST(test_coap_observe_on_discovery_is_not_registered);
     RUN_TEST(test_coap_udp_edge_datagrams);
 #endif
+    RUN_TEST(test_rfc7252_the_host_and_the_port_of_a_request);
+    RUN_TEST(test_rfc7252_a_request_for_a_proxy);
+    RUN_TEST(test_rfc7252_the_format_that_the_client_takes);
+    RUN_TEST(test_a_non_confirmable_answer_has_its_own_message_id);
+    RUN_TEST(test_accept_leaves_errors_and_the_same_format_alone);
+    RUN_TEST(test_process_with_an_absent_operand);
+    RUN_TEST(test_an_acknowledgement_gets_no_datagram);
+    RUN_TEST(test_rfc7959_each_client_uploads_its_own_body);
     RUN_TEST(test_non_confirmable_malformed_is_silent);
     RUN_TEST(test_response_code_as_request_is_method_not_allowed);
     RUN_TEST(test_block1_ignored_on_get);
     RUN_TEST(test_block1_block_size_change_is_incomplete);
     RUN_TEST(test_block1_empty_intermediate_block);
+    RUN_TEST(test_accept_on_an_error_and_on_a_body_with_no_format);
     RUN_TEST(test_error_response_carries_no_observe_or_block2);
     RUN_TEST(test_block2_offset_at_end_of_representation);
     RUN_TEST(test_block2_on_empty_success_body);
@@ -2284,6 +2781,8 @@ int main()
     RUN_TEST(test_dedup_store_lookup_roundtrip);
     RUN_TEST(test_dedup_full_address_keying);
     RUN_TEST(test_dedup_expiry);
+    RUN_TEST(test_dedup_two_clients_with_one_message_id);
+    RUN_TEST(test_dedup_with_an_absent_operand);
     RUN_TEST(test_dedup_too_large_not_cached);
     RUN_TEST(test_dedup_eviction_and_update);
     RUN_TEST(test_dedup_handler_replays_without_rerunning);

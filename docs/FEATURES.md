@@ -337,6 +337,12 @@ two times.
 `PROTOCORE_COAP_DEDUP_ENTRIES` sets the cache size (default 4), and `PROTOCORE_COAP_DEDUP_LIFETIME_MS`
 sets the time that an entry stays valid (EXCHANGE_LIFETIME). Set the entries to 0 to remove the cache from the build.
 
+The cache also has the Non-confirmable requests. A repeated one runs no handler and gets no second answer.
+
+The server takes the Uri-Host and Uri-Port options. The Accept option names the one format that the client takes, and
+the handler reads it in `CoapRequest.accept`. A body in another format becomes a 4.06. The server is no proxy, and it
+answers Proxy-Uri and Proxy-Scheme with 5.05.
+
 Separate responses and CON retransmission are not in the design. The server answers inline:
 it serves a request before its handler returns. It sends each notification as Non-confirmable. Thus it
 never sends a Confirmable message that it must send again. Default off. A unit test covers the codec
@@ -356,8 +362,11 @@ option (descriptive, for responses) and the Block1 option (control, for upload r
 - Block1: the server puts a POST/PUT payload larger than one block together in a single BSS buffer.
 
 The server sends 2.31 Continue for each block before the last one. The last block runs the
-handler with the whole payload. The server does one block-wise transfer at a time, with one buffer, and
-thus it is deterministic. A block out of order, or a block that is too large, gives 4.08 / 4.13. The
+handler with the whole payload.
+
+The server does one block-wise transfer at a time, with one buffer, and
+thus it is deterministic. The buffer belongs to one client, one method and one path with its query. Thus the blocks
+of two clients never mix. A block out of order, or a block that is too large, gives 4.08 / 4.13. The
 Size1/Size2 options and the `/.well-known/core` list are out of scope.
 
 ## CoAP Observe
@@ -366,7 +375,9 @@ Size1/Size2 options and the `/.well-known/core` list are out of scope.
 
 CoAP resource observation, RFC 7641. It needs COAP. Default off. When set, a client GET with the Observe option registers the client as an observer of a resource.
 
-The application calls `protocore_coap_notify(path)` to send the current representation of the resource to each observer. That is a CoAP notification from the server port, with an Observe sequence that increases. The server removes an observer on a GET that ends the registration, on an RST from the client, or on a send failure.
+The application calls `protocore_coap_notify(path)` to send the current representation of the resource to each observer. That is a CoAP notification from the server port, with an Observe sequence that increases. The server removes an observer on a GET that ends the registration, on an RST from the client, or on a send failure. A resource that answers with an error also ends the observation.
+
+Each notification has its own Message ID, and an RST ends only the observation that it names. A notification has the query and the Accept of its client.
 
 ## Config IO
 
@@ -915,7 +926,9 @@ Content` directly from the cache, with the current send pump in constant memory.
 
 The store has two tiers. The first is RAM with a bound (L1, hot, LRU + TTL). The second is an optional SD tier on dbm/WAL (L2, persistent across a reboot, when DBM is on). A miss, or a new validation of a stale entry, gets the origin with no wait.
 
-The client request waits, and it continues from the poll loop of the server. Thus the worker never stops. Each failure path (a miss, a full cache, an origin that is down, an object that is too large) fails open to the origin.
+The client request waits, and it continues from the poll loop of the server. Thus the worker never stops. When the pool has no place for a fetch, the request goes to the routes of the server.
+
+The client gets the `Cache-Control`, `Vary`, `Location` and `Content-Encoding` fields of the origin. An origin that is down gives the last good copy, or a 502 when there is none. An answer larger than the fetch buffer (`PROTOCORE_EDGE_FETCH_BUF`) or the cache entry (`PROTOCORE_EDGE_BODY_MAX`) also gives a 502. The cache never sends a part of an answer.
 
 The cache key is deterministic: the method, the host and the path (and the optional query). The L2 key
 is a SHA-256 digest of it, and `Vary` gives a second key. An explicit purge (single, or by prefix or
@@ -4691,7 +4704,7 @@ The STOMP 1.2 frame codec. Default off. `services/iot/stomp` is a codec with no 
 Simple/Streaming Text Oriented Messaging Protocol.
 
 - `protocore_stomp_build()` writes a frame. That is a command, escaped `key:value` headers, a blank line
-  and a body that ends with NUL.
+  and a body that ends with NUL. A CONNECT frame has no escapes, thus the call refuses a line end in its headers.
 - `protocore_stomp_parse()` is a cursor that does not change the data. It reports the command, the key and
   value slices of the headers, and the body. It obeys `content-length`, accepts `\r\n` line ends, and passes
   over each `heart-beat` of the broker.

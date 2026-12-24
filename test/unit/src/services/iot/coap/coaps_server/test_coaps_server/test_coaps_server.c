@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -69,14 +69,13 @@ typedef struct
     char ip[16];
     uint16_t port;
 } OutDg;
-// Three seams, one per arm. Thus every case below reads the same either way: reset the outbound
-// capture, take what the server sent to a peer, put one datagram in, and turn the loop once.
+// Each arm has the same functions. They reset the capture, take an answer of the server, put one datagram in, and turn
+// the loop once.
 
 #if PROTOCORE_HAS_NET_STACK
 
-// The server binds a UdpListener. Thus a datagram goes in through the host UDP driver - which calls
-// the recv callback the core armed - and a reply is read out of that driver's send capture. Both
-// halves are the path the target runs.
+// The server binds a UdpListener. Thus a datagram goes in through the host UDP driver, and an answer comes out of its
+// capture. The target runs the same path.
 static void out_reset()
 {
     protocore_net_host_udp_reset();
@@ -126,9 +125,8 @@ static embed_bool ingest_dgram(const uint8_t *data, size_t len, const char *ip, 
                : EMBED_FALSE;
 }
 
-// One turn of the loop, in the order the loop takes it: handle() takes the clock reading its whole
-// pass compares against (Clock.ms is that stamp, not a read of the source), then the listener's ring
-// is drained into the server's, then the server services what that left it.
+// One turn of the loop, in the order of the target. The clock takes its reading first. The listener then empties its
+// ring into that of the server, and the server serves it.
 static void pump(void)
 {
     Clock.millis(Clock.internal);
@@ -686,7 +684,8 @@ static void test_cid_address_migration(void)
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
 
-static void ingest_real_client_hello(const char *ip, uint16_t port)
+// One ClientHello from ip:port. With no share of X25519 in it, the server answers with a HelloRetryRequest.
+static void ingest_client_hello(const char *ip, uint16_t port, embed_bool share)
 {
     uint8_t client_pub[32];
     Curve25519V.x25519_base_args.out = client_pub;
@@ -694,6 +693,11 @@ static void ingest_real_client_hello(const char *ip, uint16_t port)
     Curve25519.x25519_base(tw);
     uint8_t ch[256];
     size_t ch_len = build_client_hello(ch, client_pub, NULL, 0);
+    if (!share)
+    {
+        ch[ch_len - 36u] = 0x0A; // the group of the share is one that nobody knows
+        ch[ch_len - 35u] = 0x0A;
+    }
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
                                                        (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
@@ -703,6 +707,11 @@ static void ingest_real_client_hello(const char *ip, uint16_t port)
                                                       ch_fl, ch_rec, sizeof(ch_rec));
     size_t ch_rl = dtls_record_n;
     TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, ip, port));
+}
+
+static void ingest_real_client_hello(const char *ip, uint16_t port)
+{
+    ingest_client_hello(ip, port, EMBED_TRUE);
 }
 
 static void ingest_bad_client_hello(const char *ip, uint16_t port)
@@ -782,14 +791,8 @@ static void test_poll_when_stopped(void)
 
 #if PROTOCORE_HAS_NET_STACK
 
-// ring_push refuses a zero-length datagram on both arms, but here its answer is discarded in
-// udp_ingest_cb, so what is asserted is the consequence: nothing was queued, so no slot opens and
-// the peer is never written to.
-//
-// Only the zero-length half. The over-long half cannot arise on this arm: the stack stages a
-// datagram into PROTOCORE_UDP_RX_BUF_SIZE (1472) bytes, which is already under the server's own
-// PROTOCORE_COAPS_MAX_DATAGRAM (1500). Thus nothing over-long ever reaches ring_push. That refusal is
-// covered on the arm where the caller states the length, in native_coaps_server_nostack.
+// The server refuses an empty datagram. Thus no connection opens, and the peer gets no answer. A datagram that is too
+// long cannot come here, because the stack cuts it at PROTOCORE_UDP_RX_BUF_SIZE. The other arm has that case.
 static void test_a_zero_length_datagram_is_dropped(void)
 {
     uint8_t d[8] = {0};
@@ -830,13 +833,85 @@ static void test_ingest_ring_full(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_COAPS_INGEST_RING - 1, pushed);
 }
 
-// The two ends of the address ring_push copies: no address at all is refused and not copied,
-// and one longer than the entry holds is taken truncated and not refused.
+// A datagram with no address gets a refusal. The ring takes a text that is no address, and the poll gives it no
+// connection.
 static void test_ingest_addr_copy_edges(void)
 {
     uint8_t d[8] = {0x16, 0, 0, 0, 0, 0, 0, 0};
     TEST_ASSERT_FALSE(ingest_dgram(d, sizeof d, NULL, 1));
     TEST_ASSERT_TRUE(ingest_dgram(d, sizeof d, "111.111.111.111.111.111", 2));
+}
+
+// The value of extension @p type in a ServerHello, and its length in @p len_out. NULL where it is absent.
+static const uint8_t *sh_extension(const uint8_t *sh, size_t len, uint16_t type, size_t *len_out)
+{
+    size_t at = 4u + 2u + 32u;
+    at += 1u + sh[at];  // the session id
+    at += 2u + 1u + 2u; // the suite, the compression, the length of the extensions
+    while (at + 4u <= len)
+    {
+        const uint16_t found = (uint16_t)((sh[at] << 8) | sh[at + 1u]); // Explicit cast: two octets
+        *len_out = ((size_t)sh[at + 2u] << 8) | sh[at + 3u];            // Explicit cast: two octets
+        at += 4u;
+        if (found == type)
+        {
+            return sh + at;
+        }
+        at += *len_out;
+    }
+    return NULL;
+}
+
+// RFC 9147 sec 5.1: the cookie proves the address of the client. It names an IPv6 address as it does an IPv4 one, and
+// the same cookie from another address has no value.
+static void test_a_cookie_names_the_address_of_its_client(void)
+{
+    static const char *const CLIENTS[2] = {"2001:db8::5", "10.0.0.5"};
+    static const uint8_t ADDRESSES[2][18] = {
+        {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0x9C, 0x41},
+        {10, 0, 0, 5, 0x9C, 0x41},
+    };
+    static const size_t LENGTHS[2] = {18u, 6u};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        OutDg dg;
+        uint8_t hello[1024];
+        uint8_t other[18];
+        uint8_t payload[1];
+        size_t payload_len = 0u;
+        size_t len = 0u;
+        out_reset();
+        ingest_client_hello(CLIENTS[k], 40001u, EMBED_FALSE);
+        pump();
+        TEST_ASSERT_TRUE(take_out_for(CLIENTS[k], 40001u, &dg));
+        const size_t hello_len = frag_to_tls(dg.buf + 13u, dg.len - 13u, hello);
+        TEST_ASSERT_TRUE(hello_len > 0u);
+        const uint8_t *const cookie = sh_extension(hello, hello_len, 0x002Cu, &len);
+        TEST_ASSERT_NOT_NULL(cookie);
+        TEST_ASSERT_TRUE(DtlsHandshake.cookie_verify(dtls_handshake_work, tw, SERVER_COOKIE_KEY, Clock.ms, 1000u,
+                                                     ADDRESSES[k], LENGTHS[k], cookie + 2u, len - 2u, payload,
+                                                     sizeof(payload), &payload_len));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = ADDRESSES[k], .bytes = LENGTHS[k]);
+        other[LENGTHS[k] - 3u] ^= 1u; // the last octet of the address
+        TEST_ASSERT_FALSE(DtlsHandshake.cookie_verify(dtls_handshake_work, tw, SERVER_COOKIE_KEY, Clock.ms, 1000u,
+                                                      other, LENGTHS[k], cookie + 2u, len - 2u, payload,
+                                                      sizeof(payload), &payload_len));
+    }
+}
+
+// With no sink, the answers of the server go nowhere, and the server runs on.
+static void test_a_server_with_no_sink(void)
+{
+    static const uint8_t RECORD[1] = {0x16};
+    TEST_ASSERT_FALSE(ingest_dgram(NULL, sizeof(RECORD), "10.0.0.5", 1u));
+    CoapsServerV.sink.fn = NULL;
+    CoapsServer.set_out_sink(protocore_coaps_server_span());
+    ingest_real_client_hello("10.0.0.5", 40001u);
+    pump();
+    CoapsServer.active_conns(protocore_coaps_server_span());
+    TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
+    OutDg dg;
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001u, &dg));
 }
 
 static void test_malformed_peer_addr(void)
@@ -939,8 +1014,7 @@ static void test_unknown_cid_dropped(void)
 }
 
 #if PROTOCORE_HAS_NET_STACK
-// A send the stack refuses leaves the slot where it was: the handshake is still up and the peer just
-// sees nothing, which is what a lost datagram looks like to it.
+// When the stack refuses a send, the connection stays. For the peer, that is the same as a lost datagram.
 static void test_a_refused_send_keeps_the_slot(void)
 {
     // The link is down, and the stack refuses the send.
@@ -1070,6 +1144,8 @@ int main(void)
     RUN_TEST(test_ingest_ring_full);
     RUN_TEST(test_ingest_addr_copy_edges);
     RUN_TEST(test_malformed_peer_addr);
+    RUN_TEST(test_a_cookie_names_the_address_of_its_client);
+    RUN_TEST(test_a_server_with_no_sink);
 #endif
     RUN_TEST(test_fatal_handshake_frees_slot);
     RUN_TEST(test_pool_full_rejects_new_peer);

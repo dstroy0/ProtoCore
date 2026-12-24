@@ -175,7 +175,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_dtls_tls13_rfc` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_dtls_tls13` | The TLS 1.3 messages the DTLS 1.3 handshake adds to tls13_msg, compiled for the DTLS path. |
 | `native_edge_cache` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch` | CDN edge-cache engine (server/web/edge_cache). |
 | `native_edge_cache_core` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_cache/test_edge_cache` | CDN edge-cache pure engine (server/web/edge_cache/edge_cache) plus the shared single-range `Range: bytes=...` parser it serves 206 windows with (network_drivers/application/http_range). |
-| `native_edge_cache_proxy` | `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/server/web/edge_cache/test_edge_cache_proxy` |  |
+| `native_edge_cache_proxy` | `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_EDGE_CACHE_SLOTS=2` | `unit/src/server/web/edge_cache/test_edge_cache_proxy` |  |
 | `native_edge_cache_sd` | `PROTOCORE_ENABLE_WAL=1`, `PROTOCORE_ENABLE_DBM=1`, `PROTOCORE_DBM_VAL_MAX=1024`, `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_cache_sd/test_edge_cache_sd` | CDN edge-cache L2 SD-persistence tier (server/web/edge_cache/edge_cache_sd). |
 | `native_edge_mesh` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_EDGE_MESH=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_mesh/test_edge_mesh` | CDN edge-cache mesh sibling-cache codec (server/web/edge_cache/edge_mesh). |
 | `native_enip` | `PROTOCORE_ENABLE_ENIP=1` | `unit/src/services/fieldbus/enip/test_enip` | EtherNet/IP encapsulation codec (services/fieldbus/enip): the 24-octet header, RegisterSession + SendRRData builders (Common Packet Format), and the SendRRData reply extractor. |
@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6826 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6882 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -6653,7 +6653,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_coap (66 tests)</b></summary>
+<summary><b>test_coap (81 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_option_capacity_stop</b></summary>
@@ -6680,6 +6680,56 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert equal uint (0, sent_len())`
       * `Assert equal uint (0, sent_len())`
       * `Assert equal uint (0, sent_len())`
+      * `Assert false (CoapV.ok)`
+      * `Assert false (CoapV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7641_a_notification_has_the_query_of_its_client</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, observe_seq_of_last_reply())`
+      * `Assert true (dec(sent_bytes(), sent_len(), &d))`
+      * `Assert equal string ("unit=c", g_query)`
+      * `Assert equal int (COAP_CF_JSON, d.content_format)`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+      * `Assert true (dec(sent_bytes(), sent_len(), &d))`
+      * `Assert equal string ("unit=f", g_query)`
+      * `Assert equal int (COAP_CF_TEXT, d.content_format)`
+      * `Assert equal int (3, d.observe)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7641_an_error_ends_the_observation</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dec(sent_bytes(), sent_len(), &d))`
+      * `Assert equal uint ((uint8_t)COAP_RSP_NOT_FOUND, d.code)`
+      * `Assert equal int (-1, d.observe)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+      * `Assert true (dec(sent_bytes(), sent_len(), &d))`
+      * `Assert equal int (-1, d.observe)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7641_an_observe_value_with_no_meaning</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, observe_seq_of_last_reply())`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+      * `Assert equal int (-1, observe_seq_of_last_reply())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_notification_has_its_own_message_id</b> &mdash; <i>A Reset before the first notification names none of them</i></summary>
+
+    * **Objective**: A Reset before the first notification names none of them
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
+      * `Assert true (one[2] != two[2] || one[3] != two[3])`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_UINT8(TOKENS[0], sent_bytes()[4]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -6716,8 +6766,10 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert equal int (2, observe_seq_of_last_reply())`
       * `Assert equal int (2, observe_seq_of_last_reply())`
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
+      * `Assert equal int (3, observe_seq_of_last_reply())`
       * `Assert equal int (1, observe_seq_of_last_reply())`
-      * `Assert equal int (2, observe_seq_of_last_reply())`
+      * `Assert equal int (3, observe_seq_of_last_reply())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -6750,6 +6802,87 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert equal uint ((uint8_t)COAP_RSP_CREATED, d.code)`
       * `Assert equal int (-1, d.observe)`
       * `Assert equal uint (0, sent_len())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7252_the_host_and_the_port_of_a_request</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 3, host, 9u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 3, host, 255u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 3, host, 256u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 3, host, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 7, host, 2u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 7, host, 3u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7252_a_request_for_a_proxy</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_PROXYING_NOT_SUPPORTED,`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_PROXYING_NOT_SUPPORTED,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7252_the_format_that_the_client_takes</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CONTENT, code_with_option((uint8_t)COAP_GET, 17, NULL, 0u)); // text is 0`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_NOT_ACCEPTABLE, code_with_option((uint8_t)COAP_GET, 17, JSON, 1u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_BAD_OPTION, code_with_option((uint8_t)COAP_GET, 17, JSON, 3u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, code_with_option((uint8_t)COAP_POST, 17, JSON, 1u));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, code_with_option((uint8_t)COAP_POST, 12, JSON, 3u));`
+      * `Assert equal int (COAP_CF_NONE, g_cf)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_non_confirmable_answer_has_its_own_message_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sent_len() > 4u)`
+      * `Assert false (g_called)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, sent_len());`
+      * `TEST_ASSERT_EQUAL_UINT16((uint16_t)(mids[0] + 1u), mids[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_accept_leaves_errors_and_the_same_format_alone</b></summary>
+
+    * **Assertions**:
+      * `Assert true (CoapV.n >= 4u)`
+      * `TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_process_with_an_absent_operand</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, CoapV.n);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, CoapV.n);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_acknowledgement_gets_no_datagram</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, sent_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7959_each_client_uploads_its_own_body</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(next, upload("10.0.0.9", 5000, post, "temp", "a", 0, 1, 'A'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.10", 5000, post, "temp", "a", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5001, post, "temp", "a", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, (uint8_t)COAP_PUT, "temp", "a", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "big", "a", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "temp", "b", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8(missing, upload("10.0.0.9", 5000, post, "temp", "a", 1, 0, 'B'));`
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)COAP_RSP_CREATED, upload("10.0.0.9", 5000, post, "temp", "a", 1, 0, 'A'));`
+      * `TEST_ASSERT_EQUAL_size_t(128u, g_payload_len);`
+      * `TEST_ASSERT_EQUAL_UINT8('A', g_payload[k]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -6804,6 +6937,15 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert false (g_called)`
       * `Assert true (dec(resp, n, &d))`
       * `Assert equal uint ((uint8_t)COAP_RSP_REQUEST_ENTITY_INCOMPLETE, d.code)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_accept_on_an_error_and_on_a_body_with_no_format</b></summary>
+
+    * **Assertions**:
+      * `Assert true (CoapV.ok)`
+      * `Assert true (CoapV.n >= 4u)`
+      * `TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -7004,9 +7146,9 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_block2_reserved_szx</b> &mdash; <i>RFC 7959 sec 2.2: "The value 7 for SZX (which would indicate a block size of 2048) is reserved, i.e., MUST NOT be sent and MUST lead to a 4.00 Bad Request response code upon reception in a request." B...</i></summary>
+    <summary><b>test_block2_reserved_szx</b> &mdash; <i>RFC 7959 sec 2.2: the value 7 for SZX has no size, and it leads to a 4.00 Bad Request.</i></summary>
 
-    * **Objective**: RFC 7959 sec 2.2: "The value 7 for SZX (which would indicate a block size of 2048) is reserved, i.e., MUST NOT be sent and MUST lead to a 4.00 Bad Request response code upon reception in a request." B...
+    * **Objective**: RFC 7959 sec 2.2: the value 7 for SZX has no size, and it leads to a 4.00 Bad Request.
     * **Assertions**:
       * `Assert true (dec(resp, n, &d))`
       * `Assert equal uint ((uint8_t)COAP_RSP_BAD_REQUEST, d.code)`
@@ -7284,6 +7426,25 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert true (CoapV.bytes != NULL)`
       * `Assert false (CoapV.bytes != NULL)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dedup_two_clients_with_one_message_id</b></summary>
+
+    * **Assertions**:
+      * `Assert true (CoapV.ok)`
+      * `Assert true (CoapV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWERS[k], CoapV.bytes, sizeof(ANSWERS[k]));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_dedup_with_an_absent_operand</b></summary>
+
+    * **Assertions**:
+      * `Assert false (CoapV.ok)`
+      * `Assert false (CoapV.ok)`
+      * `Assert false (CoapV.ok)`
+      * `Assert false (CoapV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15553,7 +15714,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache (43 tests)</b></summary>
+<summary><b>test_edge_cache (49 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9110_three_spellings_of_one_instant</b></summary>
@@ -15730,6 +15891,14 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc9111_an_age_does_not_wrap</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(INT32_MAX - 1, EdgeCacheV.secs);`
+      * `TEST_ASSERT_EQUAL_INT32(INT32_MAX, EdgeCacheV.secs);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rfc9111_fresh_predicate_is_strictly_greater</b></summary>
 
     * **Assertions**:
@@ -15790,6 +15959,59 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert true (EdgeCacheV.ok)`
       * `Assert true (EdgeCacheV.ok)`
       * `Assert not equal (0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (two), .other = (one)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_a_field_behind_each_form_of_a_line_end</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("1", field(LONE, "A", 64u))`
+      * `Assert equal string ("2", field(LONE, "B", 64u))`
+      * `Assert null (field(LONE, "C", 64u))`
+      * `Assert null (field("HTTP/1.1 200 OK\nA: 1\n\nC: 3", "C", 64u))`
+      * `Assert null (field("HTTP/1.1 200 OK\r\nA: 1\r\n\r\nC: 3", "C", 64u))`
+      * `Assert null (field("HTTP/1.1 200 OK", "A", 64u))`
+      * `Assert null (field(NULL, "A", 64u))`
+      * `Assert null (field(LONE, NULL, 64u))`
+      * `Assert null (field(LONE, "A", 0u))`
+      * `Assert false (EdgeCacheV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_is_whole_or_absent</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, key_length("h", "q", EMBED_TRUE, cap));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 1u, key_length("h", "q", EMBED_TRUE, sizeof(KEY)));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", "q", EMBED_FALSE, sizeof(KEY)));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", NULL, EMBED_TRUE, sizeof(KEY)));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(KEY) - 3u, key_length("h", "", EMBED_TRUE, sizeof(KEY)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, key_length(NULL, "q", EMBED_TRUE, sizeof(KEY)));`
+      * `Assert null (store(KEY, values))`
+      * `Assert not null (store(KEY, NULL))`
+      * `Assert not null (EdgeCacheV.entry)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_store_with_each_entry_in_use_refuses</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (store(key, ""))`
+      * `Assert null (store("GET\nh\n/new", ""))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, g_store.stats.evictions);`
+      * `Assert not null (store("GET\nh\n/new", ""))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, g_store.stats.evictions);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9111_each_directive_alone_forbids_a_stale_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (ROWS[k].no_stale, e->no_stale, ROWS[k].answer)`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(ROWS[k].lifetime, e->lifetime_s, ROWS[k].answer);`
+      * `Assert false (EdgeCacheV.ok)`
+      * `Assert false (EdgeCacheV.ok)`
+      * `Assert false (EdgeCacheV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15865,6 +16087,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert false (EdgeCacheV.ok)`
       * `Assert true (EdgeCacheV.ok)`
       * `Assert false (EdgeCacheV.ok)`
+      * `Assert true (EdgeCacheV.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(1u, EdgeCacheV.count);`
       * `Assert null (EdgeCacheV.entry)`
       * `Assert not null (EdgeCacheV.entry)`
@@ -16002,6 +16225,15 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_304_gives_its_cache_control</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("max-age=9,public", e->cache_control)`
+      * `Assert equal string ("max-age=9,public", e->cache_control)`
+      * `Assert equal string ("no-store", e->cache_control)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_304_gives_only_the_validators_that_fit</b> &mdash; <i>The next one has no Last-Modified.</i></summary>
 
     * **Objective**: The next one has no Last-Modified.
@@ -16077,7 +16309,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache_proxy (19 tests)</b></summary>
+<summary><b>test_edge_cache_proxy (40 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_reset_zeroes_every_counter</b></summary>
@@ -16232,6 +16464,225 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc9111_the_client_gets_the_cache_directives</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (client_got(FIELDS[k]), FIELDS[k])`
+      * `Assert true (client_got("X-Cache: HIT"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_past_the_cache_has_its_directives</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("Cache-Control: no-store\r\n"))`
+      * `Assert true (client_got("X-Cache: MISS"))`
+      * `Assert true (client_got("max-age=60, x=\"" X40 X40 X40 "\"\r\n"))`
+      * `Assert true (client_got("first"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);`
+      * `Assert false (client_got("max-age=60"))`
+      * `Assert true (client_got("Cache-Control: no-store\r\n"))`
+      * `Assert true (client_got("first"))`
+      * `Assert true (client_got("Cache-Control: no-store\r\n"))`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_redirect_goes_on_with_its_target</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 301 Moved Permanently\r\n"))`
+      * `Assert true (client_got("Location: /other\r\n"))`
+      * `Assert true (client_got("HTTP/1.1 502 Bad Gateway\r\n"))`
+      * `Assert false (client_got("Location"))`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+      * `Assert true (client_got("HTTP/1.1 404 "))`
+      * `Assert true (client_got("Content-Type: application/octet-stream\r\n"))`
+      * `Assert true (client_got("none"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_with_no_body</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 204 "))`
+      * `Assert false (client_got("Transfer-Encoding"))`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_field_past_the_entry_keeps_the_answer_out</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("first"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);`
+      * `Assert true (client_got("Content-Type: application/octet-stream\r\n"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, stats_now().stores);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_body_past_the_entry_is_a_502</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+      * `Assert false (client_got("bbbb"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_304_with_a_length_ends_the_validation</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("X-Cache: REVALIDATED"))`
+      * `Assert true (client_got("Cache-Control: max-age=60\r\n"))`
+      * `Assert true (client_got("first"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, stats_now().revalidations_304);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_head_gets_the_fields_only</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("X-Cache: MISS"))`
+      * `Assert false (client_got("first"))`
+      * `Assert true (client_got("X-Cache: HIT"))`
+      * `Assert false (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_cache_leaves_other_requests_alone</b> &mdash; <i>An HTTP/1.0 request can have no Host field.</i></summary>
+
+    * **Objective**: An HTTP/1.0 request can have no Host field.
+    * **Assertions**:
+      * `Assert false message (client_got("first"), OTHER[k])`
+      * `Assert true message (client_got("HTTP/1.1 404 "), OTHER[k])`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stats_now().misses);`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_route_with_no_answer_ends_its_request</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(1u, g_quiet_calls);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `Assert not equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_past_the_fetches_goes_to_the_routes</b> &mdash; <i>The clients leave.</i></summary>
+
+    * **Objective**: The clients leave.
+    * **Assertions**:
+      * `Assert equal message (slot == PROTOCORE_EDGE_FETCH_SLOTS, client_got("HTTP/1.1 404 ")`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_origin_with_a_name_that_does_not_resolve</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EdgeProxy.map(protocore_edge_cache_proxy_span(), "/n/", "http://origin.test"))`
+      * `Assert false (client_got("HTTP/1.1 "))`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_https_origin_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (EdgeProxy.map(protocore_edge_cache_proxy_span(), "/s/", "https://origin.test"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_origin_gets_the_query</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("GET /cdn/a?q=1 HTTP/1.1\r\n"))`
+      * `Assert true (client_got("other"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_past_the_fetch_buffer_is_a_502</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_or_a_directive_past_the_entry_is_not_stored</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("first"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);`
+      * `Assert true (client_got("max-age=60, x=\"" X40 X40 "\"\r\n"))`
+      * `Assert true (client_got("first"))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_with_no_entry_is_a_502</b> &mdash; <i>One client leaves, and a new answer gets its entry</i></summary>
+
+    * **Objective**: One client leaves, and a new answer gets its entry
+    * **Assertions**:
+      * `Assert true (client_got("X-Cache: MISS"))`
+      * `Assert true (host_peer_room(conn_pool[slot].pcb, 512u))`
+      * `Assert true message (protocore_resp_holds_slot(slot), "the body did not wait for its client")`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+      * `Assert true (client_got("HTTP/1.1 502 "))`
+      * `Assert true (client_got("first"))`
+      * `Assert false (protocore_resp_holds_slot(slot))`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reset_with_a_body_in_flight</b> &mdash; <i>The filler of the peer can stand before the answer.</i></summary>
+
+    * **Objective**: The filler of the peer can stand before the answer.
+    * **Assertions**:
+      * `Assert true (host_peer_room(conn_pool[1].pcb, 512u))`
+      * `Assert true (protocore_resp_holds_slot(1u))`
+      * `Assert false (protocore_resp_holds_slot(1u))`
+      * `Assert true (len > end_len)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(answer) - sizeof(HEAD), body_octets);`
+      * `Assert equal memory (LAST_CHUNK, sent + len - end_len, end_len)`
+      * `Assert true (client_got("X-Cache: MISS"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_fetch_that_cannot_start_goes_to_the_routes</b></summary>
+
+    * **Assertions**:
+      * `Assert true (count < sizeof(dialed) / sizeof(dialed[0]))`
+      * `Assert true (client_got("HTTP/1.1 404 "))`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_a_range_of_a_cached_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 206 "))`
+      * `Assert true (client_got("Content-Range: bytes 1-2/5\r\n"))`
+      * `Assert true (client_got("\r\n\r\n2\r\nir\r\n0\r\n\r\n"))`
+      * `Assert true (client_got("HTTP/1.1 416 "))`
+      * `Assert true (client_got("Content-Range: bytes */5\r\n"))`
+      * `Assert true (client_got("HTTP/1.1 200 "))`
+      * `Assert true (client_got("Accept-Ranges: bytes\r\n"))`
+      * `Assert true (client_got("first"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_purge_takes_an_entry_out</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EdgeProxy.purge(protocore_edge_cache_proxy_span(), "GET\nh\n/cdn/a"))`
+      * `Assert true (client_got("other"))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/"));`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, stats_now().purges);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_the_poll_of_a_connection_asks_the_fetch_first</b></summary>
 
     * **Assertions**:
@@ -16243,7 +16694,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache_sd (23 tests)</b></summary>
+<summary><b>test_edge_cache_sd (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serialize_roundtrip_all_fields</b></summary>
@@ -16259,9 +16710,20 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert equal string (in.content_encoding, out.content_encoding)`
       * `Assert equal string (in.vary_names, out.vary_names)`
       * `Assert equal string (in.vary_vals, out.vary_vals)`
+      * `Assert equal string (in.cache_control, out.cache_control)`
       * `TEST_ASSERT_EQUAL_UINT16(in.body_len, out.body_len);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(in.body, out.body, in.body_len);`
       * `Assert true (digest_eq(in.digest, out.digest))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_past_its_field_is_a_refusal</b> &mdash; <i>The length of the key, in the two octets behind the version and the status, in either order of the octets</i></summary>
+
+    * **Objective**: The length of the key, in the two octets behind the version and the status, in either order of the octets
+    * **Assertions**:
+      * `Assert true (EdgeCacheSdV.n > 0u)`
+      * `Assert false (EdgeCacheSdV.ok)`
+      * `Assert equal string ("", entry.key)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -16505,7 +16967,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_fetch (18 tests)</b></summary>
+<summary><b>test_edge_fetch (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fetch_content_length</b></summary>
@@ -16544,6 +17006,16 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_close_does_not_make_a_cut_answer_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (EDGE_FETCH_STATUS_PENDING, f.st)`
+      * `Assert equal (EDGE_FETCH_STATUS_OVERSIZE, run_fetch(&f, &t, 1000))`
+      * `Assert equal (EDGE_FETCH_STATUS_DONE, run_fetch(&f, &t, 1000))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(big) - 2u - (sizeof(HEAD) - 1u), f.body_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_fetch_timeout</b></summary>
 
     * **Assertions**:
@@ -16570,6 +17042,40 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert true (edge_fetcher_ok5)`
       * `Assert false (edge_fetcher_ok6)`
       * `Assert true (edge_fetcher_ok7)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_that_does_not_fit_fails_at_once</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (EDGE_FETCH_STATUS_FAILED, f.st)`
+      * `Assert equal (EDGE_FETCH_STATUS_FAILED, f.st)`
+      * `Assert equal (EDGE_FETCH_STATUS_FAILED, f.st)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_fetch_waits_for_the_name_of_its_origin</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (EDGE_FETCH_STATUS_PENDING, EdgeFetcher.pump(edge_fetch_work, &f, &t, 1u))`
+      * `Assert equal (EDGE_FETCH_STATUS_DONE, run_fetch(&f, &t, 2u))`
+      * `TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED,`
+      * `Assert equal (EDGE_FETCH_STATUS_FAILED, EdgeFetcher.pump(edge_fetch_work, &f, &t, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_silent_origin_ends_the_fetch_at_its_limit</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_PENDING,`
+      * `TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_with_no_body_ends_at_its_header_section</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (ROWS[k].whole, whole, ROWS[k].answer)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -16613,7 +17119,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
     <summary><b>test_fetch_closed_before_complete</b></summary>
 
     * **Assertions**:
-      * `Assert equal (EDGE_FETCH_STATUS_FAILED, edge_fetcher_status)`
+      * `Assert equal (EDGE_FETCH_STATUS_FAILED, run_fetch(&f, &t, 1000))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36216,9 +36722,9 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_malformed_query_is_dropped</b> &mdash; <i>QDCOUNT 1, then a label claiming five octets with three present.</i></summary>
+    <summary><b>test_a_malformed_query_is_dropped</b> &mdash; <i>QDCOUNT 1, then a label of five octets that has three.</i></summary>
 
-    * **Objective**: QDCOUNT 1, then a label claiming five octets with three present.
+    * **Objective**: QDCOUNT 1, then a label of five octets that has three.
     * **Assertions**:
       * `Assert true (MdnsServiceV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
@@ -64182,7 +64688,7 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_stomp (21 tests)</b></summary>
+<summary><b>test_stomp (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_published_error_frame</b> &mdash; <i>sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9).</i></summary>
@@ -64266,6 +64772,91 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert true (StompV.ok)`
       * `Assert equal uint (sizeof(WANT), StompV.n)`
       * `Assert equal memory (WANT, g_out, sizeof(WANT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_frame_has_no_escapes</b></summary>
+
+    * **Assertions**:
+      * `Assert true (build_one("CONNECT", "host", "a:b\\c", sizeof(g_out)))`
+      * `Assert equal memory (CONNECT, g_out, sizeof(CONNECT))`
+      * `Assert true (build_one("CONNECTED", "host", "a:b\\c", sizeof(g_out)))`
+      * `Assert equal memory (CONNECTED, g_out, sizeof(CONNECTED))`
+      * `Assert false (build_one("CONNECT", "host", "a\nlogin:x", sizeof(g_out)))`
+      * `Assert false (build_one("CONNECT", "ho:st", "a", sizeof(g_out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_build_refuses_a_command_that_is_no_line</b></summary>
+
+    * **Assertions**:
+      * `Assert false (build_one("", "a", "b", sizeof(g_out)))`
+      * `Assert false (build_one("SEND\nx", "a", "b", sizeof(g_out)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_build_escapes_a_cr_and_a_backslash</b></summary>
+
+    * **Assertions**:
+      * `Assert true (build_one("SEND", "a\\b", "c\rd", sizeof(g_out)))`
+      * `Assert equal memory (WANT, g_out, sizeof(WANT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_build_at_each_length_of_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (build_one("SEND", "a:b", "x\ny", cap))`
+      * `Assert true (build_one("SEND", "a:b", "x\ny", sizeof(ESCAPED)))`
+      * `Assert equal memory (ESCAPED, g_out, sizeof(ESCAPED))`
+      * `Assert false (build_one("CONNECT", "host", "a", cap))`
+      * `Assert true (build_one("CONNECT", "host", "a", sizeof(RAW)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_content_length_past_the_kept_headers_sizes_the_body</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse(frame, sizeof(frame)))`
+      * `Assert equal uint (PROTOCORE_STOMP_MAX_HEADERS, g_frame.header_count)`
+      * `Assert equal uint (3u, g_frame.body_len)`
+      * `Assert equal uint (sizeof(frame), StompV.consumed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_content_length_that_is_no_count</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (parse(BAD[k], len + 1u), BAD[k])`
+      * `Assert equal uint (0u, StompV.consumed)`
+      * `Assert false (parse("SEND", 4u))`
+      * `Assert false (parse("SEND\n", 5u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_unescape_stops_at_the_end_of_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (StompV.ok)`
+      * `Assert true (StompV.ok)`
+      * `Assert equal memory ("abc", g_out, 3u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_missing_operand_is_a_refusal</b></summary>
+
+    * **Assertions**:
+      * `Assert false (StompV.ok)`
+      * `Assert false (StompV.ok)`
+      * `Assert false (parse(NULL, 0u))`
+      * `Assert false (StompV.ok)`
+      * `Assert false (StompV.ok)`
+      * `Assert null (header(NULL, &len))`
+      * `Assert false (build_one("SEND", NULL, "b", sizeof(g_out)))`
+      * `Assert false (build_one("SEND", "a", NULL, sizeof(g_out)))`
+      * `Assert false (build_one("SEND", "a", "b", 0u))`
+      * `Assert false (StompV.ok)`
+      * `Assert false (StompV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64360,6 +64951,8 @@ A full directory of all **6826 test cases**, in **393** test suite directories. 
       * `Assert true (parse(FRAME, sizeof(FRAME)))`
       * `Assert null (header("receipt", &n))`
       * `Assert equal uint (0u, n)`
+      * `Assert null (header("destinations", &n))`
+      * `Assert null (header("destinatiom", &n))`
   </details>
 
   <details style="margin-left: 20px;">

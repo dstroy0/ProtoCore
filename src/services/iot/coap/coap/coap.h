@@ -1,32 +1,32 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file coap.h
  * @brief The CoAP server (RFC 7252): the message codec, a fixed resource table, and the UDP binding.
  *
- * RFC 7252 sec 3 gives the message: a 4-byte header carrying Version (Ver), Type (T), Token Length
- * (TKL), Code and Message ID, then the Token of TKL bytes, then zero or more Options in TLV form,
- * then the Payload behind the one-byte Payload Marker 0xFF.
+ * RFC 7252 sec 3 gives the message. It starts with a header of 4 bytes: Version, Type, Token Length, Code and Message
+ * ID. The Token and the Options follow. The Payload stands behind the Payload Marker 0xFF.
  *
- * A request is answered piggybacked (RFC 7252 sec 5.2.1): a Confirmable request takes an
- * Acknowledgement carrying the response, a Non-confirmable request takes a Non-confirmable response
- * (sec 5.2.3). Separate responses (sec 5.2.2) are not produced - a request is answered before its
- * handler returns - and the server never sends a Confirmable message. Thus nothing is retransmitted.
+ * The server answers in the Acknowledgement of a Confirmable request (RFC 7252 sec 5.2.1). A Non-confirmable request
+ * gets a Non-confirmable response with a Message ID of the server (sec 5.2.3). There is no separate response
+ * (sec 5.2.2), because the handler ends before the answer. The server sends no Confirmable message, thus it repeats
+ * none.
  *
- * Message deduplication (RFC 7252 sec 4.5) is kept: a Confirmable message repeated within
- * @ref PROTOCORE_COAP_DEDUP_LIFETIME_MS is recognized by its Message ID and source endpoint and
- * re-answered from a cache. Thus the request is processed only once.
+ * The server processes a message once (sec 4.5). It knows a repeated one by its Message ID and its source endpoint for
+ * @ref PROTOCORE_COAP_DEDUP_LIFETIME_MS. A repeated Confirmable request gets the same answer from a cache, and a
+ * repeated Non-confirmable one gets none.
  *
- * Resource discovery is served at "/.well-known/core" in the CoRE Link Format (RFC 6690 sec 4,
- * sec 2). The codec reads the Uri-Path (11), Content-Format (12) and Uri-Query (15) options
- * (RFC 7252 sec 5.10); an unrecognized option of class critical answers 4.02 Bad Option and an
- * elective one is ignored (sec 5.4.1). Block-wise transfer with the Block2 (23) and Block1 (27)
- * options (RFC 7959 sec 2.1) is compiled in by PROTOCORE_ENABLE_COAP_BLOCK; resource observation
- * with the Observe (6) option (RFC 7641 sec 2) by PROTOCORE_ENABLE_COAP_OBSERVE.
+ * The server answers "/.well-known/core" in the CoRE Link Format (RFC 6690 sec 4, sec 2). The codec reads Uri-Path
+ * (11), Content-Format (12), Uri-Query (15) and Accept (17) (RFC 7252 sec 5.10). It takes each Uri-Host (3) and
+ * Uri-Port (7). Proxy-Uri (35) and Proxy-Scheme (39) get a 5.05. An unknown critical option gets a 4.02, and an unknown
+ * elective one has no effect (sec 5.4.1).
  *
- * The resource table is a fixed array of PROTOCORE_COAP_MAX_RESOURCES rows in storage. A path is
- * referenced by pointer and must outlive the server.
+ * PROTOCORE_ENABLE_COAP_BLOCK adds Block2 (23) and Block1 (27) (RFC 7959 sec 2.1). PROTOCORE_ENABLE_COAP_OBSERVE adds
+ * Observe (6) (RFC 7641 sec 2).
+ *
+ * The resource table is a fixed array of PROTOCORE_COAP_MAX_RESOURCES rows. A row has a pointer to its path, and the
+ * path must outlive the server.
  *
  * The module exports one symbol, @ref Coap. Everything in coap.c has internal linkage.
  *
@@ -46,8 +46,8 @@ EMBED_BEGIN_DECLS
 /** @brief RFC 7252 sec 3 Code: a 3-bit class and a 5-bit detail, written "c.dd". */
 #define COAP_CODE(c, dd) ((uint8_t)(((c) << 5) | ((dd) & 0x1F)))
 
-// One bit per Method Code (RFC 7252 sec 12.1.1: GET 0.01, POST 0.02, PUT 0.03, DELETE 0.04), the bit
-// position being the code. OR'd into the mask a resource registers. Thus they stay integer constants.
+// One bit for each Method Code (RFC 7252 sec 12.1.1), at the position of the code. A resource registers the OR of them.
+// Thus they stay integer constants.
 #define COAP_ALLOW_GET (1u << 1)    ///< 0x02, Method Code 0.01
 #define COAP_ALLOW_POST (1u << 2)   ///< 0x04, Method Code 0.02
 #define COAP_ALLOW_PUT (1u << 3)    ///< 0x08, Method Code 0.03
@@ -86,6 +86,7 @@ EMBED_ENUM_BYTE(
     COAP_RSP_REQUEST_ENTITY_TOO_LARGE = COAP_CODE(4, 13), ///< 4.13 Request Entity Too Large (RFC 7959 sec 2.9.3)
     COAP_RSP_INTERNAL_SERVER_ERROR = COAP_CODE(5, 0),     ///< 5.00 Internal Server Error
     COAP_RSP_NOT_IMPLEMENTED = COAP_CODE(5, 1),           ///< 5.01 Not Implemented
+    COAP_RSP_PROXYING_NOT_SUPPORTED = COAP_CODE(5, 5),    ///< 5.05, the server is no proxy
 );
 
 /** @brief CoAP Content-Formats (RFC 7252 sec 12.3 Table 9; 60 from the IANA sub-registry, RFC 8949). */
@@ -112,13 +113,14 @@ typedef struct
     const uint8_t *payload;           ///< the request payload, NULL when payload_len is 0
     size_t payload_len;               ///< its length in bytes
     CoapContentFormat content_format; ///< the request's Content-Format, or COAP_CF_NONE
+    CoapContentFormat accept;         ///< the one format that the client takes (Accept), or COAP_CF_NONE
 } CoapRequest;
 
 /**
  * @brief The response a resource handler fills in.
  *
- * @c code starts at 2.05 Content. The body goes into @c payload within @c payload_cap, with
- * @c payload_len set to what was written and @c content_format naming its format.
+ * @c code starts at 2.05 Content. The handler writes the body into @c payload, up to @c payload_cap. It then sets
+ * @c payload_len and @c content_format.
  */
 typedef struct
 {
@@ -135,7 +137,7 @@ typedef void (*CoapHandler)(const CoapRequest *req, CoapResponse *resp);
 /** @brief One row of the resource table: a path, the methods it answers, and what answers them. */
 typedef struct
 {
-    const char *path;    ///< the Uri-Path it is reached at, referenced by pointer and not copied
+    const char *path;    ///< its Uri-Path, which must outlive the server
     uint8_t methods;     ///< the Method Codes it answers, as COAP_ALLOW_* bits
     CoapHandler handler; ///< what an allowed method on that path dispatches to
 } CoapResourceArgs;
@@ -145,7 +147,7 @@ typedef struct
 {
     const uint8_t *req; ///< the request datagram's octets
     size_t req_len;     ///< how many
-    uint8_t *resp;      ///< where the response datagram is built
+    uint8_t *resp;      ///< the place of the response datagram
     size_t resp_cap;    ///< how much room that has
 } CoapMessageArgs;
 
@@ -156,11 +158,12 @@ typedef struct
     const char *path; ///< the resource a notification re-renders (sec 4.2)
 } CoapObserveArgs;
 
-/** @brief RFC 7252 sec 4.5: the exchange a deduplication entry is keyed by, and what it caches. */
+/** @brief RFC 7252 sec 4.5: the client and the Message ID of an exchange, and the answer that the cache keeps. */
 typedef struct
 {
     const char *src_ip;  ///< the source endpoint's address, as text
     uint16_t src_port;   ///< its port
+    embed_bool secure;   ///< the message came over DTLS
     uint16_t mid;        ///< the Message ID that endpoint sent
     const uint8_t *resp; ///< the response a store caches for it
     size_t resp_len;     ///< how many octets that is
@@ -181,8 +184,7 @@ struct CoapInternal;
  * A caller sets the members a call takes, invokes it through ::Coap, and reads the outcome off the
  * same handle.
  *
- * No slot member: one server owns one resource table, and each call names its own subject inside its
- * own argument group. Thus no member is common to all of them.
+ * One server owns one resource table. Each call has its own group of operands, and no member is common to all of them.
  *
  * @var CoapVars::resource
  *                          the row an add registers
@@ -191,7 +193,7 @@ struct CoapInternal;
  * @var CoapVars::observe
  *                          the Observe sequence a response carries and the resource a notify renders
  * @var CoapVars::exchange
- *                          the endpoint and Message ID a deduplication entry is keyed by
+ *                          the client and the Message ID of an exchange
  * @var CoapVars::bind
  *                          the UDP port a begin binds
  * @var CoapVars::ok
@@ -203,15 +205,15 @@ struct CoapInternal;
  * @var CoapNs::reset
  *                             empty the resource table and every cache
  * @var CoapNs::add_resource
- *                             register @c resource, reporting false when the table is full
+ *                             register @c resource; @c ok is false when the table is full
  * @var CoapNs::process
- *                             answer one request datagram, emitting no Observe option
+ *                             answer one request datagram with no Observe option
  * @var CoapNs::process_observe
- *                               the same, carrying @c observe.seq in a 2.xx response (RFC 7641 sec 4.2)
+ *                               the same, with @c observe.seq in a 2.xx response (RFC 7641 sec 4.2)
  * @var CoapNs::dedup_lookup
  *                             report the response already sent for @c exchange (RFC 7252 sec 4.5)
  * @var CoapNs::dedup_store
- *                             cache the response sent for @c exchange so a repeat is answered from it
+ *                             keep the response of @c exchange for a repeated request
  * @var CoapNs::begin
  *                             bind @c bind.port and route its datagrams into the server
  * @var CoapNs::notify
@@ -219,11 +221,11 @@ struct CoapInternal;
  */
 typedef struct
 {
-    CoapResourceArgs resource; ///< what registering a resource takes
-    CoapMessageArgs msg;       ///< what answering one datagram takes
+    CoapResourceArgs resource; ///< the operands of add_resource
+    CoapMessageArgs msg;       ///< the operands of process
     CoapObserveArgs observe;   ///< what the Observe option carries
-    CoapExchangeArgs exchange; ///< what a deduplication entry is keyed by
-    CoapBindArgs bind;         ///< what binding the receive port takes
+    CoapExchangeArgs exchange; ///< the client and the Message ID
+    CoapBindArgs bind;         ///< the operand of begin
     embed_bool ok;
     size_t n;
     const uint8_t *bytes;
