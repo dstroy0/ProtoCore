@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`bcdb3bf`](https://github.com/dstroy0/ProtoCore/commit/bcdb3bfc986a14d5eeb46ce4a31d761a84cd9c87))
 - update CHANGELOG.md [skip ci] ([`1b77346`](https://github.com/dstroy0/ProtoCore/commit/1b77346983584a71635d48397dfb851744604cac))
 - update CHANGELOG.md [skip ci] ([`2e472cb`](https://github.com/dstroy0/ProtoCore/commit/2e472cba93810618b5d45a962b105d45f58eb5b4))
 - update CHANGELOG.md [skip ci] ([`072f7a1`](https://github.com/dstroy0/ProtoCore/commit/072f7a13a5fa2814521a4e610b94acbb094d0c5b))
@@ -24,6 +25,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The port takes idemIP main, and a host drops an IPv6 packet with too many options. ([`23d657e`](https://github.com/dstroy0/ProtoCore/commit/23d657e20f7309c9fae6b7433355b851fd4cf856))
+- The SSH client gives back only a connection and an entry that it holds. ([`a61920f`](https://github.com/dstroy0/ProtoCore/commit/a61920fc3ac9e18ac1e99c59edfb13dea802fbcc))
 - An event stream sends each line of its data in a field of its own, and refuses a line end in a name. ([`b22803c`](https://github.com/dstroy0/ProtoCore/commit/b22803caf3b10af4b0aadb3b23b96f177c9d5ab2))
 - A WebSocket or an event stream that finds no free entry gets a 503 and no 101 or 200 before it. ([`2d29267`](https://github.com/dstroy0/ProtoCore/commit/2d29267076867f32aed0f1a367bd487eab1ce985))
 - A WebSocket message goes to the handler of its route, and several messages in one segment each get there. ([`22af129`](https://github.com/dstroy0/ProtoCore/commit/22af1290b19bdd547893c3328688caface86dc43))
@@ -70,6 +73,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`c61b8d2`](https://github.com/dstroy0/ProtoCore/commit/c61b8d218a62e19a1ca6c007e4d0474469f679d0))
+- update the ESP32 build footprint table [skip ci] ([`3c7b901`](https://github.com/dstroy0/ProtoCore/commit/3c7b9015f6f61396f55ecaf87db017856fd2345a))
 - update the ESP32 build footprint table [skip ci] ([`b564ff7`](https://github.com/dstroy0/ProtoCore/commit/b564ff73f4d3db983fabf7ddbfde10ff22134029))
 - update the ESP32 build footprint table [skip ci] ([`6bfade2`](https://github.com/dstroy0/ProtoCore/commit/6bfade254f739501a23c3c5dbc077e2a4d60265f))
 - update the ESP32 build footprint table [skip ci] ([`dfc5347`](https://github.com/dstroy0/ProtoCore/commit/dfc5347a2b228f6ebccb9a12832300a4fab1bc04))
