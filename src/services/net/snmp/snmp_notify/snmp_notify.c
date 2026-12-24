@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,7 +39,7 @@ struct SnmpNotifyStorage
     uint8_t tx[PROTOCORE_SNMP_TRAP_BUF_SIZE];
 };
 
-// A trap is unacknowledged. Thus its request-id only has to differ from the last one. The counter
+// A trap gets no acknowledgement. Thus its request-id only has to differ from the last one. The counter
 // starts at 1 and the rest of the storage starts at zero.
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -55,8 +55,8 @@ static_assert(SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCOR
         const uint8_t *: (const struct SnmpNotifyStorage *)(const void *)((w) + SNMP_NOTIFY_OFF_CTX),                  \
         default: (struct SnmpNotifyStorage *)(void *)((w) + SNMP_NOTIFY_OFF_CTX))
 
-// One caller binding: SEQUENCE { name, typed value }. Reads the binding it is given and no module
-// state. Thus it takes that binding and not the handle.
+// One caller binding: SEQUENCE { name, typed value }. It reads the binding of the caller, and it reads no state of the
+// module.
 static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
 {
     SnmpBerV.enc = e;
@@ -103,6 +103,7 @@ static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
         SnmpBerV.tlv.bytes = vb->bytes;
         SnmpBerV.tlv.len = vb->blen;
         SnmpBer.put_octet_string(protocore_snmp_notify_span());
+        e->ok = e->ok && vb->blen == 4u; // an IpAddress has four octets (RFC 2578 sec 7.1.5)
         break;
     default:
         e->ok = EMBED_FALSE;
@@ -114,15 +115,16 @@ static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
 }
 
 // The notification PDU: request-id, error-status 0, error-index 0, then the VarBindList with
-// sysUpTime.0 and snmpTrapOID.0 first (RFC 3416 sec 4.2.6). Reads the PDU members off the handle,
-// so it takes ctx, plus the encoder it appends to.
+// sysUpTime.0 and snmpTrapOID.0 first (RFC 3416 sec 4.2.6). It reads the PDU members of the handle.
+// Thus it takes ctx, and the encoder that it appends to.
 static void append_pdu(const uint8_t *work, BerEnc *e)
 {
     SnmpBerV.enc = e;
     SnmpBerV.tlv.tag = SnmpNotifyV.pdu.pdu_tag;
     SnmpBer.seq_begin(work);
     const size_t pdu = SnmpBerV.tlv.token;
-    SnmpBerV.tlv.ival = (long)SnmpNotifyV.pdu.request_id;
+    // The request-id is an Integer32 (RFC 3416 sec 3). Thus the cast keeps its 32 bits on a host with a longer long.
+    SnmpBerV.tlv.ival = (long)(int32_t)SnmpNotifyV.pdu.request_id;
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = 0; // error-status
     SnmpBer.put_integer(work);
@@ -210,8 +212,8 @@ void protocore_snmp_notify_build_pdu(const uint8_t *work)
     SnmpNotifyV.ok = SnmpNotifyV.buf.enc->ok;
 }
 
-// SEQUENCE { version 1, community, notification PDU }: the RFC 1157 sec 4 message wrapper carrying
-// an SNMPv2c version field.
+// SEQUENCE { version 1, community, notification PDU }: the message wrapper of RFC 1157 sec 4, with
+// the version field of SNMPv2c.
 void protocore_snmp_notify_build_v2c(const uint8_t *work)
 {
     SnmpNotifyV.n = 0;
@@ -219,6 +221,12 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
     if (!SnmpNotifyV.buf.out || !SnmpNotifyV.dst.community || !SnmpNotifyV.pdu.trap_oid)
     {
         return;
+    }
+    const size_t community_len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SnmpNotifyV.dst.community, .cap = SNMP_COMMUNITY_MAX + 1);
+    if (community_len > SNMP_COMMUNITY_MAX)
+    {
+        return; // a part of a community is another community
     }
     BerEnc e;
     SnmpBerV.enc = &e;
@@ -232,8 +240,7 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = (const uint8_t *)SnmpNotifyV.dst.community;
-    SnmpBerV.tlv.len =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SnmpNotifyV.dst.community, .cap = SNMP_COMMUNITY_MAX + 1);
+    SnmpBerV.tlv.len = community_len;
     SnmpBer.put_octet_string(work);
 
     append_pdu(work, &e);
@@ -246,7 +253,7 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
 }
 
 // ---------------------------------------------------------------------------
-// Sending. RFC 3417 sec 3.2 suggests notification receivers listen on UDP 162.
+// The send. RFC 3417 sec 3.2 gives UDP port 162 for the receivers of notifications.
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_HAS_NET_STACK
@@ -280,6 +287,16 @@ static void send_built(uint8_t *work)
 }
 #endif // PROTOCORE_HAS_NET_STACK
 
+#if PROTOCORE_HAS_NET_STACK
+// The time since boot in hundredths of a second, the unit of sysUpTime.0 (RFC 3418 sec 2). A sketch with no
+// server loop takes no reading of the clock. Thus this call takes one.
+static uint32_t uptime_ticks(void)
+{
+    Clock.millis(Clock.internal);
+    return Clock.ms / 10u;
+}
+#endif
+
 // SNMPv2-Trap-PDU (RFC 3416 sec 4.2.6): unacknowledged. Thus the request-id comes from the module's
 // counter and sysUpTime.0 from the clock.
 void protocore_snmp_notify_trap_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpNotifyNs table fixes it
@@ -288,7 +305,7 @@ void protocore_snmp_notify_trap_v2c(uint8_t *work) // NOSONAR(c:S995): the SnmpN
     SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2;
 #if PROTOCORE_HAS_NET_STACK
     SnmpNotifyV.pdu.request_id = SNMP_NOTIFY_CTX(work)->trap_reqid++;
-    SnmpNotifyV.pdu.uptime_ticks = (uint32_t)(Clock.ms / 10); // TimeTicks: hundredths of a second
+    SnmpNotifyV.pdu.uptime_ticks = uptime_ticks();
     send_built(work);
 #else
     SnmpNotifyV.n = 0;
@@ -303,7 +320,7 @@ void protocore_snmp_notify_inform_v2c(uint8_t *work) // NOSONAR(c:S995): the Snm
     (void)work;
     SnmpNotifyV.pdu.pdu_tag = (uint8_t)SNMP_TAG_SNMP_PDU_INFORM;
 #if PROTOCORE_HAS_NET_STACK
-    SnmpNotifyV.pdu.uptime_ticks = (uint32_t)(Clock.ms / 10);
+    SnmpNotifyV.pdu.uptime_ticks = uptime_ticks();
     send_built(work);
 #else
     SnmpNotifyV.n = 0;
