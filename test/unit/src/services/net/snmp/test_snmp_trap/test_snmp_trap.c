@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SNMP notification originator (services/net/snmp/snmp_notify.h).
@@ -405,11 +405,73 @@ void test_missing_arguments_are_refused(void)
     TEST_ASSERT_EQUAL_size_t(0, SnmpNotifyV.n);
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 
+    // The PDU alone needs the name too.
+    BerEnc enc;
+    SnmpBerV.enc = &enc;
+    SnmpBerV.buf.out = msg;
+    SnmpBerV.buf.cap = sizeof(msg);
+    SnmpBer.enc_init(protocore_snmp_notify_span());
+    SnmpNotifyV.buf.enc = &enc;
+    SnmpNotifyV.ok = EMBED_TRUE;
+    SnmpNotify.build_pdu(protocore_snmp_notify_span());
+    TEST_ASSERT_FALSE(SnmpNotifyV.ok);
+
     // build_pdu with no open encoder is the same refusal.
     SnmpNotifyV.buf.enc = NULL;
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
     SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
     SnmpNotify.build_pdu(protocore_snmp_notify_span());
+    TEST_ASSERT_FALSE(SnmpNotifyV.ok);
+}
+
+// A community of SNMP_COMMUNITY_MAX octets goes out whole. A longer one gives no message, because a part of it is the
+// community of another receiver.
+void test_a_community_that_is_too_long_is_refused(void)
+{
+    char community[SNMP_COMMUNITY_MAX + 2u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = community, .val = 'c', .bytes = sizeof(community));
+    community[SNMP_COMMUNITY_MAX] = '\0';
+    uint8_t msg[256];
+    const uint8_t tag = (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2;
+    const size_t n = build(msg, sizeof(msg), tag, 1, 1, NULL, 0, community);
+    TEST_ASSERT_TRUE(n > 0);
+    (void)walk_to_varbinds(msg, n, community);
+    community[SNMP_COMMUNITY_MAX] = 'c';
+    community[SNMP_COMMUNITY_MAX + 1u] = '\0';
+    TEST_ASSERT_EQUAL_size_t(0, build(msg, sizeof(msg), tag, 1, 1, NULL, 0, community));
+    TEST_ASSERT_FALSE(SnmpNotifyV.ok);
+}
+
+// RFC 3416 sec 3: a request-id is an Integer32. Thus an id with its high bit set takes four octets, and not five.
+void test_a_request_id_has_four_octets_at_most(void)
+{
+    uint8_t msg[256];
+    const size_t n = build(msg, sizeof(msg), (uint8_t)SNMP_TAG_SNMP_PDU_INFORM, 0x80000001u, 1, NULL, 0, "public");
+    TEST_ASSERT_TRUE(n > 0);
+    dec_open(msg, n);
+    TEST_ASSERT_TRUE(read_header());
+    TEST_ASSERT_TRUE(read_integer());
+    TEST_ASSERT_TRUE(read_header());
+    skip_value(SnmpBerV.vlen);
+    TEST_ASSERT_TRUE(read_header()); // the PDU, and its request-id behind it
+    static const uint8_t WANT[6] = {0x02, 0x04, 0x80, 0x00, 0x00, 0x01};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_dec.buf + g_dec.pos, sizeof(WANT));
+}
+
+// RFC 2578 sec 7.1.5: an IpAddress has four octets. Another length gives no message.
+void test_an_ipaddress_of_another_length_is_refused(void)
+{
+    static const uint32_t NAME[] = {1, 3, 6, 1, 4, 1, 1, 1};
+    static const uint8_t OCTETS[16] = {0x20, 0x01, 0x0D, 0xB8};
+    SnmpVarbind vb;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = sizeof(vb));
+    vb.oid = NAME;
+    vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
+    vb.type = (uint8_t)SNMP_VB_IPADDR;
+    vb.bytes = OCTETS;
+    vb.blen = sizeof(OCTETS);
+    uint8_t msg[256];
+    TEST_ASSERT_EQUAL_size_t(0, build(msg, sizeof(msg), (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public"));
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
 
@@ -433,4 +495,25 @@ void test_sends_report_no_transport(void)
     SnmpNotify.inform_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
     TEST_ASSERT_EQUAL_size_t(0, SnmpNotifyV.n);
+}
+
+// Each buffer that ends before the end of the message gives no message, with an address as the last value.
+void test_each_short_buffer_gives_no_message(void)
+{
+    static const uint32_t NAME[] = {1, 3, 6, 1, 4, 1, 9999, 1, 7};
+    static const uint8_t IPV4[4] = {192, 0, 2, 1};
+    SnmpVarbind vb;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = sizeof(vb));
+    vb.oid = NAME;
+    vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
+    vb.type = (uint8_t)SNMP_VB_IPADDR;
+    vb.bytes = IPV4;
+    vb.blen = sizeof(IPV4);
+    uint8_t msg[256];
+    const size_t whole = build(msg, sizeof(msg), (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
+    TEST_ASSERT_TRUE(whole > 0u);
+    for (size_t cap = 0u; cap < whole; cap++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, build(msg, cap, (uint8_t)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public"));
+    }
 }

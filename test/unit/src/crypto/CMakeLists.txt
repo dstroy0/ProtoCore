@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # The directories below. A new suite is a new directory and a line here - nothing central holds a
@@ -13,6 +13,7 @@ add_subdirectory(mac)
 add_subdirectory(pqc)
 add_subdirectory(test_ct_eq)
 add_subdirectory(test_entropy_source)
+add_subdirectory(test_hmac_drbg_error)
 add_subdirectory(test_hmac_drbg_vectors)
 add_subdirectory(test_sp800_vectors)
 add_subdirectory(x509)
