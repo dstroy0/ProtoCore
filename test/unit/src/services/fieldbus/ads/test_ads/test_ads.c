@@ -1,16 +1,17 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Beckhoff ADS / AMS codec (services/fieldbus/ads/ads.h).
 //
-// The load-bearing case is test_ams_header_octet_layout. The Beckhoff AMS specification fixes the
-// 38-octet preamble octet by octet - AMS/TCP reserved(2) + length(4), then target-before-source
-// AMSNetId + port, command id, state flags, cbData, error, invoke id - and every field is
-// little-endian. That case writes the whole expected frame out as literal octets derived from the
-// published layout. Thus a swapped target/source pair, a big-endian port, or a length that forgets to
-// exclude the AMS/TCP header cannot pass. The Beckhoff spec text itself is not redistributable. Thus
-// the numeric anchors quoted below are the published constants: TCP port 48898, command ids 1..9,
-// state flags 0x0004 request / 0x0005 response, and the well-known symbol index groups 0xF003/0xF005.
+// The Beckhoff AMS specification gives the layout of the preamble of 38 octets. The AMS/TCP header has a field of zeros
+// (2) and the length (4). The AMS header has the AMSNetId and port of the target, and then those of the source. The
+// command id, the state flags, cbData, the error and the invoke id follow. Each field is little-endian.
+//
+// The case test_ams_header_octet_layout has the whole frame as octets of that layout. An encoder that swaps the target
+// and the source cannot pass it. A big-endian port or a length that counts the AMS/TCP header cannot pass it either.
+//
+// The other cases use the published constants. The TCP port is 48898, and the command ids are 1 to 9. The state flags
+// are 0x0004 for a request and 0x0005 for a response. The index groups of the symbols are 0xF003 and 0xF005.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -28,7 +29,7 @@ void tearDown(void)
 {
 }
 
-// One route: AMSNetId 5.18.3.4.1.1 port 851 (the first TwinCAT 3 PLC runtime) answering a client at
+// One route: AMSNetId 5.18.3.4.1.1 port 851 (the first TwinCAT 3 PLC runtime) answers a client at
 // 192.168.1.10.1.1 port 33000.
 static AdsRequest route(void)
 {
@@ -43,7 +44,7 @@ static AdsRequest route(void)
     return r;
 }
 
-// The AMS/TCP port is 0xBF02 = 48898, and the header widths add up to the 38-octet preamble.
+// The AMS/TCP port is 0xBF02 = 48898, and the sum of the header widths is 38, the length of the preamble.
 void test_published_constants(void)
 {
     TEST_ASSERT_EQUAL_UINT16(48898u, ADS_TCP_PORT);
@@ -70,8 +71,7 @@ void test_published_constants(void)
     TEST_ASSERT_EQUAL_HEX16(ADS_STATE_REQUEST | ADS_STATE_RESPONSE, ADS_STATE_REPLY);
 }
 
-// ReadDeviceInfo carries no payload. Thus its frame is exactly the preamble and every octet of it is
-// dictated by the AMS layout:
+// ReadDeviceInfo has no payload. Thus its frame is the preamble alone, and the AMS layout gives each octet of it:
 //
 // ```
 //   00 00                       AMS/TCP reserved
@@ -347,7 +347,7 @@ void test_parse_read_response(void)
     TEST_ASSERT_EQUAL_HEX32(0x00000706u, res.result);
     TEST_ASSERT_EQUAL_UINT32(0u, res.len);
 
-    // A Length that runs past the buffer is refused and not pointing at nothing.
+    // The parse refuses a Length that runs past the buffer.
     static const uint8_t LIES[10] = {0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xAA, 0xBB};
     AdsV.parse_read_args.data = LIES;
     AdsV.parse_read_args.data_len = sizeof(LIES);
@@ -394,8 +394,8 @@ void test_parse_read_state_response(void)
     TEST_ASSERT_FALSE(AdsV.ok);
 }
 
-// ReadDeviceInfo response: Result(4) + Major(1) + Minor(1) + Build(2) + Name(16). The name field is
-// a fixed 16 octets that need not be NUL-terminated. Thus the parser terminates its own copy.
+// ReadDeviceInfo response: Result(4) + Major(1) + Minor(1) + Build(2) + Name(16). The name field always has
+// 16 octets, and it can have no NUL. Thus the parser puts a NUL behind its own copy.
 void test_parse_device_info_terminates_a_full_name(void)
 {
     static const uint8_t RESP[24] = {
@@ -446,7 +446,7 @@ void test_parse_add_notification_response(void)
     TEST_ASSERT_FALSE(AdsV.ok);
 }
 
-// One DeviceNotification stamp carrying two samples, walked to both callbacks.
+// One DeviceNotification stamp with two samples. The walk gives both to the callback.
 //
 // The timestamp is a Windows FILETIME, 100 ns ticks since 1601-01-01 UTC. The value used here is
 // the FILETIME of the Unix epoch, derived from the calendar alone:
@@ -524,8 +524,8 @@ void test_walks_a_notification_stamp(void)
     TEST_ASSERT_FALSE(AdsV.ok);
 }
 
-// Framing that does not add up is refused: a nonzero AMS/TCP reserved field, a length shorter than
-// the AMS header, a length promising more than arrived, and a cbData wider than the frame.
+// The parse refuses a frame with an AMS/TCP reserved field that is not 0, and a length below the AMS header. It also
+// refuses a length or a cbData past the octets that arrived.
 void test_malformed_framing_is_refused(void)
 {
     AdsRequest r = route();
@@ -672,4 +672,163 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     Ads.parse_notification(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
     TEST_ASSERT_EQUAL_UINT32(0u, g_calls);
+}
+
+// Builds each request that carries data, with one buffer and one data length. Gives the octets that each one made.
+static void build_each_with_data(uint8_t *buf, size_t cap, const uint8_t *data, uint32_t len, size_t made[3])
+{
+    static AdsRequest r;
+    r = route();
+    AdsV.build_write_args = (AdsBuildWriteArgs){.buf = buf, .cap = cap, .r = &r, .data = data, .len = len};
+    Ads.build_write(ads_work);
+    made[0] = AdsV.n;
+    AdsV.build_read_write_args =
+        (AdsBuildReadWriteArgs){.buf = buf, .cap = cap, .r = &r, .write_data = data, .write_len = len};
+    Ads.build_read_write(ads_work);
+    made[1] = AdsV.n;
+    AdsV.build_write_control_args =
+        (AdsBuildWriteControlArgs){.buf = buf, .cap = cap, .r = &r, .data = data, .len = len};
+    Ads.build_write_control(ads_work);
+    made[2] = AdsV.n;
+}
+
+// A request with no data is its fixed fields. A length with no data gives no request, and a buffer one octet short
+// gives none. A length near two to the 32 also gives none. No octet goes past the buffer.
+void test_requests_with_data_keep_their_bounds(void)
+{
+    static const size_t FIXED[3] = {12u, 16u, 8u};
+    static const uint8_t DATA[2] = {0xAAu, 0xBBu};
+    uint8_t buf[64];
+    size_t made[3];
+    build_each_with_data(buf, sizeof(buf), NULL, 0u, made);
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + FIXED[k], made[k]);
+    }
+    build_each_with_data(buf, sizeof(buf), NULL, 1u, made);
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, made[k]);
+    }
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        const size_t need = (size_t)ADS_HDR_LEN + FIXED[k] + sizeof(DATA);
+        build_each_with_data(buf, need, DATA, sizeof(DATA), made);
+        TEST_ASSERT_EQUAL_size_t(need, made[k]);
+        build_each_with_data(buf, need - 1u, DATA, sizeof(DATA), made);
+        TEST_ASSERT_EQUAL_size_t(0u, made[k]);
+    }
+    // Each sum of a fixed length with one of these lengths wraps to a small number.
+    for (uint32_t len = 0xFFFFFFF0u; len != 0u; len++)
+    {
+        build_each_with_data(buf, sizeof(buf), DATA, len, made);
+        for (size_t k = 0u; k < 3u; k++)
+        {
+            TEST_ASSERT_EQUAL_size_t(0u, made[k]);
+        }
+    }
+}
+
+// The two notification requests need their whole length too.
+void test_notification_requests_keep_their_bounds(void)
+{
+    static AdsRequest r;
+    r = route();
+    uint8_t buf[80];
+    AdsV.build_add_notification_args =
+        (AdsBuildAddNotificationArgs){.buf = buf, .cap = (size_t)ADS_HDR_LEN + 39u, .r = &r, .length = 4u};
+    Ads.build_add_notification(ads_work);
+    TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
+    AdsV.build_del_notification_args =
+        (AdsBuildDelNotificationArgs){.buf = buf, .cap = (size_t)ADS_HDR_LEN + 3u, .r = &r};
+    Ads.build_del_notification(ads_work);
+    TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
+}
+
+// The preamble starts with two octets of zero.
+void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
+{
+    AdsRequest r = route();
+    AdsAmsHeader h;
+    uint8_t buf[64];
+    AdsV.build_read_state_args = (AdsBuildReadStateArgs){.buf = buf, .cap = sizeof(buf), .r = &r};
+    Ads.build_read_state(ads_work);
+    AdsV.parse_ams_header_args = (AdsParseAmsHeaderArgs){.buf = buf, .len = AdsV.n, .out = &h};
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        buf[k] = 1u;
+        Ads.parse_ams_header(ads_work);
+        TEST_ASSERT_FALSE(AdsV.ok);
+        buf[k] = 0u;
+    }
+    Ads.parse_ams_header(ads_work);
+    TEST_ASSERT_TRUE(AdsV.ok);
+    AdsV.parse_ams_header_args.buf = NULL;
+    Ads.parse_ams_header(ads_work);
+    TEST_ASSERT_FALSE(AdsV.ok);
+}
+
+// Each reader of a response refuses an absent operand and a payload one octet short.
+void test_the_readers_refuse_an_absent_operand(void)
+{
+    static const uint8_t DATA[ADS_DEVICE_NAME_LEN + 8] = {0};
+    AdsReadResult read;
+    AdsReadStateResult state;
+    AdsDeviceInfo info;
+    uint32_t result = 0u;
+    uint32_t handle = 0u;
+    // One round is the whole call, and each of the others takes one operand away.
+    for (int absent = 0; absent < 5; absent++)
+    {
+        const uint8_t *data = absent == 1 ? NULL : DATA;
+        const size_t less = absent == 3 ? 1u : 0u;
+        const embed_bool whole = absent == 0 || absent == 4;
+        AdsV.parse_read_args =
+            (AdsParseReadArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? NULL : &read};
+        Ads.parse_read(ads_work);
+        TEST_ASSERT_EQUAL(whole, AdsV.ok);
+        AdsV.parse_result_args =
+            (AdsParseResultArgs){.data = data, .data_len = 4u - less, .result = absent == 2 ? NULL : &result};
+        Ads.parse_result(ads_work);
+        TEST_ASSERT_EQUAL(whole, AdsV.ok);
+        AdsV.parse_read_state_args =
+            (AdsParseReadStateArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? NULL : &state};
+        Ads.parse_read_state(ads_work);
+        TEST_ASSERT_EQUAL(whole, AdsV.ok);
+        AdsV.parse_read_device_info_args = (AdsParseReadDeviceInfoArgs){
+            .data = data, .data_len = sizeof(DATA) - less, .out = absent == 2 ? NULL : &info};
+        Ads.parse_read_device_info(ads_work);
+        TEST_ASSERT_EQUAL(whole, AdsV.ok);
+        AdsV.parse_add_notification_args = (AdsParseAddNotificationArgs){.data = data,
+                                                                         .data_len = 8u - less,
+                                                                         .result = absent == 2 ? NULL : &result,
+                                                                         .handle = absent == 4 ? NULL : &handle};
+        Ads.parse_add_notification(ads_work);
+        TEST_ASSERT_EQUAL(absent == 0, AdsV.ok);
+        AdsV.parse_notification_args = (AdsParseNotificationArgs){
+            .data = data, .data_len = 8u - less, .on_sample = absent == 2 ? NULL : on_sample};
+        Ads.parse_notification(ads_work);
+        TEST_ASSERT_EQUAL(whole, AdsV.ok);
+    }
+}
+
+// A notification that ends inside a stamp, or inside the head of a sample, is an error.
+void test_a_notification_that_ends_early_is_refused(void)
+{
+    static const uint8_t WHOLE[29] = {
+        0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,                         // 25 octets follow, one stamp
+        0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00, 0x00, // one sample
+        0x0A, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x11,                   // handle 10, one octet
+    };
+    uint8_t cut[sizeof(WHOLE)];
+    for (size_t len = 8u; len <= sizeof(WHOLE); len++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut, .src = WHOLE, .bytes = len);
+        cut[0] = (uint8_t)(len - 4u); // the length field agrees with the octets
+        g_calls = 0;
+        AdsV.parse_notification_args = (AdsParseNotificationArgs){.data = cut, .data_len = len, .on_sample = on_sample};
+        Ads.parse_notification(ads_work);
+        TEST_ASSERT_EQUAL(len == sizeof(WHOLE), AdsV.ok);
+        TEST_ASSERT_EQUAL_UINT32(len == sizeof(WHOLE) ? 1u : 0u, g_calls);
+    }
 }
