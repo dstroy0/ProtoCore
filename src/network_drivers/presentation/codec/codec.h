@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,7 +42,7 @@ EMBED_ENUM_BYTE(protocore_codec_type, PROTOCORE_CODEC_UINT = 0, PROTOCORE_CODEC_
 );
 
 /**
- * @brief A wire encoding: the ten writes, the peek, and the nine reads.
+ * @brief A wire encoding: the writes, the peek, and the reads.
  *
  * Field order is the operation order every format declares and implements in. `int`, `bool` and
  * `float` are keywords. Thus the members carry the put_ / get_ prefix that says which direction they
@@ -59,6 +59,7 @@ typedef struct
     void (*put_bool)(mmgr_span *w, embed_bool b);
     void (*put_null)(mmgr_span *w);
     void (*put_float)(mmgr_span *w, float f);
+    void (*put_double)(mmgr_span *w, double d);
     void (*put_array)(mmgr_span *w, size_t count);
     void (*put_map)(mmgr_span *w, size_t count);
 

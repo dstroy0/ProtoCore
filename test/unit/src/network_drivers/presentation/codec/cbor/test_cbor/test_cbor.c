@@ -1,13 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CBOR codec (network_drivers/presentation/codec/cbor/cbor.h).
 //
-// test_rfc8949_appendix_a_vectors is the load-bearing case: RFC 8949 Appendix A Table 6 prints a
-// diagnostic value beside its encoding in hex, and every expected byte string below is copied from
-// that table and not from what this encoder happens to emit. It covers each of the five head
-// forms of sec 3 (immediate, 1, 2, 4 and 8 argument octets), both integer majors, byte and text
-// strings, arrays, maps and the three simple values.
+// test_rfc8949_appendix_a_vectors is the most important case. RFC 8949 Appendix A Table 6 prints a diagnostic value
+// beside its encoding in hex, and each expected byte string below comes from that table. The case covers each of the
+// five head forms of sec 3 (immediate, 1, 2, 4 and 8 argument octets) and both integer majors. It also covers byte and
+// text strings, arrays, maps and the three simple values.
 //
 // This encoder writes every float in the sec 3.3 single-precision form (0xfa) and the decoder reads
 // single and double precision. Thus only Table 6's 0xfa rows are in scope here; the half-precision
@@ -133,6 +132,16 @@ void test_rfc8949_appendix_a_vectors(void)
     EMBED_CALL(spat.reset, SpatiumCfg, .at = &g_w);
     Cbor.put_float(&g_w, 3.4028234663852886e+38f);
     expect(V_FMAX, sizeof(V_FMAX));
+
+    // 1.1 | 0xfb3ff199999999999a   1.0e+300 | 0xfb7e37e43c8800759c
+    static const uint8_t V_1P1[] = {0xfb, 0x3f, 0xf1, 0x99, 0x99, 0x99, 0x99, 0x99, 0x9a};
+    EMBED_CALL(spat.reset, SpatiumCfg, .at = &g_w);
+    Cbor.put_double(&g_w, 1.1);
+    expect(V_1P1, sizeof(V_1P1));
+    static const uint8_t V_1E300[] = {0xfb, 0x7e, 0x37, 0xe4, 0x3c, 0x88, 0x00, 0x75, 0x9c};
+    EMBED_CALL(spat.reset, SpatiumCfg, .at = &g_w);
+    Cbor.put_double(&g_w, 1.0e+300);
+    expect(V_1E300, sizeof(V_1E300));
 
     // false | 0xf4   true | 0xf5   null | 0xf6
     static const uint8_t V_FALSE[] = {0xf4};
@@ -675,4 +684,84 @@ void test_every_reader_fails_closed_on_an_empty_region(void)
     TEST_ASSERT_FALSE(Cbor.get_array(&r, &n));
     r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = NONE, .cap = 0);
     TEST_ASSERT_FALSE(Cbor.get_map(&r, &n));
+}
+
+// Bind a reader over a literal byte string. Its length is its size without the C terminator.
+#define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const uint8_t *)(lit), .cap = sizeof(lit) - 1)
+
+// A length or a count comes from the peer, and it can have 64 bits. One that is larger than the octets behind it is
+// refused. A sum of the position and such a length wraps, and it does not find the error.
+void test_a_length_near_two_to_the_64_is_refused(void)
+{
+    const char *text = NULL;
+    const uint8_t *bytes = NULL;
+    size_t n = 0u;
+    mmgr_cspan r = RD("\x7b\xff\xff\xff\xff\xff\xff\xff\xf8\x61");
+    TEST_ASSERT_FALSE(Cbor.get_str(&r, &text, &n));
+    r = RD("\x5b\xff\xff\xff\xff\xff\xff\xff\xf8\x61");
+    TEST_ASSERT_FALSE(Cbor.get_bytes(&r, &bytes, &n));
+    r = RD("\x9b\x00\x00\x00\x01\x00\x00\x00\x00\x61");
+    TEST_ASSERT_FALSE(Cbor.get_array(&r, &n));
+    r = RD("\x82\x01");
+    TEST_ASSERT_FALSE(Cbor.get_array(&r, &n));
+    r = RD("\x82\x01\x02");
+    TEST_ASSERT_TRUE(Cbor.get_array(&r, &n));
+    TEST_ASSERT_EQUAL_size_t(2u, n);
+    r = RD("\xbb\x00\x00\x00\x01\x00\x00\x00\x00\x61");
+    TEST_ASSERT_FALSE(Cbor.get_map(&r, &n));
+    r = RD("\xa1\x01");
+    TEST_ASSERT_FALSE(Cbor.get_map(&r, &n));
+}
+
+// RFC 8949 sec 3.1: an integer has 64 bits and a sign of its own. A value that an int64_t does not have is refused.
+void test_an_integer_past_63_bits_is_refused(void)
+{
+    int64_t value = 0;
+    mmgr_cspan r = RD("\x1b\x7f\xff\xff\xff\xff\xff\xff\xff");
+    TEST_ASSERT_TRUE(Cbor.get_int(&r, &value));
+    TEST_ASSERT_TRUE(value == INT64_MAX);
+    r = RD("\x3b\x7f\xff\xff\xff\xff\xff\xff\xff");
+    TEST_ASSERT_TRUE(Cbor.get_int(&r, &value));
+    TEST_ASSERT_TRUE(value == INT64_MIN);
+    r = RD("\x1b\x80\x00\x00\x00\x00\x00\x00\x00");
+    TEST_ASSERT_FALSE(Cbor.get_int(&r, &value));
+    r = RD("\x3b\x80\x00\x00\x00\x00\x00\x00\x00");
+    TEST_ASSERT_FALSE(Cbor.get_int(&r, &value));
+}
+
+// Each reader refuses an item of another type, and the reader then has its error.
+void test_each_reader_refuses_another_type(void)
+{
+    int64_t number = 0;
+    embed_bool flag = EMBED_FALSE;
+    size_t n = 0u;
+    mmgr_cspan r = RD("\x61\x61");
+    TEST_ASSERT_FALSE(Cbor.get_int(&r, &number));
+    TEST_ASSERT_TRUE(r.err);
+    TEST_ASSERT_FALSE(Cbor.get_bool(&r, &flag));
+    TEST_ASSERT_FALSE(Cbor.get_null(&r));
+    r = RD("\x01");
+    TEST_ASSERT_FALSE(Cbor.get_null(&r));
+    const char *text = NULL;
+    r = RD("\x41\x61"); // a byte string is no text string
+    TEST_ASSERT_FALSE(Cbor.get_str(&r, &text, &n));
+    r = RD("\x01");
+    TEST_ASSERT_FALSE(Cbor.get_array(&r, &n));
+    r = RD("\x01");
+    TEST_ASSERT_FALSE(Cbor.get_map(&r, &n));
+    r = RD("\xf4\xf5\xf6");
+    TEST_ASSERT_TRUE(Cbor.get_bool(&r, &flag));
+    TEST_ASSERT_FALSE(flag);
+    TEST_ASSERT_TRUE(Cbor.get_bool(&r, &flag));
+    TEST_ASSERT_TRUE(flag);
+    TEST_ASSERT_TRUE(Cbor.get_null(&r));
+}
+
+// RFC 8949 sec 3.1: a signed value of zero or more has the major type 0.
+void test_a_signed_value_that_is_not_negative(void)
+{
+    static const uint8_t WANT[] = {0x00, 0x18, 0x64};
+    Cbor.put_int(&g_w, 0);
+    Cbor.put_int(&g_w, 100);
+    expect(WANT, sizeof(WANT));
 }

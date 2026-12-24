@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MessagePack codec (network_drivers/presentation/codec/msgpack/msgpack.h).
@@ -112,6 +112,12 @@ void test_spec_float32(void)
     ENC(MsgPack.put_float(&w_, 1.0f), "\xca\x3f\x80\x00\x00");
     ENC(MsgPack.put_float(&w_, -2.0f), "\xca\xc0\x00\x00\x00");
     ENC(MsgPack.put_float(&w_, 0.0f), "\xca\x00\x00\x00\x00");
+}
+
+// float 64 is 0xcb and the eight octets of the IEEE 754 double, big-endian. The value 1.1 is 0x3FF199999999999A.
+void test_spec_float64(void)
+{
+    ENC(MsgPack.put_double(&w_, 1.1), "\xcb\x3f\xf1\x99\x99\x99\x99\x99\x9a");
 }
 
 // put_label is the form that the encoding gives to a map key. The binary packs carry the numeric
@@ -493,9 +499,10 @@ void test_decode_int_takes_every_width(void)
     r = RD("\xcf\x00\x00\x00\x00\x00\x00\x01\x00");
     TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
     TEST_ASSERT_EQUAL_INT64(256, s);
-    r = RD("\xcf\xff\xff\xff\xff\xff\xff\xff\xff");
-    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &s));
-    TEST_ASSERT_EQUAL_INT64(-1, s);
+    r = RD("\xcf\xff\xff\xff\xff\xff\xff\xff\xff"); // the uint 64 maximum, and no int64_t has it
+    TEST_ASSERT_FALSE(MsgPack.get_int(&r, &s));
+    r = RD("\xd3\xff\xff");
+    TEST_ASSERT_FALSE(MsgPack.get_int(&r, &s));
 }
 
 // The decoder stops an empty region, a format byte of another family, and a head that runs past the region. Each of
@@ -567,4 +574,42 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &len));
     r = RD("\xc6\xff\xff\xff\xfc\x61");
     TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &bytes, &len));
+}
+
+// A uint 64 above INT64_MAX is no int64_t. The reader refuses it, and it does not give a negative number.
+void test_an_integer_past_63_bits_is_refused(void)
+{
+    int64_t value = 0;
+    mmgr_cspan r = RD("\xcf\x7f\xff\xff\xff\xff\xff\xff\xff");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &value));
+    TEST_ASSERT_TRUE(value == INT64_MAX);
+    r = RD("\xcf\x80\x00\x00\x00\x00\x00\x00\x00");
+    TEST_ASSERT_FALSE(MsgPack.get_int(&r, &value));
+    r = RD("\xd3\x80\x00\x00\x00\x00\x00\x00\x00");
+    TEST_ASSERT_TRUE(MsgPack.get_int(&r, &value));
+    TEST_ASSERT_TRUE(value == INT64_MIN);
+}
+
+// After an error each reader fails, also where the next octet is one that it takes.
+void test_each_reader_stops_after_an_error(void)
+{
+    uint64_t whole = 0u;
+    int64_t number = 0;
+    embed_bool flag = EMBED_FALSE;
+    float real = 0.0f;
+    const char *text = NULL;
+    size_t n = 0u;
+    mmgr_cspan r = RD("\x01");
+    r.err = EMBED_TRUE;
+    TEST_ASSERT_FALSE(MsgPack.get_uint(&r, &whole));
+    TEST_ASSERT_FALSE(MsgPack.get_int(&r, &number));
+    TEST_ASSERT_FALSE(MsgPack.get_bool(&r, &flag));
+    TEST_ASSERT_FALSE(MsgPack.get_null(&r));
+    TEST_ASSERT_FALSE(MsgPack.get_float(&r, &real));
+    TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &n));
+    TEST_ASSERT_FALSE(MsgPack.get_array(&r, &n));
+    r = RD("\x01"); // an octet below each range
+    TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &n));
+    r = RD("\x01");
+    TEST_ASSERT_FALSE(MsgPack.get_array(&r, &n));
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,6 +18,9 @@
 
 #include "services/iot/senml/senml.h"
 
+#include <float.h> // FLT_MAX: the range of the 32-bit form
+#include <math.h>  // isfinite, fabs
+
 #include "network_drivers/presentation/codec/json/json.h"
 #include "spatium/spatium.h"           // mmgr_span: the region a binary build writes into
 #include "verba_scribo/verba_scribo.h" // Sb: the Number rendering, and the resolved-Name concatenation
@@ -35,8 +38,8 @@ EMBED_BEGIN_DECLS
 #define SENML_LABEL_BOOLEAN_VALUE 4
 #define SENML_LABEL_TIME 6
 
-// Significant digits a non-integral Number is rendered with in the JSON representation.
-#define SENML_JSON_NUMBER_DIGITS 6
+// The significant digits of a number that is no integer. A double keeps each decimal number of 15 digits.
+#define SENML_JSON_NUMBER_DIGITS DBL_DIG
 
 // Longest rendering of one JSON Number, the NUL included.
 #define SENML_JSON_NUMBER_MAX 32
@@ -51,7 +54,7 @@ static embed_bool is_integral(double d)
 // of SENML_JSON_NUMBER_DIGITS significant digits.
 static void json_number(const uint8_t *work, protocore_json_writer *w, double d)
 {
-    char tmp[SENML_JSON_NUMBER_MAX];
+    char tmp[SENML_JSON_NUMBER_MAX]; // the longest number has 15 digits, a sign, a point and an exponent of 5
     size_t sb = 0;
     if (is_integral(d))
     {
@@ -63,26 +66,43 @@ static void json_number(const uint8_t *work, protocore_json_writer *w, double d)
         sb = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = tmp, .cap = sizeof(tmp), .at = sb, .real = d,
                         .sig = SENML_JSON_NUMBER_DIGITS);
     }
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb) == 0)
-    {
-        tmp[0] = '\0';
-    }
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb);
     JsonV.put_raw_args.w = w;
     JsonV.put_raw_args.literal = tmp;
     Json.put_raw(work);
 }
 
-// Encode a Number through the codec: an integer when integral, else a floating-point item.
+// Encode a Number through the codec: an integer when integral, else the shortest floating-point item that keeps it.
 static void codec_number(const protocore_codec *c, mmgr_span *w, double d)
 {
     if (is_integral(d))
     {
         c->put_int(w, (int64_t)d);
     }
-    else
+    else if (fabs(d) <= (double)FLT_MAX && (double)(float)d == d) // the test of the range comes before the cast
     {
         c->put_float(w, (float)d);
     }
+    else
+    {
+        c->put_double(w, d);
+    }
+}
+
+// True when each Number of the Pack has a finite value. JSON has no form for another one (RFC 8259 sec 6), and the
+// binary representation carries the same data model.
+static embed_bool numbers_finite(const SenmlRecord *records, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        const SenmlRecord *r = &records[i];
+        if ((r->has_base_time && !isfinite(r->base_time)) || (r->has_time && !isfinite(r->time)) ||
+            (r->value_kind == SENML_VALUE_NUMBER && !isfinite(r->value)))
+        {
+            return EMBED_FALSE;
+        }
+    }
+    return EMBED_TRUE;
 }
 
 // How many label / value pairs one Record emits, which is the map length the binary build declares.
@@ -125,7 +145,7 @@ void protocore_senml_json_build(const uint8_t *work)
     SenmlV.n = 0;
     const SenmlRecord *records = SenmlV.pack.records;
     const size_t count = SenmlV.pack.count;
-    if (!SenmlV.json.buf || (count && !records))
+    if (!SenmlV.json.buf || (count && !records) || !numbers_finite(records, count))
     {
         return;
     }
@@ -169,8 +189,6 @@ void protocore_senml_json_build(const uint8_t *work)
             JsonV.kv_str_args.v = r->unit;
             Json.kv_str(work);
         }
-        // Every SenmlValueKind enumerator has a case below. Thus the default edge the compiler emits
-        // for the uint8_t-backed enum is unreachable for any value the API admits.
         switch (r->value_kind)
         {
         case SENML_VALUE_NUMBER:
@@ -194,7 +212,7 @@ void protocore_senml_json_build(const uint8_t *work)
             JsonV.kv_bool_args.v = r->boolean_value;
             Json.kv_bool(work);
             break;
-        case SENML_VALUE_NONE:
+        default: // SENML_VALUE_NONE: the Record has no value
             break;
         }
         if (r->has_time)
@@ -227,7 +245,7 @@ void protocore_senml_binary_build(const uint8_t *work)
     const protocore_codec *c = SenmlV.binary.codec;
     const SenmlRecord *records = SenmlV.pack.records;
     const size_t count = SenmlV.pack.count;
-    if (!c || !SenmlV.binary.buf || (count && !records))
+    if (!c || !SenmlV.binary.buf || (count && !records) || !numbers_finite(records, count))
     {
         return;
     }
@@ -257,8 +275,7 @@ void protocore_senml_binary_build(const uint8_t *work)
             c->put_label(&w, "u", SENML_LABEL_UNIT);
             c->put_str(&w, r->unit);
         }
-        // Exhaustive over SenmlValueKind, as in the JSON build above, and record_fields() counts
-        // the same four kinds. Thus the declared map length always matches what is emitted.
+        // record_fields() counts the same kinds. Thus the length of the map is the number of its pairs.
         switch (r->value_kind)
         {
         case SENML_VALUE_NUMBER:
@@ -276,7 +293,7 @@ void protocore_senml_binary_build(const uint8_t *work)
             c->put_label(&w, "vb", SENML_LABEL_BOOLEAN_VALUE);
             c->put_bool(&w, r->boolean_value);
             break;
-        case SENML_VALUE_NONE:
+        default: // SENML_VALUE_NONE: the Record has no value
             break;
         }
         if (r->has_time)
@@ -336,7 +353,9 @@ void protocore_senml_resolve(const uint8_t *work)
         (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_name_out, .cap = sizeof(o->name), .at = sb_name);
         if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = sb_name_out, .cap = sizeof(o->name), .at = sb_name))
         {
+            // A part of a name is the name of another resource.
             o->name[0] = '\0';
+            return;
         }
 
         o->has_time = base_time_set || r->has_time;
