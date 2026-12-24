@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6748 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6757 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -74110,7 +74110,7 @@ A full directory of all **6748 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav (16 tests)</b></summary>
+<summary><b>test_webdav (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc4918_lock_compatibility_table</b> &mdash; <i>Row "None".</i></summary>
@@ -74379,6 +74379,112 @@ A full directory of all **6748 test cases**, in **395** test suite directories. 
       * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
       * `Assert equal string ("", tiny)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_list_is_whole_at_each_size_of_the_buffer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (len < cap)`
+      * `Assert equal uint (1u, count_of(buf, "</D:multistatus>"))`
+      * `Assert equal uint (count_of(buf, "<D:response>"), count_of(buf, "</D:response>"))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Webdav.ms_entry(webdav_work, none, 0u, 0u, "/a", EMBED_FALSE, 0u, "", ""));`
+      * `Assert equal char ('k', none[0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_href_goes_in_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, count_of(buf, want))`
+      * `Assert true (Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), href, "", 0u) > 0u)`
+      * `Assert equal uint (1u, count_of(buf, want))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_proppatch_answer_is_whole_or_absent</b></summary>
+
+    * **Assertions**:
+      * `Assert false (fitted)`
+      * `Assert equal uint (1u, count_of(buf, "<Z:one/>"))`
+      * `Assert equal uint (1u, count_of(buf, "<Z:a-name"))`
+      * `Assert equal uint (1u, count_of(buf, "</D:multistatus>"))`
+      * `Assert true (fitted)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_walk_over_a_proppatch_body</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", ROWS[row].body, body_len) > 0u)`
+      * `Assert equal uint message (ROWS[row].names, count_of(buf, "<k/>"), ROWS[row].body)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_proppatch_answer_has_a_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", body, at) > 0u)`
+      * `Assert equal uint (PROTOCORE_WEBDAV_MAX_PROPS, count_of(buf, "<k/>"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_destination_path_keeps_its_own_text</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (ROWS[row].path != NULL, ok, ROWS[row].value)`
+      * `Assert equal string (ROWS[row].path, out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_lock_of_the_root_and_of_no_path</b> &mdash; <i>A lock of one resource, and a write to a name with no '/' in it</i></summary>
+
+    * **Objective**: A lock of one resource, and a write to a name with no '/' in it
+    * **Assertions**:
+      * `Assert null (Webdav.lock_acquire(webdav_work, &t, "", "tok", EMBED_TRUE, EMBED_TRUE, 0u))`
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/", "tok", EMBED_TRUE, EMBED_TRUE, 0u))`
+      * `Assert null (Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok2", EMBED_TRUE, EMBED_FALSE, 0u))`
+      * `Assert not null (Webdav.lock_find(webdav_work, &t, "/a/b"))`
+      * `Assert null (Webdav.lock_find(webdav_work, &t, ""))`
+      * `Assert false (Webdav.lock_can_write(webdav_work, &t, "/a", NULL, EMBED_TRUE))`
+      * `Assert not null (Webdav.lock_find(webdav_work, &t, "/a/b"))`
+      * `Assert null (Webdav.lock_find(webdav_work, &t, "/a/b"))`
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok", EMBED_TRUE, EMBED_FALSE, 0u))`
+      * `Assert null (Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_TRUE, 0u))`
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_FALSE, 0u))`
+      * `Assert true (Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_FALSE))`
+      * `Assert true (Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_TRUE))`
+      * `Assert not null (Webdav.lock_find(webdav_work, &t, "/a/b"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_token_needs_its_brackets</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/a", "tok", EMBED_TRUE, EMBED_FALSE, 0u))`
+      * `TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].writes,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_lock_calls_with_no_argument</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/a", "one", EMBED_FALSE, EMBED_FALSE, 5u))`
+      * `Assert not null (Webdav.lock_acquire(webdav_work, &t, "/a", "two", EMBED_FALSE, EMBED_FALSE, 5u))`
+      * `Assert null (Webdav.lock_refresh(webdav_work, NULL, "one", 9u))`
+      * `Assert null (Webdav.lock_refresh(webdav_work, &t, NULL, 9u))`
+      * `Assert equal ptr (&t.locks[1], Webdav.lock_refresh(webdav_work, &t, "two", 9u))`
+      * `TEST_ASSERT_EQUAL_UINT32(5u, t.locks[0].expiry_s);`
+      * `Assert null (Webdav.lock_of(webdav_work, NULL, "/a", "one"))`
+      * `Assert null (Webdav.lock_of(webdav_work, &t, NULL, "one"))`
+      * `Assert null (Webdav.lock_of(webdav_work, &t, "/a", NULL))`
+      * `Assert equal ptr (&t.locks[1], Webdav.lock_of(webdav_work, &t, "/a", "two"))`
+      * `Assert null (Webdav.lock_find(webdav_work, NULL, "/a"))`
+      * `Assert null (Webdav.lock_find(webdav_work, &t, NULL))`
+      * `Assert null (Webdav.lock_find(webdav_work, &t, "/b"))`
+      * `Assert not null (Webdav.lock_find(webdav_work, &t, "/a"))`
+      * `Assert true (Webdav.lock_can_write(webdav_work, NULL, "/a", NULL, EMBED_FALSE))`
+      * `Assert false (Webdav.lock_can_write(webdav_work, &t, NULL, NULL, EMBED_FALSE))`
   </details>
 
 </details>
