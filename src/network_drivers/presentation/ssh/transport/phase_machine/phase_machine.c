@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,8 +76,12 @@ void protocore_phase_machine_reset(const uint8_t *work)
 
     if (i < MAX_SSH_CONNS)
     {
-        // Nothing to resume yet: the first exchange ends at the sec 10 service request.
+        // Nothing to resume yet: the first exchange ends at the sec 10 service request. That exchange runs from the
+        // time that the connection opens.
         ssh_sess[i].phase_before_kex = SSH_PHASE_SERVICE;
+        ssh_sess[i].kex_active = EMBED_TRUE;
+        ssh_sess[i].kexinit_sent = EMBED_FALSE;
+        ssh_sess[i].rekey_waits = EMBED_FALSE;
     }
     phase_set(i, SSH_PHASE_IDENT);
 }
@@ -90,6 +94,17 @@ void protocore_phase_machine_ident_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_KEXINIT);
 }
 
+// Start an exchange. The connection stands in the phase that the exchange interrupts, and it waits in @p next.
+static void exchange_begin(uint8_t i, SshPhase next)
+{
+    remember_phase(i);
+    if (i < MAX_SSH_CONNS)
+    {
+        ssh_sess[i].kex_active = EMBED_TRUE;
+    }
+    phase_set(i, next);
+}
+
 // An established connection comes here when the peer opens the re-exchange. Thus this is the other
 // place where the current phase can be one that the connection resumes.
 void protocore_phase_machine_kexinit_done(const uint8_t *work)
@@ -97,8 +112,7 @@ void protocore_phase_machine_kexinit_done(const uint8_t *work)
     (void)work;
     uint8_t i = PhaseMachineV.kexinit_done_args.i;
 
-    remember_phase(i);
-    phase_set(i, SSH_PHASE_DH_INIT);
+    exchange_begin(i, SSH_PHASE_DH_INIT);
 }
 
 void protocore_phase_machine_kex_done(const uint8_t *work)
@@ -121,6 +135,8 @@ void protocore_phase_machine_newkeys_done(const uint8_t *work)
     {
         return;
     }
+    ssh_sess[i].kex_active = EMBED_FALSE;
+    ssh_sess[i].rekey_waits = EMBED_FALSE;
     phase_set(i, ssh_sess[i].phase_before_kex);
 }
 
@@ -153,8 +169,56 @@ void protocore_phase_machine_rekey_begin(const uint8_t *work)
     (void)work;
     uint8_t i = PhaseMachineV.rekey_begin_args.i;
 
-    remember_phase(i);
-    phase_set(i, SSH_PHASE_KEXINIT);
+    exchange_begin(i, SSH_PHASE_KEXINIT);
+}
+
+// RFC 4253 sec 7.1 limits what a party sends from its KEXINIT to its NEWKEYS. That window is narrower than the
+// exchange. An exchange already runs while this end did not send its KEXINIT yet, and that KEXINIT must go out.
+static void window_set(uint8_t i, embed_bool open)
+{
+    if (i < MAX_SSH_CONNS)
+    {
+        ssh_sess[i].kexinit_sent = open;
+    }
+}
+
+void protocore_phase_machine_kexinit_out(const uint8_t *work)
+{
+    (void)work;
+    window_set(PhaseMachineV.kexinit_out_args.i, EMBED_TRUE);
+}
+
+void protocore_phase_machine_newkeys_out(const uint8_t *work)
+{
+    (void)work;
+    window_set(PhaseMachineV.newkeys_out_args.i, EMBED_FALSE);
+}
+
+void protocore_phase_machine_window_open(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t i = PhaseMachineV.window_open_args.i;
+
+    PhaseMachineV.ok = i < MAX_SSH_CONNS && ssh_sess[i].kexinit_sent;
+}
+
+void protocore_phase_machine_rekey_wait(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t i = PhaseMachineV.rekey_wait_args.i;
+
+    if (i < MAX_SSH_CONNS)
+    {
+        ssh_sess[i].rekey_waits = EMBED_TRUE;
+    }
+}
+
+void protocore_phase_machine_rekey_waits(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t i = PhaseMachineV.rekey_waits_args.i;
+
+    PhaseMachineV.ok = i < MAX_SSH_CONNS && ssh_sess[i].rekey_waits;
 }
 
 // ---------------------------------------------------------------------------
@@ -174,8 +238,8 @@ void protocore_phase_machine_admits_ident(const uint8_t *work)
 // before the identification strings.
 //
 // RFC 4253 sec 7.1: "a party MUST respond with its own SSH_MSG_KEXINIT message, except when the
-// received SSH_MSG_KEXINIT already was a reply." The KEXINIT is a reply only when this end sent its own first. The flag
-// kexinit_sent records that. The phase alone cannot tell the two cases apart.
+// received SSH_MSG_KEXINIT already was a reply." The KEXINIT is a reply only when this end sent its own first. The
+// window records that. The phase alone cannot tell the two cases apart.
 void protocore_phase_machine_admits_kexinit(const uint8_t *work)
 {
     uint8_t i = PhaseMachineV.admits_kexinit_args.i;

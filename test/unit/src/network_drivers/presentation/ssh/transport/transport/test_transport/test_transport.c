@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -14,9 +14,9 @@
 
 static uint8_t ip_work[16]; // the borrow an entry takes; Ip never reads it
 
-// Move the virtual clock and take the pass stamp. service_once() reads the source once per pass,
-// before anything reads the time, and every module measures against that stamp; a case that drives
-// a module directly is standing in for the pass. Thus it takes the stamp the pass would have.
+// Move the virtual clock, and take the stamp of a pass. The function service_once() reads the source one time in each
+// pass. Each module measures against that stamp. A case that drives a module directly does the work of the pass. Thus
+// it takes the stamp too.
 static void set_now_ms(uint32_t ms)
 {
     set_millis(ms);
@@ -204,7 +204,7 @@ void test_timeout_does_not_fire_before_deadline()
 // left no event to consume.
 static void end_reaped(uint8_t slot)
 {
-    if (conn_pool[slot].end_queued)
+    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].end) != 0u)
     {
         ConnPoolV.slot = slot;
         ConnPool.end(protocore_conn_pool_span());
@@ -1563,11 +1563,12 @@ void test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure()
     fill_segments(pcb);
     int before = mock_abort_call_count();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
-    // The FIN posted EVT_DISCONNECT. The entry and its block wait for the worker.
+    // The FIN ended the connection. The entry and its block wait for the worker.
     TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     TEST_ASSERT_EQUAL_PTR(pcb, conn_pool[0].pcb);
-    // The worker consumes the event and closes the block. The close finds no room for the FIN, and aborts.
+    // The worker takes the end and closes the block. The close finds no room for the FIN, and aborts.
     ConnPoolV.slot = 0;
     ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
@@ -1746,9 +1747,10 @@ void test_err_cb_null_active_and_closing()
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
     lowlevel_err_cb(&conn_pool[0], PROTOCORE_NET_ERR_ABRT);
-    // The stack freed the block, and EVT_ERROR waits for the worker. The entry goes free when the worker consumes it.
+    // The stack freed the block. The entry goes free when the worker takes the end.
     TEST_ASSERT_NULL(conn_pool[0].pcb);
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     ConnPoolV.slot = 0;
     ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,

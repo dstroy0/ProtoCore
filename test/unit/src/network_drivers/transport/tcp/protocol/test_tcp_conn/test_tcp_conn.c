@@ -87,15 +87,29 @@ static int drain_events(TcpEvt *out, int cap)
     return n;
 }
 
-// The worker consumed the last event of the connection on entry @p slot, EVT_DISCONNECT or EVT_ERROR, and ends it as
-// the session layer does. The entry goes free here, and not before.
-static void end_after_last_event(uint8_t slot)
+// How the connection on entry @p slot ended, or 0.
+static uint8_t end_of(uint8_t slot)
 {
-    TEST_ASSERT_TRUE_MESSAGE(conn_pool[slot].end_queued, "no last event waits for the entry");
+    ConnPoolV.slot = slot;
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.ended(protocore_conn_pool_span());
+    return ConnPoolV.u8;
+}
+
+// The connection on entry @p slot ended with @p end. The worker takes the end, as the session layer does. The entry
+// goes free here, and not before. The listener queue holds no end.
+static void take_the_end(uint8_t slot, EvtType end)
+{
+    TcpEvt evt;
+    while (drain_events(&evt, 1) == 1)
+    {
+        TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(EVT_DISCONNECT, evt.type, "the queue holds an end");
+    }
+    TEST_ASSERT_EQUAL_UINT8(end, end_of(slot));
     TEST_ASSERT_NOT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                            .word = &conn_pool[slot].state));
-    ConnPoolV.slot = slot;
     ConnPool.end(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(slot));
 }
 
 // Put entry @p slot in the state that an accept leaves, with a real accept: a connection from the peer comes to the
@@ -604,43 +618,35 @@ void test_peer_fin_during_the_dwell_leaves_the_slot_closing(void)
 // ---------------------------------------------------------------------------
 //
 // MUST-12: the remote side can close the connection with a FIN or RST. The local application must
-// then learn if the close was normal, or an abort. At this seam, the signal is the event type on the
-// listener queue.
+// then learn if the close was normal, or an abort. At this seam, the signal is the end that the pool
+// reports.
 
 void test_remote_fin_reports_a_normal_close(void)
 {
     const int conn = arm_slot(0);
     host_peer_close(conn);
-
-    TcpEvt evts[4];
-    TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
-    TEST_ASSERT_EQUAL(EVT_DISCONNECT, evts[0].type);
-    TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);
-    end_after_last_event(0);
+    take_the_end(0, EVT_DISCONNECT);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
 
-// The listener queue still holds the last event of entry 0 when a second peer connects. The allocator takes the lowest
-// free entry. Thus entry 0 must not read free until the worker consumes that event, or the event ends the second
-// connection.
-void test_a_connect_while_the_last_event_waits_takes_another_entry(void)
+// The worker did not take the end of entry 0 when a second peer connects. The allocator takes the lowest free entry.
+// Thus entry 0 must not read free until the worker takes that end, or the end closes the second connection.
+void test_a_connect_while_an_end_waits_takes_another_entry(void)
 {
     const int first = arm_slot(0);
     host_peer_close(first);
 
     const int second = host_peer_connect(80u);
     TEST_ASSERT_NOT_EQUAL_INT(-1, second);
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
     TEST_ASSERT_NOT_NULL(conn_pool[1].pcb);
 
     TcpEvt evts[4];
-    TEST_ASSERT_EQUAL_INT(2, drain_events(evts, 4));
-    TEST_ASSERT_EQUAL(EVT_DISCONNECT, evts[0].type);
-    TEST_ASSERT_EQUAL_UINT8(0, evts[0].slot_id);
-    TEST_ASSERT_EQUAL(EVT_CONNECT, evts[1].type);
-    TEST_ASSERT_EQUAL_UINT8(1, evts[1].slot_id);
-    end_after_last_event(0);
+    TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
+    TEST_ASSERT_EQUAL(EVT_CONNECT, evts[0].type);
+    TEST_ASSERT_EQUAL_UINT8(1, evts[0].slot_id);
+    take_the_end(0, EVT_DISCONNECT);
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(1));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[1].state));
 }
@@ -649,12 +655,8 @@ void test_stack_error_reports_an_abort(void)
 {
     const int conn = arm_slot(0);
     host_peer_reset(conn);
-
-    TcpEvt evts[4];
-    TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
-    TEST_ASSERT_EQUAL(EVT_ERROR, evts[0].type);
     TEST_ASSERT_NULL(conn_pool[0].pcb);
-    end_after_last_event(0);
+    take_the_end(0, EVT_ERROR);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -740,10 +742,7 @@ void test_idle_timeout_aborts_the_connection_and_signals_an_error(void)
     TEST_ASSERT_NULL(conn_pool[0].pcb);
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // a reset, per sec 3.10.5
 
-    TcpEvt evts[4];
-    TEST_ASSERT_EQUAL_INT(1, drain_events(evts, 4));
-    TEST_ASSERT_EQUAL(EVT_ERROR, evts[0].type); // "aborted", not a normal close
-    end_after_last_event(0);
+    take_the_end(0, EVT_ERROR); // "aborted", not a normal close
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -771,7 +770,7 @@ void test_idle_timeout_survives_the_millisecond_counter_wrap(void)
     advance_to(0xFFFFF000u + ConnPoolV.u32); // wraps through zero
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
-    end_after_last_event(0);
+    take_the_end(0, EVT_ERROR);
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
 }
@@ -1115,42 +1114,109 @@ static void entry_is_free(void)
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
-    TEST_ASSERT_FALSE(conn_pool[0].end_queued);
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(0));
 }
 
-// The queue of the listener is full, and refuses the last event of the connection. The worker then never hears of the
-// end, and the pool frees the entry itself.
-void test_an_end_that_the_queue_refuses_frees_the_entry(void)
+static void sweep(void)
+{
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+}
+
+// The connection on entry 0 ended with @p end while its queue was full. The sweep does not change the end. The entry
+// goes free when the worker takes it.
+static void an_ended_entry_stays_taken(EvtType end)
+{
+    advance_to(Clock.ms + CONN_TIMEOUT_MS);
+    sweep();
+    take_the_end(0, end);
+    entry_is_free();
+}
+
+// The protocol of a connection can hold state of its own, and it must hear of the end. No queue holds the end. Thus a
+// full queue does not lose it.
+void test_a_full_queue_does_not_lose_an_end(void)
 {
     int conn = arm_slot(0);
     queue_fill();
     host_peer_close(conn);
-    entry_is_free();
+    an_ended_entry_stays_taken(EVT_DISCONNECT);
 
-    conn = host_peer_connect(80u);
-    TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
+    conn = arm_slot(0);
+    queue_fill();
     host_peer_reset(conn);
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    an_ended_entry_stays_taken(EVT_ERROR);
+
+    (void)arm_slot(0);
+    queue_fill();
+    advance_to(Clock.ms + CONN_TIMEOUT_MS);
+    sweep();
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    an_ended_entry_stays_taken(EVT_ERROR);
+
+    (void)arm_slot(0);
+    queue_fill();
+    ConnPoolV.slot = 0;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    an_ended_entry_stays_taken(EVT_DISCONNECT);
+}
+
+// A worker sees the ends of its own connections. An entry that is not in the pool never ends.
+void test_an_end_is_for_the_worker_of_the_connection(void)
+{
+    host_peer_close(arm_slot(0));
+    TEST_ASSERT_EQUAL_UINT8(EVT_DISCONNECT, end_of(0));
+    ConnPoolV.slot = 0;
+    ConnPoolV.life.worker_id = 1;
+    ConnPool.ended(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT8(0u, ConnPoolV.u8);
+    TEST_ASSERT_EQUAL_UINT8(0u, end_of(MAX_CONNS));
+    take_the_end(0, EVT_DISCONNECT);
+}
+
+// A hang-up closes the block at once, and the entry goes free after the worker took the end. The peer can close too,
+// before or after the hang-up, and the connection still ends one time.
+void test_a_hang_up_ends_the_connection_one_time(void)
+{
+    TcpEvt evt[4];
+    int conn = arm_slot(0);
+    ConnPoolV.slot = 0;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    host_peer_close(conn);
+    ConnPoolV.slot = 0;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    take_the_end(0, EVT_DISCONNECT);
     entry_is_free();
 
-    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
-    TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
-    advance_to(Clock.ms + CONN_TIMEOUT_MS);
-    ConnPoolV.life.worker_id = 0;
-    ConnPool.check_timeouts(protocore_conn_pool_span());
+    conn = arm_slot(0);
+    host_peer_close(conn);
+    ConnPoolV.slot = 0;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    take_the_end(0, EVT_DISCONNECT);
     entry_is_free();
+
+    ConnPoolV.slot = MAX_CONNS;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    ConnPoolV.slot = 0;
+    ConnPool.hang_up(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_INT(0, drain_events(evt, 4));
 }
 
 // A callback of the stack that resets its own block must report PROTOCORE_NET_ERR_ABRT, because the block is no more.
 // Each close here finds no send segment for its FIN, and thus becomes a reset.
 void test_a_callback_that_resets_its_block_reports_the_abort(void)
 {
-    // The FIN of the peer, with a queue that refuses the event
+    // The FIN of the peer. The block stays until the worker takes the end, and that close resets it.
     (void)arm_slot(0);
     TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
-    queue_fill();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT,
-                          lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK));
-    entry_is_free();
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(0, mock_abort_call_count());
+    take_the_end(0, EVT_DISCONNECT);
+    TEST_ASSERT_EQUAL_INT(1, mock_abort_call_count());
 
     // The FIN of the peer, on a block that the pool detached
     TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
@@ -1190,12 +1256,12 @@ void test_data_on_a_detached_block_goes_to_no_entry(void)
     TEST_ASSERT_EQUAL_INT(0, drain_events((TcpEvt[4]){0}, 4));
 }
 
-// A reset took the block, and EVT_ERROR waits for the worker. The entry is active with no block until then. The sweep
-// posts no second event, the entry reports no address, a stop frees it, and a close needs no block.
-void test_an_entry_that_waits_for_its_last_event_has_no_block(void)
+// A reset took the block, and the end waits for the worker. The entry is active with no block until then. The sweep
+// does not end it again, the entry reports no address, a stop frees it, and a close needs no block.
+void test_an_ended_entry_can_have_no_block(void)
 {
     host_peer_reset(arm_slot(0));
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(0));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
     ConnPoolV.slot = 0;
     ConnPool.remote_ip(protocore_conn_pool_span());
@@ -1207,10 +1273,10 @@ void test_an_entry_that_waits_for_its_last_event_has_no_block(void)
     advance_to(Clock.ms + CONN_TIMEOUT_MS);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(1, drain_events((TcpEvt[4]){0}, 4));
+    TEST_ASSERT_EQUAL_UINT8(EVT_ERROR, end_of(0));
     ConnPoolV.slot = 0;
     ConnPool.begin_close(protocore_conn_pool_span());
-    end_after_last_event(0);
+    take_the_end(0, EVT_ERROR);
     entry_is_free();
 
     host_peer_reset(arm_slot(0));

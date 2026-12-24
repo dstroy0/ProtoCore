@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -117,9 +117,12 @@ typedef struct
  * the idle-timeout sweep, and walks the connections to service them. It also touches the listener pool all the time.
  * Every value is ready at the moment of the call. Thus the deposit costs only the stores.
  *
- * kill is a plain forward, with no liveness test and no result. The transport owns the lifetime of the connection, and
- * its idle sweep reaps a stale one in all cases. Thus a check here answers a question that the transport already
- * answered. The answer can be stale before the caller reads it.
+ * kill hangs the connection up. The socket closes at once, and the protocol of the connection hears of the end on a
+ * later pass. Thus a handler can kill its own connection.
+ *
+ * kill has no liveness test and no result. The transport owns the lifetime of the connection, and its idle sweep reaps
+ * a stale one in all cases. Thus a check here answers a question that the transport already answered. The answer can be
+ * stale before the caller reads it.
  */
 typedef struct
 {

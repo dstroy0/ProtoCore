@@ -144,25 +144,14 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
     {
         return EMBED_FALSE;
     }
-    if (!HttpFields.end(work, seen)) // this call judges the block; the next one starts clean
+    // The DATA frames of this stream fill the body. A refusal stays, and the handle() loop of the worker answers it on
+    // this stream.
+    if (!HttpFields.end(work, r, seen, end_stream))
     {
         HttpParser.reset(protocore_http_parser_span(), r); // never dispatch a malformed request
         return EMBED_FALSE;                                // the engine resets the stream
     }
     http_h2_stream[slot] = sid;
-    // A refusal stays, and the handle() loop of the worker answers it on this stream.
-    if (r->parse_state != PARSE_METHOD)
-    {
-        return EMBED_TRUE;
-    }
-    if (end_stream)
-    {
-        r->parse_state = PARSE_COMPLETE;
-    }
-    else
-    {
-        r->parse_state = PARSE_BODY; // the DATA frames of this stream fill the body
-    }
     return EMBED_TRUE;
 }
 
@@ -172,16 +161,10 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
 static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, size_t len, embed_bool end_stream)
 {
     const uint8_t slot = (uint8_t)(uintptr_t)app;
-    HttpReq *const r = &http_pool[slot];
-    if (r->parse_state != PARSE_BODY || stream_id != http_h2_stream[slot])
-    {
-        return;
-    }
     // The end of a trailer section comes with no bytes and a NULL data.
-    HttpFields.body(protocore_h2_server_span(), r, data, len);
-    if (end_stream && r->parse_state == PARSE_BODY)
+    if (stream_id == http_h2_stream[slot])
     {
-        r->parse_state = PARSE_COMPLETE;
+        HttpFields.body(protocore_h2_server_span(), &http_pool[slot], data, len, end_stream);
     }
 }
 

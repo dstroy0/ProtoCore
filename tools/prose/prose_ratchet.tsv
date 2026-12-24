@@ -184,7 +184,6 @@ src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	26
 src/network_drivers/presentation/http/http3/h3_conn/h3_conn.h	12
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	2
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.h	7
-src/network_drivers/presentation/http/http3/h3_server/h3_server.c	20
 src/network_drivers/presentation/http/http3/h3_server/h3_server.h	13
 src/network_drivers/presentation/http/http3/qpack/qpack.c	3
 src/network_drivers/presentation/http/http3/qpack/qpack.h	5
@@ -341,7 +340,7 @@ src/server/signaling/gpio_map/gpio_map.h	14
 src/server/signaling/gpio_map_routes/gpio_map_routes.c	4
 src/server/signaling/hw_health/hw_health.h	12
 src/server/signaling/link_manager/link_manager.h	6
-src/server/signaling/signaling/signaling.c	5
+src/server/signaling/signaling/signaling.c	1
 src/server/signaling/trace_capture/trace_capture.c	2
 src/server/signaling/trace_capture/trace_capture.h	27
 src/server/storage/config_io/config_io.h	5
@@ -642,8 +641,6 @@ test/env/application/test_response_headers/test_response_headers.c	5
 test/env/http/test_h3_e2e/test_h3_e2e.c	2
 test/env/server/test_range/test_range.c	2
 test/env/transport/test_client/test_client.c	4
-test/env/transport/test_observability/test_observability.c	2
-test/env/transport/test_workers/test_workers.c	4
 test/harness_test.py	3
 test/interop/h3/h3_server.cpp	2
 test/interop/smb3_samba/smb_interop.c	5
@@ -1181,13 +1178,9 @@ test/unit/src/network_drivers/presentation/http/websocket/test_websocket/test_we
 test/unit/src/network_drivers/presentation/security/dtls/dtls_conn/test_dtls_conn/test_dtls_conn.c	10
 test/unit/src/network_drivers/presentation/ssh/app/test_client/test_client.c	5
 test/unit/src/network_drivers/presentation/ssh/app/test_server/test_server.c	10
-test/unit/src/network_drivers/presentation/ssh/server/test_server/test_server.c	9
 test/unit/src/network_drivers/presentation/ssh/test_ssh/test_ssh.c	14
 test/unit/src/network_drivers/presentation/ssh/transport/test_comp/test_comp.c	16
 test/unit/src/network_drivers/presentation/ssh/transport/test_extension/test_extension.c	7
-test/unit/src/network_drivers/presentation/ssh/transport/transport/test_transport/test_transport.c	3
-test/unit/src/network_drivers/presentation/test_presentation/test_presentation.c	3
-test/unit/src/network_drivers/session/test_session/test_session.c	17
 test/unit/src/network_drivers/tls/key_schedule/test_tls13_kdf/test_tls13_kdf.c	23
 test/unit/src/network_drivers/tls/test_tls13_rpk/test_tls13_rpk.c	2
 test/unit/src/network_drivers/transport/diffserv/test_diffserv/test_diffserv.c	5
@@ -1218,7 +1211,7 @@ test/unit/src/server/signaling/test_bus_capture/test_bus_capture.c	22
 test/unit/src/server/signaling/test_device_id/test_device_id.c	14
 test/unit/src/server/signaling/test_hw_health/test_hw_health.c	21
 test/unit/src/server/signaling/test_link_manager/test_link_manager.c	19
-test/unit/src/server/signaling/test_signaling/test_signaling.c	28
+test/unit/src/server/signaling/test_signaling/test_signaling.c	3
 test/unit/src/server/storage/config_store/test_config_store/test_config_store.c	23
 test/unit/src/server/storage/partition_monitor/test_partition_monitor/test_partition_monitor.c	18
 test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -25,9 +25,9 @@ static void on_event(uint8_t slot, ConnState olds, ConnState news, protocore_con
     g_reason = reason;
 }
 
-// One turn of the dispatch, as far as the clock is concerned. service_once() stamps Clock.ms
-// before anything reads the time, and Session.tick calls check_timeouts after it; a suite that
-// drives check_timeouts directly has to stamp for itself or the sweep measures zero elapsed.
+// The clock part of one pass. service_once() stamps Clock.ms before each reader of the time, and Session.tick calls
+// check_timeouts after it. A suite that drives check_timeouts directly takes the stamp itself. If not, the sweep
+// measures no elapsed time.
 static void advance_to(uint32_t ms)
 {
     set_millis(ms);
@@ -177,8 +177,9 @@ void test_timeout_sweep_counts_timeout()
     advance_to(CONN_TIMEOUT_MS + 1);
     ConnPoolV.life.worker_id = 0;
     ConnPool.check_timeouts(protocore_conn_pool_span());
-    // The sweep posted EVT_ERROR, the last event of the connection. The entry goes free when the worker consumes it.
-    TEST_ASSERT_TRUE(conn_pool[0].end_queued);
+    // The sweep ended the connection. The entry goes free when the worker takes the end.
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     ConnPoolV.slot = 0;
     ConnPool.end(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,

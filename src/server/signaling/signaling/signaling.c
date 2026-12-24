@@ -1,16 +1,16 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file signaling.c
- * @brief The bucket: deposits in from the loop, one copy out to a reader, and the kill forward.
+ * @brief The bucket: the loop puts its facts in, a reader gets one copy, and kill hangs a connection up.
  *
- * Every function is a store, a copy, or a forward. Signaling originates nothing - the loop
+ * Every function is a store, a copy, or one call of the transport. This module makes no fact of its own. The loop
  * establishes each fact and deposits it. See signaling.h.
  */
 
 #include "server/signaling/signaling/signaling.h"
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the slot a close names
+#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the entry of the connection
 #include "network_drivers/transport/tcp/tcp.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
@@ -93,8 +93,8 @@ void protocore_signal_know(uint8_t *work)
     {
         return;
     }
-    // A copy, not a pointer into the bucket. A reader formats several fields and the loop deposits
-    // between its reads. Thus handing out the storage would let one report mix two server states.
+    // The reader gets a copy, and no pointer into the bucket. It formats several fields, and the loop deposits between
+    // its reads. Thus a loan of the storage lets one report mix two server states.
     *SignalV.out = SIGNALING_CTX(work)->state;
 }
 
@@ -109,11 +109,12 @@ void protocore_signal_reset(uint8_t *work)
 void protocore_signal_kill(const uint8_t *work)
 {
     (void)work;
-    // A plain forward: no liveness test, no result. Transport owns the slot's lifetime and its idle
-    // sweep reaps a stale one regardless. Thus a check here would answer a question transport has
-    // already answered, and the answer could be stale before the caller read it.
+    // The call has no liveness test and no result. The transport owns the lifetime of the entry, and its idle sweep
+    // ends a stale one. Thus a check here answers a question that the transport already answered. The protocol of the
+    // connection holds state of its own, as the keys of an SSH session. Thus it must hear of the end. The event also
+    // permits a call from the handler of the connection itself.
     ConnPoolV.slot = SignalV.slot;
-    ConnPool.close(protocore_conn_pool_span());
+    ConnPool.hang_up(protocore_conn_pool_span());
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

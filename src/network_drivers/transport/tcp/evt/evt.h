@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,18 +33,19 @@ EMBED_BEGIN_DECLS
  * - `CONN_ACTIVE -> CONN_CLOSING`  the dwell that precedes a close begins.
  * - `CONN_CLOSING -> CONN_FREE`    the peer ACKed the outbound data (snd_queuelen == 0), the dwell
  *                                  timed out, or data arrived that the stack could no longer deliver.
- * - `CONN_ACTIVE -> CONN_FREE`     local close, or the worker consumed EVT_DISCONNECT or EVT_ERROR (remote FIN, stack
- *                                  error, or the idle sweep).
+ * - `CONN_ACTIVE -> CONN_FREE`     local close, or the worker took the end of the connection (remote FIN, stack error,
+ *                                  hang-up, or the idle sweep).
  *
  * Every terminal edge detaches the control block before it gives the control block to the stack. From that point, the
  * FIN and its retransmission belong to the stack (RFC 9293 sec 3.6). The stack task posts no event for a detached
  * block.
  *
- * A connection has one last event at most: EVT_DISCONNECT or EVT_ERROR. TcpConn::end_queued is true while that event
- * waits in the queue of the worker. An entry goes free only when no event of its connection waits. Thus a close frees
- * it at once where no last event waits, and the worker frees it when it consumes the last event (ConnPool.end). The
- * events name a connection by its entry. Thus an entry that a new connection took while an event of the old one waited
- * would give that event to the new connection.
+ * A connection ends one time: with EVT_DISCONNECT or EVT_ERROR. TcpConn::end holds that end, and no queue holds it. The
+ * worker drains its queue, and then takes the end (ConnPool.ended, ConnPool.end). The entry goes free there. A local
+ * close of a connection that did not end frees the entry at once.
+ *
+ * The events name a connection by its entry. Thus an entry that a new connection took while an event of the old one
+ * waited would give that event to the new connection.
  *
  * This enum is here and not in common.h, because `server/signaling` reads the state of an entry. It reaches this layer
  * through protocore.h. The enum is one packed byte.
@@ -61,8 +62,9 @@ static_assert(sizeof(ConnState) == 1,
 /**
  * @brief Type of connection event posted to a listener's event queue.
  *
- * A close comes through EVT_DISCONNECT or EVT_ERROR. They are distinct, because RFC 9293 sec 3.6 MUST-12 requires that
- * the layer above knows how a connection closed. The connection closed normally, or the stack aborted it.
+ * EVT_CONNECT and EVT_DATA go through the queue of the worker. EVT_DISCONNECT and EVT_ERROR are the two ends of a
+ * connection, and TcpConn::end holds them. They are distinct, because RFC 9293 sec 3.6 MUST-12 requires that the layer
+ * above knows how a connection closed. The connection closed normally, or the stack aborted it.
  */
 EMBED_ENUM_BYTE(EvtType,
                 EVT_CONNECT,    ///< New connection accepted.

@@ -291,31 +291,63 @@ void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen
     }
 }
 
-embed_bool protocore_http_fields_end(const uint8_t *work, uint8_t *seen)
+// The request has its last byte. RFC 9113 sec 8.1.1 and RFC 9114 sec 4.1.2: a body with another length than the
+// Content-Length makes the request malformed.
+static void complete(HttpReq *req)
+{
+    const embed_bool whole = (embed_bool)(req->content_length_count == 0u || req->content_length == req->body_len);
+    req->parse_state = whole ? PARSE_COMPLETE : PARSE_ERROR;
+}
+
+embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t *seen, embed_bool last)
 {
     (void)work;
     const uint8_t bits = *seen;
     *seen = 0u;
     // RFC 9113 sec 8.3.1: ":method", ":scheme" and ":path" are mandatory.
-    return (embed_bool)((bits & (FIELD_REQUIRED | FIELD_MALFORMED)) == FIELD_REQUIRED);
+    if ((bits & (FIELD_REQUIRED | FIELD_MALFORMED)) != FIELD_REQUIRED)
+    {
+        req->parse_state = PARSE_ERROR;
+        return EMBED_FALSE;
+    }
+    if (req->parse_state != PARSE_METHOD)
+    {
+        return EMBED_TRUE; // a field gave the refusal, and it stays
+    }
+    if (last)
+    {
+        complete(req);
+    }
+    else
+    {
+        req->parse_state = PARSE_BODY;
+    }
+    return EMBED_TRUE;
 }
 
-void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, size_t len)
+void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, size_t len, embed_bool last)
 {
     (void)work;
+    if (req->parse_state != PARSE_BODY)
+    {
+        return; // the request has its verdict
+    }
     if (len > BODY_BUF_SIZE - req->body_len)
     {
         req->parse_state = PARSE_ENTITY_TOO_LARGE;
         return;
     }
-    if (len == 0u)
+    if (len != 0u)
     {
-        return;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = req->body + req->body_len, .src = data, .bytes = len);
+        req->body_len += len;
+        req->body[req->body_len] = 0u;
+        req->body_bytes_read += len;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = req->body + req->body_len, .src = data, .bytes = len);
-    req->body_len += len;
-    req->body[req->body_len] = 0u;
-    req->body_bytes_read += len;
+    if (last)
+    {
+        complete(req);
+    }
 }
 
 EMBED_END_DECLS

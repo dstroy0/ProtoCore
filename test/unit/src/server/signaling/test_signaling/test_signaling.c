@@ -1,17 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// Host tests for the server's signalling bucket (server/signaling/signaling.h).
+// Host tests for the bucket of the server state (server/signaling/signaling.h).
 //
-// The bucket holds no logic - every entry point is a store, a copy, or a forward - so the one thing
-// that can be wrong is which tally a deposit lands in. RFC 9110 sec 15 settles that: "All valid
-// status codes are within the range of 100 to 599, inclusive. The first digit of the status code
-// defines the class of response", with 1xx Informational, 2xx Successful, 3xx Redirection, 4xx
-// Client Error and 5xx Server Error. test_rfc9110_first_digit_selects_the_class walks each class
-// boundary from that sentence. Thus an off-by-one range cannot pass.
+// Every entry of the bucket is a store, a copy, or one call of the transport. Thus the cases check the tally that a
+// deposit goes to. RFC 9110 sec 15 gives the rule: "The first digit of the status code defines the class of response".
+// The valid codes go from 100 to 599.
 //
-// ConnPool is defined here and not linked from the transport: kill is a forward, and a local
-// definition is what makes the forward observable without pulling the stack into a host test.
+// This file defines ConnPool, and the build links no transport. Thus a case sees each call of kill with no stack.
 
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "server/signaling/signaling/signaling.h"
@@ -21,21 +17,20 @@
 static int g_close_calls;
 static uint8_t g_close_slot;
 
-// The double this env links in place of protocol.c. It builds the signaling half only. Thus the pool
-// is the one symbol it has to supply. Every entry takes the borrow, and this one never reads it.
-void protocore_conn_pool_close(const uint8_t *work)
+// The double of the entry in protocol.c. Every entry takes the borrow, and this one never reads it.
+void protocore_conn_pool_hang_up(const uint8_t *work)
 {
     (void)work;
     g_close_calls++;
     g_close_slot = ConnPoolV.slot;
 }
 
-// The double supplies the ENTRY SYMBOL and the operands, not a table: the header owns the table
-// as static const. Thus a substitution is a symbol the linker resolves.
+// The header owns the table as static const. Thus this file supplies the symbol of the entry and the operands, and the
+// linker resolves them.
 ConnPoolVars ConnPoolV;
 
-// The pool owns state now. Thus it publishes the bytes that state lives in and signaling.c passes
-// them to every call. The double holds none, and the entry above never reads what it is handed.
+// The pool publishes the bytes of its state, and signaling.c passes them to every call. The double has no state, and
+// the entry above never reads these bytes.
 static uint8_t g_conn_pool_work[16];
 uint8_t *protocore_conn_pool_span(void)
 {
@@ -80,9 +75,8 @@ void tearDown(void)
 {
 }
 
-// RFC 9110 sec 15: the first digit is the class. Every code is counted once in the total, and once
-// more in the tally its leading digit names - 1xx and 3xx have no tally. So they reach the total
-// alone.
+// RFC 9110 sec 15: the first digit is the class. The total counts every code one time. The tally of the class counts it
+// too. The classes 1xx and 3xx have no tally.
 void test_rfc9110_first_digit_selects_the_class(void)
 {
     put_response(100);
@@ -101,9 +95,8 @@ void test_rfc9110_first_digit_selects_the_class(void)
     TEST_ASSERT_EQUAL_UINT32(2u, s.responses_5xx);
 }
 
-// Each class is a hundred wide. Thus the code one below its first and the code one above its last
-// belong to the neighbours. sec 15 also fixes the outer edges: below 100 and above 599 is not a
-// status code at all. Thus neither carries a class.
+// Each class has a hundred codes. The code below the first one and the code above the last one belong to other classes.
+// RFC 9110 sec 15 also gives the outer bounds. A number below 100 or above 599 is not a status code, and has no class.
 void test_class_ranges_are_a_hundred_wide(void)
 {
     put_response(199);
@@ -132,8 +125,7 @@ void test_class_ranges_are_a_hundred_wide(void)
     TEST_ASSERT_EQUAL_UINT32(0u, s.responses_5xx);
 }
 
-// The tick fields are absolute stores and not tallies. Thus a second deposit replaces the first
-// instead of adding to it.
+// The fields of a tick are stores, and not tallies. Thus a second deposit replaces the first one.
 void test_put_tick_replaces_rather_than_accumulates(void)
 {
     put_tick(1234u, 0x0Bu, 0x05u);
@@ -149,8 +141,8 @@ void test_put_tick_replaces_rather_than_accumulates(void)
     TEST_ASSERT_EQUAL_UINT32(0u, s.listeners_up);
 }
 
-// The fields are masks, not counts: the tally is recoverable from a mask by popcount, and which
-// slot is recoverable only from the mask. 0x93 is bits 0, 1, 4 and 7; 0x05 is bits 0 and 2.
+// Each field is a mask. The count of its bits is the tally, and the place of a bit names the connection. 0x93 has the
+// bits 0, 1, 4 and 7, and 0x05 has the bits 0 and 2.
 void test_masks_carry_identity_as_well_as_count(void)
 {
     put_tick(0u, 0x93u, 0x05u);
@@ -176,8 +168,7 @@ void test_masks_carry_identity_as_well_as_count(void)
     TEST_ASSERT_EQUAL_INT(32, __builtin_popcount(s.listeners_up));
 }
 
-// know copies. A snapshot taken before a deposit still reads what was there when it was taken. Thus
-// one report cannot mix two server states.
+// know gives a copy. A later deposit does not change a snapshot. Thus one report cannot mix two server states.
 void test_know_hands_back_a_copy_not_a_window(void)
 {
     put_tick(7u, 1u, 1u);
@@ -222,8 +213,8 @@ void test_a_read_with_no_destination_is_refused(void)
     TEST_ASSERT_EQUAL_UINT32(5u, s.uptime_ms);
 }
 
-// kill is a plain forward: transport gets the slot it was handed, once, unchanged. It carries no
-// liveness test. Thus a slot number transport will reject still reaches transport to be rejected.
+// kill hangs the connection up one time, and it does not change the number of the entry. It has no liveness test. Thus
+// the transport also gets a number that it rejects.
 void test_kill_forwards_the_slot_unfiltered(void)
 {
     kill_slot(3);

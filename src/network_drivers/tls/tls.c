@@ -157,8 +157,9 @@ static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
     if (total > room)
     {
         // Sec 5.1: a record past the bound of the receiver is a record_overflow.
-        c->state = TLS_CONN_FAILED;
-        c->alert = TLS_ALERT_RECORD_OVERFLOW;
+        TlsConnectionV.conn = c;
+        TlsConnectionV.u8 = TLS_ALERT_RECORD_OVERFLOW;
+        TlsConnection.fail(work);
         return 0;
     }
     if (have < total)
@@ -614,9 +615,6 @@ void protocore_tls_conn_free(uint8_t slot)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->ticket_random[slot], .val = 0u,
                .bytes = sizeof(TLS_CTX(work)->ticket_random[slot]));
 #endif
-    c->state = TLS_CONN_START;
-    c->hs_keys_ready = EMBED_FALSE;
-    c->ap_keys_ready = EMBED_FALSE;
 }
 
 size_t protocore_tls_arena_peak(void)

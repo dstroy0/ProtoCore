@@ -310,6 +310,14 @@ void protocore_ssh_network_write_msg(const uint8_t *work)
     SshNetworkV.i32 = 0;
 }
 
+// True from the KEXINIT of this end to its NEWKEYS, when no answer of a channel can go out (RFC 4253 sec 7.1).
+static embed_bool kex_window_open(uint8_t i)
+{
+    PhaseMachineV.window_open_args.i = i;
+    PhaseMachine.window_open(protocore_ssh_network_span());
+    return PhaseMachineV.ok;
+}
+
 // The span where the caller can build a message, so that the framer wraps it and does not move it. Null when the
 // connection has no stream. The capacity is the rest of the wire after the framing header.
 void protocore_ssh_network_payload_region(const uint8_t *work)
@@ -326,7 +334,7 @@ void protocore_ssh_network_payload_region(const uint8_t *work)
     // The callers build messages of the connection protocol. RFC 4253 sec 7.1 permits none of them between the KEXINIT
     // of this end and its NEWKEYS. The packet that waits in the wire goes out before the build. In each of the two
     // cases, the caller gets no region, and tries on a later pass.
-    if (ssh_sess[ssh_slot].kexinit_sent || !wire_clear(ssh_slot))
+    if (kex_window_open(ssh_slot) || !wire_clear(ssh_slot))
     {
         SshNetworkV.region = NULL;
         return;
@@ -352,7 +360,7 @@ void protocore_ssh_network_wire_busy(const uint8_t *work)
         SshNetworkV.ok = EMBED_FALSE;
         return;
     }
-    embed_bool busy = (embed_bool)(ssh_sess[i].kexinit_sent || !wire_clear(i));
+    embed_bool busy = (embed_bool)(kex_window_open(i) || !wire_clear(i));
     if (!busy && SSH_NETWORK_CTX(protocore_ssh_network_span())->kind[i] == SSH_STREAM_ACCEPTED)
     {
         ConnPoolV.slot = SSH_NETWORK_CTX(protocore_ssh_network_span())->conn_for_ssh[i];

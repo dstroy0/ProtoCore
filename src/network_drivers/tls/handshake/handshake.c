@@ -154,6 +154,12 @@ static void fail(uint8_t alert)
     TlsConnectionV.i32 = -1;
 }
 
+void protocore_tls_connection_fail(const uint8_t *work)
+{
+    (void)work;
+    fail(TlsConnectionV.u8);
+}
+
 // One alert of the peer (RFC 8446 sec 6): a level and a description. Sec 6.1: a close_notify closes the write side of
 // the peer, and a user_canceled asks for nothing. Sec 6.2: each other one is fatal, whatever its level is. This end
 // then closes, and sends no alert. The result is FALSE when the connection failed.
@@ -971,6 +977,9 @@ void protocore_tls_connection_release(const uint8_t *work)
     conn->hello = NULL;
     conn->transcript = NULL;
     mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
+    conn->state = TLS_CONN_START;
+    conn->hs_keys_ready = EMBED_FALSE;
+    conn->ap_keys_ready = EMBED_FALSE;
 }
 
 void protocore_tls_connection_init(const uint8_t *work)

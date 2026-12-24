@@ -166,10 +166,18 @@ typedef struct
  * @var ConnPoolNs::secure_install
  *                                    put in the security layer in secure, for the connections with tls set
  * @var ConnPoolNs::close
- *                                    tear the connection down (RFC 9293 sec 3.9.1 CLOSE)
+ *                                    tear the connection down (RFC 9293 sec 3.9.1 CLOSE). The caller releases what
+ *                                    the protocol of the connection holds, because no event follows
+ * @var ConnPoolNs::hang_up
+ *                                    tear the connection down for a caller outside its protocol. The connection ends
+ *                                    with EVT_DISCONNECT. Its protocol hears of it on a later pass, and releases what
+ *                                    it holds
+ * @var ConnPoolNs::ended
+ *                                    report in u8 how the connection ended: EVT_DISCONNECT or EVT_ERROR. The report is
+ *                                    0 while it did not end, and for a connection that life.worker_id does not own
  * @var ConnPoolNs::end
- *                                    free the entry after its last event: the worker consumed EVT_DISCONNECT or
- *                                    EVT_ERROR, and no event of the connection waits
+ *                                    free the entry of an ended connection, after its protocol heard of the end and no
+ *                                    event of it waits
  * @var ConnPoolNs::abort_slot
  *                                    reset it (RFC 9293 sec 3.9.1 ABORT)
  * @var ConnPoolNs::begin_close
@@ -268,6 +276,8 @@ typedef struct
     void (*const raw_send)(const uint8_t *work);
     void (*const secure_install)(const uint8_t *work);
     void (*const close)(const uint8_t *work);
+    void (*const hang_up)(const uint8_t *work);
+    void (*const ended)(const uint8_t *work);
     void (*const end)(const uint8_t *work);
     void (*const abort_slot)(const uint8_t *work);
     void (*const begin_close)(const uint8_t *work);
@@ -311,6 +321,8 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work);
 void protocore_conn_pool_raw_send(const uint8_t *work);
 void protocore_conn_pool_secure_install(const uint8_t *work);
 void protocore_conn_pool_close(const uint8_t *work);
+void protocore_conn_pool_hang_up(const uint8_t *work);
+void protocore_conn_pool_ended(const uint8_t *work);
 void protocore_conn_pool_end(const uint8_t *work);
 void protocore_conn_pool_abort_slot(const uint8_t *work);
 void protocore_conn_pool_begin_close(const uint8_t *work);
@@ -378,6 +390,8 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .raw_send = protocore_conn_pool_raw_send,
     .secure_install = protocore_conn_pool_secure_install,
     .close = protocore_conn_pool_close,
+    .hang_up = protocore_conn_pool_hang_up,
+    .ended = protocore_conn_pool_ended,
     .end = protocore_conn_pool_end,
     .abort_slot = protocore_conn_pool_abort_slot,
     .begin_close = protocore_conn_pool_begin_close,

@@ -101,6 +101,8 @@ typedef struct
     SshDir out; ///< Our outbound direction: encrypted once we sent NEWKEYS, and the epoch it reads.
     SshDir in;  ///< Our inbound direction: encrypted once the peer's arrives.
 
+    // The phase machine alone writes and reads the state of an exchange: phase, phase_before_kex, kex_active,
+    // kexinit_sent and rekey_waits. Each other module asks it.
     embed_bool kex_active; ///< An exchange is running, from KEXINIT to NEWKEYS (sec 9).
     // RFC 4253 sec 7.1 limits the messages from the time that THIS end sends its KEXINIT until it sends its
     // NEWKEYS. That window is narrower than kex_active. An exchange already runs while this end has

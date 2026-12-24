@@ -106,18 +106,6 @@ static int secure_open(void)
     return conn;
 }
 
-// Post events for entry 0 until the queue of the listener refuses one.
-static void queue_fill(void)
-{
-    const TcpEvt evt = {EVT_DATA, 0u, 0u};
-    unsigned posted = 0u;
-    while (protocore_tcp_listener_post(0u, &evt))
-    {
-        posted++;
-        TEST_ASSERT_LESS_OR_EQUAL_UINT(EVT_QUEUE_DEPTH, posted);
-    }
-}
-
 // The peer holds its ACK of octets that the stack sent on entry 0. Thus a close of the entry dwells.
 static void dwell_begin(int conn)
 {
@@ -134,9 +122,22 @@ static void released(unsigned ends, unsigned frees)
 {
     TEST_ASSERT_EQUAL(CONN_FREE, state_of(0));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
-    TEST_ASSERT_FALSE(conn_pool[0].end_queued);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+                             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
     TEST_ASSERT_EQUAL_UINT(ends, s_ends);
     TEST_ASSERT_EQUAL_UINT(frees, s_frees);
+}
+
+// The connection on entry 0 ended, and the stack task released no security context. The worker takes the end. The pool
+// then releases the context, after @p ends calls of conn_end and @p frees calls of conn_free in all.
+static void released_by_the_worker(unsigned ends, unsigned frees)
+{
+    TEST_ASSERT_NOT_EQUAL(0u,
+                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
+    TEST_ASSERT_EQUAL_UINT(ends + frees - 1u, s_ends + s_frees);
+    ConnPoolV.slot = 0;
+    ConnPool.end(protocore_conn_pool_span());
+    released(ends, frees);
 }
 
 // A record adds a header and a tag to its text (RFC 8446 sec 5.2). Thus the pool reports 64 octets less than the stack
@@ -205,23 +206,18 @@ void test_the_stop_of_the_pool_frees_the_session(void)
     released(0u, 1u);
 }
 
-// The queue of the listener is full, and refuses the last event of the connection. The worker then never hears of the
-// end, and the pool releases the context itself.
-void test_an_end_that_the_queue_refuses_releases_the_session(void)
+// The worker uses the context until it takes the end of the connection. Each end then releases it: the FIN of the peer
+// as a graceful end, and the reset and the idle sweep as an abort.
+void test_the_worker_releases_the_session_of_an_ended_connection(void)
 {
-    int conn = secure_open();
-    queue_fill();
-    host_peer_close(conn); // the FIN of the peer is a graceful end
-    released(1u, 0u);
-
-    conn = secure_open();
-    host_peer_reset(conn);
-    released(1u, 1u);
-
+    host_peer_close(secure_open());
+    released_by_the_worker(1u, 0u);
+    host_peer_reset(secure_open());
+    released_by_the_worker(1u, 1u);
     (void)secure_open();
     advance_to(Clock.ms + CONN_TIMEOUT_MS);
     ConnPool.check_timeouts(protocore_conn_pool_span());
-    released(1u, 2u);
+    released_by_the_worker(1u, 2u);
 }
 
 // With no security layer, each end of the connection frees the entry, and a send fails.
