@@ -580,43 +580,21 @@ embed_bool set_cache_control_swr(uint32_t max_age_s, uint32_t swr_s)
 #if PROTOCORE_ENABLE_WEBSOCKET
 void ws_dispatch_message(const WsConn *ws)
 {
-    uint8_t http_routes_value = HttpRoutes.count(protocore_http_route_span());
-    for (uint8_t r = 0; r < http_routes_value; r++)
+    WsV.id = ws->route_id;
+    Ws.route_message(protocore_ws_span());
+    if (WsV.message_handler != NULL)
     {
-        const HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), r);
-        const HttpRoute *rt = http_routes_ptr;
-        if (rt->type != ROUTE_WS)
-        {
-            continue;
-        }
-        WsV.id = rt->ws_id;
-        Ws.route_message(protocore_ws_span());
-        if (WsV.message_handler != NULL)
-        {
-            WsV.message_handler(ws->ws_id);
-            break;
-        }
+        WsV.message_handler(ws->ws_id);
     }
 }
 
 void ws_dispatch_close(const WsConn *ws)
 {
-    uint8_t http_routes_value = HttpRoutes.count(protocore_http_route_span());
-    for (uint8_t r = 0; r < http_routes_value; r++)
+    WsV.id = ws->route_id;
+    Ws.route_close(protocore_ws_span());
+    if (WsV.close_handler != NULL)
     {
-        const HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), r);
-        const HttpRoute *rt = http_routes_ptr;
-        if (rt->type != ROUTE_WS)
-        {
-            continue;
-        }
-        WsV.id = rt->ws_id;
-        Ws.route_close(protocore_ws_span());
-        if (WsV.close_handler != NULL)
-        {
-            WsV.close_handler(ws->ws_id);
-            break;
-        }
+        WsV.close_handler(ws->ws_id);
     }
 }
 #endif // PROTOCORE_ENABLE_WEBSOCKET

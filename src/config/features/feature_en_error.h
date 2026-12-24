@@ -989,7 +989,7 @@
 // for the bytes of a connection in the frame walk. Taken from the persistent end so it lasts the life of the program.
 // Proved against the real split by a static_assert in websocket.c.
 #ifndef PROTOCORE_WS_BORROW
-#define PROTOCORE_WS_BORROW (MAX_ROUTES * 24 + RX_BUF_SIZE + 32) // WsRoute is three handlers
+#define PROTOCORE_WS_BORROW (MAX_ROUTES * 24 + 32) // WsRoute is three handlers
 #endif
 
 // The CSRF issuer's bytes: its HMAC secret and nonce counter, then the region the nested

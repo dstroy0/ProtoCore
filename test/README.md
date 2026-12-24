@@ -785,7 +785,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6682 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6688 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1918,7 +1918,7 @@ A full directory of all **6682 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_application (100 tests)</b></summary>
+<summary><b>test_application (101 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
@@ -2771,6 +2771,18 @@ A full directory of all **6682 test cases**, in **392** test suite directories. 
       * `Assert not null (ws)`
       * `Assert not null (WsV.found)`
       * `Assert not equal (WS_FRAME_READY, ws->parse_state)`
+      * `Assert null (WsV.found)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ws_each_message_goes_to_its_own_route</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_ws_first)`
+      * `Assert equal uint (3u, g_ws_second)`
+      * `Assert equal uint (0u, g_ws_closed)`
+      * `Assert equal uint (4u, g_ws_second)`
+      * `Assert equal uint (1u, g_ws_closed)`
       * `Assert null (WsV.found)`
   </details>
 
@@ -27135,7 +27147,7 @@ A full directory of all **6682 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (7 tests)</b></summary>
+<summary><b>test_https_e2e (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -27206,6 +27218,64 @@ A full directory of all **6682 test cases**, in **392** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(EARLY), host_peer_send(g_connection, EARLY, sizeof(EARLY)));`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_record_with_two_messages_gets_two_answers</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (2u, g_messages[0])`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(LONG_HEAD) + 300u + sizeof(SHORT_REPLY), g_reply_length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, sizeof(LONG_HEAD));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + sizeof(LONG_HEAD) + 300u, sizeof(SHORT_REPLY));`
+      * `Assert false (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_message_goes_to_the_handler_of_its_route</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_messages[0])`
+      * `Assert equal uint (1u, g_messages[1])`
+      * `Assert equal uint (0u, g_closes[0])`
+      * `Assert equal uint (1u, g_closes[1])`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_close_frame_ends_with_a_close_notify_and_a_fin</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, g_alert[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_alert[1]);`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+      * `Assert equal uint (1u, g_closes[0])`
+      * `Assert equal uint (0u, g_closes[1])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_frame_with_no_mask_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(REFUSED), g_reply_length);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(REFUSED, g_reply, sizeof(REFUSED));`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+      * `Assert equal uint (0u, g_messages[0])`
+      * `Assert equal uint (1u, g_closes[0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_forged_record_runs_the_close_handler_of_the_websocket</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));`
+      * `TEST_ASSERT_EQUAL_UINT8(20u, g_alert[1]);`
+      * `Assert equal uint (1u, g_closes[0])`
       * `Assert true (host_peer_fin_seen(g_connection))`
   </details>
 
