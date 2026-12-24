@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_WEBDAV_H
@@ -89,11 +89,14 @@ typedef struct
     const DavLock *(*lock_refresh)(const uint8_t *, DavLockTable *, const char *, uint32_t);
     const DavLock *(*lock_find)(const uint8_t *, const DavLockTable *, const char *);
     embed_bool (*lock_release)(const uint8_t *, DavLockTable *, const char *);
-    embed_bool (*lock_can_write)(const uint8_t *, const DavLockTable *, const char *, const char *);
+    const DavLock *(*lock_of)(const uint8_t *, const DavLockTable *, const char *, const char *);
+    void (*lock_drop)(const uint8_t *, DavLockTable *, const char *);
+    embed_bool (*lock_can_write)(const uint8_t *, const DavLockTable *, const char *, const char *, embed_bool);
     embed_bool (*if_token)(const uint8_t *, const char *, char *, size_t);
 } WebdavNs;
 PROTOCORE_NS_LAYOUT(WebdavNs, method, depth, xml_escape, dest_path, ms_begin, ms_entry, ms_end, proppatch_ms, lock_init,
-                    lock_acquire, lock_sweep, lock_refresh, lock_find, lock_release, lock_can_write, if_token);
+                    lock_acquire, lock_sweep, lock_refresh, lock_find, lock_release, lock_of, lock_drop, lock_can_write,
+                    if_token);
 
 /**
  * @brief Classify an HTTP method token (e.g. "PROPFIND") into a WebDavMethod.
@@ -228,15 +231,38 @@ const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTabl
  */
 embed_bool protocore_webdav_lock_release(const uint8_t *work, DavLockTable *t, const char *token);
 /**
- * @brief May a write to path proceed given the token the request presented .
+ * @brief Find the lock that has token @p token and covers @p path (RFC 4918 sec 9.10.2, sec 9.11).
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param t T
- * @param path Path
- * @param presented_token Presented token
- * @return EMBED_TRUE on success.
+ * @param t The lock table.
+ * @param path The path of the resource.
+ * @param token The lock token, with no angle brackets.
+ * @return The lock, or NULL when no lock of the resource has the token.
+ */
+const DavLock *protocore_webdav_lock_of(const uint8_t *work, const DavLockTable *t, const char *path,
+                                        const char *token);
+/**
+ * @brief Drop each lock whose root is @p path or is under it, after the resource went away (RFC 4918 sec 9.6).
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param t The lock table.
+ * @param path The path of the resource.
+ */
+void protocore_webdav_lock_drop(const uint8_t *work, DavLockTable *t, const char *path);
+/**
+ * @brief Find whether the locks let a request change @p path (RFC 4918 sec 7).
+ *
+ * A change of the contents needs the token of one lock that covers the path. A request that makes, replaces or removes
+ * the resource changes its parent and each resource under it. Thus it also needs the token of a lock on the parent, and
+ * of each lock under the path.
+ *
+ * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param t The lock table.
+ * @param path The path of the resource.
+ * @param if_header The If header of the request, or NULL.
+ * @param member True when the request makes, replaces or removes the resource.
+ * @return EMBED_TRUE when the request can go on.
  */
 embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTable *t, const char *path,
-                                           const char *presented_token);
+                                           const char *if_header, embed_bool member);
 /**
  * @brief Extract the first lock token from an If header value (RFC 4918 .
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -262,6 +288,8 @@ PROTOCORE_NS WebdavNs Webdav PROTOCORE_UNUSED = {.method = protocore_webdav_meth
                                                  .lock_refresh = protocore_webdav_lock_refresh,
                                                  .lock_find = protocore_webdav_lock_find,
                                                  .lock_release = protocore_webdav_lock_release,
+                                                 .lock_of = protocore_webdav_lock_of,
+                                                 .lock_drop = protocore_webdav_lock_drop,
                                                  .lock_can_write = protocore_webdav_lock_can_write,
                                                  .if_token = protocore_webdav_if_token};
 

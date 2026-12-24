@@ -35,9 +35,18 @@ static void rearm()
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
     conn_pool[0].proto = PROTO_HTTP;
     conn_pool[0].pcb = protocore_net_host_pcb();
+    // An idle connection closes, and the clock of a case can jump. Thus the connection is active now.
+    conn_pool[0].last_activity_ms = Clock.ms;
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     tcp_capture_reset();
+}
+
+// Move the clock of the server to @p ms.
+static void clock_to(uint32_t ms)
+{
+    set_millis(ms);
+    Clock.millis(Clock.internal);
 }
 
 static void tree_put(const char *path, const char *content)
@@ -106,6 +115,7 @@ static void populate_src()
 
 void setUp()
 {
+    clock_to(0u);
     protocore_server_reset();
     for (int i = 0; i < MAX_CONNS; i++)
     {
@@ -513,7 +523,7 @@ static embed_bool extract_lock_token(const char *resp, char *out, size_t cap)
 void test_lock_enforcement()
 {
     populate_src();
-    feed_and_handle(0, "LOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n");
+    feed_and_handle(0, "LOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n<D:lock/>");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     char token[48];
     TEST_ASSERT_TRUE(extract_lock_token(tcp_captured(), token, sizeof(token)));
@@ -565,6 +575,258 @@ void test_lock_enforcement()
     feed_put(0, "/dav/src/a.txt", (const uint8_t *)"free", 4);
     TEST_ASSERT_TRUE(protocore_resp_status(204));
     TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "free"));
+}
+
+// The bodies of a LOCK request (RFC 4918 sec 9.10.7). The owner is free text, and names no scope.
+#define BODY_EXCLUSIVE                                                                                                 \
+    "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:exclusive/></D:lockscope><D:owner>shared-pc</D:owner></D:lockinfo>"
+#define BODY_SHARED "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:shared/></D:lockscope></D:lockinfo>"
+
+static char s_ask[600];
+
+// Send the request that the texts of @p parts make, up to a NULL, on a connection that is ready for one.
+static void ask(const char *const *parts)
+{
+    size_t at = 0u;
+    for (size_t k = 0u; parts[k] != NULL; k++)
+    {
+        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ask + at, .src = parts[k], .cap = sizeof(s_ask) - at);
+    }
+    TEST_ASSERT_TRUE(at + 1u < sizeof(s_ask));
+    rearm();
+    feed_and_handle(0, s_ask);
+}
+
+// Lock @p path with the lockinfo @p body, and give the token of the answer. @p extra holds more header lines.
+static void lock_path(const char *path, const char *extra, const char *body, char *token, size_t cap)
+{
+    char length[24];
+    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = sizeof(length),
+               .spec = (const mmgr_field[]){MMGR_I64, MMGR_END},
+               .vals = (const mmgr_fval[]){MMGR_VI64(
+                   (int64_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = MMGR_CARCER_MAX))},
+               .nvals = 1u);
+    ask((const char *const[]){"LOCK ", path, " HTTP/1.1\r\nHost: x\r\n", extra, "Content-Length: ", length, "\r\n\r\n",
+                              body, NULL});
+    token[0] = '\0';
+    (void)extract_lock_token(tcp_captured(), token, cap);
+}
+
+// True when the last answer has @p text in it.
+static embed_bool answer_has(const char *text)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                      .other = text, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE);
+}
+
+// Sec 7: a request that changes a locked resource gets a 423 without the token, and passes with it.
+void test_each_write_method_obeys_a_lock()
+{
+    static const char *const DENIED[][2] = {
+        {"DELETE /dav/src/a.txt", ""},
+        {"MOVE /dav/src/a.txt", "Destination: /dav/gone\r\n"},
+        {"MOVE /dav/src/b.txt", "Destination: /dav/src/a.txt\r\n"},
+        {"COPY /dav/src/b.txt", "Destination: /dav/src/a.txt\r\n"},
+        {"PUT /dav/src/a.txt", "Content-Length: 0\r\n"},
+        {"MKCOL /dav/src/a.txt", ""},
+        {"LOCK /dav/src/a.txt", "Content-Length: 78\r\n"},
+    };
+    char token[48];
+    populate_src();
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
+    for (size_t k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    {
+        const char *const body = k == 6u ? BODY_SHARED : "";
+        ask((const char *const[]){DENIED[k][0], " HTTP/1.1\r\nHost: x\r\n", DENIED[k][1], "\r\n", body, NULL});
+        TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(423), DENIED[k][0]);
+        TEST_ASSERT_TRUE_MESSAGE(tree_content_eq("/dav/src/a.txt", "alpha"), DENIED[k][0]);
+        TEST_ASSERT_TRUE_MESSAGE(tree_content_eq("/dav/src/b.txt", "bravo"), DENIED[k][0]);
+    }
+    ask((const char *const[]){"DELETE /dav/src//a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    ask((const char *const[]){"COPY /dav/src/b.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\nIf: (<", token,
+                              ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "bravo"));
+}
+
+// Sec 9.6.1: a DELETE or a MOVE of a collection takes its members too. Thus the lock of a member stops it, and so does
+// an overwrite. The request passes when its If header has the token.
+void test_the_lock_of_a_member_stops_a_change_of_its_collection()
+{
+    char first[48];
+    populate_src();
+    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, sizeof(first));
+    ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    ask((const char *const[]){"MOVE /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/new\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    tree_mkdir("/dav/other");
+    ask((const char *const[]){"COPY /dav/other HTTP/1.1\r\nHost: x\r\nDestination: /dav/src\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/sub/c.txt", "charlie"));
+
+    // The lock of a member does not stop a change of another member.
+    ask((const char *const[]){"DELETE /dav/src/b.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+
+    ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\nIf: (<", first, ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_FALSE(tree_has("/dav/src"));
+
+    // Sec 9.6: the locks of a removed resource go with it. Thus a new file of the name has no lock.
+    populate_src();
+    ask((const char *const[]){"DELETE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+}
+
+// Sec 7.6: a MOVE does not take the lock to the new name. The old name is free then.
+void test_a_move_leaves_no_lock_behind()
+{
+    char token[48];
+    populate_src();
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    ask((const char *const[]){"MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/moved\r\nIf: (<", token,
+                              ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    ask((const char *const[]){"DELETE /dav/moved HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    ask((const char *const[]){"MKCOL /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+}
+
+// Sec 7.4: a lock with Depth 0 on a collection guards the list of its members, and not their contents.
+void test_a_depth_0_lock_guards_the_members_of_a_collection()
+{
+    static const char *const DENIED[] = {
+        "DELETE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n",
+        "MKCOL /dav/src/new HTTP/1.1\r\nHost: x\r\n\r\n",
+        "PUT /dav/src/new HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n",
+        "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/moved\r\n\r\n",
+        "COPY /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/new\r\n\r\n",
+        "LOCK /dav/src/new HTTP/1.1\r\nHost: x\r\nContent-Length: 78\r\n\r\n" BODY_SHARED,
+    };
+    char token[48];
+    populate_src();
+    lock_path("/dav/src/", "Depth: 0\r\n", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has("<D:depth>0</D:depth>"));
+    for (size_t k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    {
+        ask((const char *const[]){DENIED[k], NULL});
+        TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(423), DENIED[k]);
+        TEST_ASSERT_FALSE_MESSAGE(tree_has("/dav/src/new"), DENIED[k]);
+    }
+    rearm();
+    feed_put(0, "/dav/src/new", (const uint8_t *)"text", 4);
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    TEST_ASSERT_FALSE(tree_has("/dav/src/new"));
+    rearm();
+    feed_put(0, "/dav/src/a.txt", (const uint8_t *)"text", 4);
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "text"));
+}
+
+// Sec 9.10.2: a LOCK with no body refreshes the lock that its If header names. Sec 9.10.6: with a token that names no
+// lock of the resource, it gets a 412 and takes no new lock.
+void test_a_lock_refresh_needs_the_token_of_the_resource()
+{
+    char token[48];
+    populate_src();
+    lock_path("/dav/src/a.txt", "Depth: 0\r\n", BODY_SHARED, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    clock_to(3000u * 1000u);
+    ask((const char *const[]){"LOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nIf: (<", token, ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has(token));
+    TEST_ASSERT_TRUE(answer_has("<D:shared/>"));
+    TEST_ASSERT_TRUE(answer_has("<D:depth>0</D:depth>"));
+
+    ask((const char *const[]){"LOCK /dav/src/b.txt HTTP/1.1\r\nHost: x\r\nIf: (<", token, ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(412));
+    ask((const char *const[]){"LOCK /dav/src/b.txt HTTP/1.1\r\nHost: x\r\nIf: (<opaquelocktoken:no>)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(412));
+    ask((const char *const[]){"LOCK /dav/src/b.txt HTTP/1.1\r\nHost: x\r\nIf: ([\"etag\"])\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(412));
+    ask((const char *const[]){"LOCK /dav/src/b.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+    ask((const char *const[]){"DELETE /dav/src/b.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+
+    // The first time of the lock is over, and the new one is not.
+    clock_to(3700u * 1000u);
+    rearm();
+    feed_put(0, "/dav/src/a.txt", (const uint8_t *)"text", 4);
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    // Sec 6.6: the lock ends with its time. The first request after that can be a PUT.
+    clock_to(6700u * 1000u);
+    rearm();
+    feed_put(0, "/dav/src/a.txt", (const uint8_t *)"text", 4);
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+}
+
+// Sec 9.10.4: a LOCK of a name with no resource makes an empty file, and gives a 201. With no parent it gives a 409.
+void test_a_lock_of_a_new_name_makes_an_empty_file()
+{
+    char token[48];
+    lock_path("/dav/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/new.txt", ""));
+    ask((const char *const[]){"DELETE /dav/new.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+
+    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(409));
+    tree_mkdir("/dav/no");
+    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+}
+
+// Sec 9.10.3: the Depth of a LOCK is 0 or infinity. Sec 9.10.5: two shared locks can be on one resource. A lockinfo
+// that has no whole lockscope asks for an exclusive lock.
+void test_the_scope_and_the_depth_of_a_lock()
+{
+    char token[48];
+    char other[48];
+    populate_src();
+    lock_path("/dav/src", "Depth: 1\r\n", BODY_EXCLUSIVE, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+    lock_path("/dav/src", "", BODY_SHARED, token, sizeof(token));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has("<D:depth>infinity</D:depth>"));
+    lock_path("/dav/src/a.txt", "", BODY_SHARED, other, sizeof(other));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, other, sizeof(other));
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    lock_path("/dav/one", "", "<D:lockscope>shared", other, sizeof(other));
+    TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
+    lock_path("/dav/two", "", "shared", other, sizeof(other));
+    TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
+}
+
+// Sec 9.11.1: an UNLOCK with no token gets a 400. A token that names no lock of the resource gets a 409, and the lock
+// stays.
+void test_an_unlock_needs_the_token_of_the_resource()
+{
+    static const char *const BAD[] = {"nothing", "<opaquelocktoken:1",
+                                      "<opaquelocktoken:0123456789012345678901234567890123456789>"};
+    char token[48];
+    populate_src();
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ", BAD[k], "\r\n\r\n",
+                                  NULL});
+        TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(400), BAD[k]);
+    }
+    ask((const char *const[]){"UNLOCK /dav/src/b.txt HTTP/1.1\r\nHost: x\r\nLock-Token: <", token, ">\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(409));
+    ask((const char *const[]){"DELETE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
 }
 
 void test_webdav_error_paths()
