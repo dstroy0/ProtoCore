@@ -7978,6 +7978,23 @@
       "tests": ["unit/src/crypto/asymmetric/test_ssh_ecdsa"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
+    
+    "native_ecdsa_nonce": {
+      "desc": "The nonce loop of the ECDSA sign (RFC 6979 sec 3.2 step h) over an HMAC of the suite. Each case gives the candidates.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
+        "+<crypto/hash/sha256/sha256.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<crypto/rng/rng.c>",
+        "+<crypto/cipher/chacha20/chacha20.c>"
+      ],
+      "tests": [
+        "unit/src/crypto/asymmetric/ecdsa/test_ecdsa_nonce"
+      ]
+    },
 
     "native_ssh_rsa": {
       "desc": "The RSA host key of SSH (ssh_rsa.h) over the host NVS table. The suite loads an RSA-2048 key in its PKCS#1\nand PKCS#8 shapes, as OpenSSL encodes it, and holds the ssh-rsa blob to the one of ssh-keygen (RFC 4253 sec\n6.6) and the rsa-sha2-256 and rsa-sha2-512 signatures to those of openssl (RFC 8332). Each malformed DER header\nand each short PrivateKeyInfo refuses the key.",

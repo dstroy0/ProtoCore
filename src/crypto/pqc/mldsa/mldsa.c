@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -582,6 +582,7 @@ static embed_bool mldsa_mu(uint8_t *work, const MlDsaParam *param, const uint8_t
     size_t ctx_len = 0u;
     const uint8_t *tail = message->msg;
     size_t tail_len = message->msg_len;
+    embed_bool hashed = EMBED_TRUE;
     if (message->form == PROTOCORE_MLDSA_PURE || message->form == PROTOCORE_MLDSA_PREHASH)
     {
         if (message->ctx_len > PROTOCORE_MLDSA_CTX_MAX || (!message->ctx && message->ctx_len > 0u))
@@ -598,12 +599,10 @@ static embed_bool mldsa_mu(uint8_t *work, const MlDsaParam *param, const uint8_t
             {
                 return EMBED_FALSE;
             }
-            // The polynomials hold nothing yet. Thus the pre-hash runs in them.
-            if (!protocore_pqc_prehash(MLDSA_POLY_AREA(work), message->hash, message->msg, message->msg_len,
-                                       MLDSA_PREHASH(work), &tail_len))
-            {
-                return EMBED_FALSE;
-            }
+            // The polynomials hold nothing yet. Thus the pre-hash runs in them. A pre-hash that fails gives no mu.
+            tail_len = 0u;
+            hashed = protocore_pqc_prehash(MLDSA_POLY_AREA(work), message->hash, message->msg, message->msg_len,
+                                           MLDSA_PREHASH(work), &tail_len);
             tail = MLDSA_PREHASH(work);
         }
     }
@@ -618,7 +617,7 @@ static embed_bool mldsa_mu(uint8_t *work, const MlDsaParam *param, const uint8_t
     mldsa_feed(hash, message->ctx, ctx_len);
     mldsa_feed(hash, tail, tail_len);
     mldsa_end(hash, mu, PROTOCORE_MLDSA_MU_BYTES);
-    return EMBED_TRUE;
+    return hashed;
 }
 
 // --- key generation -----------------------------------------------------------------------

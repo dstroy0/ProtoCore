@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **460 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **461 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -173,6 +173,7 @@ The native test matrix has **460 environments**, one for each feature. [`harness
 | `native_dtls_conn` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/security/dtls/dtls_conn/test_dtls_conn` | DTLS 1.3 server handshake state machine (network_drivers/presentation/security/dtls/dtls_conn, RFC 9147 sec 5-6). |
 | `native_dtls_hs` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/security/dtls/dtls_handshake/test_dtls_handshake` | DTLS 1.3 handshake framing + reliability (network_drivers/presentation/security/dtls/dtls_handshake, RFC 9147 sec 5 + 7). |
 | `native_dtls_tls13_rfc` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_dtls_tls13` | The TLS 1.3 messages the DTLS 1.3 handshake adds to tls13_msg, compiled for the DTLS path. |
+| `native_ecdsa_nonce` | default | `unit/src/crypto/asymmetric/ecdsa/test_ecdsa_nonce` | The nonce loop of the ECDSA sign (RFC 6979 sec 3.2 step h) over an HMAC of the suite. |
 | `native_edge_cache` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch` | CDN edge-cache engine (server/web/edge_cache). |
 | `native_edge_cache_core` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_cache/test_edge_cache` | CDN edge-cache pure engine (server/web/edge_cache/edge_cache) plus the shared single-range `Range: bytes=...` parser it serves 206 windows with (network_drivers/application/http_range). |
 | `native_edge_cache_proxy` | `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_EDGE_CACHE_SLOTS=2` | `unit/src/server/web/edge_cache/test_edge_cache_proxy` |  |
@@ -186,10 +187,10 @@ The native test matrix has **460 environments**, one for each feature. [`harness
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
 | `native_failsafe` | `PROTOCORE_ENABLE_FAILSAFE=1` | `unit/src/server/core/test_failsafe` | Software watchdog / deadlock detection + safe-state (server/failsafe): the wrap-safe overdue predicate, the lifeline registry, fire-once-per-episode breach callback, and JSON. |
-| `native_fanuc_j519` | `PROTOCORE_ENABLE_FANUC_J519=1` | `unit/src/services/machine_tool/fanuc_j519/test_fanuc_j519` | FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_fanuc_j519` | `PROTOCORE_ENABLE_FANUC_J519=1` | `unit/src/services/machine_tool/fanuc_j519/test_fanuc_j519` | FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS. |
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_RANGE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
@@ -289,10 +290,10 @@ The native test matrix has **460 environments**, one for each feature. [`harness
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
-| `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
@@ -392,10 +393,10 @@ The native test matrix has **460 environments**, one for each feature. [`harness
 | `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
 | `native_response_sink` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/io/response/test_response` | The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. |
-| `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
@@ -495,10 +496,10 @@ The native test matrix has **460 environments**, one for each feature. [`harness
 | `native_syslog` | `PROTOCORE_ENABLE_SYSLOG=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/syslog/test_syslog` | Syslog client (RFC 5424) line formatter. |
 | `native_system_control` | `PROTOCORE_ENABLE_CONTROL=1` | `unit/src/services/system/control/test_control` | PID control law (services/system/control). |
 | `native_system_esp` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_esp` | ESP packet transform with AES-256-GCM (services/system/esp). |
-| `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
 | `native_tcp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_tcp_callbacks` | The TCP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
 | `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
 | `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
@@ -792,7 +793,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7063 test cases**, in **396** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7074 test cases**, in **397** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -15713,6 +15714,37 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
       * `Assert equal uint (0u, Tls13MsgV.n)`
       * `Assert equal uint (0u, Tls13MsgV.n)`
       * `Assert equal uint (0u, tls13_rpk_n)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_ecdsa_nonce (3 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_candidate_out_of_the_range_is_passed_over</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sign_x(s_one, sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, sig, sizeof(sig));`
+      * `Assert equal uint (NONCE_SETUP_CALLS + 2u * NONCE_ROUND_CALLS + 1u, s_calls)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_candidate_with_an_s_of_zero_is_passed_over</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sign_x(priv, sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, sig, sizeof(sig));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_valid_candidate_gives_no_signature</b></summary>
+
+    * **Assertions**:
+      * `Assert false (sign_x(s_one, sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, sig, sizeof(sig));`
+      * `Assert equal uint (NONCE_SETUP_CALLS + NONCE_TRIES * NONCE_ROUND_CALLS, s_calls)`
   </details>
 
 </details>
@@ -37844,7 +37876,7 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mldsa_vectors (15 tests)</b></summary>
+<summary><b>test_mldsa_vectors (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_acvp_keygen</b></summary>
@@ -38049,6 +38081,17 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
       * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
       * `Assert false (key)`
       * `Assert false (signature)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_with_extreme_coefficients_gives_no_signature</b> &mdash; <i>Explicit cast narrows one bit in its place of an octet</i></summary>
+
+    * **Objective**: Explicit cast narrows one bit in its place of an octet
+    * **Assertions**:
+      * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
+      * `Assert true (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
+      * `Assert false (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, g_sig, sizeof(none));`
   </details>
 
 </details>
@@ -51155,7 +51198,7 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ptp (22 tests)</b></summary>
+<summary><b>test_ptp (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_timestamp_published_example</b> &mdash; <i>6.4.3.4 struct Timestamp {UInteger48 seconds; UInteger32 nanoseconds;}, written per 6.4.4.5 (first member nearest the start, no padding) and 6.4.4.4.</i></summary>
@@ -51496,6 +51539,40 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT16(319, PROTOCORE_PTP_EVENT_PORT);`
       * `TEST_ASSERT_EQUAL_UINT16(320, PROTOCORE_PTP_GENERAL_PORT);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_builder_refuses_an_absent_operand</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(be16(buf + 2), length);`
+      * `TEST_ASSERT_EQUAL_HEX8(2u, buf[1]);`
+      * `TEST_ASSERT_EQUAL_size_t(length, build_one(kind, buf, &h, body, REQ_ID));`
+      * `TEST_ASSERT_EQUAL_HEX8(3u, buf[1]);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, NULL, &h, body, REQ_ID));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, buf, NULL, body, REQ_ID));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, buf, &h, NULL, REQ_ID));`
+      * `TEST_ASSERT_EQUAL_size_t(names_port ? 0u : length, build_one(kind, buf, &h, body, NULL));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_parser_refuses_other_types_and_short_messages</b> &mdash; <i>Explicit cast narrows a type below 16</i></summary>
+
+    * **Objective**: Explicit cast narrows a type below 16
+    * **Assertions**:
+      * `Assert equal (own, parse_one(kind, buf, sizeof(buf), &h, EMBED_TRUE))`
+      * `Assert equal (len >= LENGTHS[kind], parse_one(kind, buf, len, &h, EMBED_TRUE))`
+      * `Assert false (parse_one(kind, buf, sizeof(buf), &h, EMBED_FALSE))`
+      * `Assert false (parse_one(kind, buf, sizeof(buf), NULL, EMBED_TRUE))`
+      * `Assert false (parse_one(kind, NULL, sizeof(buf), &h, EMBED_TRUE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_slave_math_needs_a_place_for_its_result</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT64(0, out.offset_ns);`
+      * `TEST_ASSERT_EQUAL_INT64(1, out.delay_ns);`
   </details>
 
 </details>
@@ -56505,7 +56582,7 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_rsa_kat (12 tests)</b></summary>
+<summary><b>test_rsa_kat (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rsa_verify_sha256_wycheproof</b></summary>
@@ -56595,15 +56672,41 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_vector_tables_are_populated</b> &mdash; <i>and both outcomes are represented.</i></summary>
+    <summary><b>test_vector_tables_are_populated</b> &mdash; <i>The table has valid rows and invalid rows.</i></summary>
 
-    * **Objective**: and both outcomes are represented.
+    * **Objective**: The table has valid rows and invalid rows.
     * **Assertions**:
       * `Assert greater than uint (0u, (unsigned)ROWS(KAT_RSA_SHA256))`
       * `Assert greater than uint (0u, (unsigned)ROWS(KAT_RSA_SHA512))`
       * `Assert greater than uint (0u, (unsigned)ROWS(KAT_RSA_SIGN))`
       * `Assert greater than uint (0u, (unsigned)valid)`
       * `Assert greater than uint (0u, (unsigned)invalid)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pss_block_with_one_wrong_octet_is_inconsistent</b> &mdash; <i>Step 4 reads the trailer, and step 6 the first bit.</i></summary>
+
+    * **Objective**: Step 4 reads the trailer, and step 6 the first bit.
+    * **Assertions**:
+      * `Assert true (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
+      * `Assert false (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
+      * `Assert true (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_exponent_zero_verifies_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (verify_block(em, 0u, PROTOCORE_RSA_HASH_PSS_SHA256))`
+      * `Assert false (verify_block(em, 0u, PROTOCORE_RSA_HASH_SHA256))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_modulus_below_the_block_gives_no_signature</b></summary>
+
+    * **Assertions**:
+      * `Assert false (RsaV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, sig, sizeof(sig));`
   </details>
 
 </details>
@@ -65514,7 +65617,7 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_ecdsa (16 tests)</b></summary>
+<summary><b>test_ssh_ecdsa (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6979_public_point</b></summary>
@@ -65681,6 +65784,14 @@ A full directory of all **7063 test cases**, in **396** test suite directories. 
     * **Assertions**:
       * `Assert true (ec_pubkey(pub, priv))`
       * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_square_that_meets_the_modulus</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ec_ecdh(got, pub, priv))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, 32);`
   </details>
 
 </details>

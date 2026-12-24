@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -291,9 +291,8 @@ static void rsa_modexp(uint8_t *work, embed_bool exp_secret)
         {
             return; // exp == 0 -> the accumulator is already 1
         }
-        // The scan above gives ctx->exp.d[top_limb] != 0. Thus this finds a set bit before top_bit passes 0,
-        // and the "top_bit >= 0" half of the guard is never false.
-        while (top_bit >= 0 && !((ctx->exp.d[top_limb] >> top_bit) & 1u))
+        // The scan above gives ctx->exp.d[top_limb] != 0. Thus this finds a set bit before top_bit passes 0.
+        while (((ctx->exp.d[top_limb] >> top_bit) & 1u) == 0u)
         {
             top_bit--;
         }
@@ -394,7 +393,9 @@ static embed_bool rsa_pss_consistent(uint8_t *work)
     Sha256.hash(RSA_SHA256(work), ctx->msg, ctx->msg_len, ctx->digest);
 
     // steps 3 and 4
-    if (emlen < hlen + slen + 2u || em[emlen - 1u] != 0xBCu)
+    static_assert(PROTOCORE_RSA_KEY_BYTES >= 2u * PROTOCORE_SHA256_DIGEST_LEN + 2u,
+                  "the block has the digest and salt");
+    if (em[emlen - 1u] != 0xBCu)
     {
         return EMBED_FALSE;
     }

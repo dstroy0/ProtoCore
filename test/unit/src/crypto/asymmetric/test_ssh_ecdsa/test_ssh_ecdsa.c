@@ -399,3 +399,18 @@ void test_verify_refuses_an_identity_point(void)
     sig[63] = 1u;
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig));
 }
+
+// The square of this Y coordinate starts with the 256 bits of the field modulus. Thus the reduction meets the modulus
+// itself, and one subtract gives 0 there. The shared secret of the scalar 7 comes from a second implementation.
+void test_a_square_that_meets_the_modulus(void)
+{
+    static const char *const PX = "B504F3339F5BEAEAA07032A4E8304D10C770E59A9F09EEF22813723EC286AA29";
+    static const char *const PY = "619D4D35416D0FEA91F52523ABB934EE1BC1FA5BCC9551484960B3CB7693CC35";
+    static const char *const SHARED = "127AC04A302B6026D158D74D641C822252E224E07B7EA6A613E79D7C7341E9BF";
+    uint8_t pub[65], priv[32] = {0}, want[32], got[32];
+    mkpub(pub, PX, PY);
+    unhex(SHARED, want);
+    priv[31] = 7u;
+    TEST_ASSERT_TRUE(ec_ecdh(got, pub, priv));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, 32);
+}

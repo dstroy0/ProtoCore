@@ -525,3 +525,39 @@ void test_no_entropy_gives_no_key(void)
     TEST_ASSERT_FALSE(key);
     TEST_ASSERT_FALSE(signature);
 }
+
+/** @brief The octets of the private key of ML-DSA-44 in front of t0: rho, K, tr, and s1 and s2 with 8 polynomials. */
+#define MLDSA44_T0_AT (32u + 32u + 64u + 8u * 96u)
+
+/** @brief The bits of one coefficient of t0 (FIPS 204 Algorithm 24). */
+#define MLDSA44_T0_BITS 13u
+
+// FIPS 204 Algorithm 7 step 28: an attempt fails with a large c * t0, or with more than omega hints. The nonce has 16
+// bits, and the call ends with no signature after the last one. Each coefficient of this t0 is 4096 or -4095. With this
+// start of the generator, each attempt fails.
+void test_a_key_with_extreme_coefficients_gives_no_signature(void)
+{
+    static const uint8_t SEED[PROTOCORE_MLDSA_SEED_BYTES] = {2u};
+    static const uint8_t none[PROTOCORE_MLDSA44_SIG_BYTES];
+    const MlDsaMessage message = {.msg = SEED, .msg_len = sizeof(SEED), .form = PROTOCORE_MLDSA_PURE};
+    TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk));
+    TEST_ASSERT_TRUE(MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig));
+
+    uint8_t *const t0 = g_sk + MLDSA44_T0_AT;
+    const size_t bits = (PROTOCORE_MLDSA44_SK_BYTES - MLDSA44_T0_AT) * 8u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = t0, .val = 0u, .bytes = bits / 8u);
+    uint32_t state = 40u; // a xorshift generator, whose top bit gives the sign of each coefficient
+    for (size_t at = 0u; at < bits; at++)
+    {
+        if (at % MLDSA44_T0_BITS == 0u)
+        {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+        }
+        // Explicit cast narrows one bit in its place of an octet
+        t0[at / 8u] |= (uint8_t)((state >> 31) << (at % 8u));
+    }
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(none, g_sig, sizeof(none));
+}
