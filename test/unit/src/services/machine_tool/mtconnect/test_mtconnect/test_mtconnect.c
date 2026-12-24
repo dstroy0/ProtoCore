@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MTConnect agent response codec (services/machine_tool/mtconnect/mtconnect.h).
@@ -8,39 +8,18 @@
 // - The MTConnect 1.4 schemas, from schemas.mtconnect.org/schemas/MTConnect<X>_1.4.xsd (Streams
 //   165977, Devices 74721, Assets 79581, Error 28432 octets). They publish the four
 //   targetNamespace URNs verbatim. They also publish which attribute of which element has
-//   use="required". The six cases that fail below assert against that.
+//   use="required", and the suite tests each of them.
 // - XML 1.0 (Fifth Edition), from www.w3.org/TR/xml/. Sec 2.4: the ampersand (&) and the left
 //   angle bracket (<) MUST NOT appear in their literal form. They MUST have an escape: a numeric
 //   character reference, or &amp; and &lt;. Production [10]:
 //   `AttValue ::= '"' ([^<&"] | Reference)* '"'`. Sec 3, WFC Element Type Match: the Name in the
 //   end-tag of an element MUST match the element type in the start-tag.
 //
-// No expectation is a golden copy of the output of the emitter. A checker written from those XML
-// 1.0 productions reads every document. Every attribute assertion names the xsd line that marks it
-// required. test_the_xml_checker_rejects_malformed_documents drives the checker with texts that XML
-// 1.0 rejects. Thus it cannot pass with a checker that accepts all texts.
+// No expectation is a copy of the output of the module. A checker of the XML 1.0 productions reads each document. The
+// case test_the_xml_checker_rejects_malformed_documents gives the checker texts that XML 1.0 refuses.
 //
-// Six cases FAIL. Each is a document from the codec that the 1.4 schema rejects:
-//
-// ```
-//   headers               - MTConnectStreams_1.4.xsd HeaderType (lines 710-718) marks version,
-//                           creationTime, nextSequence, lastSequence, firstSequence, instanceId,
-//                           sender and bufferSize required; Devices (757-764), Assets (680-686) and
-//                           Error (680-685) mark their own sets. mtconnect.c emits instanceId +
-//                           version and, per document, some of the rest.
-//   DeviceStream          - DeviceStreamType (800-801) requires name AND uuid; mtconnect.c:129 and
-//                           :442 emit name only.
-//   ComponentStream       - ComponentStreamType (832-835) requires componentId AND component;
-//                           mtconnect.c:143 emits component only.
-//   category grouping     - ComponentStreamType (809-831) is an xs:sequence of Samples, Events,
-//                           Condition, each maxOccurs="1"; mtconnect.c:155-193 opens a fresh wrapper
-//                           per observation. Thus two samples emit two <Samples> and an event before a
-//                           sample emits them out of order.
-//   CutterStatus          - MTConnectAssets_1.4.xsd CuttingToolLifeCycleType requires CutterStatus
-//                           (minOccurs='1', line 1237); mtconnect.c never emits it.
-//   ToolLife              - LifeType (1750-1754) requires type, countDirection, limit AND initial;
-//                           mtconnect.c:364-377 has no initial at all and treats limit as optional.
-// ```
+// ComponentStreamType is a sequence of Samples, Events and Condition, and each of them can occur one time. LifeType
+// requires type, countDirection, limit and initial. CuttingToolLifeCycleType requires CutterStatus.
 //
 // The sample-cursor cases are the window arithmetic that mtconnect.h lines 162-199 states. The
 // comment that carries each case shows the subtraction.
@@ -50,6 +29,7 @@
 // file includes the .c. Thus the env itself does not build it.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "server/clock/time_source/time_source.h"
 #include "services/machine_tool/mtconnect/mtconnect.c"
 
 #include <unity.h>
@@ -560,6 +540,9 @@ void test_the_xml_checker_rejects_malformed_documents(void)
 
 static char g_buf[8192];
 
+// The capacity that the four builders give.
+static size_t g_cap = sizeof(g_buf);
+
 static size_t build_streams(void)
 {
     MtConnectV.doc.sender = "agent-1";
@@ -570,7 +553,7 @@ static size_t build_streams(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = g_cap;
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.next_seq = 100;
     MtConnectV.streams.device_name = "VF2";
@@ -592,7 +575,7 @@ static size_t build_devices(void)
     MtConnectV.assets.asset_count = 0u;
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = g_cap;
     MtConnectV.doc.instance_id = 7;
     MtConnectV.device.device_id = "d1";
     MtConnectV.device.device_name = "VF2";
@@ -612,7 +595,7 @@ static size_t build_assets(void)
 {
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = g_cap;
     MtConnectV.doc.instance_id = 7;
     MtConnectV.assets.asset_count = 1;
     MtConnectV.assets.asset_buffer_size = 64;
@@ -648,7 +631,7 @@ static size_t build_error(void)
     MtConnectV.err.error_code = "OUT_OF_RANGE";
     MtConnectV.err.message = "'from' must be <= 99";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = g_cap;
     MtConnect.error(protocore_mtconnect_span());
     return MtConnectV.n;
 }
@@ -1517,4 +1500,183 @@ void test_sample_query_past_the_newest_returns_no_observations(void)
     TEST_ASSERT_EQUAL_STRING("999", v);
     attr_value(h, "nextSequence", v, sizeof(v));
     TEST_ASSERT_EQUAL_STRING("1000", v);
+}
+
+// Each capacity that is too small for a document and its NUL gives no document, for each of the four roots.
+void test_each_short_buffer_gives_no_document(void)
+{
+    size_t (*const BUILD[4])(void) = {build_streams, build_devices, build_assets, build_error};
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        const size_t whole = BUILD[i]();
+        TEST_ASSERT_TRUE(whole > 0u);
+        size_t refused = 0u;
+        for (g_cap = 0u; g_cap <= whole; g_cap++)
+        {
+            refused += (BUILD[i]() == 0u && !MtConnectV.ok) ? 1u : 0u;
+        }
+        TEST_ASSERT_EQUAL_size_t(whole + 1u, refused);
+        g_cap = whole + 1u;
+        TEST_ASSERT_EQUAL_size_t(whole, BUILD[i]());
+        g_cap = sizeof(g_buf);
+    }
+}
+
+static uint32_t g_epoch;
+
+static uint32_t epoch_source(void)
+{
+    return g_epoch;
+}
+
+// The time of a document is the time of the clock that the device has. A device with no time gives the time since boot.
+void test_the_creation_time_is_the_time_of_the_clock(void)
+{
+    char v[64];
+    protocore_time_source_reset();
+    TEST_ASSERT_TRUE(protocore_time_source_add("test", 1, epoch_source));
+    g_epoch = 1767225600u + 3661u; // one hour, one minute and one second into the year 2026
+    TEST_ASSERT_TRUE(build_error() > 0u);
+    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, sizeof(v));
+    TEST_ASSERT_EQUAL_STRING("2026-01-01T01:01:01Z", v);
+    g_epoch = 0u;
+    TEST_ASSERT_TRUE(build_error() > 0u);
+    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, sizeof(v));
+    TEST_ASSERT_EQUAL_MEMORY("1970-01-01T", v, 11);
+    protocore_time_source_reset();
+}
+
+// XML 1.0 sec 2.2: a document has no control character other than tab, line feed and carriage return. The module gives
+// no document for a text that has one.
+void test_a_control_character_gives_no_document(void)
+{
+    (void)build_error();
+    MtConnectV.err.message = "tool\tbroken\n";
+    MtConnect.error(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.n > 0u);
+    MtConnectV.err.message = "tool\001";
+    MtConnect.error(protocore_mtconnect_span());
+    TEST_ASSERT_EQUAL_size_t(0u, MtConnectV.n);
+    TEST_ASSERT_FALSE(MtConnectV.ok);
+}
+
+// An observation that does not fit in the document reports it at once, and not only at the end of the document.
+void test_an_observation_that_does_not_fit_reports_it(void)
+{
+    char small[640];
+    (void)build_streams();
+    MtConnectV.doc.out = small;
+    MtConnectV.doc.cap = sizeof(small);
+    MtConnect.streams_begin(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.ok);
+    size_t added = 0u;
+    while (MtConnectV.ok && added < 10u)
+    {
+        MtConnect.streams_add(protocore_mtconnect_span());
+        added++;
+    }
+    TEST_ASSERT_TRUE(added < 10u);
+    MtConnectV.ok = EMBED_TRUE;
+    MtConnect.streams_add(protocore_mtconnect_span());
+    TEST_ASSERT_FALSE(MtConnectV.ok);
+}
+
+// A part of an id is another id. Thus the ring refuses a text that is too long or that has a control character, and it
+// keeps its observations as they were.
+void test_the_ring_refuses_a_text_that_does_not_fit(void)
+{
+    char field[PROTOCORE_MTC_TS_MAX + PROTOCORE_MTC_VAL_MAX + PROTOCORE_MTC_STR_MAX];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .val = 'x', .bytes = sizeof(field));
+    field[sizeof(field) - 1u] = '\0';
+    MtConnectV.streams.next_seq = 1u;
+    MtConnect.ring_init(protocore_mtconnect_span());
+    const char **const FIELDS[4] = {&MtConnectV.obs.type, &MtConnectV.obs.data_id, &MtConnectV.obs.timestamp,
+                                    &MtConnectV.obs.value};
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        MtConnectV.obs.type = "Position";
+        MtConnectV.obs.data_id = "Xabs";
+        MtConnectV.obs.timestamp = NULL;
+        MtConnectV.obs.value = "1.5";
+        MtConnect.ring_add(protocore_mtconnect_span());
+        TEST_ASSERT_TRUE(MtConnectV.ok);
+        *FIELDS[i] = field;
+        MtConnect.ring_add(protocore_mtconnect_span());
+        TEST_ASSERT_FALSE(MtConnectV.ok);
+        *FIELDS[i] = "a\033b";
+        MtConnect.ring_add(protocore_mtconnect_span());
+        TEST_ASSERT_FALSE(MtConnectV.ok);
+    }
+    TEST_ASSERT_EQUAL_UINT32(4u, MTC_CTX(protocore_mtconnect_span())->count);
+    TEST_ASSERT_EQUAL_UINT64(5u, MTC_CTX(protocore_mtconnect_span())->next_seq);
+
+    // A text of the whole length of its field stays whole.
+    field[PROTOCORE_MTC_VAL_MAX] = '\0';
+    MtConnectV.obs.value = field;
+    MtConnectV.obs.timestamp = NULL;
+    MtConnect.ring_add(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.ok);
+    TEST_ASSERT_EQUAL_STRING(field, MTC_RING(protocore_mtconnect_span())[4].value);
+}
+
+// An absent text gives an empty attribute or the default of the module, and an absent optional attribute is not in the
+// document.
+void test_absent_texts(void)
+{
+    (void)build_streams();
+    MtConnectV.doc.sender = NULL;
+    MtConnectV.window.buffer_size = 0u;
+    MtConnectV.streams.component = NULL;
+    MtConnect.streams_begin(protocore_mtconnect_span());
+    MtConnectV.obs.cat = PROTOCORE_MTC_CONDITION;
+    MtConnectV.obs.value = NULL;
+    MtConnect.streams_add(protocore_mtconnect_span());
+    MtConnect.streams_end(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.n > 0u);
+    TEST_ASSERT_EQUAL_INT(1, count_tag(g_buf, "Normal"));
+    char v[32];
+    attr_value(find_tag_from(g_buf, "ComponentStream"), "component", v, sizeof(v));
+    TEST_ASSERT_EQUAL_STRING("Device", v);
+
+    (void)build_devices();
+    MtConnect.devices_begin(protocore_mtconnect_span());
+    MtConnectV.item.name = NULL;
+    MtConnectV.item.units = "";
+    MtConnect.devices_add(protocore_mtconnect_span());
+    MtConnectV.item.name = "";
+    MtConnectV.item.units = NULL;
+    MtConnect.devices_add(protocore_mtconnect_span());
+    MtConnect.devices_end(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.n > 0u);
+    TEST_ASSERT_EQUAL_INT(0, attr_present(find_tag_from(g_buf, "DataItem"), "name"));
+    TEST_ASSERT_EQUAL_INT(0, attr_present(find_tag_from(g_buf, "DataItem"), "units"));
+
+    (void)build_assets();
+    MtConnect.assets_begin(protocore_mtconnect_span());
+    MtConnectV.tool.serial_number = NULL;
+    MtConnectV.tool.tool_id = "";
+    MtConnect.tool_begin(protocore_mtconnect_span());
+    MtConnect.tool_end(protocore_mtconnect_span());
+    MtConnect.assets_end(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.n > 0u);
+    TEST_ASSERT_EQUAL_INT(0, attr_present(find_tag_from(g_buf, "CuttingTool"), "serialNumber"));
+    TEST_ASSERT_EQUAL_INT(0, attr_present(find_tag_from(g_buf, "CuttingTool"), "toolId"));
+}
+
+// An element name that is absent leaves no valid document, and a device stream with no observation has no component.
+void test_a_stream_with_no_observation(void)
+{
+    (void)build_streams();
+    MtConnect.streams_begin(protocore_mtconnect_span());
+    MtConnect.streams_end(protocore_mtconnect_span());
+    TEST_ASSERT_TRUE(MtConnectV.n > 0u);
+    TEST_ASSERT_TRUE(xml_wf(g_buf));
+    TEST_ASSERT_EQUAL_INT(0, count_tag(g_buf, "ComponentStream"));
+
+    MtConnect.streams_begin(protocore_mtconnect_span());
+    MtConnectV.obs.cat = PROTOCORE_MTC_EVENT;
+    MtConnectV.obs.type = NULL;
+    MtConnect.streams_add(protocore_mtconnect_span());
+    MtConnect.streams_end(protocore_mtconnect_span());
+    TEST_ASSERT_FALSE(xml_wf(g_buf));
 }

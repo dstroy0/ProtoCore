@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -14,8 +14,14 @@
 #if PROTOCORE_ENABLE_MTCONNECT
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
-#include "server/clock/clock.h"        // the always-on system clock behind creationTime
+#include "server/clock/clock.h" // the time since boot, for a device that does not know the time
+#if PROTOCORE_ENABLE_TIME_SOURCE
+#include "server/clock/time_source/time_source.h" // protocore_time_now: the best source of the registry
+#elif PROTOCORE_ENABLE_NTP
+#include "network_drivers/application/ntp_service/ntp_service.h" // NtpService.epoch: the one clock of this build
+#endif
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "services/machine_tool/mtconnect/mtconnect.h"
 #include "shared/time_compat/time_compat.h" // the UTC breakdown creationTime is formatted from
@@ -105,63 +111,66 @@ uint8_t *protocore_mtconnect_span(void)
 
 // --- the text the document is made of --------------------------------------
 
-// Append @p text at the end of the document.
-static void put(uint8_t *work, const char *text)
+// The control characters that a document cannot have, in any form (XML 1.0 sec 2.2).
+#define MTC_XML_CONTROLS                                                                                               \
+    "\001\002\003\004\005\006\007\010\013\014\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037"
+
+// Append the @p n octets at @p text to the document. A document always keeps room for its NUL.
+static void put_run(uint8_t *work, const char *text, size_t n)
 {
     MtConnectCtx *c = MTC_CTX(work);
-    if (!c->ok || !text)
+    if (!c->ok)
     {
         return;
     }
-    size_t tl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = c->cap + 1);
-    if (c->len + tl >= c->cap)
+    if (n >= c->cap - c->len)
     {
         c->ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->out + c->len, .src = text, .bytes = tl);
-    c->len += tl;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->out + c->len, .src = text, .bytes = n);
+    c->len += n;
 }
 
-// Append @p text with the five XML metacharacters replaced by their entities (XML 1.0 sec 2.4).
+// Append @p text at the end of the document.
+static void put(uint8_t *work, const char *text)
+{
+    put_run(work, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX));
+}
+
+// Append @p text with an entity for each XML metacharacter (XML 1.0 sec 2.4). A control character ends the document
+// with an error, because a client cannot parse a document that has one. A NULL text is an empty one.
 static void put_escaped(uint8_t *work, const char *text)
 {
     MtConnectCtx *c = MTC_CTX(work);
-    if (!c->ok || !text)
+    const char *at = text ? text : "";
+    while (c->ok)
     {
-        return;
-    }
-    for (const char *p = text; *p; p++)
-    {
-        const char *rep = NULL;
-        switch (*p)
+        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX,
+                                      .other = "&<>\"" MTC_XML_CONTROLS);
+        put_run(work, at, run);
+        at += run;
+        switch (*at)
         {
+        case '\0':
+            return;
         case '&':
-            rep = "&amp;";
+            put(work, "&amp;");
             break;
         case '<':
-            rep = "&lt;";
+            put(work, "&lt;");
             break;
         case '>':
-            rep = "&gt;";
+            put(work, "&gt;");
             break;
         case '"':
-            rep = "&quot;";
+            put(work, "&quot;");
             break;
         default:
+            c->ok = EMBED_FALSE;
             break;
         }
-        if (rep)
-        {
-            put(work, rep);
-            continue;
-        }
-        if (c->len + 1 >= c->cap)
-        {
-            c->ok = EMBED_FALSE;
-            return;
-        }
-        c->out[c->len++] = *p;
+        at++;
     }
 }
 
@@ -240,21 +249,34 @@ static const char *mtc_cat_str(protocore_mtc_category cat)
 
 // --- the Header every document opens with ----------------------------------
 
-// creationTime as xs:dateTime. The system clock is always running. Thus the instant is always there;
-// it counts from the epoch until a wall clock is set, which is what an agent with no time source has.
+// The time now in seconds since 1970, or 0 when no clock of this build knows it. The HTTP Date uses the same clocks.
+static int64_t wall_epoch(void)
+{
+#if PROTOCORE_ENABLE_TIME_SOURCE
+    return (int64_t)protocore_time_now(); // the epoch has 32 bits, and each value fits
+#elif PROTOCORE_ENABLE_NTP
+    NtpService.epoch(protocore_ntp_service_span());
+    return NtpServiceV.value;
+#else
+    return 0;
+#endif
+}
+
+// creationTime as xs:dateTime. The schema requires it. Thus a device that does not know the time gives its time since
+// boot, counted from 1970.
 static void put_creation_time(uint8_t *work)
 {
-    Clock.millis(Clock.internal);
-    TimeCompatCivil tmv;
-    TimeCompatV.args.epoch = (int64_t)(Clock.ms / 1000u);
+    int64_t epoch = wall_epoch();
+    if (epoch == 0)
+    {
+        Clock.millis(Clock.internal);
+        epoch = (int64_t)(Clock.ms / 1000u); // the count has 32 bits, and each value fits
+    }
+    TimeCompatCivil tmv = {0};
+    TimeCompatV.args.epoch = epoch;
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);
     put(work, "\" creationTime=\"");
-    if (TimeCompatV.civil_out == NULL)
-    {
-        put(work, "1970-01-01T00:00:00Z");
-        return;
-    }
     const uint32_t f[6] = {(uint32_t)tmv.year, (uint32_t)tmv.month + 1u, (uint32_t)tmv.mday,
                            (uint32_t)tmv.hour, (uint32_t)tmv.minute,     (uint32_t)tmv.second};
     const uint8_t width[6] = {4, 2, 2, 2, 2, 2};
@@ -380,6 +402,7 @@ void protocore_mt_connect_streams_begin(uint8_t *work)
 void protocore_mt_connect_streams_add(uint8_t *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
+    MtConnectV.ok = EMBED_FALSE;
     if (!c->ok)
     {
         return;
@@ -453,7 +476,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
     {
         c->run[i] += n;
     }
-    MtConnectV.ok = c->ok;
+    MtConnectV.ok = EMBED_TRUE;
 }
 
 void protocore_mt_connect_streams_end(uint8_t *work)
@@ -608,19 +631,25 @@ void protocore_mt_connect_assets_end(uint8_t *work)
 
 // --- the observation ring the sample replay reads --------------------------
 
-// Copy @p src into @p dst, stopping one short of @p cap, and terminate.
+// True when @p src fits in a field of @p cap octets with its NUL, and has no control character. A part of a text is
+// another text. Thus the ring takes a whole one, or none.
+static embed_bool fits(const char *src, size_t cap)
+{
+    if (!src)
+    {
+        return EMBED_TRUE; // the field is then empty
+    }
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap);
+    return n < cap &&
+           EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = src, .cap = cap, .other = MTC_XML_CONTROLS) == n;
+}
+
+// Copy @p src, which fits in @p cap octets, with its NUL.
 static void copy_str(char *dst, size_t cap, const char *src)
 {
-    size_t i = 0;
-    if (src)
-    {
-        while (src[i] && i + 1 < cap)
-        {
-            dst[i] = src[i];
-            i++;
-        }
-    }
-    dst[i] = '\0';
+    const size_t n = src ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap) : 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = n);
+    dst[n] = '\0';
 }
 
 void protocore_mt_connect_ring_init(uint8_t *work)
@@ -637,6 +666,14 @@ void protocore_mt_connect_ring_add(uint8_t *work)
 {
     MtConnectCtx *c = MTC_CTX(work);
     MtConnectObs *o = &MTC_RING(work)[c->head];
+    // The test comes before the first write, because the row can have the oldest observation of the ring.
+    MtConnectV.ok = fits(MtConnectV.obs.type, sizeof(o->type)) && fits(MtConnectV.obs.data_id, sizeof(o->data_id)) &&
+                    fits(MtConnectV.obs.timestamp, sizeof(o->timestamp)) &&
+                    fits(MtConnectV.obs.value, sizeof(o->value));
+    if (!MtConnectV.ok)
+    {
+        return;
+    }
     o->cat = (uint8_t)MtConnectV.obs.cat;
     o->seq = c->next_seq;
     copy_str(o->type, sizeof(o->type), MtConnectV.obs.type);
@@ -653,7 +690,6 @@ void protocore_mt_connect_ring_add(uint8_t *work)
         c->first_seq++; // full: the oldest was overwritten. Thus the window slides forward
     }
     MtConnectV.seq = c->next_seq++;
-    MtConnectV.ok = EMBED_TRUE;
 }
 
 void protocore_mt_connect_ring_query(uint8_t *work)
