@@ -4878,7 +4878,7 @@ static void net_ip4_whole(struct IdemipNetStorage *n, uint8_t row)
     const size_t data_len = re->total_len;
     re->next_args.index = row;
     Ip4Reass.next(n->u.ip4_reass); // the walk rises with the offset, and starts at the first fragment
-    uint8_t *const frame = net_rx_frame(re->desc);
+    const uint8_t *const frame = net_rx_frame(re->desc);
     uint8_t *const ip = net_kept_ip(n, re->desc);
     const size_t hdr_len = re->hdr_len;
     const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->desc)];
@@ -4917,7 +4917,7 @@ static void net_ip6_whole(struct IdemipNetStorage *n, uint8_t row)
     const uint16_t payload_len = re->total_len;
     re->frag_args = (Ip6ReassFragArgs){.datagram = row, .index = 0u};
     Ip6Reass.frag_at(n->u.ip6_reass); // the index rises with the offset, and 0 is the first fragment
-    uint8_t *const frame = net_rx_frame(re->frag_desc);
+    const uint8_t *const frame = net_rx_frame(re->frag_desc);
     uint8_t *const ip6 = net_kept_ip(n, re->frag_desc);
     const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->frag_desc)];
     const size_t hdrs_len = (size_t)re->frag_hdr_len - IDEMIP_IP6_FRAG_HDR_LEN;
