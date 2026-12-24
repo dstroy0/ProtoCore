@@ -73,7 +73,7 @@ struct UdpListenerStorage
     uint8_t rx_rhdr[PROTOCORE_UDP_DGRAM_HDR];    ///< Header staged by the receive ring's consumer.
     char group_text[PROTOCORE_IP_STR_MAX];       ///< Where joined_group() formats the group it reports.
     embed_atomic_u32 bound;                      ///< Bit i set = bind[i] is bound; one ctz instead of a scan.
-    embed_bool polling;                          ///< Set for the duration of poll(); a reentrant call returns.
+    embed_atomic_u32 polling;                    ///< 1 during a poll(). A second call then returns at once.
     UdpBind *slot;                               ///< The entry of the private steps below.
 };
 
@@ -566,11 +566,13 @@ void protocore_udp_listener_leave_multicast(uint8_t *work)
 
 void protocore_udp_listener_poll(uint8_t *work)
 {
-    if (UDP_LISTENER_CTX(work)->polling)
+    // One context at a time drains the rings, because each ring has one consumer and the stage has one payload. The
+    // second one is a handler that calls poll() again, or another task.
+    if (EMBED_CALL(embed_atomic_u32_table.fetch_or, EmbedAtomicU32FetchOrCfg, .word = &UDP_LISTENER_CTX(work)->polling,
+                   .value = 1u) != 0u)
     {
-        return; // a handler called back into poll(); the stage is already in use
+        return;
     }
-    UDP_LISTENER_CTX(work)->polling = EMBED_TRUE;
     for (int i = 0; i < PROTOCORE_MAX_UDP_LISTENERS; i++)
     {
         UdpBind *b = &UDP_LISTENER_CTX(work)->bind[i];
@@ -590,7 +592,8 @@ void protocore_udp_listener_poll(uint8_t *work)
             }
         }
     }
-    UDP_LISTENER_CTX(work)->polling = EMBED_FALSE;
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &UDP_LISTENER_CTX(work)->polling,
+               .value = 0u);
 }
 
 void protocore_udp_listener_reply(uint8_t *work)
