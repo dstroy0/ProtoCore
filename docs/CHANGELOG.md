@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`e67e847`](https://github.com/dstroy0/ProtoCore/commit/e67e8471b0dd4e0efe609ddbe181b9f44cfa9b38))
+- update CHANGELOG.md [skip ci] ([`82e8580`](https://github.com/dstroy0/ProtoCore/commit/82e85804dcfeb6648153d3fda525554d7fcc4807))
 - update CHANGELOG.md [skip ci] ([`048732a`](https://github.com/dstroy0/ProtoCore/commit/048732a420ee632857a4cfaa015dc4ab6a43eab7))
 - update CHANGELOG.md [skip ci] ([`3aff6f7`](https://github.com/dstroy0/ProtoCore/commit/3aff6f7380b38dbd41e0565e4862d92e90a537c2))
 - update CHANGELOG.md [skip ci] ([`9409f22`](https://github.com/dstroy0/ProtoCore/commit/9409f22f86025b7975accb356a320cfc398e6a9e))
@@ -39,6 +41,17 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SMB client signs each SMB 3.1.1 session, sends no data in the clear when the caller wants encryption, and reads the answer behind STATUS_PENDING. ([`2073912`](https://github.com/dstroy0/ProtoCore/commit/2073912f63f3ccfa72ae81468540374817def60c))
+- The port names the interface in each ARP call of idemIP 0d3bf99, and its send path stays out of the build. ([`48572cc`](https://github.com/dstroy0/ProtoCore/commit/48572cc84805166d890ce3879592d4ae5f8d1407))
+- The edge cache suite sends a request before the cache starts. ([`0e7365e`](https://github.com/dstroy0/ProtoCore/commit/0e7365ed71dc0a61f1f65aa3af40771a849a6704))
+- The SCP suite reads the record and the end of the channel in one answer. ([`236f8d1`](https://github.com/dstroy0/ProtoCore/commit/236f8d104bd4d8ad709fb8c5110318b31169ffb1))
+- The edge cache passes the caching fields of the origin on, and the server holds the request until the fetch ends. ([`dd1887a`](https://github.com/dstroy0/ProtoCore/commit/dd1887a6d6061d3e2fbe78d3e6afac3d23c58a92))
+- The CoAP server takes Uri-Host, Uri-Port and Accept, and it holds the state of each client apart. ([`e99db2a`](https://github.com/dstroy0/ProtoCore/commit/e99db2a121c0df88afed49feb7d169403a428120))
+- The STOMP codec writes no escapes in a CONNECT frame, and it finds the body length behind the headers that fit. ([`0643012`](https://github.com/dstroy0/ProtoCore/commit/0643012a13b3582b306b17795360811a6f67da75))
+- The digest suite reads the answer to an address with a login lockout. ([`4d73e67`](https://github.com/dstroy0/ProtoCore/commit/4d73e67813913d36a86b128254b952a6a9614e21))
+- The mDNS responder refuses a name with no valid encoding, a TXT key with an equals sign, and a question of another class. ([`78e9dc7`](https://github.com/dstroy0/ProtoCore/commit/78e9dc78c2ddc13fb836da6e4dd9bd9d0f4e2811))
+- The SCP server refuses a control line that is longer than its buffer. ([`45403bd`](https://github.com/dstroy0/ProtoCore/commit/45403bd2caaf19a5bceda76bb12dbef607328112))
+- The QUIC connection suite reads each branch of the connection code. ([`a1eb17b`](https://github.com/dstroy0/ProtoCore/commit/a1eb17b69e87fd3070d64bdb819a8729aae10e1d))
 - The SSH connection suite reads each branch of the channel code. ([`d149023`](https://github.com/dstroy0/ProtoCore/commit/d149023461ff86496bd335b8ffbcc2fe855ce8a9))
 - The port takes idemIP main, and idemIP builds each ICMP error of the receive path. ([`3e9a9ac`](https://github.com/dstroy0/ProtoCore/commit/3e9a9ac4da016674a784c4c2b6e5fe184f63eb4d))
 - The port takes idemIP main, and idemIP gives each datagram that came in fragments to its socket whole. ([`8c71175`](https://github.com/dstroy0/ProtoCore/commit/8c71175cb0fea7fce9c8a258d91658af74ce10ee))
@@ -113,6 +126,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`1c9254c`](https://github.com/dstroy0/ProtoCore/commit/1c9254c4932be495da3052f35a48a6d358525706))
+- update the ESP32 build footprint table [skip ci] ([`ca48edf`](https://github.com/dstroy0/ProtoCore/commit/ca48edf27613a6583b86dfe8f83437ee4e734024))
 - update the ESP32 build footprint table [skip ci] ([`17d2dee`](https://github.com/dstroy0/ProtoCore/commit/17d2deeb938449452a73303d32df81e75bdd4731))
 - update the ESP32 build footprint table [skip ci] ([`1538e69`](https://github.com/dstroy0/ProtoCore/commit/1538e696869b04e53296e9b8a1774ee1efca9dcc))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`86e6622`](https://github.com/dstroy0/ProtoCore/commit/86e6622baa850b6755e5bdd8a2982454048cb9ce))
