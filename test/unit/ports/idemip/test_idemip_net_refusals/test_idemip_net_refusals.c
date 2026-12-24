@@ -422,3 +422,41 @@ void test_a_marshaled_call_needs_a_function_and_a_record(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(NULL, &call));
     TEST_ASSERT_TRUE(protocore_net_start()); // a second start finds the stack
 }
+
+static unsigned s_heard;
+
+static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const protocore_net_ip *addr, uint16_t port)
+{
+    (void)arg;
+    (void)pcb;
+    (void)addr;
+    (void)port;
+    s_heard++;
+    protocore_net_pbuf_free(p);
+}
+
+// RFC 8504 sec 5.3: a host can limit the options of a packet that it takes. A header with one PadN option arrives. A
+// header with nine options that are no padding, and one with 14 Pad1 options in a row, go to no socket. The host sends
+// no answer to them.
+void test_an_ipv6_packet_with_too_many_options_goes_to_no_socket(void)
+{
+    static const uint8_t PADDED[6] = {1u, 4u};
+    static const uint8_t PAD1_RUN[14] = {0u};
+    // Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN
+    static const uint8_t MANY[22] = {0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u, 0x1Eu, 0u, 0x1Eu,
+                                     0u,    0x1Eu, 0u,    0x1Eu, 0u,    0x1Eu, 0u,    1u, 2u,    0u, 0u};
+    protocore_net_ip own;
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(&own));
+    protocore_udp_pcb *const pcb = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(pcb);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT));
+    protocore_net_udp_recv(pcb, hear, NULL);
+    s_heard = 0u;
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PADDED, sizeof(PADDED));
+    const unsigned padded = s_heard;
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PAD1_RUN, sizeof(PAD1_RUN));
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, MANY, sizeof(MANY));
+    protocore_net_udp_remove(pcb);
+    TEST_ASSERT_EQUAL_UINT(1u, padded);
+    TEST_ASSERT_EQUAL_UINT(1u, s_heard);
+}
