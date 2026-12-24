@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,8 +18,12 @@
 
 // sec 2.2: the indicator each role offers. A client sends the first, a server the second, and each
 // looks for the other's.
-static const char EXT_INFO_C[] = "ext-info-c";
-static const char EXT_INFO_S[] = "ext-info-s";
+#define EXT_INFO_C "ext-info-c"
+#define EXT_INFO_S "ext-info-s"
+
+// The indicator of the strict key exchange, one for each role. OpenSSH defines the names (PROTOCOL sec 1.10).
+#define STRICT_C "kex-strict-c-v00@openssh.com"
+#define STRICT_S "kex-strict-s-v00@openssh.com"
 
 // --- the entries -----------------------------------------------------------
 
@@ -31,6 +35,20 @@ const char *protocore_extension_info_indicator(const uint8_t *work, embed_bool c
     (void)work;
 
     return client_role ? EXT_INFO_C : EXT_INFO_S;
+}
+
+const char *protocore_extension_strict_indicator(const uint8_t *work, embed_bool client_role)
+{
+    (void)work;
+
+    return client_role ? STRICT_C : STRICT_S;
+}
+
+const char *protocore_extension_indicators(const uint8_t *work, embed_bool client_role)
+{
+    (void)work;
+
+    return client_role ? EXT_INFO_C "," STRICT_C : EXT_INFO_S "," STRICT_S;
 }
 
 int protocore_extension_build(const uint8_t *work, uint8_t *out, size_t *len, size_t cap)

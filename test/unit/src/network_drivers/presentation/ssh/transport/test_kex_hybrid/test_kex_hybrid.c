@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PQ/T hybrid key exchanges of the SSH transport in its KEXINIT. The kex_algorithms list of RFC 4253
@@ -99,10 +99,12 @@ static void assert_kex_list_is_want(embed_bool as_client)
     TEST_ASSERT_EQUAL_CHAR_ARRAY(s_want, (const char *)(s_out + 21u), want_len);
 }
 
-// Write into s_want the hybrids, then @p classical, then the indicator of the role.
+// Write into s_want the hybrids, then @p classical, then the two indicators of the role. The first is that of RFC
+// 8308 sec 2.2, and the second offers the strict key exchange.
 static void want_of(const char *classical, embed_bool as_client)
 {
-    const char *const indicator = Extension.info_indicator(protocore_ssh_transport_span(), as_client);
+    const char *const indicator =
+        as_client ? "ext-info-c,kex-strict-c-v00@openssh.com" : "ext-info-s,kex-strict-s-v00@openssh.com";
     size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want, .src = HYBRIDS, .cap = sizeof(s_want));
     at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = classical, .cap = sizeof(s_want) - at);
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = indicator, .cap = sizeof(s_want) - at);

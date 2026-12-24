@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_TRANSPORT_EXTENSION_H
@@ -21,19 +21,21 @@ EMBED_BEGIN_DECLS
 // that does not fit fails to compile, and does not overrun at run time.
 
 /**
- * @brief Bytes that an indicator name takes in a kex_algorithms list, with its comma separator.
+ * @brief Bytes that the indicator names take in a kex_algorithms list, with their comma separators.
  *
- * Both indicator names are the same length. Thus one bound covers either role.
+ * The names of the two roles have the same length. Thus one bound covers either role.
  */
-#define SSH_EXT_INFO_INDICATOR_MAX sizeof(",ext-info-s")
+#define PROTOCORE_SSH_INDICATORS_MAX sizeof(",ext-info-s,kex-strict-s-v00@openssh.com")
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
     const char *(*info_indicator)(const uint8_t *, embed_bool);
+    const char *(*strict_indicator)(const uint8_t *, embed_bool);
+    const char *(*indicators)(const uint8_t *, embed_bool);
     int (*build)(const uint8_t *, uint8_t *, size_t *, size_t);
 } ExtensionNs;
-PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, build);
+PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, strict_indicator, indicators, build);
 
 /**
  * @brief The RFC 8308 sec 2.2 indicator name of a role.
@@ -42,6 +44,20 @@ PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, build);
  * @return The const char *.
  */
 const char *protocore_extension_info_indicator(const uint8_t *work, embed_bool client_role);
+/**
+ * @brief The name that offers the strict key exchange, kex-strict-c-v00@openssh.com or kex-strict-s-v00@openssh.com.
+ * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param client_role True for the client's indicator, false for the server's
+ * @return The const char *.
+ */
+const char *protocore_extension_strict_indicator(const uint8_t *work, embed_bool client_role);
+/**
+ * @brief The two indicator names of a role, as they end its kex_algorithms list.
+ * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param client_role True for the client's indicators, false for the server's
+ * @return The const char *.
+ */
+const char *protocore_extension_indicators(const uint8_t *work, embed_bool client_role);
 /**
  * @brief Build SSH_MSG_EXT_INFO, which gives server-sig-algs to the peer (RFC 8308).
  * @param work PROTOCORE_EXTENSION_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -54,6 +70,8 @@ int protocore_extension_build(const uint8_t *work, uint8_t *out, size_t *len, si
 
 /** @brief Module namespace. */
 PROTOCORE_NS ExtensionNs Extension PROTOCORE_UNUSED = {.info_indicator = protocore_extension_info_indicator,
+                                                       .strict_indicator = protocore_extension_strict_indicator,
+                                                       .indicators = protocore_extension_indicators,
                                                        .build = protocore_extension_build};
 
 EMBED_END_DECLS

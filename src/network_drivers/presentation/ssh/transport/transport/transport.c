@@ -122,7 +122,7 @@ static const char ALG_COMP_ZLIB[] = "none";
 // One name in a comma-separated list: its text plus the separator that may precede it.
 #define SSH_ADV(name) (sizeof(name)) // sizeof includes the NUL, which pays for the comma
 
-// kex_algorithms: every method this build advertises, plus ",ext-info-s".
+// kex_algorithms: every method this build advertises, plus the indicators of the role.
 #if PROTOCORE_ENABLE_PQC_KEX
 #define SSH_ADV_MLKEM SSH_ADV(KEX_MLKEM768)
 #else
@@ -135,7 +135,7 @@ static const char ALG_COMP_ZLIB[] = "none";
 #endif
 #define SSH_KEXLIST_MAX                                                                                                \
     (SSH_ADV_MLKEM + SSH_ADV_SNTRUP + SSH_ADV(KEX_DH) + SSH_ADV(KEX_ECDH_NISTP256) + SSH_ADV(KEX_C25519) +             \
-     SSH_ADV(KEX_C25519_LIBSSH) + sizeof(",ext-info-s"))
+     SSH_ADV(KEX_C25519_LIBSSH) + PROTOCORE_SSH_INDICATORS_MAX)
 
 // server_host_key_algorithms: all four, for a build that holds all key types.
 #define SSH_HKLIST_MAX                                                                                                 \
@@ -154,7 +154,7 @@ static_assert(
     "the reply buffer and the kept copy must hold our own KEXINIT: raise SSH_PKT_BUF_SIZE or SSH_KEXINIT_MAX");
 
 // The code joins the two lists in these before they get to the payload. Thus each holds its own worst case.
-#define SSH_KEXLIST_BUF 192
+#define SSH_KEXLIST_BUF 224
 #define SSH_HKLIST_BUF 64
 static_assert(SSH_KEXLIST_BUF >= SSH_KEXLIST_MAX, "kexlist[] drops an advertised KEX name: raise SSH_KEXLIST_BUF");
 static_assert(SSH_HKLIST_BUF >= SSH_HKLIST_MAX, "hklist[] drops an advertised host-key name: raise SSH_HKLIST_BUF");
@@ -265,15 +265,15 @@ static embed_bool hostkey_rsa_available(void)
 // server-sig-algs (RFC 8308) uses the same host-key ordering. Written into a caller buffer.
 static void build_kex_list(char *out, size_t cap, embed_bool as_client)
 {
-    // The indicator is the list's last name. Thus it carries the separator that precedes it.
-    char ext_info[SSH_EXT_INFO_INDICATOR_MAX];
+    // The indicators are the last names of the list. Thus they carry the separator that precedes them.
+    char ext_info[PROTOCORE_SSH_INDICATORS_MAX];
     ext_info[0] = ',';
-    const char *extension_text = Extension.info_indicator(protocore_ssh_transport_span(), as_client);
+    const char *extension_text = Extension.indicators(protocore_ssh_transport_span(), as_client);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = ext_info + 1, .src = extension_text, .cap = sizeof(ext_info) - 1);
     size_t n = 0;
     // Post-quantum hybrids advertised first: a PQC-capable peer (OpenSSH 9.9+, which also lists them first) negotiates
     // one over classical X25519, closing the harvest-now-decrypt-later gap. Each has its own gate. Thus a build with a
-    // small footprint can offer only ML-KEM. The buffer kexlist[192] holds the full list of both hybrids, with margin,
+    // small footprint can offer only ML-KEM. The buffer kexlist[] holds the full list of both hybrids, with margin,
     // and thus the appends never truncate.
 #if PROTOCORE_ENABLE_PQC_KEX
     char *const sb_mlkem_out = out + n;
@@ -976,6 +976,18 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
     // The indicator is that of the role of the peer. That role is the opposite of the role of this end.
     const char *extension_text = Extension.info_indicator(work, !as_client);
     s->ext_info_enabled = namelist_contains(list, nlen, extension_text);
+    // Only the first KEXINIT of the peer can offer the strict key exchange, and this end always offers it. The KEXINIT
+    // is then the first packet of the peer. If a packet came before it, an attacker can take out a packet after the
+    // NEWKEYS (CVE-2023-48795).
+    if (!s->in.enc)
+    {
+        s->strict_kex = namelist_contains(list, nlen, Extension.strict_indicator(work, !as_client));
+    }
+    if (!s->in.enc && s->strict_kex && ssh_pkt[i].seq_no_recv > 1u)
+    {
+        SshTransportV.i32 = -1;
+        return;
+    }
     // sec 7.1: "The first algorithm in each name-list MUST be the preferred (guessed) algorithm."
     const uint8_t *peer_kex_first = list;
     const uint32_t peer_kex_first_len = namelist_first_len(list, nlen);
@@ -2126,6 +2138,10 @@ void protocore_ssh_transport_newkeys_sent(const uint8_t *work)
     ssh_sess[i].out.epoch = 1u - ssh_sess[i].out.epoch;
     ssh_sess[i].out.enc = EMBED_TRUE;
     ssh_sess[i].kexinit_sent = EMBED_FALSE;
+    if (ssh_sess[i].strict_kex)
+    {
+        ssh_pkt[i].seq_no_send = 0u; // the strict key exchange counts from zero after each NEWKEYS
+    }
 #if PROTOCORE_ENABLE_SSH_ZLIB
     // RFC 4253 sec 6.2: the outbound compression context starts again after each key exchange.
     Comp.newkeys_sent(protocore_ssh_comp_span(), i);
@@ -2156,6 +2172,10 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     ssh_sess[i].in.epoch = 1u - ssh_sess[i].in.epoch;
     ssh_sess[i].in.enc = EMBED_TRUE;
     ssh_sess[i].kex_active = EMBED_FALSE;
+    if (ssh_sess[i].strict_kex)
+    {
+        ssh_pkt[i].seq_no_recv = 0u;
+    }
 #if PROTOCORE_ENABLE_SSH_ZLIB
     // Sec 6.2: the inbound context starts again too. The SSH_MSG_NEWKEYS of the peer used the state from before it.
     Comp.newkeys_received(protocore_ssh_comp_span(), i);
@@ -2184,8 +2204,8 @@ void protocore_ssh_transport_newkeys_complete(const uint8_t *work)
     // is already authenticated. Thus resume the open (channel) phase.
     PhaseMachineV.newkeys_done_args.i = i;
     PhaseMachine.newkeys_done(work);
-    // The volume budget and the time budget start from this completed KEX. A sequence number never goes back (RFC 4253
-    // sec 6.4). Thus the volume is the distance from the numbers of this time.
+    // The volume budget and the time budget start from this completed KEX. Without the strict key exchange, a sequence
+    // number never goes back (RFC 4253 sec 6.4). Thus the volume is the distance from the numbers of this time.
     ssh_sess[i].rekey_waits = EMBED_FALSE;
     ssh_sess[i].last_kex_ms = Clock.ms;
     ssh_sess[i].last_kex_seq_send = ssh_pkt[i].seq_no_send;
@@ -2738,10 +2758,18 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t 
 // Thus the pre-auth plaintext path never enters the c2s branch.
 // @return 0 on success (handler invoked, or skipped for a flush-only packet), -1 on a malformed
 //         compressed stream / decompression overflow (the caller must wipe + disconnect).
+// True when message @p type can come now. In the first exchange of a strict connection, only the messages of the
+// exchange and a disconnect can come. RFC 4253 sec 12 gives the numbers 20 to 49 to the exchange.
+static embed_bool strict_admits(uint8_t i, uint8_t type)
+{
+    const embed_bool of_the_exchange = (embed_bool)(type >= SSH_MSG_KEXINIT && type <= 49u);
+    return (embed_bool)(!ssh_sess[i].strict_kex || ssh_sess[i].in.enc || of_the_exchange || type == SSH_MSG_DISCONNECT);
+}
+
 static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, size_t payload_len, ssh_msg_handler_t handler)
 {
     // RFC 4253 sec 6: a payload starts with its message number. With no payload, the next octet is padding.
-    if (payload_len < 1)
+    if (payload_len < 1 || !strict_admits(i, payload[0]))
     {
         return -1;
     }
