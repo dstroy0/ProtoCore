@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "lfs_mock.h"
@@ -183,6 +183,84 @@ void test_move_collection_recursive()
     TEST_ASSERT_TRUE(tree_content_eq("/dav/moved/sub/c.txt", "charlie"));
     TEST_ASSERT_FALSE(tree_has("/dav/src"));
     TEST_ASSERT_FALSE(tree_has("/dav/src/sub/c.txt"));
+}
+
+// RFC 4918 sec 9.8.5 and sec 9.9.4: a source and a destination that are one resource get a 403. A destination in the
+// source, or around it, gets one too. An overwrite removes the destination first. Thus each request here can remove the
+// source, and it must not.
+void test_a_copy_or_move_onto_its_own_source_keeps_it()
+{
+    static const char *const REQUESTS[] = {
+        "COPY /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n",
+        "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n",
+        "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src//a.txt\r\n\r\n",
+        "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/./src/././/a.txt\r\n\r\n",
+        "COPY /dav/src/ HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/.\r\n\r\n",
+        "COPY /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/sub/copy\r\n\r\n",
+        "MOVE /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/sub/copy\r\n\r\n",
+        "COPY /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src\r\n\r\n",
+        "MOVE /dav/src/sub HTTP/1.1\r\nHost: x\r\nDestination: /dav/src\r\n\r\n",
+        "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav\r\n\r\n",
+    };
+    populate_src();
+    for (size_t k = 0u; k < sizeof(REQUESTS) / sizeof(REQUESTS[0]); k++)
+    {
+        rearm();
+        feed_and_handle(0, REQUESTS[k]);
+        TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(403), REQUESTS[k]);
+        TEST_ASSERT_TRUE_MESSAGE(tree_content_eq("/dav/src/a.txt", "alpha"), REQUESTS[k]);
+        TEST_ASSERT_TRUE_MESSAGE(tree_content_eq("/dav/src/sub/c.txt", "charlie"), REQUESTS[k]);
+        TEST_ASSERT_FALSE_MESSAGE(tree_has("/dav/src/sub/copy"), REQUESTS[k]);
+    }
+}
+
+// A name that only starts like the source is a different resource.
+void test_a_copy_to_a_longer_name_is_a_copy()
+{
+    populate_src();
+    feed_and_handle(0, "COPY /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/src2\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src2/a.txt", "alpha"));
+    rearm();
+    feed_and_handle(0, "MOVE /dav/src2 HTTP/1.1\r\nHost: x\r\nDestination: /dav/sr\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/sr/a.txt", "alpha"));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+}
+
+// A source that does not exist gets a 404. The destination stays as it is.
+void test_a_move_with_no_source_keeps_the_destination()
+{
+    populate_src();
+    feed_and_handle(0, "MOVE /dav/nope HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+    rearm();
+    feed_and_handle(0, "COPY /dav/nope HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+}
+
+// FAT takes two names that differ only in the case of a letter as one file. Thus a COPY between them gets a 403 when
+// the destination exists. A MOVE between them changes the name, and removes no file first.
+void test_a_name_that_differs_in_case_loses_no_file()
+{
+    populate_src();
+    feed_and_handle(0, "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/A.TXT\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/A.TXT", "alpha"));
+    TEST_ASSERT_FALSE(tree_has("/dav/src/a.txt"));
+    rearm();
+    feed_and_handle(0, "COPY /dav/src/A.TXT HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    rearm();
+    feed_and_handle(0, "COPY /dav/src/A.TXT HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(403));
+    rearm();
+    feed_and_handle(0, "COPY /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/SRC/sub/copy\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(403));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/A.TXT", "alpha"));
 }
 
 void test_delete_collection_recursive()
@@ -766,8 +844,13 @@ void test_webdav_method_dispatch_edges()
 
     rearm();
     feed_and_handle(0, "MOVE /dav/gone HTTP/1.1\r\nHost: x\r\nDestination: /dav/mv\r\n\r\n");
-    TEST_ASSERT_TRUE(protocore_resp_status(409));
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
     TEST_ASSERT_FALSE(tree_has("/dav/mv"));
+
+    rearm();
+    feed_and_handle(0, "MOVE /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/no/parent\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(409));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
 
     rearm();
     lfsm_fail_prog_after(1);
@@ -804,7 +887,7 @@ void test_webdav_copy_dest_joins_to_root()
     tree_put("/src.txt", "s");
     feed_and_handle(0, "COPY /z/src.txt HTTP/1.1\r\nHost: x\r\nDestination: /z\r\n\r\n");
 
-    TEST_ASSERT_TRUE(protocore_resp_status(409));
+    TEST_ASSERT_TRUE(protocore_resp_status(403));
     TEST_ASSERT_TRUE(tree_has("/src.txt"));
 }
 

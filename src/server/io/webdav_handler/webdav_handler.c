@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -129,6 +129,57 @@ static int dav_root(uint8_t *work)
     return WEBDAV_HANDLER_CTX(work)->bound ? WEBDAV_HANDLER_CTX(work)->root : -1;
 }
 
+// Remove the first octets of each @p run in @p path until only its last octet stays, where @p run is "//" or "/./".
+static void dav_path_drop(char *path, const char *run, size_t run_len)
+{
+    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    char *at = path;
+    while (at != NULL)
+    {
+        const size_t rest = len - (size_t)(at - path);
+        // Explicit cast takes the const from the result. The text is the buffer of the caller.
+        at = (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = rest + 1u, .other = run,
+                                        .other_cap = run_len + 1u, .ci = EMBED_FALSE);
+        if (at != NULL)
+        {
+            const size_t drop = run_len - 1u;
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = at, .src = at + drop,
+                       .bytes = len + 1u - (size_t)(at - path) - drop);
+            len -= drop;
+        }
+    }
+}
+
+// Give the path of a resource one form. A file system takes "/a//b", "/a/./b" and "/a/b/" as "/a/b". Thus a compare
+// of two names finds one resource only after this.
+static void dav_path_plain(char *path)
+{
+    dav_path_drop(path, "//", sizeof("//") - 1u);
+    dav_path_drop(path, "/./", sizeof("/./") - 1u);
+    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    if (len > 1u && path[len - 1u] == '.' && path[len - 2u] == '/')
+    {
+        len--;
+        path[len] = '\0';
+    }
+    if (len > 1u && path[len - 1u] == '/')
+    {
+        path[len - 1u] = '\0';
+    }
+}
+
+// True when @p child is @p parent, or is under it. A file system such as FAT ignores the case of a letter. Thus the
+// compare does too.
+static embed_bool dav_path_under(const char *parent, const char *child)
+{
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parent, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child, .cap = len, .ci = EMBED_TRUE) != len)
+    {
+        return EMBED_FALSE;
+    }
+    return (embed_bool)(child[len] == '\0' || child[len] == '/' || parent[len - 1u] == '/');
+}
+
 // Join an FS root and a subpath into @p out (the separator handling serve_static_request uses).
 // Returns false on overflow.
 static embed_bool dav_join(const char *root, const char *sub, char *out, size_t cap)
@@ -181,11 +232,7 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
     {
         return 414;
     }
-    size_t fpl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = cap);
-    if (fpl > 1 && out[fpl - 1] == '/')
-    {
-        out[fpl - 1] = '\0';
-    }
+    dav_path_plain(out);
     return 0;
 }
 
@@ -810,10 +857,20 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 414, "");
             return;
         }
-        size_t dpl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest_fs, .cap = sizeof(dest_fs));
-        if (dpl > 1 && dest_fs[dpl - 1] == '/')
+        dav_path_plain(dest_fs);
+
+        // One stat says whether the source exists, and whether it is a collection. It comes before the overwrite. Thus
+        // a request with no source changes nothing.
+        protocore_mnt_stat sst;
+        Fs.path.root = dav_root(work);
+        Fs.path.dir = fs_path;
+        Fs.path.name = "";
+        Fs.io.stat = &sst;
+        Fs.stat(protocore_filesystem_span());
+        if (!Fs.ok)
         {
-            dest_fs[dpl - 1] = '\0';
+            dav_send_status(slot_id, 404, "");
+            return;
         }
 
         const char *http_parser_text2 = HttpParser.get_header(protocore_http_parser_span(), req, "Overwrite");
@@ -824,6 +881,19 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         Fs.path.name = "";
         Fs.exists(protocore_filesystem_span());
         embed_bool dest_exists = Fs.ok;
+        // The overwrite below removes the destination, and thus the source with it when one is in the other. Two names
+        // that differ only in case are one file on FAT, and two files on most other systems. A MOVE between them is a
+        // change of the name, and it removes nothing first.
+        const embed_bool same = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = fs_path, .other = dest_fs,
+                                           .cap = sizeof(fs_path), .ci = EMBED_FALSE);
+        const embed_bool same_but_case = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = fs_path, .other = dest_fs,
+                                                    .cap = sizeof(fs_path), .ci = EMBED_TRUE);
+        const embed_bool nested = dav_path_under(fs_path, dest_fs) || dav_path_under(dest_fs, fs_path);
+        if (same || (nested && !same_but_case) || (same_but_case && !is_move && dest_exists))
+        {
+            dav_send_status(slot_id, 403, ""); // RFC 4918 sec 9.8.5 and sec 9.9.4
+            return;
+        }
         if (dest_exists && !overwrite)
         {
             dav_send_status(slot_id, 412, "");
@@ -832,7 +902,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 
         if (is_move)
         {
-            if (dest_exists)
+            if (dest_exists && !same_but_case)
             {
                 Fs.path.root = dav_root(work);
                 Fs.path.dir = dest_fs;
@@ -852,19 +922,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 
         // COPY: a file or a whole collection (RFC 4918 9.8). Depth applies to a collection source:
         // "0" copies just the collection itself, "infinity" (the default, also when absent) copies
-        // the entire tree. One stat says whether the source exists and which of those it is.
-        protocore_mnt_stat sst;
-        Fs.path.root = dav_root(work);
-        Fs.path.dir = fs_path;
-        Fs.path.name = "";
-        Fs.io.stat = &sst;
-        Fs.stat(protocore_filesystem_span());
-        if (!Fs.ok)
-        {
-            dav_send_status(slot_id, 404, "");
-            return;
-        }
-
+        // the entire tree.
         const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Depth");
         const char *depth_h = http_parser_text3;
         embed_bool shallow = depth_h && depth_h[0] == '0'; // Depth: 0

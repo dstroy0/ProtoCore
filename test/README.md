@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6611 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6615 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -73145,7 +73145,7 @@ A full directory of all **6611 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (43 tests)</b></summary>
+<summary><b>test_webdav_handler (47 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -73188,6 +73188,51 @@ A full directory of all **6611 test cases**, in **390** test suite directories. 
       * `Assert true (tree_content_eq("/dav/moved/sub/c.txt", "charlie"))`
       * `Assert false (tree_has("/dav/src"))`
       * `Assert false (tree_has("/dav/src/sub/c.txt"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_copy_or_move_onto_its_own_source_keeps_it</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (protocore_resp_status(403), REQUESTS[k])`
+      * `Assert true message (tree_content_eq("/dav/src/a.txt", "alpha"), REQUESTS[k])`
+      * `Assert true message (tree_content_eq("/dav/src/sub/c.txt", "charlie"), REQUESTS[k])`
+      * `Assert false message (tree_has("/dav/src/sub/copy"), REQUESTS[k])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_copy_to_a_longer_name_is_a_copy</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/src2/a.txt", "alpha"))`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/sr/a.txt", "alpha"))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_move_with_no_source_keeps_the_destination</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(404))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+      * `Assert true (protocore_resp_status(404))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_differs_in_case_loses_no_file</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/src/A.TXT", "alpha"))`
+      * `Assert false (tree_has("/dav/src/a.txt"))`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (protocore_resp_status(403))`
+      * `Assert true (protocore_resp_status(403))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+      * `Assert true (tree_content_eq("/dav/src/A.TXT", "alpha"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -73444,8 +73489,10 @@ A full directory of all **6611 test cases**, in **390** test suite directories. 
       * `Assert true (protocore_resp_status(405))`
       * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(204))`
-      * `Assert true (protocore_resp_status(409))`
+      * `Assert true (protocore_resp_status(404))`
       * `Assert false (tree_has("/dav/mv"))`
+      * `Assert true (protocore_resp_status(409))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
       * `Assert true (protocore_resp_status(409))`
   </details>
 
@@ -73465,7 +73512,7 @@ A full directory of all **6611 test cases**, in **390** test suite directories. 
     <summary><b>test_webdav_copy_dest_joins_to_root</b></summary>
 
     * **Assertions**:
-      * `Assert true (protocore_resp_status(409))`
+      * `Assert true (protocore_resp_status(403))`
       * `Assert true (tree_has("/src.txt"))`
   </details>
 
