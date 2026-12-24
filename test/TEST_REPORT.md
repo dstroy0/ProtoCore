@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-24 16:27:25
-**Command:** `harness.py run` over 450 native envs
-**Result:** ✅ 8578 passed, 0 failed - 6357s
+**Generated:** 2026-12-24 21:47:33
+**Command:** `harness.py run` over 454 native envs
+**Result:** ✅ 8873 passed, 0 failed - 4946s
 
 ---
 
@@ -39,11 +39,11 @@
 | test_client                | native_client                   |    10 |   ✅   |        - |
 | test_clock                 | native_clock                    |     7 |   ✅   |        - |
 | test_cloudevents           | native_cloudevents              |    13 |   ✅   |        - |
-| test_coap                  | native_coap                     |    58 |   ✅   |        - |
-| test_coap                  | native_coap_observe             |    66 |   ✅   |        - |
+| test_coap                  | native_coap                     |    69 |   ✅   |        - |
+| test_coap                  | native_coap_observe             |    81 |   ✅   |        - |
 | test_coaps                 | native_coaps                    |     7 |   ✅   |        - |
 | test_coaps_server          | native_coaps_server             |    17 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server_nostack     |    19 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server_nostack     |    21 |   ✅   |        - |
 | test_compliance            | native_compliance               |    15 |   ✅   |        - |
 | test_concurrency           | native_concurrency              |     2 |   ✅   |        - |
 | test_config_io             | native_config_io                |    12 |   ✅   |        - |
@@ -71,7 +71,7 @@
 | test_df1                   | native_df1                      |    13 |   ✅   |        - |
 | test_diag                  | native_diag                     |     2 |   ✅   |        - |
 | test_diffserv              | native_diffserv                 |    10 |   ✅   |        - |
-| test_digest_auth           | native_digest_auth              |    11 |   ✅   |        - |
+| test_digest_auth           | native_digest_auth              |    12 |   ✅   |        - |
 | test_digest_vectors        | native_digest_vectors           |     9 |   ✅   |        - |
 | test_digest_vectors        | native_sha256_kat               |     9 |   ✅   |        - |
 | test_aes_block             | native_aes_block                |     7 |   ✅   |        - |
@@ -80,7 +80,7 @@
 | test_lms_vectors           | native_lms_vectors              |     9 |   ✅   |        - |
 | test_xmss_sign             | native_xmss_sign                |     6 |   ✅   |        - |
 | test_xmss_vectors          | native_xmss_vectors             |    10 |   ✅   |        - |
-| test_mldsa_vectors         | native_mldsa_vectors            |    10 |   ✅   |        - |
+| test_mldsa_vectors         | native_mldsa_vectors            |    15 |   ✅   |        - |
 | test_slhdsa_vectors        | native_slhdsa_sha2_128s         |     6 |   ✅   |        - |
 | test_slhdsa_vectors        | native_slhdsa_sha2_128f         |     6 |   ✅   |        - |
 | test_slhdsa_vectors        | native_slhdsa_sha2_192s         |     6 |   ✅   |        - |
@@ -118,10 +118,10 @@
 | test_dtls_conn             | native_dtls_conn                |    40 |   ✅   |        - |
 | test_dtls_handshake        | native_dtls_hs                  |    22 |   ✅   |        - |
 | test_dtls_tls13            | native_dtls_tls13_rfc           |    12 |   ✅   |        - |
-| test_edge_fetch            | native_edge_cache               |    18 |   ✅   |        - |
-| test_edge_cache_proxy      | native_edge_cache_proxy         |    19 |   ✅   |        - |
-| test_edge_cache            | native_edge_cache_core          |    43 |   ✅   |        - |
-| test_edge_cache_sd         | native_edge_cache_sd            |    23 |   ✅   |        - |
+| test_edge_fetch            | native_edge_cache               |    23 |   ✅   |        - |
+| test_edge_cache_proxy      | native_edge_cache_proxy         |    41 |   ✅   |        - |
+| test_edge_cache            | native_edge_cache_core          |    45 |   ✅   |        - |
+| test_edge_cache_sd         | native_edge_cache_sd            |    24 |   ✅   |        - |
 | test_edge_mesh             | native_edge_mesh                |    28 |   ✅   |        - |
 | test_enip                  | native_enip                     |     9 |   ✅   |        - |
 | test_enocean               | native_enocean                  |    11 |   ✅   |        - |
@@ -133,7 +133,7 @@
 | test_failsafe              | native_failsafe                 |    14 |   ✅   |        - |
 | test_fanuc_j519            | native_fanuc_j519               |    22 |   ✅   |        - |
 | test_fdc2214               | native_fdc2214                  |    19 |   ✅   |        - |
-| test_file_serving          | native_file_serving             |    27 |   ✅   |        - |
+| test_file_serving          | native_file_serving             |    37 |   ✅   |        - |
 | test_fins                  | native_fins                     |     8 |   ✅   |        - |
 | test_flow_export           | native_flow_export              |    13 |   ✅   |        - |
 | test_focas                 | native_focas                    |    15 |   ✅   |        - |
@@ -154,13 +154,15 @@
 | test_grpcweb               | native_grpcweb_frame            |    14 |   ✅   |        - |
 | test_guardrails            | native_guardrails               |    13 |   ✅   |        - |
 | test_boot                  | native_boot                     |    10 |   ✅   |        - |
-| test_h2_conn               | native_h2conn                   |    45 |   ✅   |        - |
+| test_h2_conn               | native_h2conn                   |    49 |   ✅   |        - |
+| test_http_head             | native_http_head                |     6 |   ✅   |        - |
 | test_h2_frame              | native_h2_frame_rfc             |    16 |   ✅   |        - |
-| test_h2_server             | native_h2server                 |    27 |   ✅   |        - |
-| test_h3_conn               | native_h3_conn                  |    30 |   ✅   |        - |
+| test_h2_server             | native_h2server                 |    33 |   ✅   |        - |
+| test_h3_conn               | native_h3_conn                  |    36 |   ✅   |        - |
 | test_h3_e2e                | native_h3_e2e                   |     1 |   ✅   |        - |
 | test_https_e2e             | native_https_e2e                |    13 |   ✅   |        - |
 | test_h3_server             | native_h3_server                |     6 |   ✅   |        - |
+| test_response              | native_response_sink            |    11 |   ✅   |        - |
 | test_h3_frame              | native_h3_frame_rfc             |    12 |   ✅   |        - |
 | test_haas_mdc              | native_haas_mdc                 |    21 |   ✅   |        - |
 | test_happy_eyeballs        | native_happy_eyeballs           |    11 |   ✅   |        - |
@@ -175,7 +177,7 @@
 | test_hpack                 | native_codec_hpack_prim         |    14 |   ✅   |        - |
 | test_http_client           | native_http_client              |    26 |   ✅   |        - |
 | test_http_client_session   | native_http_client_session      |     9 |   ✅   |        - |
-| test_http_date             | native_http_date                |    10 |   ✅   |        - |
+| test_http_date             | native_http_date                |    16 |   ✅   |        - |
 | test_http_delivery         | native_http_delivery            |    17 |   ✅   |        - |
 | test_http_parser           | native_http_parser              |    27 |   ✅   |        - |
 | test_httpcache             | native_httpcache                |    10 |   ✅   |        - |
@@ -193,12 +195,12 @@
 | test_inflate               | native_codec_inflate            |    11 |   ✅   |        - |
 | test_interbus              | native_interbus                 |     9 |   ✅   |        - |
 | test_iolink                | native_iolink                   |     9 |   ✅   |        - |
-| test_ip                    | native_ip                       |    12 |   ✅   |        - |
+| test_ip                    | native_ip                       |    18 |   ✅   |        - |
 | test_ipsec_db              | native_system_ipsec_db          |    14 |   ✅   |        - |
 | test_j1939                 | native_j1939                    |    18 |   ✅   |        - |
 | test_j2735                 | native_j2735_uper               |    18 |   ✅   |        - |
-| test_json                  | native_json                     |    19 |   ✅   |        - |
-| test_json                  | native_json_codec               |    19 |   ✅   |        - |
+| test_json                  | native_json                     |    25 |   ✅   |        - |
+| test_json                  | native_json_codec               |    25 |   ✅   |        - |
 | test_jwt                   | native_jwt_rfc7515              |    12 |   ✅   |        - |
 | test_keepalive             | native_keepalive                |    12 |   ✅   |        - |
 | test_ld2410                | native_ld2410                   |    16 |   ✅   |        - |
@@ -215,15 +217,16 @@
 | test_mbplus                | native_mbplus                   |     9 |   ✅   |        - |
 | test_mbus                  | native_mbus                     |    23 |   ✅   |        - |
 | test_mdns_adaptive         | native_mdns_adaptive            |    17 |   ✅   |        - |
-| test_mdns_service          | native_mdns_service             |    16 |   ✅   |        - |
+| test_mdns_service          | native_mdns_service             |    23 |   ✅   |        - |
 | test_melsec                | native_melsec                   |    11 |   ✅   |        - |
-| test_middleware            | native_middleware               |    11 |   ✅   |        - |
+| test_middleware            | native_middleware               |    12 |   ✅   |        - |
 | test_mms                   | native_mms                      |     8 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    46 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
 | test_modbus_master         | native_modbus_master            |    27 |   ✅   |        - |
 | test_mpr121                | native_mpr121                   |    21 |   ✅   |        - |
-| test_mqtt                  | native_mqtt_codec               |    19 |   ✅   |        - |
+| test_mqtt                  | native_mqtt_codec               |    29 |   ✅   |        - |
+| test_mqtt_session          | native_mqtt_session             |    38 |   ✅   |        - |
 | test_mqtt_sn               | native_mqtt_sn_codec            |    11 |   ✅   |        - |
 | test_msgpack               | native_msgpack_wire             |    20 |   ✅   |        - |
 | test_mtconnect             | native_mtconnect                |    22 |   ✅   |        - |
@@ -249,7 +252,8 @@
 | test_ocit                  | native_ocit_msg                 |     9 |   ✅   |        - |
 | test_oidc                  | native_oidc_rfc7515             |    28 |   ✅   |        - |
 | test_opcua                 | native_opcua                    |    53 |   ✅   |        - |
-| test_opcua_server          | native_opcua_server             |    21 |   ✅   |        - |
+| test_opcua_server          | native_opcua_server             |    22 |   ✅   |        - |
+| test_opcua_server          | native_opcua_server_no_clock    |    22 |   ✅   |        - |
 | test_opcua_client          | native_opcua_client             |    31 |   ✅   |        - |
 | test_openadr               | native_openadr                  |     7 |   ✅   |        - |
 | test_http_ota              | native_ota                      |     6 |   ✅   |        - |
@@ -285,7 +289,7 @@
 | test_proxy_protocol        | native_proxy_protocol           |    22 |   ✅   |        - |
 | test_ptp                   | native_ptp_wire                 |    22 |   ✅   |        - |
 | test_qpack                 | native_qpack_rfc                |    13 |   ✅   |        - |
-| test_quic_conn             | native_quic_conn                |    79 |   ✅   |        - |
+| test_quic_conn             | native_quic_conn                |    99 |   ✅   |        - |
 | test_quic_crypto           | native_quic_crypto_rfc          |    11 |   ✅   |        - |
 | test_quic_frame            | native_quic_frame_rfc           |    17 |   ✅   |        - |
 | test_quic_packet           | native_quic_packet_rfc          |    10 |   ✅   |        - |
@@ -315,7 +319,7 @@
 | test_sb_modbus             | native_sb_modbus                |    12 |   ✅   |        - |
 | test_scp                   | native_scp                      |    16 |   ✅   |        - |
 | test_scp                   | native_scp_wire                 |    16 |   ✅   |        - |
-| test_ssh_scp               | native_scp_server               |    25 |   ✅   |        - |
+| test_ssh_scp               | native_scp_server               |    26 |   ✅   |        - |
 | test_scpi                  | native_scpi                     |    24 |   ✅   |        - |
 | test_sdi12                 | native_sdi12                    |    14 |   ✅   |        - |
 | test_sen0192               | native_sen0192                  |    10 |   ✅   |        - |
@@ -331,13 +335,13 @@
 | test_sleep_sched           | native_sleep_sched              |    11 |   ✅   |        - |
 | test_smb2                  | native_smb                      |    24 |   ✅   |        - |
 | test_smb_crypto            | native_smb                      |     7 |   ✅   |        - |
-| test_ntlm                  | native_smb                      |    14 |   ✅   |        - |
-| test_ntlmssp               | native_smb                      |    10 |   ✅   |        - |
+| test_ntlm                  | native_smb                      |    18 |   ✅   |        - |
+| test_ntlmssp               | native_smb                      |    11 |   ✅   |        - |
 | test_spnego                | native_smb                      |     8 |   ✅   |        - |
-| test_smb_client            | native_smb                      |    76 |   ✅   |        - |
+| test_smb_client            | native_smb                      |    90 |   ✅   |        - |
 | test_smb_crypto            | native_md_kat                   |     7 |   ✅   |        - |
-| test_ntlm                  | native_ntlm_v2                  |    14 |   ✅   |        - |
-| test_ntlmssp               | native_ntlmssp                  |    10 |   ✅   |        - |
+| test_ntlm                  | native_ntlm_v2                  |    18 |   ✅   |        - |
+| test_ntlmssp               | native_ntlmssp                  |    11 |   ✅   |        - |
 | test_spnego                | native_spnego                   |     8 |   ✅   |        - |
 | test_smb2                  | native_smb2_wire                |    24 |   ✅   |        - |
 | test_pentest               | native_smb_pentest              |    10 |   ✅   |        - |
@@ -384,9 +388,9 @@
 | test_random_fault          | native_ssh_random_fault         |     4 |   ✅   |        - |
 | test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
 | test_connection            | native_ssh_conn                 |   127 |   ✅   |        - |
-| test_ssh_ecdsa             | native_ssh_ecdsa                |    14 |   ✅   |        - |
+| test_ssh_ecdsa             | native_ssh_ecdsa                |    16 |   ✅   |        - |
 | test_ssh_rsa               | native_ssh_rsa                  |    12 |   ✅   |        - |
-| test_ssh_ecdsa             | native_ssh_ecdsa_hw             |    14 |   ✅   |        - |
+| test_ssh_ecdsa             | native_ssh_ecdsa_hw             |    16 |   ✅   |        - |
 | test_ssh_ed25519           | native_curve25519_kat           |    14 |   ✅   |        - |
 | test_ssh_ed25519           | native_curve25519_kat_hw        |    14 |   ✅   |        - |
 | test_fe25519               | native_curve25519_kat_hw        |     9 |   ✅   |        - |
@@ -407,7 +411,7 @@
 | test_zlib                  | native_ssh_zlib                 |     6 |   ✅   |        - |
 | test_inflate               | native_ssh_zlib                 |    17 |   ✅   |        - |
 | test_statsd                | native_statsd                   |    16 |   ✅   |        - |
-| test_stomp                 | native_stomp                    |    21 |   ✅   |        - |
+| test_stomp                 | native_stomp                    |    29 |   ✅   |        - |
 | test_sunspec               | native_sunspec                  |    12 |   ✅   |        - |
 | test_syslog                | native_syslog                   |    15 |   ✅   |        - |
 | test_tcp_callbacks         | native_tcp                      |     5 |   ✅   |        - |
@@ -428,15 +432,15 @@
 | test_tls13_kdf             | native_tls13_kdf                |    13 |   ✅   |        - |
 | test_tls13_msg             | native_tls13_msg                |    35 |   ✅   |        - |
 | test_tls13_rpk             | native_tls13_msg                |     4 |   ✅   |        - |
-| test_tls_conn              | native_tls_conn                 |    42 |   ✅   |        - |
-| test_tls_fragments         | native_tls_fragments            |     9 |   ✅   |        - |
+| test_tls_conn              | native_tls_conn                 |    46 |   ✅   |        - |
+| test_tls_fragments         | native_tls_fragments            |    14 |   ✅   |        - |
 | test_tls_hybrid            | native_tls_pqc                  |     5 |   ✅   |        - |
-| test_tls_resumption        | native_tls_resumption           |    20 |   ✅   |        - |
+| test_tls_resumption        | native_tls_resumption           |    23 |   ✅   |        - |
 | test_tls13_msg_psk         | native_tls13_msg_psk            |     7 |   ✅   |        - |
-| test_tls13_msg_extensions  | native_tls13_msg_extensions     |    13 |   ✅   |        - |
+| test_tls13_msg_extensions  | native_tls13_msg_extensions     |    18 |   ✅   |        - |
 | test_tls_policy            | native_tls_policy               |    14 |   ✅   |        - |
 | test_tls_record            | native_tls_record               |    17 |   ✅   |        - |
-| test_tls_seam              | native_tls_seam                 |    26 |   ✅   |        - |
+| test_tls_seam              | native_tls_seam                 |    29 |   ✅   |        - |
 | test_totp                  | native_security_totp            |    18 |   ✅   |        - |
 | test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
 | test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
@@ -463,13 +467,13 @@
 | test_udp_transport         | native_udp_transport            |    24 |   ✅   |        - |
 | test_umati                 | native_umati                    |    11 |   ✅   |        - |
 | test_upload                | native_upload                   |     8 |   ✅   |        - |
-| test_utf8                  | native_utf8                     |     9 |   ✅   |        - |
+| test_utf8                  | native_utf8                     |    12 |   ✅   |        - |
 | test_utmc                  | native_utmc_xml                 |    11 |   ✅   |        - |
 | test_vl53l0x               | native_vl53l0x                  |    22 |   ✅   |        - |
 | test_vxi11                 | native_vxi11                    |    18 |   ✅   |        - |
 | test_wal                   | native_wal                      |     8 |   ✅   |        - |
 | test_wal_store             | native_wal                      |    35 |   ✅   |        - |
-| test_wamp                  | native_wamp                     |    24 |   ✅   |        - |
+| test_wamp                  | native_wamp                     |    29 |   ✅   |        - |
 | test_wave                  | native_wave_wsmp                |    13 |   ✅   |        - |
 | test_wearlevel             | native_wearlevel                |     9 |   ✅   |        - |
 | test_web_terminal          | native_web_terminal             |    15 |   ✅   |        - |
@@ -1351,149 +1355,175 @@
 
 ---
 
-## test_coap - native_coap - ✅ 58 passed
+## test_coap - native_coap - ✅ 69 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description                                                                                                                                                                                                 |
-| --: | :---------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_response_option_capacity_stop`                  |   ✅   |                                                                                                                                                                                                             |
-|   2 | `test_coap_udp_handler_basic`                         |   ✅   |                                                                                                                                                                                                             |
-|   3 | `test_non_confirmable_malformed_is_silent`            |   ✅   |                                                                                                                                                                                                             |
-|   4 | `test_response_code_as_request_is_method_not_allowed` |   ✅   |                                                                                                                                                                                                             |
-|   5 | `test_block1_ignored_on_get`                          |   ✅   |                                                                                                                                                                                                             |
-|   6 | `test_block1_block_size_change_is_incomplete`         |   ✅   |                                                                                                                                                                                                             |
-|   7 | `test_block1_empty_intermediate_block`                |   ✅   |                                                                                                                                                                                                             |
-|   8 | `test_error_response_carries_no_observe_or_block2`    |   ✅   |                                                                                                                                                                                                             |
-|   9 | `test_block2_offset_at_end_of_representation`         |   ✅   |                                                                                                                                                                                                             |
-|  10 | `test_block2_on_empty_success_body`                   |   ✅   |                                                                                                                                                                                                             |
-|  11 | `test_add_resource_limits`                            |   ✅   |                                                                                                                                                                                                             |
-|  12 | `test_short_and_truncated_token`                      |   ✅   |                                                                                                                                                                                                             |
-|  13 | `test_malformed_options_bad_request`                  |   ✅   |                                                                                                                                                                                                             |
-|  14 | `test_extended_delta_and_length_ignored`              |   ✅   |                                                                                                                                                                                                             |
-|  15 | `test_oversized_path_and_query`                       |   ✅   |                                                                                                                                                                                                             |
-|  16 | `test_block_option_too_wide`                          |   ✅   |                                                                                                                                                                                                             |
-|  17 | `test_block1_reserved_szx`                            |   ✅   | RFC 7959 sec 2.2: a reserved SZX of 7 "MUST lead to a 4.00 Bad Request response code upon reception in a request".                                                                                          |
-|  18 | `test_block1_continue_no_space`                       |   ✅   |                                                                                                                                                                                                             |
-|  19 | `test_response_payload_clamped`                       |   ✅   |                                                                                                                                                                                                             |
-|  20 | `test_response_buffer_too_small`                      |   ✅   |                                                                                                                                                                                                             |
-|  21 | `test_well_known_core_truncates`                      |   ✅   |                                                                                                                                                                                                             |
-|  22 | `test_observe_large_seq_encoding`                     |   ✅   |                                                                                                                                                                                                             |
-|  23 | `test_block2_explicit_paging`                         |   ✅   |                                                                                                                                                                                                             |
-|  24 | `test_block2_auto_when_large`                         |   ✅   |                                                                                                                                                                                                             |
-|  25 | `test_block2_szx_clamped`                             |   ✅   |                                                                                                                                                                                                             |
-|  26 | `test_block2_absent_for_small`                        |   ✅   |                                                                                                                                                                                                             |
-|  27 | `test_block2_out_of_range`                            |   ✅   |                                                                                                                                                                                                             |
-|  28 | `test_block2_reserved_szx`                            |   ✅   | RFC 7959 sec 2.2: "The value 7 for SZX (which would indicate a block size of 2048) is reserved, i.e., MUST NOT be sent and MUST lead to a 4.00 Bad Request response code upon reception in a request." B... |
-|  29 | `test_block1_upload_two_blocks`                       |   ✅   |                                                                                                                                                                                                             |
-|  30 | `test_block1_out_of_order`                            |   ✅   |                                                                                                                                                                                                             |
-|  31 | `test_block1_too_large`                               |   ✅   |                                                                                                                                                                                                             |
-|  32 | `test_observe_option_in_response`                     |   ✅   |                                                                                                                                                                                                             |
-|  33 | `test_response_option_overflows_buffer`               |   ✅   |                                                                                                                                                                                                             |
-|  34 | `test_no_observe_option_when_seq_negative`            |   ✅   |                                                                                                                                                                                                             |
-|  35 | `test_get_content`                                    |   ✅   |                                                                                                                                                                                                             |
-|  36 | `test_not_found`                                      |   ✅   |                                                                                                                                                                                                             |
-|  37 | `test_method_not_allowed`                             |   ✅   |                                                                                                                                                                                                             |
-|  38 | `test_non_request_type`                               |   ✅   |                                                                                                                                                                                                             |
-|  39 | `test_put_with_payload`                               |   ✅   |                                                                                                                                                                                                             |
-|  40 | `test_multi_segment_path`                             |   ✅   |                                                                                                                                                                                                             |
-|  41 | `test_uri_query`                                      |   ✅   |                                                                                                                                                                                                             |
-|  42 | `test_empty_con_ping_rst`                             |   ✅   |                                                                                                                                                                                                             |
-|  43 | `test_bad_version_rst`                                |   ✅   |                                                                                                                                                                                                             |
-|  44 | `test_delete`                                         |   ✅   |                                                                                                                                                                                                             |
-|  45 | `test_token_8_bytes`                                  |   ✅   |                                                                                                                                                                                                             |
-|  46 | `test_extended_option_length`                         |   ✅   |                                                                                                                                                                                                             |
-|  47 | `test_ack_ignored`                                    |   ✅   |                                                                                                                                                                                                             |
-|  48 | `test_root_path`                                      |   ✅   |                                                                                                                                                                                                             |
-|  49 | `test_unknown_method_not_allowed`                     |   ✅   |                                                                                                                                                                                                             |
-|  50 | `test_unknown_critical_option_bad_option`             |   ✅   |                                                                                                                                                                                                             |
-|  51 | `test_well_known_core_discovery`                      |   ✅   |                                                                                                                                                                                                             |
-|  52 | `test_well_known_core_rejects_post`                   |   ✅   |                                                                                                                                                                                                             |
-|  53 | `test_dedup_store_lookup_roundtrip`                   |   ✅   |                                                                                                                                                                                                             |
-|  54 | `test_dedup_full_address_keying`                      |   ✅   |                                                                                                                                                                                                             |
-|  55 | `test_dedup_expiry`                                   |   ✅   |                                                                                                                                                                                                             |
-|  56 | `test_dedup_too_large_not_cached`                     |   ✅   |                                                                                                                                                                                                             |
-|  57 | `test_dedup_eviction_and_update`                      |   ✅   |                                                                                                                                                                                                             |
-|  58 | `test_dedup_handler_replays_without_rerunning`        |   ✅   |                                                                                                                                                                                                             |
+|   # | Test                                                   | Status | Description                                                                                                        |
+| --: | :----------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_response_option_capacity_stop`                   |   ✅   |                                                                                                                    |
+|   2 | `test_coap_udp_handler_basic`                          |   ✅   |                                                                                                                    |
+|   3 | `test_rfc7252_the_host_and_the_port_of_a_request`      |   ✅   |                                                                                                                    |
+|   4 | `test_rfc7252_a_request_for_a_proxy`                   |   ✅   |                                                                                                                    |
+|   5 | `test_rfc7252_the_format_that_the_client_takes`        |   ✅   |                                                                                                                    |
+|   6 | `test_a_non_confirmable_answer_has_its_own_message_id` |   ✅   |                                                                                                                    |
+|   7 | `test_accept_leaves_errors_and_the_same_format_alone`  |   ✅   |                                                                                                                    |
+|   8 | `test_process_with_an_absent_operand`                  |   ✅   |                                                                                                                    |
+|   9 | `test_an_acknowledgement_gets_no_datagram`             |   ✅   |                                                                                                                    |
+|  10 | `test_rfc7959_each_client_uploads_its_own_body`        |   ✅   |                                                                                                                    |
+|  11 | `test_non_confirmable_malformed_is_silent`             |   ✅   |                                                                                                                    |
+|  12 | `test_response_code_as_request_is_method_not_allowed`  |   ✅   |                                                                                                                    |
+|  13 | `test_block1_ignored_on_get`                           |   ✅   |                                                                                                                    |
+|  14 | `test_block1_block_size_change_is_incomplete`          |   ✅   |                                                                                                                    |
+|  15 | `test_block1_empty_intermediate_block`                 |   ✅   |                                                                                                                    |
+|  16 | `test_accept_on_an_error_and_on_a_body_with_no_format` |   ✅   |                                                                                                                    |
+|  17 | `test_error_response_carries_no_observe_or_block2`     |   ✅   |                                                                                                                    |
+|  18 | `test_block2_offset_at_end_of_representation`          |   ✅   |                                                                                                                    |
+|  19 | `test_block2_on_empty_success_body`                    |   ✅   |                                                                                                                    |
+|  20 | `test_add_resource_limits`                             |   ✅   |                                                                                                                    |
+|  21 | `test_short_and_truncated_token`                       |   ✅   |                                                                                                                    |
+|  22 | `test_malformed_options_bad_request`                   |   ✅   |                                                                                                                    |
+|  23 | `test_extended_delta_and_length_ignored`               |   ✅   |                                                                                                                    |
+|  24 | `test_oversized_path_and_query`                        |   ✅   |                                                                                                                    |
+|  25 | `test_block_option_too_wide`                           |   ✅   |                                                                                                                    |
+|  26 | `test_block1_reserved_szx`                             |   ✅   | RFC 7959 sec 2.2: a reserved SZX of 7 "MUST lead to a 4.00 Bad Request response code upon reception in a request". |
+|  27 | `test_block1_continue_no_space`                        |   ✅   |                                                                                                                    |
+|  28 | `test_response_payload_clamped`                        |   ✅   |                                                                                                                    |
+|  29 | `test_response_buffer_too_small`                       |   ✅   |                                                                                                                    |
+|  30 | `test_well_known_core_truncates`                       |   ✅   |                                                                                                                    |
+|  31 | `test_observe_large_seq_encoding`                      |   ✅   |                                                                                                                    |
+|  32 | `test_block2_explicit_paging`                          |   ✅   |                                                                                                                    |
+|  33 | `test_block2_auto_when_large`                          |   ✅   |                                                                                                                    |
+|  34 | `test_block2_szx_clamped`                              |   ✅   |                                                                                                                    |
+|  35 | `test_block2_absent_for_small`                         |   ✅   |                                                                                                                    |
+|  36 | `test_block2_out_of_range`                             |   ✅   |                                                                                                                    |
+|  37 | `test_block2_reserved_szx`                             |   ✅   | RFC 7959 sec 2.2: the value 7 for SZX has no size, and it leads to a 4.00 Bad Request.                             |
+|  38 | `test_block1_upload_two_blocks`                        |   ✅   |                                                                                                                    |
+|  39 | `test_block1_out_of_order`                             |   ✅   |                                                                                                                    |
+|  40 | `test_block1_too_large`                                |   ✅   |                                                                                                                    |
+|  41 | `test_observe_option_in_response`                      |   ✅   |                                                                                                                    |
+|  42 | `test_response_option_overflows_buffer`                |   ✅   |                                                                                                                    |
+|  43 | `test_no_observe_option_when_seq_negative`             |   ✅   |                                                                                                                    |
+|  44 | `test_get_content`                                     |   ✅   |                                                                                                                    |
+|  45 | `test_not_found`                                       |   ✅   |                                                                                                                    |
+|  46 | `test_method_not_allowed`                              |   ✅   |                                                                                                                    |
+|  47 | `test_non_request_type`                                |   ✅   |                                                                                                                    |
+|  48 | `test_put_with_payload`                                |   ✅   |                                                                                                                    |
+|  49 | `test_multi_segment_path`                              |   ✅   |                                                                                                                    |
+|  50 | `test_uri_query`                                       |   ✅   |                                                                                                                    |
+|  51 | `test_empty_con_ping_rst`                              |   ✅   |                                                                                                                    |
+|  52 | `test_bad_version_rst`                                 |   ✅   |                                                                                                                    |
+|  53 | `test_delete`                                          |   ✅   |                                                                                                                    |
+|  54 | `test_token_8_bytes`                                   |   ✅   |                                                                                                                    |
+|  55 | `test_extended_option_length`                          |   ✅   |                                                                                                                    |
+|  56 | `test_ack_ignored`                                     |   ✅   |                                                                                                                    |
+|  57 | `test_root_path`                                       |   ✅   |                                                                                                                    |
+|  58 | `test_unknown_method_not_allowed`                      |   ✅   |                                                                                                                    |
+|  59 | `test_unknown_critical_option_bad_option`              |   ✅   |                                                                                                                    |
+|  60 | `test_well_known_core_discovery`                       |   ✅   |                                                                                                                    |
+|  61 | `test_well_known_core_rejects_post`                    |   ✅   |                                                                                                                    |
+|  62 | `test_dedup_store_lookup_roundtrip`                    |   ✅   |                                                                                                                    |
+|  63 | `test_dedup_full_address_keying`                       |   ✅   |                                                                                                                    |
+|  64 | `test_dedup_expiry`                                    |   ✅   |                                                                                                                    |
+|  65 | `test_dedup_two_clients_with_one_message_id`           |   ✅   |                                                                                                                    |
+|  66 | `test_dedup_with_an_absent_operand`                    |   ✅   |                                                                                                                    |
+|  67 | `test_dedup_too_large_not_cached`                      |   ✅   |                                                                                                                    |
+|  68 | `test_dedup_eviction_and_update`                       |   ✅   |                                                                                                                    |
+|  69 | `test_dedup_handler_replays_without_rerunning`         |   ✅   |                                                                                                                    |
 
 </details>
 
 ---
 
-## test_coap - native_coap_observe - ✅ 66 passed
+## test_coap - native_coap_observe - ✅ 81 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description                                                                                                                                                                                                 |
-| --: | :---------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_response_option_capacity_stop`                  |   ✅   |                                                                                                                                                                                                             |
-|   2 | `test_coap_udp_handler_basic`                         |   ✅   |                                                                                                                                                                                                             |
-|   3 | `test_coap_observe_over_udp`                          |   ✅   | The link is down, and the stack refuses the send.                                                                                                                                                           |
-|   4 | `test_coap_observe_registry_full`                     |   ✅   |                                                                                                                                                                                                             |
-|   5 | `test_coap_observe_registry_key_fields`               |   ✅   |                                                                                                                                                                                                             |
-|   6 | `test_coap_observe_zero_length_token`                 |   ✅   |                                                                                                                                                                                                             |
-|   7 | `test_coap_observe_targeted_removal`                  |   ✅   |                                                                                                                                                                                                             |
-|   8 | `test_coap_notify_clamps_oversized_body`              |   ✅   |                                                                                                                                                                                                             |
-|   9 | `test_coap_observe_on_discovery_is_not_registered`    |   ✅   |                                                                                                                                                                                                             |
-|  10 | `test_coap_udp_edge_datagrams`                        |   ✅   |                                                                                                                                                                                                             |
-|  11 | `test_non_confirmable_malformed_is_silent`            |   ✅   |                                                                                                                                                                                                             |
-|  12 | `test_response_code_as_request_is_method_not_allowed` |   ✅   |                                                                                                                                                                                                             |
-|  13 | `test_block1_ignored_on_get`                          |   ✅   |                                                                                                                                                                                                             |
-|  14 | `test_block1_block_size_change_is_incomplete`         |   ✅   |                                                                                                                                                                                                             |
-|  15 | `test_block1_empty_intermediate_block`                |   ✅   |                                                                                                                                                                                                             |
-|  16 | `test_error_response_carries_no_observe_or_block2`    |   ✅   |                                                                                                                                                                                                             |
-|  17 | `test_block2_offset_at_end_of_representation`         |   ✅   |                                                                                                                                                                                                             |
-|  18 | `test_block2_on_empty_success_body`                   |   ✅   |                                                                                                                                                                                                             |
-|  19 | `test_add_resource_limits`                            |   ✅   |                                                                                                                                                                                                             |
-|  20 | `test_short_and_truncated_token`                      |   ✅   |                                                                                                                                                                                                             |
-|  21 | `test_malformed_options_bad_request`                  |   ✅   |                                                                                                                                                                                                             |
-|  22 | `test_extended_delta_and_length_ignored`              |   ✅   |                                                                                                                                                                                                             |
-|  23 | `test_oversized_path_and_query`                       |   ✅   |                                                                                                                                                                                                             |
-|  24 | `test_block_option_too_wide`                          |   ✅   |                                                                                                                                                                                                             |
-|  25 | `test_block1_reserved_szx`                            |   ✅   | RFC 7959 sec 2.2: a reserved SZX of 7 "MUST lead to a 4.00 Bad Request response code upon reception in a request".                                                                                          |
-|  26 | `test_block1_continue_no_space`                       |   ✅   |                                                                                                                                                                                                             |
-|  27 | `test_response_payload_clamped`                       |   ✅   |                                                                                                                                                                                                             |
-|  28 | `test_response_buffer_too_small`                      |   ✅   |                                                                                                                                                                                                             |
-|  29 | `test_well_known_core_truncates`                      |   ✅   |                                                                                                                                                                                                             |
-|  30 | `test_observe_large_seq_encoding`                     |   ✅   |                                                                                                                                                                                                             |
-|  31 | `test_block2_explicit_paging`                         |   ✅   |                                                                                                                                                                                                             |
-|  32 | `test_block2_auto_when_large`                         |   ✅   |                                                                                                                                                                                                             |
-|  33 | `test_block2_szx_clamped`                             |   ✅   |                                                                                                                                                                                                             |
-|  34 | `test_block2_absent_for_small`                        |   ✅   |                                                                                                                                                                                                             |
-|  35 | `test_block2_out_of_range`                            |   ✅   |                                                                                                                                                                                                             |
-|  36 | `test_block2_reserved_szx`                            |   ✅   | RFC 7959 sec 2.2: "The value 7 for SZX (which would indicate a block size of 2048) is reserved, i.e., MUST NOT be sent and MUST lead to a 4.00 Bad Request response code upon reception in a request." B... |
-|  37 | `test_block1_upload_two_blocks`                       |   ✅   |                                                                                                                                                                                                             |
-|  38 | `test_block1_out_of_order`                            |   ✅   |                                                                                                                                                                                                             |
-|  39 | `test_block1_too_large`                               |   ✅   |                                                                                                                                                                                                             |
-|  40 | `test_observe_option_in_response`                     |   ✅   |                                                                                                                                                                                                             |
-|  41 | `test_response_option_overflows_buffer`               |   ✅   |                                                                                                                                                                                                             |
-|  42 | `test_no_observe_option_when_seq_negative`            |   ✅   |                                                                                                                                                                                                             |
-|  43 | `test_get_content`                                    |   ✅   |                                                                                                                                                                                                             |
-|  44 | `test_not_found`                                      |   ✅   |                                                                                                                                                                                                             |
-|  45 | `test_method_not_allowed`                             |   ✅   |                                                                                                                                                                                                             |
-|  46 | `test_non_request_type`                               |   ✅   |                                                                                                                                                                                                             |
-|  47 | `test_put_with_payload`                               |   ✅   |                                                                                                                                                                                                             |
-|  48 | `test_multi_segment_path`                             |   ✅   |                                                                                                                                                                                                             |
-|  49 | `test_uri_query`                                      |   ✅   |                                                                                                                                                                                                             |
-|  50 | `test_empty_con_ping_rst`                             |   ✅   |                                                                                                                                                                                                             |
-|  51 | `test_bad_version_rst`                                |   ✅   |                                                                                                                                                                                                             |
-|  52 | `test_delete`                                         |   ✅   |                                                                                                                                                                                                             |
-|  53 | `test_token_8_bytes`                                  |   ✅   |                                                                                                                                                                                                             |
-|  54 | `test_extended_option_length`                         |   ✅   |                                                                                                                                                                                                             |
-|  55 | `test_ack_ignored`                                    |   ✅   |                                                                                                                                                                                                             |
-|  56 | `test_root_path`                                      |   ✅   |                                                                                                                                                                                                             |
-|  57 | `test_unknown_method_not_allowed`                     |   ✅   |                                                                                                                                                                                                             |
-|  58 | `test_unknown_critical_option_bad_option`             |   ✅   |                                                                                                                                                                                                             |
-|  59 | `test_well_known_core_discovery`                      |   ✅   |                                                                                                                                                                                                             |
-|  60 | `test_well_known_core_rejects_post`                   |   ✅   |                                                                                                                                                                                                             |
-|  61 | `test_dedup_store_lookup_roundtrip`                   |   ✅   |                                                                                                                                                                                                             |
-|  62 | `test_dedup_full_address_keying`                      |   ✅   |                                                                                                                                                                                                             |
-|  63 | `test_dedup_expiry`                                   |   ✅   |                                                                                                                                                                                                             |
-|  64 | `test_dedup_too_large_not_cached`                     |   ✅   |                                                                                                                                                                                                             |
-|  65 | `test_dedup_eviction_and_update`                      |   ✅   |                                                                                                                                                                                                             |
-|  66 | `test_dedup_handler_replays_without_rerunning`        |   ✅   |                                                                                                                                                                                                             |
+|   # | Test                                                      | Status | Description                                                                                                        |
+| --: | :-------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_response_option_capacity_stop`                      |   ✅   |                                                                                                                    |
+|   2 | `test_coap_udp_handler_basic`                             |   ✅   |                                                                                                                    |
+|   3 | `test_coap_observe_over_udp`                              |   ✅   | The link is down, and the stack refuses the send.                                                                  |
+|   4 | `test_rfc7641_a_notification_has_the_query_of_its_client` |   ✅   |                                                                                                                    |
+|   5 | `test_rfc7641_an_error_ends_the_observation`              |   ✅   |                                                                                                                    |
+|   6 | `test_rfc7641_an_observe_value_with_no_meaning`           |   ✅   |                                                                                                                    |
+|   7 | `test_each_notification_has_its_own_message_id`           |   ✅   | A Reset before the first notification names none of them                                                           |
+|   8 | `test_coap_observe_registry_full`                         |   ✅   |                                                                                                                    |
+|   9 | `test_coap_observe_registry_key_fields`                   |   ✅   |                                                                                                                    |
+|  10 | `test_coap_observe_zero_length_token`                     |   ✅   |                                                                                                                    |
+|  11 | `test_coap_observe_targeted_removal`                      |   ✅   |                                                                                                                    |
+|  12 | `test_coap_notify_clamps_oversized_body`                  |   ✅   |                                                                                                                    |
+|  13 | `test_coap_observe_on_discovery_is_not_registered`        |   ✅   |                                                                                                                    |
+|  14 | `test_coap_udp_edge_datagrams`                            |   ✅   |                                                                                                                    |
+|  15 | `test_rfc7252_the_host_and_the_port_of_a_request`         |   ✅   |                                                                                                                    |
+|  16 | `test_rfc7252_a_request_for_a_proxy`                      |   ✅   |                                                                                                                    |
+|  17 | `test_rfc7252_the_format_that_the_client_takes`           |   ✅   |                                                                                                                    |
+|  18 | `test_a_non_confirmable_answer_has_its_own_message_id`    |   ✅   |                                                                                                                    |
+|  19 | `test_accept_leaves_errors_and_the_same_format_alone`     |   ✅   |                                                                                                                    |
+|  20 | `test_process_with_an_absent_operand`                     |   ✅   |                                                                                                                    |
+|  21 | `test_an_acknowledgement_gets_no_datagram`                |   ✅   |                                                                                                                    |
+|  22 | `test_rfc7959_each_client_uploads_its_own_body`           |   ✅   |                                                                                                                    |
+|  23 | `test_non_confirmable_malformed_is_silent`                |   ✅   |                                                                                                                    |
+|  24 | `test_response_code_as_request_is_method_not_allowed`     |   ✅   |                                                                                                                    |
+|  25 | `test_block1_ignored_on_get`                              |   ✅   |                                                                                                                    |
+|  26 | `test_block1_block_size_change_is_incomplete`             |   ✅   |                                                                                                                    |
+|  27 | `test_block1_empty_intermediate_block`                    |   ✅   |                                                                                                                    |
+|  28 | `test_accept_on_an_error_and_on_a_body_with_no_format`    |   ✅   |                                                                                                                    |
+|  29 | `test_error_response_carries_no_observe_or_block2`        |   ✅   |                                                                                                                    |
+|  30 | `test_block2_offset_at_end_of_representation`             |   ✅   |                                                                                                                    |
+|  31 | `test_block2_on_empty_success_body`                       |   ✅   |                                                                                                                    |
+|  32 | `test_add_resource_limits`                                |   ✅   |                                                                                                                    |
+|  33 | `test_short_and_truncated_token`                          |   ✅   |                                                                                                                    |
+|  34 | `test_malformed_options_bad_request`                      |   ✅   |                                                                                                                    |
+|  35 | `test_extended_delta_and_length_ignored`                  |   ✅   |                                                                                                                    |
+|  36 | `test_oversized_path_and_query`                           |   ✅   |                                                                                                                    |
+|  37 | `test_block_option_too_wide`                              |   ✅   |                                                                                                                    |
+|  38 | `test_block1_reserved_szx`                                |   ✅   | RFC 7959 sec 2.2: a reserved SZX of 7 "MUST lead to a 4.00 Bad Request response code upon reception in a request". |
+|  39 | `test_block1_continue_no_space`                           |   ✅   |                                                                                                                    |
+|  40 | `test_response_payload_clamped`                           |   ✅   |                                                                                                                    |
+|  41 | `test_response_buffer_too_small`                          |   ✅   |                                                                                                                    |
+|  42 | `test_well_known_core_truncates`                          |   ✅   |                                                                                                                    |
+|  43 | `test_observe_large_seq_encoding`                         |   ✅   |                                                                                                                    |
+|  44 | `test_block2_explicit_paging`                             |   ✅   |                                                                                                                    |
+|  45 | `test_block2_auto_when_large`                             |   ✅   |                                                                                                                    |
+|  46 | `test_block2_szx_clamped`                                 |   ✅   |                                                                                                                    |
+|  47 | `test_block2_absent_for_small`                            |   ✅   |                                                                                                                    |
+|  48 | `test_block2_out_of_range`                                |   ✅   |                                                                                                                    |
+|  49 | `test_block2_reserved_szx`                                |   ✅   | RFC 7959 sec 2.2: the value 7 for SZX has no size, and it leads to a 4.00 Bad Request.                             |
+|  50 | `test_block1_upload_two_blocks`                           |   ✅   |                                                                                                                    |
+|  51 | `test_block1_out_of_order`                                |   ✅   |                                                                                                                    |
+|  52 | `test_block1_too_large`                                   |   ✅   |                                                                                                                    |
+|  53 | `test_observe_option_in_response`                         |   ✅   |                                                                                                                    |
+|  54 | `test_response_option_overflows_buffer`                   |   ✅   |                                                                                                                    |
+|  55 | `test_no_observe_option_when_seq_negative`                |   ✅   |                                                                                                                    |
+|  56 | `test_get_content`                                        |   ✅   |                                                                                                                    |
+|  57 | `test_not_found`                                          |   ✅   |                                                                                                                    |
+|  58 | `test_method_not_allowed`                                 |   ✅   |                                                                                                                    |
+|  59 | `test_non_request_type`                                   |   ✅   |                                                                                                                    |
+|  60 | `test_put_with_payload`                                   |   ✅   |                                                                                                                    |
+|  61 | `test_multi_segment_path`                                 |   ✅   |                                                                                                                    |
+|  62 | `test_uri_query`                                          |   ✅   |                                                                                                                    |
+|  63 | `test_empty_con_ping_rst`                                 |   ✅   |                                                                                                                    |
+|  64 | `test_bad_version_rst`                                    |   ✅   |                                                                                                                    |
+|  65 | `test_delete`                                             |   ✅   |                                                                                                                    |
+|  66 | `test_token_8_bytes`                                      |   ✅   |                                                                                                                    |
+|  67 | `test_extended_option_length`                             |   ✅   |                                                                                                                    |
+|  68 | `test_ack_ignored`                                        |   ✅   |                                                                                                                    |
+|  69 | `test_root_path`                                          |   ✅   |                                                                                                                    |
+|  70 | `test_unknown_method_not_allowed`                         |   ✅   |                                                                                                                    |
+|  71 | `test_unknown_critical_option_bad_option`                 |   ✅   |                                                                                                                    |
+|  72 | `test_well_known_core_discovery`                          |   ✅   |                                                                                                                    |
+|  73 | `test_well_known_core_rejects_post`                       |   ✅   |                                                                                                                    |
+|  74 | `test_dedup_store_lookup_roundtrip`                       |   ✅   |                                                                                                                    |
+|  75 | `test_dedup_full_address_keying`                          |   ✅   |                                                                                                                    |
+|  76 | `test_dedup_expiry`                                       |   ✅   |                                                                                                                    |
+|  77 | `test_dedup_two_clients_with_one_message_id`              |   ✅   |                                                                                                                    |
+|  78 | `test_dedup_with_an_absent_operand`                       |   ✅   |                                                                                                                    |
+|  79 | `test_dedup_too_large_not_cached`                         |   ✅   |                                                                                                                    |
+|  80 | `test_dedup_eviction_and_update`                          |   ✅   |                                                                                                                    |
+|  81 | `test_dedup_handler_replays_without_rerunning`            |   ✅   |                                                                                                                    |
 
 </details>
 
@@ -1547,32 +1577,34 @@
 
 ---
 
-## test_coaps_server - native_coaps_server_nostack - ✅ 19 passed
+## test_coaps_server - native_coaps_server_nostack - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description |
-| --: | :--------------------------------------------- | :----: | :---------- |
-|   1 | `test_server_single_peer`                      |   ✅   |             |
-|   2 | `test_two_peers_routing`                       |   ✅   |             |
-|   3 | `test_idle_reap`                               |   ✅   |             |
-|   4 | `test_pto_retransmit_driven_by_poll`           |   ✅   |             |
-|   5 | `test_cid_address_migration`                   |   ✅   |             |
-|   6 | `test_begin_rejects_invalid_cfg`               |   ✅   |             |
-|   7 | `test_poll_when_stopped`                       |   ✅   |             |
-|   8 | `test_ingest_rejects_bad_len`                  |   ✅   |             |
-|   9 | `test_ingest_ring_full`                        |   ✅   |             |
-|  10 | `test_ingest_addr_copy_edges`                  |   ✅   |             |
-|  11 | `test_malformed_peer_addr`                     |   ✅   |             |
-|  12 | `test_fatal_handshake_frees_slot`              |   ✅   |             |
-|  13 | `test_pool_full_rejects_new_peer`              |   ✅   |             |
-|  14 | `test_pto_ceiling_frees_slot`                  |   ✅   |             |
-|  15 | `test_unknown_cid_dropped`                     |   ✅   |             |
-|  16 | `test_slot_lookup_same_port_different_ip`      |   ✅   |             |
-|  17 | `test_slot_by_cid_skips_and_bounds`            |   ✅   |             |
-|  18 | `test_cid_no_migration_when_address_unchanged` |   ✅   |             |
-|  19 | `test_cid_migration_same_port_different_ip`    |   ✅   |             |
+|   # | Test                                            | Status | Description |
+| --: | :---------------------------------------------- | :----: | :---------- |
+|   1 | `test_server_single_peer`                       |   ✅   |             |
+|   2 | `test_two_peers_routing`                        |   ✅   |             |
+|   3 | `test_idle_reap`                                |   ✅   |             |
+|   4 | `test_pto_retransmit_driven_by_poll`            |   ✅   |             |
+|   5 | `test_cid_address_migration`                    |   ✅   |             |
+|   6 | `test_begin_rejects_invalid_cfg`                |   ✅   |             |
+|   7 | `test_poll_when_stopped`                        |   ✅   |             |
+|   8 | `test_ingest_rejects_bad_len`                   |   ✅   |             |
+|   9 | `test_ingest_ring_full`                         |   ✅   |             |
+|  10 | `test_ingest_addr_copy_edges`                   |   ✅   |             |
+|  11 | `test_malformed_peer_addr`                      |   ✅   |             |
+|  12 | `test_a_cookie_names_the_address_of_its_client` |   ✅   |             |
+|  13 | `test_a_server_with_no_sink`                    |   ✅   |             |
+|  14 | `test_fatal_handshake_frees_slot`               |   ✅   |             |
+|  15 | `test_pool_full_rejects_new_peer`               |   ✅   |             |
+|  16 | `test_pto_ceiling_frees_slot`                   |   ✅   |             |
+|  17 | `test_unknown_cid_dropped`                      |   ✅   |             |
+|  18 | `test_slot_lookup_same_port_different_ip`       |   ✅   |             |
+|  19 | `test_slot_by_cid_skips_and_bounds`             |   ✅   |             |
+|  20 | `test_cid_no_migration_when_address_unchanged`  |   ✅   |             |
+|  21 | `test_cid_migration_same_port_different_ip`     |   ✅   |             |
 
 </details>
 
@@ -2281,7 +2313,7 @@
 
 ---
 
-## test_digest_auth - native_digest_auth - ✅ 11 passed
+## test_digest_auth - native_digest_auth - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -2299,6 +2331,7 @@
 |   9 | `test_uri_mismatch_rejected`                  |   ✅   |             |
 |  10 | `test_nonce_is_stateless_timestamped`         |   ✅   |             |
 |  11 | `test_stale_nonce_triggers_transparent_retry` |   ✅   |             |
+|  12 | `test_too_many_wrong_attempts_get_a_429`      |   ✅   |             |
 
 </details>
 
@@ -2486,23 +2519,28 @@
 
 ---
 
-## test_mldsa_vectors - native_mldsa_vectors - ✅ 10 passed
+## test_mldsa_vectors - native_mldsa_vectors - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                  | Status | Description          |
-| --: | :------------------------------------ | :----: | :------------------- |
-|   1 | `test_acvp_keygen`                    |   ✅   |                      |
-|   2 | `test_acvp_siggen`                    |   ✅   |                      |
-|   3 | `test_acvp_sigver`                    |   ✅   |                      |
-|   4 | `test_rfc9881_examples`               |   ✅   |                      |
-|   5 | `test_verify_refuses_other_lengths`   |   ✅   |                      |
-|   6 | `test_verify_refuses_malformed_hints` |   ✅   | A count above omega. |
-|   7 | `test_long_context_refused`           |   ✅   |                      |
-|   8 | `test_prehash_strengths`              |   ✅   |                      |
-|   9 | `test_unknown_inputs_refused`         |   ✅   |                      |
-|  10 | `test_generator_keys_and_signatures`  |   ✅   |                      |
+|   # | Test                                    | Status | Description          |
+| --: | :-------------------------------------- | :----: | :------------------- |
+|   1 | `test_acvp_keygen`                      |   ✅   |                      |
+|   2 | `test_acvp_siggen`                      |   ✅   |                      |
+|   3 | `test_acvp_sigver`                      |   ✅   |                      |
+|   4 | `test_rfc9881_examples`                 |   ✅   |                      |
+|   5 | `test_verify_refuses_other_lengths`     |   ✅   |                      |
+|   6 | `test_verify_refuses_malformed_hints`   |   ✅   | A count above omega. |
+|   7 | `test_long_context_refused`             |   ✅   |                      |
+|   8 | `test_prehash_strengths`                |   ✅   |                      |
+|   9 | `test_unknown_inputs_refused`           |   ✅   |                      |
+|  10 | `test_generator_keys_and_signatures`    |   ✅   |                      |
+|  11 | `test_absent_buffers_refused`           |   ✅   |                      |
+|  12 | `test_a_length_with_no_buffer_refused`  |   ✅   |                      |
+|  13 | `test_verify_refuses_a_large_z`         |   ✅   |                      |
+|  14 | `test_key_check_refuses_a_large_secret` |   ✅   |                      |
+|  15 | `test_no_entropy_gives_no_key`          |   ✅   |                      |
 
 </details>
 
@@ -3381,152 +3419,182 @@
 
 ---
 
-## test_edge_fetch - native_edge_cache - ✅ 18 passed
+## test_edge_fetch - native_edge_cache - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                             |
-| --: | :------------------------------------------------- | :----: | :-------------------------------------- |
-|   1 | `test_fetch_content_length`                        |   ✅   |                                         |
-|   2 | `test_fetch_chunked`                               |   ✅   |                                         |
-|   3 | `test_fetch_close_delimited`                       |   ✅   |                                         |
-|   4 | `test_fetch_oversize`                              |   ✅   |                                         |
-|   5 | `test_fetch_timeout`                               |   ✅   |                                         |
-|   6 | `test_fetch_open_fail`                             |   ✅   |                                         |
-|   7 | `test_resp_complete_unit`                          |   ✅   |                                         |
-|   8 | `test_fetch_send_fail`                             |   ✅   |                                         |
-|   9 | `test_fetch_end_releases_once`                     |   ✅   |                                         |
-|  10 | `test_fetch_pump_after_terminal_is_inert`          |   ✅   |                                         |
-|  11 | `test_fetch_malformed_status_line`                 |   ✅   |                                         |
-|  12 | `test_fetch_closed_before_complete`                |   ✅   |                                         |
-|  13 | `test_chunked_hex_sizes`                           |   ✅   |                                         |
-|  14 | `test_a_length_past_the_counter_does_not_complete` |   ✅   | 2^64 + 1 wraps to 1 in a 64-bit counter |
-|  15 | `test_chunked_trailers`                            |   ✅   |                                         |
-|  16 | `test_head_end_near_miss_separators`               |   ✅   |                                         |
-|  17 | `test_unusable_framing_headers_fall_through`       |   ✅   |                                         |
-|  18 | `test_transfer_encoding_case_and_length_bounds`    |   ✅   |                                         |
+|   # | Test                                                     | Status | Description                             |
+| --: | :------------------------------------------------------- | :----: | :-------------------------------------- |
+|   1 | `test_fetch_content_length`                              |   ✅   |                                         |
+|   2 | `test_fetch_chunked`                                     |   ✅   |                                         |
+|   3 | `test_fetch_close_delimited`                             |   ✅   |                                         |
+|   4 | `test_fetch_oversize`                                    |   ✅   |                                         |
+|   5 | `test_a_close_does_not_make_a_cut_answer_whole`          |   ✅   |                                         |
+|   6 | `test_fetch_timeout`                                     |   ✅   |                                         |
+|   7 | `test_fetch_open_fail`                                   |   ✅   |                                         |
+|   8 | `test_resp_complete_unit`                                |   ✅   |                                         |
+|   9 | `test_a_request_that_does_not_fit_fails_at_once`         |   ✅   |                                         |
+|  10 | `test_a_fetch_waits_for_the_name_of_its_origin`          |   ✅   |                                         |
+|  11 | `test_a_silent_origin_ends_the_fetch_at_its_limit`       |   ✅   |                                         |
+|  12 | `test_an_answer_with_no_body_ends_at_its_header_section` |   ✅   |                                         |
+|  13 | `test_fetch_send_fail`                                   |   ✅   |                                         |
+|  14 | `test_fetch_end_releases_once`                           |   ✅   |                                         |
+|  15 | `test_fetch_pump_after_terminal_is_inert`                |   ✅   |                                         |
+|  16 | `test_fetch_malformed_status_line`                       |   ✅   |                                         |
+|  17 | `test_fetch_closed_before_complete`                      |   ✅   |                                         |
+|  18 | `test_chunked_hex_sizes`                                 |   ✅   |                                         |
+|  19 | `test_a_length_past_the_counter_does_not_complete`       |   ✅   | 2^64 + 1 wraps to 1 in a 64-bit counter |
+|  20 | `test_chunked_trailers`                                  |   ✅   |                                         |
+|  21 | `test_head_end_near_miss_separators`                     |   ✅   |                                         |
+|  22 | `test_unusable_framing_headers_fall_through`             |   ✅   |                                         |
+|  23 | `test_transfer_encoding_case_and_length_bounds`          |   ✅   |                                         |
 
 </details>
 
 ---
 
-## test_edge_cache_proxy - native_edge_cache_proxy - ✅ 19 passed
+## test_edge_cache_proxy - native_edge_cache_proxy - ✅ 41 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
 |   # | Test                                                        | Status | Description                                                                        |
 | --: | :---------------------------------------------------------- | :----: | :--------------------------------------------------------------------------------- |
-|   1 | `test_reset_zeroes_every_counter`                           |   ✅   |                                                                                    |
-|   2 | `test_a_map_needs_both_a_prefix_and_an_origin`              |   ✅   |                                                                                    |
-|   3 | `test_a_plain_http_origin_maps`                             |   ✅   |                                                                                    |
-|   4 | `test_the_map_table_is_bounded`                             |   ✅   | and a reset frees the table again                                                  |
-|   5 | `test_an_overlong_prefix_is_refused`                        |   ✅   |                                                                                    |
-|   6 | `test_a_malformed_origin_is_refused`                        |   ✅   |                                                                                    |
-|   7 | `test_purging_an_empty_store_purges_nothing`                |   ✅   |                                                                                    |
-|   8 | `test_purge_refuses_a_null_key`                             |   ✅   |                                                                                    |
-|   9 | `test_rfc9111_a_fresh_answer_serves_the_next_client`        |   ✅   |                                                                                    |
-|  10 | `test_rfc9111_a_long_cache_control_still_forbids_the_store` |   ✅   |                                                                                    |
-|  11 | `test_rfc9110_each_line_of_a_list_field_counts`             |   ✅   |                                                                                    |
-|  12 | `test_rfc9111_a_long_vary_does_not_serve_another_request`   |   ✅   |                                                                                    |
-|  13 | `test_rfc9111_no_cache_asks_the_origin_each_time`           |   ✅   |                                                                                    |
-|  14 | `test_rfc9111_a_directive_forbids_a_stale_answer`           |   ✅   |                                                                                    |
-|  15 | `test_a_new_answer_replaces_the_stale_one`                  |   ✅   |                                                                                    |
-|  16 | `test_an_entry_in_validation_keeps_its_answer`              |   ✅   | Explicit cast keeps the digit, because the store holds fewer than ten entries here |
-|  17 | `test_a_new_connection_gets_no_rest_of_an_old_body`         |   ✅   |                                                                                    |
-|  18 | `test_a_new_connection_gets_no_answer_of_an_old_fetch`      |   ✅   |                                                                                    |
-|  19 | `test_the_poll_of_a_connection_asks_the_fetch_first`        |   ✅   |                                                                                    |
+|   1 | `test_a_request_before_the_cache_starts`                    |   ✅   |                                                                                    |
+|   2 | `test_reset_zeroes_every_counter`                           |   ✅   |                                                                                    |
+|   3 | `test_a_map_needs_both_a_prefix_and_an_origin`              |   ✅   |                                                                                    |
+|   4 | `test_a_plain_http_origin_maps`                             |   ✅   |                                                                                    |
+|   5 | `test_the_map_table_is_bounded`                             |   ✅   | and a reset frees the table again                                                  |
+|   6 | `test_an_overlong_prefix_is_refused`                        |   ✅   |                                                                                    |
+|   7 | `test_a_malformed_origin_is_refused`                        |   ✅   |                                                                                    |
+|   8 | `test_purging_an_empty_store_purges_nothing`                |   ✅   |                                                                                    |
+|   9 | `test_purge_refuses_a_null_key`                             |   ✅   |                                                                                    |
+|  10 | `test_rfc9111_a_fresh_answer_serves_the_next_client`        |   ✅   |                                                                                    |
+|  11 | `test_rfc9111_a_long_cache_control_still_forbids_the_store` |   ✅   |                                                                                    |
+|  12 | `test_rfc9110_each_line_of_a_list_field_counts`             |   ✅   |                                                                                    |
+|  13 | `test_rfc9111_a_long_vary_does_not_serve_another_request`   |   ✅   |                                                                                    |
+|  14 | `test_rfc9111_no_cache_asks_the_origin_each_time`           |   ✅   |                                                                                    |
+|  15 | `test_rfc9111_a_directive_forbids_a_stale_answer`           |   ✅   |                                                                                    |
+|  16 | `test_a_new_answer_replaces_the_stale_one`                  |   ✅   |                                                                                    |
+|  17 | `test_an_entry_in_validation_keeps_its_answer`              |   ✅   | Explicit cast keeps the digit, because the store holds fewer than ten entries here |
+|  18 | `test_a_new_connection_gets_no_rest_of_an_old_body`         |   ✅   |                                                                                    |
+|  19 | `test_a_new_connection_gets_no_answer_of_an_old_fetch`      |   ✅   |                                                                                    |
+|  20 | `test_rfc9111_the_client_gets_the_cache_directives`         |   ✅   |                                                                                    |
+|  21 | `test_an_answer_past_the_cache_has_its_directives`          |   ✅   |                                                                                    |
+|  22 | `test_a_redirect_goes_on_with_its_target`                   |   ✅   |                                                                                    |
+|  23 | `test_an_answer_with_no_body`                               |   ✅   |                                                                                    |
+|  24 | `test_a_field_past_the_entry_keeps_the_answer_out`          |   ✅   |                                                                                    |
+|  25 | `test_a_body_past_the_entry_is_a_502`                       |   ✅   |                                                                                    |
+|  26 | `test_a_304_with_a_length_ends_the_validation`              |   ✅   |                                                                                    |
+|  27 | `test_a_head_gets_the_fields_only`                          |   ✅   |                                                                                    |
+|  28 | `test_the_cache_leaves_other_requests_alone`                |   ✅   | An HTTP/1.0 request can have no Host field.                                        |
+|  29 | `test_a_route_with_no_answer_ends_its_request`              |   ✅   |                                                                                    |
+|  30 | `test_a_request_past_the_fetches_goes_to_the_routes`        |   ✅   | The clients leave.                                                                 |
+|  31 | `test_an_origin_with_a_name_that_does_not_resolve`          |   ✅   |                                                                                    |
+|  32 | `test_an_https_origin_is_refused`                           |   ✅   |                                                                                    |
+|  33 | `test_the_origin_gets_the_query`                            |   ✅   |                                                                                    |
+|  34 | `test_an_answer_past_the_fetch_buffer_is_a_502`             |   ✅   |                                                                                    |
+|  35 | `test_a_key_or_a_directive_past_the_entry_is_not_stored`    |   ✅   |                                                                                    |
+|  36 | `test_an_answer_with_no_entry_is_a_502`                     |   ✅   | One client leaves, and a new answer gets its entry                                 |
+|  37 | `test_a_reset_with_a_body_in_flight`                        |   ✅   | The filler of the peer can stand before the answer.                                |
+|  38 | `test_a_fetch_that_cannot_start_goes_to_the_routes`         |   ✅   |                                                                                    |
+|  39 | `test_rfc9110_a_range_of_a_cached_answer`                   |   ✅   |                                                                                    |
+|  40 | `test_a_purge_takes_an_entry_out`                           |   ✅   |                                                                                    |
+|  41 | `test_the_poll_of_a_connection_asks_the_fetch_first`        |   ✅   |                                                                                    |
 
 </details>
 
 ---
 
-## test_edge_cache - native_edge_cache_core - ✅ 43 passed
+## test_edge_cache - native_edge_cache_core - ✅ 45 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
 |   # | Test                                                               | Status | Description                                                                          |
 | --: | :----------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_rfc9110_three_spellings_of_one_instant`                      |   ✅   |                                                                                      |
-|   2 | `test_http_date_anchor_instants`                                   |   ✅   |                                                                                      |
-|   3 | `test_http_date_refuses_text_that_names_no_instant`                |   ✅   |                                                                                      |
-|   4 | `test_rfc9110_published_range_examples`                            |   ✅   |                                                                                      |
-|   5 | `test_rfc9110_last_pos_and_suffix_clamping`                        |   ✅   | The one-byte ends of both forms: first byte, last byte.                              |
-|   6 | `test_rfc9110_unsatisfiable_ranges`                                |   ✅   |                                                                                      |
-|   7 | `test_rfc9110_an_invalid_int_range_is_never_served`                |   ✅   |                                                                                      |
-|   8 | `test_rfc9110_zero_length_representation`                          |   ✅   |                                                                                      |
-|   9 | `test_rfc9110_unusable_range_headers_fall_back_to_a_full_response` |   ✅   |                                                                                      |
-|  10 | `test_rfc9110_large_decimal_numerals_do_not_wrap`                  |   ✅   |                                                                                      |
-|  11 | `test_rfc9112_field_lookup_is_case_insensitive_and_ows_trimmed`    |   ✅   |                                                                                      |
-|  12 | `test_field_lookup_refuses_rather_than_truncates`                  |   ✅   |                                                                                      |
-|  13 | `test_rfc9111_freshness_lifetime_precedence`                       |   ✅   |                                                                                      |
-|  14 | `test_rfc9111_heuristic_freshness_is_a_tenth_of_the_interval`      |   ✅   |                                                                                      |
-|  15 | `test_rfc9111_corrected_initial_age`                               |   ✅   |                                                                                      |
-|  16 | `test_rfc9111_current_age_over_a_wrapping_millisecond_clock`       |   ✅   |                                                                                      |
-|  17 | `test_rfc9111_fresh_predicate_is_strictly_greater`                 |   ✅   |                                                                                      |
-|  18 | `test_cache_key_is_canonical`                                      |   ✅   | With no query in the key, the two queries share one key.                             |
-|  19 | `test_key_digest_matches_the_published_sha256_vector`              |   ✅   |                                                                                      |
-|  20 | `test_rfc9111_vary_secondary_key`                                  |   ✅   | No Vary nominates no field.                                                          |
-|  21 | `test_store_alloc_and_lookup`                                      |   ✅   |                                                                                      |
-|  22 | `test_store_evicts_the_least_recently_used_slot`                   |   ✅   |                                                                                      |
-|  23 | `test_rfc9111_store_find_resolves_the_vary_variant`                |   ✅   |                                                                                      |
-|  24 | `test_store_purge_by_key_and_by_path_prefix`                       |   ✅   |                                                                                      |
-|  25 | `test_an_absent_entry_is_not_fresh_and_has_no_validator`           |   ✅   |                                                                                      |
-|  26 | `test_sweep_drops_only_unrevalidatable_stale_entries`              |   ✅   |                                                                                      |
-|  27 | `test_rfc9111_storeability`                                        |   ✅   |                                                                                      |
-|  28 | `test_rfc9111_conditional_request_carries_the_stored_validators`   |   ✅   | A precondition cut in half asks a different question.                                |
-|  29 | `test_rfc9111_a_304_freshens_and_keeps_the_stored_content`         |   ✅   |                                                                                      |
-|  30 | `test_freshness_falls_back_to_the_default_ttl`                     |   ✅   |                                                                                      |
-|  31 | `test_an_expires_in_the_past_stores_as_stale`                      |   ✅   |                                                                                      |
-|  32 | `test_rfc9111_age_is_delta_seconds_with_a_clamp`                   |   ✅   |                                                                                      |
-|  33 | `test_rfc9111_vary_name_past_the_bound_gives_no_key`               |   ✅   |                                                                                      |
-|  34 | `test_a_second_free_keeps_the_store_whole`                         |   ✅   | Explicit cast keeps the character, because the count stays below the printable range |
-|  35 | `test_a_date_with_one_bad_field_names_no_instant`                  |   ✅   | The RFC 850 form with a year of four digits, and one of two digits before the epoch  |
-|  36 | `test_rfc9111_an_expires_that_is_no_date_is_in_the_past`           |   ✅   | max-age wins over Expires (sec 5.3)                                                  |
-|  37 | `test_an_expires_with_no_date_counts_from_the_arrival`             |   ✅   |                                                                                      |
-|  38 | `test_a_304_gives_only_the_validators_that_fit`                    |   ✅   | The next one has no Last-Modified.                                                   |
-|  39 | `test_each_text_that_does_not_fit_gives_none`                      |   ✅   | With no lookup, no request has the field                                             |
-|  40 | `test_a_header_block_with_no_last_line_end`                        |   ✅   | The second line does not fit, first by its value and then by its comma               |
-|  41 | `test_a_full_pool_makes_an_answer_no_store`                        |   ✅   |                                                                                      |
-|  42 | `test_the_store_passes_the_entries_with_no_key`                    |   ✅   | Explicit cast keeps the character, because the count stays below the printable range |
-|  43 | `test_an_entry_that_varies_by_all_matches_no_request`              |   ✅   |                                                                                      |
+|   1 | `test_rfc9110_published_range_examples`                            |   ✅   |                                                                                      |
+|   2 | `test_rfc9110_last_pos_and_suffix_clamping`                        |   ✅   | The one-byte ends of both forms: first byte, last byte.                              |
+|   3 | `test_rfc9110_unsatisfiable_ranges`                                |   ✅   |                                                                                      |
+|   4 | `test_rfc9110_an_invalid_int_range_is_never_served`                |   ✅   |                                                                                      |
+|   5 | `test_rfc9110_zero_length_representation`                          |   ✅   |                                                                                      |
+|   6 | `test_rfc9110_unusable_range_headers_fall_back_to_a_full_response` |   ✅   |                                                                                      |
+|   7 | `test_rfc9110_large_decimal_numerals_do_not_wrap`                  |   ✅   |                                                                                      |
+|   8 | `test_rfc9112_field_lookup_is_case_insensitive_and_ows_trimmed`    |   ✅   |                                                                                      |
+|   9 | `test_field_lookup_refuses_rather_than_truncates`                  |   ✅   |                                                                                      |
+|  10 | `test_rfc9111_freshness_lifetime_precedence`                       |   ✅   |                                                                                      |
+|  11 | `test_rfc9111_heuristic_freshness_is_a_tenth_of_the_interval`      |   ✅   |                                                                                      |
+|  12 | `test_rfc9111_corrected_initial_age`                               |   ✅   |                                                                                      |
+|  13 | `test_rfc9111_current_age_over_a_wrapping_millisecond_clock`       |   ✅   |                                                                                      |
+|  14 | `test_rfc9111_an_age_does_not_wrap`                                |   ✅   |                                                                                      |
+|  15 | `test_rfc9111_fresh_predicate_is_strictly_greater`                 |   ✅   |                                                                                      |
+|  16 | `test_cache_key_is_canonical`                                      |   ✅   | With no query in the key, the two queries share one key.                             |
+|  17 | `test_key_digest_matches_the_published_sha256_vector`              |   ✅   |                                                                                      |
+|  18 | `test_rfc9111_vary_secondary_key`                                  |   ✅   | No Vary nominates no field.                                                          |
+|  19 | `test_rfc9112_a_field_behind_each_form_of_a_line_end`              |   ✅   |                                                                                      |
+|  20 | `test_a_key_is_whole_or_absent`                                    |   ✅   |                                                                                      |
+|  21 | `test_a_store_with_each_entry_in_use_refuses`                      |   ✅   |                                                                                      |
+|  22 | `test_rfc9111_each_directive_alone_forbids_a_stale_answer`         |   ✅   |                                                                                      |
+|  23 | `test_store_alloc_and_lookup`                                      |   ✅   |                                                                                      |
+|  24 | `test_store_evicts_the_least_recently_used_slot`                   |   ✅   |                                                                                      |
+|  25 | `test_rfc9111_store_find_resolves_the_vary_variant`                |   ✅   |                                                                                      |
+|  26 | `test_store_purge_by_key_and_by_path_prefix`                       |   ✅   |                                                                                      |
+|  27 | `test_an_absent_entry_is_not_fresh_and_has_no_validator`           |   ✅   |                                                                                      |
+|  28 | `test_sweep_drops_only_unrevalidatable_stale_entries`              |   ✅   |                                                                                      |
+|  29 | `test_rfc9111_storeability`                                        |   ✅   |                                                                                      |
+|  30 | `test_rfc9111_conditional_request_carries_the_stored_validators`   |   ✅   | A precondition cut in half asks a different question.                                |
+|  31 | `test_rfc9111_a_304_freshens_and_keeps_the_stored_content`         |   ✅   |                                                                                      |
+|  32 | `test_freshness_falls_back_to_the_default_ttl`                     |   ✅   |                                                                                      |
+|  33 | `test_an_expires_in_the_past_stores_as_stale`                      |   ✅   |                                                                                      |
+|  34 | `test_rfc9111_age_is_delta_seconds_with_a_clamp`                   |   ✅   |                                                                                      |
+|  35 | `test_rfc9111_vary_name_past_the_bound_gives_no_key`               |   ✅   |                                                                                      |
+|  36 | `test_a_second_free_keeps_the_store_whole`                         |   ✅   | Explicit cast keeps the character, because the count stays below the printable range |
+|  37 | `test_rfc9111_an_expires_that_is_no_date_is_in_the_past`           |   ✅   | max-age wins over Expires (sec 5.3)                                                  |
+|  38 | `test_an_expires_with_no_date_counts_from_the_arrival`             |   ✅   |                                                                                      |
+|  39 | `test_a_304_gives_its_cache_control`                               |   ✅   |                                                                                      |
+|  40 | `test_a_304_gives_only_the_validators_that_fit`                    |   ✅   | The next one has no Last-Modified.                                                   |
+|  41 | `test_each_text_that_does_not_fit_gives_none`                      |   ✅   | With no lookup, no request has the field                                             |
+|  42 | `test_a_header_block_with_no_last_line_end`                        |   ✅   | The second line does not fit, first by its value and then by its comma               |
+|  43 | `test_a_full_pool_makes_an_answer_no_store`                        |   ✅   |                                                                                      |
+|  44 | `test_the_store_passes_the_entries_with_no_key`                    |   ✅   | Explicit cast keeps the character, because the count stays below the printable range |
+|  45 | `test_an_entry_that_varies_by_all_matches_no_request`              |   ✅   |                                                                                      |
 
 </details>
 
 ---
 
-## test_edge_cache_sd - native_edge_cache_sd - ✅ 23 passed
+## test_edge_cache_sd - native_edge_cache_sd - ✅ 24 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description |
-| --: | :---------------------------------------------------- | :----: | :---------- |
-|   1 | `test_serialize_roundtrip_all_fields`                 |   ✅   |             |
-|   2 | `test_serialize_max_body`                             |   ✅   |             |
-|   3 | `test_serialize_too_small_scratch_fails`              |   ✅   |             |
-|   4 | `test_deserialize_corrupt_fails_closed`               |   ✅   |             |
-|   5 | `test_put_get_roundtrip`                              |   ✅   |             |
-|   6 | `test_no_validator_not_spilled`                       |   ✅   |             |
-|   7 | `test_oversize_body_stays_l1_only`                    |   ✅   |             |
-|   8 | `test_spill_on_evict_and_promote`                     |   ✅   |             |
-|   9 | `test_transient_entry_not_spilled`                    |   ✅   |             |
-|  10 | `test_survives_reboot`                                |   ✅   |             |
-|  11 | `test_del`                                            |   ✅   |             |
-|  12 | `test_purge_prefix`                                   |   ✅   |             |
-|  13 | `test_purge_prefix_multipass`                         |   ✅   |             |
-|  14 | `test_purge_all`                                      |   ✅   |             |
-|  15 | `test_shared_dbm_foreign_value_untouched`             |   ✅   |             |
-|  16 | `test_serialize_null_guards_and_every_overflow_point` |   ✅   |             |
-|  17 | `test_deserialize_null_guards_and_every_truncation`   |   ✅   |             |
-|  18 | `test_deserialize_rejects_field_longer_than_its_slot` |   ✅   |             |
-|  19 | `test_deserialize_rejects_oversize_body_length`       |   ✅   |             |
-|  20 | `test_dbm_api_null_guards`                            |   ✅   |             |
-|  21 | `test_purge_skips_foreign_and_unreadable_records`     |   ✅   |             |
-|  22 | `test_purge_prefix_skips_key_without_a_path`          |   ✅   |             |
-|  23 | `test_purge_counts_only_the_deletes_that_were_logged` |   ✅   |             |
+|   # | Test                                                  | Status | Description                                                                                               |
+| --: | :---------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------------- |
+|   1 | `test_serialize_roundtrip_all_fields`                 |   ✅   |                                                                                                           |
+|   2 | `test_a_text_past_its_field_is_a_refusal`             |   ✅   | The length of the key, in the two octets behind the version and the status, in either order of the octets |
+|   3 | `test_serialize_max_body`                             |   ✅   |                                                                                                           |
+|   4 | `test_serialize_too_small_scratch_fails`              |   ✅   |                                                                                                           |
+|   5 | `test_deserialize_corrupt_fails_closed`               |   ✅   |                                                                                                           |
+|   6 | `test_put_get_roundtrip`                              |   ✅   |                                                                                                           |
+|   7 | `test_no_validator_not_spilled`                       |   ✅   |                                                                                                           |
+|   8 | `test_oversize_body_stays_l1_only`                    |   ✅   |                                                                                                           |
+|   9 | `test_spill_on_evict_and_promote`                     |   ✅   |                                                                                                           |
+|  10 | `test_transient_entry_not_spilled`                    |   ✅   |                                                                                                           |
+|  11 | `test_survives_reboot`                                |   ✅   |                                                                                                           |
+|  12 | `test_del`                                            |   ✅   |                                                                                                           |
+|  13 | `test_purge_prefix`                                   |   ✅   |                                                                                                           |
+|  14 | `test_purge_prefix_multipass`                         |   ✅   |                                                                                                           |
+|  15 | `test_purge_all`                                      |   ✅   |                                                                                                           |
+|  16 | `test_shared_dbm_foreign_value_untouched`             |   ✅   |                                                                                                           |
+|  17 | `test_serialize_null_guards_and_every_overflow_point` |   ✅   |                                                                                                           |
+|  18 | `test_deserialize_null_guards_and_every_truncation`   |   ✅   |                                                                                                           |
+|  19 | `test_deserialize_rejects_field_longer_than_its_slot` |   ✅   |                                                                                                           |
+|  20 | `test_deserialize_rejects_oversize_body_length`       |   ✅   |                                                                                                           |
+|  21 | `test_dbm_api_null_guards`                            |   ✅   |                                                                                                           |
+|  22 | `test_purge_skips_foreign_and_unreadable_records`     |   ✅   |                                                                                                           |
+|  23 | `test_purge_prefix_skips_key_without_a_path`          |   ✅   |                                                                                                           |
+|  24 | `test_purge_counts_only_the_deletes_that_were_logged` |   ✅   |                                                                                                           |
 
 </details>
 
@@ -3843,40 +3911,50 @@
 
 ---
 
-## test_file_serving - native_file_serving - ✅ 27 passed
+## test_file_serving - native_file_serving - ✅ 37 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                  | Status | Description                                                                             |
-| --: | :---------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------- |
-|   1 | `test_missing_file_returns_404`                       |   ✅   |                                                                                         |
-|   2 | `test_existing_file_returns_200`                      |   ✅   |                                                                                         |
-|   3 | `test_response_includes_content_type_html`            |   ✅   |                                                                                         |
-|   4 | `test_response_includes_content_type_js`              |   ✅   |                                                                                         |
-|   5 | `test_content_length_matches_file_size`               |   ✅   |                                                                                         |
-|   6 | `test_file_body_is_sent`                              |   ✅   |                                                                                         |
-|   7 | `test_empty_file_returns_200_with_zero_length`        |   ✅   |                                                                                         |
-|   8 | `test_large_file_body_fully_sent`                     |   ✅   | The body is larger than the send storage of the stack, and goes out over several polls. |
-|   9 | `test_serve_file_does_not_affect_other_routes`        |   ✅   |                                                                                         |
-|  10 | `test_multiple_content_types`                         |   ✅   |                                                                                         |
-|  11 | `test_serve_static_root_join_variants`                |   ✅   |                                                                                         |
-|  12 | `test_serve_static_empty_prefix_mount`                |   ✅   |                                                                                         |
-|  13 | `test_serve_static_directory_and_overlong_path`       |   ✅   |                                                                                         |
-|  14 | `test_serve_static_reads_the_escapes_of_a_path`       |   ✅   |                                                                                         |
-|  15 | `test_serve_static_gzip_negotiation_misses`           |   ✅   |                                                                                         |
-|  16 | `test_serve_static_head_and_cors_headers`             |   ✅   |                                                                                         |
-|  17 | `test_serve_static_inm_non_matching_forms`            |   ✅   |                                                                                         |
-|  18 | `test_file_send_pump_connection_lost_midtransfer`     |   ✅   | The body is larger than the send storage of the stack.                                  |
-|  19 | `test_inm_leading_ows_still_matches`                  |   ✅   |                                                                                         |
-|  20 | `test_inm_list_separators_reach_later_tag`            |   ✅   |                                                                                         |
-|  21 | `test_conditional_304_carries_cors_block`             |   ✅   |                                                                                         |
-|  22 | `test_serve_static_overlong_prefix_registers_nothing` |   ✅   |                                                                                         |
-|  23 | `test_serve_static_param_mount_shorter_than_pattern`  |   ✅   |                                                                                         |
-|  24 | `test_serve_static_trailing_slash_root_bare_prefix`   |   ✅   |                                                                                         |
-|  25 | `test_serve_static_joined_path_overflow_is_404`       |   ✅   |                                                                                         |
-|  26 | `stress_serve_file_50_requests`                       |   ✅   |                                                                                         |
-|  27 | `stress_alternate_missing_and_found`                  |   ✅   |                                                                                         |
+|   # | Test                                                                | Status | Description                                                                             |
+| --: | :------------------------------------------------------------------ | :----: | :-------------------------------------------------------------------------------------- |
+|   1 | `test_a_request_stays_until_the_head_has_room`                      |   ✅   |                                                                                         |
+|   2 | `test_missing_file_returns_404`                                     |   ✅   |                                                                                         |
+|   3 | `test_existing_file_returns_200`                                    |   ✅   |                                                                                         |
+|   4 | `test_response_includes_content_type_html`                          |   ✅   |                                                                                         |
+|   5 | `test_response_includes_content_type_js`                            |   ✅   |                                                                                         |
+|   6 | `test_content_length_matches_file_size`                             |   ✅   |                                                                                         |
+|   7 | `test_file_body_is_sent`                                            |   ✅   |                                                                                         |
+|   8 | `test_empty_file_returns_200_with_zero_length`                      |   ✅   |                                                                                         |
+|   9 | `test_large_file_body_fully_sent`                                   |   ✅   | The body is larger than the send storage of the stack, and goes out over several polls. |
+|  10 | `test_serve_file_does_not_affect_other_routes`                      |   ✅   |                                                                                         |
+|  11 | `test_multiple_content_types`                                       |   ✅   |                                                                                         |
+|  12 | `test_serve_static_root_join_variants`                              |   ✅   |                                                                                         |
+|  13 | `test_serve_static_empty_prefix_mount`                              |   ✅   |                                                                                         |
+|  14 | `test_serve_static_directory_and_overlong_path`                     |   ✅   |                                                                                         |
+|  15 | `test_serve_static_reads_the_escapes_of_a_path`                     |   ✅   |                                                                                         |
+|  16 | `test_serve_static_gzip_negotiation_misses`                         |   ✅   |                                                                                         |
+|  17 | `test_serve_static_head_and_cors_headers`                           |   ✅   |                                                                                         |
+|  18 | `test_serve_static_inm_non_matching_forms`                          |   ✅   |                                                                                         |
+|  19 | `test_file_send_pump_connection_lost_midtransfer`                   |   ✅   | The body is larger than the send storage of the stack.                                  |
+|  20 | `test_inm_leading_ows_still_matches`                                |   ✅   |                                                                                         |
+|  21 | `test_inm_list_separators_reach_later_tag`                          |   ✅   |                                                                                         |
+|  22 | `test_conditional_304_carries_cors_block`                           |   ✅   |                                                                                         |
+|  23 | `test_serve_static_overlong_prefix_registers_nothing`               |   ✅   |                                                                                         |
+|  24 | `test_serve_static_param_mount_shorter_than_pattern`                |   ✅   |                                                                                         |
+|  25 | `test_serve_static_trailing_slash_root_bare_prefix`                 |   ✅   |                                                                                         |
+|  26 | `test_serve_static_joined_path_overflow_is_404`                     |   ✅   |                                                                                         |
+|  27 | `stress_serve_file_50_requests`                                     |   ✅   |                                                                                         |
+|  28 | `stress_alternate_missing_and_found`                                |   ✅   |                                                                                         |
+|  29 | `test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range`      |   ✅   | The tag of a file with no time does not change with the file.                           |
+|  30 | `test_rfc9110_s13_1_3_a_date_of_each_form_is_a_condition`           |   ✅   |                                                                                         |
+|  31 | `test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it` |   ✅   | A handler that names its file makes no choice                                           |
+|  32 | `test_a_head_that_does_not_fit_is_a_500`                            |   ✅   |                                                                                         |
+|  33 | `test_the_head_of_a_file_and_of_a_204`                              |   ✅   |                                                                                         |
+|  34 | `test_a_file_that_ends_early_closes_the_connection`                 |   ✅   |                                                                                         |
+|  35 | `test_a_store_with_no_stat_or_no_seek`                              |   ✅   |                                                                                         |
+|  36 | `test_a_head_that_the_stack_refuses_ends_the_connection`            |   ✅   | A pump with no transfer sends nothing                                                   |
+|  37 | `test_a_full_pool_serves_no_file`                                   |   ✅   |                                                                                         |
 
 </details>
 
@@ -4411,7 +4489,7 @@
 
 ---
 
-## test_h2_conn - native_h2conn - ✅ 45 passed
+## test_h2_conn - native_h2conn - ✅ 49 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4461,8 +4539,30 @@
 |  41 | `test_h2_window_update_zero_and_overflow`               |   ✅   |                                                        |
 |  42 | `test_h2_data_after_end_stream_resets_the_stream`       |   ✅   |                                                        |
 |  43 | `test_h2_continuation_after_stream_freed`               |   ✅   |                                                        |
-|  44 | `test_h2_respond_default_chunk_size`                    |   ✅   |                                                        |
-|  45 | `test_h2_respond_content_length_no_room`                |   ✅   |                                                        |
+|  44 | `test_h2_a_malformed_head_sends_nothing`                |   ✅   |                                                        |
+|  45 | `test_rfc9113_s8_2_the_fields_of_the_head_go_out`       |   ✅   |                                                        |
+|  46 | `test_rfc9113_s6_9_the_windows_bound_the_data`          |   ✅   | The peer opens the window of the stream.               |
+|  47 | `test_rfc9113_s6_9_2_settings_move_the_open_windows`    |   ✅   | The client gives nine octets more in window updates.   |
+|  48 | `test_h2_a_large_body_goes_out_in_more_frames`          |   ✅   |                                                        |
+|  49 | `test_h2_a_response_can_reset_its_stream`               |   ✅   |                                                        |
+
+</details>
+
+---
+
+## test_http_head - native_http_head - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                        | Status | Description |
+| --: | :---------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_rfc9113_s8_3_2_the_status_comes_first`                |   ✅   |             |
+|   2 | `test_rfc9113_s8_2_1_a_name_is_in_lower_case`               |   ✅   |             |
+|   3 | `test_rfc9113_s8_2_2_the_fields_of_a_connection_are_absent` |   ✅   |             |
+|   4 | `test_rfc9110_s5_5_the_space_around_a_value_goes`           |   ✅   |             |
+|   5 | `test_a_name_has_a_bound`                                   |   ✅   |             |
+|   6 | `test_a_malformed_head_is_refused`                          |   ✅   |             |
 
 </details>
 
@@ -4496,7 +4596,7 @@
 
 ---
 
-## test_h2_server - native_h2server - ✅ 27 passed
+## test_h2_server - native_h2server - ✅ 33 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4528,14 +4628,20 @@
 |  23 | `test_h2s_data_of_another_stream_stays_out_of_the_body`       |   ✅   |                                                                                                        |
 |  24 | `test_h2s_trailer_section_ends_the_body`                      |   ✅   |                                                                                                        |
 |  25 | `test_h2s_client_reset_drops_the_request`                     |   ✅   |                                                                                                        |
-|  26 | `test_h2s_second_stream_takes_over_the_request`               |   ✅   |                                                                                                        |
+|  26 | `test_h2s_a_second_stream_is_refused`                         |   ✅   |                                                                                                        |
 |  27 | `test_h2s_body_that_breaks_its_bounds_is_refused`             |   ✅   | The DATA after the 413 does not change the verdict.                                                    |
+|  28 | `test_h2s_a_response_goes_to_the_stream_of_the_request`       |   ✅   |                                                                                                        |
+|  29 | `test_h2s_the_room_of_a_response_has_two_bounds`              |   ✅   |                                                                                                        |
+|  30 | `test_h2s_a_small_window_bounds_the_room`                     |   ✅   |                                                                                                        |
+|  31 | `test_h2s_a_response_with_no_end_resets_its_stream`           |   ✅   |                                                                                                        |
+|  32 | `test_h2s_a_cancelled_response_leaves_the_next_request`       |   ✅   |                                                                                                        |
+|  33 | `test_h2s_a_frame_that_cannot_go_out_ends_the_connection`     |   ✅   |                                                                                                        |
 
 </details>
 
 ---
 
-## test_h3_conn - native_h3_conn - ✅ 30 passed
+## test_h3_conn - native_h3_conn - ✅ 36 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4572,6 +4678,12 @@
 |  28 | `test_h3_control_stream_frame_guards`                     |   ✅   |                                                                               |
 |  29 | `test_h3_uni_stream_empty_and_repeat_delivery`            |   ✅   |                                                                               |
 |  30 | `test_h3_respond_no_content_type_empty_body`              |   ✅   |                                                                               |
+|  31 | `test_h3_a_request_stays_until_the_application_is_ready`  |   ✅   |                                                                               |
+|  32 | `test_h3_the_room_bounds_a_part_of_the_body`              |   ✅   | The end alone needs no room.                                                  |
+|  33 | `test_rfc9114_s4_2_the_fields_of_the_head_go_out`         |   ✅   |                                                                               |
+|  34 | `test_h3_a_head_that_cannot_go_out`                       |   ✅   |                                                                               |
+|  35 | `test_h3_an_answer_can_reset_its_stream`                  |   ✅   |                                                                               |
+|  36 | `test_h3_a_connection_that_is_gone_takes_no_step`         |   ✅   |                                                                               |
 
 </details>
 
@@ -4582,9 +4694,9 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                        | Status | Description                                          |
-| --: | :-------------------------- | :----: | :--------------------------------------------------- |
-|   1 | `test_http3_get_end_to_end` |   ✅   | Drain: send is called until it reports nothing left. |
+|   # | Test                        | Status | Description                                |
+| --: | :-------------------------- | :----: | :----------------------------------------- |
+|   1 | `test_http3_get_end_to_end` |   ✅   | Send until the engine has no datagram left |
 
 </details>
 
@@ -4628,6 +4740,29 @@
 |   4 | `test_h3_a_malformed_request_is_refused`    |   ✅   | Sec 4.3.1: a request without its :method, and one without a field. |
 |   5 | `test_h3_the_handler_reads_the_headers`     |   ✅   |                                                                    |
 |   6 | `test_h3_dispatch_edges`                    |   ✅   |                                                                    |
+
+</details>
+
+---
+
+## test_response - native_response_sink - ✅ 11 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                  | Status | Description                                                                           |
+| --: | :---------------------------------------------------- | :----: | :------------------------------------------------------------------------------------ |
+|   1 | `test_a_sink_gets_the_whole_answer`                   |   ✅   |                                                                                       |
+|   2 | `test_a_head_alone_ends_the_answer`                   |   ✅   |                                                                                       |
+|   3 | `test_a_body_past_the_room_goes_out_later`            |   ✅   |                                                                                       |
+|   4 | `test_a_stream_that_ends_cuts_the_answer`             |   ✅   | The stream ends before the head.                                                      |
+|   5 | `test_a_part_that_fails_cuts_the_answer`              |   ✅   |                                                                                       |
+|   6 | `test_the_next_request_stays_at_the_end_of_an_answer` |   ✅   |                                                                                       |
+|   7 | `test_a_body_with_no_memory_is_an_error`              |   ✅   |                                                                                       |
+|   8 | `test_a_chunked_answer_has_no_frame_in_a_sink`        |   ✅   | A part that does not go out cuts the body, because the source does not make it again. |
+|   9 | `test_a_template_goes_to_a_sink`                      |   ✅   | The two walks must give one length.                                                   |
+|  10 | `test_a_new_connection_gets_no_old_body`              |   ✅   |                                                                                       |
+|  11 | `test_an_http11_body_past_the_send_storage_is_whole`  |   ✅   |                                                                                       |
 
 </details>
 
@@ -5017,23 +5152,29 @@
 
 ---
 
-## test_http_date - native_http_date - ✅ 10 passed
+## test_http_date - native_http_date - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                         | Status | Description |
-| --: | :------------------------------------------- | :----: | :---------- |
-|   1 | `test_rfc9110_published_example`             |   ✅   |             |
-|   2 | `test_form_is_fixed_width`                   |   ✅   |             |
-|   3 | `test_one_second_past_the_epoch`             |   ✅   |             |
-|   4 | `test_signed_32_bit_limit`                   |   ✅   |             |
-|   5 | `test_day_names_cycle_from_the_anchor`       |   ✅   |             |
-|   6 | `test_leap_day_2000`                         |   ✅   |             |
-|   7 | `test_epoch_zero_renders_empty`              |   ✅   |             |
-|   8 | `test_short_buffer_yields_empty_not_partial` |   ✅   |             |
-|   9 | `test_null_destination_is_refused`           |   ✅   |             |
-|  10 | `test_zero_capacity_is_refused`              |   ✅   |             |
+|   # | Test                                                | Status | Description                                                                         |
+| --: | :-------------------------------------------------- | :----: | :---------------------------------------------------------------------------------- |
+|   1 | `test_rfc9110_published_example`                    |   ✅   |                                                                                     |
+|   2 | `test_form_is_fixed_width`                          |   ✅   |                                                                                     |
+|   3 | `test_one_second_past_the_epoch`                    |   ✅   |                                                                                     |
+|   4 | `test_signed_32_bit_limit`                          |   ✅   |                                                                                     |
+|   5 | `test_day_names_cycle_from_the_anchor`              |   ✅   |                                                                                     |
+|   6 | `test_leap_day_2000`                                |   ✅   |                                                                                     |
+|   7 | `test_epoch_zero_renders_empty`                     |   ✅   |                                                                                     |
+|   8 | `test_a_year_past_four_digits_has_no_date`          |   ✅   |                                                                                     |
+|   9 | `test_the_parse_stops_at_the_length_of_the_text`    |   ✅   |                                                                                     |
+|  10 | `test_short_buffer_yields_empty_not_partial`        |   ✅   |                                                                                     |
+|  11 | `test_null_destination_is_refused`                  |   ✅   |                                                                                     |
+|  12 | `test_zero_capacity_is_refused`                     |   ✅   |                                                                                     |
+|  13 | `test_rfc9110_three_spellings_of_one_instant`       |   ✅   |                                                                                     |
+|  14 | `test_http_date_anchor_instants`                    |   ✅   |                                                                                     |
+|  15 | `test_http_date_refuses_text_that_names_no_instant` |   ✅   |                                                                                     |
+|  16 | `test_a_date_with_one_bad_field_names_no_instant`   |   ✅   | The RFC 850 form with a year of four digits, and one of two digits before the epoch |
 
 </details>
 
@@ -5602,25 +5743,31 @@
 
 ---
 
-## test_ip - native_ip - ✅ 12 passed
+## test_ip - native_ip - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                 | Status | Description                                            |
-| --: | :----------------------------------- | :----: | :----------------------------------------------------- |
-|   1 | `test_v4_round_trip`                 |   ✅   |                                                        |
-|   2 | `test_rfc5952_canonical_output`      |   ✅   | sec 4.1: leading zeros in a field are suppressed       |
-|   3 | `test_v4_mapped`                     |   ✅   | a plain v4 address is not a mapped one                 |
-|   4 | `test_malformed_text_is_refused`     |   ✅   |                                                        |
-|   5 | `test_constructors_match_the_parser` |   ✅   |                                                        |
-|   6 | `test_to_v4_be`                      |   ✅   | a v6 address that is not v4-mapped has no v4 form      |
-|   7 | `test_equal_separates_families`      |   ✅   |                                                        |
-|   8 | `test_is_unspecified`                |   ✅   |                                                        |
-|   9 | `test_classify_v4`                   |   ✅   | 172.15 and 172.32 sit either side of the RFC 1918 /12. |
-|  10 | `test_classify_v6`                   |   ✅   |                                                        |
-|  11 | `test_prefix_match`                  |   ✅   | /0 contains everything                                 |
-|  12 | `test_format_refuses_a_short_buffer` |   ✅   |                                                        |
+|   # | Test                                      | Status | Description                                                     |
+| --: | :---------------------------------------- | :----: | :-------------------------------------------------------------- |
+|   1 | `test_v4_round_trip`                      |   ✅   |                                                                 |
+|   2 | `test_rfc5952_canonical_output`           |   ✅   | sec 4.1: a field has no zero in front                           |
+|   3 | `test_v4_mapped`                          |   ✅   | a plain v4 address is not a mapped one                          |
+|   4 | `test_malformed_text_is_refused`          |   ✅   |                                                                 |
+|   5 | `test_a_wrong_count_of_fields_is_refused` |   ✅   |                                                                 |
+|   6 | `test_an_octet_has_no_zero_in_front`      |   ✅   |                                                                 |
+|   7 | `test_a_refused_text_leaves_the_address`  |   ✅   |                                                                 |
+|   8 | `test_an_empty_address`                   |   ✅   |                                                                 |
+|   9 | `test_constructors_match_the_parser`      |   ✅   |                                                                 |
+|  10 | `test_to_v4_be`                           |   ✅   | an IPv6 address has no IPv4 form, unless it is a mapped address |
+|  11 | `test_equal_separates_families`           |   ✅   |                                                                 |
+|  12 | `test_is_unspecified`                     |   ✅   |                                                                 |
+|  13 | `test_classify_v4`                        |   ✅   | 172.15 and 172.32 sit either side of the RFC 1918 /12.          |
+|  14 | `test_classify_v6`                        |   ✅   | fe80::/10 ends at febf.                                         |
+|  15 | `test_prefix_match`                       |   ✅   | /0 contains everything                                          |
+|  16 | `test_a_prefix_ends_inside_an_octet`      |   ✅   |                                                                 |
+|  17 | `test_format_needs_the_whole_text`        |   ✅   |                                                                 |
+|  18 | `test_format_refuses_a_short_buffer`      |   ✅   |                                                                 |
 
 </details>
 
@@ -5712,63 +5859,75 @@
 
 ---
 
-## test_json - native_json - ✅ 19 passed
+## test_json - native_json - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                          | Status | Description                                                                                   |
-| --: | :-------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc8259_section_13_example_document`    |   ✅   |                                                                                               |
-|   2 | `test_rfc8259_mandatory_escapes`              |   ✅   |                                                                                               |
-|   3 | `test_member_name_is_escaped`                 |   ✅   |                                                                                               |
-|   4 | `test_rfc8259_literal_names`                  |   ✅   |                                                                                               |
-|   5 | `test_rfc8259_g_clef_surrogate`               |   ✅   |                                                                                               |
-|   6 | `test_rfc3629_escape_widths`                  |   ✅   |                                                                                               |
-|   7 | `test_rfc8259_unpaired_surrogate`             |   ✅   | a high surrogate whose partner is not a low surrogate is unpaired too                         |
-|   8 | `test_rfc8259_two_character_escapes`          |   ✅   |                                                                                               |
-|   9 | `test_reader_matches_only_top_level_members`  |   ✅   |                                                                                               |
-|  10 | `test_reader_skips_insignificant_whitespace`  |   ✅   |                                                                                               |
-|  11 | `test_write_read_round_trip`                  |   ✅   |                                                                                               |
-|  12 | `test_reader_refuses_a_mismatched_type`       |   ✅   |                                                                                               |
-|  13 | `test_reader_guards`                          |   ✅   |                                                                                               |
-|  14 | `test_reader_truncates_to_capacity`           |   ✅   | a multi-byte escape is emitted whole or not at all: two bytes do not fit in the one left here |
-|  15 | `test_writer_overflow_latches_and_terminates` |   ✅   |                                                                                               |
-|  16 | `test_writer_depth_limit`                     |   ✅   |                                                                                               |
-|  17 | `test_writer_unbalanced_close`                |   ✅   |                                                                                               |
-|  18 | `test_writer_without_storage`                 |   ✅   |                                                                                               |
-|  19 | `test_writer_raw_literal`                     |   ✅   |                                                                                               |
+|   # | Test                                                         | Status | Description                                                               |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------ |
+|   1 | `test_rfc8259_section_13_example_document`                   |   ✅   |                                                                           |
+|   2 | `test_rfc8259_mandatory_escapes`                             |   ✅   |                                                                           |
+|   3 | `test_member_name_is_escaped`                                |   ✅   |                                                                           |
+|   4 | `test_rfc8259_literal_names`                                 |   ✅   |                                                                           |
+|   5 | `test_rfc8259_g_clef_surrogate`                              |   ✅   |                                                                           |
+|   6 | `test_rfc3629_escape_widths`                                 |   ✅   |                                                                           |
+|   7 | `test_rfc8259_unpaired_surrogate`                            |   ✅   | A high surrogate in front of another character has no partner too         |
+|   8 | `test_rfc8259_two_character_escapes`                         |   ✅   |                                                                           |
+|   9 | `test_reader_matches_only_top_level_members`                 |   ✅   |                                                                           |
+|  10 | `test_reader_skips_insignificant_whitespace`                 |   ✅   |                                                                           |
+|  11 | `test_write_read_round_trip`                                 |   ✅   |                                                                           |
+|  12 | `test_reader_refuses_a_mismatched_type`                      |   ✅   |                                                                           |
+|  13 | `test_reader_guards`                                         |   ✅   |                                                                           |
+|  14 | `test_a_string_that_does_not_fit_is_refused`                 |   ✅   |                                                                           |
+|  15 | `test_rfc8259_s7_a_malformed_string_is_refused`              |   ✅   | Each surrogate with no partner gives U+FFFD, and the text behind it stays |
+|  16 | `test_rfc8259_s8_3_a_name_compares_with_its_escapes_decoded` |   ✅   |                                                                           |
+|  17 | `test_the_reader_steps_past_each_value`                      |   ✅   | RFC 8259 sec 6: a number has no plus, and no zero in front of its digits. |
+|  18 | `test_rfc8259_s6_get_int_takes_a_whole_integer_only`         |   ✅   | A value takes its whole width.                                            |
+|  19 | `test_get_bool_takes_a_whole_name_only`                      |   ✅   | A value takes its whole width.                                            |
+|  20 | `test_a_writer_keeps_whole_pieces`                           |   ✅   | Nothing goes out after the first piece that did not fit                   |
+|  21 | `test_writer_overflow_latches_and_terminates`                |   ✅   |                                                                           |
+|  22 | `test_writer_depth_limit`                                    |   ✅   |                                                                           |
+|  23 | `test_writer_unbalanced_close`                               |   ✅   |                                                                           |
+|  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
+|  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
 
 </details>
 
 ---
 
-## test_json - native_json_codec - ✅ 19 passed
+## test_json - native_json_codec - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                          | Status | Description                                                                                   |
-| --: | :-------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc8259_section_13_example_document`    |   ✅   |                                                                                               |
-|   2 | `test_rfc8259_mandatory_escapes`              |   ✅   |                                                                                               |
-|   3 | `test_member_name_is_escaped`                 |   ✅   |                                                                                               |
-|   4 | `test_rfc8259_literal_names`                  |   ✅   |                                                                                               |
-|   5 | `test_rfc8259_g_clef_surrogate`               |   ✅   |                                                                                               |
-|   6 | `test_rfc3629_escape_widths`                  |   ✅   |                                                                                               |
-|   7 | `test_rfc8259_unpaired_surrogate`             |   ✅   | a high surrogate whose partner is not a low surrogate is unpaired too                         |
-|   8 | `test_rfc8259_two_character_escapes`          |   ✅   |                                                                                               |
-|   9 | `test_reader_matches_only_top_level_members`  |   ✅   |                                                                                               |
-|  10 | `test_reader_skips_insignificant_whitespace`  |   ✅   |                                                                                               |
-|  11 | `test_write_read_round_trip`                  |   ✅   |                                                                                               |
-|  12 | `test_reader_refuses_a_mismatched_type`       |   ✅   |                                                                                               |
-|  13 | `test_reader_guards`                          |   ✅   |                                                                                               |
-|  14 | `test_reader_truncates_to_capacity`           |   ✅   | a multi-byte escape is emitted whole or not at all: two bytes do not fit in the one left here |
-|  15 | `test_writer_overflow_latches_and_terminates` |   ✅   |                                                                                               |
-|  16 | `test_writer_depth_limit`                     |   ✅   |                                                                                               |
-|  17 | `test_writer_unbalanced_close`                |   ✅   |                                                                                               |
-|  18 | `test_writer_without_storage`                 |   ✅   |                                                                                               |
-|  19 | `test_writer_raw_literal`                     |   ✅   |                                                                                               |
+|   # | Test                                                         | Status | Description                                                               |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------ |
+|   1 | `test_rfc8259_section_13_example_document`                   |   ✅   |                                                                           |
+|   2 | `test_rfc8259_mandatory_escapes`                             |   ✅   |                                                                           |
+|   3 | `test_member_name_is_escaped`                                |   ✅   |                                                                           |
+|   4 | `test_rfc8259_literal_names`                                 |   ✅   |                                                                           |
+|   5 | `test_rfc8259_g_clef_surrogate`                              |   ✅   |                                                                           |
+|   6 | `test_rfc3629_escape_widths`                                 |   ✅   |                                                                           |
+|   7 | `test_rfc8259_unpaired_surrogate`                            |   ✅   | A high surrogate in front of another character has no partner too         |
+|   8 | `test_rfc8259_two_character_escapes`                         |   ✅   |                                                                           |
+|   9 | `test_reader_matches_only_top_level_members`                 |   ✅   |                                                                           |
+|  10 | `test_reader_skips_insignificant_whitespace`                 |   ✅   |                                                                           |
+|  11 | `test_write_read_round_trip`                                 |   ✅   |                                                                           |
+|  12 | `test_reader_refuses_a_mismatched_type`                      |   ✅   |                                                                           |
+|  13 | `test_reader_guards`                                         |   ✅   |                                                                           |
+|  14 | `test_a_string_that_does_not_fit_is_refused`                 |   ✅   |                                                                           |
+|  15 | `test_rfc8259_s7_a_malformed_string_is_refused`              |   ✅   | Each surrogate with no partner gives U+FFFD, and the text behind it stays |
+|  16 | `test_rfc8259_s8_3_a_name_compares_with_its_escapes_decoded` |   ✅   |                                                                           |
+|  17 | `test_the_reader_steps_past_each_value`                      |   ✅   | RFC 8259 sec 6: a number has no plus, and no zero in front of its digits. |
+|  18 | `test_rfc8259_s6_get_int_takes_a_whole_integer_only`         |   ✅   | A value takes its whole width.                                            |
+|  19 | `test_get_bool_takes_a_whole_name_only`                      |   ✅   | A value takes its whole width.                                            |
+|  20 | `test_a_writer_keeps_whole_pieces`                           |   ✅   | Nothing goes out after the first piece that did not fit                   |
+|  21 | `test_writer_overflow_latches_and_terminates`                |   ✅   |                                                                           |
+|  22 | `test_writer_depth_limit`                                    |   ✅   |                                                                           |
+|  23 | `test_writer_unbalanced_close`                               |   ✅   |                                                                           |
+|  24 | `test_writer_without_storage`                                |   ✅   |                                                                           |
+|  25 | `test_writer_raw_literal`                                    |   ✅   |                                                                           |
 
 </details>
 
@@ -6190,29 +6349,36 @@
 
 ---
 
-## test_mdns_service - native_mdns_service - ✅ 16 passed
+## test_mdns_service - native_mdns_service - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                 | Status | Description                                                      |
-| --: | :------------------------------------------------------------------- | :----: | :--------------------------------------------------------------- |
-|   1 | `test_begin_joins_the_rfc6762_group`                                 |   ✅   |                                                                  |
-|   2 | `test_a_response_carries_the_rfc6762_header_bits`                    |   ✅   |                                                                  |
-|   3 | `test_a_response_carries_an_ip_ttl_of_255`                           |   ✅   |                                                                  |
-|   4 | `test_the_cache_flush_bit_separates_unique_records_from_shared_ones` |   ✅   |                                                                  |
-|   5 | `test_service_enumeration_lists_the_registered_type`                 |   ✅   |                                                                  |
-|   6 | `test_the_service_type_points_at_the_instance`                       |   ✅   |                                                                  |
-|   7 | `test_the_instance_srv_carries_the_port_and_the_target`              |   ✅   |                                                                  |
-|   8 | `test_a_txt_record_is_never_zero_length`                             |   ✅   |                                                                  |
-|   9 | `test_txt_pairs_are_length_prefixed_key_equals_value`                |   ✅   |                                                                  |
-|  10 | `test_qtype_any_on_an_instance_answers_srv_and_txt`                  |   ✅   |                                                                  |
-|  11 | `test_an_added_service_is_advertised_beside_the_first`               |   ✅   | The first type still answers.                                    |
-|  12 | `test_a_name_this_host_does_not_own_draws_silence`                   |   ✅   | The A record is the egress address.                              |
-|  13 | `test_a_response_on_the_group_is_not_answered`                       |   ✅   |                                                                  |
-|  14 | `test_a_malformed_query_is_dropped`                                  |   ✅   | QDCOUNT 1, then a label claiming five octets with three present. |
-|  15 | `test_the_service_table_fills_and_then_refuses`                      |   ✅   | The first service still answers.                                 |
-|  16 | `test_a_missing_name_is_refused`                                     |   ✅   |                                                                  |
+|   # | Test                                                                 | Status | Description                                            |
+| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------- |
+|   1 | `test_begin_joins_the_rfc6762_group`                                 |   ✅   |                                                        |
+|   2 | `test_a_response_carries_the_rfc6762_header_bits`                    |   ✅   |                                                        |
+|   3 | `test_a_response_carries_an_ip_ttl_of_255`                           |   ✅   |                                                        |
+|   4 | `test_the_cache_flush_bit_separates_unique_records_from_shared_ones` |   ✅   |                                                        |
+|   5 | `test_service_enumeration_lists_the_registered_type`                 |   ✅   |                                                        |
+|   6 | `test_the_service_type_points_at_the_instance`                       |   ✅   |                                                        |
+|   7 | `test_the_instance_srv_carries_the_port_and_the_target`              |   ✅   |                                                        |
+|   8 | `test_a_txt_record_is_never_zero_length`                             |   ✅   |                                                        |
+|   9 | `test_txt_pairs_are_length_prefixed_key_equals_value`                |   ✅   |                                                        |
+|  10 | `test_qtype_any_on_an_instance_answers_srv_and_txt`                  |   ✅   |                                                        |
+|  11 | `test_an_added_service_is_advertised_beside_the_first`               |   ✅   | The first type still answers.                          |
+|  12 | `test_a_name_this_host_does_not_own_draws_silence`                   |   ✅   | The A record is the egress address.                    |
+|  13 | `test_a_response_on_the_group_is_not_answered`                       |   ✅   |                                                        |
+|  14 | `test_a_malformed_query_is_dropped`                                  |   ✅   | QDCOUNT 1, then a label of five octets that has three. |
+|  15 | `test_the_host_name_gives_the_address`                               |   ✅   |                                                        |
+|  16 | `test_an_answer_ends_before_the_record_that_does_not_fit`            |   ✅   |                                                        |
+|  17 | `test_a_shared_name_has_only_pointers`                               |   ✅   |                                                        |
+|  18 | `test_the_class_of_a_question`                                       |   ✅   |                                                        |
+|  19 | `test_a_short_message_is_dropped`                                    |   ✅   |                                                        |
+|  20 | `test_a_name_with_no_encoding_is_refused`                            |   ✅   |                                                        |
+|  21 | `test_a_txt_pair_that_does_not_fit_is_refused`                       |   ✅   |                                                        |
+|  22 | `test_the_service_table_fills_and_then_refuses`                      |   ✅   | The first service still answers.                       |
+|  23 | `test_a_missing_name_is_refused`                                     |   ✅   |                                                        |
 
 </details>
 
@@ -6241,24 +6407,25 @@
 
 ---
 
-## test_middleware - native_middleware - ✅ 11 passed
+## test_middleware - native_middleware - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                          | Status | Description |
-| --: | :-------------------------------------------- | :----: | :---------- |
-|   1 | `test_middleware_runs_then_handler`           |   ✅   |             |
-|   2 | `test_middleware_runs_for_unmatched_route`    |   ✅   |             |
-|   3 | `test_middleware_can_inject_response_header`  |   ✅   |             |
-|   4 | `test_middleware_halt_short_circuits_handler` |   ✅   |             |
-|   5 | `test_middleware_runs_in_registration_order`  |   ✅   |             |
-|   6 | `test_use_respects_capacity_cap`              |   ✅   |             |
-|   7 | `test_rate_limit_allows_then_rejects`         |   ✅   |             |
-|   8 | `test_rate_limit_window_resets`               |   ✅   |             |
-|   9 | `test_rate_limit_disabled_by_default`         |   ✅   |             |
-|  10 | `test_use_rejects_null_middleware`            |   ✅   |             |
-|  11 | `test_rate_limit_zero_window_disables`        |   ✅   |             |
+|   # | Test                                                | Status | Description |
+| --: | :-------------------------------------------------- | :----: | :---------- |
+|   1 | `test_middleware_runs_then_handler`                 |   ✅   |             |
+|   2 | `test_middleware_runs_for_unmatched_route`          |   ✅   |             |
+|   3 | `test_middleware_can_inject_response_header`        |   ✅   |             |
+|   4 | `test_middleware_halt_short_circuits_handler`       |   ✅   |             |
+|   5 | `test_middleware_runs_in_registration_order`        |   ✅   |             |
+|   6 | `test_use_respects_capacity_cap`                    |   ✅   |             |
+|   7 | `test_rate_limit_allows_then_rejects`               |   ✅   |             |
+|   8 | `test_rate_limit_window_resets`                     |   ✅   |             |
+|   9 | `test_rate_limit_disabled_by_default`               |   ✅   |             |
+|  10 | `test_use_rejects_null_middleware`                  |   ✅   |             |
+|  11 | `test_rate_limit_zero_window_disables`              |   ✅   |             |
+|  12 | `test_a_refusal_has_no_header_of_the_client_before` |   ✅   |             |
 
 </details>
 
@@ -6450,32 +6617,92 @@
 
 ---
 
-## test_mqtt - native_mqtt_codec - ✅ 19 passed
+## test_mqtt - native_mqtt_codec - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                           | Status | Description                                                                                          |
-| --: | :--------------------------------------------- | :----: | :--------------------------------------------------------------------------------------------------- |
-|   1 | `test_table_2_4_remaining_length_boundaries`   |   ✅   |                                                                                                      |
-|   2 | `test_remaining_length_worked_examples`        |   ✅   |                                                                                                      |
-|   3 | `test_remaining_length_bounds`                 |   ✅   | Four continuation octets: the field would run to a fifth.                                            |
-|   4 | `test_connect_matches_figure_3_6`              |   ✅   |                                                                                                      |
-|   5 | `test_connect_flags_follow_the_fields_present` |   ✅   | Will QoS 2 and Will Retain set, with a Will Topic present this time: bits 4-3 are 10 and bit 5 is 1. |
-|   6 | `test_publish_matches_figure_3_11`             |   ✅   |                                                                                                      |
-|   7 | `test_publish_fixed_header_flags`              |   ✅   | A QoS above 2 has no encoding.                                                                       |
-|   8 | `test_publish_refuses_wildcards`               |   ✅   | A SUBSCRIBE accepts the same filters.                                                                |
-|   9 | `test_subscribe_matches_figure_3_23`           |   ✅   | MQTT-3.8.3-4: the Requested QoS must be 0, 1 or 2.                                                   |
-|  10 | `test_unsubscribe_reserved_flags`              |   ✅   |                                                                                                      |
-|  11 | `test_ack_packets_are_four_octets`             |   ✅   | Table 2.1: the type values are what the nibble carries.                                              |
-|  12 | `test_pingreq_and_disconnect_are_two_octets`   |   ✅   |                                                                                                      |
-|  13 | `test_parse_fixed_header`                      |   ✅   | One octet is never a whole fixed header.                                                             |
-|  14 | `test_parse_publish_round_trip`                |   ✅   | sec 3.3.2.2: at QoS 0 there is no Packet Identifier.                                                 |
-|  15 | `test_parse_publish_refuses_a_malformed_body`  |   ✅   | Both QoS bits set.                                                                                   |
-|  16 | `test_parse_connack_table_3_1`                 |   ✅   | A body shorter than the two octets sec 3.2.2 defines reports -1 and not a code.                      |
-|  17 | `test_parse_suback_return_codes`               |   ✅   | A SUBACK with no return code at all reports Failure and not a subscription that took.                |
-|  18 | `test_parse_ack_packet_identifier`             |   ✅   |                                                                                                      |
-|  19 | `test_builds_refuse_short_buffers`             |   ✅   | The codec checks the body scratch before it uses one octet of it.                                    |
+|   # | Test                                                     | Status | Description                                                                                          |
+| --: | :------------------------------------------------------- | :----: | :--------------------------------------------------------------------------------------------------- |
+|   1 | `test_table_2_4_remaining_length_boundaries`             |   ✅   |                                                                                                      |
+|   2 | `test_remaining_length_worked_examples`                  |   ✅   |                                                                                                      |
+|   3 | `test_remaining_length_bounds`                           |   ✅   | Four continuation octets: the field would run to a fifth.                                            |
+|   4 | `test_connect_matches_figure_3_6`                        |   ✅   |                                                                                                      |
+|   5 | `test_connect_flags_follow_the_fields_present`           |   ✅   | Will QoS 2 and Will Retain set, with a Will Topic present this time: bits 4-3 are 10 and bit 5 is 1. |
+|   6 | `test_publish_matches_figure_3_11`                       |   ✅   |                                                                                                      |
+|   7 | `test_publish_fixed_header_flags`                        |   ✅   | A QoS above 2 has no encoding.                                                                       |
+|   8 | `test_publish_refuses_wildcards`                         |   ✅   | A SUBSCRIBE accepts the same filters.                                                                |
+|   9 | `test_subscribe_matches_figure_3_23`                     |   ✅   | MQTT-3.8.3-4: the Requested QoS must be 0, 1 or 2.                                                   |
+|  10 | `test_unsubscribe_reserved_flags`                        |   ✅   |                                                                                                      |
+|  11 | `test_ack_packets_are_four_octets`                       |   ✅   | Table 2.1: the type values are what the nibble carries.                                              |
+|  12 | `test_pingreq_and_disconnect_are_two_octets`             |   ✅   |                                                                                                      |
+|  13 | `test_parse_fixed_header`                                |   ✅   | One octet is never a whole fixed header.                                                             |
+|  14 | `test_parse_publish_round_trip`                          |   ✅   | sec 3.3.2.2: at QoS 0 there is no Packet Identifier.                                                 |
+|  15 | `test_parse_publish_refuses_a_malformed_body`            |   ✅   | Both QoS bits set.                                                                                   |
+|  16 | `test_parse_connack_table_3_1`                           |   ✅   | A body shorter than the two octets sec 3.2.2 defines reports -1 and not a code.                      |
+|  17 | `test_parse_suback_return_codes`                         |   ✅   | A SUBACK with no return code at all reports Failure and not a subscription that took.                |
+|  18 | `test_parse_ack_packet_identifier`                       |   ✅   |                                                                                                      |
+|  19 | `test_builds_refuse_short_buffers`                       |   ✅   | The codec checks the body scratch before it uses one octet of it.                                    |
+|  20 | `test_connect_refuses_what_the_document_does_not_allow`  |   ✅   | A room that ends inside the variable header takes no octet past its end.                             |
+|  21 | `test_a_topic_filter_has_its_wildcards_alone_in_a_level` |   ✅   |                                                                                                      |
+|  22 | `test_a_message_has_an_identifier_and_a_topic`           |   ✅   |                                                                                                      |
+|  23 | `test_a_build_can_use_one_area`                          |   ✅   |                                                                                                      |
+|  24 | `test_a_malformed_header_is_not_a_short_one`             |   ✅   |                                                                                                      |
+|  25 | `test_a_body_that_is_not_all_there_is_refused`           |   ✅   |                                                                                                      |
+|  26 | `test_a_received_message_obeys_the_rules_of_a_topic`     |   ✅   |                                                                                                      |
+|  27 | `test_an_answer_with_a_reserved_value_is_malformed`      |   ✅   |                                                                                                      |
+|  28 | `test_the_codec_refuses_a_call_with_no_buffer`           |   ✅   |                                                                                                      |
+|  29 | `test_a_session_needs_a_net_stack`                       |   ✅   |                                                                                                      |
+
+</details>
+
+---
+
+## test_mqtt_session - native_mqtt_session - ✅ 38 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                          | Status | Description                                                                                   |
+| --: | :------------------------------------------------------------ | :----: | :-------------------------------------------------------------------------------------------- |
+|   1 | `test_the_connect_goes_out_and_the_connack_opens_the_session` |   ✅   |                                                                                               |
+|   2 | `test_an_answer_that_is_not_an_accepted_connack_closes`       |   ✅   |                                                                                               |
+|   3 | `test_a_second_connack_closes`                                |   ✅   |                                                                                               |
+|   4 | `test_a_connect_that_cannot_start_reports_it`                 |   ✅   | Each connection of the TCP client is in use.                                                  |
+|   5 | `test_a_server_that_does_not_open_ends_the_connect`           |   ✅   | The time of the connect bounds a silent Server.                                               |
+|   6 | `test_a_name_that_does_not_resolve_ends_the_connect`          |   ✅   |                                                                                               |
+|   7 | `test_a_second_connect_closes_the_first_connection`           |   ✅   | A connection that stayed open would keep its entry, and a later connect would then have none. |
+|   8 | `test_a_qos_0_message_goes_out_once`                          |   ✅   |                                                                                               |
+|   9 | `test_a_qos_1_message_goes_again_until_its_puback`            |   ✅   | MQTT-3.3.1-1: the second PUBLISH has DUP, the same identifier and the same payload.           |
+|  10 | `test_a_resend_is_the_publish_and_not_the_last_packet`        |   ✅   |                                                                                               |
+|  11 | `test_a_qos_2_message_runs_its_four_packets`                  |   ✅   |                                                                                               |
+|  12 | `test_the_window_is_bounded_and_keeps_its_order`              |   ✅   |                                                                                               |
+|  13 | `test_a_full_store_refuses_a_message`                         |   ✅   |                                                                                               |
+|  14 | `test_the_packet_identifiers_wrap_past_zero`                  |   ✅   | The count goes back to 1, and goes on to the identifiers of the two exchanges.                |
+|  15 | `test_a_message_of_each_qos_goes_to_the_sink`                 |   ✅   | MQTT-4.3.3-2: a second copy before the PUBREL goes to nobody.                                 |
+|  16 | `test_no_sink_still_acknowledges`                             |   ✅   |                                                                                               |
+|  17 | `test_several_packets_in_one_segment_each_get_an_answer`      |   ✅   |                                                                                               |
+|  18 | `test_a_packet_in_parts_survives_a_publish`                   |   ✅   |                                                                                               |
+|  19 | `test_a_packet_that_breaks_a_rule_closes`                     |   ✅   |                                                                                               |
+|  20 | `test_too_many_qos_2_messages_close`                          |   ✅   |                                                                                               |
+|  21 | `test_the_subscription_answers_leave_the_session_up`          |   ✅   |                                                                                               |
+|  22 | `test_the_sink_can_disconnect`                                |   ✅   |                                                                                               |
+|  23 | `test_the_sink_can_connect_again`                             |   ✅   |                                                                                               |
+|  24 | `test_the_sink_can_publish`                                   |   ✅   |                                                                                               |
+|  25 | `test_a_quiet_session_pings`                                  |   ✅   | No PINGRESP comes this time.                                                                  |
+|  26 | `test_a_keep_alive_of_zero_never_pings`                       |   ✅   |                                                                                               |
+|  27 | `test_a_full_queue_refuses_and_damages_nothing`               |   ✅   | The packets of the Server stay where they are until the queue has room for the answers.       |
+|  28 | `test_a_pubrel_waits_for_room_in_the_queue`                   |   ✅   |                                                                                               |
+|  29 | `test_a_server_that_never_reads_ends_the_session`             |   ✅   |                                                                                               |
+|  30 | `test_the_disconnect_goes_out_before_the_close`               |   ✅   |                                                                                               |
+|  31 | `test_a_disconnect_goes_on_until_the_server_reads`            |   ✅   |                                                                                               |
+|  32 | `test_a_disconnect_ends_with_its_time_or_with_the_connection` |   ✅   | The Client closed the connection.                                                             |
+|  33 | `test_a_server_that_closes_ends_the_session`                  |   ✅   |                                                                                               |
+|  34 | `test_a_kept_session_sends_its_messages_again`                |   ✅   | The Server sends its message again.                                                           |
+|  35 | `test_a_clean_session_drops_its_messages`                     |   ✅   |                                                                                               |
+|  36 | `test_a_full_queue_holds_the_packets_of_the_server_back`      |   ✅   |                                                                                               |
+|  37 | `test_a_queue_with_no_room_for_a_ping_ends_the_session`       |   ✅   |                                                                                               |
+|  38 | `test_a_refused_send_stays_in_the_queue`                      |   ✅   |                                                                                               |
 
 </details>
 
@@ -7201,7 +7428,7 @@
 
 ---
 
-## test_opcua_server - native_opcua_server - ✅ 21 passed
+## test_opcua_server - native_opcua_server - ✅ 22 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -7222,13 +7449,48 @@
 |  12 | `test_a_malformed_message_ends_the_connection`              |   ✅   | A Hello with no sizes, an OpenSecureChannel and a Message with no body                       |
 |  13 | `test_a_close_message_ends_the_connection`                  |   ✅   | An event that comes after the close finds no client.                                         |
 |  14 | `test_a_client_opens_and_closes_a_session`                  |   ✅   |                                                                                              |
-|  15 | `test_a_renewal_keeps_the_channel`                          |   ✅   |                                                                                              |
-|  16 | `test_a_read_asks_the_resolver_for_each_node`               |   ✅   | With no resolver, the server knows no node.                                                  |
-|  17 | `test_a_write_asks_the_resolver_for_each_node`              |   ✅   |                                                                                              |
-|  18 | `test_a_long_browse_goes_on_with_browse_next`               |   ✅   |                                                                                              |
-|  19 | `test_a_service_that_the_server_does_not_have_gets_a_fault` |   ✅   |                                                                                              |
-|  20 | `test_an_answer_past_the_buffer_gets_a_fault`               |   ✅   |                                                                                              |
-|  21 | `test_a_service_request_with_no_body_ends_the_connection`   |   ✅   |                                                                                              |
+|  15 | `test_an_answer_has_the_time_of_the_time_source`            |   ✅   |                                                                                              |
+|  16 | `test_a_renewal_keeps_the_channel`                          |   ✅   |                                                                                              |
+|  17 | `test_a_read_asks_the_resolver_for_each_node`               |   ✅   | With no resolver, the server knows no node.                                                  |
+|  18 | `test_a_write_asks_the_resolver_for_each_node`              |   ✅   |                                                                                              |
+|  19 | `test_a_long_browse_goes_on_with_browse_next`               |   ✅   |                                                                                              |
+|  20 | `test_a_service_that_the_server_does_not_have_gets_a_fault` |   ✅   |                                                                                              |
+|  21 | `test_an_answer_past_the_buffer_gets_a_fault`               |   ✅   |                                                                                              |
+|  22 | `test_a_service_request_with_no_body_ends_the_connection`   |   ✅   |                                                                                              |
+
+</details>
+
+---
+
+## test_opcua_server - native_opcua_server_no_clock - ✅ 22 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                        | Status | Description                                                                                  |
+| --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------- |
+|   1 | `test_a_hello_gets_an_acknowledge`                          |   ✅   |                                                                                              |
+|   2 | `test_a_message_of_each_size_arrives_whole`                 |   ✅   |                                                                                              |
+|   3 | `test_a_header_in_parts_waits_for_its_rest`                 |   ✅   |                                                                                              |
+|   4 | `test_two_messages_of_one_segment_get_two_answers`          |   ✅   |                                                                                              |
+|   5 | `test_a_new_connection_starts_at_a_header`                  |   ✅   |                                                                                              |
+|   6 | `test_a_client_past_the_limit_gets_an_error`                |   ✅   |                                                                                              |
+|   7 | `test_a_restart_leaves_no_client_behind`                    |   ✅   |                                                                                              |
+|   8 | `test_a_restart_gives_each_entry_back`                      |   ✅   | Neither the connection of an HTTP client nor a free one has a message for the server.        |
+|   9 | `test_two_clients_do_not_mix_their_messages`                |   ✅   |                                                                                              |
+|  10 | `test_a_message_past_the_limit_gets_an_error`               |   ✅   |                                                                                              |
+|  11 | `test_a_type_that_the_server_does_not_know_gets_an_error`   |   ✅   | An unknown type, a type that only a server sends, and a size with no room for its own header |
+|  12 | `test_a_malformed_message_ends_the_connection`              |   ✅   | A Hello with no sizes, an OpenSecureChannel and a Message with no body                       |
+|  13 | `test_a_close_message_ends_the_connection`                  |   ✅   | An event that comes after the close finds no client.                                         |
+|  14 | `test_a_client_opens_and_closes_a_session`                  |   ✅   |                                                                                              |
+|  15 | `test_an_answer_has_the_time_of_the_time_source`            |   ✅   |                                                                                              |
+|  16 | `test_a_renewal_keeps_the_channel`                          |   ✅   |                                                                                              |
+|  17 | `test_a_read_asks_the_resolver_for_each_node`               |   ✅   | With no resolver, the server knows no node.                                                  |
+|  18 | `test_a_write_asks_the_resolver_for_each_node`              |   ✅   |                                                                                              |
+|  19 | `test_a_long_browse_goes_on_with_browse_next`               |   ✅   |                                                                                              |
+|  20 | `test_a_service_that_the_server_does_not_have_gets_a_fault` |   ✅   |                                                                                              |
+|  21 | `test_an_answer_past_the_buffer_gets_a_fault`               |   ✅   |                                                                                              |
+|  22 | `test_a_service_request_with_no_body_ends_the_connection`   |   ✅   |                                                                                              |
 
 </details>
 
@@ -8243,92 +8505,112 @@
 
 ---
 
-## test_quic_conn - native_quic_conn - ✅ 79 passed
+## test_quic_conn - native_quic_conn - ✅ 99 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                              | Status | Description                                                                                           |
-| --: | :------------------------------------------------ | :----: | :---------------------------------------------------------------------------------------------------- |
-|   1 | `test_full_handshake_and_stream`                  |   ✅   |                                                                                                       |
-|   2 | `test_pto_retransmits_flight`                     |   ✅   |                                                                                                       |
-|   3 | `test_connection_close_api`                       |   ✅   |                                                                                                       |
-|   4 | `test_connection_close_on_malformed_frame`        |   ✅   |                                                                                                       |
-|   5 | `test_quic_recv_connection_close`                 |   ✅   |                                                                                                       |
-|   6 | `test_quic_recv_ping_and_max_data`                |   ✅   | A limit does not go down (RFC 9000 sec 4.1).                                                          |
-|   7 | `test_quic_recv_bad_version`                      |   ✅   |                                                                                                       |
-|   8 | `test_quic_recv_unsupported_long_type`            |   ✅   |                                                                                                       |
-|   9 | `test_quic_recv_short_before_app_keys`            |   ✅   |                                                                                                       |
-|  10 | `test_quic_recv_short_too_short`                  |   ✅   |                                                                                                       |
-|  11 | `test_quic_recv_unprotect_failure`                |   ✅   |                                                                                                       |
-|  12 | `test_quic_recv_truncated_long_header`            |   ✅   |                                                                                                       |
-|  13 | `test_quic_send_amplification_limited`            |   ✅   |                                                                                                       |
-|  14 | `test_quic_crypto_out_of_order_and_dup`           |   ✅   |                                                                                                       |
-|  15 | `test_quic_timeout_when_closed`                   |   ✅   |                                                                                                       |
-|  16 | `test_quic_stream_send_table_full`                |   ✅   |                                                                                                       |
-|  17 | `test_quic_recv_malformed_initial_headers`        |   ✅   |                                                                                                       |
-|  18 | `test_quic_recv_handshake_done_frame`             |   ✅   | Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).                          |
-|  19 | `test_quic_conn_app_frame_in_initial`             |   ✅   | Sec 12.4: a STREAM frame in an Initial packet does not reach the application.                         |
-|  20 | `test_quic_conn_stream_frames`                    |   ✅   | Data after a gap does not go to the application, and its packet gets no ACK.                          |
-|  21 | `test_quic_conn_crypto_window_clamp`              |   ✅   | RFC 9000 sec 7.5: the data does not fit in the window.                                                |
-|  22 | `test_quic_conn_crypto_error_close`               |   ✅   |                                                                                                       |
-|  23 | `test_quic_conn_no_keys_build`                    |   ✅   |                                                                                                       |
-|  24 | `test_quic_conn_pto_not_yet`                      |   ✅   |                                                                                                       |
-|  25 | `test_quic_conn_send_tiny_cap`                    |   ✅   |                                                                                                       |
-|  26 | `test_quic_conn_stream_nothing_to_send`           |   ✅   |                                                                                                       |
-|  27 | `test_quic_conn_short_header_tiny_cap`            |   ✅   |                                                                                                       |
-|  28 | `test_quic_conn_late_initial_has_no_effect`       |   ✅   | RFC 9001 sec 4.9.1: the Initial keys have no use after a Handshake packet.                            |
-|  29 | `test_quic_conn_null_callbacks`                   |   ✅   |                                                                                                       |
-|  30 | `test_quic_conn_stream_duplicate_and_stale_fin`   |   ✅   | The same bytes in a new packet.                                                                       |
-|  31 | `test_quic_conn_final_size`                       |   ✅   | RFC 9000 sec 4.5: each of these changes the end of the stream.                                        |
-|  32 | `test_quic_conn_loss_from_client`                 |   ✅   | Packet 1 with "cd" got lost.                                                                          |
-|  33 | `test_quic_conn_loss_from_server`                 |   ✅   | The client has the last packet only.                                                                  |
-|  34 | `test_quic_conn_ack_of_unsent_packet`             |   ✅   |                                                                                                       |
-|  35 | `test_quic_conn_many_requests`                    |   ✅   | A late copy of a frame does not open an ended stream, and no data goes out on one.                    |
-|  36 | `test_quic_conn_requests_end_out_of_order`        |   ✅   |                                                                                                       |
-|  37 | `test_quic_conn_client_resets_request`            |   ✅   | A second RESET_STREAM changes nothing.                                                                |
-|  38 | `test_quic_conn_client_stops_answer`              |   ✅   | The RESET_STREAM goes out again after a timeout.                                                      |
-|  39 | `test_quic_conn_stop_client_data`                 |   ✅   |                                                                                                       |
-|  40 | `test_quic_conn_obeys_client_limits`              |   ✅   |                                                                                                       |
-|  41 | `test_quic_conn_holds_client_to_limits`           |   ✅   | The limit of the connection goes up when the client used half of the step.                            |
-|  42 | `test_quic_conn_wrong_stream_kind`                |   ✅   | RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.                                 |
-|  43 | `test_quic_conn_server_control_streams`           |   ✅   | The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either. |
-|  44 | `test_quic_conn_client_ends_control_stream`       |   ✅   |                                                                                                       |
-|  45 | `test_quic_conn_path_challenge`                   |   ✅   |                                                                                                       |
-|  46 | `test_quic_conn_packets_in_flight_are_bounded`    |   ✅   | An ACK that we owe goes out with a full table.                                                        |
-|  47 | `test_quic_conn_frame_dispatch_variants`          |   ✅   | An ACK with the ECN counts, and then an older ACK.                                                    |
-|  48 | `test_quic_recv_zero_version`                     |   ✅   |                                                                                                       |
-|  49 | `test_quic_recv_older_packet_number`              |   ✅   |                                                                                                       |
-|  50 | `test_quic_recv_short_header_decrypt_failure`     |   ✅   |                                                                                                       |
-|  51 | `test_quic_conn_crypto_after_handshake_done`      |   ✅   | RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.             |
-|  52 | `test_quic_conn_close_after_peer_close`           |   ✅   |                                                                                                       |
-|  53 | `test_quic_conn_close_queued_then_peer_close`     |   ✅   |                                                                                                       |
-|  54 | `test_quic_conn_close_send_no_room`               |   ✅   |                                                                                                       |
-|  55 | `test_quic_conn_close_level_out_of_range`         |   ✅   |                                                                                                       |
-|  56 | `test_quic_conn_highest_sealed_level_fallback`    |   ✅   |                                                                                                       |
-|  57 | `test_quic_conn_crypto_flight_fragmented`         |   ✅   |                                                                                                       |
-|  58 | `test_quic_conn_stream_tx_partitioning`           |   ✅   |                                                                                                       |
-|  59 | `test_quic_conn_stream_fin_only`                  |   ✅   |                                                                                                       |
-|  60 | `test_quic_conn_stream_tx_datagram_full`          |   ✅   |                                                                                                       |
-|  61 | `test_quic_conn_stream_send_clamped`              |   ✅   |                                                                                                       |
-|  62 | `test_quic_conn_stream_send_sentinel_id`          |   ✅   |                                                                                                       |
-|  63 | `test_quic_conn_pto_backoff_ceiling`              |   ✅   |                                                                                                       |
-|  64 | `test_quic_conn_ack_owed_without_rx`              |   ✅   |                                                                                                       |
-|  65 | `test_quic_conn_close_level_without_keys`         |   ✅   |                                                                                                       |
-|  66 | `test_quic_conn_is_closed_draining_only`          |   ✅   |                                                                                                       |
-|  67 | `test_quic_conn_pto_outstanding_per_space`        |   ✅   |                                                                                                       |
-|  68 | `test_quic_conn_pto_disarms_when_all_acked`       |   ✅   |                                                                                                       |
-|  69 | `test_quic_conn_pto_requeues_handshake_done_once` |   ✅   |                                                                                                       |
-|  70 | `test_pn_first_packet_is_new`                     |   ✅   |                                                                                                       |
-|  71 | `test_pn_first_packet_with_a_high_number`         |   ✅   |                                                                                                       |
-|  72 | `test_pn_packets_out_of_order`                    |   ✅   |                                                                                                       |
-|  73 | `test_pn_window_edges`                            |   ✅   | A step of the full window leaves only the new packet.                                                 |
-|  74 | `test_pn_table_has_room_until_it_is_full`         |   ✅   |                                                                                                       |
-|  75 | `test_pn_ack_removes_only_what_it_has`            |   ✅   | The same ACK again removes nothing.                                                                   |
-|  76 | `test_pn_ack_ranges`                              |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                        |
-|  77 | `test_pn_ranges_round_trip`                       |   ✅   |                                                                                                       |
-|  78 | `test_pn_loss_needs_three_later_packets`          |   ✅   |                                                                                                       |
-|  79 | `test_pn_lose_and_forget`                         |   ✅   |                                                                                                       |
+|   # | Test                                               | Status | Description                                                                                           |
+| --: | :------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------- |
+|   1 | `test_full_handshake_and_stream`                   |   ✅   |                                                                                                       |
+|   2 | `test_pto_retransmits_flight`                      |   ✅   |                                                                                                       |
+|   3 | `test_connection_close_api`                        |   ✅   |                                                                                                       |
+|   4 | `test_connection_close_on_malformed_frame`         |   ✅   |                                                                                                       |
+|   5 | `test_quic_recv_connection_close`                  |   ✅   |                                                                                                       |
+|   6 | `test_quic_recv_ping_and_max_data`                 |   ✅   | A limit does not go down (RFC 9000 sec 4.1).                                                          |
+|   7 | `test_quic_recv_bad_version`                       |   ✅   |                                                                                                       |
+|   8 | `test_quic_recv_unsupported_long_type`             |   ✅   |                                                                                                       |
+|   9 | `test_quic_recv_short_before_app_keys`             |   ✅   |                                                                                                       |
+|  10 | `test_quic_recv_short_too_short`                   |   ✅   |                                                                                                       |
+|  11 | `test_quic_recv_unprotect_failure`                 |   ✅   |                                                                                                       |
+|  12 | `test_quic_recv_truncated_long_header`             |   ✅   |                                                                                                       |
+|  13 | `test_quic_send_amplification_limited`             |   ✅   |                                                                                                       |
+|  14 | `test_quic_crypto_out_of_order_and_dup`            |   ✅   |                                                                                                       |
+|  15 | `test_quic_timeout_when_closed`                    |   ✅   |                                                                                                       |
+|  16 | `test_quic_stream_send_table_full`                 |   ✅   |                                                                                                       |
+|  17 | `test_quic_recv_malformed_initial_headers`         |   ✅   |                                                                                                       |
+|  18 | `test_quic_recv_handshake_done_frame`              |   ✅   | Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).                          |
+|  19 | `test_quic_conn_app_frame_in_initial`              |   ✅   | Sec 12.4: a STREAM frame in an Initial packet does not reach the application.                         |
+|  20 | `test_quic_conn_stream_frames`                     |   ✅   | Data after a gap does not go to the application, and its packet gets no ACK.                          |
+|  21 | `test_quic_conn_crypto_window_clamp`               |   ✅   | RFC 9000 sec 7.5: the data does not fit in the window.                                                |
+|  22 | `test_quic_conn_crypto_error_close`                |   ✅   |                                                                                                       |
+|  23 | `test_quic_conn_no_keys_build`                     |   ✅   |                                                                                                       |
+|  24 | `test_quic_conn_pto_not_yet`                       |   ✅   |                                                                                                       |
+|  25 | `test_quic_conn_send_tiny_cap`                     |   ✅   |                                                                                                       |
+|  26 | `test_quic_conn_stream_nothing_to_send`            |   ✅   |                                                                                                       |
+|  27 | `test_quic_conn_short_header_tiny_cap`             |   ✅   |                                                                                                       |
+|  28 | `test_quic_conn_late_initial_has_no_effect`        |   ✅   | RFC 9001 sec 4.9.1: the Initial keys have no use after a Handshake packet.                            |
+|  29 | `test_quic_conn_null_callbacks`                    |   ✅   |                                                                                                       |
+|  30 | `test_quic_conn_stream_duplicate_and_stale_fin`    |   ✅   | The same bytes in a new packet.                                                                       |
+|  31 | `test_quic_conn_final_size`                        |   ✅   | RFC 9000 sec 4.5: each of these changes the end of the stream.                                        |
+|  32 | `test_quic_conn_loss_from_client`                  |   ✅   | Packet 1 with "cd" got lost.                                                                          |
+|  33 | `test_quic_conn_loss_from_server`                  |   ✅   | The client has the last packet only.                                                                  |
+|  34 | `test_quic_conn_ack_of_unsent_packet`              |   ✅   |                                                                                                       |
+|  35 | `test_quic_conn_many_requests`                     |   ✅   | A late copy of a frame does not open an ended stream, and no data goes out on one.                    |
+|  36 | `test_quic_conn_requests_end_out_of_order`         |   ✅   |                                                                                                       |
+|  37 | `test_quic_conn_client_resets_request`             |   ✅   | A second RESET_STREAM changes nothing.                                                                |
+|  38 | `test_quic_conn_client_stops_answer`               |   ✅   | The RESET_STREAM goes out again after a timeout.                                                      |
+|  39 | `test_quic_conn_stop_client_data`                  |   ✅   |                                                                                                       |
+|  40 | `test_quic_conn_obeys_client_limits`               |   ✅   |                                                                                                       |
+|  41 | `test_quic_conn_holds_client_to_limits`            |   ✅   | The limit of the connection goes up when the client used half of the step.                            |
+|  42 | `test_quic_conn_wrong_stream_kind`                 |   ✅   | RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.                                 |
+|  43 | `test_quic_conn_server_control_streams`            |   ✅   | The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either. |
+|  44 | `test_quic_conn_client_ends_control_stream`        |   ✅   |                                                                                                       |
+|  45 | `test_quic_conn_path_challenge`                    |   ✅   |                                                                                                       |
+|  46 | `test_quic_conn_packets_in_flight_are_bounded`     |   ✅   | An ACK that we owe goes out with a full table.                                                        |
+|  47 | `test_quic_conn_frame_dispatch_variants`           |   ✅   | An ACK with the ECN counts, and then an older ACK.                                                    |
+|  48 | `test_quic_recv_zero_version`                      |   ✅   |                                                                                                       |
+|  49 | `test_quic_recv_older_packet_number`               |   ✅   |                                                                                                       |
+|  50 | `test_quic_recv_short_header_decrypt_failure`      |   ✅   |                                                                                                       |
+|  51 | `test_quic_conn_crypto_after_handshake_done`       |   ✅   | RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.             |
+|  52 | `test_quic_conn_close_after_peer_close`            |   ✅   |                                                                                                       |
+|  53 | `test_quic_conn_close_queued_then_peer_close`      |   ✅   |                                                                                                       |
+|  54 | `test_quic_conn_close_send_no_room`                |   ✅   |                                                                                                       |
+|  55 | `test_quic_conn_close_level_out_of_range`          |   ✅   |                                                                                                       |
+|  56 | `test_quic_conn_highest_sealed_level_fallback`     |   ✅   |                                                                                                       |
+|  57 | `test_quic_conn_crypto_flight_fragmented`          |   ✅   |                                                                                                       |
+|  58 | `test_quic_conn_stream_tx_partitioning`            |   ✅   |                                                                                                       |
+|  59 | `test_quic_conn_stream_fin_only`                   |   ✅   |                                                                                                       |
+|  60 | `test_quic_conn_stream_tx_datagram_full`           |   ✅   |                                                                                                       |
+|  61 | `test_quic_conn_stream_send_clamped`               |   ✅   |                                                                                                       |
+|  62 | `test_quic_conn_stream_send_sentinel_id`           |   ✅   |                                                                                                       |
+|  63 | `test_quic_conn_pto_backoff_ceiling`               |   ✅   |                                                                                                       |
+|  64 | `test_quic_conn_ack_owed_without_rx`               |   ✅   |                                                                                                       |
+|  65 | `test_quic_conn_close_level_without_keys`          |   ✅   |                                                                                                       |
+|  66 | `test_quic_conn_is_closed_draining_only`           |   ✅   |                                                                                                       |
+|  67 | `test_quic_conn_pto_outstanding_per_space`         |   ✅   |                                                                                                       |
+|  68 | `test_quic_conn_pto_disarms_when_all_acked`        |   ✅   |                                                                                                       |
+|  69 | `test_quic_conn_pto_requeues_handshake_done_once`  |   ✅   |                                                                                                       |
+|  70 | `test_quic_conn_entries_refuse_a_missing_operand`  |   ✅   | A context that no init opened has no octets, and thus no stream.                                      |
+|  71 | `test_quic_conn_streams_with_no_callbacks`         |   ✅   |                                                                                                       |
+|  72 | `test_quic_conn_server_streams_fill_the_table`     |   ✅   |                                                                                                       |
+|  73 | `test_quic_conn_final_size_copies`                 |   ✅   |                                                                                                       |
+|  74 | `test_quic_conn_reset_keeps_an_answer`             |   ✅   |                                                                                                       |
+|  75 | `test_quic_conn_ack_ecn_in_initial`                |   ✅   |                                                                                                       |
+|  76 | `test_quic_conn_frames_after_our_close`            |   ✅   |                                                                                                       |
+|  77 | `test_quic_conn_handshake_packet_before_its_keys`  |   ✅   |                                                                                                       |
+|  78 | `test_quic_conn_reserved_bits`                     |   ✅   |                                                                                                       |
+|  79 | `test_quic_conn_frames_wait_for_room`              |   ✅   | The header, the packet number, the tag and the PADDING take 1 + 4 + 1 + 16 + 4 octets.                |
+|  80 | `test_quic_conn_crypto_waits_for_room`             |   ✅   |                                                                                                       |
+|  81 | `test_quic_conn_stop_sending_goes_out_one_time`    |   ✅   |                                                                                                       |
+|  82 | `test_quic_conn_stream_at_its_limit`               |   ✅   |                                                                                                       |
+|  83 | `test_quic_conn_close_at_a_level_that_ended`       |   ✅   |                                                                                                       |
+|  84 | `test_quic_conn_handshake_space_waits_for_its_ack` |   ✅   |                                                                                                       |
+|  85 | `test_quic_conn_crypto_in_a_1rtt_packet`           |   ✅   |                                                                                                       |
+|  86 | `test_pn_first_packet_is_new`                      |   ✅   |                                                                                                       |
+|  87 | `test_pn_first_packet_with_a_high_number`          |   ✅   |                                                                                                       |
+|  88 | `test_pn_packets_out_of_order`                     |   ✅   |                                                                                                       |
+|  89 | `test_pn_window_edges`                             |   ✅   | A step of the full window leaves only the new packet.                                                 |
+|  90 | `test_pn_table_has_room_until_it_is_full`          |   ✅   |                                                                                                       |
+|  91 | `test_pn_ack_removes_only_what_it_has`             |   ✅   | The same ACK again removes nothing.                                                                   |
+|  92 | `test_pn_ack_ranges`                               |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                        |
+|  93 | `test_pn_ranges_round_trip`                        |   ✅   |                                                                                                       |
+|  94 | `test_pn_loss_needs_three_later_packets`           |   ✅   |                                                                                                       |
+|  95 | `test_pn_lose_and_forget`                          |   ✅   |                                                                                                       |
+|  96 | `test_quic_conn_an_answer_larger_than_its_buffer`  |   ✅   |                                                                                                       |
+|  97 | `test_quic_conn_a_loss_after_the_buffer_moved`     |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                        |
+|  98 | `test_quic_conn_the_server_resets_its_answer`      |   ✅   |                                                                                                       |
+|  99 | `test_quic_conn_an_ended_stream_has_no_room`       |   ✅   |                                                                                                       |
 
 </details>
 
@@ -8413,20 +8695,20 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                   | Status | Description                                                                          |
-| --: | :----------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_quic_server_http3_get`                           |   ✅   |                                                                                      |
-|   2 | `test_idle_connection_reaped`                          |   ✅   |                                                                                      |
-|   3 | `test_quic_server_input_guards`                        |   ✅   |                                                                                      |
-|   4 | `test_ingest_ring_drops_past_capacity`                 |   ✅   |                                                                                      |
-|   5 | `test_quic_server_pool_full`                           |   ✅   |                                                                                      |
-|   6 | `test_quic_server_replies_to_the_captured_peer`        |   ✅   | The longest text of a dotted quad, 15 characters, from a source that names one host. |
-|   7 | `test_quic_server_answers_an_ipv6_peer`                |   ✅   |                                                                                      |
-|   8 | `test_quic_server_respond_unknown_id_with_active_conn` |   ✅   |                                                                                      |
-|   9 | `test_quic_server_begin_default_port`                  |   ✅   |                                                                                      |
-|  10 | `test_quic_server_route_header_edges`                  |   ✅   |                                                                                      |
-|  11 | `test_quic_server_close_reaped_before_idle`            |   ✅   |                                                                                      |
-|  12 | `test_quic_server_on_request_null`                     |   ✅   |                                                                                      |
+|   # | Test                                            | Status | Description                                                                          |
+| --: | :---------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
+|   1 | `test_quic_server_http3_get`                    |   ✅   |                                                                                      |
+|   2 | `test_idle_connection_reaped`                   |   ✅   |                                                                                      |
+|   3 | `test_quic_server_input_guards`                 |   ✅   |                                                                                      |
+|   4 | `test_ingest_ring_drops_past_capacity`          |   ✅   |                                                                                      |
+|   5 | `test_quic_server_pool_full`                    |   ✅   |                                                                                      |
+|   6 | `test_quic_server_replies_to_the_captured_peer` |   ✅   | The longest text of a dotted quad, 15 characters, from a source that names one host. |
+|   7 | `test_quic_server_answers_an_ipv6_peer`         |   ✅   |                                                                                      |
+|   8 | `test_quic_server_unknown_id_with_active_conn`  |   ✅   |                                                                                      |
+|   9 | `test_quic_server_begin_default_port`           |   ✅   |                                                                                      |
+|  10 | `test_quic_server_route_header_edges`           |   ✅   |                                                                                      |
+|  11 | `test_quic_server_close_reaped_before_idle`     |   ✅   |                                                                                      |
+|  12 | `test_quic_server_on_request_null`              |   ✅   |                                                                                      |
 
 </details>
 
@@ -8580,10 +8862,10 @@
 |  10 | `test_range_overflow_start_unsatisfiable`          |   ✅   |                                                                                         |
 |  11 | `test_range_overflow_end_clamps`                   |   ✅   |                                                                                         |
 |  12 | `test_range_suffix_zero_unsatisfiable`             |   ✅   |                                                                                         |
-|  13 | `test_head_with_range_no_body`                     |   ✅   |                                                                                         |
+|  13 | `test_rfc9110_s14_2_a_head_ignores_a_range`        |   ✅   |                                                                                         |
 |  14 | `test_file_send_backpressure_resumes_across_polls` |   ✅   | The peer holds its ACKs back, and the send storage takes only the head of the response. |
 |  15 | `test_file_send_write_fails_then_retries`          |   ✅   | A body of more than one MSS.                                                            |
-|  16 | `test_file_send_short_read_stops`                  |   ✅   |                                                                                         |
+|  16 | `test_file_send_short_read_stops`                  |   ✅   | The Content-Length told of 20 octets.                                                   |
 |  17 | `test_range_trailing_garbage_ignored`              |   ✅   |                                                                                         |
 |  18 | `test_range_start_after_end_unsatisfiable`         |   ✅   |                                                                                         |
 |  19 | `test_range_suffix_on_empty_file`                  |   ✅   |                                                                                         |
@@ -9057,7 +9339,7 @@
 
 ---
 
-## test_ssh_scp - native_scp_server - ✅ 25 passed
+## test_ssh_scp - native_scp_server - ✅ 26 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9077,18 +9359,19 @@
 |  11 | `test_an_upload_takes_each_file_of_the_client`                   |   ✅   |                                                     |
 |  12 | `test_the_target_names_a_file_or_a_directory`                    |   ✅   |                                                     |
 |  13 | `test_a_record_of_times_draws_an_ack`                            |   ✅   |                                                     |
-|  14 | `test_an_error_of_the_source_gives_a_bad_status`                 |   ✅   |                                                     |
-|  15 | `test_an_upload_that_ends_early_has_a_bad_status`                |   ✅   |                                                     |
-|  16 | `test_each_failure_gives_its_record_and_ends_the_channel`        |   ✅   |                                                     |
-|  17 | `test_a_full_store_gives_an_error_behind_the_file`               |   ✅   |                                                     |
-|  18 | `test_a_download_follows_the_window_of_the_client`               |   ✅   |                                                     |
-|  19 | `test_the_sink_ends_a_download_with_an_error_byte`               |   ✅   |                                                     |
-|  20 | `test_a_fault_of_the_store_ends_a_download`                      |   ✅   |                                                     |
-|  21 | `test_a_second_command_on_the_same_channel_starts_again`         |   ✅   |                                                     |
-|  22 | `test_a_second_transfer_does_not_take_the_entry_of_the_first`    |   ✅   |                                                     |
-|  23 | `test_a_close_of_the_channel_frees_the_entry`                    |   ✅   |                                                     |
-|  24 | `test_the_end_of_an_upload_waits_for_the_wire`                   |   ✅   |                                                     |
-|  25 | `test_a_refused_ack_ends_the_transfer`                           |   ✅   |                                                     |
+|  14 | `test_a_control_line_past_the_buffer_draws_an_error`             |   ✅   |                                                     |
+|  15 | `test_an_error_of_the_source_gives_a_bad_status`                 |   ✅   |                                                     |
+|  16 | `test_an_upload_that_ends_early_has_a_bad_status`                |   ✅   |                                                     |
+|  17 | `test_each_failure_gives_its_record_and_ends_the_channel`        |   ✅   |                                                     |
+|  18 | `test_a_full_store_gives_an_error_behind_the_file`               |   ✅   |                                                     |
+|  19 | `test_a_download_follows_the_window_of_the_client`               |   ✅   |                                                     |
+|  20 | `test_the_sink_ends_a_download_with_an_error_byte`               |   ✅   |                                                     |
+|  21 | `test_a_fault_of_the_store_ends_a_download`                      |   ✅   |                                                     |
+|  22 | `test_a_second_command_on_the_same_channel_starts_again`         |   ✅   |                                                     |
+|  23 | `test_a_second_transfer_does_not_take_the_entry_of_the_first`    |   ✅   |                                                     |
+|  24 | `test_a_close_of_the_channel_frees_the_entry`                    |   ✅   |                                                     |
+|  25 | `test_the_end_of_an_upload_waits_for_the_wire`                   |   ✅   |                                                     |
+|  26 | `test_a_refused_ack_ends_the_transfer`                           |   ✅   |                                                     |
 
 </details>
 
@@ -9494,33 +9777,37 @@
 
 ---
 
-## test_ntlm - native_smb - ✅ 14 passed
+## test_ntlm - native_smb - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                   | Status | Description                                                                                |
-| --: | :----------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_ntowfv2_worked_example`                   |   ✅   |                                                                                            |
-|   2 | `test_nt_hash_is_the_published_ntowfv1`                |   ✅   |                                                                                            |
-|   3 | `test_msnlmp_ntlmv2_response_and_session_base_key`     |   ✅   | NTProofStr, MS-NLMP 4.2.4.2.2                                                              |
-|   4 | `test_only_the_user_is_uppercased`                     |   ✅   | The call uses the domain as it is.                                                         |
-|   5 | `test_nt_hash_is_case_sensitive`                       |   ✅   | MD4 of the empty string is a fixed value.                                                  |
-|   6 | `test_response_length_is_forty_eight_plus_target_info` |   ✅   | One octet short of the needed room writes nothing.                                         |
-|   7 | `test_timestamp_is_carried_and_bound_in`               |   ✅   |                                                                                            |
-|   8 | `test_server_challenge_is_bound_into_the_proof`        |   ✅   |                                                                                            |
-|   9 | `test_mic_flag_is_inserted_before_the_eol`             |   ✅   | The two original pairs do not change.                                                      |
-|  10 | `test_mic_flag_is_ored_into_an_existing_pair`          |   ✅   | Setting it twice is the same list: OR-ing a bit already present changes nothing.           |
-|  11 | `test_mic_flag_changes_the_response_and_fails_closed`  |   ✅   |                                                                                            |
-|  12 | `test_mic_matches_the_rfc2202_hmac_md5_vectors`        |   ✅   | The same message split differently must give the same digest: the split is not part of it. |
-|  13 | `test_mic_binds_the_key_and_every_message`             |   ✅   |                                                                                            |
-|  14 | `test_ntowfv2_refuses_an_oversized_name_pair`          |   ✅   |                                                                                            |
+|   # | Test                                                   | Status | Description                                                                                         |
+| --: | :----------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_ntowfv2_worked_example`                   |   ✅   |                                                                                                     |
+|   2 | `test_nt_hash_is_the_published_ntowfv1`                |   ✅   |                                                                                                     |
+|   3 | `test_msnlmp_ntlmv2_response_and_session_base_key`     |   ✅   | NTProofStr, MS-NLMP 4.2.4.2.2                                                                       |
+|   4 | `test_only_the_user_is_uppercased`                     |   ✅   | The call uses the domain as it is.                                                                  |
+|   5 | `test_nt_hash_is_case_sensitive`                       |   ✅   | MD4 of the empty string is a fixed value.                                                           |
+|   6 | `test_response_length_is_forty_eight_plus_target_info` |   ✅   | One octet short of the needed room writes nothing.                                                  |
+|   7 | `test_timestamp_is_carried_and_bound_in`               |   ✅   |                                                                                                     |
+|   8 | `test_server_challenge_is_bound_into_the_proof`        |   ✅   |                                                                                                     |
+|   9 | `test_mic_flag_is_inserted_before_the_eol`             |   ✅   | The two original pairs do not change.                                                               |
+|  10 | `test_mic_flag_is_ored_into_an_existing_pair`          |   ✅   | Setting it twice is the same list: OR-ing a bit already present changes nothing.                    |
+|  11 | `test_mic_flag_changes_the_response_and_fails_closed`  |   ✅   |                                                                                                     |
+|  12 | `test_mic_matches_the_rfc2202_hmac_md5_vectors`        |   ✅   | The same message split differently must give the same digest: the split is not part of it.          |
+|  13 | `test_mic_binds_the_key_and_every_message`             |   ✅   |                                                                                                     |
+|  14 | `test_ntowfv2_refuses_an_oversized_name_pair`          |   ✅   |                                                                                                     |
+|  15 | `test_the_password_goes_to_utf16_as_characters`        |   ✅   |                                                                                                     |
+|  16 | `test_a_user_outside_ascii_has_capital_letters`        |   ✅   | MS-NLMP sec 2.2.2.1: AvLen counts the octets of the value, and the value of MsvAvFlags has 32 bits. |
+|  17 | `test_a_malformed_target_info_is_refused`              |   ✅   | A list with no MsvAvEOL gets the pair at its end                                                    |
+|  18 | `test_a_full_secure_pool_gives_no_response`            |   ✅   |                                                                                                     |
 
 </details>
 
 ---
 
-## test_ntlmssp - native_smb - ✅ 10 passed
+## test_ntlmssp - native_smb - ✅ 11 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9532,11 +9819,12 @@
 |   3 | `test_negotiate_flag_bits`                            |   ✅   | The example server's flags (0xe28a8233) carry Unicode, NTLM, ExtendedSessionSecurity and TargetInfo.                                                         |
 |   4 | `test_msnlmp_authenticate_message`                    |   ✅   | MS-NLMP 4.2.1 Common Values, UTF-16LE: "Domain", "User" and the workstation "COMPUTER".                                                                      |
 |   5 | `test_authenticate_with_mic_reserves_version_and_mic` |   ✅   | 88 fixed + 0 LM + 8 NT + 2 "D" + 2 "U" + 0 workstation = 100                                                                                                 |
-|   6 | `test_challenge_parse_fails_closed`                   |   ✅   | Shorter than the fixed fields through TargetInfoFields (48 octets), and short of what the TargetInfoFields triplet says the message carries (68 + 36 = 104). |
-|   7 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
-|   8 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
-|   9 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
-|  10 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
+|   6 | `test_the_names_go_out_as_characters`                 |   ✅   |                                                                                                                                                              |
+|   7 | `test_challenge_parse_fails_closed`                   |   ✅   | Shorter than the fixed fields through TargetInfoFields (48 octets), and short of what the TargetInfoFields triplet says the message carries (68 + 36 = 104). |
+|   8 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
+|   9 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
+|  10 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
+|  11 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
 
 </details>
 
@@ -9562,89 +9850,103 @@
 
 ---
 
-## test_smb_client - native_smb - ✅ 76 passed
+## test_smb_client - native_smb - ✅ 90 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                              | Status | Description |
-| --: | :------------------------------------------------ | :----: | :---------- |
-|   1 | `test_open_close_success`                         |   ✅   |             |
-|   2 | `test_auth_failure`                               |   ✅   |             |
-|   3 | `test_bad_share`                                  |   ✅   |             |
-|   4 | `test_create_not_found`                           |   ✅   |             |
-|   5 | `test_io_error`                                   |   ✅   |             |
-|   6 | `test_arg_validation`                             |   ✅   |             |
-|   7 | `test_read_file`                                  |   ✅   |             |
-|   8 | `test_read_past_eof`                              |   ✅   |             |
-|   9 | `test_write_file`                                 |   ✅   |             |
-|  10 | `test_write_then_read_roundtrip`                  |   ✅   |             |
-|  11 | `test_negotiate_malformed`                        |   ✅   |             |
-|  12 | `test_negotiate_dropped`                          |   ✅   |             |
-|  13 | `test_session1_bad_header`                        |   ✅   |             |
-|  14 | `test_session1_wrong_status`                      |   ✅   |             |
-|  15 | `test_session1_bad_body`                          |   ✅   |             |
-|  16 | `test_session1_no_secbuf`                         |   ✅   |             |
-|  17 | `test_session1_bad_spnego`                        |   ✅   |             |
-|  18 | `test_session1_bad_ntlmssp`                       |   ✅   |             |
-|  19 | `test_session2_dropped`                           |   ✅   |             |
-|  20 | `test_session2_bad_header`                        |   ✅   |             |
-|  21 | `test_tree_dropped`                               |   ✅   |             |
-|  22 | `test_tree_bad_body`                              |   ✅   |             |
-|  23 | `test_create_dropped`                             |   ✅   |             |
-|  24 | `test_create_bad_body`                            |   ✅   |             |
-|  25 | `test_long_share_overflow`                        |   ✅   |             |
-|  26 | `test_long_path_overflow`                         |   ✅   |             |
-|  27 | `test_long_user_overflow`                         |   ✅   |             |
-|  28 | `test_challenge_ti_ntlmv2_overflow`               |   ✅   |             |
-|  29 | `test_challenge_ti_authenticate_overflow`         |   ✅   |             |
-|  30 | `test_challenge_ti_spnego_overflow`               |   ✅   |             |
-|  31 | `test_av_eol_only`                                |   ✅   |             |
-|  32 | `test_av_skip_then_find`                          |   ✅   |             |
-|  33 | `test_av_truncated_timestamp`                     |   ✅   |             |
-|  34 | `test_read_arg`                                   |   ✅   |             |
-|  35 | `test_read_send_io`                               |   ✅   |             |
-|  36 | `test_read_recv_io`                               |   ✅   |             |
-|  37 | `test_read_bad_header`                            |   ✅   |             |
-|  38 | `test_read_status_error`                          |   ✅   |             |
-|  39 | `test_read_bad_body`                              |   ✅   |             |
-|  40 | `test_read_data_too_long`                         |   ✅   |             |
-|  41 | `test_read_zero_data`                             |   ✅   |             |
-|  42 | `test_write_arg`                                  |   ✅   |             |
-|  43 | `test_write_send_io`                              |   ✅   |             |
-|  44 | `test_write_recv_io`                              |   ✅   |             |
-|  45 | `test_write_recv_overflow`                        |   ✅   |             |
-|  46 | `test_write_bad_header`                           |   ✅   |             |
-|  47 | `test_write_status_error`                         |   ✅   |             |
-|  48 | `test_write_bad_body`                             |   ✅   |             |
-|  49 | `test_write_zero_count`                           |   ✅   |             |
-|  50 | `test_write_count_too_big`                        |   ✅   |             |
-|  51 | `test_close_arg`                                  |   ✅   |             |
-|  52 | `test_close_send_io`                              |   ✅   |             |
-|  53 | `test_close_recv_overflow`                        |   ✅   |             |
-|  54 | `test_close_recv_zero_len`                        |   ✅   |             |
-|  55 | `test_close_recv_trunc_body`                      |   ✅   |             |
-|  56 | `test_close_bad_header`                           |   ✅   |             |
-|  57 | `test_close_status_error`                         |   ✅   |             |
-|  58 | `test_close_bad_body`                             |   ✅   |             |
-|  59 | `test_open_arg_remaining_nulls`                   |   ✅   |             |
-|  60 | `test_open_null_domain`                           |   ✅   |             |
-|  61 | `test_tree_bad_header`                            |   ✅   |             |
-|  62 | `test_create_bad_header`                          |   ✅   |             |
-|  63 | `test_read_write_null_seam`                       |   ✅   |             |
-|  64 | `test_read_recv_overflow`                         |   ✅   |             |
-|  65 | `test_read_eof_status`                            |   ✅   |             |
-|  66 | `test_write_no_extend`                            |   ✅   |             |
-|  67 | `test_close_bad_transport_prefix`                 |   ✅   |             |
-|  68 | `test_signed_session_roundtrip`                   |   ✅   |             |
-|  69 | `test_signed_response_tampered`                   |   ✅   |             |
-|  70 | `test_unsigned_session_when_not_required`         |   ✅   |             |
-|  71 | `test_open_signed_311_roundtrip`                  |   ✅   |             |
-|  72 | `test_signed_311_response_tampered`               |   ✅   |             |
-|  73 | `test_open_encrypted_311_roundtrip`               |   ✅   |             |
-|  74 | `test_encrypted_response_tampered`                |   ✅   |             |
-|  75 | `test_open_encrypted_all_ciphers`                 |   ✅   |             |
-|  76 | `test_open_encrypted_share_requires_client_force` |   ✅   |             |
+|   # | Test                                                      | Status | Description                                                           |
+| --: | :-------------------------------------------------------- | :----: | :-------------------------------------------------------------------- |
+|   1 | `test_open_close_success`                                 |   ✅   |                                                                       |
+|   2 | `test_auth_failure`                                       |   ✅   |                                                                       |
+|   3 | `test_bad_share`                                          |   ✅   |                                                                       |
+|   4 | `test_create_not_found`                                   |   ✅   |                                                                       |
+|   5 | `test_io_error`                                           |   ✅   |                                                                       |
+|   6 | `test_arg_validation`                                     |   ✅   |                                                                       |
+|   7 | `test_a_text_that_is_not_utf8_is_refused`                 |   ✅   |                                                                       |
+|   8 | `test_read_file`                                          |   ✅   |                                                                       |
+|   9 | `test_read_past_eof`                                      |   ✅   |                                                                       |
+|  10 | `test_write_file`                                         |   ✅   |                                                                       |
+|  11 | `test_write_then_read_roundtrip`                          |   ✅   |                                                                       |
+|  12 | `test_negotiate_malformed`                                |   ✅   |                                                                       |
+|  13 | `test_negotiate_dropped`                                  |   ✅   |                                                                       |
+|  14 | `test_session1_bad_header`                                |   ✅   |                                                                       |
+|  15 | `test_session1_wrong_status`                              |   ✅   |                                                                       |
+|  16 | `test_session1_bad_body`                                  |   ✅   |                                                                       |
+|  17 | `test_session1_no_secbuf`                                 |   ✅   |                                                                       |
+|  18 | `test_session1_bad_spnego`                                |   ✅   |                                                                       |
+|  19 | `test_session1_bad_ntlmssp`                               |   ✅   |                                                                       |
+|  20 | `test_session2_dropped`                                   |   ✅   |                                                                       |
+|  21 | `test_session2_bad_header`                                |   ✅   |                                                                       |
+|  22 | `test_tree_dropped`                                       |   ✅   |                                                                       |
+|  23 | `test_tree_bad_body`                                      |   ✅   |                                                                       |
+|  24 | `test_create_dropped`                                     |   ✅   |                                                                       |
+|  25 | `test_create_bad_body`                                    |   ✅   |                                                                       |
+|  26 | `test_long_share_overflow`                                |   ✅   |                                                                       |
+|  27 | `test_long_path_overflow`                                 |   ✅   |                                                                       |
+|  28 | `test_long_user_overflow`                                 |   ✅   |                                                                       |
+|  29 | `test_challenge_ti_ntlmv2_overflow`                       |   ✅   |                                                                       |
+|  30 | `test_challenge_ti_authenticate_overflow`                 |   ✅   |                                                                       |
+|  31 | `test_challenge_ti_spnego_overflow`                       |   ✅   |                                                                       |
+|  32 | `test_av_eol_only`                                        |   ✅   |                                                                       |
+|  33 | `test_av_skip_then_find`                                  |   ✅   |                                                                       |
+|  34 | `test_av_truncated_timestamp`                             |   ✅   |                                                                       |
+|  35 | `test_read_arg`                                           |   ✅   |                                                                       |
+|  36 | `test_read_send_io`                                       |   ✅   |                                                                       |
+|  37 | `test_read_recv_io`                                       |   ✅   |                                                                       |
+|  38 | `test_read_bad_header`                                    |   ✅   |                                                                       |
+|  39 | `test_read_status_error`                                  |   ✅   |                                                                       |
+|  40 | `test_read_bad_body`                                      |   ✅   |                                                                       |
+|  41 | `test_read_data_too_long`                                 |   ✅   |                                                                       |
+|  42 | `test_read_zero_data`                                     |   ✅   |                                                                       |
+|  43 | `test_write_arg`                                          |   ✅   |                                                                       |
+|  44 | `test_write_send_io`                                      |   ✅   |                                                                       |
+|  45 | `test_write_recv_io`                                      |   ✅   |                                                                       |
+|  46 | `test_write_recv_overflow`                                |   ✅   |                                                                       |
+|  47 | `test_write_bad_header`                                   |   ✅   |                                                                       |
+|  48 | `test_write_status_error`                                 |   ✅   |                                                                       |
+|  49 | `test_write_bad_body`                                     |   ✅   |                                                                       |
+|  50 | `test_write_zero_count`                                   |   ✅   |                                                                       |
+|  51 | `test_write_count_too_big`                                |   ✅   |                                                                       |
+|  52 | `test_close_arg`                                          |   ✅   |                                                                       |
+|  53 | `test_close_send_io`                                      |   ✅   |                                                                       |
+|  54 | `test_close_recv_overflow`                                |   ✅   |                                                                       |
+|  55 | `test_close_recv_zero_len`                                |   ✅   |                                                                       |
+|  56 | `test_close_recv_trunc_body`                              |   ✅   |                                                                       |
+|  57 | `test_close_bad_header`                                   |   ✅   |                                                                       |
+|  58 | `test_close_status_error`                                 |   ✅   |                                                                       |
+|  59 | `test_close_bad_body`                                     |   ✅   |                                                                       |
+|  60 | `test_open_arg_remaining_nulls`                           |   ✅   |                                                                       |
+|  61 | `test_open_null_domain`                                   |   ✅   |                                                                       |
+|  62 | `test_tree_bad_header`                                    |   ✅   |                                                                       |
+|  63 | `test_create_bad_header`                                  |   ✅   |                                                                       |
+|  64 | `test_read_write_null_seam`                               |   ✅   |                                                                       |
+|  65 | `test_read_recv_overflow`                                 |   ✅   |                                                                       |
+|  66 | `test_read_eof_status`                                    |   ✅   |                                                                       |
+|  67 | `test_write_no_extend`                                    |   ✅   |                                                                       |
+|  68 | `test_close_bad_transport_prefix`                         |   ✅   |                                                                       |
+|  69 | `test_signed_session_roundtrip`                           |   ✅   |                                                                       |
+|  70 | `test_signed_response_tampered`                           |   ✅   |                                                                       |
+|  71 | `test_unsigned_session_when_not_required`                 |   ✅   |                                                                       |
+|  72 | `test_open_signed_311_roundtrip`                          |   ✅   |                                                                       |
+|  73 | `test_signed_311_response_tampered`                       |   ✅   |                                                                       |
+|  74 | `test_open_encrypted_311_roundtrip`                       |   ✅   |                                                                       |
+|  75 | `test_encrypted_response_tampered`                        |   ✅   |                                                                       |
+|  76 | `test_open_encrypted_all_ciphers`                         |   ✅   |                                                                       |
+|  77 | `test_open_encrypted_share_requires_client_force`         |   ✅   |                                                                       |
+|  78 | `test_a_311_session_has_signatures_without_a_requirement` |   ✅   |                                                                       |
+|  79 | `test_a_311_open_ends_at_a_changed_handshake`             |   ✅   |                                                                       |
+|  80 | `test_a_guest_session_is_in_the_clear`                    |   ✅   |                                                                       |
+|  81 | `test_a_server_with_no_cipher_gets_no_data`               |   ✅   |                                                                       |
+|  82 | `test_the_share_flag_turns_encryption_on`                 |   ✅   |                                                                       |
+|  83 | `test_an_smb_30_session_signs_with_cmac`                  |   ✅   |                                                                       |
+|  84 | `test_a_pending_answer_comes_before_the_final_one`        |   ✅   |                                                                       |
+|  85 | `test_a_large_file_in_an_encrypted_session`               |   ✅   |                                                                       |
+|  86 | `test_the_faults_of_an_encrypted_session`                 |   ✅   |                                                                       |
+|  87 | `test_a_pinned_cipher_is_the_first_of_the_offer`          |   ✅   |                                                                       |
+|  88 | `test_a_full_secure_pool_ends_the_open`                   |   ✅   | The digests of NTLM fit in the room that stays, and the KDF does not. |
+|  89 | `test_each_size_of_the_secure_pool`                       |   ✅   |                                                                       |
+|  90 | `test_each_size_of_the_target_information`                |   ✅   |                                                                       |
 
 </details>
 
@@ -9669,33 +9971,37 @@
 
 ---
 
-## test_ntlm - native_ntlm_v2 - ✅ 14 passed
+## test_ntlm - native_ntlm_v2 - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                   | Status | Description                                                                                |
-| --: | :----------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------- |
-|   1 | `test_msnlmp_ntowfv2_worked_example`                   |   ✅   |                                                                                            |
-|   2 | `test_nt_hash_is_the_published_ntowfv1`                |   ✅   |                                                                                            |
-|   3 | `test_msnlmp_ntlmv2_response_and_session_base_key`     |   ✅   | NTProofStr, MS-NLMP 4.2.4.2.2                                                              |
-|   4 | `test_only_the_user_is_uppercased`                     |   ✅   | The call uses the domain as it is.                                                         |
-|   5 | `test_nt_hash_is_case_sensitive`                       |   ✅   | MD4 of the empty string is a fixed value.                                                  |
-|   6 | `test_response_length_is_forty_eight_plus_target_info` |   ✅   | One octet short of the needed room writes nothing.                                         |
-|   7 | `test_timestamp_is_carried_and_bound_in`               |   ✅   |                                                                                            |
-|   8 | `test_server_challenge_is_bound_into_the_proof`        |   ✅   |                                                                                            |
-|   9 | `test_mic_flag_is_inserted_before_the_eol`             |   ✅   | The two original pairs do not change.                                                      |
-|  10 | `test_mic_flag_is_ored_into_an_existing_pair`          |   ✅   | Setting it twice is the same list: OR-ing a bit already present changes nothing.           |
-|  11 | `test_mic_flag_changes_the_response_and_fails_closed`  |   ✅   |                                                                                            |
-|  12 | `test_mic_matches_the_rfc2202_hmac_md5_vectors`        |   ✅   | The same message split differently must give the same digest: the split is not part of it. |
-|  13 | `test_mic_binds_the_key_and_every_message`             |   ✅   |                                                                                            |
-|  14 | `test_ntowfv2_refuses_an_oversized_name_pair`          |   ✅   |                                                                                            |
+|   # | Test                                                   | Status | Description                                                                                         |
+| --: | :----------------------------------------------------- | :----: | :-------------------------------------------------------------------------------------------------- |
+|   1 | `test_msnlmp_ntowfv2_worked_example`                   |   ✅   |                                                                                                     |
+|   2 | `test_nt_hash_is_the_published_ntowfv1`                |   ✅   |                                                                                                     |
+|   3 | `test_msnlmp_ntlmv2_response_and_session_base_key`     |   ✅   | NTProofStr, MS-NLMP 4.2.4.2.2                                                                       |
+|   4 | `test_only_the_user_is_uppercased`                     |   ✅   | The call uses the domain as it is.                                                                  |
+|   5 | `test_nt_hash_is_case_sensitive`                       |   ✅   | MD4 of the empty string is a fixed value.                                                           |
+|   6 | `test_response_length_is_forty_eight_plus_target_info` |   ✅   | One octet short of the needed room writes nothing.                                                  |
+|   7 | `test_timestamp_is_carried_and_bound_in`               |   ✅   |                                                                                                     |
+|   8 | `test_server_challenge_is_bound_into_the_proof`        |   ✅   |                                                                                                     |
+|   9 | `test_mic_flag_is_inserted_before_the_eol`             |   ✅   | The two original pairs do not change.                                                               |
+|  10 | `test_mic_flag_is_ored_into_an_existing_pair`          |   ✅   | Setting it twice is the same list: OR-ing a bit already present changes nothing.                    |
+|  11 | `test_mic_flag_changes_the_response_and_fails_closed`  |   ✅   |                                                                                                     |
+|  12 | `test_mic_matches_the_rfc2202_hmac_md5_vectors`        |   ✅   | The same message split differently must give the same digest: the split is not part of it.          |
+|  13 | `test_mic_binds_the_key_and_every_message`             |   ✅   |                                                                                                     |
+|  14 | `test_ntowfv2_refuses_an_oversized_name_pair`          |   ✅   |                                                                                                     |
+|  15 | `test_the_password_goes_to_utf16_as_characters`        |   ✅   |                                                                                                     |
+|  16 | `test_a_user_outside_ascii_has_capital_letters`        |   ✅   | MS-NLMP sec 2.2.2.1: AvLen counts the octets of the value, and the value of MsvAvFlags has 32 bits. |
+|  17 | `test_a_malformed_target_info_is_refused`              |   ✅   | A list with no MsvAvEOL gets the pair at its end                                                    |
+|  18 | `test_a_full_secure_pool_gives_no_response`            |   ✅   |                                                                                                     |
 
 </details>
 
 ---
 
-## test_ntlmssp - native_ntlmssp - ✅ 10 passed
+## test_ntlmssp - native_ntlmssp - ✅ 11 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9707,11 +10013,12 @@
 |   3 | `test_negotiate_flag_bits`                            |   ✅   | The example server's flags (0xe28a8233) carry Unicode, NTLM, ExtendedSessionSecurity and TargetInfo.                                                         |
 |   4 | `test_msnlmp_authenticate_message`                    |   ✅   | MS-NLMP 4.2.1 Common Values, UTF-16LE: "Domain", "User" and the workstation "COMPUTER".                                                                      |
 |   5 | `test_authenticate_with_mic_reserves_version_and_mic` |   ✅   | 88 fixed + 0 LM + 8 NT + 2 "D" + 2 "U" + 0 workstation = 100                                                                                                 |
-|   6 | `test_challenge_parse_fails_closed`                   |   ✅   | Shorter than the fixed fields through TargetInfoFields (48 octets), and short of what the TargetInfoFields triplet says the message carries (68 + 36 = 104). |
-|   7 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
-|   8 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
-|   9 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
-|  10 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
+|   6 | `test_the_names_go_out_as_characters`                 |   ✅   |                                                                                                                                                              |
+|   7 | `test_challenge_parse_fails_closed`                   |   ✅   | Shorter than the fixed fields through TargetInfoFields (48 octets), and short of what the TargetInfoFields triplet says the message carries (68 + 36 = 104). |
+|   8 | `test_challenge_without_target_info`                  |   ✅   |                                                                                                                                                              |
+|   9 | `test_authenticate_fails_closed`                      |   ✅   | 64 + 8 + 2 + 2 = 76 with no MIC.                                                                                                                             |
+|  10 | `test_absent_identity_fields`                         |   ✅   |                                                                                                                                                              |
+|  11 | `test_an_offset_near_two_to_the_32_is_refused`        |   ✅   |                                                                                                                                                              |
 
 </details>
 
@@ -11541,7 +11848,7 @@
 
 ---
 
-## test_ssh_ecdsa - native_ssh_ecdsa - ✅ 14 passed
+## test_ssh_ecdsa - native_ssh_ecdsa - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11562,6 +11869,8 @@
 |  12 | `test_ecdh_refuses_an_invalid_peer_point`               |   ✅   |             |
 |  13 | `test_sign_verify_round_trip_over_many_keys`            |   ✅   |             |
 |  14 | `test_ecdh_agrees_for_derived_keys`                     |   ✅   |             |
+|  15 | `test_absent_buffers_are_refused`                       |   ✅   |             |
+|  16 | `test_verify_refuses_an_identity_point`                 |   ✅   |             |
 
 </details>
 
@@ -11591,7 +11900,7 @@
 
 ---
 
-## test_ssh_ecdsa - native_ssh_ecdsa_hw - ✅ 14 passed
+## test_ssh_ecdsa - native_ssh_ecdsa_hw - ✅ 16 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11612,6 +11921,8 @@
 |  12 | `test_ecdh_refuses_an_invalid_peer_point`               |   ✅   |             |
 |  13 | `test_sign_verify_round_trip_over_many_keys`            |   ✅   |             |
 |  14 | `test_ecdh_agrees_for_derived_keys`                     |   ✅   |             |
+|  15 | `test_absent_buffers_are_refused`                       |   ✅   |             |
+|  16 | `test_verify_refuses_an_identity_point`                 |   ✅   |             |
 
 </details>
 
@@ -12520,34 +12831,42 @@
 
 ---
 
-## test_stomp - native_stomp - ✅ 21 passed
+## test_stomp - native_stomp - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                        | Status | Description                                                                            |
-| --: | :------------------------------------------ | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_published_error_frame`                |   ✅   | sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9). |
-|   2 | `test_published_send_frame`                 |   ✅   |                                                                                        |
-|   3 | `test_repeated_header_first_entry_wins`     |   ✅   |                                                                                        |
-|   4 | `test_published_connect_frame`              |   ✅   |                                                                                        |
-|   5 | `test_build_emits_the_published_send_frame` |   ✅   |                                                                                        |
-|   6 | `test_build_minimal_frame`                  |   ✅   |                                                                                        |
-|   7 | `test_build_escapes_a_header`               |   ✅   |                                                                                        |
-|   8 | `test_unescape_the_four_transformations`    |   ✅   |                                                                                        |
-|   9 | `test_unescape_rejects_an_undefined_escape` |   ✅   |                                                                                        |
-|  10 | `test_eol_accepts_an_optional_cr`           |   ✅   |                                                                                        |
-|  11 | `test_leading_eols_are_consumed`            |   ✅   |                                                                                        |
-|  12 | `test_content_length_reads_null_octets`     |   ✅   |                                                                                        |
-|  13 | `test_content_length_must_land_on_the_null` |   ✅   |                                                                                        |
-|  14 | `test_incomplete_frame_is_refused`          |   ✅   |                                                                                        |
-|  15 | `test_header_without_a_colon_is_refused`    |   ✅   |                                                                                        |
-|  16 | `test_only_eols_is_not_a_frame`             |   ✅   |                                                                                        |
-|  17 | `test_header_lookup_misses`                 |   ✅   |                                                                                        |
-|  18 | `test_build_refuses_a_short_buffer`         |   ✅   |                                                                                        |
-|  19 | `test_build_refuses_missing_arguments`      |   ✅   |                                                                                        |
-|  20 | `test_parse_slices_the_source`              |   ✅   |                                                                                        |
-|  21 | `test_build_parse_round_trip`               |   ✅   |                                                                                        |
+|   # | Test                                                         | Status | Description                                                                            |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
+|   1 | `test_published_error_frame`                                 |   ✅   | sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9). |
+|   2 | `test_published_send_frame`                                  |   ✅   |                                                                                        |
+|   3 | `test_repeated_header_first_entry_wins`                      |   ✅   |                                                                                        |
+|   4 | `test_published_connect_frame`                               |   ✅   |                                                                                        |
+|   5 | `test_build_emits_the_published_send_frame`                  |   ✅   |                                                                                        |
+|   6 | `test_build_minimal_frame`                                   |   ✅   |                                                                                        |
+|   7 | `test_build_escapes_a_header`                                |   ✅   |                                                                                        |
+|   8 | `test_a_connect_frame_has_no_escapes`                        |   ✅   |                                                                                        |
+|   9 | `test_build_refuses_a_command_that_is_no_line`               |   ✅   |                                                                                        |
+|  10 | `test_build_escapes_a_cr_and_a_backslash`                    |   ✅   |                                                                                        |
+|  11 | `test_build_at_each_length_of_the_buffer`                    |   ✅   |                                                                                        |
+|  12 | `test_a_content_length_past_the_kept_headers_sizes_the_body` |   ✅   |                                                                                        |
+|  13 | `test_a_content_length_that_is_no_count`                     |   ✅   |                                                                                        |
+|  14 | `test_unescape_stops_at_the_end_of_the_buffer`               |   ✅   |                                                                                        |
+|  15 | `test_a_missing_operand_is_a_refusal`                        |   ✅   |                                                                                        |
+|  16 | `test_unescape_the_four_transformations`                     |   ✅   |                                                                                        |
+|  17 | `test_unescape_rejects_an_undefined_escape`                  |   ✅   |                                                                                        |
+|  18 | `test_eol_accepts_an_optional_cr`                            |   ✅   |                                                                                        |
+|  19 | `test_leading_eols_are_consumed`                             |   ✅   |                                                                                        |
+|  20 | `test_content_length_reads_null_octets`                      |   ✅   |                                                                                        |
+|  21 | `test_content_length_must_land_on_the_null`                  |   ✅   |                                                                                        |
+|  22 | `test_incomplete_frame_is_refused`                           |   ✅   |                                                                                        |
+|  23 | `test_header_without_a_colon_is_refused`                     |   ✅   |                                                                                        |
+|  24 | `test_only_eols_is_not_a_frame`                              |   ✅   |                                                                                        |
+|  25 | `test_header_lookup_misses`                                  |   ✅   |                                                                                        |
+|  26 | `test_build_refuses_a_short_buffer`                          |   ✅   |                                                                                        |
+|  27 | `test_build_refuses_missing_arguments`                       |   ✅   |                                                                                        |
+|  28 | `test_parse_slices_the_source`                               |   ✅   |                                                                                        |
+|  29 | `test_build_parse_round_trip`                                |   ✅   |                                                                                        |
 
 </details>
 
@@ -12744,7 +13063,7 @@
 
 |   # | Test                                                          | Status | Description |
 | --: | :------------------------------------------------------------ | :----: | :---------- |
-|   1 | `test_the_send_room_leaves_64_octets_for_the_record`          |   ✅   |             |
+|   1 | `test_the_security_layer_gives_the_send_room`                 |   ✅   |             |
 |   2 | `test_a_send_goes_to_the_security_layer`                      |   ✅   |             |
 |   3 | `test_a_close_ends_the_session_and_an_abort_frees_it`         |   ✅   |             |
 |   4 | `test_the_end_of_the_dwell_ends_the_session`                  |   ✅   |             |
@@ -13193,7 +13512,7 @@
 
 ---
 
-## test_tls_conn - native_tls_conn - ✅ 42 passed
+## test_tls_conn - native_tls_conn - ✅ 46 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13242,12 +13561,16 @@
 |  40 | `test_rfc7250_a_server_presents_only_a_type_that_the_client_takes`          |   ✅   |                                                                                                                    |
 |  41 | `test_rfc7250_a_client_with_an_anchor_offers_no_raw_public_key`             |   ✅   |                                                                                                                    |
 |  42 | `test_the_client_knows_the_protocol_that_the_server_selected`               |   ✅   | The next connection in the same place starts with no protocol                                                      |
+|  43 | `test_rfc8446_d2_a_client_with_no_tls_13_gets_protocol_version`             |   ✅   | The first extension is supported_versions, and the one version of its list becomes TLS 1.2                         |
+|  44 | `test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer`                 |   ✅   |                                                                                                                    |
+|  45 | `test_a_name_that_the_hello_cannot_hold_is_an_internal_error`               |   ✅   |                                                                                                                    |
+|  46 | `test_a_key_past_its_room_is_an_internal_error`                             |   ✅   | RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo                    |
 
 </details>
 
 ---
 
-## test_tls_fragments - native_tls_fragments - ✅ 9 passed
+## test_tls_fragments - native_tls_fragments - ✅ 14 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13258,11 +13581,16 @@
 |   2 | `test_rfc8446_s5_1_a_flight_in_small_records_completes`                     |   ✅   |                                                                                |
 |   3 | `test_rfc8446_s5_1_a_client_hello_in_small_records_draws_the_flight`        |   ✅   |                                                                                |
 |   4 | `test_rfc8446_s5_1_octets_behind_a_key_change_are_refused`                  |   ✅   |                                                                                |
-|   5 | `test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused`    |   ✅   |                                                                                |
+|   5 | `test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused`    |   ✅   | The client waits for the rest of the ServerHello                               |
 |   6 | `test_rfc8446_s5_only_the_one_change_cipher_spec_is_dropped`                |   ✅   |                                                                                |
 |   7 | `test_rfc8446_s2_an_unprotected_message_behind_the_server_hello_is_refused` |   ✅   | The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets |
 |   8 | `test_rfc8446_s5_1_an_empty_handshake_record_is_refused`                    |   ✅   |                                                                                |
 |   9 | `test_a_message_past_the_room_of_this_end_is_refused_at_its_header`         |   ✅   |                                                                                |
+|  10 | `test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry`           |   ✅   | The key_share gets a type that no document assigns.                            |
+|  11 | `test_rfc8446_s6_an_alert_in_the_handshake`                                 |   ✅   |                                                                                |
+|  12 | `test_the_credential_that_the_configuration_names`                          |   ✅   |                                                                                |
+|  13 | `test_a_record_opens_with_no_place_for_its_length`                          |   ✅   |                                                                                |
+|  14 | `test_z_a_full_pool_starts_no_connection`                                   |   ✅   |                                                                                |
 
 </details>
 
@@ -13285,33 +13613,36 @@
 
 ---
 
-## test_tls_resumption - native_tls_resumption - ✅ 20 passed
+## test_tls_resumption - native_tls_resumption - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                            | Status | Description                                                                                                    |
-| --: | :-------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_a_full_handshake_issues_a_ticket`                         |   ✅   |                                                                                                                |
-|   2 | `test_a_ticket_resumes_the_session`                             |   ✅   | The resumed connection gets a ticket of its own.                                                               |
-|   3 | `test_a_binder_that_does_not_verify_is_decrypt_error`           |   ✅   |                                                                                                                |
-|   4 | `test_a_ticket_under_an_unknown_key_gives_a_full_handshake`     |   ✅   |                                                                                                                |
-|   5 | `test_a_ticket_past_its_lifetime_gives_a_full_handshake`        |   ✅   |                                                                                                                |
-|   6 | `test_the_previous_key_opens_its_tickets`                       |   ✅   |                                                                                                                |
-|   7 | `test_rfc8448_resumption_key_schedule`                          |   ✅   | The early step with no PSK binds the schedule, and the derivations then run under it.                          |
-|   8 | `test_rfc8448_resumed_client_hello_binder`                      |   ✅   | The one identity is 0xb2 = 178 bytes, and its obfuscated_ticket_age is fa d6 aa cb.                            |
-|   9 | `test_rfc8448_resumed_server_hello_and_secrets`                 |   ✅   | ServerHello offsets: random at 6, the X25519 key_exchange at 58 (after pre_shared_key and the key_share head). |
-|  10 | `test_a_client_that_keeps_no_ticket_reads_it_and_goes_on`       |   ✅   |                                                                                                                |
-|  11 | `test_a_client_offers_only_a_ticket_that_it_can_use`            |   ✅   |                                                                                                                |
-|  12 | `test_a_ticket_of_another_form_gives_a_full_handshake`          |   ✅   |                                                                                                                |
-|  13 | `test_a_client_with_no_dhe_mode_gets_a_full_handshake`          |   ✅   |                                                                                                                |
-|  14 | `test_rfc8446_s4_2_11_a_malformed_offer_is_a_decode_error`      |   ✅   |                                                                                                                |
-|  15 | `test_rfc8446_s4_2_11_an_offer_that_is_not_last_is_refused`     |   ✅   |                                                                                                                |
-|  16 | `test_rfc8446_s4_2_11_a_selection_outside_the_offer_is_refused` |   ✅   |                                                                                                                |
-|  17 | `test_rfc8446_s2_2_a_resumed_flight_has_no_certificate`         |   ✅   | The records are the ServerHello, the EncryptedExtensions, the Certificate and the CertificateVerify            |
-|  18 | `test_a_server_with_no_fresh_octets_sends_no_ticket`            |   ✅   |                                                                                                                |
-|  19 | `test_rfc8446_s4_6_1_the_client_keeps_only_a_good_ticket`       |   ✅   |                                                                                                                |
-|  20 | `test_a_store_after_the_handshake_gets_no_ticket`               |   ✅   |                                                                                                                |
+|   # | Test                                                                 | Status | Description                                                                                                    |
+| --: | :------------------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_a_full_handshake_issues_a_ticket`                              |   ✅   |                                                                                                                |
+|   2 | `test_a_ticket_resumes_the_session`                                  |   ✅   | The resumed connection gets a ticket of its own.                                                               |
+|   3 | `test_a_binder_that_does_not_verify_is_decrypt_error`                |   ✅   |                                                                                                                |
+|   4 | `test_a_ticket_under_an_unknown_key_gives_a_full_handshake`          |   ✅   |                                                                                                                |
+|   5 | `test_a_ticket_past_its_lifetime_gives_a_full_handshake`             |   ✅   |                                                                                                                |
+|   6 | `test_the_previous_key_opens_its_tickets`                            |   ✅   |                                                                                                                |
+|   7 | `test_rfc8448_resumption_key_schedule`                               |   ✅   | The early step with no PSK binds the schedule, and the derivations then run under it.                          |
+|   8 | `test_rfc8448_resumed_client_hello_binder`                           |   ✅   | The one identity is 0xb2 = 178 bytes, and its obfuscated_ticket_age is fa d6 aa cb.                            |
+|   9 | `test_rfc8448_resumed_server_hello_and_secrets`                      |   ✅   | ServerHello offsets: random at 6, the X25519 key_exchange at 58 (after pre_shared_key and the key_share head). |
+|  10 | `test_a_client_that_keeps_no_ticket_reads_it_and_goes_on`            |   ✅   |                                                                                                                |
+|  11 | `test_a_client_offers_only_a_ticket_that_it_can_use`                 |   ✅   |                                                                                                                |
+|  12 | `test_a_ticket_of_another_form_gives_a_full_handshake`               |   ✅   |                                                                                                                |
+|  13 | `test_a_client_with_no_dhe_mode_gets_a_full_handshake`               |   ✅   |                                                                                                                |
+|  14 | `test_rfc8446_s4_2_11_a_malformed_offer_is_a_decode_error`           |   ✅   |                                                                                                                |
+|  15 | `test_rfc8446_s4_2_11_an_offer_that_is_not_last_is_refused`          |   ✅   |                                                                                                                |
+|  16 | `test_rfc8446_s4_2_11_a_selection_outside_the_offer_is_refused`      |   ✅   |                                                                                                                |
+|  17 | `test_rfc8446_s2_2_a_resumed_flight_has_no_certificate`              |   ✅   | The records are the ServerHello, the EncryptedExtensions, the Certificate and the CertificateVerify            |
+|  18 | `test_a_server_with_no_fresh_octets_sends_no_ticket`                 |   ✅   |                                                                                                                |
+|  19 | `test_rfc8446_s4_6_1_the_client_keeps_only_a_good_ticket`            |   ✅   |                                                                                                                |
+|  20 | `test_a_store_after_the_handshake_gets_no_ticket`                    |   ✅   |                                                                                                                |
+|  21 | `test_the_server_checks_each_field_of_a_ticket`                      |   ✅   |                                                                                                                |
+|  22 | `test_rfc8446_s4_2_11_2_a_binder_of_another_length_is_decrypt_error` |   ✅   |                                                                                                                |
+|  23 | `test_a_server_with_no_ticket_key`                                   |   ✅   |                                                                                                                |
 
 </details>
 
@@ -13336,7 +13667,7 @@
 
 ---
 
-## test_tls13_msg_extensions - native_tls13_msg_extensions - ✅ 13 passed
+## test_tls13_msg_extensions - native_tls13_msg_extensions - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13356,6 +13687,11 @@
 |  11 | `test_a_signature_or_finished_of_another_length_is_refused`           |   ✅   |                                                    |
 |  12 | `test_encrypted_extensions_have_the_raw_key_type`                     |   ✅   |                                                    |
 |  13 | `test_a_hash_that_is_too_long_signs_nothing`                          |   ✅   |                                                    |
+|  14 | `test_encrypted_extensions_that_end_early_are_refused`                |   ✅   | A body with no length of the list                  |
+|  15 | `test_a_ticket_offer_whose_identity_ends_early_is_refused`            |   ✅   |                                                    |
+|  16 | `test_a_share_of_another_group_gives_no_key`                          |   ✅   |                                                    |
+|  17 | `test_a_new_session_ticket_that_ends_early_is_refused`                |   ✅   |                                                    |
+|  18 | `test_a_client_hello_past_its_buffer_is_not_built`                    |   ✅   | The extension of the cookie has 6 octets around it |
 
 </details>
 
@@ -13416,7 +13752,7 @@
 
 ---
 
-## test_tls_seam - native_tls_seam - ✅ 26 passed
+## test_tls_seam - native_tls_seam - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13449,6 +13785,9 @@
 |  24 | `test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert`         |   ✅   |                                                                                                                                         |
 |  25 | `test_rfc8446_s5_2_a_bad_application_record_ends_with_its_alert`       |   ✅   |                                                                                                                                         |
 |  26 | `test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open`          |   ✅   |                                                                                                                                         |
+|  27 | `test_rfc8446_s5_1_a_large_send_goes_out_in_more_records`              |   ✅   |                                                                                                                                         |
+|  28 | `test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number`         |   ✅   |                                                                                                                                         |
+|  29 | `test_a_record_that_the_transport_refuses_ends_the_connection`         |   ✅   |                                                                                                                                         |
 
 </details>
 
@@ -14117,22 +14456,25 @@
 
 ---
 
-## test_utf8 - native_utf8 - ✅ 9 passed
+## test_utf8 - native_utf8 - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                             | Status | Description |
-| --: | :----------------------------------------------- | :----: | :---------- |
-|   1 | `test_shortest_form_boundaries_are_accepted`     |   ✅   |             |
-|   2 | `test_upper_boundaries_are_accepted`             |   ✅   |             |
-|   3 | `test_overlong_forms_are_refused`                |   ✅   |             |
-|   4 | `test_surrogates_are_refused`                    |   ✅   |             |
-|   5 | `test_above_max_code_point_is_refused`           |   ✅   |             |
-|   6 | `test_stray_and_truncated_sequences_are_refused` |   ✅   |             |
-|   7 | `test_mixed_text_is_accepted`                    |   ✅   |             |
-|   8 | `test_length_bounds_the_walk`                    |   ✅   |             |
-|   9 | `test_empty_run_is_valid`                        |   ✅   |             |
+|   # | Test                                             | Status | Description                                                  |
+| --: | :----------------------------------------------- | :----: | :----------------------------------------------------------- |
+|   1 | `test_shortest_form_boundaries_are_accepted`     |   ✅   |                                                              |
+|   2 | `test_upper_boundaries_are_accepted`             |   ✅   |                                                              |
+|   3 | `test_overlong_forms_are_refused`                |   ✅   |                                                              |
+|   4 | `test_surrogates_are_refused`                    |   ✅   |                                                              |
+|   5 | `test_above_max_code_point_is_refused`           |   ✅   |                                                              |
+|   6 | `test_stray_and_truncated_sequences_are_refused` |   ✅   |                                                              |
+|   7 | `test_mixed_text_is_accepted`                    |   ✅   |                                                              |
+|   8 | `test_length_bounds_the_walk`                    |   ✅   |                                                              |
+|   9 | `test_empty_run_is_valid`                        |   ✅   |                                                              |
+|  10 | `test_utf16le_has_one_unit_or_a_pair`            |   ✅   | With no place for the result, the call gives the same length |
+|  11 | `test_utf16le_gives_the_whole_text_or_none`      |   ✅   |                                                              |
+|  12 | `test_utf16le_gives_capital_letters`             |   ✅   |                                                              |
 
 </details>
 
@@ -14292,37 +14634,42 @@
 
 ---
 
-## test_wamp - native_wamp - ✅ 24 passed
+## test_wamp - native_wamp - ✅ 29 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                       | Status | Description |
-| --: | :----------------------------------------- | :----: | :---------- |
-|   1 | `test_published_subscribe`                 |   ✅   |             |
-|   2 | `test_published_hello`                     |   ✅   |             |
-|   3 | `test_published_goodbye`                   |   ✅   |             |
-|   4 | `test_published_unsubscribe`               |   ✅   |             |
-|   5 | `test_published_publish`                   |   ✅   |             |
-|   6 | `test_published_call`                      |   ✅   |             |
-|   7 | `test_published_register_and_unregister`   |   ✅   |             |
-|   8 | `test_published_yield`                     |   ✅   |             |
-|   9 | `test_options_dict_is_carried`             |   ✅   |             |
-|  10 | `test_id_range`                            |   ✅   |             |
-|  11 | `test_uri_is_written_as_a_json_string`     |   ✅   |             |
-|  12 | `test_build_refuses_a_missing_uri`         |   ✅   |             |
-|  13 | `test_build_refuses_a_short_buffer`        |   ✅   |             |
-|  14 | `test_read_message_type`                   |   ✅   |             |
-|  15 | `test_read_ids_by_position`                |   ✅   |             |
-|  16 | `test_read_id_stops_at_2_pow_53`           |   ✅   |             |
-|  17 | `test_read_across_nested_elements`         |   ✅   |             |
-|  18 | `test_read_uri`                            |   ✅   |             |
-|  19 | `test_element_slices_the_message`          |   ✅   |             |
-|  20 | `test_read_past_the_end`                   |   ✅   |             |
-|  21 | `test_reads_refuse_the_wrong_element_kind` |   ✅   |             |
-|  22 | `test_get_uri_refuses_a_short_destination` |   ✅   |             |
-|  23 | `test_read_refuses_a_non_list`             |   ✅   |             |
-|  24 | `test_build_then_read_round_trip`          |   ✅   |             |
+|   # | Test                                              | Status | Description                                          |
+| --: | :------------------------------------------------ | :----: | :--------------------------------------------------- |
+|   1 | `test_published_subscribe`                        |   ✅   |                                                      |
+|   2 | `test_published_hello`                            |   ✅   |                                                      |
+|   3 | `test_published_goodbye`                          |   ✅   |                                                      |
+|   4 | `test_published_unsubscribe`                      |   ✅   |                                                      |
+|   5 | `test_published_publish`                          |   ✅   |                                                      |
+|   6 | `test_published_call`                             |   ✅   |                                                      |
+|   7 | `test_published_register_and_unregister`          |   ✅   |                                                      |
+|   8 | `test_published_yield`                            |   ✅   |                                                      |
+|   9 | `test_options_dict_is_carried`                    |   ✅   |                                                      |
+|  10 | `test_id_range`                                   |   ✅   |                                                      |
+|  11 | `test_uri_is_written_as_a_json_string`            |   ✅   |                                                      |
+|  12 | `test_build_refuses_a_missing_uri`                |   ✅   |                                                      |
+|  13 | `test_build_refuses_a_short_buffer`               |   ✅   |                                                      |
+|  14 | `test_read_message_type`                          |   ✅   |                                                      |
+|  15 | `test_read_ids_by_position`                       |   ✅   |                                                      |
+|  16 | `test_read_id_stops_at_2_pow_53`                  |   ✅   |                                                      |
+|  17 | `test_read_across_nested_elements`                |   ✅   |                                                      |
+|  18 | `test_read_uri`                                   |   ✅   |                                                      |
+|  19 | `test_element_slices_the_message`                 |   ✅   |                                                      |
+|  20 | `test_read_past_the_end`                          |   ✅   |                                                      |
+|  21 | `test_reads_refuse_the_wrong_element_kind`        |   ✅   |                                                      |
+|  22 | `test_get_uri_refuses_a_short_destination`        |   ✅   |                                                      |
+|  23 | `test_read_refuses_a_non_list`                    |   ✅   |                                                      |
+|  24 | `test_build_then_read_round_trip`                 |   ✅   |                                                      |
+|  25 | `test_each_builder_needs_its_buffer`              |   ✅   |                                                      |
+|  26 | `test_each_message_carries_its_options`           |   ✅   |                                                      |
+|  27 | `test_an_id_with_no_memory_builds_nothing`        |   ✅   |                                                      |
+|  28 | `test_a_message_that_ends_early_gives_no_element` |   ✅   | A type that is whole before the cut is still a type. |
+|  29 | `test_get_uri_needs_a_place_and_an_element`       |   ✅   |                                                      |
 
 </details>
 
