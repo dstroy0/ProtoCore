@@ -1290,7 +1290,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## An MQTT redelivery resends whatever the codec framed last
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-24. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/coap-mqtt.md` #3).
 - **Symptom:** `mqtt.c:1141` sets `s_mqtt.tx[0] |= 0x08` and calls `mq_tx(s_mqtt.inflight[i].len)`.
   `tx` is one shared frame buffer. Each later `protocore_mqtt_build_ack` / `pingreq` / `subscribe` /
@@ -1303,9 +1303,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **No check can find it:** `native_mqtt` is a host build with `PROTOCORE_HAS_NET_STACK` 0. Thus no
   test environment builds the whole transport: QoS 1/2 flows, the duplicate filter, keepalive and
   `MqLinkState`.
-- **Fix:** not written. The `inflight` record owns its bytes, or the DUP frame builds the PUBLISH again
-  from the topic and payload that it holds. This needs a host environment that builds the transport
-  first. If not, no test can verify the fix, in the same way that no test found the bug.
+- **Fix:** a store in the client holds each QoS 1 and QoS 2 packet until its acknowledgement. A
+  copy with DUP then goes into the send queue, behind the packets that are there. The environment
+  `native_mqtt_session` runs the client over the host network stack against a scripted broker.
 
 ## JWT claim validation fails open when there is no wall clock
 

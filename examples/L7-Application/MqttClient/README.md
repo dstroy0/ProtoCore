@@ -7,37 +7,42 @@
 A full MQTT 3.1.1 client. The device connects to a broker, does a SUBSCRIBE to a topic, and does a PUBLISH
 to the same topic once each second at QoS 1. Thus it receives its own messages back through the
 `on_message` callback. That is a complete round trip, and you can watch it on Serial.
-`protocore_mqtt_loop()` does QoS 0/1/2, keep-alive and the DUP retransmission.
+`Mqtt.loop()` does QoS 0/1/2, keep-alive and the DUP retransmission.
 
 **Register the receive callback, then connect with options:**
 
 ```cpp
-protocore_mqtt_set_message_cb(on_message);
+MqttV.delivery.on_message = on_message;
+Mqtt.on_message(protocore_mqtt_span());
 
-MqttConnectOpts opts;
-memset(&opts, 0, sizeof(opts));
-opts.client_id = "pc-esp32-demo";
-opts.keepalive_s = 30;
-opts.clean_session = true;
-if (protocore_mqtt_connect(BROKER, PORT, false, &opts)) // 3rd arg: use TLS?
-    protocore_mqtt_subscribe(TOPIC, 1);                  // QoS 1
+MqttV.server.host = BROKER;
+MqttV.server.port = PORT;
+MqttV.session.client_id = "pc-esp32-demo";
+MqttV.session.keep_alive = 30;
+MqttV.session.clean_session = true;
+Mqtt.connect(protocore_mqtt_span()); // returns at once
 ```
 
-**Run the protocol on each loop.** `protocore_mqtt_loop()` drives the state machine: the keep-alive PINGs,
-each QoS handshake and each retransmission. If you do not call it, the session stops:
+**Run the protocol on each loop.** `Mqtt.loop()` drives the connect, the keep-alive PINGs, each QoS handshake
+and each retransmission. If you do not call it, the session stops. Subscribe and publish after `Mqtt.connected()`
+reports a session:
 
 ```cpp
 void loop() {
-    protocore_mqtt_loop();
-    if (protocore_mqtt_connected() && /* once a second */) {
-        protocore_mqtt_publish(TOPIC, (const uint8_t *)msg, len, 1, false); // QoS 1, not retained
+    Mqtt.loop(protocore_mqtt_span());
+    Mqtt.connected(protocore_mqtt_span());
+    if (MqttV.ok && /* once a second */) {
+        MqttV.message.topic_name = TOPIC;
+        MqttV.message.payload = (const uint8_t *)msg;
+        MqttV.message.payload_len = len;
+        MqttV.message.qos = 1;
+        Mqtt.publish(protocore_mqtt_span());
     }
 }
 ```
 
 `BROKER`/`TOPIC` default to a public test broker; point them at your own broker
-for real telemetry or command. For `mqtts://`, pass `true` as the third argument
-to `protocore_mqtt_connect()` and build with the TLS flags.
+for real telemetry or command. The client has no TLS. Thus `mqtts://` is not available.
 
 ## Build and run
 
@@ -125,17 +130,7 @@ void setup()
     MqttV.session.keep_alive = 30;
     MqttV.session.clean_session = true;
     Mqtt.connect(protocore_mqtt_span());
-    if (MqttV.ok)
-    {
-        Serial.println("MQTT connected");
-        MqttV.filter.topic_filter = TOPIC;
-        MqttV.filter.qos = 1;
-        Mqtt.subscribe(protocore_mqtt_span());
-    }
-    else
-    {
-        Serial.println("MQTT connect failed");
-    }
+    Serial.println(MqttV.ok ? "MQTT connect started" : "MQTT connect failed");
 }
 
 void loop()
@@ -144,7 +139,18 @@ void loop()
 
     static uint32_t last = 0;
     static uint32_t n = 0;
+    static bool subscribed = false;
     Mqtt.connected(protocore_mqtt_span());
+    if (MqttV.ok && !subscribed)
+    {
+        // The broker accepted the connect. A subscribe before that has no session to use.
+        Serial.println("MQTT connected");
+        MqttV.filter.topic_filter = TOPIC;
+        MqttV.filter.qos = 1;
+        Mqtt.subscribe(protocore_mqtt_span());
+        subscribed = MqttV.ok;
+        Mqtt.connected(protocore_mqtt_span());
+    }
     if (MqttV.ok && millis() - last >= 1000)
     {
         last = millis();

@@ -2647,13 +2647,16 @@ Nothing blocks. `protocore_mqtt_connect()` returns at once, when the connect sta
 `protocore_mqtt_loop()` moves the link one step at a time (the transport, then
 CONNACK), against `PROTOCORE_MQTT_CONNECT_MS`. Thus the caller does a poll of `protocore_mqtt_connected()`.
 
-The codec puts a packet in the wire buffer of the client, and sets a flag. The worker moves the bytes. A
-host test can cover the packet codec. The transport (DNS and TCP) is for the ESP32 only. `mqtts://` is
-not available, because the library ships no TLS engine for the client side, and the client refuses it.
+Each packet goes into a send queue, and `protocore_mqtt_loop()` moves the bytes. The host tests cover the packet
+codec, and a full session over the host network stack. `mqtts://` is not available, and the client refuses it.
 
-It supports the full QoS 0/1/2 and the Last Will. For QoS on the outbound side, a DUP retransmission marks
-the packet where it is, and moves the send back. For QoS 2 on the inbound side, it removes each duplicate by
+It supports the full QoS 0/1/2 and the Last Will. The client holds each QoS 1 and QoS 2 packet until its
+acknowledgement. It sends a copy with DUP after `PROTOCORE_MQTT_RETRANSMIT_MS`. It also sends the copies again on
+the next connection, when the session is not a clean one. For QoS 2 on the inbound side, it removes each duplicate by
 the packet id.
+
+`protocore_mqtt_disconnect()` sends the queue and the DISCONNECT first, then it closes the
+connection. Thus the broker does not publish the Last Will.
 
 ## MQTT SN
 

@@ -6817,6 +6817,54 @@ protocore_env(native_mqtt_codec
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# MQTT with a net stack, OASIS MQTT 3.1.1.
+protocore_env(native_mqtt_session
+  SUITE unit/src/services/iot/mqtt/test_mqtt_session
+  SOURCES
+    "${PROTOCORE_ROOT}/src/services/iot/mqtt/mqtt/mqtt.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MQTT=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_DNS=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013).
 protocore_env(native_mqtt_sn_codec
   SUITE unit/src/services/iot/mqtt/test_mqtt_sn
@@ -7093,6 +7141,7 @@ protocore_env(native_ntlm_v2
     "${PROTOCORE_ROOT}/src/network_drivers/application/smb/ntlm/ntlm.c"
     "${PROTOCORE_ROOT}/src/crypto/hash/md/md.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -7113,6 +7162,7 @@ protocore_env(native_ntlmssp
   SUITE unit/src/network_drivers/application/smb/test_ntlmssp
   SOURCES
     "${PROTOCORE_ROOT}/src/network_drivers/application/smb/ntlmssp/ntlmssp.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -7491,6 +7541,7 @@ protocore_env(native_opcua_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
     "${PROTOCORE_ROOT}/src/services/opcua/opcua_client/opcua_client.c"
+    "${PROTOCORE_ROOT}/src/server/clock/time_source/time_source.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -7509,6 +7560,7 @@ protocore_env(native_opcua_server
     "PROTOCORE_ENABLE_OPCUA=1"
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_OPCUA_CLIENT=1"
+    "PROTOCORE_ENABLE_TIME_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -7897,6 +7949,7 @@ protocore_env(native_pentest
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
     "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_MODBUS=1"
     "PROTOCORE_ENABLE_MODBUS_MASTER=1"
@@ -10463,6 +10516,7 @@ protocore_env(native_smb__test_smb2
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10501,6 +10555,7 @@ protocore_env(native_smb__test_smb_crypto
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10539,6 +10594,7 @@ protocore_env(native_smb__test_ntlm
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10577,6 +10633,7 @@ protocore_env(native_smb__test_ntlmssp
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10615,6 +10672,7 @@ protocore_env(native_smb__test_spnego
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10653,6 +10711,7 @@ protocore_env(native_smb__test_smb_client
     "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"
@@ -10724,6 +10783,7 @@ protocore_env(native_smb_pentest
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
     "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
   DEFINES
     "PROTOCORE_ENABLE_SMB=1"
     "PROTOCORE_ENABLE_TCP_CLIENT=1"

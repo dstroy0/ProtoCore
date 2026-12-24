@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,13 +18,17 @@
  *
  *  - The codec builds and reads packet octets in the buffers of the caller, and keeps nothing. Thus
  *    the unit tests run it on the host.
- *  - The transport drives one Network Connection over the outbound TCP client, and `mqtts://` over
- *    the shared persistent client TLS session. No heap; one Server at a time.
+ *  - The transport drives one Network Connection over the outbound TCP client. No heap; one Server
+ *    at a time. It has no TLS, and it refuses a connect that asks for TLS.
  *
- * QoS 2 runs the four-packet PUBLISH / PUBREC / PUBREL / PUBCOMP exchange (sec 4.3.3). Outbound QoS 1 and QoS 2
- * messages stay in a fixed in-flight pool. The Client sends them again with DUP set (sec 3.3.1.1) until the Server
- * acknowledges them. The Client keeps an inbound QoS 2 Packet Identifier from PUBREC until PUBCOMP. Thus a repeat
- * delivers the Application Message once (sec 4.3.3).
+ * QoS 2 runs the four-packet PUBLISH / PUBREC / PUBREL / PUBCOMP exchange (sec 4.3.3). The Client keeps each outbound
+ * QoS 1 and QoS 2 packet until the Server acknowledges it. It sends the packet again with DUP set (sec 3.3.1.1) after
+ * ::PROTOCORE_MQTT_RETRANSMIT_MS. It also does so on the next connection of a kept session (sec 4.4). The Client keeps
+ * an inbound QoS 2 Packet Identifier from PUBREC until PUBCOMP. Thus a repeat delivers the Application Message once
+ * (sec 4.3.3).
+ *
+ * A packet of the Server that breaks a rule of the document closes the Network Connection (sec 4.8). A packet that is
+ * larger than ::PROTOCORE_MQTT_BUF_SIZE closes it too, because the Client cannot read past it.
  *
  * The module exports one symbol, @ref Mqtt. Everything in mqtt.c has internal linkage.
  *
@@ -84,14 +88,15 @@ typedef struct
 {
     const char *host;   ///< the Server's name; read on every connect step. Thus it outlives the call
     uint16_t port;      ///< its TCP port
-    embed_bool use_tls; ///< the Network Connection runs over TLS (`mqtts://`)
+    embed_bool use_tls; ///< asks for TLS (`mqtts://`); the connect refuses it
 } MqttServerArgs;
 
 /**
  * @brief MQTT 3.1.1 sec 3.1: the CONNECT variable header and payload, less the Will.
  *
  * A null @c user_name clears the User Name flag (sec 3.1.2.8), and a null @c password clears the Password flag (sec
- * 3.1.2.9). Thus the build writes neither field into the payload.
+ * 3.1.2.9). Thus the build writes neither field into the payload. A password with no user name is an error
+ * (MQTT-3.1.2-22). A @c client_id of "" needs a clean session (MQTT-3.1.3-7).
  */
 typedef struct
 {
@@ -157,6 +162,7 @@ typedef struct
  * A build assembles the variable header and payload in @c body first. The build knows the
  * `Remaining Length` of the fixed header only when that part is complete. It then composes the
  * whole Control Packet into @c out. The codec declares no storage. Thus the caller lends both.
+ * The two can share one area. @c body then starts five octets or more behind @c out.
  */
 typedef struct
 {
@@ -210,21 +216,27 @@ typedef struct
  *                          the first return code a SUBACK carried (sec 3.9.3)
  * @var MqttVars::session_present
  *                                 the Session Present flag a CONNACK carried (sec 3.2.2.2)
+ * @var MqttVars::malformed
+ * true when the octets of a parse_fixed_header or a decode_remaining_length can never be a valid header. False when
+ * they only end too early.
  * @var MqttNs::encode_remaining_length
  * Write @c packet.remaining_length into @c out as a `Remaining Length` field of 1 to 4 octets (sec 2.2.3). @c n reports
  * the octets written. It is 0 above ::PROTOCORE_MQTT_REMAINING_LENGTH_MAX, or when the field does not fit @c cap.
  * @var MqttNs::decode_remaining_length
  * Read a `Remaining Length` field from @c in into @c packet.remaining_length. @c n reports the octets that it consumed.
- * False when the field is incomplete, or goes past four octets (sec 2.2.3).
+ * False when the field is incomplete. False with @c malformed when it goes past four octets (sec 2.2.3).
  * @var MqttNs::build_connect
  * Build a CONNECT from @c session and @c will (sec 3.1). It is Protocol Name "MQTT", Protocol Level 4, Connect Flags
- * and Keep Alive. Then the payload: Client Identifier, Will Topic, Will Message, User Name and Password.
+ * and Keep Alive. Then the payload: Client Identifier, Will Topic, Will Message, User Name and Password. The build
+ * refuses each text that is not UTF-8 (MQTT-1.5.3-1). It also refuses a Will QoS of 3, and a Will Topic with a
+ * wildcard.
  * @var MqttNs::build_publish
  * Build a PUBLISH from @c message, with its Packet Identifier from @c packet.packet_id when @c message.qos is above 0
- * (sec 3.3). The build refuses a Topic Name with `+` or `#` (MQTT-3.3.2-2).
+ * (sec 3.3). The build refuses an empty Topic Name (MQTT-4.7.3-1), and one with `+` or `#` (MQTT-3.3.2-2). It refuses
+ * a Packet Identifier of 0 (MQTT-2.3.1-1). It sets DUP only for a QoS above 0 (MQTT-3.3.1-2).
  * @var MqttNs::build_subscribe
  * Build a SUBSCRIBE with @c packet.packet_id and one Topic Filter at @c filter.qos. Its fixed-header flags are the
- * reserved 0,0,1,0 (sec 3.8.1, sec 3.8.3).
+ * reserved 0,0,1,0 (sec 3.8.1, sec 3.8.3). The build refuses a Topic Filter that sec 4.7.1 does not allow.
  * @var MqttNs::build_unsubscribe
  * Build an UNSUBSCRIBE with @c packet.packet_id and one Topic Filter. Its fixed-header flags are the reserved 0,0,1,0
  * (sec 3.10.1, sec 3.10.3).
@@ -237,12 +249,13 @@ typedef struct
  *                                build the two-octet DISCONNECT (sec 3.14)
  * @var MqttNs::parse_fixed_header
  * Read the fixed header at @c in into @c packet.type, @c packet.flags and @c packet.remaining_length,
- * @c n reporting its size (sec 2.2). False until @c avail holds the whole header.
+ * @c n reporting its size (sec 2.2). False until @c avail holds the whole header. False with @c malformed for a type
+ * with no use, for flags that Table 2.2 does not give to the type, and for a `Remaining Length` past four octets.
  * @var MqttNs::parse_publish
  * Read the @c packet.remaining_length octets after a PUBLISH fixed header (sec 3.3). Copy the Topic Name into @c
  * message.topic_out, and point @c message.payload at the Payload. When @c packet.flags carries a QoS above 0, take the
- * Packet Identifier into @c packet.packet_id. False on a malformed Topic Name (sec 1.5.3), or on both QoS bits set
- * (MQTT-3.3.1-4).
+ * Packet Identifier into @c packet.packet_id. False on a malformed Topic Name (sec 1.5.3), on a wildcard in it
+ * (MQTT-3.3.2-2), or on both QoS bits set (MQTT-3.3.1-4). False on a Packet Identifier of 0 (MQTT-2.3.1-1).
  * @var MqttNs::parse_ack
  * Read the Packet Identifier from a PUBACK, PUBREC, PUBREL, PUBCOMP or UNSUBACK body into
  * @c packet.packet_id (sec 2.3.1). 0 reports a malformed body, since no real identifier is 0.
@@ -256,11 +269,17 @@ typedef struct
  *                          record @c delivery.on_message; call it before @ref MqttNs::connect
  * @var MqttNs::connect
  * Open the Network Connection to @c server, and frame the CONNECT built from @c session and @c will. Returns
- * immediately. @ref MqttNs::loop steps the transport, then the handshake, then the CONNACK. It stops the attempt past
+ * immediately. @ref MqttNs::loop steps the transport, then the CONNACK. It stops the attempt past
  * ::PROTOCORE_MQTT_CONNECT_MS. The call reads @c session and @c will only while it runs.
+ *
+ * A connection that is open
+ * closes first, with no DISCONNECT. A clean session drops the messages with no acknowledgement (sec 3.1.2.4). A kept
+ * session sends them again in their order (sec 4.4).
  * @var MqttNs::publish
- * Send @c message as a PUBLISH (sec 3.3). QoS 0 goes out, and the Client keeps no record. QoS 1 and QoS 2 take an
+ * Queue @c message as a PUBLISH (sec 3.3). QoS 0 goes out, and the Client keeps no record. QoS 1 and QoS 2 take an
  * in-flight entry. The Client sends them again with DUP until the Server acknowledges them (sec 4.3.2, sec 4.3.3).
+ * False with no session, with no free entry, or with no room for the packet. The next loop() sends what the
+ * queue holds.
  * @var MqttNs::subscribe
  *                           send a SUBSCRIBE for @c filter (sec 3.8)
  * @var MqttNs::unsubscribe
@@ -268,11 +287,16 @@ typedef struct
  * @var MqttNs::loop
  * Pump the Network Connection. Read inbound Control Packets, deliver PUBLISH to @c delivery.on_message, and run the QoS
  * 1 and QoS 2 acknowledgement flows. Send unacknowledged in-flight messages again. Send PINGREQ when Keep Alive is due
- * (sec 3.1.2.10). Call once per loop(). False when the Network Connection closed.
+ * (sec 3.1.2.10). Call once per loop(). True while the session is up.
+ *
+ * The message sink can publish, subscribe,
+ * disconnect and connect. It must not call loop().
  * @var MqttNs::connected
  *                         true while the Server accepted the CONNECT
  * @var MqttNs::disconnect
- * Send DISCONNECT and close the Network Connection (sec 3.14).
+ * End the session. The queue goes out with a DISCONNECT at its end, then the Network Connection closes (sec 3.14).
+ * @ref MqttNs::loop does the part that the transport does not take now. Past ::PROTOCORE_MQTT_CONNECT_MS the connection
+ * closes all the same.
  */
 typedef struct
 {
@@ -289,6 +313,7 @@ typedef struct
     int32_t i32;
     uint8_t u8;
     embed_bool session_present;
+    embed_bool malformed;
 } MqttVars;
 
 /** @brief The operands and the outcome. */

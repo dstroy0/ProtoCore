@@ -2269,10 +2269,12 @@
 /**
  * @brief MQTT packet buffer size in bytes (bounds one outbound or inbound packet).
  *
- * The client borrows two times this from the persistent end of the secure pool, and splits it. One half is the payload
- * of the codec and the receive reassembly. The other half is the wire. It must hold the largest CONNECT/PUBLISH that
- * the client sends. It must also hold the largest inbound PUBLISH that it accepts (topic + payload + a few header
- * bytes). The client drops a larger inbound packet.
+ * The client borrows three times this from the persistent end of the secure pool, and splits it. One part has the bytes
+ * that come in. One part is the queue of the packets that go out. The third part keeps each QoS 1 and QoS 2 PUBLISH
+ * until its acknowledgement.
+ *
+ * Each part must hold the largest packet (topic + payload + a few header bytes). The queue
+ * keeps six bytes of its part for an acknowledgement and a DISCONNECT. A larger inbound packet closes the connection.
  */
 #ifndef PROTOCORE_MQTT_BUF_SIZE
 #define PROTOCORE_MQTT_BUF_SIZE 1024
@@ -2307,10 +2309,9 @@
 /**
  * @brief Outbound QoS 1/2 in-flight entries: exchanges that wait for their acknowledgement.
  *
- * An entry records the packet identifier, the progress of the exchange, and the time of the last send. It does not hold
- * the packet. The packet stays in the wire buffer of the client. There, a retransmit marks DUP, and moves the worker
- * back to the start of the packet. The client refuses a publish when all entries are busy. Each entry costs a few
- * bytes.
+ * An entry records the packet identifier, the progress of the exchange, and the time of the last send. The packets of
+ * all entries share one part of PROTOCORE_MQTT_BUF_SIZE bytes. A retransmit puts a copy with DUP into the send queue.
+ * The client refuses a publish when all entries are busy, or when that part is full. Each entry costs a few bytes.
  */
 #ifndef PROTOCORE_MQTT_MAX_INFLIGHT
 #define PROTOCORE_MQTT_MAX_INFLIGHT 4

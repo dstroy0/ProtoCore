@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MQTT Control Packet codec (services/iot/mqtt/mqtt.h).
@@ -192,7 +192,7 @@ void test_connect_flags_follow_the_fields_present(void)
         0x10, 0x0C,                         // `Remaining Length` 12
         0x00, 0x04, 0x4D, 0x51, 0x54, 0x54, // "MQTT"
         0x04,                               // Level 4
-        0x00,                               // no flag set at all
+        0x02,                               // only Clean Session, which an empty identifier needs (MQTT-3.1.3-7)
         0x00, 0x00,                         // Keep Alive 0 turns the mechanism off (sec 3.1.2.10)
         0x00, 0x00,                         // a zero-length Client Identifier (sec 3.1.3.1)
     };
@@ -201,7 +201,7 @@ void test_connect_flags_follow_the_fields_present(void)
     MqttV.session.user_name = NULL;
     MqttV.session.password = NULL;
     MqttV.session.keep_alive = 0;
-    MqttV.session.clean_session = EMBED_FALSE;
+    MqttV.session.clean_session = EMBED_TRUE;
     MqttV.will.topic = NULL;
     MqttV.will.message = NULL;
     MqttV.will.message_len = 0;
@@ -213,12 +213,12 @@ void test_connect_flags_follow_the_fields_present(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
 
     // Will QoS 2 and Will Retain set, with a Will Topic present this time: bits 4-3 are 10 and bit 5
-    // is 1. Thus the flags byte is 0b0011_0100 = 0x34.
+    // is 1. Thus the flags byte is 0b0011_0110 = 0x36.
     bind_buffers();
     MqttV.will.topic = "t";
     Mqtt.build_connect(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_HEX8(0x34, g_out[9]);
+    TEST_ASSERT_EQUAL_HEX8(0x36, g_out[9]);
 }
 
 // Sec 3.3.2.3 Figure 3.11 prints the variable header for a PUBLISH with Topic Name "a/b" and Packet Identifier 10. It
@@ -739,5 +739,275 @@ void test_builds_refuse_short_buffers(void)
     bind_buffers();
     MqttV.buf.cap = 1;
     Mqtt.build_disconnect(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// Set a CONNECT that the build takes: a client identifier, a clean session, and a Will.
+static void bind_connect(void)
+{
+    static const uint8_t WILL[2] = {'w', 'm'};
+    bind_buffers();
+    MqttV.session = (MqttSessionArgs){.client_id = "c", .clean_session = EMBED_TRUE};
+    MqttV.will = (MqttWillArgs){.topic = "wt", .message = WILL, .message_len = sizeof(WILL)};
+}
+
+static embed_bool build_connect(void)
+{
+    Mqtt.build_connect(mqtt_work());
+    TEST_ASSERT_TRUE(MqttV.ok == (MqttV.n != 0u));
+    return MqttV.ok;
+}
+
+// The rules of sec 3.1 that a CONNECT can break. The build writes no packet for each of them.
+void test_connect_refuses_what_the_document_does_not_allow(void)
+{
+    static char long_text[0x10001];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_text, .val = (uint8_t)'x', .bytes = sizeof(long_text) - 1u);
+    bind_connect();
+    TEST_ASSERT_TRUE(build_connect());
+
+    bind_connect();
+    MqttV.session.client_id = ""; // MQTT-3.1.3-7: it needs a clean session
+    MqttV.session.clean_session = EMBED_FALSE;
+    TEST_ASSERT_FALSE(build_connect());
+
+    bind_connect();
+    MqttV.session.password = "p"; // MQTT-3.1.2-22: it needs a user name
+    TEST_ASSERT_FALSE(build_connect());
+
+    bind_connect();
+    MqttV.will.qos = 3; // MQTT-3.1.2-14
+    TEST_ASSERT_FALSE(build_connect());
+
+    bind_connect();
+    MqttV.will.topic = "w/#"; // a Will goes out as a PUBLISH, whose Topic Name has no wildcard
+    TEST_ASSERT_FALSE(build_connect());
+    bind_connect();
+    MqttV.will.topic = "";
+    TEST_ASSERT_FALSE(build_connect());
+    bind_connect();
+    MqttV.will.message = NULL; // a length with no octets
+    TEST_ASSERT_FALSE(build_connect());
+
+    bind_connect();
+    MqttV.session.client_id = "\xFF"; // MQTT-1.5.3-1: not UTF-8
+    TEST_ASSERT_FALSE(build_connect());
+    bind_connect();
+    MqttV.session.client_id = long_text; // sec 1.5.3: 65535 octets at most
+    TEST_ASSERT_FALSE(build_connect());
+
+    // A room that ends inside the variable header takes no octet past its end.
+    bind_connect();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_body, .val = 0xA5u, .bytes = sizeof(g_body));
+    MqttV.buf.body_cap = 7u;
+    TEST_ASSERT_FALSE(build_connect());
+    TEST_ASSERT_EQUAL_HEX8(0xA5, g_body[7]);
+    bind_connect();
+    MqttV.buf.out = NULL;
+    TEST_ASSERT_FALSE(build_connect());
+
+    // Sec 3.1.3.5: the password is binary data. Thus it can be octets that are not UTF-8.
+    bind_connect();
+    MqttV.session.user_name = "u";
+    MqttV.session.password = "\xFF";
+    TEST_ASSERT_TRUE(build_connect());
+}
+
+// Sec 4.7.1: a "+" has a whole level, and a "#" has the whole last level.
+void test_a_topic_filter_has_its_wildcards_alone_in_a_level(void)
+{
+    static const char *const GOOD[] = {"a", "/", "+", "#", "+/+", "/+", "a/+/b", "a/#", "+/a/#", "a b"};
+    static const char *const BAD[] = {"", "a+", "a#", "+a", "#/a", "a/#/b", "a/+b", "a/b+/c", "##", "++"};
+    for (size_t index = 0; index < sizeof(GOOD) / sizeof(GOOD[0]); index++)
+    {
+        bind_buffers();
+        MqttV.packet.packet_id = 1;
+        MqttV.filter = (MqttFilterArgs){.topic_filter = GOOD[index]};
+        Mqtt.build_subscribe(mqtt_work());
+        TEST_ASSERT_TRUE_MESSAGE(MqttV.ok, GOOD[index]);
+        Mqtt.build_unsubscribe(mqtt_work());
+        TEST_ASSERT_TRUE_MESSAGE(MqttV.ok, GOOD[index]);
+    }
+    for (size_t index = 0; index < sizeof(BAD) / sizeof(BAD[0]); index++)
+    {
+        bind_buffers();
+        MqttV.packet.packet_id = 1;
+        MqttV.filter = (MqttFilterArgs){.topic_filter = BAD[index]};
+        Mqtt.build_subscribe(mqtt_work());
+        TEST_ASSERT_FALSE_MESSAGE(MqttV.ok, BAD[index]);
+        Mqtt.build_unsubscribe(mqtt_work());
+        TEST_ASSERT_FALSE_MESSAGE(MqttV.ok, BAD[index]);
+    }
+    bind_buffers();
+    MqttV.filter.topic_filter = NULL;
+    Mqtt.build_subscribe(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.out = NULL;
+    Mqtt.build_unsubscribe(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// MQTT-2.3.1-1: the Packet Identifier is never 0. MQTT-3.3.1-2: a QoS 0 message has no DUP. MQTT-4.7.3-1: a topic has
+// one character or more.
+void test_a_message_has_an_identifier_and_a_topic(void)
+{
+    bind_buffers();
+    MqttV.message = (MqttPublishArgs){.topic_name = "a", .qos = 1};
+    MqttV.packet.packet_id = 0;
+    Mqtt.build_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.filter = (MqttFilterArgs){.topic_filter = "a"};
+    Mqtt.build_subscribe(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+
+    MqttV.message = (MqttPublishArgs){.topic_name = "a", .dup = EMBED_TRUE};
+    Mqtt.build_publish(mqtt_work());
+    TEST_ASSERT_TRUE(MqttV.ok);
+    TEST_ASSERT_EQUAL_HEX8(0x30, g_out[0]);
+    MqttV.message.topic_name = "";
+    Mqtt.build_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// The body can be in the output area, five octets behind its start. The packet is then the same.
+void test_a_build_can_use_one_area(void)
+{
+    static const uint8_t WANT[7] = {0x30, 0x05, 0x00, 0x01, 'a', 'h', 'i'};
+    bind_buffers();
+    MqttV.buf.body = g_out + 5;
+    MqttV.buf.body_cap = sizeof(g_out) - 5u;
+    MqttV.message = (MqttPublishArgs){.topic_name = "a", .payload = (const uint8_t *)"hi", .payload_len = 2};
+    Mqtt.build_publish(mqtt_work());
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+}
+
+static embed_bool parse_header(const uint8_t *octets, size_t length)
+{
+    MqttV.buf.in = octets;
+    MqttV.buf.avail = length;
+    Mqtt.parse_fixed_header(mqtt_work());
+    return MqttV.ok;
+}
+
+// Table 2.1 and Table 2.2 give the types and the flags of each. A header that breaks them is malformed. A header that
+// only ends too early is not.
+void test_a_malformed_header_is_not_a_short_one(void)
+{
+    static const uint8_t GOOD[] = {0x10, 0x20, 0x30, 0x3D, 0x40, 0x50, 0x62, 0x70,
+                                   0x82, 0x90, 0xA2, 0xB0, 0xC0, 0xD0, 0xE0};
+    static const uint8_t BAD[] = {0x00, 0xF0, 0x11, 0x36, 0x3F, 0x42, 0x60, 0x63, 0x80, 0xA0, 0xC1, 0xE8};
+    static const uint8_t LONG[5] = {0x30, 0xFF, 0xFF, 0xFF, 0xFF};
+    for (size_t index = 0; index < sizeof(GOOD); index++)
+    {
+        const uint8_t header[2] = {GOOD[index], 0x00};
+        TEST_ASSERT_TRUE(parse_header(header, sizeof(header)));
+        TEST_ASSERT_FALSE(MqttV.malformed);
+    }
+    for (size_t index = 0; index < sizeof(BAD); index++)
+    {
+        const uint8_t header[2] = {BAD[index], 0x00};
+        TEST_ASSERT_FALSE(parse_header(header, sizeof(header)));
+        TEST_ASSERT_TRUE(MqttV.malformed);
+    }
+    TEST_ASSERT_FALSE(parse_header(LONG, 4u));
+    TEST_ASSERT_FALSE(MqttV.malformed);
+    TEST_ASSERT_FALSE(parse_header(LONG, 5u));
+    TEST_ASSERT_TRUE(MqttV.malformed);
+}
+
+// A parse reads the octets that are there, and no octet past them.
+void test_a_body_that_is_not_all_there_is_refused(void)
+{
+    static const uint8_t BODY[8] = {0x00, 0x01, 'a', 0x00, 0x05, 'x', 'y', 'z'};
+    MqttV.buf.in = BODY;
+    MqttV.buf.avail = 4u;
+    MqttV.packet.remaining_length = sizeof(BODY);
+    MqttV.packet.flags = 0x02;
+    MqttV.message.topic_out = g_topic;
+    MqttV.message.topic_cap = sizeof(g_topic);
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.packet.remaining_length = 4u; // the identifier does not fit in the body
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.in = NULL;
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.packet.remaining_length = 2u;
+    Mqtt.parse_connack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.in = BODY;
+    MqttV.buf.avail = 1u;
+    Mqtt.parse_ack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// MQTT-2.3.1-1 and MQTT-3.3.2-2 hold for the packets of the Server too.
+void test_a_received_message_obeys_the_rules_of_a_topic(void)
+{
+    static const uint8_t ZERO_ID[5] = {0x00, 0x01, 'a', 0x00, 0x00};
+    static const uint8_t WILDCARD[3] = {0x00, 0x01, '+'};
+    static const uint8_t EMPTY[2] = {0x00, 0x00};
+    MqttV.message.topic_out = g_topic;
+    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.buf.in = ZERO_ID;
+    MqttV.buf.avail = sizeof(ZERO_ID);
+    MqttV.packet.remaining_length = sizeof(ZERO_ID);
+    MqttV.packet.flags = 0x02;
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.packet.flags = 0x00;
+    MqttV.buf.in = WILDCARD;
+    MqttV.packet.remaining_length = sizeof(WILDCARD);
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.in = EMPTY;
+    MqttV.packet.remaining_length = sizeof(EMPTY);
+    Mqtt.parse_publish(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// Sec 3.2.2.1: seven bits of the flags are 0. MQTT-3.9.3-2: a SUBACK has four return codes. Each ack has two octets.
+void test_an_answer_with_a_reserved_value_is_malformed(void)
+{
+    static const uint8_t CONNACK[2] = {0x02, 0x00};
+    static const uint8_t SUBACK[3] = {0x00, 0x01, 0x03};
+    static const uint8_t SUBACK_ZERO[3] = {0x00, 0x00, 0x00};
+    static const uint8_t ACK[3] = {0x00, 0x01, 0x00};
+    MqttV.buf.in = CONNACK;
+    MqttV.buf.avail = sizeof(CONNACK);
+    MqttV.packet.remaining_length = sizeof(CONNACK);
+    Mqtt.parse_connack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    TEST_ASSERT_EQUAL_INT32(-1, MqttV.i32);
+    MqttV.buf.in = SUBACK;
+    MqttV.buf.avail = sizeof(SUBACK);
+    MqttV.packet.remaining_length = sizeof(SUBACK);
+    Mqtt.parse_suback(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    TEST_ASSERT_EQUAL_HEX8(PROTOCORE_MQTT_SUBACK_FAILURE, MqttV.u8);
+    MqttV.buf.in = SUBACK_ZERO;
+    Mqtt.parse_suback(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.in = ACK;
+    Mqtt.parse_ack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+
+// The last arm of each argument check of the two codec calls for the `Remaining Length`, and of the short builds.
+void test_the_codec_refuses_a_call_with_no_buffer(void)
+{
+    bind_buffers();
+    MqttV.buf.out = NULL;
+    MqttV.packet.remaining_length = 1u;
+    Mqtt.encode_remaining_length(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    Mqtt.build_ack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    Mqtt.build_pingreq(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
+    MqttV.buf.in = NULL;
+    Mqtt.decode_remaining_length(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 }

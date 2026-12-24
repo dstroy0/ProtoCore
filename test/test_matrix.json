@@ -3993,22 +3993,47 @@
     },
 
     "native_mqtt_session": {
-      "desc": "MQTT with a net stack: the session arm, its storage borrow and the transport half the codec env compiles away",
+      "desc": "MQTT with a net stack, OASIS MQTT 3.1.1. The suite runs the Client against a scripted Server over the host peer: the connect and its failures, the QoS 0, 1 and 2 flows of both ends, the resend and the kept session of sec 4.4, a Server that does not read, Keep Alive, DISCONNECT before the close, and each packet that ends the connection (sec 4.8).",
       "flags": [
         "-DPROTOCORE_ENABLE_MQTT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_DNS=1"
       ],
       "src": [
         "+<services/iot/mqtt/mqtt/mqtt.c>",
         "+<server/clock/clock.c>",
         "+<server/core/worker/worker.c>",
         "+<shared/utf8/utf8.c>",
-        "+<ports/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/network_drivers/transport/tcp/tcp.c>",
+        "+<src/network_drivers/application/dns/dial/dial.c>",
+        "+<src/network_drivers/transport/tcp/client/client.c>",
+        "+<src/network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<src/network_drivers/transport/tcp/server/server.c>",
+        "+<src/network_drivers/network/network.c>",
+        "+<src/network_drivers/application/dns/dns_resolver/dns_resolver.c>",
+        "+<src/network_drivers/application/dns/dns_wire/dns_wire.c>",
+        "+<src/network_drivers/application/dns/dns/dns.c>",
+        "+<src/network_drivers/transport/udp/udp.c>",
+        "+<src/network_drivers/transport/udp/server/server.c>",
+        "+<src/network_drivers/transport/udp/client/client.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<src/ports/idemip/idemip_net.c>",
+        "+<src/network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": []
+      "tests": [
+        "unit/src/services/iot/mqtt/test_mqtt_session"
+      ]
     },
     "native_mqtt_sn_codec": {
       "desc": "MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). The suite covers the sec 5.2.1 Length field and its 1-octet / 3-octet boundary at 255, the sec 5.2.2 Table 3 MsgType octets, the sec 5.3.4 Table 4 Flags bit positions and TopicIdType, the sec 5.3.10 Table 5 ReturnCodes, and the sec 5.4 Message Variable Parts of CONNECT / CONNACK / REGISTER / REGACK / PUBLISH / PUBACK / SUBSCRIBE / SUBACK / PINGREQ / DISCONNECT / SEARCHGW with their optional fields and their fail-closed refusals. Pure host tests.",
@@ -4448,11 +4473,13 @@
       "flags": [
         "-DPROTOCORE_ENABLE_OPCUA=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_OPCUA_CLIENT=1"
+        "-DPROTOCORE_ENABLE_OPCUA_CLIENT=1",
+        "-DPROTOCORE_ENABLE_TIME_SOURCE=1"
       ],
       "src": [
         "+<services/opcua/opcua.c>",
-        "+<services/opcua/opcua_client/opcua_client.c>"
+        "+<services/opcua/opcua_client/opcua_client.c>",
+        "+<src/server/clock/time_source/time_source.c>"
       ],
       "tests": [
         "unit/src/services/opcua/test_opcua_server"
@@ -4785,7 +4812,8 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/mnt/mnt.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/cipher/chacha20/chacha20.c>",
+        "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_pentest"
@@ -6194,7 +6222,8 @@
         "+<crypto/rng/rng.c>",
         "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>"
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_smb2",
@@ -6231,7 +6260,8 @@
         "+<server/core/worker/worker.c>",
         "+<network_drivers/application/smb/ntlm/ntlm.c>",
         "+<crypto/hash/md/md.c>",
-        "+<ports/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_ntlm"
@@ -6249,7 +6279,8 @@
         "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
-        "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>"
+        "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>",
+        "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_ntlmssp"
@@ -6334,7 +6365,8 @@
         "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>"
+        "+<crypto/aead/aes128gcm/aes128gcm.c>",
+        "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_pentest"
