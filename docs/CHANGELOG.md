@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`9409f22`](https://github.com/dstroy0/ProtoCore/commit/9409f22f86025b7975accb356a320cfc398e6a9e))
 - update CHANGELOG.md [skip ci] ([`5f3f79c`](https://github.com/dstroy0/ProtoCore/commit/5f3f79cfb1a60b43948f4d51c78c93d8971e7370))
 - update CHANGELOG.md [skip ci] ([`93e8cb4`](https://github.com/dstroy0/ProtoCore/commit/93e8cb4a038b300fd73b7a175196c10ea2780762))
 - update CHANGELOG.md [skip ci] ([`721d661`](https://github.com/dstroy0/ProtoCore/commit/721d66111fb6ba73722d14a8dce41b64d2d5012a))
@@ -36,6 +37,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- One module owns each state machine: the end of a TCP connection, the SSH key exchange window, the HTTP/2 and HTTP/3 request, the TLS handshake. ([`70ade4e`](https://github.com/dstroy0/ProtoCore/commit/70ade4e4f171766b4befd88fb6214156b8355399))
 - The idemIP port holds no part of five state machines of the stack, and quic_conn.c holds its packet number spaces. ([`c474d40`](https://github.com/dstroy0/ProtoCore/commit/c474d407289ed04036f10087e2428e65f3844a10))
 - After the login timeout, the SSH server removes the keys of the client and gives its entry to the next client. ([`be8abf2`](https://github.com/dstroy0/ProtoCore/commit/be8abf22d0d4a5787c414245894eee791bdaad3d))
 - The SSH login rejects an unknown algorithm and an invalid key before it asks the application, and cases prove it. ([`d25df79`](https://github.com/dstroy0/ProtoCore/commit/d25df792940caf2f6a5f223c6ac59858956e2694))
