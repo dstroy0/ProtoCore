@@ -1217,7 +1217,7 @@ void test_a_head_that_the_stack_refuses_ends_the_connection(void)
     mock_mnt_add_text("/www/part.bin", "0123456789", 0u);
     static_www();
     rearm(0);
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 0u));
+    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
     feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(answer_has("0123456789"));
     TEST_ASSERT_FALSE(transfer_goes_on());
@@ -1228,6 +1228,24 @@ void test_a_head_that_the_stack_refuses_ends_the_connection(void)
     FileServingV.file_send_pump_args.slot_id = 0u;
     FileServing.file_send_pump(protocore_file_serving_span());
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+}
+
+// The client did not read the last answer, and the send storage has no room for a head. The request stays, and its
+// answer goes out when the client reads.
+void test_a_request_stays_until_the_head_has_room(void)
+{
+    mock_mnt_add_text("/www/part.bin", "0123456789", 0u);
+    static_www();
+    rearm(0);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE - 1u));
+    feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_TRUE(connection_is_active());
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+    host_peer_pump();
+    handle();
+    TEST_ASSERT_TRUE(answer_has("200 OK"));
+    TEST_ASSERT_TRUE(answer_has("0123456789"));
 }
 
 // The path of a request and the texts of an answer need a cell of the pool. A full pool gives a 503.
@@ -1272,6 +1290,7 @@ int main()
 {
     UNITY_BEGIN();
 
+    RUN_TEST(test_a_request_stays_until_the_head_has_room);
     RUN_TEST(test_missing_file_returns_404);
     RUN_TEST(test_existing_file_returns_200);
     RUN_TEST(test_response_includes_content_type_html);

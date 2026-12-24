@@ -9,6 +9,7 @@
 #include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h"
 #include "network_drivers/presentation/http/http2/hpack/hpack.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
+#include "network_drivers/tls/tls.h" // TlsConn: the state that the bridge reads and sets
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -16,13 +17,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include <unity.h>
 
-TcpConn conn_pool[CONN_POOL_SLOTS];
-uint32_t protocore_ap_ip;
-
-// The session layer owns a connection's state and this suite stands in for it, the same way it
-// stands in for the transport's conn_pool above. Declared in network_drivers/session/session.h.
+// The session layer owns a connection's state and this suite stands in for it. Declared in
+// network_drivers/session/session.h.
 uint32_t http_req_start_ms[CONN_POOL_SLOTS];
-protocore_resp_sink_fn http_resp_sink[CONN_POOL_SLOTS];
+const HttpRespSink *http_resp_sink[CONN_POOL_SLOTS];
 uint8_t http_h2[CONN_POOL_SLOTS];
 uint8_t http_h2_checked[CONN_POOL_SLOTS];
 uint32_t http_h2_stream[CONN_POOL_SLOTS];
@@ -52,9 +50,23 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     return (int)n;
 }
 
+// The suite stands in for TLS: the octets of the engine are in g_out with no record around them.
+static TlsConn g_tls;
+static embed_bool g_write_fails;
+
+TlsConn *protocore_tls_conn_at(uint8_t slot)
+{
+    (void)slot;
+    return &g_tls;
+}
+
 int protocore_tls_write(uint8_t slot, const void *data, size_t len)
 {
     (void)slot;
+    if (g_write_fails)
+    {
+        return -1;
+    }
     if (g_out_len + len <= WIRE_MAX)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out + g_out_len), .src = (data), .bytes = (len));
@@ -168,6 +180,12 @@ static void feed_body(const Hdr *fields, size_t n, const Chunk *chunks, size_t c
 {
     wire_reset();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&conn_pool[0]), .val = (uint8_t)(0), .bytes = (sizeof conn_pool[0]));
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    TEST_ASSERT_NOT_NULL(conn_pool[0].pcb);
+    ConnPoolV.slot = 0;
+    ConnPoolV.st = CONN_ACTIVE;
+    ConnPool.set_state(protocore_conn_pool_span());
+    g_tls.state = TLS_CONN_DONE;
     H2Server.slot = 0;
     H2Server.open(protocore_h2_server_span());
     g_out_len = 0;
@@ -209,9 +227,13 @@ static void assert_accepted(void)
 
 void setUp(void)
 {
+    ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
+    ConnPool.init(protocore_conn_pool_span());
+    protocore_net_host_reset();
 }
 void tearDown(void)
 {
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
 void test_h2s_minimal_request_is_accepted(void)
@@ -577,9 +599,9 @@ void test_h2s_client_reset_drops_the_request(void)
     TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
 }
 
-// The connection has one request at a time. A HEADERS block on a newer stream takes it over, and the engine resets no
-// stream. None of the fields of the earlier request stay, and the DATA of the earlier stream stays out of the body.
-void test_h2s_second_stream_takes_over_the_request(void)
+// The connection has one request at a time. A stream that comes too early gets REFUSED_STREAM, and the client can send
+// its request again (RFC 9113 sec 8.7). The first request keeps its fields, and it gets the rest of its body.
+void test_h2s_a_second_stream_is_refused(void)
 {
     const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"x-first", "1"}};
     const Chunk open[] = {{1u, "abc", EMBED_FALSE}};
@@ -592,13 +614,14 @@ void test_h2s_second_stream_takes_over_the_request(void)
     data_add(&rest);
     wire_run();
     uint32_t err = 0u;
-    TEST_ASSERT_EQUAL_INT(0, out_count(H2_RST_STREAM, &err));
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_RST_STREAM, &err));
+    TEST_ASSERT_EQUAL_UINT32(H2_REFUSED_STREAM, err);
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
-    TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
-    TEST_ASSERT_EQUAL_STRING("/other", http_pool[0].path);
-    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].header_count);
-    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
-    TEST_ASSERT_EQUAL_UINT32(3u, http_h2_stream[0]);
+    TEST_ASSERT_EQUAL_STRING("POST", http_pool[0].method);
+    TEST_ASSERT_EQUAL_STRING("/up", http_pool[0].path);
+    TEST_ASSERT_EQUAL_UINT(1u, http_pool[0].header_count);
+    TEST_ASSERT_EQUAL_STRING("abcdef", (const char *)http_pool[0].body);
+    TEST_ASSERT_EQUAL_UINT32(1u, http_h2_stream[0]);
 }
 
 // RFC 9113 sec 8.1.1: a body with a sum that does not equal the Content-Length makes the request malformed. The engine
@@ -624,4 +647,134 @@ void test_h2s_body_that_breaks_its_bounds_is_refused(void)
     feed_body(g, 3, fit, 2u);
     assert_accepted();
     TEST_ASSERT_EQUAL_UINT(BODY_BUF_SIZE, http_pool[0].body_len);
+}
+
+// ---------------------------------------------------------------------------
+// The response sink
+// ---------------------------------------------------------------------------
+
+#define SINK protocore_h2_resp_sink
+#define HEAD_200 "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n"
+
+// A request on stream 1, and a connection that sends into the host stack.
+static void request_taken(void)
+{
+    const Hdr fields[] = {BASE3};
+    feed_request(fields, 3u);
+    assert_accepted();
+    g_out_len = 0u;
+}
+
+// The head and the body go to the stream of the request, and the last octets end it. The next request then has its
+// turn.
+void test_h2s_a_response_goes_to_the_stream_of_the_request(void)
+{
+    request_taken();
+    size_t room = 0u;
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
+    TEST_ASSERT_TRUE(SINK.room(0, &room));
+    TEST_ASSERT_TRUE(room > 0u);
+    TEST_ASSERT_TRUE(SINK.body(0, "abc", 3u, EMBED_FALSE));
+    TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_WHOLE));
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_HEADERS, NULL));
+    TEST_ASSERT_EQUAL_INT(2, out_count(H2_DATA, NULL)); // the second one has only END_STREAM
+    TEST_ASSERT_EQUAL_INT(0, out_count(H2_RST_STREAM, NULL));
+    TEST_ASSERT_FALSE(SINK.room(0, &room));
+}
+
+// The room is not more than the windows of the client, and the send storage keeps octets for the control frames.
+void test_h2s_the_room_of_a_response_has_two_bounds(void)
+{
+    request_taken();
+    size_t open = 0u;
+    TEST_ASSERT_TRUE(SINK.room(0, &open));
+    TEST_ASSERT_TRUE(open < protocore_net_sndbuf(conn_pool[0].pcb));
+    size_t room = 1u;
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 1200u));
+    TEST_ASSERT_TRUE(SINK.room(0, &room));
+    TEST_ASSERT_TRUE(room > 0u && room < 1200u - 256u);
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 300u));
+    TEST_ASSERT_TRUE(SINK.room(0, &room));
+    TEST_ASSERT_EQUAL_size_t(0u, room);
+}
+
+// A small window of the client bounds the room too (RFC 9113 sec 6.9.2: SETTINGS_INITIAL_WINDOW_SIZE).
+void test_h2s_a_small_window_bounds_the_room(void)
+{
+    static const uint8_t SETTINGS[6] = {0x00, 0x04, 0x00, 0x00, 0x00, 0x05};
+    request_taken();
+    uint8_t frame[H2_FRAME_HEADER_LEN];
+    H2FrameV.write_args.buf = frame;
+    H2FrameV.write_args.cap = sizeof(frame);
+    H2FrameV.write_args.length = sizeof(SETTINGS);
+    H2FrameV.write_args.type = H2_SETTINGS;
+    H2FrameV.write_args.flags = 0u;
+    H2FrameV.write_args.stream_id = 0u;
+    H2Frame.write_header(NULL);
+    in_add(frame, sizeof(frame));
+    in_add(SETTINGS, sizeof(SETTINGS));
+    wire_run();
+    size_t room = 0u;
+    TEST_ASSERT_TRUE(SINK.room(0, &room));
+    TEST_ASSERT_EQUAL_size_t(5u, room);
+}
+
+// A response that cannot go on resets its stream. A request that only HTTP/1.1 can answer gets HTTP_1_1_REQUIRED (RFC
+// 9113 sec 7).
+void test_h2s_a_response_with_no_end_resets_its_stream(void)
+{
+    uint32_t error = 0u;
+    request_taken();
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
+    TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_CUT));
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_RST_STREAM, &error));
+    TEST_ASSERT_EQUAL_UINT32(H2_INTERNAL_ERROR, error);
+    request_taken();
+    TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_NEEDS_HTTP11));
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_RST_STREAM, &error));
+    TEST_ASSERT_EQUAL_UINT32(H2_HTTP_1_1_REQUIRED, error);
+    TEST_ASSERT_EQUAL_INT(PARSE_METHOD, (int)http_pool[0].parse_state);
+}
+
+// The client cancels stream 1 while its response goes out, and sends a request on stream 3. The rest of the first
+// response goes nowhere, and the second request stays.
+void test_h2s_a_cancelled_response_leaves_the_next_request(void)
+{
+    const Hdr next[] = {{":method", "GET"}, {":scheme", "https"}, {":path", "/next"}};
+    request_taken();
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
+    uint8_t frame[H2_FRAME_HEADER_LEN + 4u];
+    H2FrameV.rst_args.buf = frame;
+    H2FrameV.rst_args.cap = sizeof(frame);
+    H2FrameV.rst_args.stream_id = 1u;
+    H2FrameV.rst_args.error = H2_CANCEL;
+    H2Frame.build_rst_stream(NULL);
+    in_add(frame, H2FrameV.n);
+    headers_add(3u, next, 3u, EMBED_TRUE);
+    wire_run();
+    size_t room = 1u;
+    TEST_ASSERT_FALSE(SINK.room(0, &room));
+    TEST_ASSERT_EQUAL_size_t(0u, room);
+    TEST_ASSERT_FALSE(SINK.end(0, HTTP_RESP_CUT));
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, (int)http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("/next", http_pool[0].path);
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_TRUE));
+    TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_WHOLE));
+}
+
+// The client does not get a frame that TLS does not take. The two ends are then out of step, and the connection closes.
+void test_h2s_a_frame_that_cannot_go_out_ends_the_connection(void)
+{
+    request_taken();
+    g_write_fails = EMBED_TRUE;
+    TEST_ASSERT_FALSE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
+    size_t room = 1u;
+    TEST_ASSERT_FALSE(SINK.room(0, &room));
+    TEST_ASSERT_FALSE(SINK.body(0, "a", 1u, EMBED_TRUE));
+    TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_CUT));
+    TEST_ASSERT_NOT_EQUAL(
+        CONN_ACTIVE, (int)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state));
+    g_write_fails = EMBED_FALSE;
 }

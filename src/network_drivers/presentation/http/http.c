@@ -483,12 +483,8 @@ void protocore_http_allow_append(const uint8_t *work)
 // error-and-close path.
 static void send_error_close(uint8_t slot_id, const char *status, const char *extra_hdr, const char *body)
 {
-    const TcpConn *conn = &conn_pool[slot_id];
-    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn->state) != CONN_ACTIVE ||
-        conn->pcb == NULL)
+    if (!protocore_resp_open(slot_id))
     {
-        HttpConnV.slot = slot_id;
-        HttpConn.reset(protocore_http_conn_span());
         return;
     }
 
@@ -516,31 +512,16 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
 
-    // The last write carries the flush, because send_flush is write+output in one marshal. Thus the response leaves in
-    // a single trip, with or without a body after the header.
+    // The last send also flushes. Thus the response leaves with or without a body after the header.
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
-    if (!HttpV.ok)
+    const embed_bool head_only = HttpV.ok;
+    embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, head_only);
+    if (sent && !head_only)
     {
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = header;
-        ConnPoolV.io.len = (embed_u16)hlen;
-        ConnPool.send(protocore_conn_pool_span());
-        ConnPoolV.io.data = body;
-        ConnPoolV.io.len = (embed_u16)blen;
-        ConnPool.send_flush(protocore_conn_pool_span());
+        sent = protocore_resp_body(slot_id, body, (size_t)blen, EMBED_TRUE);
     }
-    else
-    {
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = header;
-        ConnPoolV.io.len = (embed_u16)hlen;
-        ConnPool.send_flush(protocore_conn_pool_span());
-    }
-    ConnPoolV.slot = slot_id;
-    ConnPool.begin_close(protocore_conn_pool_span()); // dwell in CONN_CLOSING until the response drains
-    HttpConnV.slot = slot_id;
-    HttpConn.reset(protocore_http_conn_span());
+    protocore_resp_close(slot_id, sent);
 }
 
 // Send 405 Method Not Allowed with the required Allow header (RFC 7231 §6.5.5).
@@ -1030,6 +1011,37 @@ static void ws_feed_bytes(WsConn *ws, const uint8_t *bytes, int n)
 }
 #endif
 
+embed_bool protocore_http_answer_held(uint8_t slot)
+{
+#if PROTOCORE_ENABLE_FILE_SERVING
+    FileServingV.holds_slot_args.slot = slot;
+    FileServing.holds_slot(protocore_file_serving_span());
+    if (FileServingV.ok)
+    {
+        return EMBED_TRUE;
+    }
+#endif
+    return protocore_resp_holds_slot(slot);
+}
+
+void protocore_http_answer_pump(uint8_t slot)
+{
+#if PROTOCORE_ENABLE_FILE_SERVING
+    FileServingV.holds_slot_args.slot = slot;
+    FileServing.holds_slot(protocore_file_serving_span());
+    if (FileServingV.ok)
+    {
+        FileServingV.file_send_pump_args.slot_id = slot;
+        FileServing.file_send_pump(protocore_file_serving_span());
+        return;
+    }
+#endif
+    if (protocore_resp_holds_slot(slot))
+    {
+        chunk_send_pump(slot);
+    }
+}
+
 // The poll pump of HTTP, installed as the on_poll of the HTTP ProtoHandler. Thus the worker dispatch loop pumps HTTP
 // through the same seam as every other protocol, with no HTTP special case in the loop. Runs the file/chunk send pumps,
 // the WebSocket and SSE drains, and the keep-alive re-parse. It also dispatches a completed request into the route
@@ -1045,22 +1057,11 @@ void protocore_http_poll_slot(uint8_t *work)
         return;
     }
 #endif
-#if PROTOCORE_ENABLE_FILE_SERVING
-    // A file response in flight owns the connection. Page out the next window, and skip the rest of the pipeline until
-    // the whole body is out.
-    FileServingV.holds_slot_args.slot = i;
-    FileServing.holds_slot(protocore_file_serving_span());
-    if (FileServingV.ok)
+    // A response in flight owns the connection. Page out the next window, and skip the rest of the pipeline until the
+    // whole body is out.
+    if (protocore_http_answer_held(i))
     {
-        FileServingV.file_send_pump_args.slot_id = i;
-        FileServing.file_send_pump(protocore_file_serving_span());
-        return;
-    }
-#endif
-    // Likewise a chunked response in flight: pull + frame the next window.
-    if (protocore_resp_holds_slot(i))
-    {
-        chunk_send_pump(i);
+        protocore_http_answer_pump(i);
         return;
     }
 
@@ -1180,6 +1181,19 @@ void protocore_http_poll_slot(uint8_t *work)
         return;
     }
 #endif
+
+    // A client can send its next request before it reads the last response. The response starts with its head, and the
+    // send storage takes a head whole or not at all. Thus the request stays until the storage has room.
+    ConnPoolV.slot = i;
+    ConnPool.active(protocore_conn_pool_span());
+    if (ConnPoolV.ok)
+    {
+        ConnPool.sndbuf(protocore_conn_pool_span());
+        if (ConnPoolV.u16 < RESP_HDR_BUF_SIZE)
+        {
+            return;
+        }
+    }
 
     // HTTP connection
     if (http_pool[i].parse_state == PARSE_COMPLETE)

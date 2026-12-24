@@ -102,13 +102,38 @@ static const ProtoRegistryNs Protocols __attribute__((unused)) = {
  *                         defense) measures against this; unlike the transport's idle timer a
  *                         trickle byte cannot reset it.
  * @var http_resp_sink
- *                         the destination of a response, per connection.
+ *                         the calls that take a response, per connection. NULL is a connection of HTTP/1.1, and its
+ *                         responses go to the transport as they are.
  */
-typedef embed_bool (*protocore_resp_sink_fn)(uint8_t slot, int code, const char *content_type, const char *body,
-                                             size_t len);
-
 extern uint32_t http_req_start_ms[CONN_POOL_SLOTS];
-extern protocore_resp_sink_fn http_resp_sink[CONN_POOL_SLOTS];
+
+/** @brief How a response ends. */
+EMBED_ENUM_BYTE(HttpRespEnd, HTTP_RESP_NONE,
+                HTTP_RESP_WHOLE,       ///< the client has the whole response
+                HTTP_RESP_CUT,         ///< the response cannot go on, and the client must learn that
+                HTTP_RESP_NEEDS_HTTP11 ///< only HTTP/1.1 has a response to this request
+);
+
+/**
+ * @brief The calls of a protocol that frames a response itself, as HTTP/2 and HTTP/3 do.
+ *
+ * Each call takes the index of the connection. A response is one head, then the octets of its body in order, then its
+ * end.
+ */
+typedef struct
+{
+    /** @brief Send the head. It is in the form of HTTP/1.1, up to the empty line. @p last: the response has no body. */
+    embed_bool (*head)(uint8_t slot, const char *text, size_t len, embed_bool last);
+    /** @brief The octets of the body that can go out now. FALSE: the client takes no more of this response. */
+    embed_bool (*room)(uint8_t slot, size_t *octets);
+    /** @brief Send octets of the body, and never more than the room. @p last: the body ends with them. */
+    embed_bool (*body)(uint8_t slot, const void *octets, size_t len, embed_bool last);
+    /** @brief End the response. TRUE: the response belongs to the request of the connection, and that request is over.
+     */
+    embed_bool (*end)(uint8_t slot, HttpRespEnd how);
+} HttpRespSink;
+
+extern const HttpRespSink *http_resp_sink[CONN_POOL_SLOTS];
 
 #if PROTOCORE_ENABLE_HTTP2
 /**

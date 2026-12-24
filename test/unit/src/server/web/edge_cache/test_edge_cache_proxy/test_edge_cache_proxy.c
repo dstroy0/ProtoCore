@@ -775,7 +775,7 @@ void test_an_answer_with_no_entry_is_a_502(void)
         const uint8_t slot = (uint8_t)(k + 1u); // Explicit cast: a number of a connection
         request[9] = (char)('0' + k);           // Explicit cast: a digit
         connection_open(slot);
-        TEST_ASSERT_TRUE(host_peer_room(conn_pool[slot].pcb, 512u));
+        TEST_ASSERT_TRUE(host_peer_room(conn_pool[slot].pcb, RESP_HDR_BUF_SIZE));
         push_str(slot, request);
         HttpConnV.slot = slot;
         HttpConn.parse(protocore_http_conn_span());
@@ -815,7 +815,7 @@ void test_a_reset_with_a_body_in_flight(void)
     origin_begin();
     client_gets(REQUEST_FR, answer);
     connection_open(1u);
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[1].pcb, 512u));
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[1].pcb, RESP_HDR_BUF_SIZE));
     push_str(1u, REQUEST_FR);
     HttpConnV.slot = 1u;
     HttpConn.parse(protocore_http_conn_span());

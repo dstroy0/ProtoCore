@@ -8,6 +8,26 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An HTTPS, HTTP/2 or HTTP/3 answer with a large body does not get to the client
+
+- **Status:** FIXED 2026-12-24. A read of the response functions against RFC 9113 and RFC 9114 found it.
+- **What happens:** five defects are on one path.
+    - `protocore_tls_write` accepted only a write that fits in one TLS record. Thus an HTTPS body above about 2 KB did not
+      go out. A record that the send buffer refused also moved the record number, and the next record then failed at
+      the client.
+    - HTTP/2 and HTTP/3 sent only the status, the content type and the length. The other fields, such as
+      `Location` and `Set-Cookie`, did not go out.
+    - The chunked, template, file and redirect functions sent HTTP/1.1 text on an HTTP/2 connection.
+    - No writer read the flow control windows of HTTP/2. A body larger than the buffer of an HTTP/3 stream did not go out.
+    - The HTTP/2 server permitted eight streams, but it has one request for each connection. A second request got no
+      answer.
+- **Root cause:** the response sink took one whole response in one call. It had no way to report the free room, and no
+  way to take the other fields.
+- **Fix:** the sink is a table with `head`, `room`, `body` and `end`. Each writer uses it, and a body larger than the
+  room stays in memory until the poll loop sends the rest. `protocore_tls_write` checks the room first, and then uses as
+  many records as the data needs. The HTTP/2 server permits one stream. An HTTP/3 request that comes during an answer
+  stays in its stream until the answer ends.
+
 ## protocore_ssh_conn_accept gives an inbound connection the SSH entry that the reverse tunnel already uses
 
 - **Status:** FIXED 2026-08-11. A read of `protocore_ssh_conn_accept` against the `begin()` of `ssh_client.c` found it,

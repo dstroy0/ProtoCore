@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -239,6 +239,35 @@ void test_init_and_request(void)
     TEST_ASSERT_EQUAL_INT(1, acks2);
 }
 
+#define HEAD_PLAIN "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n"
+#define HEAD_TYPE "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\n"
+
+static embed_bool respond_head(uint32_t stream_id, const char *head, embed_bool end)
+{
+    H2ConnV.respond_args.stream_id = stream_id;
+    H2ConnV.respond_args.head = head;
+    H2ConnV.respond_args.head_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = MMGR_CARCER_MAX);
+    H2ConnV.respond_args.end = end;
+    H2Conn.respond_head(g_conn);
+    return H2ConnV.ok;
+}
+
+static embed_bool respond_data(uint32_t stream_id, const void *data, size_t len, embed_bool end)
+{
+    H2ConnV.respond_args.stream_id = stream_id;
+    H2ConnV.respond_args.data = (const uint8_t *)data;
+    H2ConnV.respond_args.data_len = len;
+    H2ConnV.respond_args.end = end;
+    H2Conn.respond_data(g_conn);
+    return H2ConnV.ok;
+}
+
+// A whole response with a body, in two steps.
+static embed_bool respond(uint32_t stream_id, const char *head, const char *body, size_t len)
+{
+    return respond_head(stream_id, head, EMBED_FALSE) && respond_data(stream_id, body, len, EMBED_TRUE);
+}
+
 static embed_bool rh_emit(void *ctx, const char *n, size_t nl, const char *v, size_t vl)
 {
     field_add((FieldList *)ctx, n, nl, v, vl);
@@ -263,9 +292,7 @@ void test_respond_roundtrip(void)
         (H2ConnV.recv_args.data = g_in, H2ConnV.recv_args.len = g_in_len, H2Conn.recv(g_conn), H2ConnV.ok));
 
     cap.out_len = 0;
-    TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                      H2ConnV.respond_args.content_type = "text/plain", H2ConnV.respond_args.body = "hi",
-                      H2ConnV.respond_args.body_len = 2, H2Conn.respond(g_conn), H2ConnV.ok));
+    TEST_ASSERT_TRUE(respond(1, HEAD_TYPE, "hi", 2));
 
     TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_HEADERS, NULL));
     TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_DATA, NULL));
@@ -898,17 +925,12 @@ void test_h2_respond_paths_and_goaway(void)
 {
     static Cap cap;
     establish(g_conn, &cap);
-    TEST_ASSERT_FALSE((H2ConnV.respond_args.stream_id = 99, H2ConnV.respond_args.status = 200,
-                       H2ConnV.respond_args.content_type = "text/plain", H2ConnV.respond_args.body = "x",
-                       H2ConnV.respond_args.body_len = 1, H2Conn.respond(g_conn), H2ConnV.ok));
+    TEST_ASSERT_FALSE(respond(99, HEAD_TYPE, "x", 1));
 
     open_stream(g_conn, 1);
-    H2_CONN_CTX(g_conn)->peer.max_frame_size = 4;
     cap.out_len = 0;
-    TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                      H2ConnV.respond_args.content_type = NULL, H2ConnV.respond_args.body = "0123456789",
-                      H2ConnV.respond_args.body_len = 10, H2Conn.respond(g_conn), H2ConnV.ok));
-    TEST_ASSERT_TRUE(count_frames(cap.out, cap.out_len, H2_DATA, NULL) >= 3);
+    TEST_ASSERT_TRUE(respond(1, HEAD_PLAIN, "0123456789", 10));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_DATA, NULL));
 
     cap.out_len = 0;
     (H2ConnV.goaway_args.error = 0, H2Conn.goaway(g_conn));
@@ -969,12 +991,13 @@ void test_h2_respond_content_type_too_big(void)
     static Cap cap;
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
-    char big_ct[1001];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_ct), .val = (uint8_t)('a'), .bytes = (1000));
-    big_ct[1000] = 0;
-    TEST_ASSERT_FALSE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                       H2ConnV.respond_args.content_type = big_ct, H2ConnV.respond_args.body = "x",
-                       H2ConnV.respond_args.body_len = 1, H2Conn.respond(g_conn), H2ConnV.ok));
+    static const char LINE[] = "HTTP/1.1 200 OK\r\nx-large: ";
+    static char big_ct[2u * PROTOCORE_H2_HDR_BLOCK];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big_ct, .val = (uint8_t)'&', .bytes = sizeof(big_ct) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct, .src = LINE, .bytes = sizeof(LINE) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct + sizeof(big_ct) - 5u, .src = "\r\n\r\n", .bytes = 4u);
+    big_ct[sizeof(big_ct) - 1u] = '\0';
+    TEST_ASSERT_FALSE(respond(1, big_ct, "x", 1));
 }
 
 void test_h2_null_callbacks(void)
@@ -1236,45 +1259,174 @@ void test_h2_continuation_after_stream_freed(void)
     size_t blen = build_request(block, sizeof block);
     size_t half = blen / 2;
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, block, half));
-    TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                      H2ConnV.respond_args.content_type = NULL, H2ConnV.respond_args.body = "x",
-                      H2ConnV.respond_args.body_len = 1, H2Conn.respond(g_conn), H2ConnV.ok));
+    TEST_ASSERT_TRUE(respond(1, HEAD_PLAIN, "x", 1));
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, 1, block + half, blen - half));
     TEST_ASSERT_EQUAL_INT(4, (int)cap.req_headers.n);
 }
 
-void test_h2_respond_default_chunk_size(void)
+// A head that is not whole sends no frame, and the stream can still get a good one.
+void test_h2_a_malformed_head_sends_nothing(void)
 {
     static Cap cap;
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
-    H2_CONN_CTX(g_conn)->peer.max_frame_size = 0;
     cap.out_len = 0;
-    static char body[1000];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('z'), .bytes = (sizeof body));
-    TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                      H2ConnV.respond_args.content_type = NULL, H2ConnV.respond_args.body = body,
-                      H2ConnV.respond_args.body_len = sizeof body, H2Conn.respond(g_conn), H2ConnV.ok));
-    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_DATA, NULL));
+    TEST_ASSERT_FALSE(respond_head(1, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n", EMBED_TRUE));
+    TEST_ASSERT_FALSE(respond_head(1, "HTTP/1.1 200 OK\r\nno field\r\n\r\n", EMBED_TRUE));
+    TEST_ASSERT_EQUAL_size_t(0u, cap.out_len);
+    TEST_ASSERT_TRUE(respond(1, HEAD_TYPE, "hi", 2));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_HEADERS, NULL));
 }
 
-void test_h2_respond_content_length_no_room(void)
+// Give the fields of the first HEADERS frame in the capture.
+static void response_fields(const Cap *cap, FieldList *fields)
+{
+    static uint8_t table[PROTOCORE_HPACK_BORROW];
+    static char scratch[PROTOCORE_H2_HDR_BLOCK];
+    H2FrameV.parse_args.buf = cap->out;
+    H2FrameV.parse_args.len = cap->out_len;
+    H2Frame.parse_header(NULL);
+    TEST_ASSERT_TRUE(H2FrameV.ok);
+    TEST_ASSERT_EQUAL_UINT8(H2_HEADERS, H2FrameV.header.type);
+    fields->n = 0u;
+    HpackV.init_args.max_bytes = 4096;
+    Hpack.dyn_init(table);
+    HpackV.decode_args.block = cap->out + H2_FRAME_HEADER_LEN;
+    HpackV.decode_args.len = H2FrameV.header.length;
+    HpackV.decode_args.scratch = scratch;
+    HpackV.decode_args.scratch_cap = sizeof(scratch);
+    HpackV.decode_args.emit = rh_emit;
+    HpackV.decode_args.ctx = fields;
+    Hpack.decode(table);
+    TEST_ASSERT_TRUE(HpackV.ok);
+}
+
+// RFC 9113 sec 8.2.1: each name is in lower case. Sec 8.2.2: the fields of an HTTP/1.1 connection do not go out. Each
+// other field of the head does, in its order.
+void test_rfc9113_s8_2_the_fields_of_the_head_go_out(void)
+{
+    static Cap cap;
+    static FieldList fields;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    cap.out_len = 0;
+    TEST_ASSERT_TRUE(respond_head(1,
+                                  "HTTP/1.1 302 Found\r\nLocation: /a\r\nConnection: keep-alive\r\n"
+                                  "Keep-Alive: timeout=5\r\nTransfer-Encoding: chunked\r\n"
+                                  "Set-Cookie:  a=1 \r\nX-Empty:\r\n\r\n",
+                                  EMBED_TRUE));
+    response_fields(&cap, &fields);
+    TEST_ASSERT_EQUAL_size_t(4u, fields.n);
+    TEST_ASSERT_EQUAL_STRING(":status", fields.f[0].name);
+    TEST_ASSERT_EQUAL_STRING("302", fields.f[0].value);
+    TEST_ASSERT_EQUAL_STRING("location", fields.f[1].name);
+    TEST_ASSERT_EQUAL_STRING("/a", fields.f[1].value);
+    TEST_ASSERT_EQUAL_STRING("set-cookie", fields.f[2].name);
+    TEST_ASSERT_EQUAL_STRING("a=1", fields.f[2].value);
+    TEST_ASSERT_EQUAL_STRING("x-empty", fields.f[3].name);
+    TEST_ASSERT_EQUAL_STRING("", fields.f[3].value);
+    TEST_ASSERT_BITS_HIGH(H2_FLAG_END_STREAM, cap.out[4]);
+}
+
+static size_t respond_room(uint32_t stream_id)
+{
+    H2ConnV.respond_args.stream_id = stream_id;
+    H2Conn.respond_room(g_conn);
+    TEST_ASSERT_TRUE(H2ConnV.ok);
+    return H2ConnV.n;
+}
+
+// RFC 9113 sec 6.9.1: a sender does not send more than the window of the stream and the window of the connection have.
+void test_rfc9113_s6_9_the_windows_bound_the_data(void)
+{
+    static const uint8_t DATA[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    TEST_ASSERT_TRUE(respond_head(1, HEAD_PLAIN, EMBED_FALSE));
+    H2_CONN_CTX(g_conn)->streams[0].send_window = 5;
+    TEST_ASSERT_EQUAL_size_t(5u, respond_room(1));
+    cap.out_len = 0;
+    TEST_ASSERT_FALSE(respond_data(1, DATA, 6u, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_size_t(0u, cap.out_len);
+    TEST_ASSERT_TRUE(respond_data(1, DATA, 5u, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_size_t(0u, respond_room(1));
+    TEST_ASSERT_TRUE(respond_data(1, NULL, 0u, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_DATA, NULL));
+
+    // The peer opens the window of the stream. The connection then has fewer octets.
+    static const uint8_t INCREMENT[4] = {0x00, 0x00, 0x00, 0x64};
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_WINDOW_UPDATE, 0, 1, INCREMENT, 4));
+    H2_CONN_CTX(g_conn)->conn_send_window = 3;
+    TEST_ASSERT_EQUAL_size_t(3u, respond_room(1));
+    H2_CONN_CTX(g_conn)->streams[0].send_window = -7; // sec 6.9.2: a SETTINGS frame can do that
+    TEST_ASSERT_EQUAL_size_t(0u, respond_room(1));
+
+    // The end needs no window. After it the stream has no entry.
+    cap.out_len = 0;
+    TEST_ASSERT_TRUE(respond_data(1, NULL, 0u, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_size_t(H2_FRAME_HEADER_LEN, cap.out_len);
+    TEST_ASSERT_BITS_HIGH(H2_FLAG_END_STREAM, cap.out[4]);
+    H2Conn.respond_room(g_conn);
+    TEST_ASSERT_FALSE(H2ConnV.ok);
+    TEST_ASSERT_FALSE(respond_data(1, NULL, 0u, EMBED_TRUE));
+}
+
+// RFC 9113 sec 6.9.2: SETTINGS_INITIAL_WINDOW_SIZE moves the window of each open stream by the difference, and it can
+// go below zero. A window above 2^31-1 is a connection error.
+void test_rfc9113_s6_9_2_settings_move_the_open_windows(void)
+{
+    static const uint8_t SMALL[6] = {0x00, 0x04, 0x00, 0x00, 0x00, 0x05};
+    static const uint8_t LARGEST[6] = {0x00, 0x04, 0x7F, 0xFF, 0xFF, 0xFF};
+    static const uint8_t ONE[4] = {0x00, 0x00, 0x00, 0x01};
+    static const uint8_t DATA[8] = {0};
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    TEST_ASSERT_TRUE(respond_data(1, DATA, sizeof(DATA), EMBED_FALSE));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, sizeof(SMALL)));
+    TEST_ASSERT_EQUAL_INT32(-3, H2_CONN_CTX(g_conn)->streams[0].send_window);
+    TEST_ASSERT_EQUAL_size_t(0u, respond_room(1));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, sizeof(LARGEST)));
+    TEST_ASSERT_EQUAL_INT32(INT32_MAX - 8, H2_CONN_CTX(g_conn)->streams[0].send_window);
+    // The client gives nine octets more in window updates. The window then has its bound, and one more octet.
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, sizeof(SMALL)));
+    for (int count = 0; count < 9; count++)
+    {
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_WINDOW_UPDATE, 0, 1, ONE, sizeof(ONE)));
+    }
+    TEST_ASSERT_FALSE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, sizeof(LARGEST)));
+}
+
+// A large body goes out in frames of one region each, and only the last one has END_STREAM.
+void test_h2_a_large_body_goes_out_in_more_frames(void)
+{
+    static uint8_t body[PROTOCORE_H2_HDR_BLOCK + 100u];
+    static Cap cap;
+    establish(g_conn, &cap);
+    open_stream(g_conn, 1);
+    cap.out_len = 0;
+    TEST_ASSERT_TRUE(respond_data(1, body, sizeof(body), EMBED_TRUE));
+    TEST_ASSERT_EQUAL_INT(2, count_frames(cap.out, cap.out_len, H2_DATA, NULL));
+    TEST_ASSERT_EQUAL_UINT8(0u, cap.out[4]);
+    TEST_ASSERT_BITS_HIGH(H2_FLAG_END_STREAM, cap.out[PROTOCORE_H2_HDR_BLOCK + 4u]);
+    TEST_ASSERT_EQUAL_size_t(sizeof(body) + 2u * H2_FRAME_HEADER_LEN, cap.out_len);
+}
+
+// A response that cannot go on ends its stream with a code, and the application learns of the reset.
+void test_h2_a_response_can_reset_its_stream(void)
 {
     static Cap cap;
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
     cap.out_len = 0;
-
-    char ct[251];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ct), .val = (uint8_t)('&'), .bytes = (250));
-    ct[250] = 0;
-    TEST_ASSERT_FALSE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                       H2ConnV.respond_args.content_type = ct, H2ConnV.respond_args.body = "hi",
-                       H2ConnV.respond_args.body_len = 2, H2Conn.respond(g_conn), H2ConnV.ok));
-    TEST_ASSERT_EQUAL_INT(0, count_frames(cap.out, cap.out_len, H2_HEADERS, NULL));
-
-    TEST_ASSERT_TRUE((H2ConnV.respond_args.stream_id = 1, H2ConnV.respond_args.status = 200,
-                      H2ConnV.respond_args.content_type = "text/plain", H2ConnV.respond_args.body = "hi",
-                      H2ConnV.respond_args.body_len = 2, H2Conn.respond(g_conn), H2ConnV.ok));
-    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_HEADERS, NULL));
+    H2ConnV.respond_args.stream_id = 1;
+    H2ConnV.respond_args.error = H2_HTTP_1_1_REQUIRED;
+    H2Conn.respond_reset(g_conn);
+    TEST_ASSERT_TRUE(H2ConnV.ok);
+    TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_RST_STREAM, NULL));
+    TEST_ASSERT_EQUAL_UINT8(H2_HTTP_1_1_REQUIRED, cap.out[H2_FRAME_HEADER_LEN + 3u]);
+    TEST_ASSERT_EQUAL_UINT32(1u, cap.reset_sid);
+    H2Conn.respond_reset(g_conn);
+    TEST_ASSERT_FALSE(H2ConnV.ok);
 }

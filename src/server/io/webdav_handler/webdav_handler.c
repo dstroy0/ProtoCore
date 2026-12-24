@@ -480,11 +480,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
 // Send an answer with no body. @p extra_headers is a text of whole header lines, or "".
 static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers)
 {
-    ConnPoolV.slot = slot_id;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
+    if (!protocore_resp_open(slot_id))
     {
-        HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
         return;
     }
     embed_bool keep;
@@ -519,11 +516,8 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
         protocore_resp_head_refuse(slot_id);
         return;
     }
-    ConnPoolV.slot = slot_id;
-    ConnPoolV.io.data = header;
-    ConnPoolV.io.len = (embed_u16)hlen;
-    ConnPool.send(protocore_conn_pool_span());
-    protocore_resp_end(slot_id, code, 0, keep, /*pre_flushed=*/EMBED_FALSE);
+    const embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, EMBED_TRUE);
+    protocore_resp_end(slot_id, code, 0, (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
 }
 
 // --- the program's shared state, beside the namespace not on it -------------

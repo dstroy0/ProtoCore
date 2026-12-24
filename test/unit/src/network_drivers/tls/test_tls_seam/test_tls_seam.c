@@ -773,3 +773,94 @@ void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
     TEST_IGNORE_MESSAGE("the build has no TLS client");
 #endif
 }
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+// Open each record that the server sent, in order, into @p text. Gives the count of the octets.
+static size_t client_opens(uint8_t *text, size_t cap)
+{
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    size_t at = 0u;
+    size_t have = 0u;
+    while (at < len)
+    {
+        const size_t record = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((size_t)sent[at + 3u] << 8) | sent[at + 4u]);
+        TlsCiphertext info;
+        TlsRecordV.key.keys = &g_client.ap_rx;
+        TlsRecordV.sealed.rec = sent + at;
+        TlsRecordV.sealed.rec_len = record;
+        TlsRecordV.sealed.info = &info;
+        TlsRecordV.out_args.out = text + have;
+        TlsRecordV.out_args.out_cap = cap - have;
+        TlsRecord.unprotect(NULL);
+        TEST_ASSERT_TRUE(TlsRecordV.ok);
+        TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
+        have += info.pt_len;
+        at += record;
+    }
+    TEST_ASSERT_EQUAL_UINT(len, at);
+    return have;
+}
+#endif
+
+// A send larger than one record goes out in more records (RFC 8446 sec 5.1), and the client gets the same octets.
+void test_rfc8446_s5_1_a_large_send_goes_out_in_more_records(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static uint8_t text[2u * PROTOCORE_TLS_SEAM_OUT_CAP];
+    static uint8_t got[sizeof(text) + 64u];
+    for (size_t index = 0; index < sizeof(text); index++)
+    {
+        text[index] = (uint8_t)(index * 7u); // explicit cast: a pattern of octets
+    }
+    both_ends_up();
+    TEST_ASSERT_EQUAL_INT((int)sizeof(text), protocore_tls_write(0, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_UINT(sizeof(text), client_opens(got, sizeof(got)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(text, got, sizeof(text));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_write(0, text, 0u));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, text, (size_t)UINT16_MAX + 1u));
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
+// Each record has the next number of its key (RFC 8446 sec 5.3). A send with too little room puts nothing on the wire
+// and takes no number. Thus the client opens the next record.
+void test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static const uint8_t DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    uint8_t got[32];
+    both_ends_up();
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, sizeof(DATA) + 21u));
+    size_t len = 0u;
+    tcp_capture_reset();
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, DATA, sizeof(DATA)));
+    (void)protocore_net_host_sent(&len);
+    TEST_ASSERT_EQUAL_UINT(0u, len);
+    TEST_ASSERT_EQUAL_INT((int)sizeof(DATA) - 1, protocore_tls_write(0, DATA, sizeof(DATA) - 1u));
+    TEST_ASSERT_EQUAL_UINT(sizeof(DATA) - 1u, client_opens(got, sizeof(got)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, got, sizeof(DATA) - 1u);
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
+// A block that the pool no longer has takes no octets. The record then has a number that the client never gets. Thus
+// the connection fails, and it sends no more records.
+void test_a_record_that_the_transport_refuses_ends_the_connection(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    both_ends_up();
+    protocore_pcb *const pcb = conn_pool[0].pcb;
+    conn_pool[0].pcb = NULL;
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, "x", 1u));
+    TEST_ASSERT_FALSE(protocore_tls_established(0));
+    conn_pool[0].pcb = pcb;
+    client_gone();
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}

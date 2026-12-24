@@ -370,10 +370,13 @@ embed_bool protocore_tls_established(uint8_t slot);
 int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len);
 
 /**
- * @brief Seal @p len bytes into one application record on @p slot and put it on the wire.
+ * @brief Seal @p len bytes into application records on @p slot and put them on the wire.
  *
- * @return @p len after the record goes into the queue, or < 0 when it did not fit one record, or the transport refused
- *         it.
+ * All the bytes go out, or none of them. A send with too little room seals nothing, and the caller can send the same
+ * bytes later.
+ *
+ * @return @p len after the records go into the queue, or < 0 when the connection has no keys, or the send storage has
+ *         too little room.
  */
 int protocore_tls_write(uint8_t slot, const void *data, size_t len);
 

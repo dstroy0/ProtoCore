@@ -559,10 +559,37 @@ void note_response(uint8_t slot_id, int code, int body_len);
 void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep, embed_bool pre_flushed);
 
 /**
+ * @brief The way of an answer to the client. Every writer of a response uses these calls, in this order.
+ *
+ * A writer builds one head in the form of HTTP/1.1. On an HTTP/2 or HTTP/3 connection the sink of the connection frames
+ * the head and the body. On every other connection they go to the transport as they are.
+ */
+/** @brief Whether an answer can go out on connection @p slot_id. A FALSE dropped its request. */
+embed_bool protocore_resp_open(uint8_t slot_id);
+/** @brief Send the head, up to its empty line. @p last tells that no body follows. FALSE: the answer must end. */
+embed_bool protocore_resp_head(uint8_t slot_id, const char *head, size_t len, embed_bool last);
+/** @brief The octets of the body that can go out now. FALSE: the client takes no more, and the answer must end. */
+embed_bool protocore_resp_room(uint8_t slot_id, size_t *octets);
+/** @brief Send octets of the body, and never more than the room. @p last tells that the body ends with them. */
+embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, size_t len, embed_bool last);
+/** @brief End an answer that closes its connection. @p whole tells that all of it went out. No access log entry. */
+void protocore_resp_close(uint8_t slot_id, embed_bool whole);
+/** @brief Send out what waits in the transport. */
+void protocore_resp_push(uint8_t slot_id);
+/**
+ * @brief Refuse a request that only HTTP/1.1 can answer: a WebSocket or an event stream, which take a connection.
+ *
+ * @return EMBED_TRUE on an HTTP/2 or HTTP/3 connection. The client then has an error that tells it to use HTTP/1.1, and
+ *         the request is over. EMBED_FALSE on every other connection, and nothing changes.
+ */
+embed_bool protocore_resp_needs_http11(uint8_t slot_id);
+
+/**
  * @brief Resolve the Connection response header and report keep-alive intent.
  *
  * One owner for the keep-alive decision. It returns "Connection: keep-alive\r\n" or "Connection: close\r\n". Through @p
- * keep_out, it tells if the connection stays alive. Always reports close in a build with no keep-alive.
+ * keep_out, it tells if the connection stays alive. Always reports close in a build with no keep-alive. An HTTP/2 or
+ * HTTP/3 connection has no such header: the text is empty, and the connection stays alive.
  */
 const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out);
 

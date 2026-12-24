@@ -200,15 +200,23 @@ interfaces.
 **The request and response core does not depend on the protocol or its version.** Each
 version (HTTP/1.1, HTTP/2 and HTTP/3) becomes the shared `HttpReq`, and each goes to one
 `match_and_execute` / route / `Handler`. The response goes back through the symmetric **TX
-interface**: a `protocore_resp_sink_fn` function pointer for each connection
-(`http_resp_sink[slot]`, `session.h`). HTTP/2 sets it at ALPN, and HTTP/3 sets it at dispatch.
-Where it has a value, `send_text()` / `send_empty()` call
-`http_resp_sink[slot](slot, code, content_type, payload, body_len)`. `h2` frames the reply as
-HEADERS+DATA on the stream, and `h3` sends an HTTP/3 response on its QUIC stream.
+interface**: an `HttpRespSink` table for each connection (`http_resp_sink[slot]`, `session.h`).
+HTTP/2 sets it at ALPN, and HTTP/3 sets it at dispatch. The table has four functions:
 
-Where it has no value, they build the HTTP/1.1 message. So the response methods name no
-protocol. It is the TX side of the RX `ProtoHandler` interface: the request decode and the
-response encode both sit behind one interface for each connection.
+- `head` sends the response head. The response methods build one head in the form of HTTP/1.1, and
+  the module `http_head` gives its fields to HTTP/2 and HTTP/3.
+- `room` gives the number of body bytes that the stream takes now. The flow control of the
+  protocol and the send buffer set it.
+- `body` sends a part of the body.
+- `end` ends the response, or uses a reset of its stream when the body is not whole.
+
+`h2` frames these as HEADERS and DATA on the stream, and `h3` does the same on its QUIC stream.
+With no table, the same bytes go out as an HTTP/1.1 message. A body that is larger than the room
+stays in memory, and the poll loop sends the rest. This applies to text, template, chunked and
+file bodies.
+
+So the response methods name no protocol. It is the TX side of the RX `ProtoHandler` interface:
+the request decode and the response encode both sit behind one interface for each connection.
 
 ### The request lifecycle in full
 
@@ -259,7 +267,7 @@ module on disk.
 
 4. **The response path is behind one TX interface.** `send_text()` / `send_empty()` do not
    branch on `conn->h2` / `conn->h3`. A protocol that frames its own response sets a
-   `http_resp_sink[slot]` function pointer: h2 at ALPN, h3 at dispatch. The response methods
+   `http_resp_sink[slot]` table: h2 at ALPN, h3 at dispatch. The response methods
    go through it. So the L7 response functions name no protocol. This is the TX side of the
    RX `ProtoHandler` interface. To add a protocol that frames its own response, set one
    `http_resp_sink`. Do not change the response functions.

@@ -32,6 +32,12 @@ static int layer_write(uint8_t slot, const void *data, size_t len)
     return (int)len; // explicit cast: a case writes a few octets
 }
 
+// A layer that adds 22 octets to each send
+static size_t layer_room(size_t wire)
+{
+    return wire > 22u ? wire - 22u : 0u;
+}
+
 static void layer_end(uint8_t slot)
 {
     TEST_ASSERT_EQUAL_UINT8(0u, slot);
@@ -48,7 +54,8 @@ static void layer_free(uint8_t slot)
     }
 }
 
-static const TcpSecureLayer LAYER = {.write = layer_write, .conn_end = layer_end, .conn_free = layer_free};
+static const TcpSecureLayer LAYER = {
+    .write = layer_write, .room = layer_room, .conn_end = layer_end, .conn_free = layer_free};
 
 static void advance_to(uint32_t ms)
 {
@@ -140,14 +147,19 @@ static void released_by_the_worker(unsigned ends, unsigned frees)
     released(ends, frees);
 }
 
-// A record adds a header and a tag to its text (RFC 8446 sec 5.2). Thus the pool reports 64 octets less than the stack
-// has, and zero where the stack has 64 or less.
-void test_the_send_room_leaves_64_octets_for_the_record(void)
+// A record adds a header and a tag to its text (RFC 8446 sec 5.2). Thus the security layer turns the room of the stack
+// into the room of a send. A connection with tls set and no layer has no room.
+void test_the_security_layer_gives_the_send_room(void)
 {
     (void)secure_open();
     ConnPool.sndbuf(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb) - 64u, ConnPoolV.u16);
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 64u));
+    TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb) - 22u, ConnPoolV.u16);
+    layer_install(NULL);
+    ConnPoolV.slot = 0;
+    ConnPool.sndbuf(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL_UINT16(0u, ConnPoolV.u16);
+    layer_install(&LAYER);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 22u));
     ConnPool.sndbuf(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT16(0u, ConnPoolV.u16);
 }

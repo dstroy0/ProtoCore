@@ -71,7 +71,7 @@ typedef struct
     void (*on_stream_closed)(void *app, uint8_t *qc, uint64_t stream_id);
 } QuicConnCallbacks;
 
-/** @brief The client's first Initial packet, as a connection is opened from it. */
+/** @brief The client's first Initial packet, which opens a connection. */
 typedef struct
 {
     const struct QuicTlsConfig *cfg; ///< cert / key / transport params; the engine fills the two connection ids
@@ -186,6 +186,11 @@ typedef struct
  *                                    drive loss recovery; call once per poll before @ref QuicConnNs::send
  * @var QuicConnNs::stream_send
  *                                    queue bytes on a stream
+ * @var QuicConnNs::stream_room
+ *                                 the bytes that a stream_send can take now. FALSE: our side of the stream ended
+ * @var QuicConnNs::stream_reset
+ *                                 end our side of the stream with a RESET_STREAM, which has the code of
+ * stream_stop_args
  * @var QuicConnNs::stream_stop
  *                                    ask the client to end its side of a stream (RFC 9000 sec 3.5)
  * @var QuicConnNs::owns
@@ -237,6 +242,8 @@ typedef struct
     void (*const send)(uint8_t *work);
     void (*const on_timeout)(uint8_t *work);
     void (*const stream_send)(uint8_t *work);
+    void (*const stream_room)(uint8_t *work);
+    void (*const stream_reset)(uint8_t *work);
     void (*const stream_stop)(uint8_t *work);
     void (*const owns)(uint8_t *work);
     void (*const close)(uint8_t *work);
@@ -253,6 +260,8 @@ void protocore_quic_conn_recv(uint8_t *work);
 void protocore_quic_conn_send(uint8_t *work);
 void protocore_quic_conn_on_timeout(uint8_t *work);
 void protocore_quic_conn_stream_send(uint8_t *work);
+void protocore_quic_conn_stream_room(uint8_t *work);
+void protocore_quic_conn_stream_reset(uint8_t *work);
 void protocore_quic_conn_stream_stop(uint8_t *work);
 void protocore_quic_conn_owns(uint8_t *work);
 void protocore_quic_conn_close(uint8_t *work);
@@ -271,6 +280,8 @@ static const QuicConnNs QuicConn __attribute__((unused)) = {
     .send = protocore_quic_conn_send,
     .on_timeout = protocore_quic_conn_on_timeout,
     .stream_send = protocore_quic_conn_stream_send,
+    .stream_room = protocore_quic_conn_stream_room,
+    .stream_reset = protocore_quic_conn_stream_reset,
     .stream_stop = protocore_quic_conn_stream_stop,
     .owns = protocore_quic_conn_owns,
     .close = protocore_quic_conn_close,

@@ -4192,8 +4192,10 @@ protocore_env(native_h2conn
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP2=1"
+    "PROTOCORE_H2_MAX_STREAMS=8"
   LIBS
     pc_idemip
   INCLUDES
@@ -4219,12 +4221,29 @@ protocore_env(native_h2server
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP2=1"
     "PROTOCORE_ENABLE_TLS=1"
     "PROTOCORE_ENABLE_JWT=1"
     "PROTOCORE_ENABLE_WEBDAV=1"
     "PROTOCORE_ENABLE_FILE_SERVING=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -4264,6 +4283,7 @@ protocore_env(native_h3_conn
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4309,6 +4329,7 @@ protocore_env(native_h3_e2e
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4342,7 +4363,7 @@ protocore_env(native_h3_frame_rfc
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# HTTP/3 dispatch bridge end-to-end through PC (the full Layer-7 app built with PROTOCORE_ENABLE_HTTP3=1).
+# The HTTP/3 server with the route table.
 protocore_env(native_h3_server
   SUITE unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server
   SOURCES
@@ -4432,6 +4453,7 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -4854,6 +4876,24 @@ protocore_env(native_http_delivery
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_DELIVERY=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The fields of an HTTP/1.1 response head, as HTTP/2 and HTTP/3 send them (RFC 9113 sec 8.2, RFC 9114 sec 4.2).
+protocore_env(native_http_head
+  SUITE unit/src/network_drivers/presentation/http/http_head/test_http_head
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HTTP2=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -7571,6 +7611,96 @@ protocore_env(native_opcua_server
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The OPC UA server in a build with no time source and no NTP.
+protocore_env(native_opcua_server_no_clock
+  SUITE unit/src/services/opcua/test_opcua_server
+  SOURCES
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
+    "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/protocore/protocore.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/file_serving/file_serving.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/http_range/http_range.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/server/io/response/response.c"
+    "${PROTOCORE_ROOT}/src/server/io/websocket_sse/websocket_sse.c"
+    "${PROTOCORE_ROOT}/src/server/regex/regex.c"
+    "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
+    "${PROTOCORE_ROOT}/src/server/io/webdav_handler/webdav_handler.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
+    "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
+    "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
+    "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/services/opcua/opcua.c"
+    "${PROTOCORE_ROOT}/src/services/opcua/opcua_client/opcua_client.c"
+  DEFINES
+    "BODY_BUF_SIZE=512"
+    "PROTOCORE_ENFORCE_HOST_HEADER=0"
+    "PROTOCORE_ENABLE_STATS=1"
+    "PROTOCORE_ENABLE_METRICS=1"
+    "PROTOCORE_ENABLE_ETAG=1"
+    "PROTOCORE_ENABLE_WEB_TERMINAL=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_MULTIPART=1"
+    "PROTOCORE_ENABLE_WEB_ASSETS=1"
+    "PROTOCORE_ENABLE_HTTP_ROUTE=1"
+    "PROTOCORE_ENABLE_JSON=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_HTTP_CLOCK=1"
+    "PROTOCORE_ENABLE_OPCUA=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_OPCUA_CLIENT=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # OpenADR 3.0 JSON codec (services/energy/openadr): the event (programID + eventName + interval payloads) and report (VEN reading) JSON documents build, with escapes + a no-stdlib 3-decimal formatter.
 protocore_env(native_openadr
   SUITE unit/src/services/energy/openadr/test_openadr
@@ -8684,6 +8814,7 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_NET_STACK=1"
@@ -9325,6 +9456,126 @@ protocore_env(native_response_headers
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
     "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1.
+protocore_env(native_response_sink
+  SUITE unit/src/server/io/response/test_response
+  SOURCES
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/presentation.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/session/session.c"
+    "${PROTOCORE_ROOT}/src/server/protocore_builtins/protocore_builtins.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha1/sha1.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/websocket/websocket.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/sse/sse.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/multipart/multipart.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/protocore/protocore.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/file_serving/file_serving.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/http_range/http_range.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/auth/auth.c"
+    "${PROTOCORE_ROOT}/src/server/io/response/response.c"
+    "${PROTOCORE_ROOT}/src/server/io/websocket_sse/websocket_sse.c"
+    "${PROTOCORE_ROOT}/src/server/regex/regex.c"
+    "${PROTOCORE_ROOT}/src/server/io/middleware/middleware.c"
+    "${PROTOCORE_ROOT}/src/server/io/webdav_handler/webdav_handler.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/web_assets/web_assets.c"
+    "${PROTOCORE_ROOT}/src/server/web/web_terminal/web_terminal.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/ntp_service/ntp_service.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/route/http_route/http_route.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/server/signaling/signaling/signaling.c"
+    "${PROTOCORE_ROOT}/src/server/storage/filesystem/filesystem.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/shared/http_date/http_date.c"
+    "${PROTOCORE_ROOT}/src/shared/log/log.c"
+    "${PROTOCORE_ROOT}/src/shared/pcap/pcap.c"
+    "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_platform.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/protocore_dma_host.c"
+    "${PROTOCORE_ROOT}/src/server/io/http_clock/http_clock.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_server/quic_server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/h3_server/h3_server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf/hkdf.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/qpack/qpack.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha256/hmac_sha256.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha512/sha512.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/curve25519/curve25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ed25519/ed25519.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/ghash/ghash.c"
+    "${PROTOCORE_ROOT}/src/crypto/aead/aes128gcm/aes128gcm.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha384/sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
+    "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_head/http_head.c"
+  DEFINES
+    "BODY_BUF_SIZE=512"
+    "PROTOCORE_ENFORCE_HOST_HEADER=0"
+    "PROTOCORE_ENABLE_STATS=1"
+    "PROTOCORE_ENABLE_METRICS=1"
+    "PROTOCORE_ENABLE_ETAG=1"
+    "PROTOCORE_ENABLE_WEB_TERMINAL=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_MULTIPART=1"
+    "PROTOCORE_ENABLE_WEB_ASSETS=1"
+    "PROTOCORE_ENABLE_HTTP_ROUTE=1"
+    "PROTOCORE_ENABLE_JSON=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_HTTP_CLOCK=1"
+    "PROTOCORE_ENABLE_HTTP3=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
     "PROTOCORE_ENABLE_UDP=1"
   LIBS
     pc_idemip

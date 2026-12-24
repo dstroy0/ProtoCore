@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -411,8 +411,12 @@ void test_chunked_backpressure_resumes_across_polls()
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     // The peer holds its ACKs back, and the send storage takes the head and 8 octets more. A chunk frame needs 12.
+    // The poll starts no request with so little room. Thus the case calls the handler of the route.
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, (uint16_t)(head_len + 8u)));
-    feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
+    push_str(0, "GET /c HTTP/1.1\r\n\r\n");
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    h_two5(0, &http_pool[0]);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
         ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,

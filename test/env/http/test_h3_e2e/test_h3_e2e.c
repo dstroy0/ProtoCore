@@ -84,15 +84,29 @@ static void app_field(void *, uint8_t *, uint64_t, const char *name, size_t nlen
     keep_field(g_method, sizeof(g_method), ":method", name, nlen, value, vlen);
     keep_field(g_path, sizeof(g_path), ":path", name, nlen, value, vlen);
 }
+// Send a whole response in two steps: the head, then the body.
+static embed_bool answer(uint8_t *h3, uint64_t stream_id, const char *head, const void *body, size_t len)
+{
+    H3ConnV.respond_args.stream_id = stream_id;
+    H3ConnV.respond_args.head = head;
+    H3ConnV.respond_args.head_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = 512u);
+    H3ConnV.respond_args.end = (embed_bool)(len == 0u);
+    H3Conn.respond_head(h3);
+    if (!H3ConnV.ok || len == 0u)
+    {
+        return H3ConnV.ok;
+    }
+    H3ConnV.respond_args.data = (const uint8_t *)body;
+    H3ConnV.respond_args.data_len = len;
+    H3ConnV.respond_args.end = EMBED_TRUE;
+    H3Conn.respond_data(h3);
+    return H3ConnV.ok;
+}
+
 static void app_request(void *app, uint8_t *h3, uint64_t sid, const uint8_t *, size_t)
 {
     (void)app;
-    H3ConnV.respond_args.stream_id = sid;
-    H3ConnV.respond_args.status = 200;
-    H3ConnV.respond_args.content_type = "text/plain";
-    H3ConnV.respond_args.body = (const uint8_t *)"hello h3";
-    H3ConnV.respond_args.body_len = 8;
-    H3Conn.respond(h3);
+    (void)answer(h3, sid, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n", (const uint8_t *)"hello h3", 8);
 }
 
 static void fill()
@@ -413,7 +427,7 @@ void test_http3_get_end_to_end()
     TEST_ASSERT_TRUE(QuicConnV.established);
 
     QuicConnV.bind.b = qc_b;
-    // Drain: send is called until it reports nothing left. Thus the call is the condition.
+    // Send until the engine has no datagram left
     do
     {
         QuicConnV.send_args.out = sdg;
@@ -449,7 +463,7 @@ void test_http3_get_end_to_end()
 
     embed_bool got = EMBED_FALSE;
     QuicConnV.bind.b = qc_b;
-    // Drain: send is called until it reports nothing left. Thus the call is the condition.
+    // Send until the engine has no datagram left
     for (;;)
     {
         QuicConnV.send_args.out = sdg;

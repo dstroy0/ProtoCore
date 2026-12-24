@@ -5,10 +5,9 @@
  * @file h3_server.h
  * @brief Bridge between the HTTP/3 server (protocore_quic_server) and the server's request pipeline.
  *
- * protocore_quic_server hands out a completed request as semantic fields. This module maps those fields
- * into the reserved dispatch slot's HttpReq, installs a response sink that frames the reply back
- * onto the originating QUIC stream, and runs the route table. The handler path is the one every
- * other protocol takes: send_text() writes through the sink and not a pcb.
+ * The server protocore_quic_server gives the fields of a request. This module puts them into the HttpReq of the
+ * reserved dispatch entry, and runs the route table. Each handler works as it does for HTTP/1.1: its response goes
+ * through the sink of this module to the QUIC stream of the request.
  *
  * The h2 side of the same seam is http2/h2_server.h.
  *
@@ -31,7 +30,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint32_t conn_id;   ///< the QUIC connection a response routes back on
-    uint64_t stream_id; ///< the stream it is written on
+    uint64_t stream_id; ///< the stream of the request and of its response
 } H3StreamRef;
 
 /** @brief One field of a request, a pseudo-header or an ordinary one (RFC 9114 sec 4.2). */
@@ -50,7 +49,7 @@ typedef struct
     size_t body_len;     ///< how many
 } H3ReqArgs;
 
-/** @brief Where random bytes are drawn. */
+/** @brief The destination of random bytes. */
 typedef struct
 {
     uint8_t *out; ///< where rng writes
@@ -69,11 +68,14 @@ typedef struct
  * @var H3ServerNs::req
  *                             the body of the request
  * @var H3ServerNs::rng_args
- *                             where random bytes are drawn
+ *                             the destination of random bytes
  * @var H3ServerNs::field
- *                             put one field into the request of the reserved dispatch slot
+ *                             put one field into the request of the reserved entry
  * @var H3ServerNs::request
  *                             end that request, and run it through the route table or refuse it
+ * @var H3ServerNs::poll
+ *                             send the next part of a response that is larger than the buffer of its stream; the loop
+ *                             calls it before ::QuicServerNs::poll
  * @var H3ServerNs::rng
  *                             fill rng_args.out with rng_args.len random bytes from the device source
  */
@@ -82,10 +84,11 @@ typedef struct
     H3StreamRef stream;     ///< the connection and stream a request arrived on
     H3FieldArgs field_args; ///< one field of the request
     H3ReqArgs req;          ///< the body of the request
-    H3RngArgs rng_args;     ///< where random bytes are drawn
+    H3RngArgs rng_args;     ///< the destination of random bytes
 
     void (*const field)(const uint8_t *work);
     void (*const request)(const uint8_t *work);
+    void (*const poll)(const uint8_t *work);
     void (*const rng)(const uint8_t *work);
 } H3ServerNs;
 
@@ -95,11 +98,15 @@ extern H3ServerNs H3Server;
 // The QUIC server gives these shapes. Each one is a plain function that puts its arguments onto the handle, and then
 // calls the entry that does the work.
 
+/** @brief The ready question of ::QuicServerNs::begin: FALSE while a response has the dispatch entry. */
+embed_bool protocore_h3_server_ready(void);
+
 /**
  * @brief The field callback of ::QuicServerNs::begin.
  *
- * Puts the field into the request of the reserved dispatch slot. @p app has no use: the route table and the slot pools
- * have one owner each.
+ * Puts the field into the request of the reserved dispatch entry. The route table and the pools have one owner each.
+ * Thus
+ * @p app has no use.
  */
 void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
                                const char *value, size_t value_len);
