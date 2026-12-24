@@ -13,86 +13,88 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 
-#include "crypto/hash/md/md.h"         // Md: MD4, MD5 and HMAC-MD5
-#include "server/core/worker/worker.h" // the pool the digest borrow comes from
-#include "spatium/spatium.h"           // mmgr_span, spat.ok
+#include "crypto/hash/md/md.h"
+#include "server/core/worker/worker.h"
+#include "shared/utf8/utf8.h" // Utf8.to_utf16le: the form of each text in a digest
+#include "spatium/spatium.h"
+
+// The bytes of one digest over a text. The secure pool clears them at the release.
+typedef struct
+{
+    uint8_t digest[PROTOCORE_MD_BORROW];
+    uint8_t text[PROTOCORE_NTLM_TEXT_MAX];
+} NtlmCell;
 
 // --- the entries -----------------------------------------------------------
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-void protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash)
+// Take a cell of the secure pool, or NULL when the pool is full.
+static NtlmCell *ntlm_cell(void)
 {
-    (void)work;
+    // Explicit cast gives the cell its type. The pool aligns each cell for every type.
+    return (NtlmCell *)protocore_secure_guard()->temporary_buf_alloc(sizeof(NtlmCell), protocore_secure_owner());
+}
 
-    mmgr_span w = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_MD_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
+// Put the UTF-16LE form of @p text into the cell at @p at, and step past it. EMBED_FALSE when the text is not UTF-8 or
+// does not fit.
+static embed_bool ntlm_text(const uint8_t *work, NtlmCell *cell, size_t *at, const char *text, embed_bool upper)
+{
+    Utf8V.utf16_args.text = text;
+    Utf8V.utf16_args.out = cell->text + *at;
+    Utf8V.utf16_args.cap = sizeof(cell->text) - *at;
+    Utf8V.utf16_args.upper = upper;
+    Utf8.to_utf16le(work);
+    *at += Utf8V.n;
+    return Utf8V.ok;
+}
+
+embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash)
+{
+    NtlmCell *const cell = ntlm_cell();
+    if (cell == NULL)
     {
-        return;
+        return EMBED_FALSE;
     }
-    Md.md4_init(w.buf);
-    for (const char *p = password; *p; p++)
+    size_t length = 0u;
+    const embed_bool made = ntlm_text(work, cell, &length, password, EMBED_FALSE);
+    if (made)
     {
-        uint8_t pair[2] = {(uint8_t)*p, 0}; // UTF-16LE (ASCII/UTF-8 code unit + high byte 0)
-        MdV.update_args.data = pair;
-        MdV.update_args.len = 2;
-        Md.update(w.buf);
+        Md.md4_init(cell->digest);
+        MdV.update_args.data = cell->text;
+        MdV.update_args.len = length;
+        Md.update(cell->digest);
+        MdV.final_args.out = nt_hash;
+        Md.final(cell->digest);
     }
-    MdV.final_args.out = nt_hash;
-    Md.final(w.buf);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
+    return made;
 }
 
 embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, const char *user, const char *domain,
                                   uint8_t *owf)
 {
-    (void)work;
-
-    uint8_t buf[512]; // UTF-16LE of Uppercase(user) + domain; 256 chars max
-    size_t n = 0;
-    for (const char *p = user; *p; p++)
-    {
-        char up = *p;
-        if (up >= 'a' && up <= 'z')
-        {
-            up = (char)(up - 32); // ASCII uppercase (only the user, per MS-NLMP)
-        }
-        if (n + 2 > sizeof(buf))
-        {
-            return EMBED_FALSE;
-        }
-        buf[n++] = (uint8_t)up;
-        buf[n++] = 0;
-    }
-    for (const char *p = domain; *p; p++)
-    {
-        if (n + 2 > sizeof(buf))
-        {
-            return EMBED_FALSE;
-        }
-        buf[n++] = (uint8_t)*p;
-        buf[n++] = 0;
-    }
-    mmgr_span w = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_MD_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
+    NtlmCell *const cell = ntlm_cell();
+    if (cell == NULL)
     {
         return EMBED_FALSE;
     }
-    MdV.hmac_args.key = nt_hash;
-    MdV.hmac_args.key_len = 16;
-    MdV.hmac_args.msg = buf;
-    MdV.hmac_args.msg_len = n;
-    MdV.hmac_args.out = owf;
-    Md.hmac_md5(w.buf);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
-    return EMBED_TRUE;
+    // MS-NLMP sec 3.3.2: the user has capital letters, and the domain stays as it is
+    size_t length = 0u;
+    const embed_bool made = (embed_bool)(ntlm_text(work, cell, &length, user, EMBED_TRUE) &&
+                                         ntlm_text(work, cell, &length, domain, EMBED_FALSE));
+    if (made)
+    {
+        MdV.hmac_args.key = nt_hash;
+        MdV.hmac_args.key_len = 16;
+        MdV.hmac_args.msg = cell->text;
+        MdV.hmac_args.msg_len = length;
+        MdV.hmac_args.out = owf;
+        Md.hmac_md5(cell->digest);
+    }
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
+    return made;
 }
 
 // HMAC-MD5 over a message of two parts. The key is the NTOWFv2 of 16 octets, which fits one MD5 block as it is. The
@@ -211,16 +213,17 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
             eol = p;
             break;
         }
-        if (id == 6 && len == 4 && p + 8 <= ti_len)
+        // A pair that ends past the list has no value. MsvAvFlags is a word of 32 bits (sec 2.2.2.1).
+        if (len > ti_len - p - 4u || (id == 6 && len != 4))
+        {
+            return 0;
+        }
+        if (id == 6)
         {
             out[p + 4] |= 0x02; // MsvAvFlags: set "MIC provided" in the low byte of the LE value
             found = EMBED_TRUE;
         }
-        if (p + 4 + len < p + 4) // overflow guard
-        {
-            return 0;
-        }
-        p += 4 + len;
+        p += 4u + (size_t)len; // Explicit cast widens the length of the value
     }
     if (found)
     {
@@ -232,11 +235,11 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
     {
         return 0;
     }
-    const size_t at = eol != ti_len ? eol : ti_len;
+    const size_t at = eol;
     if (at < ti_len)
     {
-        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = out + at + 8, .src = out + at,
-                   .bytes = ti_len - at); // shift the EOL (and anything after) up by 8
+        // Shift the EOL and the octets behind it up by 8
+        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = out + at + 8, .src = out + at, .bytes = ti_len - at);
     }
     out[at + 0] = 0x06;
     out[at + 1] = 0x00;

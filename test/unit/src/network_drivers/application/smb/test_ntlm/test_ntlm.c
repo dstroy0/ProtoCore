@@ -13,6 +13,7 @@
 // uppercase rule for the user, and the domain with NO uppercase. The others are the concatenation order and the
 // HMAC-MD5 key. A wrong NTOWFv2 makes every later value wrong, and a right one makes them checkable.
 
+#include "crypto/hash/md/md.h" // Md: the digest that the hash of a password must match
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the digests
@@ -407,6 +408,60 @@ void test_ntowfv2_refuses_an_oversized_name_pair(void)
     TEST_ASSERT_FALSE(ntlm_ok);
 }
 
+// MS-NLMP sec 3.3.1: the hash is over the UNICODE form of the password. RFC 1320 gives the digest, and the octets are
+// the ones of UTF-16LE: U+00FC is FC 00, U+20AC is AC 20.
+void test_the_password_goes_to_utf16_as_characters(void)
+{
+    static const uint8_t UNITS[4] = {0xFCu, 0x00u, 0xACu, 0x20u};
+    static uint8_t digest[PROTOCORE_MD_BORROW];
+    uint8_t want[16];
+    uint8_t nt_hash[16];
+    Md.md4_init(digest);
+    MdV.update_args.data = UNITS;
+    MdV.update_args.len = sizeof(UNITS);
+    Md.update(digest);
+    MdV.final_args.out = want;
+    Md.final(digest);
+    TEST_ASSERT_TRUE(Ntlm.nt_hash(ntlm_work, "\xC3\xBC\xE2\x82\xAC", nt_hash));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, nt_hash, sizeof(want));
+    TEST_ASSERT_FALSE(Ntlm.nt_hash(ntlm_work, "\xFC", nt_hash)); // not UTF-8
+}
+
+// MS-NLMP sec 3.3.2: the user goes into the key in capital letters. The domain goes in as it is.
+void test_a_user_outside_ascii_has_capital_letters(void)
+{
+    uint8_t nt_hash[16];
+    uint8_t lower[16];
+    uint8_t upper[16];
+    TEST_ASSERT_TRUE(Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash));
+    TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, "j\xC3\xBCrgen{", DOMAIN_NAME, lower));
+    TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, "J\xC3\x9CRGEN{", DOMAIN_NAME, upper));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(upper, lower, sizeof(upper));
+    TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\xBC", lower));
+    TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\x9C", upper));
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = lower, .other = upper, .bytes = sizeof(upper)) != 0);
+    TEST_ASSERT_FALSE(Ntlm.ntowfv2(ntlm_work, nt_hash, "\xFC", DOMAIN_NAME, lower));
+    TEST_ASSERT_FALSE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xFC", lower));
+}
+
+// MS-NLMP sec 2.2.2.1: AvLen counts the octets of the value, and the value of MsvAvFlags has 32 bits. A server gives
+// the list. Thus the call refuses a pair that ends past the list, and a flags pair of another length.
+void test_a_malformed_target_info_is_refused(void)
+{
+    static const uint8_t PAST_END[6] = {0x02, 0x00, 0x03, 0x00, 0x44, 0x00};
+    static const uint8_t SHORT_FLAGS[10] = {0x06, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const uint8_t CUT_FLAGS[6] = {0x06, 0x00, 0x04, 0x00, 0x01, 0x00};
+    static const uint8_t NO_EOL[6] = {0x02, 0x00, 0x02, 0x00, 0x44, 0x00};
+    static const uint8_t PAIR[8] = {0x06, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00};
+    uint8_t out[32];
+    TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, PAST_END, sizeof(PAST_END), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, SHORT_FLAGS, sizeof(SHORT_FLAGS), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Ntlm.set_mic_flag(ntlm_work, CUT_FLAGS, sizeof(CUT_FLAGS), out, sizeof(out)));
+    // A list with no MsvAvEOL gets the pair at its end
+    TEST_ASSERT_EQUAL_size_t(14u, Ntlm.set_mic_flag(ntlm_work, NO_EOL, sizeof(NO_EOL), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAIR, out + sizeof(NO_EOL), sizeof(PAIR));
+}
+
 // The largest borrow that the secure pool can give now.
 static size_t secure_room(void)
 {
@@ -440,13 +495,14 @@ void test_a_full_secure_pool_gives_no_response(void)
     uint8_t out[256] = {0};
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
+    const embed_bool hash_made = Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
     const embed_bool owf_made = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
     const size_t length = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                                            sizeof(TARGET_INFO), out, sizeof(out), session_key);
     Ntlm.mic(ntlm_work, owf, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, mic);
     protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
     static const uint8_t ZERO[16] = {0};
+    TEST_ASSERT_FALSE(hash_made);
     TEST_ASSERT_FALSE(owf_made);
     TEST_ASSERT_EQUAL_size_t(0u, length);
     TEST_ASSERT_EQUAL_MEMORY(ZERO, nt_hash, sizeof(ZERO));

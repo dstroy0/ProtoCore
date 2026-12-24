@@ -1202,9 +1202,19 @@
     (2u * PROTOCORE_SMB_BUF + 5u * (PROTOCORE_SMB_BUF / 2) + PROTOCORE_CRYPTO_BORROW_MAX)
 #endif
 
+// The UTF-16LE form of a password, or of a user and a domain together, has this many octets at most. Windows takes a
+// password of 256 characters.
+#ifndef PROTOCORE_NTLM_TEXT_MAX
+#define PROTOCORE_NTLM_TEXT_MAX 512u
+#endif
+
+// The keys of one SESSION_SETUP: the NT hash, the NTOWFv2, the session key and the signature key.
+#define PROTOCORE_SMB_KEYS_BORROW 64u
+
 #if PROTOCORE_ENABLE_SMB
 #define PROTOCORE_SECURE_WORK_SMB                                                                                      \
-    (PROTOCORE_WORK_AESCCM + PROTOCORE_WORK_AES128GCM + PROTOCORE_MD_BORROW + PROTOCORE_KDF_BORROW)
+    (PROTOCORE_WORK_AESCCM + PROTOCORE_WORK_AES128GCM + PROTOCORE_MD_BORROW + PROTOCORE_KDF_BORROW +                   \
+     PROTOCORE_NTLM_TEXT_MAX + PROTOCORE_SMB_KEYS_BORROW)
 #else
 #define PROTOCORE_SECURE_WORK_SMB 0
 #endif

@@ -1,75 +1,167 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file utf8.c
- * @brief UTF-8 well-formedness. See utf8.h.
+ * @brief The UTF-8 decoder, its check and its UTF-16LE form. See utf8.h.
  *
- * Pure: the run is the caller's and nothing is held between calls. Thus there is no storage member.
+ * The octets belong to the caller, and the module keeps none of them.
  */
 
 #include "shared/utf8/utf8.h"
 
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length of a text
+
+// Decode the code point at @p octets, which has @p room octets, into @p point. Gives the octets of its sequence, or 0
+// for octets that RFC 3629 sec 3 does not have as a sequence.
+static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
+{
+    // The marks and the lowest value of a sequence with one, two and three continuation octets
+    static const struct
+    {
+        uint8_t mask;
+        uint8_t mark;
+        uint32_t lowest;
+    } LEADS[] = {{0xE0u, 0xC0u, 0x80u}, {0xF0u, 0xE0u, 0x800u}, {0xF8u, 0xF0u, 0x10000u}};
+    const uint8_t lead = octets[0];
+    if (lead < 0x80u)
+    {
+        *point = lead;
+        return 1u;
+    }
+    for (size_t form = 0u; form < sizeof(LEADS) / sizeof(LEADS[0]); form++)
+    {
+        if ((lead & LEADS[form].mask) != LEADS[form].mark)
+        {
+            continue;
+        }
+        const size_t length = form + 2u;
+        if (length > room)
+        {
+            return 0u; // the end of the run cuts the sequence
+        }
+        // Explicit cast takes the bits of the lead that the mark does not cover
+        uint32_t value = lead & (uint8_t)~LEADS[form].mask;
+        for (size_t at = 1u; at < length; at++)
+        {
+            if ((octets[at] & 0xC0u) != 0x80u)
+            {
+                return 0u;
+            }
+            value = (value << 6) | (octets[at] & 0x3Fu);
+        }
+        if (value < LEADS[form].lowest || value > 0x10FFFFu || (value >= 0xD800u && value <= 0xDFFFu))
+        {
+            return 0u;
+        }
+        *point = value;
+        return length;
+    }
+    return 0u; // a continuation octet with no lead, or a lead above 0xF7
+}
+
+// The capital letter of @p point, or @p point itself. In each row, the letters start at first and end at last, step
+// apart. The capital letter is down below each of them.
+static uint32_t utf8_upper(uint32_t point)
+{
+    static const struct
+    {
+        uint16_t first;
+        uint16_t last;
+        uint8_t step;
+        uint8_t down;
+    } ROWS[] = {
+        {0x61u, 0x7Au, 1u, 0x20u},   {0xE0u, 0xF6u, 1u, 0x20u},   {0xF8u, 0xFEu, 1u, 0x20u},
+        {0x101u, 0x12Fu, 2u, 0x1u},  {0x133u, 0x137u, 2u, 0x1u},  {0x13Au, 0x148u, 2u, 0x1u},
+        {0x14Bu, 0x177u, 2u, 0x1u},  {0x17Au, 0x17Eu, 2u, 0x1u},  {0x3ACu, 0x3ACu, 1u, 0x26u},
+        {0x3ADu, 0x3AFu, 1u, 0x25u}, {0x3B1u, 0x3C1u, 1u, 0x20u}, {0x3C3u, 0x3CBu, 1u, 0x20u},
+        {0x3CCu, 0x3CCu, 1u, 0x40u}, {0x3CDu, 0x3CEu, 1u, 0x3Fu}, {0x430u, 0x44Fu, 1u, 0x20u},
+        {0x450u, 0x45Fu, 1u, 0x50u},
+    };
+    if (point == 0xFFu) // its capital letter is the only one above it
+    {
+        return 0x178u;
+    }
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        if (point >= ROWS[row].first && point <= ROWS[row].last && (point - ROWS[row].first) % ROWS[row].step == 0u)
+        {
+            return point - ROWS[row].down;
+        }
+    }
+    return point;
+}
+
+// Write one UTF-16 unit, the low octet first.
+static void utf16_put(uint8_t *out, uint32_t unit)
+{
+    out[0] = (uint8_t)unit; // Explicit casts keep one octet of the unit each
+    out[1] = (uint8_t)(unit >> 8);
+}
+
 void protocore_utf8_valid(const uint8_t *work)
 {
     (void)work;
-    const uint8_t *s = Utf8V.args.s;
-    const size_t n = Utf8V.args.n;
+    const uint8_t *const octets = Utf8V.args.s;
+    const size_t length = Utf8V.args.n;
 
     Utf8V.ok = EMBED_FALSE;
-    size_t i = 0;
-    while (i < n)
+    size_t at = 0u;
+    while (at < length)
     {
-        uint8_t c = s[i];
-        if (c < 0x80)
+        uint32_t point = 0u;
+        const size_t taken = utf8_take(octets + at, length - at, &point);
+        if (taken == 0u)
         {
-            i++;
-            continue;
+            return;
         }
-        size_t need;
-        uint32_t cp;
-        uint32_t lo;
-        if ((c & 0xE0) == 0xC0)
-        {
-            need = 1;
-            cp = c & 0x1F;
-            lo = 0x80;
-        }
-        else if ((c & 0xF0) == 0xE0)
-        {
-            need = 2;
-            cp = c & 0x0F;
-            lo = 0x800;
-        }
-        else if ((c & 0xF8) == 0xF0)
-        {
-            need = 3;
-            cp = c & 0x07;
-            lo = 0x10000;
-        }
-        else
-        {
-            return; // 0x80..0xBF lead, or 0xF8.. invalid
-        }
-        if (i + need >= n)
-        {
-            return; // truncated multi-byte sequence
-        }
-        for (size_t k = 1; k <= need; k++)
-        {
-            uint8_t cc = s[i + k];
-            if ((cc & 0xC0) != 0x80)
-            {
-                return; // bad continuation byte
-            }
-            cp = (cp << 6) | (cc & 0x3F);
-        }
-        if (cp < lo || cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu))
-        {
-            return; // overlong, out-of-range, or surrogate
-        }
-        i += need + 1;
+        at += taken;
     }
+    Utf8V.ok = EMBED_TRUE;
+}
+
+void protocore_utf8_to_utf16le(const uint8_t *work)
+{
+    (void)work;
+    const char *const text = Utf8V.utf16_args.text;
+    uint8_t *const out = Utf8V.utf16_args.out;
+    // Explicit cast reads the characters as octets with no sign
+    const uint8_t *const octets = (const uint8_t *)text;
+
+    Utf8V.n = 0u;
+    Utf8V.ok = EMBED_FALSE;
+    const size_t length =
+        text != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX) : 0u;
+    size_t at = 0u;
+    size_t written = 0u;
+    while (at < length)
+    {
+        uint32_t point = 0u;
+        const size_t taken = utf8_take(octets + at, length - at, &point);
+        if (taken == 0u)
+        {
+            return;
+        }
+        at += taken;
+        point = Utf8V.utf16_args.upper ? utf8_upper(point) : point;
+        const size_t width = point > 0xFFFFu ? 4u : 2u;
+        if (out != NULL && width > Utf8V.utf16_args.cap - written)
+        {
+            return;
+        }
+        if (out != NULL && width == 2u)
+        {
+            utf16_put(out + written, point);
+        }
+        else if (out != NULL)
+        {
+            // RFC 2781 sec 2.1: a point above U+FFFF is a pair of units
+            utf16_put(out + written, 0xD800u + ((point - 0x10000u) >> 10));
+            utf16_put(out + written + 2u, 0xDC00u + ((point - 0x10000u) & 0x3FFu));
+        }
+        written += width;
+    }
+    Utf8V.n = written;
     Utf8V.ok = EMBED_TRUE;
 }
 

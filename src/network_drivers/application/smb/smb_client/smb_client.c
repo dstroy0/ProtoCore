@@ -14,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/smb_client/smb_client.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the key material of this module.
+#include "shared/utf8/utf8.h"          // Utf8.to_utf16le: the form of each text in a message
 
 #include "crypto/rng/rng.h" // protocore_rand_fill: the client GUID, salt and challenge
 #include "network_drivers/application/smb/ntlm/ntlm.h"
@@ -45,21 +46,31 @@ static_assert(64 + 48 + (PROTOCORE_SMB_BUF - 128) <= PROTOCORE_SMB_BUF - 4,
 static_assert(64 + 24 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
               "PROTOCORE_SMB_BUF is too small to frame a SESSION_SETUP around a full security blob");
 
-// ASCII/Latin-1 -> UTF-16LE (SMB paths are ASCII). It returns the byte length (2 * chars), or 0 on overflow.
-// smb_open refuses a NULL share and a NULL path before a call.
-static size_t utf16le(const char *s, uint8_t *out, size_t cap)
+// Give the UTF-16LE form of @p text to the @p cap octets at @p out. Gives its length, or 0 when it does not fit. With
+// NULL for @p out, the call only sets Utf8V.ok, which tells whether the text is UTF-8.
+static size_t utf16le(const uint8_t *work, const char *text, uint8_t *out, size_t cap)
 {
-    size_t n = 0;
-    for (; s[n]; n++)
+    Utf8V.utf16_args.text = text;
+    Utf8V.utf16_args.out = out;
+    Utf8V.utf16_args.cap = cap;
+    Utf8V.utf16_args.upper = EMBED_FALSE;
+    Utf8.to_utf16le(work);
+    return Utf8V.n;
+}
+
+// True when each text of @p cfg is UTF-8. The messages have them in UTF-16LE, and another text has no such form.
+static embed_bool smb_texts_ok(const uint8_t *work, const SmbConfig *cfg)
+{
+    const char *const texts[] = {cfg->user, cfg->pass, cfg->domain, cfg->workstation, cfg->share, cfg->path};
+    for (size_t row = 0u; row < sizeof(texts) / sizeof(texts[0]); row++)
     {
-        if ((n * 2 + 2) > cap)
+        (void)utf16le(work, texts[row], NULL, 0u);
+        if (!Utf8V.ok)
         {
-            return 0;
+            return EMBED_FALSE;
         }
-        out[n * 2] = (uint8_t)s[n];
-        out[n * 2 + 1] = 0;
     }
-    return n * 2;
+    return EMBED_TRUE;
 }
 
 // Find the MsvAvTimestamp (AvId 7) FILETIME in a CHALLENGE target-info blob; copy 8 bytes, else 0-fill.
@@ -194,6 +205,16 @@ uint8_t *protocore_smb_client_span(void)
     return s_own.span;
 }
 
+// The keys of one SESSION_SETUP. A cell of the secure pool has them, and the pool clears it at the release.
+typedef struct
+{
+    uint8_t nt_hash[16]; ///< MD4 of the password
+    uint8_t owf[16];     ///< the NTOWFv2
+    uint8_t session[16]; ///< the NTLMv2 session key
+    uint8_t sign[16];    ///< the signature key
+} SmbSetupKeys;
+static_assert(sizeof(SmbSetupKeys) <= PROTOCORE_SMB_KEYS_BORROW, "the arena has no room for the keys of a session");
+
 // The SMB message signature state of a session. It is the algorithm (HMAC-SHA256 for SMB 2.x, AES-CMAC for SMB 3.x),
 // and the 16-byte signature key. It is also a flag that tells if the server required signatures. When active, this
 // engine signs every request in place. Every response must carry a matching signature (MS-SMB2 §3.1.4.1 / §3.1.5.1).
@@ -244,6 +265,41 @@ static embed_bool smb_check_sign(uint8_t *work, const SmbSign *s, uint8_t *msg, 
     }
     embed_bool smb2_ok = Smb2.verify(work, SMB_CLIENT_CTX(work)->crypto_work, s->key, msg, len);
     return smb2_ok;
+}
+
+// Receive one answer into the receive buffer, and decrypt it with the keys of @p seal when that is not NULL. Gives its
+// length, or -1 with the reason in @p res.
+static int smb_reply(uint8_t *work, SmbRecvFn recv, void *ctx, const SmbCrypt *seal, SmbResult *res)
+{
+    const int length = recv_msg(recv, ctx, SMB_CLIENT_CTX(work)->rx, sizeof(SMB_CLIENT_CTX(work)->rx));
+    if (length < 0)
+    {
+        *res = (length == -2) ? SMB_ERR_OVERFLOW : SMB_ERR_IO;
+        return -1;
+    }
+    if (seal == NULL)
+    {
+        return length;
+    }
+    // Smb2.decrypt reads the whole ciphertext for the tag before it writes the text. Thus the two can share a buffer. A
+    // bad tag gives no text, and an answer with no TRANSFORM_HEADER gives none.
+    // Explicit cast takes a length that is not negative
+    const size_t plain_length = Smb2.decrypt(work, seal->cipher, seal->s2c, SMB_CLIENT_CTX(work)->rx, (size_t)length,
+                                             SMB_CLIENT_CTX(work)->rx, sizeof(SMB_CLIENT_CTX(work)->rx));
+    if (plain_length == 0)
+    {
+        *res = SMB_ERR_PROTOCOL;
+        return -1;
+    }
+    return (int)plain_length; // Explicit cast keeps the length, which PROTOCORE_SMB_BUF bounds
+}
+
+// True for an interim answer (MS-SMB2 sec 3.2.5.1.5): the server works on the request, and the answer comes later.
+static embed_bool smb_reply_pending(const uint8_t *work, size_t length)
+{
+    Smb2Header answer;
+    return (embed_bool)(Smb2.parse_header(work, SMB_CLIENT_CTX(work)->rx, length, &answer) &&
+                        answer.status == PROTOCORE_SMB2_STATUS_PENDING);
 }
 
 // Send the framed message in SMB_CLIENT_CTX(work)->tx (mlen bytes at tx+4), and receive the reply into
@@ -298,33 +354,15 @@ static int smb_round_trip(uint8_t *work, SmbSendFn send, SmbRecvFn recv, void *c
         }
     }
 
-    int rl = 0;
-    embed_bool pending = EMBED_TRUE;
-    for (uint8_t reply = 0u; reply < 2u && pending; reply++)
+    const SmbCrypt *const seal = sealed ? crypt : NULL;
+    int rl = smb_reply(work, recv, ctx, seal, res);
+    if (rl >= 0 && smb_reply_pending(work, (size_t)rl)) // Explicit cast takes a length that is not negative
     {
-        rl = recv_msg(recv, ctx, SMB_CLIENT_CTX(work)->rx, sizeof(SMB_CLIENT_CTX(work)->rx));
-        if (rl < 0)
-        {
-            *res = (rl == -2) ? SMB_ERR_OVERFLOW : SMB_ERR_IO;
-            return -1;
-        }
-        if (sealed)
-        {
-            // Decrypt in place: protocore_smb2_decrypt GHASHes the whole ciphertext before the CTR pass. Thus an
-            // out == in (backward-shifted) overlap is safe. Fails closed on a bad tag / non-TRANSFORM reply.
-            const size_t plain_length =
-                Smb2.decrypt(work, crypt->cipher, crypt->s2c, SMB_CLIENT_CTX(work)->rx, (size_t)rl,
-                             SMB_CLIENT_CTX(work)->rx, sizeof(SMB_CLIENT_CTX(work)->rx));
-            if (plain_length == 0)
-            {
-                *res = SMB_ERR_PROTOCOL;
-                return -1;
-            }
-            rl = (int)plain_length; // the length is at most PROTOCORE_SMB_BUF, which the int holds
-        }
-        Smb2Header answer;
-        const embed_bool header_read = Smb2.parse_header(work, SMB_CLIENT_CTX(work)->rx, (size_t)rl, &answer);
-        pending = (embed_bool)(header_read && answer.status == PROTOCORE_SMB2_STATUS_PENDING);
+        rl = smb_reply(work, recv, ctx, seal, res);
+    }
+    if (rl < 0)
+    {
+        return -1;
     }
     if (with_signature && !smb_check_sign(work, sign, SMB_CLIENT_CTX(work)->rx, (size_t)rl))
     {
@@ -406,9 +444,10 @@ static SmbResult smb_negotiate(uint8_t *work, SmbSendFn send, SmbRecvFn recv, vo
 // It fills *sign with the signer of the dialect. For SMB 2.x, that is HMAC-SHA256 over the NTLMv2 session key. For
 // SMB 3.x, it is AES-CMAC over the SP800-108-derived signature key, from the final preauth hash. The signer is active
 // when the server requires signatures (@p want_signing), and always with SMB 3.1.1. A GUEST/NULL session has none.
-static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const char *domain, embed_bool want_signing,
-                                   uint16_t dialect, uint16_t cipher, SmbPreauth *preauth, SmbSendFn send,
-                                   SmbRecvFn recv, void *ctx, uint64_t *session_id, SmbSign *sign, SmbCrypt *crypt)
+static SmbResult smb_session_login(uint8_t *work, SmbSetupKeys *keys, const SmbConfig *cfg, const char *domain,
+                                   embed_bool want_signing, uint16_t dialect, uint16_t cipher, SmbPreauth *preauth,
+                                   SmbSendFn send, SmbRecvFn recv, void *ctx, uint64_t *session_id, SmbSign *sign,
+                                   SmbCrypt *crypt)
 {
     // 2. SESSION_SETUP round 1: NTLMSSP NEGOTIATE wrapped in SPNEGO
     uint8_t ntneg[64];
@@ -459,17 +498,14 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     }
 
     // 3. Compute the NTLMv2 response and build the AUTHENTICATE with a MIC (MS-NLMP §3.1.5.1.2).
-    uint8_t nt_hash[16];
-    uint8_t owf[16];
-    Ntlm.nt_hash(work, cfg->pass, nt_hash);
-    embed_bool ntlm_ok = Ntlm.ntowfv2(work, nt_hash, cfg->user, domain, owf);
+    embed_bool ntlm_ok = (embed_bool)(Ntlm.nt_hash(work, cfg->pass, keys->nt_hash) &&
+                                      Ntlm.ntowfv2(work, keys->nt_hash, cfg->user, domain, keys->owf));
     if (!ntlm_ok)
     {
         return SMB_ERR_OVERFLOW;
     }
     uint8_t cli_chal[8];
     uint8_t ts[8];
-    uint8_t skey[16];
     RngV.fill_args.out = cli_chal;
     RngV.fill_args.len = 8;
     Rng.fill(protocore_rng_span());
@@ -481,10 +517,11 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     size_t ti_len = ntlm_n;
     if (!ti_len)
     {
-        return SMB_ERR_OVERFLOW;
+        // The new list has one pair more, of eight octets. A list that has the room for it is malformed.
+        return ch.target_info_len + 8u > sizeof(SMB_CLIENT_CTX(work)->ti) ? SMB_ERR_OVERFLOW : SMB_ERR_PROTOCOL;
     }
-    ntlm_n = Ntlm.v2_response(work, owf, ch.server_challenge, cli_chal, ts, SMB_CLIENT_CTX(work)->ti, ti_len,
-                              SMB_CLIENT_CTX(work)->nt_resp, sizeof(SMB_CLIENT_CTX(work)->nt_resp), skey);
+    ntlm_n = Ntlm.v2_response(work, keys->owf, ch.server_challenge, cli_chal, ts, SMB_CLIENT_CTX(work)->ti, ti_len,
+                              SMB_CLIENT_CTX(work)->nt_resp, sizeof(SMB_CLIENT_CTX(work)->nt_resp), keys->session);
     size_t nt_len = ntlm_n;
     if (!nt_len)
     {
@@ -500,7 +537,7 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     }
     // MIC = HMAC-MD5(session key, NEGOTIATE || CHALLENGE || AUTHENTICATE); write it into the zeroed field.
     uint8_t mic[PROTOCORE_NTLMSSP_MIC_LEN] = {0};
-    Ntlm.mic(work, skey, ntneg, ntneg_n, chal_tok, chal_len, SMB_CLIENT_CTX(work)->ntauth, ntauth_n, mic);
+    Ntlm.mic(work, keys->session, ntneg, ntneg_n, chal_tok, chal_len, SMB_CLIENT_CTX(work)->ntauth, ntauth_n, mic);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SMB_CLIENT_CTX(work)->ntauth + PROTOCORE_NTLMSSP_MIC_OFFSET, .src = mic,
                .bytes = PROTOCORE_NTLMSSP_MIC_LEN);
     spnego_n = Spnego.wrap_authenticate(work, SMB_CLIENT_CTX(work)->ntauth, ntauth_n, SMB_CLIENT_CTX(work)->sp2,
@@ -530,21 +567,20 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     const Smb2SignAlgo algo =
         dialect >= (uint16_t)SMB2_DIALECT_0300 ? SMB2_SIGN_ALGO_AES_CMAC : SMB2_SIGN_ALGO_HMAC_SHA256;
     const embed_bool is_311 = (embed_bool)(dialect == (uint16_t)SMB2_DIALECT_0311);
-    uint8_t sign_key[16];
     if (algo == SMB2_SIGN_ALGO_AES_CMAC)
     {
         // Only 3.1.1 reads the preauth hash. A full secure pool gives no key, and the open ends.
-        if (!Smb2.derive_signing_key(work, skey, dialect, preauth->hash, sign_key))
+        if (!Smb2.derive_signing_key(work, keys->session, dialect, preauth->hash, keys->sign))
         {
             return SMB_ERR_OVERFLOW;
         }
     }
     else
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sign_key, .src = skey, .bytes = sizeof(sign_key));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys->sign, .src = keys->session, .bytes = sizeof(keys->sign));
         if (want_signing)
         {
-            Smb2.sign(work, SMB_CLIENT_CTX(work)->crypto_work, skey, SMB_CLIENT_CTX(work)->tx + 4, mlen);
+            Smb2.sign(work, SMB_CLIENT_CTX(work)->crypto_work, keys->session, SMB_CLIENT_CTX(work)->tx + 4, mlen);
         }
     }
 
@@ -574,7 +610,7 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     const embed_bool guest_or_null =
         (embed_bool)((ss2.session_flags & (SMB2_SESSION_FLAG_IS_GUEST | SMB2_SESSION_FLAG_IS_NULL)) != 0);
     sign->algo = algo;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sign->key, .src = sign_key, .bytes = sizeof(sign->key));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sign->key, .src = keys->sign, .bytes = sizeof(sign->key));
     // MS-SMB2 sec 3.2.5.3.1: the last response of a 3.1.1 server has a signature. Its key comes from the hash over
     // all messages before it. Thus a change to one of them on the way shows here.
     if (is_311 && !guest_or_null && !smb_check_sign(work, sign, SMB_CLIENT_CTX(work)->rx, (size_t)rl))
@@ -599,8 +635,8 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     const size_t cipher_key_len = protocore_smb2_cipher_key_len(cipher);
     if (cipher_key_len != 0 && !guest_or_null)
     {
-        smb2_ok =
-            Smb2.derive_encryption_keys(work, skey, dialect, preauth->hash, cipher_key_len, crypt->c2s, crypt->s2c);
+        smb2_ok = Smb2.derive_encryption_keys(work, keys->session, dialect, preauth->hash, cipher_key_len, crypt->c2s,
+                                              crypt->s2c);
         if (!smb2_ok)
         {
             return SMB_ERR_OVERFLOW;
@@ -617,11 +653,29 @@ static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const ch
     return SMB_OK;
 }
 
+// Steps 2 to 4 with a cell of the secure pool for the keys. SMB_ERR_OVERFLOW when the pool is full.
+static SmbResult smb_session_setup(uint8_t *work, const SmbConfig *cfg, const char *domain, embed_bool want_signing,
+                                   uint16_t dialect, uint16_t cipher, SmbPreauth *preauth, SmbSendFn send,
+                                   SmbRecvFn recv, void *ctx, uint64_t *session_id, SmbSign *sign, SmbCrypt *crypt)
+{
+    // Explicit cast gives the cell its type. The pool aligns each cell for every type.
+    SmbSetupKeys *const keys =
+        (SmbSetupKeys *)protocore_secure_guard()->temporary_buf_alloc(sizeof(SmbSetupKeys), protocore_secure_owner());
+    if (keys == NULL)
+    {
+        return SMB_ERR_OVERFLOW;
+    }
+    const SmbResult result = smb_session_login(work, keys, cfg, domain, want_signing, dialect, cipher, preauth, send,
+                                               recv, ctx, session_id, sign, crypt);
+    protocore_secure_guard()->buf_release(keys, protocore_secure_owner());
+    return result;
+}
+
 // Step 5 - TREE_CONNECT to \\server\share. Fills *tree_id.
 static SmbResult smb_tree_connect(uint8_t *work, const SmbConfig *cfg, uint64_t session_id, const SmbSign *sign,
                                   SmbSendFn send, SmbRecvFn recv, void *ctx, uint32_t *tree_id, SmbCrypt *crypt)
 {
-    size_t utf16_n = utf16le(cfg->share, SMB_CLIENT_CTX(work)->utf16, sizeof(SMB_CLIENT_CTX(work)->utf16));
+    size_t utf16_n = utf16le(work, cfg->share, SMB_CLIENT_CTX(work)->utf16, sizeof(SMB_CLIENT_CTX(work)->utf16));
     if (!utf16_n)
     {
         return SMB_ERR_OVERFLOW;
@@ -661,7 +715,7 @@ static SmbResult smb_tree_connect(uint8_t *work, const SmbConfig *cfg, uint64_t 
 static SmbResult smb_create(uint8_t *work, const SmbConfig *cfg, SmbHandle *h, uint64_t session_id, uint32_t tree_id,
                             const SmbSign *sign, SmbCrypt *crypt, SmbSendFn send, SmbRecvFn recv, void *ctx)
 {
-    size_t utf16_n = utf16le(cfg->path, SMB_CLIENT_CTX(work)->utf16, sizeof(SMB_CLIENT_CTX(work)->utf16));
+    size_t utf16_n = utf16le(work, cfg->path, SMB_CLIENT_CTX(work)->utf16, sizeof(SMB_CLIENT_CTX(work)->utf16));
     if (!utf16_n)
     {
         return SMB_ERR_OVERFLOW;
@@ -729,7 +783,8 @@ static void cipher_to_front(uint16_t *offer, uint16_t pref)
 SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, SmbHandle *h, SmbSendFn send,
                                         SmbRecvFn recv, void *ctx)
 {
-    if (!cfg || !h || !send || !recv || !cfg->user || !cfg->pass || !cfg->share || !cfg->path)
+    if (!cfg || !h || !send || !recv || !cfg->user || !cfg->pass || !cfg->share || !cfg->path ||
+        !smb_texts_ok(work, cfg))
     {
         return SMB_ERR_ARG;
     }

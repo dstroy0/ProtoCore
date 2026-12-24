@@ -776,6 +776,23 @@ void test_arg_validation()
     TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG, smb_client_value2);
 }
 
+// Each text of the SmbConfig is UTF-8. Another text gives SMB_ERR_ARG, and no message goes out.
+void test_a_text_that_is_not_utf8_is_refused(void)
+{
+    static const char BAD[] = "caf\xE9"; // Latin-1
+    for (size_t row = 0u; row < 6u; row++)
+    {
+        Mock m = make_mock();
+        SmbConfig cfg = make_cfg();
+        const char **const texts[6] = {&cfg.user, &cfg.pass, &cfg.domain, &cfg.workstation, &cfg.share, &cfg.path};
+        SmbHandle h;
+        *texts[row] = BAD;
+        TEST_ASSERT_EQUAL_INT(SMB_ERR_ARG,
+                              SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m));
+        TEST_ASSERT_EQUAL_INT(0, m.req_count);
+    }
+}
+
 static SmbResult open_ok(Mock *m, SmbConfig *cfg, SmbHandle *h)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (uint8_t)(0), .bytes = (sizeof(*h)));
@@ -1134,6 +1151,7 @@ void test_av_skip_then_find()
     TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
 }
 
+// The pair says that its value has eight octets, and the list ends before them.
 void test_av_truncated_timestamp()
 {
     Mock m = make_mock();
@@ -1143,7 +1161,7 @@ void test_av_truncated_timestamp()
     SmbConfig cfg = make_cfg();
     SmbHandle h;
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, mock_send, mock_recv, &m);
-    TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value);
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, smb_client_value);
 }
 
 typedef struct
