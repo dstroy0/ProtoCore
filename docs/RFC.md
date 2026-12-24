@@ -279,7 +279,7 @@ The message layer:
 - A malformed or empty CON gets a Reset (RST).
 
 The parser reads the 4-byte header and the token (≤ 8 bytes), the options with delta encoding (Uri-Path,
-Uri-Query, Content-Format), and the `0xFF` payload marker. It then sends GET/POST/PUT/DELETE to a fixed
+Uri-Query, Uri-Host, Uri-Port, Content-Format, Accept), and the `0xFF` payload marker. It then sends GET/POST/PUT/DELETE to a fixed
 resource table, by the Uri-Path that it puts together again. The codec (`protocore_coap_server_process()`)
 does not depend on the transport, and a host test covers it. Only the UDP socket is for the ESP32 only.
 
@@ -294,7 +294,7 @@ carry the Observe option with a sequence that only goes up.
 
 [`protocore_coap_notify()`](@ref protocore_coap_notify) makes the resource again, and pushes a NON
 notification to each observer from the port of the server. Thus the client matches it by the token and
-the endpoint. A GET with Observe (1), a Reset, or a failed send removes an observer.
+the endpoint. A GET with Observe (1), a Reset, a failed send, or an error of the resource removes an observer.
 
 **Block-wise transfer (RFC 7959, optional
 [`PROTOCORE_ENABLE_COAP_BLOCK`](@ref PROTOCORE_ENABLE_COAP_BLOCK)):** the Block2 (descriptive) and Block1

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,28 +15,37 @@
 
 #if PROTOCORE_ENABLE_COAP
 
-#include "cellularum_laboro/cellularum_laboro.h"         // cellul.len / cellul.eq / cellul.copy: the bounded text moves
-#include "memoria_operor/memoria_operor.h"               // memor.cpy / memor.set / memor.cmp: the spans a message moves
-#include "network_drivers/transport/udp/server/server.h" // UdpListener: the receive port and its replies
-#include "server/clock/clock.h"                          // Clock.millis: entry freshness and notification sequencing
-#include "shared/ip/ip.h"                                // Ip.parse: an observer's address, per notification
+#include "cellularum_laboro/cellularum_laboro.h"         // cellul.len, eq, copy: the bounded text moves.
+#include "crypto/rng/rng.h"                              // Rng.fill: the first Message ID of the server.
+#include "memoria_operor/memoria_operor.h"               // memor.cpy, set, cmp: the spans of a message.
+#include "network_drivers/transport/udp/server/server.h" // UdpListener: the receive port and its replies.
+#include "server/clock/clock.h"                          // Clock.ms: the age of a cached answer.
+#include "shared/ip/ip.h"                                // Ip.parse: the address of an observer
 
 EMBED_BEGIN_DECLS
 
 // The option numbers this server reads (RFC 7252 sec 5.10, RFC 7641 sec 2, RFC 7959 sec 2.1). Every
 // other option number falls to the critical/elective rule in sec 5.4.1.
+#define COAP_OPT_URI_HOST 3        ///< Uri-Host (sec 5.10.1)
 #define COAP_OPT_OBSERVE 6         ///< Observe (RFC 7641 sec 2)
+#define COAP_OPT_URI_PORT 7        ///< Uri-Port (sec 5.10.1)
 #define COAP_OPT_URI_PATH 11       ///< Uri-Path (RFC 7252 sec 5.10.1)
 #define COAP_OPT_CONTENT_FORMAT 12 ///< Content-Format (sec 5.10.3)
 #define COAP_OPT_URI_QUERY 15      ///< Uri-Query (sec 5.10.1)
+#define COAP_OPT_ACCEPT 17         ///< Accept (sec 5.10.4)
 #define COAP_OPT_BLOCK2 23         ///< Block2 (RFC 7959 sec 2.1)
 #define COAP_OPT_BLOCK1 27         ///< Block1 (RFC 7959 sec 2.1)
+#define COAP_OPT_PROXY_URI 35      ///< Proxy-Uri (sec 5.10.2)
+#define COAP_OPT_PROXY_SCHEME 39   ///< Proxy-Scheme (sec 5.10.2)
 
 #define COAP_PAYLOAD_MARKER 0xFFu ///< RFC 7252 sec 3: the byte between the options and the payload
 #define COAP_MAX_TOKEN 8u         ///< RFC 7252 sec 3: TKL 0..8, 9..15 reserved
 #define COAP_HDR_LEN 4u           ///< RFC 7252 sec 3: Ver, T, TKL, Code and Message ID
 #define COAP_SZX_RESERVED 7u      ///< RFC 7959 sec 2.2: the reserved block-size exponent
-#define COAP_ENDPOINT_TEXT 16u    ///< bytes an endpoint's address text occupies, dotted-quad sized
+#define COAP_OBSERVE_LEN_MAX 3u   ///< RFC 7641 sec 2: the most octets of an Observe value
+#define COAP_FORMAT_LEN_MAX 2u    ///< RFC 7252 sec 5.10: the most octets of Content-Format, Accept and Uri-Port
+#define COAP_HOST_LEN_MAX 255u    ///< RFC 7252 sec 5.10: the most octets of a Uri-Host, which has one at least
+#define COAP_ENDPOINT_TEXT PROTOCORE_IP_STR_MAX ///< the text of an IPv4 or IPv6 address, with its NUL
 
 /** @brief RFC 6690 sec 4: the well-known resource a discovery GET names. */
 #define COAP_WELL_KNOWN_CORE "/.well-known/core"
@@ -78,8 +87,12 @@ typedef struct
     uint16_t port;
     uint8_t token[COAP_MAX_TOKEN];
     uint8_t tkl;
+    embed_bool notified; ///< the entry sent a notification, thus mid holds a Message ID
+    uint16_t mid;        ///< the Message ID of the last notification, which a Reset names (sec 3.6)
     int32_t res_idx;
-    uint32_t seq; ///< the sequence number the last notification carried (sec 4.4)
+    uint32_t seq;                         ///< the sequence number the last notification carried (sec 4.4)
+    CoapContentFormat accept;             ///< the Accept of the request, which each notification obeys
+    char query[PROTOCORE_COAP_MAX_QUERY]; ///< its Uri-Query, which names the representation
 } CoapObserver;
 #endif
 
@@ -92,6 +105,7 @@ struct CoapStorage
 {
     CoapResource res[PROTOCORE_COAP_MAX_RESOURCES]; ///< the routing table, written before begin and read after
     size_t res_count;                               ///< rows in use
+    uint16_t next_mid; ///< the Message ID of the next message that the server starts (RFC 7252 sec 4.4)
 
     char path[PROTOCORE_COAP_MAX_PATH];      ///< the Uri-Path of the request in flight, rejoined
     char query[PROTOCORE_COAP_MAX_QUERY];    ///< its Uri-Query, rejoined
@@ -109,12 +123,19 @@ struct CoapStorage
     uint8_t last_code;                              ///< its Code byte
     uint8_t last_token[COAP_MAX_TOKEN];             ///< its Token
     uint8_t last_tkl;                               ///< that Token's length
+    CoapContentFormat last_accept;                  ///< its Accept, or COAP_CF_NONE
 #endif
 
 #if PROTOCORE_ENABLE_COAP_BLOCK
-    uint8_t b1[PROTOCORE_COAP_BLOCK1_MAX]; ///< the one Block1 body that the server assembles (RFC 7959 sec 2.5)
-    size_t b1_len;                         ///< octets reassembled, which is also the next expected offset
-    uint8_t b1_szx;                        ///< the block-size exponent this transfer fixed
+    uint8_t b1[PROTOCORE_COAP_BLOCK1_MAX];   ///< the one Block1 body that the server assembles (RFC 7959 sec 2.5)
+    size_t b1_len;                           ///< octets reassembled, which is also the next expected offset
+    uint8_t b1_szx;                          ///< the block-size exponent this transfer fixed
+    uint8_t b1_code;                         ///< the method of the transfer
+    embed_bool b1_secure;                    ///< the transfer came over DTLS
+    uint16_t b1_port;                        ///< the port of its client
+    char b1_ip[COAP_ENDPOINT_TEXT];          ///< the address of its client
+    char b1_path[PROTOCORE_COAP_MAX_PATH];   ///< its Uri-Path
+    char b1_query[PROTOCORE_COAP_MAX_QUERY]; ///< its Uri-Query
 #endif
 };
 
@@ -161,13 +182,9 @@ uint8_t *protocore_coap_span(void)
 // ---------------------------------------------------------------------------
 
 // Two NUL-terminated runs are the same string within nul_cap bytes. The measured length bounds the compare. Thus the
-// compare reads neither side past its own terminator. An absent run matches nothing.
+// compare reads neither side past its own terminator.
 static embed_bool text_eq(const char *a, const char *b, size_t nul_cap)
 {
-    if (!a || !b)
-    {
-        return EMBED_FALSE;
-    }
     size_t la = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = a, .cap = nul_cap);
     return la == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b, .cap = nul_cap) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b, .cap = la + 1u, .ci = EMBED_FALSE);
@@ -183,6 +200,58 @@ static uint32_t opt_uint(const uint8_t *v, size_t n)
     }
     return r;
 }
+
+// The Message ID of a message that the server starts. The counter gives each one once in 65536 messages (sec 4.4).
+static uint16_t mid_next(uint8_t *work)
+{
+    const uint16_t mid = COAP_CTX(work)->next_mid;
+    COAP_CTX(work)->next_mid = (uint16_t)(mid + 1u); // Explicit cast: the counter goes from 65535 to 0
+    return mid;
+}
+
+// RFC 7252 sec 5.10.4: the client takes one Content-Format only. A 2.xx body in another one becomes a 4.06.
+static void accept_check(CoapContentFormat accept, CoapResponse *cresp)
+{
+    if (accept != COAP_CF_NONE && (cresp->code >> 5) == 2u && cresp->content_format != COAP_CF_NONE &&
+        cresp->content_format != accept)
+    {
+        cresp->code = (uint8_t)COAP_RSP_NOT_ACCEPTABLE;
+        cresp->content_format = COAP_CF_NONE;
+        cresp->payload_len = 0;
+    }
+}
+
+#if PROTOCORE_ENABLE_COAP_BLOCK
+// The address of the client of the request in flight, or an empty text where the caller of process() gave none.
+static const char *client_ip(void)
+{
+    return CoapV.exchange.src_ip != NULL ? CoapV.exchange.src_ip : "";
+}
+
+// Start a transfer: the first block names its client, its method and its resource (RFC 7959 sec 2.5).
+static void transfer_begin(uint8_t *work, uint8_t code, uint8_t szx)
+{
+    struct CoapStorage *const st = COAP_CTX(work);
+    st->b1_len = 0;
+    st->b1_szx = szx;
+    st->b1_code = code;
+    st->b1_secure = CoapV.exchange.secure;
+    st->b1_port = CoapV.exchange.src_port;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_ip, .src = client_ip(), .cap = sizeof(st->b1_ip));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_path, .src = st->path, .cap = sizeof(st->b1_path));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_query, .src = st->query, .cap = sizeof(st->b1_query));
+}
+
+// The block belongs to the transfer that the server assembles. A block of another client never goes into its body.
+static embed_bool transfer_own(const uint8_t *work, uint8_t code)
+{
+    const struct CoapStorage *const st = COAP_CTX(work);
+    return (embed_bool)(st->b1_code == code && st->b1_secure == CoapV.exchange.secure &&
+                        st->b1_port == CoapV.exchange.src_port && text_eq(st->b1_ip, client_ip(), sizeof(st->b1_ip)) &&
+                        text_eq(st->b1_path, st->path, sizeof(st->b1_path)) &&
+                        text_eq(st->b1_query, st->query, sizeof(st->b1_query)));
+}
+#endif
 
 // Extends one Option Delta or Option Length field (RFC 7252 sec 3.1): 13 adds one byte, and 14 adds two. It steps the
 // cursor past the bytes it reads. False when the message ends before them.
@@ -212,7 +281,7 @@ static embed_bool option_field_extend(const uint8_t **cursor, const uint8_t *end
 }
 
 // Reads the header of one option (RFC 7252 sec 3.1) and steps the cursor to its value. False on a message format
-// error: a field of 15, which belongs to the Payload Marker, or a header or value past the end of the message.
+// error. That is a field of 15, which belongs to the Payload Marker, or an option past the end of the message.
 static embed_bool option_header_read(const uint8_t **cursor, const uint8_t *end, uint32_t *delta, uint32_t *length)
 {
     const uint8_t first = **cursor;
@@ -432,6 +501,7 @@ void protocore_coap_process_observe(uint8_t *work)
     COAP_CTX(work)->last_observe = -1;
     COAP_CTX(work)->last_code = 0;
     COAP_CTX(work)->last_tkl = 0;
+    COAP_CTX(work)->last_accept = COAP_CF_NONE;
 #endif
     if (!req || !resp || req_len < COAP_HDR_LEN)
     {
@@ -442,7 +512,7 @@ void protocore_coap_process_observe(uint8_t *work)
     CoapType type = (CoapType)((req[0] >> 4) & 0x03);
     uint8_t tkl = req[0] & 0x0F;
     uint8_t code = req[1];
-    uint16_t mid = (uint16_t)((req[2] << 8) | req[3]);
+    uint16_t mid = (uint16_t)((req[2] << 8) | req[3]); // Explicit cast: two octets
 
     // A Confirmable request takes a piggybacked Acknowledgement, a Non-confirmable one a
     // Non-confirmable response (RFC 7252 sec 5.2.1, sec 5.2.3). An Acknowledgement or Reset we
@@ -497,12 +567,21 @@ void protocore_coap_process_observe(uint8_t *work)
     }
 #endif
 
-    // Walk the options. Join Uri-Path and Uri-Query again, and read Content-Format.
+    // An Acknowledgement carries the Message ID of its request. A Non-confirmable response is a message of the server
+    // and has its own (sec 5.2.3).
+    if (type == COAP_TYPE_NON)
+    {
+        mid = mid_next(work);
+    }
+
+    // Walk the options. Join Uri-Path and Uri-Query again, and read Content-Format and Accept.
     size_t path_len = 0;
     size_t query_len = 0;
     COAP_CTX(work)->path[0] = '\0';
     COAP_CTX(work)->query[0] = '\0';
     CoapContentFormat req_cf = COAP_CF_NONE;
+    CoapContentFormat req_accept = COAP_CF_NONE;
+    embed_bool proxy = EMBED_FALSE; // the request is for a forward proxy (sec 5.10.2)
     const uint8_t *payload = NULL;
     size_t payload_len = 0;
     uint32_t opt_num = 0;
@@ -543,11 +622,46 @@ void protocore_coap_process_observe(uint8_t *work)
             }
             break;
         case COAP_OPT_CONTENT_FORMAT:
-            req_cf = (CoapContentFormat)opt_uint(val, olen);
+            // Sec 5.4.3: a length outside of the definition makes an option unknown. An unknown elective option has
+            // no effect, and an unknown critical one refuses the request.
+            if (olen <= COAP_FORMAT_LEN_MAX)
+            {
+                req_cf = (CoapContentFormat)opt_uint(val, olen); // Explicit cast: two octets fit the type
+            }
+            break;
+        case COAP_OPT_ACCEPT:
+            if (olen <= COAP_FORMAT_LEN_MAX)
+            {
+                req_accept = (CoapContentFormat)opt_uint(val, olen); // Explicit cast: two octets fit the type
+            }
+            else
+            {
+                unknown_critical = EMBED_TRUE;
+            }
+            break;
+        case COAP_OPT_URI_HOST:
+            // Sec 5.10.1: the server has one host. Thus the name and the port of the request select nothing.
+            if (olen == 0 || olen > COAP_HOST_LEN_MAX)
+            {
+                unknown_critical = EMBED_TRUE;
+            }
+            break;
+        case COAP_OPT_URI_PORT:
+            if (olen > COAP_FORMAT_LEN_MAX)
+            {
+                unknown_critical = EMBED_TRUE;
+            }
+            break;
+        case COAP_OPT_PROXY_URI:
+        case COAP_OPT_PROXY_SCHEME:
+            proxy = EMBED_TRUE;
             break;
 #if PROTOCORE_ENABLE_COAP_OBSERVE
         case COAP_OPT_OBSERVE:
-            COAP_CTX(work)->last_observe = (int32_t)opt_uint(val, olen); // 0 registers, 1 deregisters
+            if (olen <= COAP_OBSERVE_LEN_MAX)
+            {
+                COAP_CTX(work)->last_observe = (int32_t)opt_uint(val, olen); // Explicit cast: 24 bits
+            }
             break;
 #endif
 #if PROTOCORE_ENABLE_COAP_BLOCK
@@ -599,6 +713,14 @@ void protocore_coap_process_observe(uint8_t *work)
         CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_BAD_OPTION, mid, token, tkl);
         return;
     }
+    if (proxy)
+    {
+        CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_PROXYING_NOT_SUPPORTED, mid, token, tkl);
+        return;
+    }
+#if PROTOCORE_ENABLE_COAP_OBSERVE
+    COAP_CTX(work)->last_accept = req_accept;
+#endif
 
     if (path_len == 0)
     {
@@ -608,7 +730,7 @@ void protocore_coap_process_observe(uint8_t *work)
 
     // RFC 7252 sec 5.8: "A request with an unrecognized or unsupported Method Code MUST generate a
     // 4.05 (Method Not Allowed) piggybacked response."
-    if ((code >> 5) != 0 || code < (uint8_t)COAP_GET || code > (uint8_t)COAP_DELETE)
+    if (code > (uint8_t)COAP_DELETE) // Code 0.00 had its answer above
     {
         CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_METHOD_NOT_ALLOWED, mid, token, tkl);
         return;
@@ -690,8 +812,14 @@ void protocore_coap_process_observe(uint8_t *work)
             uint32_t bsize = 1u << (szx + 4); // block size = 2**(SZX + 4)
             if (num == 0)                     // block number 0 starts a fresh body
             {
-                COAP_CTX(work)->b1_len = 0;
-                COAP_CTX(work)->b1_szx = szx;
+                transfer_begin(work, code, szx);
+            }
+            if (!transfer_own(work, code))
+            {
+                // The body in the buffer is of another transfer, and it stays
+                CoapV.n =
+                    emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_REQUEST_ENTITY_INCOMPLETE, mid, token, tkl);
+                return;
             }
             // The size does not change in one transfer, and each block starts at NUM << (SZX + 4). A gap means that a
             // block did not arrive, or came out of order. Sec 2.5 answers that with 4.08.
@@ -741,12 +869,18 @@ void protocore_coap_process_observe(uint8_t *work)
         creq.payload = eff_payload;
         creq.payload_len = eff_payload_len;
         creq.content_format = req_cf;
+        creq.accept = req_accept;
 
         r->handler(&creq, &cresp);
         if (cresp.payload_len > sizeof(COAP_CTX(work)->pl))
         {
             cresp.payload_len = sizeof(COAP_CTX(work)->pl); // a handler that overstated what it wrote
         }
+    }
+    // The effect of a POST, a PUT or a DELETE stands. Thus only the answer to a GET can become a 4.06.
+    if (code == (uint8_t)COAP_GET)
+    {
+        accept_check(req_accept, &cresp);
     }
 
     int32_t block2_echo = -1;
@@ -913,16 +1047,15 @@ static void peer_reply(const struct protocore_udp_peer *peer, const uint8_t *dat
     UdpListener.reply(protocore_udp_listener_span());
 }
 
-#if PROTOCORE_ENABLE_COAP_OBSERVE || PROTOCORE_COAP_DEDUP_ENTRIES > 0
-// The sender's address and port, as text. False when the transport did not name one.
-static embed_bool peer_text(const struct protocore_udp_peer *peer, char *ip, size_t cap, uint16_t *port)
+// The address and the port of the sender. The listener names the peer of each datagram, and the text has the room of
+// each address.
+static void peer_text(const struct protocore_udp_peer *peer, char *ip, size_t cap, uint16_t *port)
 {
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
     UdpListenerV.peer_args.ip_cap = cap;
     UdpListenerV.peer_args.port_out = port;
     UdpListener.peer_addr(protocore_udp_listener_span());
-    return UdpListenerV.ok;
 }
 
 // The Type field of a datagram (RFC 7252 sec 3). The datagram must hold at least its first byte.
@@ -930,9 +1063,8 @@ static CoapType dgram_type(const uint8_t *data)
 {
     return (CoapType)((data[0] >> 4) & 0x03);
 }
-#endif
 
-#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
+#if PROTOCORE_ENABLE_COAP_OBSERVE || PROTOCORE_COAP_DEDUP_ENTRIES > 0
 // The Message ID of a datagram (RFC 7252 sec 3). The datagram must hold the whole header.
 static uint16_t dgram_mid(const uint8_t *data)
 {
@@ -964,34 +1096,43 @@ static embed_bool same_endpoint(const uint8_t *work, const CoapObserver *o)
 // list is full. The GET answer then has no Observe option.
 static int32_t obs_register(uint8_t *work, int32_t res_idx)
 {
+    int32_t at = -1;
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
     {
-        CoapObserver *o = &COAP_CTX(work)->obs[i];
+        const CoapObserver *o = &COAP_CTX(work)->obs[i];
         if (o->active && o->res_idx == res_idx && same_endpoint(work, o) && same_token(work, o))
         {
-            return i;
+            at = i;
+            break;
         }
-    }
-    for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
-    {
-        CoapObserver *o = &COAP_CTX(work)->obs[i];
-        if (!o->active)
+        if (!o->active && at < 0)
         {
-            o->active = EMBED_TRUE;
-            (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = o->ip, .src = CoapV.exchange.src_ip,
-                             .cap = sizeof(o->ip));
-            o->port = CoapV.exchange.src_port;
-            o->tkl = COAP_CTX(work)->last_tkl;
-            if (o->tkl)
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = o->token, .src = COAP_CTX(work)->last_token, .bytes = o->tkl);
-            }
-            o->res_idx = res_idx;
-            o->seq = 1;
-            return i;
+            at = i;
         }
     }
-    return -1;
+    if (at < 0)
+    {
+        return -1;
+    }
+    CoapObserver *const o = &COAP_CTX(work)->obs[at];
+    if (!o->active)
+    {
+        o->active = EMBED_TRUE;
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = o->ip, .src = CoapV.exchange.src_ip,
+                         .cap = sizeof(o->ip));
+        o->port = CoapV.exchange.src_port;
+        o->tkl = COAP_CTX(work)->last_tkl;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = o->token, .src = COAP_CTX(work)->last_token, .bytes = o->tkl);
+        o->res_idx = res_idx;
+        o->seq = 1;
+        o->mid = 0;
+        o->notified = EMBED_FALSE;
+    }
+    // The last request names the representation that the client wants
+    o->accept = COAP_CTX(work)->last_accept;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = o->query, .src = COAP_CTX(work)->query,
+                     .cap = sizeof(o->query));
+    return at;
 }
 
 // Remove the entry of the endpoint with the Token of the request (sec 4.1, a deregister GET).
@@ -1007,13 +1148,14 @@ static void obs_drop_token(uint8_t *work)
     }
 }
 
-// Remove every entry of an endpoint (sec 4.5: a Reset that rejects a notification ends the observation).
-static void obs_drop_endpoint(uint8_t *work)
+// Remove the entry of the endpoint whose last notification has Message ID @p mid. A Reset with that number rejects it
+// (sec 3.6), and the other observations of the client go on.
+static void obs_drop_rejected(uint8_t *work, uint16_t mid)
 {
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
     {
         CoapObserver *o = &COAP_CTX(work)->obs[i];
-        if (o->active && same_endpoint(work, o))
+        if (o->active && o->notified && o->mid == mid && same_endpoint(work, o))
         {
             o->active = EMBED_FALSE;
         }
@@ -1024,7 +1166,7 @@ static void obs_drop_endpoint(uint8_t *work)
 void protocore_coap_notify(uint8_t *work)
 {
     CoapV.ok = EMBED_FALSE;
-    int32_t ridx = find_resource_index(work, CoapV.observe.path);
+    const int32_t ridx = CoapV.observe.path != NULL ? find_resource_index(work, CoapV.observe.path) : -1;
     if (ridx < 0)
     {
         return;
@@ -1040,10 +1182,11 @@ void protocore_coap_notify(uint8_t *work)
         CoapRequest creq;
         creq.method = COAP_GET;
         creq.path = COAP_CTX(work)->res[ridx].path;
-        creq.query = "";
+        creq.query = o->query;
         creq.payload = NULL;
         creq.payload_len = 0;
         creq.content_format = COAP_CF_NONE;
+        creq.accept = o->accept;
         CoapResponse cresp;
         cresp.code = (uint8_t)COAP_RSP_CONTENT;
         cresp.content_format = COAP_CF_NONE;
@@ -1056,33 +1199,29 @@ void protocore_coap_notify(uint8_t *work)
             cresp.payload_len = sizeof(COAP_CTX(work)->pl);
         }
 
+        accept_check(o->accept, &cresp);
+
         // A Non-confirmable notification: header, Token, Observe, then the body. Sec 4.4 puts the
         // sequence number in the low 24 bits and requires it to rise for a given token and resource.
-        uint16_t mid = (uint16_t)Clock.ms;
+        o->mid = mid_next(work);
+        o->notified = EMBED_TRUE;
         o->seq = (o->seq + 1) & 0xFFFFFF;
-        size_t n = emit_header(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code, mid, o->token,
-                               o->tkl);
-        if (n)
-        {
-            n = emit_options_payload(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), n, cresp.code, (int32_t)o->seq,
-                                     cresp.content_format, -1, -1, cresp.payload, cresp.payload_len);
-        }
+        size_t n = emit_header(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code, o->mid,
+                               o->token, o->tkl); // the buffer has the room of a header and a Token
+        n = emit_options_payload(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), n, cresp.code, (int32_t)o->seq,
+                                 cresp.content_format, -1, -1, cresp.payload, cresp.payload_len);
         protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
         IpV.args.text = o->ip;
         IpV.args.out = &dst;
-        Ip.parse(work);
-        if (!n || !IpV.ok)
-        {
-            o->active = EMBED_FALSE; // unreachable. Thus the entry goes
-            continue;
-        }
+        Ip.parse(work); // the listener wrote this text
         UdpListenerV.port = COAP_CTX(work)->port;
         UdpListenerV.send_args.dst = &dst;
         UdpListenerV.send_args.dst_port = o->port;
         UdpListenerV.send_args.data = COAP_CTX(work)->tx;
         UdpListenerV.send_args.len = n;
         UdpListener.sendto(protocore_udp_listener_span());
-        if (!UdpListenerV.ok)
+        // Sec 4.2: a notification that is no 2.xx is the last one. The same applies to a client that nothing reaches.
+        if (!UdpListenerV.ok || (cresp.code >> 5) != 2u)
         {
             o->active = EMBED_FALSE;
         }
@@ -1090,158 +1229,121 @@ void protocore_coap_notify(uint8_t *work)
     CoapV.ok = EMBED_TRUE;
 }
 
-static void coap_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *user)
+// After the answer to a GET with Observe: 0 registers the client, and 1 deregisters it (sec 4.1). Returns the length of
+// the answer in the tx buffer.
+static size_t observe_answer(uint8_t *work, size_t answered)
 {
-    (void)user;
-    uint8_t *work = protocore_coap_span();
-    char ip[COAP_ENDPOINT_TEXT] = {0};
-    uint16_t pport = 0;
-    embed_bool have_peer = peer_text(peer, ip, sizeof(ip), &pport);
-    CoapV.exchange.src_ip = ip;
-    CoapV.exchange.src_port = pport;
-
-    // A Reset rejects a notification, which ends every observation from that endpoint (sec 4.5).
-    if (len >= 1 && dgram_type(data) == COAP_TYPE_RST)
+    const embed_bool good = (embed_bool)((COAP_CTX(work)->tx[1] >> 5) == 2u); // the Code of the answer
+    if (COAP_CTX(work)->last_code != (uint8_t)COAP_GET || COAP_CTX(work)->last_observe < 0)
     {
-        if (have_peer)
+        return answered;
+    }
+    if (COAP_CTX(work)->last_observe != 0 || !good)
+    {
+        // Sec 4.2: no entry stays for a resource that answers with an error
+        if (COAP_CTX(work)->last_observe <= 1)
         {
-            obs_drop_endpoint(work);
+            obs_drop_token(work);
+        }
+        return answered;
+    }
+    const int32_t ridx = find_resource_index(work, COAP_CTX(work)->path);
+    const int32_t entry = ridx >= 0 ? obs_register(work, ridx) : -1;
+    if (entry < 0)
+    {
+        return answered;
+    }
+    // Encode the same response again with the Observe option. That option tells the client that the server
+    // added the entry (sec 3.1).
+    CoapV.observe.seq = (int32_t)COAP_CTX(work)->obs[entry].seq; // Explicit cast: 24 bits
+    protocore_coap_process_observe(work);
+    return CoapV.n;
+}
+#endif // PROTOCORE_ENABLE_COAP_OBSERVE
+
+// Answer the datagram of the client in ns->exchange.
+static void datagram_answer(uint8_t *work, const uint8_t *data, size_t len, const struct protocore_udp_peer *peer)
+{
+    if (len < COAP_HDR_LEN)
+    {
+        return; // shorter than the header (sec 3)
+    }
+    const CoapType type = dgram_type(data);
+    if (type == COAP_TYPE_RST)
+    {
+#if PROTOCORE_ENABLE_COAP_OBSERVE
+        obs_drop_rejected(work, dgram_mid(data));
+#endif
+        return;
+    }
+#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
+    // Sec 4.5: the server processes a message once. A repeated Confirmable one gets the same answer again, and a
+    // repeated Non-confirmable one gets none.
+    CoapV.exchange.mid = dgram_mid(data);
+    protocore_coap_dedup_lookup(work);
+    if (CoapV.ok)
+    {
+        if (type == COAP_TYPE_CON)
+        {
+            peer_reply(peer, CoapV.bytes, CoapV.n);
         }
         return;
     }
-
-    const embed_bool confirmable = have_peer && len >= COAP_HDR_LEN && dgram_type(data) == COAP_TYPE_CON;
-
+#endif
     CoapV.msg.req = data;
     CoapV.msg.req_len = len;
     CoapV.msg.resp = COAP_CTX(work)->tx;
     CoapV.msg.resp_cap = sizeof(COAP_CTX(work)->tx);
-
-#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    // The server answers a repeated Confirmable message from the cache, without the handler (sec 4.5).
-    if (confirmable)
-    {
-        CoapV.exchange.mid = dgram_mid(data);
-        protocore_coap_dedup_lookup(work);
-        if (CoapV.ok)
-        {
-            peer_reply(peer, CoapV.bytes, CoapV.n);
-            return;
-        }
-    }
-#else
-    (void)confirmable;
-#endif
-
     protocore_coap_process(work);
-    if (CoapV.n == 0)
+    size_t answered = CoapV.n;
+    if (answered == 0)
     {
         return;
     }
-    size_t rn = CoapV.n;
-
-    // A GET with Observe 0 registers the peer on the resource. Observe 1 deregisters it.
-    const embed_bool registers =
-        COAP_CTX(work)->last_code == (uint8_t)COAP_GET && COAP_CTX(work)->last_observe == 0 && have_peer;
-    const int32_t ridx = registers ? find_resource_index(work, COAP_CTX(work)->path) : -1;
-    const int32_t slot = ridx >= 0 ? obs_register(work, ridx) : -1;
-    if (slot >= 0)
-    {
-        // Encode the same response again with the Observe option. That option tells the client that the server
-        // added the entry (sec 3.1).
-        CoapV.observe.seq = (int32_t)COAP_CTX(work)->obs[slot].seq;
-        protocore_coap_process_observe(work);
-        rn = CoapV.n ? CoapV.n : rn;
-    }
-    if (COAP_CTX(work)->last_observe == 1 && have_peer)
-    {
-        obs_drop_token(work);
-    }
-
-#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    if (confirmable)
-    {
-        CoapV.exchange.mid = dgram_mid(data);
-        CoapV.exchange.resp = COAP_CTX(work)->tx;
-        CoapV.exchange.resp_len = rn;
-        protocore_coap_dedup_store(work);
-    }
+#if PROTOCORE_ENABLE_COAP_OBSERVE
+    answered = observe_answer(work, answered);
 #endif
-    peer_reply(peer, COAP_CTX(work)->tx, rn);
+#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
+    CoapV.exchange.resp = COAP_CTX(work)->tx;
+    CoapV.exchange.resp_len = answered;
+    protocore_coap_dedup_store(work);
+#endif
+    peer_reply(peer, COAP_CTX(work)->tx, answered);
 }
 
-// First empty the list of observers. Then bind ns->bind.port, and send its datagrams into the server.
+static void coap_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *user)
+{
+    (void)user;
+    char ip[COAP_ENDPOINT_TEXT] = {0};
+    uint16_t port = 0;
+    peer_text(peer, ip, sizeof(ip), &port);
+    CoapV.exchange.src_ip = ip;
+    CoapV.exchange.src_port = port;
+    datagram_answer(protocore_coap_span(), data, len, peer);
+    CoapV.exchange.src_ip = NULL; // the text ends with this call
+}
+
+// Bind ns->bind.port, and send its datagrams into the server. The list of observers starts empty, and the Message IDs
+// start at a number that nobody can know (RFC 7252 sec 4.4).
 void protocore_coap_begin(uint8_t *work)
 {
+#if PROTOCORE_ENABLE_COAP_OBSERVE
     COAP_CTX(work)->port = CoapV.bind.port;
     for (int32_t i = 0; i < PROTOCORE_COAP_MAX_OBSERVERS; i++)
     {
         COAP_CTX(work)->obs[i].active = EMBED_FALSE;
     }
+#endif
+    // Explicit cast: the octets of the counter. Their order has no effect on a random number.
+    RngV.fill_args.out = (uint8_t *)&COAP_CTX(work)->next_mid;
+    RngV.fill_args.len = sizeof(COAP_CTX(work)->next_mid);
+    Rng.fill(protocore_rng_span());
     UdpListenerV.port = CoapV.bind.port;
     UdpListenerV.bind.handler = coap_udp_handler;
     UdpListenerV.bind.handler_ctx = NULL;
     UdpListener.listen(protocore_udp_listener_span());
     CoapV.ok = UdpListenerV.ok;
 }
-
-#else // the plain request and response path, with no list of observers
-
-static void coap_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *user)
-{
-    (void)user;
-    uint8_t *work = protocore_coap_span();
-#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    char ip[COAP_ENDPOINT_TEXT] = {0};
-    uint16_t pport = 0;
-    embed_bool have_peer = peer_text(peer, ip, sizeof(ip), &pport);
-    const embed_bool confirmable = have_peer && len >= COAP_HDR_LEN && dgram_type(data) == COAP_TYPE_CON;
-    if (confirmable)
-    {
-        CoapV.exchange.src_ip = ip;
-        CoapV.exchange.src_port = pport;
-        CoapV.exchange.mid = dgram_mid(data);
-        protocore_coap_dedup_lookup(work);
-        if (CoapV.ok)
-        {
-            peer_reply(peer, CoapV.bytes, CoapV.n); // answered from the cache (RFC 7252 sec 4.5)
-            return;
-        }
-    }
-#endif
-    CoapV.msg.req = data;
-    CoapV.msg.req_len = len;
-    CoapV.msg.resp = COAP_CTX(work)->tx;
-    CoapV.msg.resp_cap = sizeof(COAP_CTX(work)->tx);
-    protocore_coap_process(work);
-    if (CoapV.n == 0)
-    {
-        return;
-    }
-    size_t rn = CoapV.n;
-#if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    if (confirmable)
-    {
-        CoapV.exchange.resp = COAP_CTX(work)->tx;
-        CoapV.exchange.resp_len = rn;
-        protocore_coap_dedup_store(work);
-    }
-#endif
-    peer_reply(peer, COAP_CTX(work)->tx, rn);
-}
-
-// Bind ns->bind.port and route its datagrams into the server.
-void protocore_coap_begin(uint8_t *work) // NOSONAR(c:S995): the CoapNs table fixes it
-{
-    (void)work;
-    UdpListenerV.port = CoapV.bind.port;
-    UdpListenerV.bind.handler = coap_udp_handler;
-    UdpListenerV.bind.handler_ctx = NULL;
-    UdpListener.listen(protocore_udp_listener_span());
-    CoapV.ok = UdpListenerV.ok;
-}
-
-#endif // PROTOCORE_ENABLE_COAP_OBSERVE
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */
