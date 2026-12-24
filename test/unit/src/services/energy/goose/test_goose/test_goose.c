@@ -1,15 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 61850 GOOSE publisher / subscriber codec (services/energy/goose/goose.h).
 //
-// GOOSE carries protection trips. Thus the encoding has to be exact and not merely self-consistent.
-// The load-bearing case is test_pdu_is_ber_encoded_in_tag_order: every octet it asserts is derived
-// from ITU-T X.690 - sec 8.1.3.4 short-form definite length, sec 8.3.2 minimal two's-complement
-// INTEGER contents, sec 11.1 BOOLEAN TRUE as 0xFF - laid over the IECGoosePdu context tags 0x61,
-// 0x80..0x8A and 0xAB that IEC 61850-8-1 assigns. test_long_form_length_boundary then crosses
-// X.690 sec 8.1.3.5's 128-octet boundary, where a subscriber that only ever saw short lengths
-// silently reads the length octet as the first content octet.
+// GOOSE carries the trips of protection relays. ITU-T X.690 gives each octet that test_pdu_is_ber_encoded_in_tag_order
+// compares: sec 8.1.3.4 has the short length, sec 8.3.2 the minimal INTEGER, and sec 11.1 the BOOLEAN TRUE as 0xFF. IEC
+// 61850-8-1 gives the tags 0x61, 0x80 to 0x8A and 0xAB. Sec 8.1.3.5 of X.690 starts the long length at 128 octets, and
+// test_long_form_length_boundary has both sides of it.
 //
 // The Ethernet framing is IEC 61850-8-1's: ethertype 0x88B8 and the 01-0C-CD-01-xx-xx multicast
 // destination range reserved for GOOSE.
@@ -368,4 +365,134 @@ void test_absent_optional_fields_encode_as_empty(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[14]);
     TEST_ASSERT_EQUAL_HEX8(0xABu, out[n - 2]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[n - 1]);
+}
+
+// A frame with one TLV in its PDU, of @p len content octets.
+static size_t frame_with(uint8_t *frame, uint8_t tag, const uint8_t *value, uint8_t len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = 22u);
+    frame[12] = 0x88u;
+    frame[13] = 0xB8u;
+    frame[22] = 0x61u;
+    frame[23] = (uint8_t)(2u + len);
+    frame[24] = tag;
+    frame[25] = len;
+    if (len > 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + 26, .src = value, .bytes = len);
+    }
+    return 26u + len;
+}
+
+// X.690 sec 8.3: an INTEGER has one octet at least. The fields have 32 bits. Thus a larger value is refused, and not
+// cut to its low part.
+void test_an_integer_that_does_not_fit_is_refused(void)
+{
+    static const uint8_t TAGS[5] = {0x81, 0x85, 0x86, 0x88, 0x8A};
+    static const uint8_t LARGEST[5] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t PAST[5] = {0x01, 0x00, 0x00, 0x00, 0x00};
+    static const uint8_t LONG[6] = {0};
+    uint8_t frame[64];
+    protocore_goose_rx rx;
+    for (size_t i = 0u; i < sizeof(TAGS); i++)
+    {
+        TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], LARGEST, 5u), &rx));
+        TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], PAST, 5u), &rx));
+        TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], LONG, 6u), &rx));
+        TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], NULL, 0u), &rx));
+    }
+    TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, 0x85, LARGEST, 5u), &rx));
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, rx.st_num);
+}
+
+// X.690 sec 8.2: a BOOLEAN has one octet. The time of IEC 61850-8-1 has eight.
+void test_a_boolean_and_a_time_have_their_length(void)
+{
+    static const uint8_t VALUE[9] = {1};
+    uint8_t frame[64];
+    protocore_goose_rx rx;
+    TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, 0x87, VALUE, 1u), &rx));
+    TEST_ASSERT_TRUE(rx.simulation);
+    TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, 0x89, VALUE, 1u), &rx));
+    TEST_ASSERT_TRUE(rx.nds_com);
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, 0x87, VALUE, 2u), &rx));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, 0x89, NULL, 0u), &rx));
+    TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, 0x84, VALUE, 8u), &rx));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, 0x84, VALUE, 7u), &rx));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, 0x84, VALUE, 9u), &rx));
+}
+
+// Each length that is not definite, that has more than four octets, or that goes past the frame is refused.
+void test_each_bad_length_is_refused(void)
+{
+    static const uint8_t LENGTHS[][3] = {{0x80, 0, 0}, {0x85, 0, 0}, {0x83, 0, 0}, {0x81, 0x7F, 0}, {0x03, 0, 0}};
+    uint8_t frame[32];
+    protocore_goose_rx rx;
+    for (size_t i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
+    {
+        const size_t len = frame_with(frame, 0x80, NULL, 0u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + 23, .src = LENGTHS[i], .bytes = 3u);
+        TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, len, &rx));
+    }
+    const size_t len = frame_with(frame, 0x80, NULL, 0u);
+    frame[23] = 1u; // the PDU ends behind the tag of its first field
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, len, &rx));
+    frame[22] = 0x60u;
+    frame[23] = 2u;
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, len, &rx));
+    frame[12] = 0x08u; // the first octet of another EtherType
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, len, &rx));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(NULL, len, &rx));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, len, NULL));
+    TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, 23u, &rx));
+}
+
+// Each buffer that is too small gives no PDU and no frame. A long value does not wrap the test.
+void test_each_short_buffer_gives_no_pdu(void)
+{
+    static const uint8_t MAC[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
+    uint8_t out[128];
+    protocore_goose g = sample();
+    const size_t whole = protocore_goose_pdu(&g, out, sizeof(out));
+    TEST_ASSERT_TRUE(whole > 0u);
+    for (size_t cap = 0u; cap < whole; cap++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, cap));
+        TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, 22u + cap));
+    }
+    g.all_data_len = SIZE_MAX;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    g.all_data_len = SIZE_MAX - 16u;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    g.all_data = NULL;
+    g.all_data_len = 2u;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(NULL, MAC, 1u, &g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, NULL, 1u, &g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, NULL, sizeof(out)));
+}
+
+// The length of the GOOSE header has 16 bits, and it counts its own eight octets. A PDU past it gives no frame, and a
+// content of more than 65535 octets gives no PDU.
+void test_a_pdu_past_the_length_field_is_refused(void)
+{
+    static const uint8_t MAC[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
+    static uint8_t data[0x10000u];
+    static uint8_t out[0x10000u + 128u];
+    protocore_goose g = sample();
+    g.all_data = data;
+    // The other fields have 41 octets. The tag and the length of the data have four, and those of the PDU have four.
+    g.all_data_len = 0xFFFFu - 8u - 4u - 41u - 4u;
+    const size_t frame = protocore_goose_frame(MAC, MAC, 1u, &g, out, sizeof(out));
+    TEST_ASSERT_EQUAL_size_t(22u + 0xFFFFu - 8u, frame);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, out[16]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, out[17]);
+    g.all_data_len++;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0xFFFFu - 7u, protocore_goose_pdu(&g, out, sizeof(out)));
+    g.all_data_len = 0x10000u - 45u;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
 }
