@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **454 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **456 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -249,6 +249,8 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_idemip_net_congestion` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_NET_SND_BYTES=23360u` | `unit/ports/idemip/test_idemip_net_congestion` | The congestion control of TCP in the idemIP adapter on the host. |
 | `native_idemip_net_dhcp4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp4` | The DHCPv4 client of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_dhcp6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp6` | The DHCPv6 client of the idemIP adapter on the host, against the peer. |
+| `native_idemip_net_frag_small` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_RX_BUFFERS=8`, `IDEMIP_TX_DESCRIPTORS=2`, `IDEMIP_TCP_PCBS=2`, `IDEMIP_IP4_REASS_FRAGS=2`, `IDEMIP_IP6_REASS_FRAGS=2`, `IDEMIP_TCP_OOSEQ_SEGS=1`, `IDEMIP_ARP_PENDING=1`, `IDEMIP_ND6_PENDING=0` | `unit/ports/idemip/test_idemip_net_fragments` | The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). |
+| `native_idemip_net_fragments` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_fragments` | The fragments that the idemIP adapter takes on the host, over IPv4 and IPv6. |
 | `native_idemip_net_gateway4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_gateway4` | The IPv4 gateways of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_iid` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/ports/idemip/test_idemip_net_iid` | The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. |
 | `native_idemip_net_iid_eui64` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_NET_IID_EUI64=1` | `unit/ports/idemip/test_idemip_net_iid_eui64` | The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. |
@@ -288,11 +290,11 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
-| `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
-| `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
+| `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
 | `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
@@ -391,11 +393,11 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
-| `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
-| `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
+| `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
@@ -494,11 +496,11 @@ The native test matrix has **454 environments**, one for each feature. [`harness
 | `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
 | `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 | `native_tcp_evt` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp_evt` | tcp_evt.h. |
-| `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
-| `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
+| `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 | `native_tcp_secure` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_secure` | The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
@@ -786,7 +788,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6707 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6715 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27783,6 +27785,69 @@ A full directory of all **6707 test cases**, in **393** test suite directories. 
       * `Assert not equal (0u, host_peer_dhcp6_info_requests())`
       * `Assert false (protocore_net_ntp_server_get(&server))`
       * `Assert true (protocore_net_ntp_server_get(&server))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_idemip_net_fragments (8 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ipv4_datagram_arrives_whole_in_each_order_of_its_fragments</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ipv6_packet_arrives_whole_in_each_order_of_its_fragments</b> &mdash; <i>RFC 6946: a packet with a Fragment header can have one fragment alone.</i></summary>
+
+    * **Objective**: RFC 6946: a packet with a Fragment header can have one fragment alone.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_extension_headers_before_the_fragment_header_stay</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_datagram_gives_its_buffers_back</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_datagram_longer_than_a_frame_goes_to_no_socket</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, s_heard)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_whole_datagram_keeps_the_congestion_mark</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (before + 1u, error.count)`
+      * `TEST_ASSERT_EQUAL_UINT8(CE, error.quoted_traffic);`
+      * `TEST_ASSERT_EQUAL_UINT16(header[i] + 1008u, error.quoted_len);`
+      * `Assert equal uint (before + 1u, host_peer_ip_error().count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_timeout_answers_the_source_of_the_first_fragment</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint message (before, host_peer_ip_error().count, "no first fragment came")`
+      * `Assert equal uint (before + 1u, error.count)`
+      * `TEST_ASSERT_EQUAL_UINT8(type[i], error.type);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, error.code);`
+      * `Assert equal uint (0u, s_heard)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_errors_have_a_rate_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal uint (0u, answered)`
+      * `Assert less than uint message (64u, answered, "each datagram drew an error")`
+      * `Assert equal uint (before + answered + 1u, host_peer_ip_error().count)`
   </details>
 
 </details>

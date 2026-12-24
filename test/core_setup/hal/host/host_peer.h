@@ -320,6 +320,46 @@ typedef struct
     uint8_t tos;    ///< the TOS octet of the IPv4 header
 } HostPeerIcmp4;
 
+/** @brief The ICMP errors of the stack about a packet, over IPv4 and IPv6, and what the last one had. */
+typedef struct
+{
+    unsigned count;         ///< the Destination Unreachable and the Time Exceeded messages
+    uint8_t type;           ///< the Type (RFC 792, RFC 4443)
+    uint8_t code;           ///< the Code
+    uint8_t quoted_traffic; ///< the TOS octet or the Traffic Class of the packet that the message quotes
+    uint16_t quoted_len;    ///< the octets of that packet, with its IP header
+} HostPeerIpError;
+
+/** @brief The ICMP errors of the stack, over IPv4 and IPv6. */
+HostPeerIpError host_peer_ip_error(void);
+
+/** @brief The most octets of data that host_peer_fragments_send takes. */
+#define HOST_PEER_FRAGMENTS_MAX 2048u
+
+/** @brief One fragment of a datagram. */
+typedef struct
+{
+    uint16_t offset;   ///< the octets before it: a multiple of 8
+    uint16_t len;      ///< its octets
+    embed_bool more;   ///< the More Fragments flag
+    uint8_t codepoint; ///< its ECN codepoint (RFC 3168 sec 5)
+} HostPeerFragment;
+
+/** @brief A UDP datagram that the peer sends in fragments. */
+typedef struct
+{
+    const uint8_t *dst;            ///< the IPv6 address of the stack, or NULL for its IPv4 address
+    uint16_t port;                 ///< the port of the stack
+    const uint8_t *data;           ///< the data behind the UDP header
+    uint16_t len;                  ///< the octets of the data: HOST_PEER_FRAGMENTS_MAX at most
+    const HostPeerFragment *parts; ///< the fragments, in the order that they go out. The offsets count the UDP header
+    size_t count;                  ///< the fragments
+    embed_bool options;            ///< a Destination Options header goes before each Fragment header (RFC 8200 sec 4.5)
+} HostPeerFragments;
+
+/** @brief Send the fragments of @p datagram, each with one Identification that no earlier datagram had. */
+void host_peer_fragments_send(const HostPeerFragments *datagram);
+
 /** @brief Sends the stack an ICMP Echo Request of @p len octets with the TOS octet @p tos (RFC 792). */
 void host_peer_ping(uint8_t tos, size_t len);
 
