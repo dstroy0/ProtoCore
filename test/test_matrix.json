@@ -8136,7 +8136,9 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": [],
+      "tests": [
+        "unit/src/network_drivers/presentation/ssh/auth/test_publickey_only"
+      ],
       "extra_scripts": [
         "pre:test/ensure_test_keys.py"
       ]
