@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`721d661`](https://github.com/dstroy0/ProtoCore/commit/721d66111fb6ba73722d14a8dce41b64d2d5012a))
 - update CHANGELOG.md [skip ci] ([`ed128f7`](https://github.com/dstroy0/ProtoCore/commit/ed128f7ec6d6ef9a9ba3b25e2278e8c2324e7e64))
 - update CHANGELOG.md [skip ci] ([`df647b0`](https://github.com/dstroy0/ProtoCore/commit/df647b0d39d3a0467b6936a517afe16f96cd4744))
 - update CHANGELOG.md [skip ci] ([`5154866`](https://github.com/dstroy0/ProtoCore/commit/5154866efa5ee3fa5e8f5daae37d49b12e9705e2))
@@ -33,6 +34,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- An SSH password change always gets its answer, and a change request that is not complete leaves no password in memory. ([`7bf9485`](https://github.com/dstroy0/ProtoCore/commit/7bf94850d0f9c37ae7305f73bb105a1a78137352))
+- The claim of an SSH connection refuses an entry with no storage, and no later step tests for it again. ([`e750844`](https://github.com/dstroy0/ProtoCore/commit/e750844ece2ddcebb7fe602ad3368a8160aa336c))
 - A second begin of the SSH forward closes each listener and each socket of the open forwards. ([`7a158ee`](https://github.com/dstroy0/ProtoCore/commit/7a158ee7b142a1088170b0557a8a4521f68453dc))
 - An SSH tunnel loses no byte for a slow target, and a new tunnel takes no socket of the old one. ([`f0f1b03`](https://github.com/dstroy0/ProtoCore/commit/f0f1b0372dcdceccbfc656b3dea48d26b3cdee12))
 - The SCP server takes several files from one command, a record of times and a target directory, and it ends each channel one time. ([`3de7fd6`](https://github.com/dstroy0/ProtoCore/commit/3de7fd67976ff413c6fa9529ff6a511b49638a08))
@@ -96,6 +99,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`498c13c`](https://github.com/dstroy0/ProtoCore/commit/498c13ce5907bac456fd04628d74b867adbb365a))
+- update the ESP32 build footprint table [skip ci] ([`313c8f4`](https://github.com/dstroy0/ProtoCore/commit/313c8f473189f531621c9a5d063ec7398ed16702))
 - update the ESP32 build footprint table [skip ci] ([`21c77a4`](https://github.com/dstroy0/ProtoCore/commit/21c77a4c328a4c45d2ea8f940d896d70c8ada686))
 - update the ESP32 build footprint table [skip ci] ([`6405261`](https://github.com/dstroy0/ProtoCore/commit/64052617348952e05693cee04016a7caff484a70))
 - update the ESP32 build footprint table [skip ci] ([`cfe321a`](https://github.com/dstroy0/ProtoCore/commit/cfe321ae4c375466773cc7ccb75e630fe48a6951))
