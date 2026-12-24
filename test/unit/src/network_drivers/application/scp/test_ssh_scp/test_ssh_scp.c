@@ -499,6 +499,25 @@ void test_a_record_of_times_draws_an_ack(void)
     expect_file("timed", "x");
 }
 
+// A control line longer than the buffer of the server names no file. Without the refusal, the name would lose its end.
+void test_a_control_line_past_the_buffer_draws_an_error(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /");
+    expect_ack();
+    char line[sizeof(scp_conns[0].cl) + 8u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = '0', .bytes = sizeof(line));
+    line[0] = 'C';
+    line[8] = ' ';
+    static const char NAME_AT_THE_END[] = " long_name\n";
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line + sizeof(line) - (sizeof(NAME_AT_THE_END) - 1u),
+               .src = NAME_AT_THE_END, .bytes = sizeof(NAME_AT_THE_END) - 1u);
+    sends(channel, line, sizeof(line));
+    expect_data("\x02unsupported scp record\n", 24u);
+    expect_end(1u);
+}
+
 // The source tells of a file that it cannot open, or that it cannot read to its end. The other files arrive, and the
 // exit status tells of the error.
 void test_an_error_of_the_source_gives_a_bad_status(void)

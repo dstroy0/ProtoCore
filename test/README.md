@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6817 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6826 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -12152,7 +12152,7 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_digest_auth (11 tests)</b></summary>
+<summary><b>test_digest_auth (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_challenge_is_digest_sha256</b></summary>
@@ -12258,6 +12258,18 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
       * `Assert true (extract_nonce(chal, nonce2, sizeof(nonce2)))`
       * `Assert true (g_called)`
       * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_too_many_wrong_attempts_get_a_429</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has(" 401 "))`
+      * `Assert true (answer_has("HTTP/1.1 429 Too Many Requests\r\n"))`
+      * `Assert true (answer_has("Retry-After: 1\r\n"))`
+      * `Assert false (answer_has("nonce="))`
+      * `Assert false (g_called)`
+      * `Assert true (answer_has(" 401 "))`
   </details>
 
 </details>
@@ -36038,7 +36050,7 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mdns_service (16 tests)</b></summary>
+<summary><b>test_mdns_service (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_begin_joins_the_rfc6762_group</b></summary>
@@ -36211,6 +36223,71 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
       * `Assert true (MdnsServiceV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_host_name_gives_the_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_physical("net", "key"))`
+      * `Assert true (answer_at(response(), 0, &r))`
+      * `Assert equal string ("myhost.local", r.owner)`
+      * `TEST_ASSERT_EQUAL_UINT16(T_A, r.type);`
+      * `TEST_ASSERT_EQUAL_UINT16(4u, r.rdlen);`
+      * `Assert equal memory (address, r.rdata, 4)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_ends_before_the_record_that_does_not_fit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (init_wifi_physical("net", "key"))`
+      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);`
+      * `TEST_ASSERT_EQUAL_size_t(12u + (size_t)whole * ROWS[i].octets, d->len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_shared_name_has_only_pointers</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_class_of_a_question</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(ROWS[i].answers, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_short_message_is_dropped</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_with_no_encoding_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (MdnsServiceV.ok, bad[i])`
+      * `Assert false message (MdnsServiceV.ok, bad[i])`
+      * `Assert false message (MdnsServiceV.ok, bad[i])`
+      * `TEST_ASSERT_EQUAL_UINT16(1u, answer_count(response()));`
+      * `Assert true (MdnsServiceV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_txt_pair_that_does_not_fit_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MdnsServiceV.ok)`
+      * `Assert true (answer_at(response(), 0, &r))`
+      * `TEST_ASSERT_EQUAL_UINT16(1u, r.rdlen); // no part of a refused pair is there`
   </details>
 
   <details style="margin-left: 20px;">
@@ -63488,7 +63565,7 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_scp (25 tests)</b></summary>
+<summary><b>test_ssh_scp (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_span_carves_the_context</b> &mdash; <i>A borrow arrives zeroed and root 0 is a valid root.</i></summary>
@@ -63594,6 +63671,11 @@ A full directory of all **6817 test cases**, in **393** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_record_of_times_draws_an_ack</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_control_line_past_the_buffer_draws_an_error</b></summary>
 
   </details>
 
