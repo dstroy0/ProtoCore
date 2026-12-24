@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SMB2_H
@@ -10,31 +10,26 @@ EMBED_BEGIN_DECLS
 
 /**
  * @file smb2.h
- * @brief SMB2 client wire codec (MS-SMB2), PROTOCORE_ENABLE_SMB - increment 1: the transport
-frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
+ * @brief SMB2 client wire codec (MS-SMB2), PROTOCORE_ENABLE_SMB.
  *
  * Windows-share program storage is a common CNC file path (Fanuc / Haas / Mazak / Heidenhain
  * expose one). Thus a device can read/write `.nc` files over SMB2. This is the pure wire layer:
  * build the little-endian SMB2 messages and parse the responses; the TCP socket is the
  * application's. All fields are little-endian (SMB2 is a little-endian protocol).
  *
- * A client speaks SMB2 over Direct TCP (port 445): each message is prefixed by a 4-byte transport
- * header (`0x00` + a 24-bit big-endian length), then the 64-byte SMB2 sync header (MS-SMB2
- * §2.2.1.2), then the per-command body. The exchange begins with NEGOTIATE (§2.2.3 request /
- * §2.2.4 response): the client offers a dialect list, the server picks one and returns the SPNEGO
- * security token that seeds authentication.
+ * A client speaks SMB2 over Direct TCP (port 445). Each message begins with a 4-byte transport header, which is
+ * `0x00` and a 24-bit big-endian length. The 64-byte SMB2 sync header (MS-SMB2 §2.2.1.2) and the body of the
+ * command follow. The exchange begins with NEGOTIATE (§2.2.3 request / §2.2.4 response). The client offers a
+ * dialect list. The server selects one, and gives the first SPNEGO security token.
  *
- * Shipped: the NEGOTIATE exchange; the NTLM crypto (smb_md / ntlm / ntlmssp); the SPNEGO wrapping
- * (spnego); the SESSION_SETUP request/response framing that carries those tokens; and the
- * TREE_CONNECT / CREATE / CLOSE / READ / WRITE file commands - the full read/write-a-file-on-a-share
- * client; **SMB 2.x message signing** (protocore_smb2_sign / protocore_smb2_verify, HMAC-SHA256) wired into the
- * client's SigningRequired path; and the **SMB 3.1.1 negotiate-context codec** (protocore_smb2_build_negotiate_311
- * / protocore_smb2_parse_negotiate_contexts - preauth-integrity SHA-512, signing, and encryption capabilities);
- * and the **SP800-108 counter-mode KDF** (protocore_kdf_ctr_hmac_sha256 in src/crypto/kdf, NIST-CAVP-verified) that
- * SMB 3.x uses to derive its keys. **SMB 3.1.1 runs end to end:** the client offers 2.0.2 .. 3.1.1, chains
- * the preauth-integrity hash (protocore_smb_preauth_*) across NEGOTIATE + both SESSION_SETUP rounds, derives the
- * signing key (derive_signing_key), and signs the session with AES-128-CMAC (protocore_smb2_sign_cmac /
- * _verify_cmac; crypto/aes_cmac) - the KDF assembly + CMAC cross-checked byte-for-byte against impacket.
+ * The module has these parts:
+ * - The NEGOTIATE exchange, and the negotiate contexts of SMB 3.1.1 (preauth integrity, signatures, encryption).
+ * - The SESSION_SETUP messages, which carry the tokens of ntlmssp and spnego.
+ * - The TREE_CONNECT, CREATE, CLOSE, READ and WRITE commands.
+ * - The signatures: HMAC-SHA256 for SMB 2.x, and AES-128-CMAC for SMB 3.x.
+ * - The keys of SMB 3.x, which come from the SP800-108 KDF. For 3.1.1, the preauth integrity hash over the
+ *   NEGOTIATE and SESSION_SETUP messages goes into each key.
+ * - The TRANSFORM_HEADER of an encrypted message.
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -43,9 +38,8 @@ frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
  * @date    2026
  */
 
-// PROTOCORE_SMB2_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// protocore_config.h gives PROTOCORE_SMB2_BORROW, the bytes that this module runs out of, and sums it into its arena.
+// Its size and its offset are each a static_assert. Thus a feature combination that does not fit does not compile.
 
 /** @brief Fixed SMB2 sync header size (MS-SMB2 §2.2.1). */
 #define PROTOCORE_SMB2_HEADER_SIZE 64
@@ -65,6 +59,7 @@ frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
 
 /** @brief NT status values seen in the SMB2 header during the SESSION_SETUP exchange. */
 #define SMB2_STATUS_SUCCESS 0x00000000
+#define PROTOCORE_SMB2_STATUS_PENDING 0x00000103        ///< the final response comes later
 #define SMB2_STATUS_MORE_PROCESSING_REQUIRED 0xC0000016 ///< server wants the next round
 #define SMB2_STATUS_END_OF_FILE 0xC0000011              ///< a READ at/past end of file
 
@@ -88,7 +83,7 @@ frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
 
 /** @brief CREATE CreateDisposition (MS-SMB2 §2.2.13). */
 #define SMB2_FILE_SUPERSEDE 0
-#define SMB2_FILE_OPEN 1      ///< open an existing file, fail if absent
+#define SMB2_FILE_OPEN 1      ///< open a file, fail if absent
 #define SMB2_FILE_CREATE 2    ///< create, fail if it exists
 #define SMB2_FILE_OPEN_IF 3   ///< open, create if absent
 #define SMB2_FILE_OVERWRITE 4 ///< open + truncate, fail if absent
@@ -116,8 +111,8 @@ frame, the 64-byte sync packet header, and the NEGOTIATE exchange.
 #define SMB2_SIGNING_AES_GMAC 0x0002
 
 /** @brief NEGOTIATE request/response Capabilities flags (MS-SMB2 §2.2.3 / §2.2.4). A client that supports
- *  transport encryption MUST advertise SMB2_GLOBAL_CAP_ENCRYPTION here, or a server (e.g. Samba with
- *  `smb encrypt = required`) will not negotiate a cipher and will reject the unencrypted session (§3.2.4.2.2). */
+ *  transport encryption MUST advertise SMB2_GLOBAL_CAP_ENCRYPTION here (§3.2.4.2.2). Without it, a server that
+ *  requires encryption negotiates no cipher and refuses the session. */
 #define SMB2_GLOBAL_CAP_ENCRYPTION 0x00000040
 
 /** @brief Encryption cipher IDs (MS-SMB2 §2.2.3.1.2). */
@@ -264,7 +259,7 @@ typedef struct
     uint32_t count; ///< bytes actually written
 } Smb2WriteResp;
 
-/** @brief The per-session message-signing algorithm the client selects from the negotiated dialect. */
+/** @brief The signature algorithm of a session, which the client selects from the negotiated dialect. */
 EMBED_ENUM_BYTE(Smb2SignAlgo,
                 SMB2_SIGN_ALGO_HMAC_SHA256 = 0, ///< SMB 2.0.2 / 2.1 (key = the NTLMv2 session key)
                 SMB2_SIGN_ALGO_AES_CMAC = 1,    ///< SMB 3.0 / 3.0.2 / 3.1.1 (key = the SP800-108-derived signing key)
@@ -288,8 +283,8 @@ static inline size_t protocore_smb2_cipher_key_len(uint16_t cipher)
 }
 
 /** @brief AEAD nonce length in bytes for an SMB2 cipher id: 12 for the GCM ciphers, 11 for the CCM ciphers
- *         (MS-SMB2 §3.1.4.3), 0 if unrecognized. Both are written into the 16-byte TRANSFORM_HEADER Nonce
- *         field with the remaining bytes zero. */
+ *         (MS-SMB2 §3.1.4.3), 0 for any other id. The nonce goes into the 16-byte Nonce field of the
+ *         TRANSFORM_HEADER, and the rest of the field is zero. */
 static inline size_t protocore_smb2_cipher_nonce_len(uint16_t cipher)
 {
     switch (cipher)
@@ -398,7 +393,7 @@ size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap
  */
 embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, Smb2Header *out);
 /**
- * @brief Build a NEGOTIATE request (header + body) offering SMB 2.0.2 / 2.1 / 3.0 / 3.0.2.
+ * @brief Build a NEGOTIATE request (header + body) that offers SMB 2.0.2 / 2.1 / 3.0 / 3.0.2.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
@@ -411,7 +406,7 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
 /**
  * @brief Parse a NEGOTIATE response message (the SMB2 header + §2.2.4 body).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param msg the SMB2 message (starting at the sync header, transport prefix already stripped)
+ * @param msg the SMB2 message from its sync header on, without the transport header
  * @param len Len
  * @param out Out
  * @return EMBED_TRUE on success.
@@ -466,7 +461,7 @@ void protocore_smb2_preauth_init(const uint8_t *work, SmbPreauth *p);
 void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, SmbPreauth *p, const uint8_t *msg,
                                    size_t len);
 /**
- * @brief Build a SESSION_SETUP request (header + §2.2.5 body) carrying a security token.
+ * @brief Build a SESSION_SETUP request (header + §2.2.5 body) with a security token.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
@@ -483,7 +478,7 @@ size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, siz
 /**
  * @brief Parse a SESSION_SETUP response message (the SMB2 header + §2.2.6 body).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param msg the SMB2 message (starting at the sync header, transport prefix already stripped)
+ * @param msg the SMB2 message from its sync header on, without the transport header
  * @param len Len
  * @param out Out
  * @return EMBED_TRUE on success.

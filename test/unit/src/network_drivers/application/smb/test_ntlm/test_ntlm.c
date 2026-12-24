@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTLMv2 response computation (network_drivers/application/smb/ntlm.h).
@@ -15,6 +15,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the digests
 
 #include <unity.h>
 
@@ -404,4 +405,52 @@ void test_ntowfv2_refuses_an_oversized_name_pair(void)
     TEST_ASSERT_TRUE(ntlm_ok); // exactly 256 chars fits
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, at_limit, "x", owf);
     TEST_ASSERT_FALSE(ntlm_ok);
+}
+
+// The largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// Each digest runs in a borrow of the secure pool. With no room for it, there is no key and no response. The proof goes
+// to the server, and it must not carry octets that no digest wrote.
+void test_a_full_secure_pool_gives_no_response(void)
+{
+    uint8_t nt_hash[16] = {0};
+    uint8_t owf[16] = {0};
+    uint8_t mic[16] = {0};
+    uint8_t session_key[16] = {0};
+    uint8_t out[256] = {0};
+    void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
+    const embed_bool owf_made = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
+    const size_t length = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
+                                           sizeof(TARGET_INFO), out, sizeof(out), session_key);
+    Ntlm.mic(ntlm_work, owf, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, mic);
+    protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
+    static const uint8_t ZERO[16] = {0};
+    TEST_ASSERT_FALSE(owf_made);
+    TEST_ASSERT_EQUAL_size_t(0u, length);
+    TEST_ASSERT_EQUAL_MEMORY(ZERO, nt_hash, sizeof(ZERO));
+    TEST_ASSERT_EQUAL_MEMORY(ZERO, session_key, sizeof(ZERO));
+    TEST_ASSERT_EQUAL_MEMORY(ZERO, mic, sizeof(ZERO));
+    TEST_ASSERT_EQUAL_MEMORY(ZERO, out, sizeof(ZERO));
 }

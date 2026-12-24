@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6882 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6896 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -16309,7 +16309,14 @@ A full directory of all **6882 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache_proxy (40 tests)</b></summary>
+<summary><b>test_edge_cache_proxy (41 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_before_the_cache_starts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_got("HTTP/1.1 404 "))`
+  </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_reset_zeroes_every_counter</b></summary>
@@ -41842,7 +41849,7 @@ A full directory of all **6882 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ntlm (14 tests)</b></summary>
+<summary><b>test_ntlm (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_msnlmp_ntowfv2_worked_example</b></summary>
@@ -41990,6 +41997,19 @@ A full directory of all **6882 test cases**, in **393** test suite directories. 
       * `Assert false (ntlm_ok)`
       * `Assert true (ntlm_ok)`
       * `Assert false (ntlm_ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_secure_pool_gives_no_response</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `Assert false (owf_made)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, length);`
+      * `Assert equal memory (ZERO, nt_hash, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, session_key, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, mic, sizeof(ZERO))`
+      * `Assert equal memory (ZERO, out, sizeof(ZERO))`
   </details>
 
 </details>
@@ -58859,7 +58879,7 @@ A full directory of all **6882 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_smb_client (76 tests)</b></summary>
+<summary><b>test_smb_client (88 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_open_close_success</b></summary>
@@ -59491,6 +59511,132 @@ A full directory of all **6882 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(60, got);`
       * `Assert equal memory (m.file_data, buf, 60)`
       * `Assert equal int (SMB_OK, smb_client_value3)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_311_session_has_signatures_without_a_requirement</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert true (h.signing_active)`
+      * `Assert equal int (SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m))`
+      * `Assert equal int (0, m.bad_req_sigs)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_311_open_ends_at_a_changed_handshake</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h))`
+      * `Assert equal int (AT[i], m.req_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_guest_session_is_in_the_clear</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert false (h.signing_active)`
+      * `Assert false (h.encrypt_active)`
+      * `Assert equal int (SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h))`
+      * `Assert equal int (3, m.req_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_with_no_cipher_gets_no_data</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h))`
+      * `Assert equal int (3, m.req_count)`
+      * `Assert equal int (SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h))`
+      * `Assert equal int (3, m.req_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_share_flag_turns_encryption_on</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert false (h.encrypt_active)`
+      * `Assert true (h.signing_active)`
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert true (h.encrypt_active)`
+      * `Assert equal int (SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m))`
+      * `Assert equal int (0, m.bad_req_sigs)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_smb_30_session_signs_with_cmac</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert true (h.signing_active)`
+      * `Assert equal int (SMB2_SIGN_ALGO_AES_CMAC, h.signing_algo)`
+      * `Assert equal int (SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m))`
+      * `Assert equal int (0, m.bad_req_sigs)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pending_answer_comes_before_the_final_one</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, opened)`
+      * `Assert equal int (5, m.req_count)`
+      * `Assert not equal int (SMB_OK, opened)`
+      * `Assert equal int (request, m.req_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_large_file_in_an_encrypted_session</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `Assert equal int (SMB_OK, SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(data), count);`
+      * `Assert equal int (SMB_OK, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, back, sizeof(back)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(data), count);`
+      * `Assert equal memory (data, back, sizeof(data))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_faults_of_an_encrypted_session</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_ERR_OVERFLOW, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf)`
+      * `Assert equal int (SMB_ERR_IO, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf)`
+      * `Assert equal int (SMB_ERR_IO, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf)`
+      * `Assert equal int (SMB_ERR_OVERFLOW, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf)`
+      * `TEST_ASSERT_EQUAL_UINT64(4u, h.enc_nonce);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pinned_cipher_is_the_first_of_the_offer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMB_OK, mock_open(&m, &cfg, &h))`
+      * `TEST_ASSERT_EQUAL_HEX16(OFFER[i][j], m.offer[j]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_secure_pool_ends_the_open</b> &mdash; <i>The digests of NTLM fit in the room that stays, and the KDF does not.</i></summary>
+
+    * **Objective**: The digests of NTLM fit in the room that stays, and the KDF does not.
+    * **Assertions**:
+      * `Assert not null (m.hold)`
+      * `Assert equal int (SMB_ERR_OVERFLOW, opened)`
+      * `Assert equal int (AT[i], m.req_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_size_of_the_target_information</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, refused);`
+      * `Assert equal int (0, m.bad_req_sigs)`
+      * `Assert equal int (SMB_ERR_OVERFLOW, result)`
+      * `Assert equal int (2, m.req_count)`
+      * `Assert not equal (0u, opened)`
+      * `Assert not equal (0u, refused)`
   </details>
 
 </details>
