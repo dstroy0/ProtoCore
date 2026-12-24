@@ -143,6 +143,8 @@ typedef struct
     embed_bool echo_mute;            ///< the peer answers no Echo Request
     uint32_t arp_mute;               ///< the peer answers no ARP REQUEST for this address, 0 for none
     HostPeerIcmp4 icmp4;             ///< the ICMPv4 messages of the stack, and the last one
+    HostPeerIpError ip_error;        ///< the ICMP errors of the stack over IPv4 and IPv6, and the last one
+    uint16_t fragment_id;            ///< the Identification of the last datagram that went out in fragments
     uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
     embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
     embed_bool capture_on;
@@ -1103,9 +1105,17 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         peer6_mld2_in(upper, len, src);
         return;
     }
-    if (type == (uint8_t)IDEMIP_ICMP6_DEST_UNREACHABLE)
+    if (type == (uint8_t)IDEMIP_ICMP6_DEST_UNREACHABLE || type == (uint8_t)IDEMIP_ICMP6_TIME_EXCEEDED)
     {
-        s_peer.unreachables++;
+        const uint8_t *const quote = upper + IDEMIP_ICMP6_ERR_HDR_LEN;
+        s_peer.unreachables += type == (uint8_t)IDEMIP_ICMP6_DEST_UNREACHABLE ? 1u : 0u;
+        // Explicit cast narrows the length of a packet that the peer sent
+        s_peer.ip_error =
+            (HostPeerIpError){.count = s_peer.ip_error.count + 1u,
+                              .type = type,
+                              .code = upper[1],
+                              .quoted_traffic = idemip_ip6_traffic_class(quote),
+                              .quoted_len = (uint16_t)(IDEMIP_IPV6_HDR_LEN + idemip_ip6_payload_len(quote))};
         return;
     }
     if (type == (uint8_t)IDEMIP_ICMP6_MLD_DONE)
@@ -1300,9 +1310,15 @@ static void peer_icmp4_in(const uint8_t *ip, size_t ip_len)
                                    .type = message[IDEMIP_ICMP_OFF_TYPE],
                                    .code = message[IDEMIP_ICMP_OFF_CODE],
                                    .tos = idemip_ip4_tos(ip)};
-    if (s_peer.icmp4.type == PEER_ICMP_DEST_UNREACHABLE)
+    if (s_peer.icmp4.type == PEER_ICMP_DEST_UNREACHABLE || s_peer.icmp4.type == (uint8_t)IDEMIP_ICMP_TIME_EXCEEDED)
     {
-        s_peer.unreachables++;
+        const uint8_t *const quote = message + IDEMIP_ICMP_ERR_HDR_LEN;
+        s_peer.unreachables += s_peer.icmp4.type == PEER_ICMP_DEST_UNREACHABLE ? 1u : 0u;
+        s_peer.ip_error = (HostPeerIpError){.count = s_peer.ip_error.count + 1u,
+                                            .type = s_peer.icmp4.type,
+                                            .code = s_peer.icmp4.code,
+                                            .quoted_traffic = idemip_ip4_tos(quote),
+                                            .quoted_len = idemip_ip4_total_len(quote)};
     }
     else if (s_peer.icmp4.type == (uint8_t)IDEMIP_ICMP_ECHO)
     {
@@ -2688,6 +2704,96 @@ void host_peer_ra_prefix_send(const uint8_t prefix[16])
     host_peer_pump();
     peer6_ra_from(s_peer_ll6, PEER_MAC, prefix, 0u, EMBED_FALSE);
     host_peer_pump();
+}
+
+// One IPv4 fragment of @p datagram, whose octets are at @p octets.
+static void peer4_fragment_put(const HostPeerFragment *part, const uint8_t *octets)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    // RFC 791 sec 3.1: the offset counts units of 8 octets. The casts are safe, because a part is shorter than a frame.
+    const IdemIpIp4Fields fields = {.tos = part->codepoint,
+                                    .total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + part->len),
+                                    .id = s_peer.fragment_id,
+                                    .flags_frag =
+                                        (uint16_t)((part->more ? IDEMIP_IP4_FLAG_MF : 0u) | (part->offset / 8u)),
+                                    .ttl = 64u,
+                                    .proto = IDEMIP_IP4_PROTO_UDP,
+                                    .src = HOST_PEER_IP,
+                                    .dst = HOST_PEER_STACK_IP};
+    idemip_ip4_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
+    idemip_eth_build(frame, protocore_host_link_mac(), PEER_MAC, IDEMIP_ETHERTYPE_IPV4);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN,
+               .src = octets + part->offset, .bytes = part->len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + (size_t)part->len);
+}
+
+// The same over IPv6 to @p dst, with a Destination Options header of one PadN before the Fragment header where @p
+// options is EMBED_TRUE.
+static void peer6_fragment_put(const HostPeerFragment *part, const uint8_t *octets, const uint8_t *dst,
+                               embed_bool options)
+{
+    static const uint8_t PADDED[8] = {IDEMIP_IP6_NH_FRAGMENT, 0u, 1u, 4u, 0u, 0u, 0u, 0u};
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    const size_t before = options ? sizeof(PADDED) : 0u;
+    uint8_t *const chain = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain, .src = PADDED, .bytes = before);
+    idemip_ip6_frag_build(chain + before, IDEMIP_IP6_NH_UDP, part->offset, part->more, s_peer.fragment_id);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain + before + IDEMIP_IP6_FRAG_HDR_LEN, .src = octets + part->offset,
+               .bytes = part->len);
+    const size_t upper = before + IDEMIP_IP6_FRAG_HDR_LEN + part->len;
+    const IdemIpIp6BuildArgs fields = {.src = s_peer_ip6,
+                                       .dst = dst,
+                                       .payload_len = (uint16_t)upper,
+                                       .traffic_class = part->codepoint,
+                                       .next_hdr = options ? IDEMIP_IP6_NH_DSTOPTS : IDEMIP_IP6_NH_FRAGMENT,
+                                       .hop_limit = 64u};
+    idemip_ip6_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
+    idemip_eth_build(frame, protocore_host_link_mac(), PEER_MAC, IDEMIP_ETHERTYPE_IPV6);
+    peer_put(frame, IDEMIP_IPV6_HDR_LEN + upper);
+}
+
+void host_peer_fragments_send(const HostPeerFragments *datagram)
+{
+    static uint8_t s_octets[IDEMIP_UDP_HDR_LEN + HOST_PEER_FRAGMENTS_MAX];
+    peer_ensure();
+    // Explicit cast: HOST_PEER_FRAGMENTS_MAX holds the length below 65536
+    const uint16_t len = (uint16_t)(IDEMIP_UDP_HDR_LEN + datagram->len);
+    if (len > sizeof(s_octets))
+    {
+        return;
+    }
+    s_peer.fragment_id++;
+    idemip_udp_build(s_octets, 40000u, datagram->port, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_octets + IDEMIP_UDP_HDR_LEN, .src = datagram->data,
+               .bytes = datagram->len);
+    if (datagram->dst == NULL)
+    {
+        idemip_udp_cksum_write(s_octets, len, HOST_PEER_IP, HOST_PEER_STACK_IP);
+    }
+    else
+    {
+        const uint32_t sum = idemip_ip6_pseudo_accum(0u, s_peer_ip6, datagram->dst, len, IDEMIP_IP6_NH_UDP);
+        idemip_udp_set_cksum(s_octets, idemip_cksum_final(idemip_cksum_accum(sum, s_octets, len)));
+    }
+    for (size_t i = 0u; i < datagram->count; i++)
+    {
+        if (datagram->dst == NULL)
+        {
+            peer4_fragment_put(&datagram->parts[i], s_octets);
+        }
+        else
+        {
+            peer6_fragment_put(&datagram->parts[i], s_octets, datagram->dst, datagram->options);
+        }
+        host_peer_pump();
+    }
+}
+
+HostPeerIpError host_peer_ip_error(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.ip_error;
 }
 
 void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const uint8_t *options, uint8_t len)

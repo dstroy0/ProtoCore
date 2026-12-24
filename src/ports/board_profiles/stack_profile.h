@@ -28,10 +28,12 @@
 // The classic ESP32 has the smallest ceiling of static data in the ESP family. It carries 2 TCP connections. It
 // takes 8 receive buffers and 2 transmit buffers.
 //
-// Below the receive count is a pin budget of 7. That is 2 IPv4
-// fragments, 1 IPv6 fragment, and 1 segment out of order on each of the 2 TCP connections. The other 2 are 1 frame
-// that waits on ARP and 1 that waits on ND. The send storage of each TCB holds 2 segments of the Ethernet MSS of
-// 1460 octets.
+// Below the receive count is a pin budget of 7. That is 2 IPv4 fragments, 2 IPv6 fragments, and 1 segment out of order
+// on each of the 2 TCP connections. The other one is 1 frame that waits on ARP. Two fragments hold a packet of 1500
+// octets, which a node must accept (RFC 8200 sec 4.5).
+//
+// The adapter copies a frame that waits on ND into a buffer of its own. Thus IDEMIP_ND6_PENDING is 0. The send storage
+// of each TCB holds 2 segments of the Ethernet MSS of 1460 octets.
 #if defined(CONFIG_IDF_TARGET_ESP32)
 #ifndef IDEMIP_TCP_PCBS
 #define IDEMIP_TCP_PCBS 2u
@@ -49,7 +51,7 @@
 #define IDEMIP_IP4_REASS_FRAGS 2u
 #endif
 #ifndef IDEMIP_IP6_REASS_FRAGS
-#define IDEMIP_IP6_REASS_FRAGS 1u
+#define IDEMIP_IP6_REASS_FRAGS 2u
 #endif
 #ifndef IDEMIP_TCP_OOSEQ_SEGS
 #define IDEMIP_TCP_OOSEQ_SEGS 1u
@@ -58,7 +60,7 @@
 #define IDEMIP_ARP_PENDING 1u
 #endif
 #ifndef IDEMIP_ND6_PENDING
-#define IDEMIP_ND6_PENDING 1u
+#define IDEMIP_ND6_PENDING 0u
 #endif
 #endif
 

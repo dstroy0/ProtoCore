@@ -287,11 +287,12 @@ struct IdemipNetStorage
     NetSend *send; ///< the send storage of each TCB, IDEMIP_TCP_PCBS of them, in a cellblock of its own
     protocore_udp_pcb udp[IDEMIP_UDP_PCBS];
     NetPbuf pbufs[PROTOCORE_NET_PBUFS];
-    protocore_pbuf rx;                  ///< the run that a receive callback gets
-    uint8_t *transmit;                  ///< the transmit buffer that interface 0 holds, NULL for none
-    uint8_t transmit_index;             ///< its descriptor
-    NetHopWait hop_wait[NET_HOP_WAITS]; ///< the frames that wait on the address of their next hop
-    IdemIpDadCfg dad_cfg;               ///< the configuration that Dad.bind takes
+    protocore_pbuf rx;                          ///< the run that a receive callback gets
+    uint8_t *transmit;                          ///< the transmit buffer that interface 0 holds, NULL for none
+    uint8_t transmit_index;                     ///< its descriptor
+    uint8_t kept_ip_off[IDEMIP_RX_DESCRIPTORS]; ///< octets before the IP header of a frame that a reassembler keeps
+    NetHopWait hop_wait[NET_HOP_WAITS];         ///< the frames that wait on the address of their next hop
+    IdemIpDadCfg dad_cfg;                       ///< the configuration that Dad.bind takes
 #if PROTOCORE_NET_IID_EUI64
     uint8_t iid[IDEMIP_ETHIP6_IID_LEN]; ///< the interface identifier of interface 0 (RFC 2464 sec 4)
 #else
@@ -2116,6 +2117,18 @@ static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const 
     (void)p->on_recv(p->arg, p, &n->rx, PROTOCORE_NET_OK);
 }
 
+// The receive buffer of descriptor @p desc. A unit can keep the frame in it past the call that took the frame.
+static uint8_t *net_rx_frame(uint16_t desc)
+{
+    return mmgr_pars_storage_net_rx_frames + ((size_t)IDEMIP_DISPATCH_DESC_INDEX(desc) * IDEMIP_DMA_BUF_STRIDE);
+}
+
+// The IP header in the receive buffer of descriptor @p desc, whose frame a reassembler keeps.
+static uint8_t *net_kept_ip(const struct IdemipNetStorage *n, uint16_t desc)
+{
+    return net_rx_frame(desc) + n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(desc)];
+}
+
 // RFC 9293 sec 3.10.7.4 SHLD-31: the kept segments that RCV.NXT reached, in sequence order.
 static void net_tcp_held(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t tcb)
 {
@@ -2130,9 +2143,7 @@ static void net_tcp_held(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t 
         }
         if ((di->act & IDEMIP_DISPATCH_ACT_DELIVER) != 0u)
         {
-            const uint8_t *const frame = mmgr_pars_storage_net_rx_frames +
-                                         ((size_t)IDEMIP_DISPATCH_DESC_INDEX(di->desc) * IDEMIP_DMA_BUF_STRIDE);
-            net_tcp_deliver(n, p, frame + di->text_off, di->text_len);
+            net_tcp_deliver(n, p, net_rx_frame(di->desc) + di->text_off, di->text_len);
         }
     }
 }
@@ -2502,26 +2513,14 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     p->on_recv(p->arg, p, &n->rx, &src, idemip_udp_src_port(dgram));
 }
 
-static void net6_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *ip6);
+static void net6_error(struct IdemipNetStorage *n, const uint8_t *ip6, IdemIpIcmp6Type type, uint8_t code);
 
-// RFC 1122 sec 4.1.3.1: a datagram to a port with no binding draws ICMP Port Unreachable. IcmpIn builds the message. It
-// refuses the datagrams that draw no error (RFC 1122 sec 3.2.2), and it limits the rate (RFC 1812 sec 4.3.2.8).
-static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame)
+// Sends the ICMP error @p type and @p code about the datagram @p ip, which came to the address of interface 0. IcmpIn
+// builds the message. It refuses the datagrams that draw no error (RFC 1122 sec 3.2.2), and it limits the rate (RFC
+// 1812 sec 4.3.2.8).
+static void net_ip4_error(struct IdemipNetStorage *n, const uint8_t *ip, IdemIpIcmpType type, uint8_t code)
 {
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if (di->drop == IDEMIP_DISPATCH_DROP_NO_PCB && di->ip_version == 6u && di->proto == IDEMIP_IP6_NH_UDP &&
-        n->transmit != NULL && (frame[0] & 1u) == 0u)
-    {
-        net6_udp_unreachable(n, frame + di->ip_off);
-        return;
-    }
-    if (di->drop != IDEMIP_DISPATCH_DROP_NO_PCB || di->ip_version != 4u || di->proto != IDEMIP_IP4_PROTO_UDP ||
-        n->transmit == NULL || (frame[0] & 1u) != 0u)
-    {
-        return;
-    }
     const NetifIo *const ni = net_netif(n);
-    const uint8_t *const ip = frame + di->ip_off;
     if (ni == NULL || idemip_ip4_dst(ip) != ni->addr)
     {
         return;
@@ -2533,12 +2532,43 @@ static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame
                                    .out_cap = (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF),
                                    .if_mask = ni->mask,
                                    .now_ms = n->now_ms,
-                                   .type = (uint8_t)IDEMIP_ICMP_DEST_UNREACHABLE,
-                                   .code = (uint8_t)IDEMIP_ICMP_DU_PORT};
+                                   .type = (uint8_t)type, // explicit cast: the field of the message is an octet
+                                   .code = code};
     IcmpIn.error(n->u.icmp_in);
     if (ic->status == IDEMIP_OK)
     {
         (void)net_ip4_send(n, ic->src, ic->dst, IDEMIP_IP4_PROTO_ICMP, ic->tos, IDEMIP_IP_DEFAULT_TTL, ic->out_len);
+    }
+}
+
+// Sends the ICMP error about the IP datagram @p ip of version @p version in @p frame. Where @p expired is EMBED_TRUE,
+// the error is Time Exceeded for a reassembly. Otherwise it is Port Unreachable. A link-layer multicast or broadcast
+// draws no error (RFC 1122 sec 3.2.2, RFC 4443 sec 2.4 (e)).
+static void net_ip_error(struct IdemipNetStorage *n, const uint8_t *frame, const uint8_t *ip, uint8_t version,
+                         embed_bool expired)
+{
+    if (!net_tx_hold(n) || (frame[0] & 1u) != 0u)
+    {
+        return;
+    }
+    if (version == 6u)
+    {
+        net6_error(n, ip, expired ? IDEMIP_ICMP6_TIME_EXCEEDED : IDEMIP_ICMP6_DEST_UNREACHABLE,
+                   expired ? IDEMIP_ICMP6_TE_REASSEMBLY : IDEMIP_ICMP6_DU_PORT_UNREACH);
+        return;
+    }
+    net_ip4_error(n, ip, expired ? IDEMIP_ICMP_TIME_EXCEEDED : IDEMIP_ICMP_DEST_UNREACHABLE,
+                  expired ? IDEMIP_ICMP_TE_REASSEMBLY : IDEMIP_ICMP_DU_PORT);
+}
+
+// RFC 1122 sec 4.1.3.1 and RFC 4443 sec 3.1: a datagram to a port with no binding draws Port Unreachable.
+static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame)
+{
+    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
+    // The two protocol numbers of UDP are the same (IDEMIP_IP4_PROTO_UDP, IDEMIP_IP6_NH_UDP).
+    if (di->drop == IDEMIP_DISPATCH_DROP_NO_PCB && di->proto == IDEMIP_IP4_PROTO_UDP)
+    {
+        net_ip_error(n, frame, frame + di->ip_off, di->ip_version, EMBED_FALSE);
     }
 }
 
@@ -4773,35 +4803,33 @@ static void net_dhcp6_pass(struct IdemipNetStorage *n)
     net_dhcp6_send(n);
 }
 
-// RFC 4443 sec 3.1: a datagram to a port with no binding draws Destination Unreachable, code 4. RFC 4443 sec 2.4 (e)
-// sends no error for a packet to a multicast address, nor for one from an address that names no single node. The
-// caller has already left out a link-layer multicast. The error quotes as much of the datagram as fits the minimum
-// MTU of IPv6 (sec 2.4 (c)).
-static void net6_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *ip6)
+// Sends the ICMPv6 error @p type and @p code about the packet @p ip6, which came to an address of this node. Icmp6In
+// builds the message. It refuses the packets that draw no error (RFC 4443 sec 2.4 (e)), and it limits the rate (sec 2.4
+// (f)). The caller left out a link-layer multicast. The error quotes as much of the packet as fits the minimum MTU of
+// IPv6 (sec 2.4 (c)).
+static void net6_error(struct IdemipNetStorage *n, const uint8_t *ip6, IdemIpIcmp6Type type, uint8_t code)
 {
-    const uint8_t *const src = idemip_ip6_src(ip6);
     const uint8_t *const dst = idemip_ip6_dst(ip6);
-    const IdemIpIp6Type src_type = idemip_ip6_addr_type(src);
-    if (idemip_ip6_addr_type(dst) == IDEMIP_IP6_TYPE_MULTICAST || src_type == IDEMIP_IP6_TYPE_MULTICAST ||
-        src_type == IDEMIP_IP6_TYPE_UNSPECIFIED || !net6_ours(n, dst))
+    if (!net6_ours(n, dst))
     {
         return;
     }
-    const size_t invoking = IDEMIP_IPV6_HDR_LEN + idemip_ip6_payload_len(ip6);
-    uint8_t *const msg = n->transmit + NET_IP6_OFF;
-    if ((size_t)IDEMIP_ICMP6_ERR_HDR_LEN + idemip_icmp6_err_quote_len(invoking) >
-        (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP6_OFF))
+    Icmp6InIo *const ic = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
+    // The packet lies in a receive buffer, and the message goes into the transmit buffer.
+    ic->err_args = (Icmp6InErrArgs){.invoking = ip6,
+                                    .len = IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6),
+                                    .out = n->transmit + NET_IP6_OFF,
+                                    .out_cap = (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP6_OFF),
+                                    .if_addr = dst,
+                                    .now_ms = n->now_ms,
+                                    .type = (uint8_t)type, // explicit cast: the field of the message is an octet
+                                    .code = code,
+                                    .dst_local_unicast = EMBED_TRUE};
+    Icmp6In.error(n->u.icmp6_in);
+    if (ic->status == IDEMIP_OK)
     {
-        return;
+        (void)net6_send(n, ic->src, ic->dst, IDEMIP_IP6_NH_ICMPV6, 0u, ic->out_len);
     }
-    // The packet that caused the error lies in the receive buffer, and the message goes into the transmit buffer.
-    const size_t len = idemip_icmp6_dest_unreach_build(msg, IDEMIP_ICMP6_DU_PORT_UNREACH, ip6, invoking);
-    uint8_t own[IDEMIP_IP6_ADDR_LEN];
-    uint8_t to[IDEMIP_IP6_ADDR_LEN];
-    net6_copy(own, dst);
-    net6_copy(to, src);
-    net6_cksum_put(msg + 2u, net6_cksum(msg, len, own, to, IDEMIP_IP6_NH_ICMPV6));
-    (void)net6_send(n, own, to, IDEMIP_IP6_NH_ICMPV6, 0u, len);
 }
 
 // ---------------------------------------------------------------------------
@@ -4838,10 +4866,114 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     net_acd_arp(n, request, request_len);
 }
 
+// RFC 1122 sec 3.3.2: a host puts the fragments of a datagram together. Row @p row of the IPv4 reassembler holds each
+// fragment of one.
+//
+// The header of the first fragment is the header of the datagram. Its receive buffer has room for a whole Ethernet
+// frame, and the data of each later fragment goes behind it there. Thus the port takes no more memory, and it takes a
+// datagram of up to 1500 octets. Sec 3.3.2 asks for 576. A longer datagram goes to no socket.
+static void net_ip4_whole(struct IdemipNetStorage *n, uint8_t row)
+{
+    Ip4ReassIo *const re = IDEMIP_IP4_REASS_IO(n->u.ip4_reass);
+    const uint8_t codepoint = re->ecn;
+    const size_t data_len = re->total_len;
+    re->next_args.index = row;
+    Ip4Reass.next(n->u.ip4_reass); // the walk rises with the offset, and starts at the first fragment
+    uint8_t *const frame = net_rx_frame(re->desc);
+    uint8_t *const ip = net_kept_ip(n, re->desc);
+    const size_t hdr_len = re->hdr_len;
+    const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->desc)];
+    if (ip_off + hdr_len + data_len <= IDEMIP_DMA_FRAME_MAX)
+    {
+        Ip4Reass.next(n->u.ip4_reass);
+        while (re->status == IDEMIP_OK)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ip + hdr_len + re->off,
+                       .src = net_kept_ip(n, re->desc) + re->hdr_len, .bytes = re->len);
+            Ip4Reass.next(n->u.ip4_reass);
+        }
+        // Explicit cast narrows the length, which IDEMIP_DMA_FRAME_MAX holds below 65536
+        idemip_ip4_set_total_len(ip, (uint16_t)(hdr_len + data_len));
+        idemip_ip4_set_flags_frag(ip, 0u);
+        // RFC 3168 sec 5.3: a router can set CE on any fragment, and the datagram must keep it.
+        // Explicit cast keeps the octet of the field
+        idemip_ip4_set_tos(ip, (uint8_t)((idemip_ip4_tos(ip) & ~IDEMIP_ECN_MASK) | codepoint));
+        idemip_ip4_recksum(ip);
+        net_frame_in(n, frame, ip_off + hdr_len + data_len, IDEMIP_DISPATCH_DESC_NONE, 0u);
+    }
+    // The flush phase of the scheduler gives each descriptor of the row back.
+    re->release_args.index = row;
+    Ip4Reass.release(n->u.ip4_reass);
+}
+
+// RFC 8200 sec 4.5: the same for row @p row of the IPv6 reassembler. The packet has no Fragment header. Thus the data
+// of the first fragment moves down over that header. The Next Header field in front of it then takes the value that the
+// Fragment header had. A node must accept a packet of 1500 octets, and the receive buffer has room for that.
+static void net_ip6_whole(struct IdemipNetStorage *n, uint8_t row)
+{
+    Ip6ReassIo *const re = IDEMIP_IP6_REASS_IO(n->u.ip6_reass);
+    const uint8_t codepoint = re->ecn;
+    const uint8_t next_hdr = re->next_hdr;
+    const uint8_t count = re->frag_count;
+    const uint16_t payload_len = re->total_len;
+    re->frag_args = (Ip6ReassFragArgs){.datagram = row, .index = 0u};
+    Ip6Reass.frag_at(n->u.ip6_reass); // the index rises with the offset, and 0 is the first fragment
+    uint8_t *const frame = net_rx_frame(re->frag_desc);
+    uint8_t *const ip6 = net_kept_ip(n, re->frag_desc);
+    const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->frag_desc)];
+    const size_t hdrs_len = (size_t)re->frag_hdr_len - IDEMIP_IP6_FRAG_HDR_LEN;
+    const size_t len = ip_off + IDEMIP_IPV6_HDR_LEN + payload_len;
+    if (len <= IDEMIP_DMA_FRAME_MAX)
+    {
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = ip6 + hdrs_len, .src = ip6 + re->frag_hdr_len,
+                   .bytes = re->frag_len);
+        for (uint8_t i = 1u; i < count; i++)
+        {
+            re->frag_args.index = i;
+            Ip6Reass.frag_at(n->u.ip6_reass);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ip6 + hdrs_len + re->frag_offset,
+                       .src = net_kept_ip(n, re->frag_desc) + re->frag_hdr_len, .bytes = re->frag_len);
+        }
+        size_t field = IDEMIP_IP6_OFF_NEXT_HDR;
+        for (size_t at = IDEMIP_IPV6_HDR_LEN; at < hdrs_len; at += idemip_ip6_ext_len(ip6 + at))
+        {
+            field = at; // the first octet of an extension header is its Next Header (RFC 8200 sec 4.3)
+        }
+        ip6[field] = next_hdr;
+        idemip_ip6_set_payload_len(ip6, payload_len);
+        // RFC 3168 sec 5.3, as above. The codepoint is the low two bits of the Traffic Class, which end the high half
+        // of the second octet (RFC 8200 sec 3). Explicit cast keeps the octet
+        ip6[1] = (uint8_t)((ip6[1] & ~(IDEMIP_ECN_MASK << 4)) | ((uint32_t)codepoint << 4));
+        net_frame_in(n, frame, len, IDEMIP_DISPATCH_DESC_NONE, 0u);
+    }
+    for (uint8_t i = 0u; i < count; i++)
+    {
+        re->frag_args.index = i;
+        Ip6Reass.frag_at(n->u.ip6_reass);
+        IDEMIP_DMA_IO(n->u.dma[0])->desc_args.index = IDEMIP_DISPATCH_DESC_INDEX(re->frag_desc);
+        Dma.unpin(n->u.dma[0]);
+    }
+    re->drop_args.datagram = row;
+    Ip6Reass.drop(n->u.ip6_reass);
+}
+
+// RFC 1122 sec 3.3.2 and RFC 8200 sec 4.5: a datagram goes when a fragment of it does not come in time. Its source
+// gets an ICMP Time Exceeded where the first fragment came. The step of the scheduler lends that fragment.
+static void net_reass_expired(struct IdemipNetStorage *n)
+{
+    const TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
+    if (ti->reasm_timeout && ti->desc != IDEMIP_DISPATCH_DESC_NONE)
+    {
+        net_ip_error(n, net_rx_frame(ti->desc), net_kept_ip(n, ti->desc),
+                     ti->unit == IDEMIP_TICK_UNIT_IP6_DROP ? 6u : 4u, EMBED_TRUE);
+    }
+}
+
 // Drains the receive ring of interface 0. Each frame goes through Dispatch, and this file acts on what it decided
 // before the descriptor goes back. A unit that pinned the frame keeps it past the post.
 static void net_drain(struct IdemipNetStorage *n)
 {
+    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
     DmaIo *const mi = IDEMIP_DMA_IO(n->u.dma[0]);
     for (uint16_t guard = 0u; guard < IDEMIP_RX_DESCRIPTORS; guard++)
     {
@@ -4854,8 +4986,20 @@ static void net_drain(struct IdemipNetStorage *n)
         // request first.
         const uint8_t descriptor = mi->index;
         net_frame_in(n, mi->buf, mi->len, descriptor, 0u);
+        const embed_bool whole = (embed_bool)((di->act & IDEMIP_DISPATCH_ACT_REASSEMBLED) != 0u);
+        const uint8_t row = di->datagram;
+        // Explicit cast narrows the offset, which a link header with its tags holds below 256
+        n->kept_ip_off[descriptor] = (uint8_t)di->ip_off;
         mi->desc_args.index = descriptor;
         Dma.rx_post(n->u.dma[0]);
+        if (whole && di->ip_version == 6u)
+        {
+            net_ip6_whole(n, row);
+        }
+        else if (whole)
+        {
+            net_ip4_whole(n, row);
+        }
     }
 }
 
@@ -5007,6 +5151,7 @@ void protocore_net_pass(void)
                                    p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
             }
         }
+        net_reass_expired(n);
         Tick.flush(n->u.tick);
     }
     net_arp_flush(n);
