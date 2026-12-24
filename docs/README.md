@@ -2381,7 +2381,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 926,092 | 71,948 |
 | `GUARDRAILS` | `L7-Application/Guardrails` | 926,120 | 71,892 |
 | `STATS+WEB_ASSETS` | `L7-Application/Stats` | 926,188 | 71,436 |
-| `DIAG` | `L7-Application/Diagnostics` | 926,404 | 71,372 |
 | `core/FormParams` | `L6-Presentation/FormParams` | 926,576 | 71,372 |
 | `core/Expert` | `Foundation/Expert` | 926,708 | 71,396 |
 | `TOTP` | `L7-Application/Totp` | 926,816 | 71,668 |
@@ -2395,6 +2394,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `CBOR` | `L6-Presentation/Cbor` | 927,836 | 71,452 |
 | `TELNET` | `L5-Session/Telnet` | 927,880 | 72,660 |
 | `SIMATIC` | `L7-Application/SimaticSerial` | 928,008 | 73,588 |
+| `DIAG` | `Foundation/Configuration` | 928,032 | 71,372 |
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 928,128 | 72,804 |
 | `SSE` | `L6-Presentation/ServerSentEvents` | 928,304 | 72,468 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 928,344 | 71,468 |
@@ -2465,23 +2465,23 @@ workflow makes this table again from `docs/footprints.json`.
 | `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 982,116 | 91,132 |
 | `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 982,728 | 76,204 |
 | `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 984,216 | 76,252 |
-| `SSH` | `L5-Session/SSHHostKey` | 985,782 | 250,864 |
+| `SSH` | `L5-Session/SSHHostKey` | 985,830 | 250,864 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
 | `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 989,984 | 120,676 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
-| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 997,054 | 253,136 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 997,094 | 253,136 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 999,192 | 107,996 |
 | `core/MediaStreaming` | `L7-Application/MediaStreaming` | 1,000,584 | 206,168 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,011,274 | 72,824 |
-| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 1,012,090 | 216,488 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 1,012,442 | 216,488 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,028,074 | 76,904 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,028,334 | 85,760 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 1,040,958 | 116,936 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,042,790 | 122,908 |
-| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,071,640 | 107,796 |
+| `SSH+SSH_SFTP+SSH_SCP+MNT` | `L5-Session/SSHSftp` | 1,071,888 | 107,796 |
 
 <!-- prettier-ignore-end -->
 
