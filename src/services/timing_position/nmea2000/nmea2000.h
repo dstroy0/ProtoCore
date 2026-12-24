@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@ EMBED_ENUM_BYTE(N2kFpResult,
                 N2K_FP_STARTED,     ///< first frame opened a sequence
                 N2K_FP_PROGRESS,    ///< a continuation frame was accepted
                 N2K_FP_COMPLETE,    ///< the message is fully reassembled
-                N2K_FP_ERR,         ///< out-of-order / too large
+                N2K_FP_ERR,         ///< out of order, too large, or a frame without its octets
 );
 
 /** @brief Fast Packet reassembly context (one in-flight message). */
@@ -74,7 +74,12 @@ embed_bool protocore_n2k_fastpacket_build_frame(CanFrame *out, uint8_t seq, uint
 /** @brief Reset a Fast Packet reassembly context to idle. */
 void protocore_n2k_fastpacket_reset(N2kFastPacketRx *rx);
 
-/** @brief Feed a received frame to the Fast Packet reassembler; see @ref N2kFpResult. */
+/**
+ * @brief Feed a received frame to the Fast Packet reassembler; see @ref N2kFpResult.
+ *
+ * The context holds one message. A first frame starts a new message, and the message before it ends. Thus a caller
+ * gives each source and each PGN its own context, and it feeds only the PGNs that use Fast Packet.
+ */
 N2kFpResult protocore_n2k_fastpacket_feed(N2kFastPacketRx *rx, const CanFrame *f);
 
 /** @brief Build a single-frame (<= 8 octet) NMEA 2000 message (a thin wrap of J1939). */
@@ -264,21 +269,24 @@ typedef struct
 /** @brief Decoded Water Depth (PGN 128267). */
 typedef struct
 {
-    uint8_t sid;            ///< sequence id
-    embed_bool depth_valid; ///< false if the depth is not-available
-    float depth_m;          ///< water depth below the transducer (metres, 0.01 m per bit)
-    float offset_m;         ///< transducer offset (m); positive = distance to waterline, negative = to keel
+    uint8_t sid;             ///< sequence id
+    embed_bool depth_valid;  ///< false if the depth is not-available
+    float depth_m;           ///< water depth below the transducer (metres, 0.01 m per bit)
+    embed_bool offset_valid; ///< false if the offset is not-available
+    float offset_m;          ///< transducer offset (m); positive = distance to waterline, negative = to keel
 } N2kWaterDepth;
 
 /** @brief Decoded Vessel Heading (PGN 127250). */
 typedef struct
 {
-    uint8_t sid;              ///< sequence id
-    embed_bool heading_valid; ///< false if the heading is not-available
-    float heading_rad;        ///< heading (radians, 0.0001 rad per bit)
-    float deviation_rad;      ///< magnetic deviation (radians)
-    float variation_rad;      ///< magnetic variation (radians)
-    uint8_t reference;        ///< heading reference (@ref N2K_HEADING_REF_TRUE / _MAGNETIC)
+    uint8_t sid;                ///< sequence id
+    embed_bool heading_valid;   ///< false if the heading is not-available
+    float heading_rad;          ///< heading (radians, 0.0001 rad per bit)
+    embed_bool deviation_valid; ///< false if the deviation is not-available
+    float deviation_rad;        ///< magnetic deviation (radians)
+    embed_bool variation_valid; ///< false if the variation is not-available
+    float variation_rad;        ///< magnetic variation (radians)
+    uint8_t reference;          ///< heading reference (@ref N2K_HEADING_REF_TRUE / _MAGNETIC)
 } N2kVesselHeading;
 
 /**
