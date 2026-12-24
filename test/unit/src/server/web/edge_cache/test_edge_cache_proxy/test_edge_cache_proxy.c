@@ -35,6 +35,18 @@ void tearDown(void)
     EdgeProxy.reset(protocore_edge_cache_proxy_span());
 }
 
+static void client_gets(const char *request, const char *answer);
+static embed_bool client_got(const char *text);
+
+// The build has the edge cache, and the application did not start it. The server then answers each request from its
+// routes. This case comes first, because the start of the cache lasts to the end of the program.
+void test_a_request_before_the_cache_starts(void)
+{
+    host_peer_begin();
+    client_gets("GET /cdn/a HTTP/1.1\r\nHost: h\r\n\r\n", NULL);
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 404 "));
+}
+
 // A reset returns every counter to zero. The cases below then count from zero.
 void test_reset_zeroes_every_counter(void)
 {
