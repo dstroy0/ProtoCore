@@ -1,19 +1,18 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 60870-5-101 / -104 telecontrol codec (services/energy/iec60870/iec60870.h).
 //
-// IEC 60870-5-104 is not freely distributable. Thus the -104 APCI expectations here follow the widely
-// published control-field layout: an I-format octet 1 carries the low 7 bits of a 15-bit send
-// sequence number in bits 8-2 with bit 1 fixed at 0, octet 2 the high 8 bits, and octets 3-4 do the
-// same for the receive sequence number; the U-format commands are the one-hot bit pairs whose values
-// (STARTDT act 0x07, con 0x0B, STOPDT act 0x13, con 0x23, TESTFR act 0x43, con 0x83) the module's own
-// constants already name. Everything else is arithmetic derived here: the FT1.2 checksum is the 8-bit
-// sum of the fields it covers, and the information objects are little-endian two's complement.
+// IEC 60870-5-104 is not a free document. Thus the APCI cases use the layout of the control field that other sources
+// publish. In the I format, bit 1 of octet 1 is 0, and bits 8-2 have the low 7 bits of a 15-bit send sequence number.
+// Octet 2 has the high 8 bits. Octets 3 and 4 have the receive sequence number in the same form.
 //
-// test_rfc_free_sequence_numbers_span_fifteen_bits is the load-bearing case: the shifted-by-one
-// layout is the single detail an implementation gets wrong, and a controlling station that reads
-// N(S) one bit off acknowledges the wrong telegram and silently drops or duplicates measurements.
+// Each U-format command sets one pair of bits. The values are STARTDT act 0x07 and con 0x0B, STOPDT act 0x13 and con
+// 0x23, and TESTFR act 0x43 and con 0x83. The FT1.2 checksum is the 8-bit sum of its fields. The information objects
+// are little-endian two's complement.
+//
+// The case test_rfc_free_sequence_numbers_span_fifteen_bits checks the shift of one bit. A station that reads N(S) one
+// bit off acknowledges the wrong telegram, and it loses or repeats measurements.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/energy/iec60870/iec60870.h"
@@ -40,8 +39,8 @@ static uint8_t sum8(const uint8_t *p, size_t n)
 
 // --- IEC 60870-5-104 APCI -------------------------------------------------------------------------
 
-// The 6-octet APCI: start 0x68, an APDU length counting the 4 control octets plus the ASDU, then the
-// control field. An I-format's octet 1 has bit 1 clear, which is what marks it as I-format.
+// The APCI has 6 octets: the start 0x68, the length of the APDU, and the control field of 4 octets. The length counts
+// the control field and the ASDU. Bit 1 of octet 1 is 0 in the I format only.
 void test_iec104_i_format_field_layout(void)
 {
     static const uint8_t ASDU[3] = {0x01, 0x02, 0x03};
@@ -108,8 +107,7 @@ void test_iec104_s_format(void)
     TEST_ASSERT_NULL(a.asdu);
 }
 
-// Every U-format command has bits 1-2 set, which is what separates it from I and S, and exactly one
-// of the six higher bit pairs.
+// Each U-format command has bits 1 and 2 set, and the I and S formats do not. It also has one of the six higher bits.
 void test_iec104_u_format_commands(void)
 {
     static const uint8_t CMDS[] = {IEC104_STARTDT_ACT, IEC104_STARTDT_CON, IEC104_STOPDT_ACT,
@@ -132,8 +130,8 @@ void test_iec104_u_format_commands(void)
     }
 }
 
-// The parse refuses anything that is not a complete APDU: a wrong start octet, an APDU length below
-// the four control octets, or a frame whose declared length is not yet buffered.
+// The parse refuses each text that is no complete APDU. The case has a wrong start octet, an APDU length below the four
+// control octets, and a frame that is not all in the buffer.
 void test_iec104_parse_rejects_malformed_apdus(void)
 {
     static const uint8_t ASDU[3] = {1, 2, 3};
@@ -178,9 +176,9 @@ void test_iec104_build_refuses_oversized_or_unbuffered_apdus(void)
 
 // --- the ASDU header and the Information Object Address -------------------------------------------
 
-// Six octets: type id, the variable structure qualifier (SQ in bit 8, the element count in bits 7-1),
-// the cause of transmission (T in bit 8, P/N in bit 7, the cause in bits 6-1), the originator
-// address, and the two-octet common address, little-endian.
+// The header has six octets. Octet 1 is the type id. Octet 2 is the variable structure qualifier, with SQ in bit 8 and
+// the count of elements in bits 7-1. Octet 3 is the cause of transmission, with T in bit 8, P/N in bit 7 and the cause
+// in bits 6-1. Then come the originator address and the little-endian common address of two octets.
 void test_asdu_header_field_layout(void)
 {
     IecAsduHeader h;
@@ -216,7 +214,7 @@ void test_asdu_header_field_layout(void)
     TEST_ASSERT_EQUAL_UINT8(0x11u, got.orig_addr);
     TEST_ASSERT_EQUAL_HEX16(0x1234u, got.common_addr);
 
-    // The test bit is the other flag sharing that octet, and the count field is 7 bits wide.
+    // The test bit is the other flag of that octet, and the count field has 7 bits.
     h.test = EMBED_TRUE;
     h.negative = EMBED_FALSE;
     h.sq = EMBED_FALSE;
@@ -245,7 +243,7 @@ void test_information_object_address_is_three_octets_little_endian(void)
 
     TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xFFFFFFu));
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFu, protocore_iec_get_ioa(buf));
-    // The field is three octets wide. Thus anything above it is dropped and not overrunning.
+    // The field has three octets. Thus the higher bits do not go into the buffer.
     TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xAB123456u));
     TEST_ASSERT_EQUAL_HEX32(0x123456u, protocore_iec_get_ioa(buf));
 
@@ -449,9 +447,8 @@ void test_integrated_totals_counter(void)
     TEST_ASSERT_FALSE(protocore_iec_io_parse_counter(buf, 7u, NULL, &v, NULL));
 }
 
-// C_SC_NA_1: IOA(3) + SCO(1), the commanded state in bit 1 and the select/execute flag in bit 8. A
-// select and an execute of the same state are different octets, which is what makes select-before-
-// operate a real two-step exchange.
+// C_SC_NA_1 has IOA(3) and SCO(1). Bit 1 of the SCO is the state of the command, and bit 8 is the select/execute flag.
+// Thus a select and an execute of the same state are different octets, and select-before-operate has two steps.
 void test_single_command_object(void)
 {
     uint8_t buf[8];
@@ -497,7 +494,7 @@ void test_double_command_object(void)
     TEST_ASSERT_EQUAL_UINT8(3u, qu);
     TEST_ASSERT_TRUE(sel);
 
-    // The qualifier is five bits. Thus its widest value fills bits 3-7 without reaching S/E.
+    // The qualifier has five bits. Thus its largest value fills bits 3-7, and S/E stays 0.
     TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, sizeof(buf), 0u, IEC_DP_OFF, 31u, EMBED_FALSE));
     TEST_ASSERT_EQUAL_HEX8(0x7Du, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_dc(buf, 4u, NULL, &dcs, &qu, &sel));
@@ -542,8 +539,8 @@ void test_ft12_fixed_length_frame(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_fixed(NULL, sizeof(buf), 0u, 0u));
 }
 
-// The variable-length frame is 68 L L 68 C A <ASDU> CS 16, L counting the control, address and ASDU
-// octets, and the check octet the 8-bit sum of exactly those L octets.
+// The frame of variable length is 68 L L 68 C A <ASDU> CS 16. L counts the octets of the control, the address and the
+// ASDU. The check octet is the 8-bit sum of those L octets.
 void test_ft12_variable_length_frame(void)
 {
     static const uint8_t ASDU[6] = {0x0D, 0x01, 0x03, 0x00, 0x01, 0x00};
@@ -571,7 +568,7 @@ void test_ft12_variable_length_frame(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, f.asdu, sizeof(ASDU));
     TEST_ASSERT_EQUAL_UINT(n, consumed);
 
-    // An empty ASDU is still a legal variable frame: L is 2 and no ASDU slice is reported.
+    // A variable frame with an empty ASDU is legal. L is 2, and the parse gives no ASDU.
     n = protocore_iec101_build_variable(buf, sizeof(buf), 0x53u, 0x02u, NULL, 0u);
     TEST_ASSERT_EQUAL_UINT(8u, n);
     TEST_ASSERT_EQUAL_HEX8(2u, buf[1]);
@@ -580,8 +577,8 @@ void test_ft12_variable_length_frame(void)
     TEST_ASSERT_NULL(f.asdu);
 }
 
-// Each of the four things the frame carries to be checked - the repeated length, the start octet, the
-// stop octet, and the checksum - rejects the frame on its own.
+// A frame has four parts to check: the second length, the start octet, the stop octet and the checksum. One wrong part
+// refuses the frame.
 void test_ft12_parse_rejects_corrupted_frames(void)
 {
     static const uint8_t ASDU[4] = {1, 2, 3, 4};
@@ -615,7 +612,7 @@ void test_ft12_parse_rejects_corrupted_frames(void)
     TEST_ASSERT_FALSE(protocore_iec101_parse(NULL, n, &f, NULL));
     TEST_ASSERT_FALSE(protocore_iec101_parse(buf, n, NULL, NULL));
 
-    // A fixed-length frame with a wrong check octet or stop octet is refused the same way.
+    // The parse also refuses a frame of fixed length with a wrong check octet or stop octet.
     TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0x49u, 0x01u));
     buf[3] = 0x00u;
     TEST_ASSERT_FALSE(protocore_iec101_parse(buf, 5u, &f, NULL));
@@ -642,4 +639,191 @@ void test_ft12_build_refuses_oversized_or_unbuffered_frames(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, big, 254u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(NULL, sizeof(buf), 0u, 0u, NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, NULL, 4u));
+}
+
+// --- the bounds of each builder and each parser ---------------------------------------------------
+
+// The kinds of builder. Each one gives a whole object, and its length is in BUILT.
+#define BUILDERS 13
+static const size_t BUILT[BUILDERS] = {6u, 6u, 6u, 3u, 4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u, 5u};
+
+static size_t build_one(size_t which, uint8_t *buf, size_t cap)
+{
+    static const IecAsduHeader HEADER = {.type_id = 1u, .count = 1u, .cot = 3u, .common_addr = 1u};
+    switch (which)
+    {
+    case 0:
+        return protocore_iec104_build_s(buf, cap, 1u);
+    case 1:
+        return protocore_iec104_build_u(buf, cap, 0x07u);
+    case 2:
+        return protocore_iec_asdu_build_header(buf, cap, &HEADER);
+    case 3:
+        return protocore_iec_put_ioa(buf, cap, 1u);
+    case 4:
+        return protocore_iec_io_build_sp(buf, cap, 1u, EMBED_TRUE, 0u);
+    case 5:
+        return protocore_iec_io_build_float(buf, cap, 1u, 1.0f, 0u);
+    case 6:
+        return protocore_iec_io_build_scaled(buf, cap, 1u, 1, 0u);
+    case 7:
+        return protocore_iec_io_build_normalized(buf, cap, 1u, 0.5f, 0u);
+    case 8:
+        return protocore_iec_io_build_counter(buf, cap, 1u, 1, 0u);
+    case 9:
+        return protocore_iec_io_build_sc(buf, cap, 1u, EMBED_TRUE, EMBED_FALSE);
+    case 10:
+        return protocore_iec_io_build_dp(buf, cap, 1u, 1u, 0u);
+    case 11:
+        return protocore_iec_io_build_dc(buf, cap, 1u, 1u, 0u, EMBED_FALSE);
+    default:
+        return protocore_iec101_build_fixed(buf, cap, 0x49u, 1u);
+    }
+}
+
+// Each builder needs a buffer of its whole object. It gives 0 for no buffer and for one octet less.
+void test_each_builder_needs_its_whole_object(void)
+{
+    uint8_t buf[8];
+    for (size_t which = 0u; which < BUILDERS; which++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, build_one(which, NULL, sizeof(buf)));
+        TEST_ASSERT_EQUAL_UINT(0u, build_one(which, buf, BUILT[which] - 1u));
+        TEST_ASSERT_EQUAL_UINT(BUILT[which], build_one(which, buf, BUILT[which]));
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, sizeof(buf), NULL));
+}
+
+// The kinds of object parser, with the octets that each one needs in PARSED.
+#define PARSERS 8
+static const size_t PARSED[PARSERS] = {4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u};
+
+// Parses with no place for any result.
+static embed_bool parse_one(size_t which, const uint8_t *buf, size_t len)
+{
+    switch (which)
+    {
+    case 0:
+        return protocore_iec_io_parse_sp(buf, len, NULL, NULL, NULL);
+    case 1:
+        return protocore_iec_io_parse_float(buf, len, NULL, NULL, NULL);
+    case 2:
+        return protocore_iec_io_parse_scaled(buf, len, NULL, NULL, NULL);
+    case 3:
+        return protocore_iec_io_parse_normalized(buf, len, NULL, NULL, NULL);
+    case 4:
+        return protocore_iec_io_parse_counter(buf, len, NULL, NULL, NULL);
+    case 5:
+        return protocore_iec_io_parse_sc(buf, len, NULL, NULL, NULL);
+    case 6:
+        return protocore_iec_io_parse_dp(buf, len, NULL, NULL, NULL);
+    default:
+        return protocore_iec_io_parse_dc(buf, len, NULL, NULL, NULL, NULL);
+    }
+}
+
+// Each parser needs its whole object, and each place for a result is optional.
+void test_each_parser_needs_its_whole_object(void)
+{
+    static const uint8_t OBJECT[8] = {0};
+    for (size_t which = 0u; which < PARSERS; which++)
+    {
+        TEST_ASSERT_FALSE(parse_one(which, NULL, sizeof(OBJECT)));
+        TEST_ASSERT_FALSE(parse_one(which, OBJECT, PARSED[which] - 1u));
+        TEST_ASSERT_TRUE(parse_one(which, OBJECT, PARSED[which]));
+    }
+}
+
+// The frame parsers refuse an absent operand, and give a frame with no place for its length.
+void test_the_frame_parsers_refuse_an_absent_operand(void)
+{
+    static const uint8_t U_FRAME[6] = {IEC_START_104, 4u, 0x07u, 0u, 0u, 0u};
+    static const uint8_t HEADER[6] = {1u, 1u, 3u, 0u, 1u, 0u};
+    static const uint8_t FIXED[5] = {IEC_START_FIXED, 0x49u, 1u, 0x4Au, IEC_STOP};
+    static const uint8_t VARIABLE[8] = {IEC_START_104, 2u, 2u, IEC_START_104, 0x73u, 1u, 0x74u, IEC_STOP};
+    Iec104Apci apci;
+    IecAsduHeader header;
+    Iec101Frame frame;
+    TEST_ASSERT_TRUE(protocore_iec104_parse(U_FRAME, sizeof(U_FRAME), &apci, NULL));
+    TEST_ASSERT_FALSE(protocore_iec104_parse(NULL, sizeof(U_FRAME), &apci, NULL));
+    TEST_ASSERT_FALSE(protocore_iec104_parse(U_FRAME, sizeof(U_FRAME), NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_iec104_parse(U_FRAME, 1u, &apci, NULL));
+
+    TEST_ASSERT_TRUE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER), &header, NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(NULL, sizeof(HEADER), &header, NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER), NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER) - 1u, &header, NULL));
+
+    TEST_ASSERT_TRUE(protocore_iec101_parse(FIXED, sizeof(FIXED), &frame, NULL));
+    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, sizeof(VARIABLE), &frame, NULL));
+    TEST_ASSERT_NULL(frame.asdu);
+    TEST_ASSERT_FALSE(protocore_iec101_parse(NULL, sizeof(FIXED), &frame, NULL));
+    TEST_ASSERT_FALSE(protocore_iec101_parse(FIXED, sizeof(FIXED), NULL, NULL));
+    for (size_t len = 0u; len < sizeof(VARIABLE); len++)
+    {
+        TEST_ASSERT_FALSE(protocore_iec101_parse(VARIABLE, len, &frame, NULL));
+        TEST_ASSERT_TRUE(len >= sizeof(FIXED) || !protocore_iec101_parse(FIXED, len, &frame, NULL));
+    }
+}
+
+// Each octet of a variable frame that has one legal value makes the frame wrong with another value.
+void test_ft12_each_wrong_octet_is_refused(void)
+{
+    static const uint8_t VARIABLE[9] = {IEC_START_104, 3u, 3u, IEC_START_104, 0x73u, 1u, 0x05u, 0x79u, IEC_STOP};
+    static const uint8_t FIXED[5] = {IEC_START_FIXED, 0x49u, 1u, 0x4Au, IEC_STOP};
+    uint8_t bad[sizeof(VARIABLE)];
+    Iec101Frame frame;
+    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, sizeof(VARIABLE), &frame, NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, frame.asdu_len);
+    for (size_t at = 0u; at < sizeof(VARIABLE); at++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = VARIABLE, .bytes = sizeof(VARIABLE));
+        bad[at] = (uint8_t)(bad[at] ^ 1u);
+        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, sizeof(bad), &frame, NULL));
+    }
+    for (size_t at = 0u; at < sizeof(FIXED); at++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = FIXED, .bytes = sizeof(FIXED));
+        bad[at] = (uint8_t)(bad[at] ^ 1u);
+        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, sizeof(FIXED), &frame, NULL));
+    }
+    // A length of 1 has no room for the control and the address.
+    static const uint8_t SHORT_LEN[7] = {IEC_START_104, 1u, 1u, IEC_START_104, 0x73u, 0x73u, IEC_STOP};
+    TEST_ASSERT_FALSE(protocore_iec101_parse(SHORT_LEN, sizeof(SHORT_LEN), &frame, NULL));
+}
+
+// A value past the range of the field takes the end of the range, also where the product passes 32 bits. A NaN has no
+// normalized form.
+void test_a_normalized_value_is_clamped(void)
+{
+    static const float VALUE[4] = {1.0f, 1e30f, -1.5f, -1e30f};
+    static const uint16_t WIRE[4] = {0x7FFFu, 0x7FFFu, 0x8000u, 0x8000u};
+    uint8_t buf[6];
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, VALUE[k], 0u));
+        TEST_ASSERT_EQUAL_HEX16(WIRE[k], (uint16_t)(buf[3] | (buf[4] << 8)));
+    }
+    uint32_t ioa = 0u;
+    float value = 0.0f;
+    uint8_t quality = 0u;
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 0x010203u, -2.0f, 0x80u));
+    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, sizeof(buf), &ioa, &value, &quality));
+    TEST_ASSERT_EQUAL_HEX32(0x010203u, ioa);
+    TEST_ASSERT_TRUE(value == -1.0f);
+    TEST_ASSERT_EQUAL_HEX8(0x80u, quality);
+
+    float nan = 1e30f;
+    nan = nan * nan;
+    nan = nan - nan; // infinity less infinity
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, nan, 0u));
+}
+
+// The variable frame builder takes an ASDU of no octets, and refuses a length with no octets behind it.
+void test_ft12_builder_operands(void)
+{
+    uint8_t buf[8];
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 1u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 1u, NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(NULL, sizeof(buf), 0x73u, 1u, NULL, 0u));
 }

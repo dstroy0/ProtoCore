@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -286,21 +286,22 @@ embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_
 
 size_t protocore_iec_io_build_normalized(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds)
 {
-    if (!buf || cap < 6)
+    if (!buf || cap < 6 || value != value) // a NaN has no normalized form
     {
         return 0;
     }
     protocore_iec_put_ioa(buf, cap, ioa);
-    int32_t nva = (int32_t)(value * 32768.0f); // normalized fraction -> signed 16-bit, clamped to the field
-    if (nva > 32767)
+    // The clamp comes before the cast. C gives no result for a cast of a float past the integer type.
+    float nva = value * 32768.0f;
+    if (nva > 32767.0f)
     {
-        nva = 32767;
+        nva = 32767.0f;
     }
-    if (nva < -32768)
+    if (nva < -32768.0f)
     {
-        nva = -32768;
+        nva = -32768.0f;
     }
-    uint16_t u = (uint16_t)(int16_t)nva;
+    uint16_t u = (uint16_t)(int16_t)nva; // two's-complement wire form, little-endian
     buf[3] = (uint8_t)u;
     buf[4] = (uint8_t)(u >> 8);
     buf[5] = qds;
