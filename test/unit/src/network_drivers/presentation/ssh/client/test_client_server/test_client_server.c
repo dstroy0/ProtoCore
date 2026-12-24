@@ -774,6 +774,52 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
 
+// The lowest free SSH entry, or 0xFF.
+static uint8_t free_ssh_entry(void)
+{
+    SshNetwork.slot_free(protocore_ssh_network_span());
+    return SshNetworkV.u8;
+}
+
+// RFC 4252 sec 4: the server disconnects a client that does not log in inside the timeout. The SSH entry of that client
+// is then free again. Without that, MAX_SSH_CONNS quiet clients stop the server for good.
+static void test_a_login_timeout_gives_the_ssh_entry_back(void)
+{
+    for (unsigned client = 1u; client <= MAX_SSH_CONNS + 1u; client++)
+    {
+        s_to_server = host_peer_connect(SERVER_PORT);
+        TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
+        server_pass();
+        server_pass();
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1u, free_ssh_entry(), "the server did not take the client");
+        set_millis(1000u + client * (SSH_AUTH_TIMEOUT_MS + 1u));
+        Clock.millis(Clock.internal);
+        server_pass();
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(0u, free_ssh_entry(), "the entry of the client is not free");
+    }
+}
+
+// A message that waited for the end of a key exchange can be invalid. The server then closes the connection, and its
+// SSH entry and its keys go.
+static void test_an_invalid_held_message_gives_the_ssh_entry_back(void)
+{
+    static const uint8_t SHORT_DATA[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u};
+    open_the_tunnel();
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, free_ssh_entry());
+    ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_TRUE;
+    SshConnectionV.chan.slot = SERVER_SLOT;
+    SshConnectionV.msg_type = SSH_MSG_CHANNEL_DATA;
+    SshConnectionV.chan.payload = SHORT_DATA;
+    SshConnectionV.chan.len = sizeof(SHORT_DATA);
+    SshConnection.dispatch(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+    ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_FALSE;
+    server_pass();
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(SERVER_SLOT, free_ssh_entry(), "the entry of the client is not free");
+    size_t id_len = 0u;
+    TEST_ASSERT_NULL_MESSAGE(ssh_session_id(SERVER_SLOT, &id_len), "the session of the closed connection stays");
+}
+
 // The open channels of the client, of each type.
 static unsigned client_channels(void)
 {
@@ -1486,6 +1532,8 @@ int main(void)
     RUN_TEST(test_no_free_connection_stops_the_start);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
     RUN_TEST(test_a_message_in_a_key_exchange_waits_for_its_end);
+    RUN_TEST(test_a_login_timeout_gives_the_ssh_entry_back);
+    RUN_TEST(test_an_invalid_held_message_gives_the_ssh_entry_back);
     RUN_TEST(test_the_client_serves_no_request_of_a_server_role);
     RUN_TEST(test_a_control_message_draws_no_answer);
     RUN_TEST(test_an_unknown_message_gets_one_answer_in_each_phase);
