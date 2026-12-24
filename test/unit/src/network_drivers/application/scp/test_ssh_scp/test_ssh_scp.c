@@ -115,6 +115,7 @@ void test_begin_registers_the_channel_callbacks_once(void)
     SshScp.begin(work);
     TEST_ASSERT_NOT_NULL(SshConnectionV.scp_open_cb);
     TEST_ASSERT_NOT_NULL(SshConnectionV.scp_data_cb);
+    TEST_ASSERT_NOT_NULL(protocore_ssh_channel_scp_poll_cb());
     TEST_ASSERT_TRUE(SSH_SCP_CTX(work)->registered);
 
     SshConnectionV.scp_open_cb = NULL;

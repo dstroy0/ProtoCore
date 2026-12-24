@@ -467,7 +467,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_ssh_ecdsa_hw` | `PROTOCORE_HAS_HW_ECC=1`, `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ecdsa` | RFC 6979 and RFC 5903 a second time with the accelerated curve backend selected (PROTOCORE_HAS_HW_ECC + the MODMULT field layer). |
 | `native_ssh_flow` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_HAS_HW_BIGNUM=1`, `PROTOCORE_RSA_MODMUL_HW=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 5.2 channel window (ssh/connection/connection.c). |
 | `native_ssh_flow_sw` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_HAS_HW_BIGNUM=0`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | native_ssh_flow's suite against the software bignum. |
-| `native_ssh_forward` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 7 remote-forward owner (ssh/connection/connection.c, ssh -R). |
+| `native_ssh_forward` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 7 remote-forward owner (ssh/connection/connection.c, ssh -R). |
 | `native_ssh_hardened` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=0`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_publickey_only` | SSH built with password auth disabled (publickey-only hardening) |
 | `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_inflate_golden` | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
 | `native_ssh_kbdint` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_auth` | SSH keyboard-interactive auth (RFC 4256) built with PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE=1: the server sends one non-echoed Password prompt (INFO_REQUEST) and verifies the INFO_RESPONSE via the p... |
@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6787 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6801 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7783,7 +7783,7 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (114 tests)</b></summary>
+<summary><b>test_connection (127 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8862,6 +8862,7 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
       * `Assert equal int (-1, send_on(SshConnection.channel_send_exit_status, local))`
       * `Assert equal int (-1, send_on(SshConnection.channel_send_eof, local))`
       * `Assert equal int (-1, send_on(SshConnection.channel_send_close, local))`
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_exit_signal, local))`
       * `Assert equal int (-1, send_open_forwarded())`
       * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(window, ssh_chan[0][local].flow.peer_window, "a refused send took peer window");`
       * `Assert false message (ssh_chan[0][local].eof_sent, "a refused EOF counts as sent")`
@@ -9032,6 +9033,161 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);`
       * `Assert equal int (-1, outcome)`
       * `Assert equal int (0, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_a_bridge_with_no_socket_holds_no_client_back</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(UPLOAD_OCTETS, client_uploads(ch, UPLOAD_OCTETS), "the window shut");`
+      * `Assert true (ssh_chan[0][ch].close_sent)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (ssh_chan[0][ch].open)`
+      * `Assert false message (ssh_chan[0][ch].close_sent, "the old bridge ended the new channel")`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(seq, ssh_pkt[0].seq_no_send, "a message went out on a closed channel");`
+      * `Assert equal uint (0u, forwarded_sockets())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ssh_chan[0][ch].close_sent)`
+      * `TEST_ASSERT_EQUAL_UINT32(seq + 1u, ssh_pkt[0].seq_no_send);`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(ASK), host_peer_send(rfwd_conn, ASK, sizeof(ASK)));`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(seq, ssh_pkt[0].seq_no_send, "octets went out before the answer");`
+      * `Assert true (ssh_chan[0][ch].pending)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_UINT32(window - sizeof(ASK), ssh_chan[0][ch].flow.peer_window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_one_pass_moves_a_bounded_count_of_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(rfwd_conn, answer, sizeof(answer)));`
+      * `TEST_ASSERT_LESS_THAN_UINT32(ANSWER_OCTETS, window - flow->peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(ANSWER_OCTETS, window - flow->peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(host_peer_conn_to(8080u), answer, sizeof(answer)));`
+      * `TEST_ASSERT_LESS_THAN_UINT32(ANSWER_OCTETS, window - flow->peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(ANSWER_OCTETS, window - flow->peer_window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert not equal int (-1, target)`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+      * `Assert false (host_peer_fin_seen(target))`
+      * `Assert true message (host_peer_fin_seen(target), "the socket of the closed tunnel stays open")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room</b> &mdash; <i>A message that is larger than the room for the messages that wait ends the connection.</i></summary>
+
+    * **Objective**: A message that is larger than the room for the messages that wait ends the connection.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (host_peer_segments(host_peer_stack_pcb(target), 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(0, 3u));`
+      * `TEST_ASSERT_NOT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "the octets do not wait");`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)))`
+      * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(target));`
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));`
+      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "octets wait for a socket that is gone");`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_send_with_no_sequence_number_left_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, send_on(SshConnection.channel_send_data, local))`
+      * `Assert equal int (-1, send_open_forwarded())`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_messages_of_a_key_exchange_keep_their_order</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, SshConnectionV.i32)`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)))`
+      * `TEST_ASSERT_EQUAL_UINT16(one, ssh_sess[0].held_len);`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)))`
+      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(2u * one, ssh_sess[0].held_len, "a message went ahead of one that waits");`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u))`
+      * `Assert equal int (-1, SshConnectionV.i32)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, extended_data(local, most, 13u + most, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_5_an_sftp_channel_ends_one_time</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, channel_handle_eof(0, pkt, sizeof(pkt)))`
+      * `Assert true (ssh_chan[0][local].close_sent)`
+      * `Assert equal int (0, channel_handle_eof(0, pkt, sizeof(pkt)))`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_a_client_refuses_a_forward_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert true (ssh_chan[0][local].eof_sent)`
+      * `Assert true (ssh_chan[0][local].close_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address</b> &mdash; <i>Explicit cast narrows the index, which is less than MAX_CONNS.</i></summary>
+
+    * **Objective**: Explicit cast narrows the index, which is less than MAX_CONNS.
+    * **Assertions**:
+      * `Assert true (large >= 0)`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, ssh_chan[0][large].flow.local_window);`
+      * `Assert equal int (-1, rfwd_bridge_pending())`
+      * `Assert true (SshConnectionV.ok)`
+      * `Assert equal ptr message (pcb, conn_pool[slot].pcb, "the connection of another protocol closed")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_a_forward_belongs_to_one_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, global_request(1, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert false (ssh_chan[0][ch].close_sent)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip_on(1, "10.0.0.5", 8080));`
+      * `Assert not equal int message (-1, late, "the listener of the forward closed")`
+      * `Assert true (ssh_chan[0][ch].close_sent)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27973,7 +28129,7 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_fragments (7 tests)</b></summary>
+<summary><b>test_idemip_net_fragments (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ipv4_datagram_arrives_whole_in_each_order_of_its_fragments</b></summary>
@@ -28011,6 +28167,17 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(CE, error.quoted_traffic);`
       * `TEST_ASSERT_EQUAL_UINT16(header[i] + 1008u, error.quoted_len);`
       * `Assert equal uint (before + 1u, host_peer_ip_error().count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_timeout_answers_the_source_of_the_first_fragment</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint message (before, host_peer_ip_error().count, "no first fragment came")`
+      * `Assert equal uint (before + 1u, error.count)`
+      * `TEST_ASSERT_EQUAL_UINT8(type[i], error.type);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, error.code);`
+      * `Assert equal uint (0u, s_heard)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -63208,6 +63375,7 @@ A full directory of all **6787 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert not null (SshConnectionV.scp_open_cb)`
       * `Assert not null (SshConnectionV.scp_data_cb)`
+      * `Assert not null (protocore_ssh_channel_scp_poll_cb())`
       * `Assert true (SSH_SCP_CTX(work)->registered)`
       * `Assert null (SshConnectionV.scp_open_cb)`
   </details>

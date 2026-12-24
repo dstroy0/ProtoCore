@@ -8066,6 +8066,7 @@
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_SSH_PORT_FORWARD=1",
+        "-DMAX_SSH_CONNS=2",
         "-DPROTOCORE_SSH_MAX_CHANNELS=3",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_MULTIPART=1",
@@ -9808,7 +9809,7 @@
     },
     
     "native_idemip_net_fragments": {
-      "desc": "The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6. A datagram arrives whole in each order of its fragments (RFC 1122 sec 3.3.2, RFC 8200 sec 4.5), keeps the congestion mark of a fragment (RFC 3168 sec 5.3), and gives its buffers back. The ICMP errors have a rate limit (RFC 4443 sec 2.4 (f)).",
+      "desc": "The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6. A datagram arrives whole in each order of its fragments (RFC 1122 sec 3.3.2, RFC 8200 sec 4.5), keeps the congestion mark of a fragment (RFC 3168 sec 5.3), and gives its buffers back. A timeout draws Time Exceeded, and the ICMP errors have a rate limit (RFC 4443 sec 2.4 (f)).",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1"
