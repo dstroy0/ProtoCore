@@ -941,3 +941,92 @@ void test_a_clean_session_drops_its_messages(void)
     SERVER_SENDS(0x34, 0x05, 0x00, 0x01, 'q', 0x00, 0x05);
     TEST_ASSERT_EQUAL_UINT(2u, g_messages);
 }
+
+// Send copies of @p message from the octet @p from of the stream, up to @p end or the end of the receive window. Gives
+// the place in the stream after the last octet that went out.
+static size_t messages_send(const uint8_t *message, size_t length, size_t from, size_t end)
+{
+    size_t at = from;
+    size_t taken = 1u;
+    while (at < end && taken > 0u)
+    {
+        const size_t inside = at % length;
+        taken = host_peer_send(g_conn, message + inside, length - inside);
+        at += taken;
+    }
+    return at;
+}
+
+// The queue takes no more packets. The Server then sends more octets than the storage holds, with a QoS 1 message in
+// each packet. Each message gets its answer after the Server reads again.
+void test_a_full_queue_holds_the_packets_of_the_server_back(void)
+{
+    static const uint8_t MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
+    session_up();
+    host_peer_stall(g_conn, EMBED_TRUE);
+    (void)queue_fill();
+    const size_t count = 2u * PROTOCORE_MQTT_BUF_SIZE / sizeof(MESSAGE);
+    const size_t octets = count * sizeof(MESSAGE);
+    size_t sent = messages_send(MESSAGE, sizeof(MESSAGE), 0u, octets);
+    steps();
+    steps();
+    TEST_ASSERT_TRUE(connected());
+    TEST_ASSERT_TRUE(g_messages < count);
+    TEST_ASSERT_FALSE(publish("t", NULL, 0u, 0)); // the answers took the last room
+    host_peer_stall(g_conn, EMBED_FALSE);
+    for (int step = 0; step < 100; step++)
+    {
+        sent = messages_send(MESSAGE, sizeof(MESSAGE), sent, octets);
+        steps();
+    }
+    TEST_ASSERT_EQUAL_size_t(octets, sent);
+    TEST_ASSERT_TRUE(connected());
+    TEST_ASSERT_EQUAL_UINT(count, g_messages);
+}
+
+// The answers can take the room that a PINGREQ needs. The connection then ends after two intervals with no send.
+void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
+{
+    static const uint8_t MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
+    for (size_t extra = 0u; extra < 4u; extra++)
+    {
+        server_set();
+        session_up();
+        host_peer_stall(g_conn, EMBED_TRUE);
+        (void)queue_fill();
+        TEST_ASSERT_TRUE(publish("t", g_big, extra, 0)); // each case leaves another number of octets
+        while (publish("t", NULL, 0u, 0))
+        {
+        }
+        for (int count = 0; count < 8; count++)
+        {
+            TEST_ASSERT_EQUAL_size_t(sizeof(MESSAGE), host_peer_send(g_conn, MESSAGE, sizeof(MESSAGE)));
+        }
+        Mqtt.loop(work());
+        for (int interval = 0; interval < 2; interval++)
+        {
+            TEST_ASSERT_TRUE(connected());
+            set_millis(millis() + KEEP_ALIVE_S * 1000u);
+            Mqtt.loop(work());
+        }
+        TEST_ASSERT_FALSE(connected());
+        host_peer_begin();
+        clients_close();
+        tcp_capture_reset();
+    }
+}
+
+// The stack can refuse a send for its own reasons. The octets stay in the queue, and a later step sends them.
+void test_a_refused_send_stays_in_the_queue(void)
+{
+    session_up();
+    TEST_ASSERT_TRUE(host_peer_segments(host_peer_stack_pcb(g_conn), 0u));
+    tcp_capture_reset();
+    TEST_ASSERT_TRUE(publish("t", "x", 1u, 0));
+    Mqtt.loop(work());
+    WIRE_IS_EMPTY();
+    TEST_ASSERT_TRUE(connected());
+    host_peer_hold(g_conn, EMBED_FALSE);
+    steps();
+    WIRE_IS(0x30, 0x04, 0x00, 0x01, 't', 'x');
+}

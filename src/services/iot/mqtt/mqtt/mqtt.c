@@ -32,7 +32,6 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/transport/tcp/client/client.h" // TcpClient: the outbound transport (L4)
 #include "server/clock/clock.h"                          // protocore_millis: the link timer and Keep Alive
 #include "server/core/worker/worker.h"                   // secure.persist_span: this module's storage
-#include "spatium/spatium.h"                             // spat.ok: the borrow landed
 #endif
 
 // ---------------------------------------------------------------------------
@@ -209,6 +208,12 @@ uint8_t *protocore_mqtt_span(void)
         // A borrow arrives zeroed, and these do not start at zero.
         MQTT_CTX(s_own.span)->cid = -1;
         MQTT_CTX(s_own.span)->next_packet_id = 1;
+        // The three areas are one borrow, because each borrow has a block header. Its cellblock has their size.
+        uint8_t *const areas =
+            (uint8_t *)protocore_secure_persist_from(&mqtt_text_site.mqtt_text_cells, 3u * PROTOCORE_MQTT_BUF_SIZE);
+        MQTT_CTX(s_own.span)->rx = areas;
+        MQTT_CTX(s_own.span)->tx = areas + PROTOCORE_MQTT_BUF_SIZE;
+        MQTT_CTX(s_own.span)->store = areas + 2u * PROTOCORE_MQTT_BUF_SIZE;
     }
     return s_own.span;
 }
@@ -775,28 +780,6 @@ void protocore_mqtt_parse_suback(const uint8_t *work)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-// Take the storage of this module on first use, and keep it. It is one borrow from the persistent end of the secure
-// pool, because the store outlives a connection. One borrow, and not three, because each borrow has a block header.
-static embed_bool mem_bind(struct MqttStorage *ctx)
-{
-    if (ctx->rx != NULL)
-    {
-        return EMBED_TRUE;
-    }
-    mmgr_span region = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_persist_from(&mqtt_text_site.mqtt_text_cells, 3u * PROTOCORE_MQTT_BUF_SIZE),
-        .cap = 3u * PROTOCORE_MQTT_BUF_SIZE);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = region))
-    {
-        return EMBED_FALSE;
-    }
-    ctx->rx = region.buf;
-    ctx->tx = region.buf + PROTOCORE_MQTT_BUF_SIZE;
-    ctx->store = region.buf + 2u * PROTOCORE_MQTT_BUF_SIZE;
-    return EMBED_TRUE;
-}
-
 // --- the send queue ---------------------------------------------------------
 
 // Take the octets that are on the wire out of the queue. Gives the room behind the others.
@@ -871,13 +854,11 @@ static void queue_drain(struct MqttStorage *ctx)
 // to zero, because its CONNECT had the password.
 static void link_close(struct MqttStorage *ctx)
 {
-    if (ctx->tx != NULL) // the first connect takes the storage
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->tx, .val = 0, .bytes = PROTOCORE_MQTT_BUF_SIZE);
-    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->tx, .val = 0, .bytes = PROTOCORE_MQTT_BUF_SIZE);
     TcpClientV.cid = ctx->cid; // the TCP client takes an index below 0 as no connection
     TcpClient.close(protocore_tcp_client_span());
     ctx->cid = -1;
+    ctx->closed = EMBED_FALSE;
     ctx->link = MQTT_LINK_IDLE;
     ctx->rx_len = 0u;
     ctx->tx_len = 0u;
@@ -1096,7 +1077,11 @@ static embed_bool packet_taken(struct MqttStorage *ctx, MqttType type)
             ctx->inflight[index].state = MQTT_INFLIGHT_COMP;
             ctx->inflight[index].sent_ms = Clock.ms;
         }
-        return (embed_bool)(MqttV.ok && queue_ack(ctx, MQTT_PUBREL, MqttV.packet.packet_id, MQ_QUEUE_DISCONNECT));
+        if (!MqttV.ok)
+        {
+            return EMBED_FALSE;
+        }
+        return queue_ack(ctx, MQTT_PUBREL, MqttV.packet.packet_id, MQ_QUEUE_DISCONNECT);
 
     case MQTT_PUBCOMP: // our QoS 2 PUBLISH complete (sec 4.3.3)
         protocore_mqtt_parse_ack(NULL);
@@ -1252,7 +1237,7 @@ static void traffic_step(struct MqttStorage *ctx)
 {
     queue_drain(ctx);
     rx_step(ctx);
-    if (ctx->closed && ctx->link != MQTT_LINK_IDLE)
+    if (ctx->closed)
     {
         link_close(ctx);
     }
@@ -1324,7 +1309,7 @@ void protocore_mqtt_connect(uint8_t *work)
     struct MqttStorage *const ctx = MQTT_CTX(work);
     MqttV.ok = EMBED_FALSE;
     // The module has no TLS session of its own. Thus it opens no `mqtts://` connection.
-    if (!MqttV.server.host || MqttV.server.use_tls || !mem_bind(ctx))
+    if (!MqttV.server.host || MqttV.server.use_tls)
     {
         return;
     }
@@ -1352,7 +1337,6 @@ void protocore_mqtt_connect(uint8_t *work)
         link_close(ctx); // a part of the packet can be in the queue
         return;
     }
-    ctx->closed = EMBED_FALSE;
     ctx->ping_pending = EMBED_FALSE;
     ctx->keep_alive = MqttV.session.keep_alive;
     ctx->host = MqttV.server.host;

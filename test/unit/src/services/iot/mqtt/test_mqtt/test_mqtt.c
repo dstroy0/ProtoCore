@@ -972,6 +972,7 @@ void test_a_received_message_obeys_the_rules_of_a_topic(void)
 void test_an_answer_with_a_reserved_value_is_malformed(void)
 {
     static const uint8_t CONNACK[2] = {0x02, 0x00};
+    static const uint8_t LONG_CONNACK[3] = {0x00, 0x00, 0x00};
     static const uint8_t SUBACK[3] = {0x00, 0x01, 0x03};
     static const uint8_t SUBACK_ZERO[3] = {0x00, 0x00, 0x00};
     static const uint8_t ACK[3] = {0x00, 0x01, 0x00};
@@ -981,6 +982,11 @@ void test_an_answer_with_a_reserved_value_is_malformed(void)
     Mqtt.parse_connack(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     TEST_ASSERT_EQUAL_INT32(-1, MqttV.i32);
+    MqttV.buf.in = LONG_CONNACK;
+    MqttV.buf.avail = sizeof(LONG_CONNACK);
+    MqttV.packet.remaining_length = sizeof(LONG_CONNACK);
+    Mqtt.parse_connack(mqtt_work());
+    TEST_ASSERT_FALSE(MqttV.ok);
     MqttV.buf.in = SUBACK;
     MqttV.buf.avail = sizeof(SUBACK);
     MqttV.packet.remaining_length = sizeof(SUBACK);
@@ -1011,3 +1017,23 @@ void test_the_codec_refuses_a_call_with_no_buffer(void)
     Mqtt.decode_remaining_length(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 }
+
+#if !PROTOCORE_HAS_NET_STACK
+// With no net stack there is no session. Each of its calls refuses.
+void test_a_session_needs_a_net_stack(void)
+{
+    static void (*const CALLS[])(uint8_t *work) = {
+        protocore_mqtt_on_message,  protocore_mqtt_connect, protocore_mqtt_publish,    protocore_mqtt_subscribe,
+        protocore_mqtt_unsubscribe, protocore_mqtt_loop,    protocore_mqtt_disconnect,
+    };
+    for (size_t index = 0; index < sizeof(CALLS) / sizeof(CALLS[0]); index++)
+    {
+        MqttV.ok = EMBED_TRUE;
+        CALLS[index](NULL);
+        TEST_ASSERT_FALSE(MqttV.ok);
+    }
+    MqttV.ok = EMBED_TRUE;
+    Mqtt.connected(NULL);
+    TEST_ASSERT_FALSE(MqttV.ok);
+}
+#endif
