@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`072f7a1`](https://github.com/dstroy0/ProtoCore/commit/072f7a13a5fa2814521a4e610b94acbb094d0c5b))
 - update CHANGELOG.md [skip ci] ([`ac87e44`](https://github.com/dstroy0/ProtoCore/commit/ac87e44edaeeab57690dae345c8be261cc237bf4))
 - update CHANGELOG.md [skip ci] ([`0485a2e`](https://github.com/dstroy0/ProtoCore/commit/0485a2e6f61239d94583641d51390084a3550074))
 - update CHANGELOG.md [skip ci] ([`102522c`](https://github.com/dstroy0/ProtoCore/commit/102522c52d530fc52dea5d1e329be63a7375facc))
@@ -21,6 +22,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- QUIC sends the content of a lost packet again, and it answers each request on a connection. ([`f1c457b`](https://github.com/dstroy0/ProtoCore/commit/f1c457beecdb7577b286da2833ca4ff638c31269))
 - HTTP/3 gives a handler each header, and refuses a request that it cannot read whole. ([`88f4fd8`](https://github.com/dstroy0/ProtoCore/commit/88f4fd8ddd8acebd59f287b976415a48a81c74ed))
 - WebDAV and static files read the escapes in a URL, and a WebDAV list writes them. ([`b9978a4`](https://github.com/dstroy0/ProtoCore/commit/b9978a47604e15f9ebe353ef930d23a08c75bac1))
 - The server reads a long Destination, If or Authorization header whole, over HTTP/2 too. ([`6eaa21f`](https://github.com/dstroy0/ProtoCore/commit/6eaa21f61a1ac1b84e1402143cf2c1de6372e670))
@@ -60,6 +62,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`dfc5347`](https://github.com/dstroy0/ProtoCore/commit/dfc5347a2b228f6ebccb9a12832300a4fab1bc04))
 - update the ESP32 build footprint table [skip ci] ([`8574b1f`](https://github.com/dstroy0/ProtoCore/commit/8574b1f43d35889bb08296aefe70af1c14af9615))
 - update the ESP32 build footprint table [skip ci] ([`146e831`](https://github.com/dstroy0/ProtoCore/commit/146e831996aa59ba8fdc0ee9472bc47d2ab4bfbf))
 - update the ESP32 build footprint table [skip ci] ([`43530ca`](https://github.com/dstroy0/ProtoCore/commit/43530ca7b90cc23ecc9abe3e48a2f4338e89e928))
